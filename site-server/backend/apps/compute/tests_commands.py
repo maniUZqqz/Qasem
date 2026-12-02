@@ -40,7 +40,7 @@ class _Base(TestCase):
 class FlowTests(_Base):
     """گروهِ آزمون‌های «flow» — 5 آزمون."""
     def test_panel_to_heartbeat_to_report(self):
-        """آزمون: panel to heartbeat to report."""
+        """آزمون: از پنل تا ضربان تا گزارش."""
         last = C.request(self.node, "update", "staff-cmd")
         self.assertEqual(last["state"], "sent")
         c = APIClient()
@@ -61,13 +61,13 @@ class FlowTests(_Base):
         self.assertTrue(ComputeNodeLog.objects.filter(node=self.node, message__startswith="command update").exists())
 
     def test_a_report_for_another_command_is_ignored(self):
-        """آزمون: a report for another command is ignored."""
+        """آزمون: گزارش برای دستورِ دیگر نادیده گرفته می‌شود."""
         C.request(self.node, "status")
         self.assertFalse(C.report(self.node, "nope", "done", True, "x"))
         self.assertEqual(C.state(self.node)["last"]["state"], "sent")
 
     def test_one_at_a_time_known_ones_only(self):
-        """آزمون: one at a time known ones only."""
+        """آزمون: یکی یکی و فقط دستورهای شناخته‌شده."""
         with self.assertRaises(C.CommandError):
             C.request(self.node, "format c:")
         C.request(self.node, "status")
@@ -75,7 +75,7 @@ class FlowTests(_Base):
             C.request(self.node, "restart")
 
     def test_offline_or_old_agents_are_told_why(self):
-        """آزمون: offline or old agents are told why."""
+        """آزمون: عامل‌های آفلاین یا قدیمی دلیل را می‌شنوند."""
         self.node.last_seen = timezone.now() - timedelta(minutes=10)
         self.node.save()
         with self.assertRaisesRegex(C.CommandError, "خاموش"):
@@ -90,7 +90,7 @@ class FlowTests(_Base):
         self.assertTrue(C.supported(self.node))           # 2.10 > 2.9 as numbers, not as text
 
     def test_an_untaken_command_expires(self):
-        """آزمون: an untaken command expires."""
+        """آزمون: دستورِ برداشته‌نشده منقضی می‌شود."""
         C.request(self.node, "status")
         data = C._read(self.node)
         data["pending"]["at"] = (timezone.now() - timedelta(hours=1)).isoformat()
@@ -103,7 +103,7 @@ class FlowTests(_Base):
 class ViewTests(_Base):
     """گروهِ آزمون‌های «نما» — 1 آزمون."""
     def test_staff_only_and_node_token_only(self):
-        """آزمون: staff only and node token only."""
+        """آزمون: فقط کارکنان و فقط توکنِ گره."""
         c = APIClient()
         c.force_authenticate(self.plain)
         self.assertEqual(c.get("/api/v1/compute/nodes/%d/commands/" % self.node.pk).status_code, 403)

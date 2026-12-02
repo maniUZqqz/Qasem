@@ -45,7 +45,7 @@ MOTION_ACTIONS = {
 
 
 def summary(store) -> dict:
-    """خلاصه.
+    """خلاصهٔ مصرفِ شخصیتِ برند: شمارِ استفاده‌ها به‌تفکیکِ بخش.
     ورودی: store؛ خروجی: dict.
     مدل‌ها: UsageEvent؛ فراخوانی‌ها: inject.persona_row.
     """
@@ -57,7 +57,7 @@ def summary(store) -> dict:
 
 
 def recent(store, limit: int = 30) -> list[dict]:
-    """اخیر.
+    """فهرستِ استفاده‌های اخیر از شخصیتِ برند (تا limit مورد).
     ورودی: store، limit: int = 30؛ خروجی: list[dict].
     """
     return [{"id": e.pk, "surface": e.surface, "surface_fa": SURFACES.get(e.surface, {}).get("fa", e.surface), "ref": e.ref, "meta": e.meta, "created_at": e.created_at,
@@ -83,7 +83,7 @@ def motion_sources(store, limit: int = 40) -> list[dict]:
 
 
 def _sticker(c: BrandCharacter, user, pose: str, *, crop: str = "full", expression: str = "happy", prop: str = "none"):
-    """استیکر. (داخلی)
+    """استیکرِ شخصیت را (ژست، برش، حالت) می‌سازد؛ به services.render_sticker می‌سپارد.
     ورودی: c: BrandCharacter، user، pose: str، crop: str = «full»، expression: str = «happy»،
     prop: str = «none»؛ خروجی: مقدارِ row.
     فراخوانی‌ها: S.render_sticker.
@@ -95,7 +95,7 @@ def _sticker(c: BrandCharacter, user, pose: str, *, crop: str = "full", expressi
 
 
 def _ref(row) -> str:
-    """مرجع. (داخلی)
+    """مرجعِ متنیِ دارایی برای ثبتِ «استفاده» (photo:<شناسهٔ دارایی>).
     ورودی: row؛ خروجی: str.
     برمی‌گرداند: f'photo:{row.asset_id}'
     """
@@ -120,7 +120,7 @@ def motion_scene(c: BrandCharacter, user, *, action: str = "wave", text: str = "
 
 
 def thumbnail_subject(c: BrandCharacter, user, pose: str = "thumbs_up", expression: str = "happy") -> dict:
-    """سوژهٔ تصویر بندانگشتی.
+    """شخصیت را با ژست و حالتِ داده‌شده به‌صورتِ تصویرِ بندانگشتی (thumbnail) درمی‌آورد.
     ورودی: c: BrandCharacter، user، pose: str = «thumbs_up»، expression: str = «happy»؛ خروجی:
     dict.
     فراخوانی‌ها: _sticker، S.log_use، S.persona_data، photo.media_url.

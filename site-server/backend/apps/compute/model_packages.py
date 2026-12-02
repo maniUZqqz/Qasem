@@ -128,7 +128,7 @@ _cache: dict = {"key": None, "data": None}
 
 
 def downloads_dir() -> Path:
-    """پوشهٔ دانلودها.
+    """پوشهٔ فایل‌های دانلودیِ پردازش (processing/downloads).
     خروجی: Path.
     """
     return Path(getattr(settings, "NM_PROCESSING_DIR", "") or (Path(settings.BASE_DIR).parent / "processing")) / "downloads"
@@ -245,7 +245,7 @@ def expand_needs(packages) -> list:
 
 
 def _display_group(json_group: str, package: str, display: str = "") -> str:
-    """گروهٔ نمایش. (داخلی)
+    """گروهِ نمایشیِ یک بسته: گروهِ JSON اگر در GROUPS هست، وگرنه حدس از نامِ بسته.
     ورودی: json_group: str، package: str، display: str = «»؛ خروجی: str.
     """
     keys = {g["key"] for g in GROUPS}
@@ -333,7 +333,7 @@ def preflight(node: ComputeNode, packages) -> str:
 # ───────────────────────────── نمای هر گره
 
 def _feature_rows(keys) -> list:
-    """ردیف‌های قابلیت. (داخلی)
+    """برای کلیدهای ویژگی، ردیفِ (کلید، برچسب، کلیدِ روشنایی) را می‌سازد.
     ورودی: keys؛ خروجی: list.
     برمی‌گرداند: [{'key': k, 'label': FEATURES[k][0], 'switch': FEATURES[k][1]} for k in keys if
     k in FEATURES]
@@ -357,7 +357,7 @@ def _auto_view(key: str, c: dict, optional_default: bool, auto_cfg: dict, wanted
 
 
 def for_node(node: ComputeNode) -> dict:
-    """برای گره.
+    """فهرستِ مدل‌های سرورِ پردازش را برای یک گره (با وضعِ نصب/دانلودِ هر بسته) می‌سازد.
     ورودی: node: ComputeNode؛ خروجی: dict.
     فراخوانی‌ها: catalog، _queued_downloads، auto_models.load، free_mb، auto_models.wanted،
     _feature_rows.
@@ -492,7 +492,7 @@ def ollama_view() -> dict:
 
 
 def listing() -> dict:
-    """فهرست.
+    """فهرستِ کلیِ همهٔ بسته‌های مدل (همهٔ گره‌ها) را برای پنل می‌سازد.
     خروجی: dict.
     مدل‌ها: ComputeNode؛ فراخوانی‌ها: ollama_view، auto_models.view، for_node.
     """

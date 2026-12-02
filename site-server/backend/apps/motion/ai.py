@@ -39,7 +39,7 @@ class AIUnavailable(Exception):
 
 
 def _outage(exc) -> bool:
-    """قطعی. (داخلی)
+    """آیا استثنا یعنی «سرورِ هوش‌مصنوعی در دسترس نیست»؟
     ورودی: exc؛ خروجی: bool.
     فراخوانی‌ها: is_outage.
     """
@@ -69,7 +69,7 @@ def ensure_available(prov) -> None:
 
 
 def get_provider(store, kind: str | None = None):
-    """گرفتنِ ارائه‌دهنده.
+    """تأمین‌کنندهٔ هوش‌مصنوعیِ فروشگاه برای نوعِ kind را می‌گیرد؛ نبود ⇒ خطا.
     ورودی: store، kind: str | None = None؛ خروجی: نتیجهٔ vision_provider.
     خطا: RuntimeError؛ فراخوانی‌ها: RuntimeError، gateway.vision_provider، fn.
     """
@@ -101,7 +101,7 @@ def _then(msg: str, tail: str) -> str:
 
 
 def explain(exc: Exception) -> str:
-    """توضیح.
+    """خطای هوش‌مصنوعی را به پیامِ فارسیِ قابلِ فهم برای کاربر تبدیل می‌کند.
     ورودی: exc: Exception؛ خروجی: str.
     فراخوانی‌ها: hooks.reason_from_exception، sentence، priority.classify.
     """
@@ -125,7 +125,7 @@ def explain(exc: Exception) -> str:
 
 
 def _json_from(text: str) -> dict:
-    """JSON از. (داخلی)
+    """اولین JSON را از متنِ پاسخِ مدل بیرون می‌کشد؛ نامعتبر ⇒ خطا.
     ورودی: text: str؛ خروجی: dict.
     خطا: ValueError؛ فراخوانی‌ها: ValueError.
     """
@@ -290,7 +290,7 @@ def _items(body: str) -> list[str]:
 
 
 def _cta_from(sentence: str, lang: str) -> tuple[str, str]:
-    """فراخوان به اقدام از. (داخلی)
+    """از یک جمله، جملهٔ دعوتِ به اقدام (CTA) و زیرعنوانش را بیرون می‌کشد.
     ورودی: sentence: str، lang: str؛ خروجی: tuple[str, str].
     """
     low = sentence.lower()
@@ -356,7 +356,7 @@ SYSTEM_CODE = (
 
 
 def code_from_idea(store, idea: str, *, style: str = "", aspect: str = "9:16", provider=None) -> dict:
-    """کد از ایده.
+    """از ایدهٔ فارسی یک طرحِ «کد (Remotion)» با مدلِ هوش‌مصنوعی می‌سازد؛ خطا ⇒ پیامِ فارسی.
     ورودی: store، idea: str، style: str = «»، aspect: str = «9:16»، provider = None؛ خروجی:
     dict.
     خطا: specs.SpecError، ValueError، AIUnavailable؛ فراخوانی‌ها: specs.SpecError،

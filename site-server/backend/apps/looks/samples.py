@@ -56,7 +56,7 @@ class SampleError(Exception):
 # ───────────────────────────── مسیرها و فهرست
 
 def root() -> Path:
-    """ریشه.
+    """پوشهٔ تصویرهای نمونهٔ سبک‌ها (NM_DATA_DIR/looks/samples).
     خروجی: Path.
     برمی‌گرداند: Path (settings.NM_DATA_DIR) / 'looks' / 'samples'
     """
@@ -64,7 +64,7 @@ def root() -> Path:
 
 
 def sample_path(key: str) -> Path | None:
-    """مسیرِ نمونه.
+    """مسیرِ تصویرِ نمونهٔ سبکِ key؛ سبکِ ناشناخته ⇒ None.
     ورودی: key: str؛ خروجی: Path | None.
     فراخوانی‌ها: root.
     """
@@ -75,7 +75,7 @@ def sample_path(key: str) -> Path | None:
 
 
 def _index_path() -> Path:
-    """مسیرِ فهرست. (داخلی)
+    """مسیرِ فهرستِ نمونه‌ها (index.json).
     خروجی: Path.
     برمی‌گرداند: root () / 'index.json'
     """
@@ -83,7 +83,7 @@ def _index_path() -> Path:
 
 
 def load_index() -> dict:
-    """بارگذاریِ فهرست.
+    """index.json را می‌خواند؛ نبود ⇒ {}.
     خروجی: dict.
     فراخوانی‌ها: read_text، _index_path.
     """
@@ -95,7 +95,7 @@ def load_index() -> dict:
 
 
 def save_index(index: dict) -> None:
-    """ذخیرهٔ فهرست.
+    """index.json را می‌نویسد (پوشه را اگر نبود می‌سازد).
     ورودی: index: dict.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: mkdir، tmp.write_text، _index_path، root،
     os.getpid.
@@ -120,7 +120,7 @@ def sample_urls() -> dict[str, str]:
 # ───────────────────────────── دستور
 
 def seed_for(key: str) -> int:
-    """بذر برای.
+    """بذرِ پایدارِ تصویرِ نمونهٔ سبک از SHA-256 ِ کلید.
     ورودی: key: str؛ خروجی: int.
     برمی‌گرداند: int (hashlib.sha256 (key.encode ()).hexdigest ()[:8], 16) % (2 ** 31 - 1) + 1
     """
@@ -134,7 +134,7 @@ def prompt_for(key: str) -> tuple[str, str, dict]:
 
 
 def steps_for(hints: dict) -> int:
-    """مراحل برای.
+    """تعدادِ گام‌های ساخت از راهنمای سبک (با حدِ مجاز).
     ورودی: hints: dict؛ خروجی: int.
     """
     try:
@@ -145,7 +145,7 @@ def steps_for(hints: dict) -> int:
 
 
 def guidance_for(hints: dict) -> float:
-    """guidance برای.
+    """مقدارِ guidance ِ ساخت از راهنمای سبک (با حدِ مجاز).
     ورودی: hints: dict؛ خروجی: float.
     """
     try:
@@ -156,7 +156,7 @@ def guidance_for(hints: dict) -> float:
 
 
 def prompt_hash(key: str) -> str:
-    """هشِ پرامپت.
+    """هشِ پرامپتِ نمونهٔ سبک (برای فهمیدنِ نیازِ ساختِ دوباره).
     ورودی: key: str؛ خروجی: str.
     """
     pos, neg, hints = prompt_for(key)
@@ -178,7 +178,7 @@ def build_payload(key: str, caps=None) -> dict:
 # ───────────────────────────── وضعیت و صف
 
 def _jobs():
-    """کار‌ها. (داخلی)
+    """کارهای ComputeJob ِ ساختِ نمونهٔ سبک.
     خروجی: نتیجهٔ filter.
     """
     from apps.compute.models import ComputeJob
@@ -187,7 +187,7 @@ def _jobs():
 
 
 def active_jobs():
-    """کار‌های فعال.
+    """کارهای فعالِ (صف/اجرا) ساختِ نمونه.
     خروجی: نتیجهٔ filter.
     """
     from apps.compute.models import ComputeJob
@@ -196,7 +196,7 @@ def active_jobs():
 
 
 def _recently_failed(row, now_ts: float) -> bool:
-    """recently ناموفق. (داخلی)
+    """آیا این ردیف اخیراً شکست خورده (و هنوز زمانِ تلاشِ دوباره نیست)؟
     ورودی: row، now_ts: float؛ خروجی: bool.
     """
     return bool(isinstance(row, dict) and row.get("failed_at") and now_ts - float(row["failed_at"]) < AUTO_RETRY_H * 3600)
@@ -238,7 +238,7 @@ def node_state() -> dict:
 
 
 def status() -> dict:
-    """وضعیت.
+    """وضعِ ساختِ نمونه‌ها: چند سبک نمونه دارند، چند تا در راه‌اند، چند تا شکست خورده‌اند.
     خروجی: dict.
     فراخوانی‌ها: pending، node_state، active_jobs، sample_path.
     """
@@ -262,7 +262,7 @@ def status() -> dict:
 
 
 def enqueue_one(key: str, caps=None):
-    """افزودن به صفِ یک.
+    """ساختِ نمونهٔ یک سبک (key یا بعدی) را در صفِ سرورِ پردازش می‌گذارد.
     ورودی: key: str، caps = None؛ خروجی: نتیجهٔ enqueue_durable.
     اثر: افزودن به صفِ پردازش (compute)؛ خطا: SampleError؛ فراخوانی‌ها: build_payload،
     ig.check_nodes، SampleError، compute.enqueue_durable، _node_caps.
@@ -282,7 +282,7 @@ def enqueue_one(key: str, caps=None):
 
 
 def _node_caps() -> dict:
-    """توانایی‌های گره. (داخلی)
+    """توانمندی‌های گرهٔ ComfyUI برای ساختِ نمونه‌ها (از thumbs.aibg).
     خروجی: dict.
     """
     from apps.thumbs import aibg

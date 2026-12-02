@@ -41,17 +41,14 @@
 - `views_upload.py` — آپلودِ تکه‌تکه و قابلِ ادامهٔ ویدیو.
 - `views_voice_clone.py` — «کلونِ صدا»: گویندهٔ اختصاصیِ فروشگاه از روی خواندنِ چند جمله.
 
-**پوشهٔ `management/`**
-
-
 **پوشهٔ `management/commands/`**
 
-- `autoedit_selftest.py` — پذیرشِ ویرایشِ خودکار روی گرهٔ GPU (نگاه کنید به services/editing/selftest_autoedit.py).
+- `autoedit_selftest.py` — آزمونِ پذیرشِ ویرایشِ خودکار روی گرهٔ GPU (services/editing/selftest_autoedit.py).
 - `director_drafts.py` — نگه‌داریِ پیش‌نویس‌های «کارگردان».
-- `queue_autoedit_rerun.py` — ویرایشِ خودکارِ بهبودیافته را برای ویدیوهای تازه‌آپلودشده در صف می‌گذارد (بعد از استقرار یک بار؛ تکرارش بی‌خطر است).
+- `queue_autoedit_rerun.py` — ویرایشِ خودکارِ بهتر را برای ویدیوهایی که فروشگاه به‌تازگی آپلود کرده دوباره در صف می‌گذارد (بعد از استقرار یک بار؛ تکرارش بی‌خطر است).
 - `repair_caption_copy.py` — خطاهای متنِ پیش‌نویس‌های کپشنِ هوش مصنوعیِ یک فروشگاه (چغر) را یک بار و بی‌خطر درست می‌کند.
-- `seed_starter_music.py` — ترک‌های شروعِ کتابخانهٔ موسیقیِ فروشگاه را همین حالا می‌گذارد (ویرایشِ خودکار اولین بارِ نیاز هم خودش می‌گذارد).
-- `sweep_editing_media.py` — پس‌ماندهٔ ویدیوهای حذف‌شده را از پوشه‌های ادیتور پاک می‌کند (کارِ روزانه هم همین را می‌کند).
+- `seed_starter_music.py` — آهنگ‌های اولیه را همین حالا به کتابخانهٔ موسیقیِ یک فروشگاه می‌افزاید (ویرایشِ خودکار هم اولین باری که موسیقی لازم شود خودش همین کار را می‌کند).
+- `sweep_editing_media.py` — پس‌ماندِ ویدیوهای حذف‌شده را از پوشه‌های ویرایشگر پاک می‌کند (کارِ روزانه هم همین کار را می‌کند).
 
 ## مدل‌های دیتابیس
 
@@ -167,12 +164,12 @@
 
 ## فرمان‌های مدیریتی
 
-- `python manage.py autoedit_selftest` — The automatic edit's acceptance run on the GPU node (see services/editing/selftest_autoedit.py).
+- `python manage.py autoedit_selftest` — آزمونِ پذیرشِ ویرایشِ خودکار روی گرهٔ GPU (services/editing/selftest_autoedit.py).
 - `python manage.py director_drafts` — «کارگردان» drafts housekeeping.
-- `python manage.py queue_autoedit_rerun` — Queue the improved automatic edit for the videos a shop uploaded recently (run once after deploying; safe to run again).
+- `python manage.py queue_autoedit_rerun` — ویرایشِ خودکارِ بهتر را برای ویدیوهایی که فروشگاه به‌تازگی آپلود کرده دوباره در صف می‌گذارد (بعد از استقرار یک بار؛ تکرارش بی‌خطر است).
 - `python manage.py repair_caption_copy` — Repairs the visible copy errors of the AI caption drafts of one shop (the owner's flagship «چغر»), once and safely.
-- `python manage.py seed_starter_music` — Give a shop's music library its starter tracks now (the automatic edit does the same by itself the first time it needs music).
-- `python manage.py sweep_editing_media` — Remove what deleted videos left behind in the editor's folders (the daily job does the same).
+- `python manage.py seed_starter_music` — آهنگ‌های اولیه را همین حالا به کتابخانهٔ موسیقیِ یک فروشگاه می‌افزاید (ویرایشِ خودکار هم اولین باری که موسیقی لازم شود خودش همین کار را می‌کند).
+- `python manage.py sweep_editing_media` — پس‌ماندِ ویدیوهای حذف‌شده را از پوشه‌های ویرایشگر پاک می‌کند (کارِ روزانه هم همین کار را می‌کند).
 
 ## آزمون‌ها
 
@@ -193,5 +190,5 @@ flock -w 3600 /root/nm-heavy.lock ../venv/bin/python -X utf8 manage.py test apps
 ## نکته‌های ایمنی
 
 - هر فایلِ پایتون با یک docstring/کامنتِ سرفایل شروع می‌شود و هر کلاس/تابع توضیحِ خودش را دارد؛ پیش از تغییر همان‌ها را بخوانید و پس از تغییرِ رفتار، توضیح را هم درست کنید.
-- «نقشهٔ فایل» در سرِ هر فایل خودکار ساخته شده (اجزا، وابستگی‌ها، چه کسی صدایش می‌زند)؛ با تغییرِ ساختار به‌روزش کنید.
+- بیشترِ فایل‌ها (نه همه) در سرِ خود یک «نقشهٔ فایل» دارند (اجزا و وابستگی‌ها؛ و «توسط» وقتی فایلِ دیگری آن را import می‌کند)؛ فایل‌هایی که اجزا/وابستگیِ خاصی ندارند (کوچک، مایگریشن، آزمونِ ساده) نقشه ندارند. با تغییرِ ساختار نقشه را به‌روز کنید.
 - ابزارِ اثباتِ «فقط کامنت عوض شده»: `tools/check_comments_only.py`.

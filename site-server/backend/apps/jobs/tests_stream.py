@@ -30,7 +30,7 @@ class StreamFrameTests(TestCase):
         self.user = owner
 
     def _job(self, state=Job.State.PROCESSING):
-        """کار. (داخلی)
+        """کارِ نمونه با وضع.
         ورودی: state = Job.State.PROCESSING؛ خروجی: نتیجهٔ create.
         """
         return Job.objects.create(
@@ -38,7 +38,7 @@ class StreamFrameTests(TestCase):
         )
 
     def _drain(self, job, limit=8):
-        """تخلیه‌ی. (داخلی)
+        """چند قابِ SSE را می‌خواند.
         ورودی: job، limit = 8؛ خروجی: مقدارِ frames.
         فراخوانی‌ها: stream.job_events.
         """
@@ -50,7 +50,7 @@ class StreamFrameTests(TestCase):
         return frames
 
     def test_a_finished_job_sends_progress_then_done_and_stops(self):
-        """آزمون: a finished job sends progress then done and stops."""
+        """آزمون: کارِ تمام‌شده پیشرفت و سپس done می‌فرستد و می‌ایستد."""
         job = self._job(Job.State.COMPLETED)
         frames = self._drain(job)
         self.assertIn("event: progress", frames[0])
@@ -74,7 +74,7 @@ class StreamFrameTests(TestCase):
         self.assertIn("event: gone", frames[0])
 
     def test_the_payload_carries_what_the_panel_draws(self):
-        """آزمون: the payload carries what the panel draws."""
+        """آزمون: payload آنچه را پنل می‌کشد دارد."""
         job = self._job(Job.State.WAITING_APPROVAL)
         job.preview = {"segment_index": 2, "segments_total": 3}
         job.save()
@@ -111,7 +111,7 @@ class StreamBudgetTests(TestCase):
         stream._open_streams = 0
 
     def test_a_stream_opens_normally(self):
-        """آزمون: a stream opens normally."""
+        """آزمون: جریان به‌طورِ عادی باز می‌شود."""
         response = self.client.get(f"/api/v1/jobs/{self.job.pk}/stream/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "text/event-stream")
@@ -134,27 +134,27 @@ class StreamBudgetTests(TestCase):
         self.assertEqual(response.json()["error"]["code"], "stream_unavailable")
 
     def test_a_refusal_does_not_consume_a_slot(self):
-        """آزمون: a refusal does not consume a slot."""
+        """آزمون: رد جایگاهی نمی‌خورد."""
         merged = {**self.settings_ai(), "MAX_SSE_STREAMS": 0}
         with override_settings(UPMARKET_AI=merged):
             self.client.get(f"/api/v1/jobs/{self.job.pk}/stream/")
         self.assertEqual(stream.open_stream_count(), 0)
 
     def test_another_users_job_cannot_be_streamed(self):
-        """آزمون: another users job cannot be streamed."""
+        """آزمون: کارِ کاربرِ دیگر را نمی‌شود جریان داد."""
         stranger = User.objects.create_user("sse-stranger", password="x")
         self.client.force_login(stranger)
         response = self.client.get(f"/api/v1/jobs/{self.job.pk}/stream/")
         self.assertEqual(response.status_code, 404)
 
     def test_anonymous_is_rejected(self):
-        """آزمون: anonymous is rejected."""
+        """آزمون: ناشناس رد می‌شود."""
         self.client.logout()
         response = self.client.get(f"/api/v1/jobs/{self.job.pk}/stream/")
         self.assertIn(response.status_code, (401, 403))
 
     def settings_ai(self):
-        """هوش مصنوعیِ تنظیمات.
+        """تنظیماتِ هوش‌مصنوعی را برای آزمون می‌دهد.
         خروجی: نتیجهٔ dict.
         """
         from django.conf import settings

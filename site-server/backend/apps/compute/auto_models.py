@@ -38,7 +38,7 @@ class AutoError(ValueError):
 
 
 def _path() -> Path:
-    """مسیر. (داخلی)
+    """مسیرِ فایلِ تنظیماتِ «دانلودِ خودکار».
     خروجی: Path.
     برمی‌گرداند: data_root () / FILE
     """
@@ -46,7 +46,7 @@ def _path() -> Path:
 
 
 def defaults() -> dict:
-    """پیش‌فرض‌ها.
+    """تنظیماتِ پیش‌فرضِ «دانلودِ خودکارِ مدل‌ها» (روشن، فضای رزرو، ...).
     خروجی: dict.
     """
     return {"enabled": True, "reserve_gb": DEFAULT_RESERVE_GB,

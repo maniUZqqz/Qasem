@@ -73,7 +73,7 @@ DEFAULT_VOICE = {"voice_id": "", "speed": 1.0, "gender": ""}
 
 
 def _s(v: Any, n: int) -> str:
-    """تابعِ «s». (داخلی)
+    """متن را تمیز می‌کند (فاصله‌ها یکی) و تا n نویسه می‌برد.
     ورودی: v: Any، n: int؛ خروجی: str.
     برمی‌گرداند: ' '.join (str (v or '').split ())[:n]
     """
@@ -81,7 +81,7 @@ def _s(v: Any, n: int) -> str:
 
 
 def _clean_list(v: Any, max_items: int, max_len: int, *, guard: bool = False) -> list[str]:
-    """پاک‌سازیِ فهرست. (داخلی)
+    """فهرستی از متن‌ها را تمیز می‌کند (تکرار حذف، حداکثر طول)؛ با guard ⇒ ادعاهای ممنوع رد می‌شود.
     ورودی: v: Any، max_items: int، max_len: int، guard: bool = False؛ خروجی: list[str].
     فراخوانی‌ها: _s، copy_guard.check_text.
     """
@@ -99,7 +99,7 @@ def _clean_list(v: Any, max_items: int, max_len: int, *, guard: bool = False) ->
 
 
 def empty() -> dict:
-    """خالی.
+    """پرسونای خالیِ استاندارد.
     خروجی: dict.
     برمی‌گرداند: normalize ({})
     """
@@ -215,7 +215,7 @@ CHAGHER = {
 
 
 def facts_for(store_name: str) -> dict | None:
-    """واقعیت‌ها برای.
+    """واقعیت‌های تأییدشدهٔ برند برای نامِ فروشگاه (اگر ثبت شده) را برمی‌گرداند؛ نبود ⇒ None.
     ورودی: store_name: str؛ خروجی: dict | None.
     """
     name = (store_name or "").strip()
@@ -258,7 +258,7 @@ _ARCH_KEYWORDS: list[tuple[str, tuple[str, ...]]] = [
 
 
 def pick_archetype(*texts: str) -> tuple[str, str]:
-    """انتخابِ کهن‌الگو.
+    """از متن‌ها یک کهن‌الگو (archetype) را حدس می‌زند؛ برمی‌گرداند (کلید، دلیل).
     ورودی: *texts؛ خروجی: tuple[str, str].
     """
     blob = " ".join(t for t in texts if t).lower()
@@ -353,7 +353,7 @@ _NUM = re.compile(r"\d")
 
 
 def diff_keys(a: dict, b: dict) -> list[str]:
-    """مقایسهٔ تفاوتِ کلیدها.
+    """کلیدهایی که مقدارشان بین دو نسخه فرق دارد.
     ورودی: a: dict، b: dict؛ خروجی: list[str].
     برمی‌گرداند: [k for k in b if a.get (k) != b.get (k)]
     """

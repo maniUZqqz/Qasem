@@ -46,7 +46,7 @@ STATE_FA = {"installed": "نصب است", "downloading": "در حالِ دانل
 
 
 def _nodes():
-    """گره‌ها. (داخلی)
+    """گره‌های توانای حذفِ پس‌زمینه.
     خروجی: نتیجهٔ known_nodes | list.
     فراخوانی‌ها: compute.known_nodes.
     """
@@ -59,7 +59,7 @@ def _nodes():
 
 
 def _model_report(node, model_id: str) -> dict:
-    """گزارشِ مدل. (داخلی)
+    """گزارشِ مدلِ model_id از توانمندی‌های گره.
     ورودی: node، model_id: str؛ خروجی: dict.
     """
     rep = ((node.capabilities or {}).get("matting_models") or {}).get(model_id)
@@ -137,7 +137,7 @@ def status(store=None) -> dict:
 # ───────────────────────────── اجرا
 
 def _site_path(asset: PhotoAsset) -> Path:
-    """مسیرِ سایت. (داخلی)
+    """مسیرِ فایلِ ماسکِ RVM ِ دارایی (matting-rvm.png).
     ورودی: asset: PhotoAsset؛ خروجی: Path.
     برمی‌گرداند: services.abs_path (asset.dir_rel) / 'matting-rvm.png'
     """
@@ -228,7 +228,7 @@ def job_state(job) -> dict:
 
 
 def _capable() -> bool:
-    """توانا. (داخلی)
+    """آیا گرهٔ توانایی برای حذفِ پس‌زمینه هست؟
     خروجی: bool.
     برمی‌گرداند: bool (_nodes ())
     """
@@ -236,7 +236,7 @@ def _capable() -> bool:
 
 
 def result_file(job) -> Path | None:
-    """فایلِ نتیجه.
+    """مسیرِ فایلِ نتیجهٔ کارِ حذفِ پس‌زمینه؛ نبود ⇒ None.
     ورودی: job؛ خروجی: Path | None.
     فراخوانی‌ها: compute.output_path.
     """

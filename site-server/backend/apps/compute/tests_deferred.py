@@ -35,7 +35,7 @@ BACKEND = APPS.parent
 
 
 def node(online=True, name="gpu-1", ollama=True):
-    """گره.
+    """کمکیِ آزمون: گرهٔ آنلاینِ ساختگی (با Ollama اختیاری).
     ورودی: online = True، name = «gpu-1»، ollama = True؛ خروجی: نتیجهٔ create.
     """
     return ComputeNode.objects.create(name=name, capabilities={"ollama": ollama, "ollama_models": ["qwen3:8b"]}, last_seen=timezone.now() if online else None)
@@ -57,7 +57,7 @@ class Base(TestCase):
 class DeferQueueTests(Base):
     """گروهِ آزمون‌های «صفِ به‌تعویق‌انداختن» — 5 آزمون."""
     def test_defer_creates_one_durable_waiting_row_and_dedupes(self):
-        """آزمون: defer creates one durable waiting row and dedupes."""
+        """آزمون: defer یک ردیفِ ماندگارِ منتظر می‌سازد و تکراری را حذف می‌کند."""
         node(online=False)
         a = deferred.defer("brandchar.persona", self.store, {"brief": "شاد"}, user=self.user, reason="سرورِ پردازش خاموش است")
         self.assertIsNotNone(a)
@@ -76,19 +76,19 @@ class DeferQueueTests(Base):
         self.assertEqual(deferred.pending_count(), 2)
 
     def test_nothing_is_promised_when_no_node_and_no_metis_exist(self):
-        """آزمون: nothing is promised when no node and no metis exist."""
+        """آزمون: وقتی نه گره هست نه Metis قولی داده نمی‌شود."""
         with override_settings(UPMARKET_AI={**__import__("django.conf").conf.settings.UPMARKET_AI, "AI_API_BASE_URL": "", "AI_API_KEY": ""}):
             self.assertIsNone(deferred.defer("thumbs.ideas", self.store, {"topic": "x"}, user=self.user))
 
     def test_unknown_feature_and_test_mode_do_not_queue(self):
-        """آزمون: unknown feature and test mode do not queue."""
+        """آزمون: ویژگیِ ناشناخته و حالتِ آزمون صف نمی‌شوند."""
         node()
         self.assertIsNone(deferred.defer("no.such.feature", self.store, {}))
         with override_settings(AI_DEFER_FORCE=False):
             self.assertIsNone(deferred.defer("thumbs.ideas", self.store, {"topic": "x"}))
 
     def test_a_placeholder_is_not_cancelled_by_the_job_waker(self):
-        """آزمون: a placeholder is not cancelled by the job waker."""
+        """آزمون: جایگزین را بیدارکنندهٔ کار لغو نمی‌کند."""
         node(online=True)
         q = deferred.defer("thumbs.ideas", self.store, {"topic": "x"}, user=self.user)
         with mock.patch.object(park, "_dispatch") as dispatch:
@@ -97,7 +97,7 @@ class DeferQueueTests(Base):
         self.assertEqual(ComputeJob.objects.get(uid=q["uid"]).state, ComputeJob.State.QUEUED)
 
     def test_registry_functions_exist_and_take_the_run_arguments(self):
-        """آزمون: registry functions exist and take the run arguments."""
+        """آزمون: توابعِ رجیستری هستند و آرگومان‌های اجرا را می‌گیرند."""
         for key, spec in deferred.FEATURES.items():
             fn = deferred._resolve(spec["fn"])
             sig = inspect.signature(fn)
@@ -111,13 +111,13 @@ class DeferQueueTests(Base):
 class WakeTests(Base):
     """گروهِ آزمون‌های «بیدار کردن» — 4 آزمون."""
     def queue_one(self):
-        """یکِ صف.
+        """یک درخواستِ صف‌دار می‌سازد.
         خروجی: نتیجهٔ defer.
         """
         return deferred.defer("thumbs.ideas", self.store, {"topic": "x"}, user=self.user)
 
     def test_offline_node_and_open_metis_circuit_do_nothing(self):
-        """آزمون: offline node and open metis circuit do nothing."""
+        """آزمون: گرهٔ آفلاین و مدارِ باز Metis کاری نمی‌کنند."""
         node(online=False)
         self.queue_one()
         with mock.patch("services.ai.priority.metis_configured", return_value=True), \
@@ -127,7 +127,7 @@ class WakeTests(Base):
         delay.assert_not_called()
 
     def test_online_node_dispatches_exactly_one_per_minute(self):
-        """آزمون: online node dispatches exactly one per minute."""
+        """آزمون: گرهٔ آنلاین در هر دقیقه دقیقاً یکی را می‌فرستد."""
         node(online=True)
         self.queue_one()
         deferred.defer("thumbs.ideas", self.store, {"topic": "y"}, user=self.user)
@@ -137,7 +137,7 @@ class WakeTests(Base):
         self.assertEqual(delay.call_count, 1)
 
     def test_metis_back_with_closed_circuit_is_enough_without_a_node(self):
-        """آزمون: metis back with closed circuit is enough without a node."""
+        """آزمون: بازگشتِ Metis با مدارِ بسته بدونِ گره کافی است."""
         node(online=False)
         self.queue_one()
         with mock.patch("services.ai.priority.metis_configured", return_value=True), \
@@ -147,7 +147,7 @@ class WakeTests(Base):
         delay.assert_called_once()
 
     def test_a_stale_dispatch_is_retried_later(self):
-        """آزمون: a stale dispatch is retried later."""
+        """آزمون: فرستادنِ کهنه بعداً دوباره امتحان می‌شود."""
         node(online=True)
         q = self.queue_one()
         row = ComputeJob.objects.get(uid=q["uid"])
@@ -168,7 +168,7 @@ class RunTests(Base):
         node(online=True)
 
     def run_with(self, fn, feature="thumbs.ideas", params=None):
-        """اجرای با.
+        """درخواستِ صف‌دار را با تابعِ داده‌شده اجرا می‌کند.
         ورودی: fn، feature = «thumbs.ideas»، params = None؛ خروجی: tuple (2 مقدار).
         اثر: افزودن به صفِ پردازش (compute)؛ فراخوانی‌ها: deferred.defer، deferred.run.
         """
@@ -179,7 +179,7 @@ class RunTests(Base):
         return q, out
 
     def test_success_writes_the_result_and_removes_the_row(self):
-        """آزمون: success writes the result and removes the row."""
+        """آزمون: موفقیت نتیجه را می‌نویسد و ردیف را برمی‌دارد."""
         q, out = self.run_with(lambda store, **kw: {"via": "ai", "ideas": [1, 2], "uid_user": kw.get("_user_id")})
         self.assertEqual(out, "done")
         self.assertFalse(ComputeJob.objects.filter(uid=q["uid"]).exists())
@@ -189,7 +189,7 @@ class RunTests(Base):
         self.assertEqual(doc["result"]["uid_user"], self.user.pk)
 
     def test_ai_still_down_keeps_it_queued_with_a_counter(self):
-        """آزمون: ai still down keeps it queued with a counter."""
+        """آزمون: هوش‌مصنوعیِ هنوز خاموش با شمارنده در صف می‌ماند."""
         q, out = self.run_with(lambda store, **kw: {"via": "rules", "ai": {"reason": "سرور خاموش"}})
         self.assertEqual(out, "requeued")
         row = ComputeJob.objects.get(uid=q["uid"])
@@ -199,7 +199,7 @@ class RunTests(Base):
         self.assertEqual(deferred.status(q["uid"])["state"], "queued")
 
     def test_an_outage_exception_requeues_and_a_bug_fails_with_a_persian_status(self):
-        """آزمون: an outage exception requeues and a bug fails with a persian status."""
+        """آزمون: استثنای قطعی دوباره صف می‌شود و باگ با وضعِ فارسی شکست می‌خورد."""
         class Down(Exception):
             """خطای اختصاصی «down»؛ از Exception."""
             parkable = True
@@ -212,14 +212,14 @@ class RunTests(Base):
         self.assertIn("خراب", deferred.status(q2["uid"])["error"])
 
     def test_cancel_marks_the_result_cancelled(self):
-        """آزمون: cancel marks the result cancelled."""
+        """آزمون: لغو نتیجه را «لغوشده» می‌کند."""
         q = deferred.defer("thumbs.ideas", self.store, {"topic": "z"}, user=self.user)
         self.assertTrue(deferred.cancel(q["uid"]))
         self.assertEqual(deferred.status(q["uid"])["state"], "cancelled")
         self.assertFalse(deferred.cancel(q["uid"]))
 
     def test_too_old_requests_are_dropped_with_a_clear_reason(self):
-        """آزمون: too old requests are dropped with a clear reason."""
+        """آزمون: درخواست‌های خیلی قدیمی با دلیلِ روشن کنار گذاشته می‌شوند."""
         q = deferred.defer("thumbs.ideas", self.store, {"topic": "old"}, user=self.user)
         row = ComputeJob.objects.get(uid=q["uid"])
         d = dict(row.payload["deferred"])
@@ -230,11 +230,11 @@ class RunTests(Base):
         self.assertIn("۷۲ ساعت", deferred.status(q["uid"])["error"])
 
     def test_run_uses_the_long_wait_inside_a_deferred_run(self):
-        """آزمون: run uses the long wait inside a deferred run."""
+        """آزمون: اجرا داخلِ اجرای صف‌دار از انتظارِ بلند استفاده می‌کند."""
         seen = []
 
         def probe(store, **kw):
-            """کاوش. (تودرتو)
+            """جایگزینی که اجرای داخلِ اجرای صف‌دار را ثبت می‌کند.
             ورودی: store، **kw؛ خروجی: dict با کلیدهای via.
             """
             seen.append(deferred.in_deferred_run())
@@ -246,7 +246,7 @@ class RunTests(Base):
 
 
 def _fake(store, **kw):  # replaced per test (mock.patch above)
-    """ساختگی. (داخلی)
+    """جایگزینِ پیش‌فرض که اگر پچ نشود خطا می‌دهد.
     ورودی: store، **kw.
     """
     raise AssertionError("not patched")
@@ -255,7 +255,7 @@ def _fake(store, **kw):  # replaced per test (mock.patch above)
 class ApiTests(Base):
     """گروهِ آزمون‌های «API» — 2 آزمون."""
     def test_status_is_private_to_the_store_and_staff(self):
-        """آزمون: status is private to the store and staff."""
+        """آزمون: وضع برای فروشگاه و کارکنان خصوصی است."""
         node()
         q = deferred.defer("thumbs.ideas", self.store, {"topic": "x"}, user=self.user)
         url = "/api/v1/compute/deferred/%s/" % q["uid"]
@@ -277,7 +277,7 @@ class ApiTests(Base):
         self.assertEqual(owner.get(url).json()["state"], "cancelled")
 
     def test_platform_level_requests_are_staff_only(self):
-        """آزمون: platform level requests are staff only."""
+        """آزمون: درخواست‌های سطحِ پلتفرم فقط کارکنان‌اند."""
         node()
         q = deferred.defer("growth.writer", None, {"version_id": 1})
         self.assertIsNotNone(q)
@@ -301,7 +301,7 @@ class FeatureHookTests(Base):
         self.client.force_authenticate(self.user)
 
     def outage(self, parkable=True):
-        """قطعی.
+        """قطعیِ هوش‌مصنوعی (قابلِ پارک یا نه) را شبیه‌سازی می‌کند.
         ورودی: parkable = True؛ خروجی: نتیجهٔ AIUnavailable.
         """
         from apps.ideabank import ai as IA
@@ -309,7 +309,7 @@ class FeatureHookTests(Base):
         return IA.AIUnavailable("سرورِ پردازش خاموش است؛ متیس: اعتبار تمام شده (۴۰۲)", parkable=parkable)
 
     def test_persona_draft_is_queued_and_keeps_the_rule_draft(self):
-        """آزمون: persona draft is queued and keeps the rule draft."""
+        """آزمون: پیش‌نویسِ پرسونا در صف می‌رود و پیش‌نویسِ قاعده‌ای را نگه می‌دارد."""
         from apps.brandchar import persona_ai
 
         with mock.patch.object(persona_ai, "default_ask", side_effect=self.outage()):
@@ -322,7 +322,7 @@ class FeatureHookTests(Base):
         self.assertEqual(deferred.pending_count(), 1)
 
     def test_persona_draft_without_a_parkable_reason_is_not_queued(self):
-        """آزمون: persona draft without a parkable reason is not queued."""
+        """آزمون: پیش‌نویسِ پرسونا بدونِ دلیلِ قابل‌پارک صف نمی‌شود."""
         from apps.brandchar import persona_ai
 
         with mock.patch.object(persona_ai, "default_ask", side_effect=self.outage(parkable=False)):
@@ -331,7 +331,7 @@ class FeatureHookTests(Base):
         self.assertEqual(deferred.pending_count(), 0)
 
     def test_concepts_are_queued(self):
-        """آزمون: concepts are queued."""
+        """آزمون: ایده‌های شخصیت صف می‌شوند."""
         from apps.brandchar import concepts
 
         with mock.patch.object(concepts, "default_ask", side_effect=self.outage()):
@@ -341,7 +341,7 @@ class FeatureHookTests(Base):
         self.assertTrue(r.json()["options"], "the rule-based ideas are still there")
 
     def test_ideabank_is_queued(self):
-        """آزمون: ideabank is queued."""
+        """آزمون: بانکِ ایده صف می‌شود."""
         from apps.ideabank import ai as IA
 
         with mock.patch.object(IA, "default_ask", side_effect=self.outage()):
@@ -353,7 +353,7 @@ class FeatureHookTests(Base):
         self.assertIn("در صف تا روشن شدنِ سرورِ پردازش", data["message"])
 
     def test_thumbs_ideas_are_queued(self):
-        """آزمون: thumbs ideas are queued."""
+        """آزمون: ایده‌های تامنیل صف می‌شوند."""
         from apps.thumbs import ideation
 
         err = ideation.AIUnavailable("سرورِ پردازش خاموش است")
@@ -364,7 +364,7 @@ class FeatureHookTests(Base):
         self.assertEqual(r.json()["queued"]["feature"], "thumbs.ideas")
 
     def test_motion_code_returns_202_with_a_queue_ticket(self):
-        """آزمون: motion code returns 202 with a queue ticket."""
+        """آزمون: کدِ موشن ۲۰۲ با بلیتِ صف می‌دهد."""
         from apps.motion import ai as motion_ai
 
         err = motion_ai.AIUnavailable("هوش مصنوعی الان در دسترس نیست: سرورِ پردازش خاموش است", parkable=True)
@@ -374,7 +374,7 @@ class FeatureHookTests(Base):
         self.assertEqual(r.json()["queued"]["feature"], "motion.code")
 
     def test_growth_writer_failure_queues_a_platform_request(self):
-        """آزمون: growth writer failure queues a platform request."""
+        """آزمون: شکستِ نویسندهٔ رشد یک درخواستِ سطحِ پلتفرم صف می‌کند."""
         from apps.growth_engine.knowledge.services import ai as growth_ai
 
         class Down(Exception):
@@ -390,7 +390,7 @@ class FeatureHookTests(Base):
 class OutageClassificationTests(SimpleTestCase):
     """گروهِ آزمون‌های «classification قطعی» — 2 آزمون."""
     def test_chain_and_flag(self):
-        """آزمون: chain and flag."""
+        """آزمون: زنجیره و پرچم."""
         class Inner(Exception):
             """خطای اختصاصی «داخلی»؛ از Exception."""
             parkable = True
@@ -405,7 +405,7 @@ class OutageClassificationTests(SimpleTestCase):
         self.assertFalse(deferred.is_outage(ValueError("plain bug")))
 
     def test_real_router_failures(self):
-        """آزمون: real router failures."""
+        """آزمون: شکست‌های واقعیِ مسیریاب."""
         from services.ai.priority import Failure
         from services.ai.routing import AllProvidersFailed
 
@@ -426,7 +426,7 @@ class RouteOrderTests(TestCase):
         self.store = Store.objects.create(owner=self.user, name="s")
 
     def router(self, local_ok, metis_ok, store_policy=None):
-        """متدِ «router».
+        """مسیریابِ هوش‌مصنوعی را با وضعِ محلی و Metis و سیاستِ فروشگاه می‌سازد.
         ورودی: local_ok، metis_ok، store_policy = None؛ خروجی: tuple (3 مقدار).
         فراخوانی‌ها: routing.RoutedTextProvider، Fallback، routing.NodeFailed، RuntimeError.
         """
@@ -437,13 +437,13 @@ class RouteOrderTests(TestCase):
         class Fallback:
             """کلاسِ «جایگزین»؛ متدهای عمومی: select_models، generate."""
             def select_models(self, c):
-                """انتخابِ مدل‌ها. (تودرتو)
+                """مدل‌های ساختگی را برمی‌گرداند.
                 ورودی: c؛ خروجی: list.
                 """
                 return ["m"]
 
             def generate(self, prompt, model=None, **kw):
-                """تولید. (تودرتو)
+                """تولیدِ ساختگی که فراخوانیِ Metis را ثبت می‌کند.
                 ورودی: prompt، model = None، **kw؛ خروجی: str.
                 خطا: RuntimeError؛ فراخوانی‌ها: RuntimeError.
                 """
@@ -455,7 +455,7 @@ class RouteOrderTests(TestCase):
         r = routing.RoutedTextProvider(Fallback(), task="t", kind="text")
 
         def local(prov, model):
-            """محلی. (تودرتو)
+            """تولیدِ ساختگیِ محلی که فراخوانی را ثبت می‌کند.
             ورودی: prov، model؛ خروجی: str.
             خطا: routing.NodeFailed؛ فراخوانی‌ها: routing.NodeFailed.
             """
@@ -468,7 +468,7 @@ class RouteOrderTests(TestCase):
 
     @override_settings(AI_ROUTE_FORCE=True)
     def test_default_order_is_local_then_metis(self):
-        """آزمون: default order is local then metis."""
+        """آزمون: ترتیبِ پیش‌فرض اول گره بعد Metis است."""
         from services.ai import priority
 
         self.assertEqual(priority.config().order("text"), ["local", "metis"])
@@ -477,7 +477,7 @@ class RouteOrderTests(TestCase):
 
     @override_settings(AI_ROUTE_FORCE=True)
     def test_online_node_answers_and_metis_is_never_called(self):
-        """آزمون: online node answers and metis is never called."""
+        """آزمون: گرهٔ آنلاین جواب می‌دهد و Metis هرگز صدا نمی‌خورد."""
         node(online=True)
         r, calls, local = self.router(True, True)
         with mock.patch("services.ai.routing.node_state", return_value={"ready": True, "model": "qwen3:8b", "wanted": "gemma3:12b", "chain": ["qwen3:8b"], "has_model": True,
@@ -487,7 +487,7 @@ class RouteOrderTests(TestCase):
 
     @override_settings(AI_ROUTE_FORCE=True)
     def test_node_down_then_metis_answers(self):
-        """آزمون: node down then metis answers."""
+        """آزمون: گره خاموش و Metis جواب می‌دهد."""
         node(online=False)
         r, calls, local = self.router(False, True)
         out = r._route(local, lambda has_alt: (r.fallback.generate("p"), "gpt"))
@@ -496,7 +496,7 @@ class RouteOrderTests(TestCase):
 
     @override_settings(AI_ROUTE_FORCE=True)
     def test_both_down_with_a_registered_node_is_a_queueable_outage(self):
-        """آزمون: both down with a registered node is a queueable outage."""
+        """آزمون: هر دو خاموش با گرهٔ ثبت‌شده یک قطعیِ قابلِ صف است."""
         from services.ai import routing
 
         node(online=False)
@@ -508,7 +508,7 @@ class RouteOrderTests(TestCase):
 
     @override_settings(AI_ROUTE_FORCE=True)
     def test_local_only_policy_never_reaches_metis(self):
-        """آزمون: local only policy never reaches metis."""
+        """آزمون: سیاستِ فقط‌محلی هرگز به Metis نمی‌رسد."""
         from services.ai import gateway
 
         node(online=False)
@@ -534,7 +534,7 @@ PATTERNS = (r"OllamaProvider\(", r"OpenAICompatProvider\(", r"api\.metisai", r"/
 class RouteAuditTests(SimpleTestCase):
     """گروهِ آزمون‌های «ممیزیِ مسیر» — 3 آزمون."""
     def test_no_feature_talks_to_a_model_provider_around_the_gateway(self):
-        """آزمون: no feature talks to a model provider around the gateway."""
+        """آزمون: هیچ ویژگی‌ای دورِ دروازه با تأمین‌کنندهٔ مدل حرف نمی‌زند."""
         bad = []
         for path in sorted(APPS.rglob("*.py")):
             rel = path.relative_to(BACKEND).as_posix()
@@ -573,7 +573,7 @@ class C21TranslateTests(Base):
     TEXTS = ["Build faster with our platform today", "Pricing"]
 
     def test_an_outage_is_marked_parkable_so_the_view_can_queue_it(self):
-        """آزمون: an outage is marked parkable so the view can queue it."""
+        """آزمون: قطعی قابلِ‌پارک علامت می‌خورد تا نما بتواند صف کند."""
         from apps.projects.builder import c21_translate as TR
 
         class Down(Exception):
@@ -581,7 +581,7 @@ class C21TranslateTests(Base):
             parkable = True
 
         def boom(system, user):
-            """متدِ «boom». (تودرتو)
+            """جایگزینی که خطای «گره خاموش» می‌اندازد.
             ورودی: system، user.
             """
             raise Down("گره خاموش")
@@ -592,7 +592,7 @@ class C21TranslateTests(Base):
         self.assertTrue(info["parkable"])
 
         def bug(system, user):
-            """متدِ «bug». (تودرتو)
+            """جایگزینی که خطای ساده (باگ) می‌اندازد.
             ورودی: system، user.
             """
             raise ValueError("پاسخِ خراب")
@@ -601,7 +601,7 @@ class C21TranslateTests(Base):
         self.assertFalse(info2.get("parkable"))
 
     def test_deferred_translate_returns_texts_and_seed_or_requeues(self):
-        """آزمون: deferred translate returns texts and seed or requeues."""
+        """آزمون: ترجمهٔ صف‌دار متن‌ها و بذر را برمی‌گرداند یا دوباره صف می‌شود."""
         from apps.projects import c21_api
 
         rec = {"key": "lib/x", "texts": list(self.TEXTS), "links": [], "images": []}
@@ -622,7 +622,7 @@ class C21TranslateTests(Base):
                 c21_api.deferred_translate(None, key="lib/x")
 
     def test_the_block_endpoint_queues_the_translation(self):
-        """آزمون: the block endpoint queues the translation."""
+        """آزمون: نقطهٔ پایانیِ بلوک ترجمه را صف می‌کند."""
         from apps.projects import c21_api
 
         node()
@@ -652,7 +652,7 @@ class ShootPlanTests(Base):
         self.product = Product.objects.create(store=self.store, name="دمبلِ تنظیم‌پذیر", is_available=True)
 
     def session(self):
-        """نشست.
+        """جلسهٔ فیلم‌برداریِ نمونه می‌سازد.
         خروجی: نتیجهٔ create_session.
         """
         from apps.shoot import services
@@ -660,7 +660,7 @@ class ShootPlanTests(Base):
         return services.create_session(self.store, self.product, self.user, purpose="ad", analyze=True)
 
     def test_an_outage_queues_the_analysis_and_keeps_the_template(self):
-        """آزمون: an outage queues the analysis and keeps the template."""
+        """آزمون: قطعی تحلیل را صف می‌کند و الگو را نگه می‌دارد."""
         from apps.shoot import plan as planmod, services
 
         s = self.session()
@@ -674,7 +674,7 @@ class ShootPlanTests(Base):
         self.assertTrue(any("در صف تا روشن شدنِ سرورِ پردازش" in n for n in out.plan["notes"]))
 
     def test_no_queue_when_the_failure_is_not_an_outage(self):
-        """آزمون: no queue when the failure is not an outage."""
+        """آزمون: وقتی خطا قطعی نیست صف نمی‌شود."""
         from apps.shoot import plan as planmod, services
 
         s = self.session()
@@ -685,7 +685,7 @@ class ShootPlanTests(Base):
         defer.assert_not_called()
 
     def test_the_queued_run_replaces_the_template_unless_the_user_started(self):
-        """آزمون: the queued run replaces the template unless the user started."""
+        """آزمون: اجرای صف‌دار الگو را جایگزین می‌کند مگر کاربر شروع کرده باشد."""
         from apps.shoot import plan as planmod, services
 
         s = self.session()

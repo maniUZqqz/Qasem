@@ -29,20 +29,20 @@ BLOCK_RE = re.compile(r"```json\s*\n(.*?)\n```", re.S)
 
 
 def docs_dir() -> Path:
-    """پوشهٔ سند‌ها.
+    """پوشهٔ فایل‌های قراردادِ آزمون (docs/selftests یا NM_SELFTEST_DOCS).
     خروجی: Path.
     """
     return Path(getattr(settings, "NM_SELFTEST_DOCS", "") or Path(settings.BASE_DIR).parent / "docs" / "selftests")
 
 
 def _checker(rule: dict):
-    """تابعِ «checker». (داخلی)
+    """سازندهٔ تابعِ سنجشِ خروجی از روی «قاعده»ی نوشته‌شده در فایلِ قرارداد.
     ورودی: rule: dict؛ خروجی: مقدارِ check.
     فراخوانی‌ها: job.outputs، Verdict.passed، Verdict.failed، ctx.read_json، ctx.meta،
     ctx.read_output.
     """
     def check(ctx, job):
-        """بررسی. (تودرتو)
+        """خروجی‌های کار را با قاعدهٔ قرارداد می‌سنجد و حکم می‌دهد.
         ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
         فراخوانی‌ها: job.outputs، Verdict.passed، Verdict.failed، ctx.read_json، ctx.meta،
         ctx.read_output.
@@ -79,11 +79,11 @@ def _checker(rule: dict):
 
 
 def _available(req: dict):
-    """در دسترس. (داخلی)
+    """سازندهٔ شرطِ «در دسترس بودن» از روی نیازهای فایلِ قرارداد.
     ورودی: req: dict؛ خروجی: مقدارِ fn.
     """
     def fn(node):
-        """تابع. (تودرتو)
+        """آیا گره همهٔ نیازهای آزمون را (قابلیت‌ها) دارد؟ برمی‌گرداند (بله/نه، دلیل).
         ورودی: node؛ خروجی: tuple (2 مقدار).
         """
         caps = node.capabilities or {}
@@ -99,7 +99,7 @@ def _available(req: dict):
 
 
 def from_block(obj: dict) -> SelfTest:
-    """از بلوک.
+    """از یک بلوکِ JSON ِ فایلِ قرارداد یک SelfTest می‌سازد؛ بلوکِ ناقص ⇒ خطا.
     ورودی: obj: dict؛ خروجی: SelfTest.
     خطا: ValueError؛ فراخوانی‌ها: SelfTest، ValueError، base64.b64decode، Spec، _checker،
     _available.
@@ -110,7 +110,7 @@ def from_block(obj: dict) -> SelfTest:
     key = re.sub(r"[^a-z0-9_]", "_", str(obj["key"]).lower())[:40]
 
     def build(ctx):
-        """ساخت. (تودرتو)
+        """مشخصاتِ کارِ آزمونِ قرارداد را از payload و فایل‌های بلوک می‌سازد.
         ورودی: ctx؛ خروجی: نتیجهٔ Spec.
         """
         return Spec(str(obj["kind"]), dict(obj.get("payload") or {}), dict(files), timeout_s=int(obj.get("timeout_s") or 900))

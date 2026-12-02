@@ -16,7 +16,7 @@ User = get_user_model()
 
 
 def good_ai(store, prompt):
-    """هوش مصنوعیِ good.
+    """پاسخِ ساختگیِ مدل با JSON ِ ایده‌ها.
     ورودی: store، prompt؛ خروجی: tuple (2 مقدار).
     """
     assert "Persian" in prompt and "JSON" in prompt
@@ -34,7 +34,7 @@ def good_ai(store, prompt):
 class RuleIdeasTests(SimpleTestCase):
     """گروهِ آزمون‌های «ایده‌های قاعده» — 6 آزمون."""
     def test_rules_are_deterministic_persian_and_varied(self):
-        """آزمون: rules are deterministic persian and varied."""
+        """آزمون: قاعده‌ها قطعی، فارسی و متنوع‌اند."""
         ideas = hooks.rule_ideas("برنامهٔ ورزشی شخصی", fmt="youtube", count=6)
         self.assertEqual(len(ideas), 6)
         self.assertGreaterEqual(len({i["style"] for i in ideas}), 3)
@@ -48,7 +48,7 @@ class RuleIdeasTests(SimpleTestCase):
         self.assertNotEqual([i["title"] for i in ideas], [i["title"] for i in hooks.rule_ideas("برنامهٔ ورزشی شخصی", fmt="youtube", count=6, variation=1)])
 
     def test_no_invented_prices_or_statistics(self):
-        """آزمون: no invented prices or statistics."""
+        """آزمون: قیمت یا آمارِ جعلی نیست."""
         for fmt in ("youtube", "story", "poster", "pinterest"):
             for i in hooks.rule_ideas("تغذیهٔ ورزشکاران", fmt=fmt, count=8):
                 for text in (i["title"], i["subtitle"], i["badge"], i["kicker"]):
@@ -56,7 +56,7 @@ class RuleIdeasTests(SimpleTestCase):
                         self.assertNotIn(risky, text, (fmt, text))
 
     def test_number_only_in_list_formulas(self):
-        """آزمون: number only in list formulas."""
+        """آزمون: عدد فقط در فرمول‌های فهرستی است."""
         ideas = hooks.rule_ideas("عادت‌های سالم", fmt="youtube", count=8, number=7)
         for i in ideas:
             if i["number"]:
@@ -66,18 +66,18 @@ class RuleIdeasTests(SimpleTestCase):
                 self.assertFalse(any(ch in i["title"] for ch in "۰۱۲۳۴۵۶۷۸۹"), i["title"])
 
     def test_versus_needs_two_sides(self):
-        """آزمون: versus needs two sides."""
+        """آزمون: versus دو طرف می‌خواهد."""
         self.assertTrue(any(i["style"] == "versus" for i in hooks.rule_ideas("دمبل یا هالتر", fmt="youtube", count=8)))
         self.assertFalse(any(i["style"] == "versus" for i in hooks.rule_ideas("دمبل", fmt="youtube", count=8)))
         self.assertEqual(hooks.split_versus("دمبل در برابر هالتر"), ("دمبل", "هالتر"))
 
     def test_platform_changes_the_first_style(self):
-        """آزمون: platform changes the first style."""
+        """آزمون: پلتفرم اولین سبک را عوض می‌کند."""
         self.assertIn(hooks.rule_ideas("چای سبز", fmt="poster", count=3)[0]["style"], hooks.PLATFORM_STYLES["poster"])
         self.assertEqual(hooks.rule_ideas("", fmt="youtube"), [])
 
     def test_product_ideas_carry_real_price_only_when_given(self):
-        """آزمون: product ideas carry real price only when given."""
+        """آزمون: ایده‌های محصول فقط وقتی داده شود قیمتِ واقعی دارند."""
         ideas = hooks.rule_ideas("x", fmt="ig_portrait", count=8, product={"name": "قهوهٔ ترک", "price_text": "۲۰۰٬۰۰۰ تومان", "short": "دان‌هٔ تازه"})
         prod = [i for i in ideas if i["formula"] == "new_product"]
         self.assertTrue(prod)
@@ -90,7 +90,7 @@ class RuleIdeasTests(SimpleTestCase):
 class MoodboardTests(SimpleTestCase):
     """گروهِ آزمون‌های «مودبورد» — 1 آزمون."""
     def test_archetypes_are_curated_not_scraped(self):
-        """آزمون: archetypes are curated not scraped."""
+        """آزمون: کهن‌الگوها گزینش‌شده‌اند نه خزیده."""
         self.assertGreaterEqual(len(archetypes.ARCHETYPES), 10)
         origins = {a["origin"] for a in archetypes.ARCHETYPES}
         self.assertTrue({"video", "poster", "pinterest"} <= origins)
@@ -115,7 +115,7 @@ class IdeateTests(TestCase):
         self.store = Store.objects.create(owner=self.owner, name="چغر", target_audience="مربی‌های باشگاه", description="دستیارِ مربی")
 
     def test_fallback_without_ai(self):
-        """آزمون: fallback without ai."""
+        """آزمون: بدونِ هوش‌مصنوعی جایگزین."""
         out = ideation.ideate(self.store, "برنامهٔ ورزشی", fmt="youtube", use_ai=False)
         self.assertEqual(out["via"], "rules")
         self.assertFalse(out["ai"]["tried"])
@@ -127,9 +127,9 @@ class IdeateTests(TestCase):
         self.assertIn("فرمول", out["message"])
 
     def test_ai_unavailable_degrades_with_clear_message(self):
-        """آزمون: ai unavailable degrades with clear message."""
+        """آزمون: خاموشیِ هوش‌مصنوعی با پیامِ روشن تنزل می‌کند."""
         def dead(store, prompt):
-            """متدِ «dead». (تودرتو)
+            """جایگزینی که «اعتبارِ متیس تمام شد» می‌اندازد.
             ورودی: store، prompt.
             """
             raise ideation.AIUnavailable("اعتبارِ متیس تمام شده است (۴۰۲).")
@@ -143,7 +143,7 @@ class IdeateTests(TestCase):
         self.assertTrue(out["ideas"])
 
     def test_raw_service_errors_become_one_persian_sentence(self):
-        """آزمون: raw service errors become one persian sentence."""
+        """آزمون: خطاهای خامِ سرویس به یک جملهٔ فارسی تبدیل می‌شوند."""
         raw = 'خطای سرویس (۴۰۲): {"error": {"message":"Insufficient credit, please top up","code":"insufficient_credit"}}'
         self.assertEqual(hooks.friendly_reason(raw), "اعتبارِ سرویسِ ابری (متیس) تمام شده است (۴۰۲)")
         out = hooks.friendly_reason('سرورِ پردازش پاسخ نداد {"detail": {"a": 1}}   دوباره امتحان کنید')
@@ -153,15 +153,15 @@ class IdeateTests(TestCase):
         self.assertEqual(hooks.friendly_reason(None), "")
 
     def test_default_ask_never_hits_the_network_under_test(self):
-        """آزمون: default ask never hits the network under test."""
+        """آزمون: ask پیش‌فرض در آزمون هرگز به شبکه نمی‌رود."""
         out = ideation.ideate(self.store, "تغذیهٔ ورزشی")      # بدونِ ask ⇒ _default_ask ⇒ زیرِ آزمون AIUnavailable
         self.assertEqual(out["via"], "rules")
         self.assertIn("آزمون", out["ai"]["reason"])
 
     def test_unexpected_ai_crash_still_gives_ideas(self):
-        """آزمون: unexpected ai crash still gives ideas."""
+        """آزمون: خرابیِ غیرمنتظرهٔ هوش‌مصنوعی هنوز ایده می‌دهد."""
         def boom(store, prompt):
-            """متدِ «boom». (تودرتو)
+            """جایگزینی که خطای غیرمنتظره می‌اندازد.
             ورودی: store، prompt.
             """
             raise RuntimeError("kaboom")
@@ -171,7 +171,7 @@ class IdeateTests(TestCase):
         self.assertIn("kaboom", out["ai"]["reason"])
 
     def test_ai_path_is_validated(self):
-        """آزمون: ai path is validated."""
+        """آزمون: مسیرِ هوش‌مصنوعی اعتبارسنجی می‌شود."""
         out = ideation.ideate(self.store, "برنامهٔ ورزشی", ask=good_ai, count=5)
         titles = [i["title"] for i in out["ideas"] if i["source"] == "ai"]
         self.assertEqual(len(titles), 3)
@@ -194,20 +194,20 @@ class IdeateTests(TestCase):
         self.assertEqual(out["ai"]["label"], "لوکال (qwen3:8b)")
 
     def test_ai_with_nothing_valid_falls_back(self):
-        """آزمون: ai with nothing valid falls back."""
+        """آزمون: هوش‌مصنوعیِ بدونِ خروجیِ معتبر به جایگزین برمی‌گردد."""
         out = ideation.ideate(self.store, "یوگا", ask=lambda s, p: ({"ideas": [{"title": "۸۰٪ تخفیف", "style": "neon"}]}, {}))
         self.assertEqual(out["via"], "rules")
         self.assertIn("جوابِ قابل‌استفاده", out["ai"]["reason"])
 
     def test_claims_present_in_the_source_are_allowed(self):
-        """آزمون: claims present in the source are allowed."""
+        """آزمون: ادعاهای موجود در منبع مجازند."""
         ask = lambda s, p: ({"ideas": [{"title": "تخفیفِ *ویژهٔ* پاییز", "style": "news_bold"}, {"title": "پیشنهادِ *ویژه* برای شما", "style": "face_text"},
                                        {"title": "*ورزش* با تخفیف", "style": "neon"}]}, {})
         out = ideation.ideate(self.store, "تخفیفِ پاییزه", ask=ask)
         self.assertTrue(any("تخفیف" in i["title"] for i in out["ideas"] if i["source"] == "ai"))
 
     def test_product_topic_and_price_flag(self):
-        """آزمون: product topic and price flag."""
+        """آزمون: موضوعِ محصول و پرچمِ قیمت."""
         p = Product.objects.create(store=self.store, name="قهوهٔ ترک", price=200_000, short_description="دانهٔ تازه")
         out = ideation.ideate(self.store, "", product=p, fmt="ig_portrait", use_ai=False, count=8)
         self.assertTrue(any(i["title"] == "قهوهٔ ترک" for i in out["ideas"]))
@@ -217,16 +217,16 @@ class IdeateTests(TestCase):
         self.assertTrue(badges and all("۲۰۰٬۰۰۰" in b for b in badges), badges)
 
     def test_empty_topic_is_an_error(self):
-        """آزمون: empty topic is an error."""
+        """آزمون: موضوعِ خالی خطاست."""
         with self.assertRaises(ValueError):
             ideation.ideate(self.store, "   ", use_ai=False)
 
     def test_prompt_contains_only_known_facts(self):
-        """آزمون: prompt contains only known facts."""
+        """آزمون: پرامپت فقط واقعیت‌های شناخته را دارد."""
         seen = {}
 
         def spy(store, prompt):
-            """متدِ «spy». (تودرتو)
+            """جاسوسِ پرامپت: آن را ثبت می‌کند.
             ورودی: store، prompt؛ خروجی: tuple (2 مقدار).
             """
             seen["p"] = prompt

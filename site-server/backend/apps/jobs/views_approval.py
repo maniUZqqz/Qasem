@@ -33,7 +33,7 @@ from .serializers import JobSerializer
 
 
 def _job(request, pk, permission=access.CONTENT):
-    """کار. (داخلی)
+    """کارِ pk را فقط اگر در فروشگاه‌های در دسترسِ کاربر باشد برمی‌گرداند (با بررسیِ سطحِ دسترسی)؛ نبود ⇒ خطا.
     ورودی: request، pk، permission = access.CONTENT؛ خروجی: مقدارِ job.
     مدل‌ها: Job؛ خطا: Http404؛ فراخوانی‌ها: access.stores_for، access.get_store، Http404.
     """

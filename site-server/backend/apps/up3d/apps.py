@@ -39,7 +39,8 @@ class Up3dConfig(AppConfig):
             return
 
         def _persian_text(text, provider, voice):
-            """فارسی (متن). (داخلی، تودرتو)
+            """متنی را اگر فارسی نبود همان‌طور برمی‌گرداند؛ و گرنه با تأمین‌کنندهٔ گفتار برای صدا
+            آماده می‌کند.
             ورودی: text، provider، voice؛ خروجی: مقدارِ text | نتیجهٔ text_for.
             """
             if not _PERSIAN.search(text or ""):

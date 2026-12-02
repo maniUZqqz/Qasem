@@ -49,7 +49,8 @@ class ShootError(Exception):
 # ───────────────────────────── جلسه
 
 def create_session(store, product, user, *, purpose: str, analyze: bool) -> ShootSession:
-    """ایجادِ نشست.
+    """جلسهٔ فیلم‌برداری/عکس‌برداریِ تازه برای یک محصول می‌سازد: طرحِ پایه از قالب و (اگر analyze)
+    تحلیلِ هوشمندِ طرح.
     ورودی: store، product، user، purpose: str، analyze: bool؛ خروجی: ShootSession.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: ShootSession؛ فراخوانی‌ها: planmod.template_plan،
     objects.create.
@@ -65,7 +66,8 @@ def create_session(store, product, user, *, purpose: str, analyze: bool) -> Shoo
 
 
 def run_analysis(session: ShootSession) -> ShootSession:
-    """اجرای تحلیل.
+    """طرحِ جلسه را با تحلیلِ هوشمندِ محصول می‌سازد (planmod.analyze)؛ خطا جلسه را خراب نمی‌کند؛ اگر
+    هوش‌مصنوعی خاموش بود تحلیل برای بعد در صف می‌ماند.
     ورودی: session: ShootSession؛ خروجی: ShootSession.
     اثر: افزودن به صفِ پردازش (compute)؛ فراخوانی‌ها: _apply_analysis، planmod.analyze،
     planmod.last_outage، logger.exception، deferred.defer، logger.info.
@@ -100,7 +102,7 @@ def deferred_analysis(store, *, session_id: int, _user_id=None) -> dict:
 
 
 def _apply_analysis(session: ShootSession, new_plan: dict, source: str, notes: list) -> ShootSession:
-    """اعمالِ تحلیل. (داخلی)
+    """طرحِ تحلیل‌شده را در جلسه می‌نشاند، مگر طرح دستی ویرایش شده یا برداشتی گرفته شده باشد.
     ورودی: session: ShootSession، new_plan: dict، source: str، notes: list؛ خروجی: ShootSession.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: session.refresh_from_db، session.save.
     """
@@ -120,7 +122,7 @@ def _apply_analysis(session: ShootSession, new_plan: dict, source: str, notes: l
 
 
 def save_plan(session: ShootSession, raw) -> list[str]:
-    """ذخیرهٔ برنامه.
+    """طرحِ ویرایش‌شدهٔ دستی را اعتبارسنجی و ذخیره می‌کند؛ برمی‌گرداند فهرستِ مشکل‌ها.
     ورودی: session: ShootSession، raw؛ خروجی: list[str].
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: planmod.validate_plan، session.save.
     """
@@ -133,7 +135,7 @@ def save_plan(session: ShootSession, raw) -> list[str]:
 
 
 def find_shot(plan: dict, key: str) -> dict | None:
-    """یافتنِ نما.
+    """نمای (shot) با کلیدِ key را در طرح (عکس‌ها و ویدیوها) پیدا می‌کند؛ نبود ⇒ None.
     ورودی: plan: dict، key: str؛ خروجی: dict | None.
     """
     for item in (plan.get("photos") or []) + (plan.get("video") or []):
@@ -143,7 +145,7 @@ def find_shot(plan: dict, key: str) -> dict | None:
 
 
 def delete_session(session: ShootSession) -> None:
-    """حذفِ نشست.
+    """جلسه را با پوشه‌اش پاک می‌کند.
     ورودی: session: ShootSession.
     """
     shutil.rmtree(media.abs_path(session.dir_rel), ignore_errors=True)
@@ -153,7 +155,7 @@ def delete_session(session: ShootSession) -> None:
 # ───────────────────────────── آپلودِ تکه‌تکه
 
 def _part(session: ShootSession, upload_id: str) -> Path:
-    """بخش. (داخلی)
+    """مسیرِ فایلِ .part ِ آپلودِ upload_id؛ شناسهٔ نامعتبر ⇒ خطا.
     ورودی: session: ShootSession، upload_id: str؛ خروجی: Path.
     """
     if not _UPLOAD_ID.match(upload_id or ""):
@@ -162,7 +164,7 @@ def _part(session: ShootSession, upload_id: str) -> Path:
 
 
 def received(session: ShootSession, upload_id: str) -> int:
-    """دریافتی.
+    """تعدادِ بایت‌های دریافت‌شدهٔ آپلودِ upload_id (اندازهٔ .part؛ نبود ⇒ ۰).
     ورودی: session: ShootSession، upload_id: str؛ خروجی: int.
     """
     p = _part(session, upload_id)
@@ -198,7 +200,7 @@ def receive_chunk(session: ShootSession, *, upload_id: str, offset: int, total: 
 
 
 def _next_name(session: ShootSession, shot: str, suffix: str) -> str:
-    """نامِ بعدی. (داخلی)
+    """نامِ فایلِ برداشتِ بعدی برای یک نما (شمارهٔ ترتیبی + پسوند).
     ورودی: session: ShootSession، shot: str، suffix: str؛ خروجی: str.
     فراخوانی‌ها: media.abs_path.
     """
@@ -212,7 +214,7 @@ def _next_name(session: ShootSession, shot: str, suffix: str) -> str:
 
 def finalize(session: ShootSession, *, upload_id: str, shot_key: str, kind: str, name: str, mode: str,
              vision: bool = True) -> ShootTake:
-    """نهایی‌سازی.
+    """آپلودِ کامل‌شده را به «برداشت» تبدیل می‌کند: عکس یا ویدیو (بر پایهٔ kind) و ردیفِ ShootTake را می‌سازد.
     ورودی: session: ShootSession، upload_id: str، shot_key: str، kind: str، name: str، mode:
     str، vision: bool = True؛ خروجی: ShootTake.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ خطا: ShootError؛ فراخوانی‌ها: find_shot، _part، ShootError،
@@ -233,7 +235,7 @@ def finalize(session: ShootSession, *, upload_id: str, shot_key: str, kind: str,
 
 
 def _finalize_photo(session, part: Path, shot: dict, mode: str, vision: bool) -> ShootTake:
-    """نهایی‌سازیِ عکس. (داخلی)
+    """عکسِ برداشت را پردازش می‌کند: کوچک‌کردن تا PHOTO_MAX_SIDE، تامنیل، امتیازدهی (و اختیاری بینایشِ هوش‌مصنوعی).
     ورودی: session، part: Path، shot: dict، mode: str، vision: bool؛ خروجی: ShootTake.
     اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: ShootTake؛ خطا: ShootError؛
     فراخوانی‌ها: _next_name، media.abs_path، parent.mkdir، img.save، thumb.thumbnail،
@@ -350,7 +352,7 @@ def on_vision_end(store, *, state: str = "", message: str = "", take_id=None, **
 
 
 def _finalize_video(session, part: Path, shot: dict, mode: str, name: str) -> ShootTake:
-    """نهایی‌سازیِ ویدیو. (داخلی)
+    """ویدیوی برداشت را با ffmpeg پردازش می‌کند: بررسی، پیش‌نمایش و تامنیل؛ خطا ⇒ پیامِ فارسی.
     ورودی: session، part: Path، shot: dict، mode: str، name: str؛ خروجی: ShootTake.
     اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: ShootTake؛ خطا: ShootError؛
     فراخوانی‌ها: _next_name، media.abs_path، parent.mkdir، shutil.move، checks.judge_video،
@@ -389,7 +391,7 @@ def _finalize_video(session, part: Path, shot: dict, mode: str, name: str) -> Sh
 
 
 def delete_take(take: ShootTake) -> None:
-    """حذفِ برداشتن.
+    """برداشت را با فایل‌ها، تامنیل و پیش‌نمایشش پاک می‌کند.
     ورودی: take: ShootTake.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: take.delete، unlink، media.abs_path.
     """
@@ -400,7 +402,7 @@ def delete_take(take: ShootTake) -> None:
 
 
 def best_take(session: ShootSession, shot_key: str) -> ShootTake | None:
-    """برداشتنِ بهترین.
+    """بهترین برداشتِ پذیرفته‌شدهٔ یک نما (بیشترین امتیاز، سپس تازه‌ترین)؛ نبود ⇒ None.
     ورودی: session: ShootSession، shot_key: str؛ خروجی: ShootTake | None.
     برمی‌گرداند: session.takes.filter (shot=shot_key, accepted=True).order_by ('-score',
     '-created_at').first ()
@@ -442,7 +444,7 @@ def save_photos_to_product(session: ShootSession) -> list[int]:
 # ───────────────────────────── خروجی‌ها
 
 def new_output(session: ShootSession, *, kind: str, aspect: str, template: str, options: dict) -> ShootOutput:
-    """خروجیِ جدید.
+    """ردیفِ خروجیِ تازه (ShootOutput) با شمارهٔ نسخهٔ بعدی برای جلسه می‌سازد.
     ورودی: session: ShootSession، kind: str، aspect: str، template: str، options: dict؛ خروجی:
     ShootOutput.
     """
@@ -452,7 +454,7 @@ def new_output(session: ShootSession, *, kind: str, aspect: str, template: str, 
 
 
 def set_output(output: ShootOutput, **fields) -> None:
-    """تنظیمِ خروجی.
+    """فیلدها را روی خروجی می‌گذارد و همراه updated_at ذخیره می‌کند.
     ورودی: output: ShootOutput، **fields.
     """
     for k, v in fields.items():
@@ -461,7 +463,7 @@ def set_output(output: ShootOutput, **fields) -> None:
 
 
 def delete_output(output: ShootOutput) -> None:
-    """حذفِ خروجی.
+    """خروجی را با فایل و تامنیلش پاک می‌کند.
     ورودی: output: ShootOutput.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: output.delete، unlink، media.abs_path.
     """
@@ -472,7 +474,7 @@ def delete_output(output: ShootOutput) -> None:
 
 
 def _ready_file(output: ShootOutput) -> Path:
-    """فایلِ آماده. (داخلی)
+    """مسیرِ فایلِ خروجیِ آماده؛ آماده نبودن یا فایلِ گمشده ⇒ خطا.
     ورودی: output: ShootOutput؛ خروجی: Path.
     خطا: ShootError؛ فراخوانی‌ها: media.abs_path، ShootError.
     """
@@ -525,7 +527,7 @@ def output_to_content(output: ShootOutput) -> dict:
 
 
 def output_to_editor(output: ShootOutput) -> dict:
-    """خروجی به ویرایشگر.
+    """خروجیِ آماده را به ویرایشگرِ ویدیو می‌فرستد: UploadedVideo می‌سازد و تحلیلش را صف می‌کند.
     ورودی: output: ShootOutput؛ خروجی: dict.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: Job، UploadedVideo؛ فراخوانی‌ها: _ready_file، objects.create،
     dispatch_job، set_output، File.
@@ -555,7 +557,7 @@ def output_to_editor(output: ShootOutput) -> dict:
 # ───────────────────────────── برای پنل
 
 def take_dict(t: ShootTake) -> dict:
-    """برداشتنِ دیکشنری.
+    """یک برداشت را برای API به dict تبدیل می‌کند.
     ورودی: t: ShootTake؛ خروجی: dict.
     فراخوانی‌ها: media.url.
     """
@@ -571,7 +573,7 @@ def take_dict(t: ShootTake) -> dict:
 
 
 def _expire_stale(output: ShootOutput) -> None:
-    """منقضی‌کردنِ کهنه. (داخلی)
+    """خروجیِ منتظر/در حالِ اجرا که بیش از مهلت مانده را FAILED می‌کند (تا برای همیشه معلق نماند).
     ورودی: output: ShootOutput.
     فراخوانی‌ها: set_output.
     """
@@ -582,7 +584,7 @@ def _expire_stale(output: ShootOutput) -> None:
 
 
 def output_dict(o: ShootOutput) -> dict:
-    """خروجی (دیکشنری).
+    """یک خروجی را برای API به dict تبدیل می‌کند (اول خروجیِ کهنه را منقضی می‌کند). (دیکشنری)
     ورودی: o: ShootOutput؛ خروجی: dict.
     فراخوانی‌ها: _expire_stale، media.url.
     """
@@ -596,7 +598,7 @@ def output_dict(o: ShootOutput) -> dict:
 
 
 def _product_thumb(product) -> str | None:
-    """بندانگشتیِ محصول. (داخلی)
+    """نشانیِ اولین تصویرِ محصول برای نمایش؛ بدونِ تصویر ⇒ None.
     ورودی: product؛ خروجی: str | None.
     """
     first = product.images.first()
@@ -604,7 +606,7 @@ def _product_thumb(product) -> str | None:
 
 
 def session_dict(s: ShootSession, *, full: bool = True) -> dict:
-    """نشست (دیکشنری).
+    """جلسه را برای API به dict تبدیل می‌کند؛ full=False ⇒ نسخهٔ سبکِ فهرست. (دیکشنری)
     ورودی: s: ShootSession، full: bool = True؛ خروجی: dict.
     فراخوانی‌ها: _product_thumb، take_dict، output_dict.
     """
@@ -629,7 +631,7 @@ def session_dict(s: ShootSession, *, full: bool = True) -> dict:
 
 
 def media_free_note() -> str:
-    """یادداشتِ آزادِ رسانه.
+    """متنِ فارسیِ «N گیگ جای خالی» از فضای آزادِ دیسکِ رسانه.
     خروجی: str.
     """
     free = media.disk_free()
@@ -637,7 +639,7 @@ def media_free_note() -> str:
 
 
 def safe_remove(path: Path) -> None:
-    """برداشتنِ امن.
+    """فایل را اگر هست پاک می‌کند و هرگز خطا نمی‌دهد.
     ورودی: path: Path.
     اثر: نوشتن/حذفِ فایل یا پوشه.
     """

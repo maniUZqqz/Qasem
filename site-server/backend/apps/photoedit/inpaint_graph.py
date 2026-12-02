@@ -58,7 +58,7 @@ class GraphError(Exception):
 # ───────────────────────────── انتخابِ مدل
 
 def is_fill(name: str) -> bool:
-    """آیا «پرکردن» برقرار است؟
+    """آیا نامِ مدل مدلِ «fill» (پرکننده) است؟
     ورودی: name: str؛ خروجی: bool.
     """
     n = str(name).lower()
@@ -66,7 +66,7 @@ def is_fill(name: str) -> bool:
 
 
 def is_dev(name: str) -> bool:
-    """آیا «توسعه» برقرار است؟
+    """آیا نامِ مدل مدلِ «dev» است؟
     ورودی: name: str؛ خروجی: bool.
     """
     n = str(name).lower()
@@ -83,7 +83,7 @@ def _models(caps) -> dict | None:
 
 
 def _vram(caps) -> float | None:
-    """تابعِ «vram». (داخلی)
+    """حافظهٔ کارتِ گرافیکِ گره (مگابایت) از توانمندی‌ها؛ نبود ⇒ None.
     ورودی: caps؛ خروجی: float | None.
     """
     v = caps.get("vram_total_mb") if isinstance(caps, dict) else None
@@ -96,7 +96,7 @@ def _want_fp8(vram_mb: float | None) -> bool:
 
 
 def _sort(names: list[str], vram_mb: float | None) -> list[str]:
-    """مرتب‌سازی. (داخلی)
+    """مدل‌ها را مرتب می‌کند: بر پایهٔ حافظهٔ کارت، نسخهٔ fp8 را جلو می‌اندازد.
     ورودی: names: list[str]، vram_mb: float | None؛ خروجی: list[str].
     """
     want = _want_fp8(vram_mb)
@@ -140,7 +140,7 @@ def _weight_dtype(name: str, vram_mb: float | None) -> str:
 
 
 def _short(names: list[str] | None, limit: int = 8) -> str:
-    """کوتاه. (داخلی)
+    """چند نامِ مدل را برای پیام کوتاه می‌کند (تا limit).
     ورودی: names: list[str] | None، limit: int = 8؛ خروجی: str.
     """
     names = names or []
@@ -162,7 +162,7 @@ def choose(caps) -> dict:
     skipped: list[str] = []
 
     def done(**c):
-        """انجام‌شده. (تودرتو)
+        """نتیجهٔ انتخابِ مدل را با فیلدِ پیش‌فرضِ «assumed» تکمیل می‌کند.
         ورودی: **c؛ خروجی: مقدارِ c.
         فراخوانی‌ها: required_nodes.
         """
@@ -223,7 +223,7 @@ def grow_for(size) -> int:
 
 
 def effective_prompt(prompt: str) -> str:
-    """پرامپتِ مؤثر.
+    """دستورِ پرکردن را تمیز می‌کند (فاصله‌ها)؛ خالی ⇒ پیش‌فرضِ حذفِ شیء.
     ورودی: prompt: str؛ خروجی: str.
     """
     p = " ".join(str(prompt or "").split()).strip()
@@ -309,7 +309,7 @@ def validate(graph: dict) -> list[str]:
     seen: dict[str, int] = {}
 
     def visit(n: str) -> bool:
-        """تابعِ «visit». (تودرتو)
+        """گره‌ای از گرافِ ComfyUI را بازدید می‌کند (برای تشخیصِ چرخه).
         ورودی: n: str؛ خروجی: bool.
         فراخوانی‌ها: visit.
         """

@@ -31,7 +31,7 @@ from .selftests import REGISTRY, load_all, runner, tests
 
 
 def _data(request) -> dict:
-    """داده. (داخلی)
+    """بدنهٔ JSONِ درخواست را به‌شکلِ dict برمی‌گرداند (چیزِ دیگر ⇒ {}).
     ورودی: request؛ خروجی: dict.
     برمی‌گرداند: request.data if isinstance (request.data, dict) else {}
     """
@@ -39,7 +39,7 @@ def _data(request) -> dict:
 
 
 def catalog() -> list[dict]:
-    """فهرست.
+    """فهرستِ آزمون‌های خودکارِ ثبت‌شده (کلید، برچسب، گروه، نوع، عمیق‌بودن) را برای پاسخ به dict تبدیل می‌کند.
     خروجی: list[dict].
     """
     return [{"key": t.key, "label": t.label, "group": t.group, "kind": t.kind, "deep": t.deep, "optional": t.optional,
@@ -47,7 +47,7 @@ def catalog() -> list[dict]:
 
 
 def node_block(node: ComputeNode) -> dict:
-    """بلوکِ گره.
+    """بلوکِ «آزمونِ خودکار» یک گره برای پنل: آخرین اجرا + توانمندی‌ها + وضعِ راه‌اندازیِ اولیه (bootstrap).
     ورودی: node: ComputeNode؛ خروجی: dict.
     فراخوانی‌ها: runner.latest_run، autopilot.status_of، runner.run_json.
     """

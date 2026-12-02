@@ -75,7 +75,7 @@ class SpecError(ValueError):
 
 
 def _note(notes, msg: str) -> None:
-    """یادداشت. (داخلی)
+    """یادداشتِ فارسی را (اگر تکراری نبود) به notes می‌افزاید.
     ورودی: notes، msg: str.
     """
     if notes is not None and msg not in notes:
@@ -83,7 +83,7 @@ def _note(notes, msg: str) -> None:
 
 
 def _s(v, n: int, field: str = "") -> str:
-    """تابعِ «s». (داخلی)
+    """مقدار را متنِ تمیز با سقفِ n نویسه می‌کند؛ بیشتر ⇒ بریده می‌شود.
     ورودی: v، n: int، field: str = «»؛ خروجی: str.
     خطا: SpecError؛ فراخوانی‌ها: SpecError.
     """
@@ -97,7 +97,7 @@ def _s(v, n: int, field: str = "") -> str:
 
 
 def _ref(v, field: str) -> str:
-    """مرجع. (داخلی)
+    """مرجعِ تصویر (data URI، نشانی، upload:…) را اعتبارسنجی می‌کند؛ نامعتبر ⇒ خطا.
     ورودی: v، field: str؛ خروجی: str.
     خطا: SpecError؛ فراخوانی‌ها: _s، SpecError.
     """
@@ -110,7 +110,7 @@ def _ref(v, field: str) -> str:
 
 
 def _num(v, lo: float, hi: float, default=None, notes=None, field: str = ""):
-    """عدد. (داخلی)
+    """عدد را در بازهٔ [lo, hi] می‌گیرد؛ خارج یا نامعتبر ⇒ یادداشت.
     ورودی: v، lo: float، hi: float، default = None، notes = None، field: str = «»؛ خروجی: مقدارِ
     default | مقدارِ c.
     فراخوانی‌ها: _note.
@@ -128,7 +128,7 @@ def _num(v, lo: float, hi: float, default=None, notes=None, field: str = ""):
 
 
 def _hex(v) -> str | None:
-    """هگز. (داخلی)
+    """رنگِ hex معتبر را برمی‌گرداند؛ نامعتبر ⇒ None.
     ورودی: v؛ خروجی: str | None.
     """
     if isinstance(v, str) and HEX_RE.match(v.strip()):
@@ -190,7 +190,7 @@ def _field(spec: dict, v, name: str, notes=None):
 
 
 def _fields(comp: dict, sc: dict, notes=None) -> dict:
-    """فیلدها. (داخلی)
+    """فیلدهای یک صحنه را بر پایهٔ شمای قطعه (نوع، سقف، بازه) پاک‌سازی می‌کند.
     ورودی: comp: dict، sc: dict، notes = None؛ خروجی: dict.
     فراخوانی‌ها: _field.
     """
@@ -210,7 +210,7 @@ def _fields(comp: dict, sc: dict, notes=None) -> dict:
 
 
 def _has(out: dict, key: str) -> bool:
-    """تابعِ «has». (داخلی)
+    """آیا فیلدِ key مقدارِ پُر دارد؟
     ورودی: out: dict، key: str؛ خروجی: bool.
     """
     v = out.get(key)
@@ -218,7 +218,7 @@ def _has(out: dict, key: str) -> bool:
 
 
 def _check_need(comp: dict, out: dict, where: str) -> None:
-    """بررسیِ نیاز. (داخلی)
+    """فیلدهای لازمِ قطعه را می‌سنجد؛ کم‌بود ⇒ خطای اعتبارسنجی با جای خطا (where).
     ورودی: comp: dict، out: dict، where: str.
     خطا: SpecError؛ فراخوانی‌ها: SpecError، _has.
     """
@@ -232,7 +232,7 @@ def _check_need(comp: dict, out: dict, where: str) -> None:
 # ───────────────────────────────────────────── یک صحنه
 
 def _tokens(t, notes) -> dict:
-    """توکن‌ها. (داخلی)
+    """توکن‌های سبکِ هر صحنه (رنگ، فونت، ...) را پاک‌سازی می‌کند.
     ورودی: t، notes؛ خروجی: dict.
     فراخوانی‌ها: _num، _hex، _note.
     """
@@ -258,7 +258,7 @@ def _tokens(t, notes) -> dict:
 
 
 def _cues(raw, dur: float) -> list:
-    """نشانه‌ها. (داخلی)
+    """cue های گفتار (زمان و متن) را پاک‌سازی می‌کند و در مدتِ صحنه نگه می‌دارد.
     ورودی: raw، dur: float؛ خروجی: list.
     فراخوانی‌ها: _s، _num.
     """
@@ -276,7 +276,7 @@ def _cues(raw, dur: float) -> list:
 
 
 def normalize_overlay(ov, idx: int, dur: float, notes=None) -> dict:
-    """نرمال‌سازیِ رویه.
+    """overlay (لایهٔ روی صحنه) را پاک‌سازی و به شکلِ استاندارد می‌رساند.
     ورودی: ov، idx: int، dur: float، notes = None؛ خروجی: dict.
     خطا: SpecError؛ فراخوانی‌ها: _s، _num، _check_need، SpecError، _fields.
     """
@@ -307,7 +307,7 @@ def normalize_overlay(ov, idx: int, dur: float, notes=None) -> dict:
 
 
 def normalize_scene(sc: dict, idx: int = 0, notes=None) -> dict:
-    """نرمال‌سازیِ صحنه.
+    """یک صحنه را پاک‌سازی و normalize می‌کند (نوع، فیلدها، مدت، گذار، cue ها).
     ورودی: sc: dict، idx: int = 0، notes = None؛ خروجی: dict.
     خطا: SpecError؛ فراخوانی‌ها: _check_need، _tokens، _cues، SpecError، _s، _note.
     """
@@ -377,7 +377,7 @@ def normalize_scene(sc: dict, idx: int = 0, notes=None) -> dict:
 # ───────────────────────────────────────────── برند / صدا / پلتفرم
 
 def normalize_brand(b) -> dict:
-    """نرمال‌سازیِ برند.
+    """تنظیماتِ برندِ طرح (رنگ‌ها، لوگو، نام) را پاک‌سازی می‌کند.
     ورودی: b؛ خروجی: dict.
     فراخوانی‌ها: _s، re.fullmatch، _ref.
     """
@@ -426,7 +426,7 @@ def normalize_audio(a, notes=None) -> dict:
 
 
 def total_seconds(spec: dict) -> float:
-    """ثانیهٔ مجموع.
+    """مدتِ کلِ ویدیو (ثانیه) را از خطِ زمان حساب می‌کند؛ بدونِ صحنه ⇒ ۰.
     ورودی: spec: dict؛ خروجی: float.
     برمی‌گرداند: timeline.total_seconds (spec) if spec.get ('scenes') else 0.0
     """
@@ -517,7 +517,7 @@ def ref_slots(spec: dict) -> list:
         slots.append((b, "logo"))
 
     def walk(holder: dict, fields: dict) -> None:
-        """پیمایش. (تودرتو)
+        """فیلدهای ارجاعیِ طرح (تصویرها) را می‌پیماید و هر ارجاع را اعتبارسنجی می‌کند.
         ورودی: holder: dict، fields: dict.
         فراخوانی‌ها: walk.
         """
@@ -553,7 +553,7 @@ def map_refs(spec: dict, fn) -> dict:
 
 
 def sample_spec(style: str = "flat-vector", template: str = "explainer", aspect: str = "9:16") -> dict:
-    """مشخصاتِ نمونه.
+    """یک طرحِ نمونه برای سبک و قالبِ داده‌شده می‌سازد (برای آزمون و گالری).
     ورودی: style: str = «flat-vector»، template: str = «explainer»، aspect: str = «9:16»؛ خروجی:
     dict.
     """
@@ -564,7 +564,7 @@ def sample_spec(style: str = "flat-vector", template: str = "explainer", aspect:
 
 
 def word_count(text: str) -> int:
-    """تعدادِ کلمه.
+    """تعدادِ واژه‌های متن.
     ورودی: text: str؛ خروجی: int.
     """
     return len([w for w in re.split(r"\s+", text or "") if re.search(r"\w", w)])

@@ -20,7 +20,7 @@ from .ollama import _configured, _text_available, pick_text
 
 
 def build(ctx):
-    """ساخت.
+    """مشخصاتِ کارِ متنِ Ollama را برای «بانکِ ایده» با مدلِ مناسب می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     model = pick_text(ctx.installed_ollama(), _configured("text"))
@@ -29,7 +29,7 @@ def build(ctx):
 
 
 def check(ctx, job):
-    """بررسی.
+    """پاسخِ Ollama را (JSON معتبر و فارسی) می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed.
     فراخوانی‌ها: ctx.read_json، ctx.meta، _ib.node_check، Verdict.failed، Verdict.passed.
     """
@@ -47,7 +47,7 @@ def check(ctx, job):
 
 
 def virtual(ctx):
-    """مجازی.
+    """آزمونِ مجازیِ بدونِ گرهِ بانکِ ایده (run_offline) را اجرا و حکم می‌دهد.
     ورودی: ctx؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: _ib.run_offline، Verdict.passed، Verdict.failed.
     """

@@ -24,7 +24,7 @@ ANALYSE_SIDE = 320
 
 
 def _rgb(hx: str) -> tuple[int, int, int]:
-    """تابعِ «rgb». (داخلی)
+    """رنگِ hex را به (R, G, B) تبدیل می‌کند.
     ورودی: hx: str؛ خروجی: tuple[int, int, int].
     """
     h = hx.lstrip("#")
@@ -32,7 +32,8 @@ def _rgb(hx: str) -> tuple[int, int, int]:
 
 
 def colour_shares_loose(layer: Image.Image, palette: list[dict]) -> tuple[list[dict], int, float]:
-    """loose سهم‌های رنگ.
+    """سهمِ رنگ‌های پالت را در تصویرِ هوش‌مصنوعی (با شیب و سایه) نرم‌تر می‌سنجد؛ برمی‌گرداند
+    (سهم‌ها، تعدادِ پیکسل، ...).
     ورودی: layer: Image.Image، palette: list[dict]؛ خروجی: tuple[list[dict], int, float].
     فراخوانی‌ها: layer.convert، getbbox، np.asarray، np.array، d2.argmin، np.bincount.
     """
@@ -68,7 +69,7 @@ def colour_shares_loose(layer: Image.Image, palette: list[dict]) -> tuple[list[d
 
 
 def _mask(img: Image.Image, side: int = 128) -> np.ndarray:
-    """ماسک. (داخلی)
+    """ماسکِ دودوییِ ناحیهٔ دیده‌شده را در اندازهٔ کوچک (side) از روی آلفا می‌سازد.
     ورودی: img: Image.Image، side: int = 128؛ خروجی: np.ndarray.
     فراخوانی‌ها: point، a.getbbox، resize، np.zeros، np.asarray، getchannel.
     """

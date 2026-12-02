@@ -70,7 +70,7 @@ def current_job_id() -> int | None:
 
 
 def _takes_job_id(task) -> bool:
-    """شناسهٔ کارِ takes. (داخلی)
+    """آیا تسکِ Celery پارامترِ job_id می‌گیرد؟ (نتیجه کَش می‌شود).
     ورودی: task؛ خروجی: bool.
     فراخوانی‌ها: inspect.signature.
     """
@@ -88,7 +88,7 @@ def _takes_job_id(task) -> bool:
 
 
 def _jsonable(value):
-    """قابل‌تبدیل به JSON. (داخلی)
+    """مقدار را به شکلِ قابلِ JSON درمی‌آورد (غیرقابل‌نوشتن ⇒ رشته).
     ورودی: value؛ خروجی: نتیجهٔ loads | None.
     """
     try:
@@ -98,7 +98,7 @@ def _jsonable(value):
 
 
 def _job_id_of(args, kwargs):
-    """شناسهٔ کار. (داخلی)
+    """شناسهٔ Job را از آرگومان‌های تسک (اولین آرگومان یا job_id) درمی‌آورد؛ بولی یا نامعتبر ⇒ None.
     ورودی: args، kwargs؛ خروجی: None | نتیجهٔ int.
     """
     raw = args[0] if args else (kwargs or {}).get("job_id")
@@ -129,7 +129,7 @@ def record(job_id: int, name: str, args, kwargs) -> bool:
 
 
 def on_task_prerun(sender=None, task_id=None, task=None, args=None, kwargs=None, **_extra):
-    """روی پیش از اجرای تسک.
+    """سیگنالِ Celery پیش از هر تسک: شناسهٔ Job ِ تسک را در _local می‌گذارد تا شکست‌ها به همان Job وصل شوند.
     ورودی: sender = None، task_id = None، task = None، args = None، kwargs = None، **_extra.
     فراخوانی‌ها: _job_id_of، record، logger.debug، _takes_job_id.
     """
@@ -147,14 +147,14 @@ def on_task_prerun(sender=None, task_id=None, task=None, args=None, kwargs=None,
 
 
 def on_task_postrun(**_extra):
-    """روی پس از اجرای تسک.
+    """سیگنالِ Celery پس از هر تسک: شناسهٔ Job را از _local پاک می‌کند.
     ورودی: **_extra.
     """
     _local.job_id = None
 
 
 def connect_signals() -> None:
-    """اتصالِ سیگنال‌ها.
+    """سیگنال‌های prerun و postrun ِ Celery را (یک بار) وصل می‌کند؛ خطا ⇒ نادیده.
     فراخوانی‌ها: task_prerun.connect، task_postrun.connect.
     """
     try:
@@ -168,7 +168,7 @@ def connect_signals() -> None:
 # ───────────────────────────── «همان کار با همان ورودی‌ها»
 
 def _ctx(job: Job) -> dict:
-    """زمینه. (داخلی)
+    """زمینهٔ ذخیره‌شدهٔ کار (context) یا {}.
     ورودی: job: Job؛ خروجی: dict.
     برمی‌گرداند: job.context or {}
     """
@@ -176,7 +176,7 @@ def _ctx(job: Job) -> dict:
 
 
 def _need(*values):
-    """نیاز. (داخلی)
+    """آیا همهٔ مقدارها پر هستند؟ (نه None و نه خالی).
     ورودی: *values؛ خروجی: نتیجهٔ all.
     برمی‌گرداند: all ((v not in (None, '') for v in values))
     """
@@ -184,7 +184,7 @@ def _need(*values):
 
 
 def _b_product_analysis(job):
-    """تحلیلِ محصولِ b. (داخلی)
+    """سازندهٔ «پردازشِ دوباره»ی تحلیلِ محصول: (نامِ تسک، آرگومان‌ها) را از context می‌سازد؛ ورودیِ ناقص ⇒ None.
     ورودی: job.
     """
     pid = _ctx(job).get("product_id")
@@ -192,7 +192,7 @@ def _b_product_analysis(job):
 
 
 def _b_market_analysis(job):
-    """تحلیلِ بازارِ b. (داخلی)
+    """سازندهٔ «پردازشِ دوباره»ی تحلیلِ بازار: (نامِ تسک، آرگومان‌ها) را از context می‌سازد؛ ورودیِ ناقص ⇒ None.
     ورودی: job.
     """
     c = _ctx(job)
@@ -201,7 +201,7 @@ def _b_market_analysis(job):
 
 
 def _b_captions(job):
-    """زیرنویس‌های b. (داخلی)
+    """سازندهٔ «پردازشِ دوباره»ی تولیدِ کپشن: (نامِ تسک، آرگومان‌ها) را از context می‌سازد؛ ورودیِ ناقص ⇒ None.
     ورودی: job؛ خروجی: None | tuple (3 مقدار).
     فراخوانی‌ها: _ctx، _need.
     """
@@ -215,7 +215,7 @@ def _b_captions(job):
 
 
 def _b_image(job):
-    """تصویرِ b. (داخلی)
+    """سازندهٔ «پردازشِ دوباره»ی ساختِ تصویر (محصول و نوعِ تصویر): (نامِ تسک، آرگومان‌ها)؛ ورودیِ ناقص ⇒ None.
     ورودی: job؛ خروجی: None | tuple (3 مقدار).
     فراخوانی‌ها: _ctx، _need.
     """
@@ -228,7 +228,7 @@ def _b_image(job):
 
 
 def _b_script(job):
-    """اسکریپتِ b. (داخلی)
+    """سازندهٔ «پردازشِ دوباره»ی ساختِ فیلم‌نامه: (نامِ تسک، آرگومان‌ها) را از context می‌سازد؛ ورودیِ ناقص ⇒ None.
     ورودی: job؛ خروجی: None | tuple (3 مقدار).
     فراخوانی‌ها: _ctx، _need.
     """
@@ -241,7 +241,7 @@ def _b_script(job):
 
 
 def _b_video(job):
-    """ویدیوی b. (داخلی)
+    """سازندهٔ «پردازشِ دوباره»ی ساختِ ویدیو از روی فیلم‌نامه (script_id)؛ ورودیِ ناقص ⇒ None.
     ورودی: job.
     """
     sid = _ctx(job).get("script_id")
@@ -249,7 +249,7 @@ def _b_video(job):
 
 
 def _b_voice(job):
-    """صدای b. (داخلی)
+    """سازندهٔ «پردازشِ دوباره»ی ساختِ صدا از روی فیلم‌نامه (script_id)؛ ورودیِ ناقص ⇒ None.
     ورودی: job.
     """
     sid = _ctx(job).get("script_id")
@@ -257,7 +257,7 @@ def _b_voice(job):
 
 
 def _b_embeddings(job):
-    """امبدینگ‌های b. (داخلی)
+    """سازندهٔ «پردازشِ دوباره»ی ساختِ embedding های فروشگاه (آرگومان‌ها: شناسهٔ کار و فروشگاه).
     ورودی: job؛ خروجی: tuple (3 مقدار).
     برمی‌گرداند: ('apps.ai.tasks.build_embeddings_task', [job.id, job.store_id], {})
     """
@@ -279,7 +279,7 @@ BUILDERS = {
 
 
 def _recorded(job: Job):
-    """ثبت‌شده. (داخلی)
+    """تسکِ ثبت‌شده در context (نام و آرگومان‌ها) را برمی‌گرداند؛ نبود یا نامعتبر ⇒ None.
     ورودی: job: Job؛ خروجی: None | tuple (3 مقدار).
     فراخوانی‌ها: _job_id_of، _ctx.
     """
@@ -329,7 +329,7 @@ def can_retry(job: Job) -> bool:
 
 
 def why_not(job: Job) -> str:
-    """چرا بدونِ.
+    """چرا این کار را نمی‌شود دوباره پردازش کرد؟ متنِ فارسیِ دلیل؛ خالی یعنی می‌شود.
     ورودی: job: Job؛ خروجی: str.
     """
     if job.state not in RETRYABLE_STATES:
@@ -340,7 +340,7 @@ def why_not(job: Job) -> str:
 # ───────────────────────────── اجرا
 
 def _resolve(name: str):
-    """تعیین. (داخلی)
+    """نامِ نقطه‌دارِ تسک را به خودِ تسکِ Celery تبدیل می‌کند؛ پیدا نشد ⇒ None.
     ورودی: name: str؛ خروجی: مقدارِ task | نتیجهٔ getattr | None.
     فراخوانی‌ها: importlib.import_module.
     """
@@ -360,7 +360,7 @@ def _resolve(name: str):
 
 
 def _queue_problem() -> str:
-    """مشکلِ صف. (داخلی)
+    """اگر صف (Celery و بروکر) در دسترس نیست متنِ مشکل را می‌دهد؛ وگرنه رشتهٔ خالی.
     خروجی: str.
     فراخوانی‌ها: JS.eager_mode، JS.broker_reachable، JS.workers_online.
     """

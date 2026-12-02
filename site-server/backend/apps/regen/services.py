@@ -57,7 +57,7 @@ class RegenError(Exception):
 
 
 def media_root() -> Path:
-    """ریشهٔ رسانه.
+    """پوشهٔ MEDIA_ROOT.
     خروجی: Path.
     برمی‌گرداند: Path (settings.MEDIA_ROOT)
     """
@@ -65,7 +65,7 @@ def media_root() -> Path:
 
 
 def abs_path(rel: str) -> Path:
-    """مسیرِ مطلق.
+    """مسیرِ مطلقِ یک فایلِ نسبی به MEDIA_ROOT.
     ورودی: rel: str؛ خروجی: Path.
     برمی‌گرداند: media_root () / rel
     """
@@ -73,7 +73,7 @@ def abs_path(rel: str) -> Path:
 
 
 def media_url(rel: str | None) -> str | None:
-    """نشانیِ رسانه.
+    """نشانیِ عمومیِ فایل از مسیرِ نسبی (MEDIA_URL + مسیر)؛ خالی ⇒ None.
     ورودی: rel: str | None؛ خروجی: str | None.
     """
     if not rel:
@@ -82,7 +82,7 @@ def media_url(rel: str | None) -> str | None:
 
 
 def max_seconds() -> float:
-    """ثانیهٔ بیشینه.
+    """بیشینهٔ طولِ ویدیو (ثانیه) برای بازسازی؛ از NM_REGEN_MAX_SECONDS یا محیط.
     خروجی: float.
     برمی‌گرداند: float (getattr (settings, 'NM_REGEN_MAX_SECONDS', os.environ.get
     ('NM_REGEN_MAX_SECONDS', 20)))
@@ -104,7 +104,7 @@ KIND_LABELS = {
 
 
 def _field_path(field) -> Path | None:
-    """مسیرِ فیلد. (داخلی)
+    """مسیرِ فایلِ یک FileField؛ خالی یا خطا ⇒ None.
     ورودی: field؛ خروجی: Path | None.
     """
     try:
@@ -117,7 +117,8 @@ def _field_path(field) -> Path | None:
 
 
 def _script_best(script):
-    """بهترینِ اسکریپت. (داخلی)
+    """بهترین فایلِ ویدیوییِ خروجیِ یک فیلم‌نامه (به ترتیبِ اولویتِ نسخه‌ها: با موسیقی، با صدا،
+    ...)؛ نبود ⇒ (None, None).
     ورودی: script؛ خروجی: tuple (2 مقدار).
     فراخوانی‌ها: _field_path.
     """
@@ -129,7 +130,8 @@ def _script_best(script):
 
 
 def list_sources(store, user, limit: int = 40) -> list[dict]:
-    """فهرستِ منابع.
+    """منبع‌های قابلِ انتخاب برای بازسازی را فهرست می‌کند: ویدیوهای آپلودی، برش‌ها، فیلم‌نامه‌ها و
+    خروجی‌های سه‌بعدی.
     ورودی: store، user، limit: int = 40؛ خروجی: list[dict].
     مدل‌ها: UploadedVideo، VideoScript، VideoCut، RegenVersion؛ فراخوانی‌ها: _up3d_sources،
     _script_best، _field_path، abs_path، media_url.
@@ -167,7 +169,7 @@ def list_sources(store, user, limit: int = 40) -> list[dict]:
 
 
 def _up3d_sources(user, limit: int = 12) -> list[dict]:
-    """منابعِ ویدیوی سه‌بعدی. (داخلی)
+    """خروجی‌های تمام‌شدهٔ ویدیوی سه‌بعدیِ (up3d) کاربر را به‌عنوانِ منبع فهرست می‌کند؛ خطا ⇒ [].
     ورودی: user، limit: int = 12؛ خروجی: list[dict].
     مدل‌ها: Up3dJob.
     """
@@ -241,7 +243,7 @@ def resolve_source(store, user, ref: str) -> tuple[str, str, Path]:
 # ───────────────────────────── جلسه
 
 def _link_or_copy(src: Path, dst: Path) -> None:
-    """link یا کپی. (داخلی)
+    """فایل را اول با hardlink و اگر نشد با کپی به dst می‌رساند؛ اگر dst هست دست نمی‌زند.
     ورودی: src: Path، dst: Path.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: parent.mkdir، dst.unlink، os.link، shutil.copy2.
     """
@@ -255,7 +257,7 @@ def _link_or_copy(src: Path, dst: Path) -> None:
 
 
 def create_session(store, user, *, ref: str = "", upload=None, title: str = "") -> RegenSession:
-    """ایجادِ نشست.
+    """نشستِ بازسازیِ تازه از یک منبع (مرجع یا آپلود) می‌سازد و فایلِ اصلی را کنارِ آن می‌گذارد.
     ورودی: store، user، ref: str = «»، upload = None، title: str = «»؛ خروجی: RegenSession.
     اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: RegenSession؛ خطا: RegenError؛
     فراخوانی‌ها: session.save، objects.create، parent.mkdir، resolve_source، _link_or_copy،
@@ -291,7 +293,8 @@ def create_session(store, user, *, ref: str = "", upload=None, title: str = "") 
 
 
 def prepare_session(session: RegenSession) -> RegenSession:
-    """آماده‌سازیِ نشست.
+    """نشست را آماده می‌کند: ویدیو را می‌سنجد (دست‌کم ۳ فریم)، فهرستِ فریم‌ها و نوارِ فریمِ
+    پیش‌نمایش می‌سازد؛ خطا ⇒ نشست FAILED.
     ورودی: session: RegenSession؛ خروجی: RegenSession.
     اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ خطا: RegenError؛ فراخوانی‌ها: session.save،
     abs_path، media.probe، media.save_index، media.filmstrip، strip.write_bytes.
@@ -327,7 +330,7 @@ def base_of(session: RegenSession, version: RegenVersion | None = None) -> tuple
 
 
 def current_base(session: RegenSession) -> tuple[RegenVersion | None, Path, dict]:
-    """پایهٔ جاری.
+    """نسخهٔ پایهٔ نشست برای ادامه: نتیجهٔ نسخهٔ جاری اگر هست، وگرنه فایلِ اصلی؛ برمی‌گرداند (نسخه، مسیر، info).
     ورودی: session: RegenSession؛ خروجی: tuple[RegenVersion | None, Path, dict].
     فراخوانی‌ها: base_of، abs_path، media.load_index.
     """
@@ -342,7 +345,7 @@ def current_base(session: RegenSession) -> tuple[RegenVersion | None, Path, dict
 # ───────────────────────────── موتورها و تخمینِ زمان
 
 def _node_models(node) -> dict:
-    """مدل‌های گره. (داخلی)
+    """مدل‌های ComfyUI نصب‌شده روی گره را از توانمندی‌هایش می‌خواند.
     ورودی: node؛ خروجی: dict.
     """
     caps = node.capabilities or {}
@@ -400,7 +403,7 @@ def learned_rate(engine: str, quality: str | None = None) -> dict:
 
 
 def estimate(plan: dict, info: dict) -> dict:
-    """تخمین.
+    """زمان و هزینهٔ برآوردیِ یک طرحِ بازسازی را از روی موتور، کیفیت و نرخِ یادگرفته‌شده می‌دهد.
     ورودی: plan: dict، info: dict؛ خروجی: dict.
     فراخوانی‌ها: learned_rate، asm.smart_possible.
     """
@@ -415,7 +418,7 @@ def estimate(plan: dict, info: dict) -> dict:
 
 
 def plan_summary(plan: dict) -> dict:
-    """خلاصهٔ برنامه.
+    """از طرح فقط کلیدهای مهم (شروع، پایان، تعداد، قبل/بعد، ...) را برای نمایش برمی‌دارد.
     ورودی: plan: dict؛ خروجی: dict.
     """
     keys = ("start", "end", "count", "before", "after", "has_start", "has_end", "span", "fps", "model_fps",
@@ -489,7 +492,7 @@ MAX_AUDIO_MB = 100
 
 
 def _num(data: dict, key: str, default: float, lo: float, hi: float) -> float:
-    """عدد. (داخلی)
+    """مقدار را عددِ متناهی در بازهٔ [lo, hi] می‌کند؛ ناخوانا ⇒ default.
     ورودی: data: dict، key: str، default: float، lo: float، hi: float؛ خروجی: float.
     خطا: RegenError؛ فراخوانی‌ها: math.isfinite، RegenError.
     """
@@ -543,7 +546,7 @@ def audio_source_path(session: RegenSession, src: str) -> Path:
 
 
 def save_audio_upload(session: RegenSession, upload) -> dict:
-    """ذخیرهٔ آپلودِ صدا.
+    """فایلِ صوتیِ آپلودی را اعتبارسنجی و برای نشست ذخیره می‌کند؛ برمی‌گرداند مشخصاتِ صدا.
     ورودی: session: RegenSession، upload؛ خروجی: dict.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ خطا: RegenError؛ فراخوانی‌ها: d.mkdir، audiomod.probe_clip،
     RegenError، abs_path، upload.chunks، path.unlink.
@@ -573,7 +576,7 @@ def save_audio_upload(session: RegenSession, upload) -> dict:
 
 
 def _check_range(info: dict, start: int, end: int, mode: str) -> None:
-    """بررسیِ بازه. (داخلی)
+    """بازهٔ فریمِ انتخابی (start..end) را با تعدادِ فریم‌ها می‌سنجد؛ بیرون از ویدیو ⇒ خطا.
     ورودی: info: dict، start: int، end: int، mode: str.
     خطا: RegenError؛ فراخوانی‌ها: RegenError.
     """
@@ -645,7 +648,7 @@ def create_version(session: RegenSession, user, data: dict) -> RegenVersion:
 
 
 def _set(version: RegenVersion, **fields) -> None:
-    """تنظیم. (داخلی)
+    """فیلدها را روی نسخه می‌گذارد و همراه updated_at ذخیره می‌کند.
     ورودی: version: RegenVersion، **fields.
     """
     for k, v in fields.items():
@@ -654,7 +657,7 @@ def _set(version: RegenVersion, **fields) -> None:
 
 
 def _release(version: RegenVersion, reason: str) -> None:
-    """آزادسازی. (داخلی)
+    """سهمیه/مصرفِ رزروشدهٔ نسخه را بدونِ کسر آزاد می‌کند (reason در لاگ).
     ورودی: version: RegenVersion، reason: str.
     مدل‌ها: Usage؛ فراخوانی‌ها: billing.release.
     """
@@ -667,7 +670,7 @@ def _release(version: RegenVersion, reason: str) -> None:
 
 
 def _commit(version: RegenVersion) -> None:
-    """کامیت. (داخلی)
+    """مصرفِ رزروشدهٔ نسخه را قطعی (کسر) می‌کند.
     ورودی: version: RegenVersion.
     مدل‌ها: Usage؛ فراخوانی‌ها: billing.commit.
     """
@@ -680,7 +683,7 @@ def _commit(version: RegenVersion) -> None:
 
 
 def fail(version: RegenVersion, message: str) -> None:
-    """شکست‌دادن.
+    """نسخه را ناموفق ثبت می‌کند (خطا تا ۴۰۰۰ نویسه) و مصرفِ رزروشده را آزاد می‌کند.
     ورودی: version: RegenVersion، message: str.
     """
     _set(version, state=RegenVersion.State.FAILED, error=message[:4000], message="ناموفق")
@@ -776,17 +779,18 @@ def refresh(version: RegenVersion) -> bool:
 
 
 def _ticker(version: RegenVersion):
-    """تابعِ «ticker». (داخلی)
+    """سازندهٔ «تیک پیشرفت» برای نسخه: تابعی برمی‌گرداند که بازهٔ پیشرفتِ هر مرحله را تعیین می‌کند.
     ورودی: version: RegenVersion؛ خروجی: مقدارِ tick.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: RegenVersion.
     """
     def tick(lo, hi, msg):
-        """یک نوبتِ. (تودرتو)
+        """بازهٔ [lo, hi] و پیامِ یک مرحله را می‌گیرد و تابعِ گزارشِ پیشرفتِ آن مرحله را برمی‌گرداند.
         ورودی: lo، hi، msg؛ خروجی: مقدارِ f.
         اثر: نوشتن در دیتابیس؛ مدل‌ها: RegenVersion.
         """
         def f(x):
-            """تابعِ «f». (تودرتو)
+            """پیشرفتِ مرحله (x بینِ ۰ و ۱) را به درصدِ کل می‌برد و فقط وقتی ≥ ۱٪ تغییر کرد در نسخه
+            ذخیره می‌کند.
             ورودی: x.
             اثر: نوشتن در دیتابیس؛ مدل‌ها: RegenVersion.
             """
@@ -835,7 +839,8 @@ def _audio_checks(base: Path, info: dict, result: Path, out_info: dict, *, remov
 
 
 def stitch_version(version: RegenVersion, on_progress=None) -> RegenVersion:
-    """دوختنِ نسخه.
+    """مرحلهٔ «چسباندن» (stitch): بخشِ ساخته‌شده را به ویدیوی اصلی می‌چسباند (یا صدا/برش را اعمال
+    می‌کند) و نسخه را آماده می‌کند.
     ورودی: version: RegenVersion، on_progress = None؛ خروجی: RegenVersion.
     فراخوانی‌ها: _stitch_picture، _process_edit.
     """
@@ -847,7 +852,7 @@ def stitch_version(version: RegenVersion, on_progress=None) -> RegenVersion:
 
 
 def _previews(version: RegenVersion, base_path: Path, info: dict, result: Path, out_info: dict, *, cut: bool) -> tuple:
-    """پیش‌نمایش‌ها. (داخلی)
+    """پیش‌نمایش‌های قبل/بعدِ ناحیهٔ ویرایش‌شده را (با حاشیهٔ PREVIEW_PAD_SECONDS) از نتیجه می‌سازد.
     ورودی: version: RegenVersion، base_path: Path، info: dict، result: Path، out_info: dict،
     cut: bool؛ خروجی: tuple.
     فراخوانی‌ها: abs_path، media.encode_window.
@@ -1021,7 +1026,7 @@ def waveform(session: RegenSession, t_from: float | None = None, t_to: float | N
 
 
 def warnings_for(info: dict, res: dict, sm: dict) -> list[str]:
-    """هشدارها برای.
+    """هشدارهای فارسی برای کاربر از روی مشخصاتِ ویدیو و نتیجهٔ چسباندن (مثلاً نرخِ فریمِ متغیر).
     ورودی: info: dict، res: dict، sm: dict؛ خروجی: list[str].
     """
     out = []
@@ -1046,7 +1051,7 @@ def _drop_model_frames(job) -> None:
 
 
 def prune_results(session: RegenSession) -> None:
-    """هرسِ نتیجه‌ها.
+    """نتیجه‌های قدیمیِ نشست را پاک می‌کند و فقط KEEP_RESULTS نسخهٔ آماده را نگه می‌دارد.
     ورودی: session: RegenSession.
     اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: abs_path، p.unlink، v.save.
     """
@@ -1063,7 +1068,7 @@ def prune_results(session: RegenSession) -> None:
 
 
 def accept(version: RegenVersion) -> RegenVersion:
-    """تابعِ «accept».
+    """نسخهٔ آماده را «پذیرفته» می‌کند (زمانِ پذیرش) تا پایهٔ بعدی شود؛ نسخهٔ آماده‌نشده ⇒ خطا.
     ورودی: version: RegenVersion؛ خروجی: RegenVersion.
     اثر: نوشتن در دیتابیس؛ خطا: RegenError؛ فراخوانی‌ها: version.save، session.save،
     refresh_strip، RegenError.
@@ -1095,7 +1100,7 @@ def refresh_strip(session: RegenSession) -> None:
 
 
 def discard(version: RegenVersion) -> RegenVersion:
-    """تابعِ «discard».
+    """نسخه را کنار می‌گذارد؛ نسخهٔ فعال نمی‌شود دور انداخت.
     ورودی: version: RegenVersion؛ خروجی: RegenVersion.
     اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: version.save، cancel،
     session.save، refresh_strip، unlink، abs_path.
@@ -1122,7 +1127,7 @@ def discard(version: RegenVersion) -> RegenVersion:
 
 
 def cancel(version: RegenVersion) -> RegenVersion:
-    """لغو.
+    """نسخهٔ فعال را لغو می‌کند و کارِ پردازشِ وابسته‌اش را هم لغو می‌کند.
     ورودی: version: RegenVersion؛ خروجی: RegenVersion.
     مدل‌ها: ComputeJob؛ فراخوانی‌ها: _set، _release، compute.cancel.
     """

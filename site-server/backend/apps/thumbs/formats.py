@@ -40,7 +40,7 @@ class Format:
 
     @property
     def w(self) -> int:
-        """ویژگیِ محاسبه‌شده (property): w.
+        """ویژگیِ محاسبه‌شده (property): پهنای قاب (پیکسل).
         خروجی: int.
         برمی‌گرداند: self.size[0]
         """
@@ -48,7 +48,7 @@ class Format:
 
     @property
     def h(self) -> int:
-        """ویژگیِ محاسبه‌شده (property): h.
+        """ویژگیِ محاسبه‌شده (property): ارتفاعِ قاب (پیکسل).
         خروجی: int.
         برمی‌گرداند: self.size[1]
         """
@@ -56,14 +56,14 @@ class Format:
 
     @property
     def orient(self) -> str:
-        """ویژگیِ محاسبه‌شده (property): orient.
+        """ویژگیِ محاسبه‌شده (property): جهتِ قاب: wide، tall یا square.
         خروجی: str.
         برمی‌گرداند: orientation (self.size)
         """
         return orientation(self.size)
 
     def public(self) -> dict:
-        """عمومی.
+        """قالب را برای API به dict تبدیل می‌کند.
         خروجی: dict.
         """
         return {"key": self.key, "title": self.title, "platform": self.platform, "width": self.w, "height": self.h,
@@ -123,7 +123,7 @@ class UnknownFormat(KeyError):
 
 
 def get(key: str) -> Format:
-    """گرفتن.
+    """قالبِ key را برمی‌گرداند؛ ناشناخته ⇒ قالبِ پیش‌فرض یا خطا.
     ورودی: key: str؛ خروجی: Format.
     خطا: UnknownFormat؛ فراخوانی‌ها: UnknownFormat.
     """
@@ -140,7 +140,7 @@ def scaled(fmt: Format, scale: float) -> tuple[int, int]:
 
 
 def px_rect(rect: Rect, size: tuple[int, int]) -> tuple[int, int, int, int]:
-    """مستطیلِ px.
+    """کادرِ نسبی (x0, y0, x1, y1) را به پیکسل در اندازهٔ size می‌برد.
     ورودی: rect: Rect، size: tuple[int, int]؛ خروجی: tuple[int, int, int, int].
     """
     w, h = size
@@ -148,7 +148,7 @@ def px_rect(rect: Rect, size: tuple[int, int]) -> tuple[int, int, int, int]:
 
 
 def safe_rect(fmt: Format, size: tuple[int, int]) -> tuple[int, int, int, int]:
-    """مستطیلِ امن.
+    """کادرِ «حاشیهٔ امن» قالب را به پیکسل می‌دهد.
     ورودی: fmt: Format، size: tuple[int, int]؛ خروجی: tuple[int, int, int, int].
     """
     w, h = size
@@ -157,7 +157,7 @@ def safe_rect(fmt: Format, size: tuple[int, int]) -> tuple[int, int, int, int]:
 
 
 def avoid_rects(fmt: Format, size: tuple[int, int]) -> list[tuple[int, int, int, int]]:
-    """مستطیل‌های اجتناب.
+    """کادرهای «دوری کن» (محلِ دکمه‌ها و واترمارکِ پلتفرم) را به پیکسل می‌دهد.
     ورودی: fmt: Format، size: tuple[int, int]؛ خروجی: list[tuple[int, int, int, int]].
     برمی‌گرداند: [px_rect (a[:4], size) for a in fmt.avoid]
     """

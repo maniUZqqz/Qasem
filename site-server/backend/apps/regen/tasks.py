@@ -35,7 +35,7 @@ def _queued_on_site(version) -> bool:
 
 
 def _eager() -> bool:
-    """فوری. (داخلی)
+    """آیا Celery در حالتِ eager (اجرای هم‌زمان؛ برای آزمون) است؟
     خروجی: bool.
     برمی‌گرداند: bool (getattr (settings, 'CELERY_TASK_ALWAYS_EAGER', False))
     """
@@ -44,7 +44,7 @@ def _eager() -> bool:
 
 @shared_task(ignore_result=True)
 def prepare_session_task(session_id: int) -> None:
-    """تسکِ Celery: آماده‌سازیِ تسکِ نشست.
+    """تسکِ Celery: نشستِ بازسازی را آماده می‌کند (services.prepare_session)؛ فقط نشستِ در وضعِ PREPARING.
     ورودی: session_id: int.
     """
     session = RegenSession.objects.filter(pk=session_id).first()
@@ -54,7 +54,8 @@ def prepare_session_task(session_id: int) -> None:
 
 @shared_task(ignore_result=True)
 def start_version_task(version_id: int) -> None:
-    """تسکِ Celery: شروعِ تسکِ نسخه.
+    """تسکِ Celery: ساختنِ نسخه را شروع می‌کند: صدا و برش همان‌جا تمام می‌شود، بازسازیِ تصویر را به
+    گره می‌سپارد و پیگیری را زمان‌بندی می‌کند.
     ورودی: version_id: int.
     اثر: صف‌کردنِ تسکِ Celery: poll_version_task؛ مدل‌ها: RegenVersion؛ فراخوانی‌ها:
     shared_task، services.start_version، services.stitch_version، poll_version_task.apply_async،
@@ -73,7 +74,8 @@ def start_version_task(version_id: int) -> None:
 
 @shared_task(ignore_result=True)
 def poll_version_task(version_id: int, n: int = 0) -> None:
-    """تسکِ Celery: پایشِ تسکِ نسخه.
+    """تسکِ Celery: وضعِ نسخه را از گره می‌پرسد؛ تمام شد ⇒ چسباندن؛ نشد ⇒ هر چند ثانیه دوباره (تا ۶
+    ساعت؛ گرهٔ خاموش ⇒ منتظر می‌ماند و لغو نمی‌شود).
     ورودی: version_id: int، n: int = 0.
     اثر: نوشتن در دیتابیس؛ صف‌کردنِ تسکِ Celery: poll_version_task، stitch_version_task؛ مدل‌ها:
     RegenVersion؛ فراخوانی‌ها: shared_task، services.refresh، version.refresh_from_db،
@@ -101,7 +103,7 @@ def poll_version_task(version_id: int, n: int = 0) -> None:
 
 @shared_task(ignore_result=True, soft_time_limit=4 * 3600)
 def stitch_version_task(version_id: int) -> None:
-    """تسکِ Celery: دوختنِ تسکِ نسخه.
+    """تسکِ Celery: نتیجهٔ ساخته‌شده را به ویدیو می‌چسباند و نسخه را آماده می‌کند (سقفِ ۴ ساعت).
     ورودی: version_id: int.
     """
     version = RegenVersion.objects.filter(pk=version_id).select_related("session").first()

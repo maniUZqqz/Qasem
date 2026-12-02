@@ -67,7 +67,7 @@ ENERGY = [
 
 
 def _has(text: str, words) -> bool:
-    """تابعِ «has». (داخلی)
+    """آیا متن شاملِ یکی از واژه‌های لیست است؟ (بدونِ حساسیت به حروفِ بزرگ و کوچک).
     ورودی: text: str، words؛ خروجی: bool.
     """
     low = text.lower()
@@ -75,7 +75,7 @@ def _has(text: str, words) -> bool:
 
 
 def pick_base(text: str, base_id: str | None = None) -> str:
-    """انتخابِ پایه.
+    """سبکِ پایه را از متنِ توصیف حدس می‌زند؛ base_id اگر معتبر بود همان.
     ورودی: text: str، base_id: str | None = None؛ خروجی: str.
     فراخوانی‌ها: _has.
     """
@@ -133,7 +133,7 @@ def rules_style(text: str, base_id: str | None = None) -> dict:
 # ───────────────────────────────────────────── the model path
 
 def _vocab() -> str:
-    """واژگان. (داخلی)
+    """واژگانِ مجازِ ویرایشگرِ سبک را برای پرامپتِ مدل به‌صورتِ متن می‌سازد.
     خروجی: str.
     فراخوانی‌ها: custom.schema، custom.fonts.
     """
@@ -153,7 +153,7 @@ def _vocab() -> str:
 
 
 def _prompt(text: str, base: dict) -> tuple[str, str]:
-    """پرامپت. (داخلی)
+    """پرامپتِ سیستم و کاربرِ «توصیف کن، بساز» را برای ساختِ سبکِ تازه می‌سازد؛ برمی‌گرداند (system, user).
     ورودی: text: str، base: dict؛ خروجی: tuple[str, str].
     فراخوانی‌ها: _vocab، __import__.
     """

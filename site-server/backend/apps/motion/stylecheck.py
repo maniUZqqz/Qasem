@@ -59,7 +59,7 @@ def sample_scenes(store) -> list:
 
 
 def sample_spec(store, style_id: str, aspect: str) -> dict:
-    """مشخصاتِ نمونه.
+    """طرحِ نمونه برای سنجشِ «سبکِ تازه» را با پیش‌فرض‌های فروشگاه می‌سازد.
     ورودی: store، style_id: str، aspect: str؛ خروجی: dict.
     """
     d = assets.store_defaults(store)
@@ -88,14 +88,14 @@ def start(store, user, style: dict) -> MotionStyleCheck:
 
 
 def passed(store, style: dict) -> MotionStyleCheck | None:
-    """تابعِ «passed».
+    """آخرین کنترلِ قبولِ همین سبک (با همین هش) را برمی‌گرداند؛ نبود ⇒ None.
     ورودی: store، style: dict؛ خروجی: MotionStyleCheck | None.
     """
     return MotionStyleCheck.objects.filter(store=store, style_hash=custom.style_hash(style), state=MotionStyleCheck.State.PASS).order_by("-created_at").first()
 
 
 def _thumb_dir(store) -> Path:
-    """پوشهٔ بندانگشتی. (داخلی)
+    """پوشهٔ تامنیل‌های کنترلِ سبک.
     ورودی: store؛ خروجی: Path.
     برمی‌گرداند: Path (settings.MEDIA_ROOT) / 'generated' / 'motion' / str (store.pk) / 'styles'
     """
@@ -103,7 +103,7 @@ def _thumb_dir(store) -> Path:
 
 
 def _finish(chk: MotionStyleCheck, state: str, report: dict, thumb: str = "") -> MotionStyleCheck:
-    """پایان. (داخلی)
+    """کنترلِ سبک را با وضعِ نهایی و گزارش می‌بندد و ذخیره می‌کند.
     ورودی: chk: MotionStyleCheck، state: str، report: dict، thumb: str = «»؛ خروجی:
     MotionStyleCheck.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: chk.save.
@@ -190,7 +190,7 @@ def _sweep_old(store, days: int = 2) -> None:
 
 
 def _render_and_judge(chk, store, style_id: str, clean: dict, work: Path, factory, rep: dict) -> MotionStyleCheck:
-    """رندر و داور. (داخلی)
+    """یک رندرِ نمونه با سبکِ تازه می‌سازد و با QA و (اختیاری) نقدِ بینایی قضاوت می‌کند؛ گزارش را در chk می‌نویسد.
     ورودی: chk، store، style_id: str، clean: dict، work: Path، factory، rep: dict؛ خروجی:
     MotionStyleCheck.
     اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: sample_spec، _thumb_dir،
@@ -239,7 +239,7 @@ def _render_and_judge(chk, store, style_id: str, clean: dict, work: Path, factor
 
 
 def dto(chk: MotionStyleCheck) -> dict:
-    """تابعِ «dto».
+    """کنترلِ سبک را برای API به dict تبدیل می‌کند.
     ورودی: chk: MotionStyleCheck؛ خروجی: dict.
     """
     from django.conf import settings as dj

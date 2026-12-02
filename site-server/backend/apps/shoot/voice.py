@@ -23,13 +23,13 @@ MAX_CUES = 80
 
 
 def cue_texts(plan: dict) -> list[str]:
-    """متن‌های cue.
+    """متن‌های گفتنی (راهنمای نماها) از طرح.
     ورودی: plan: dict؛ خروجی: list[str].
     """
     out: list[str] = []
 
     def add(t):
-        """افزودن. (تودرتو)
+        """متن را (اگر خالی نبود و تکراری نبود) به فهرست می‌افزاید.
         ورودی: t.
         """
         t = (t or "").strip()
@@ -48,7 +48,7 @@ def cue_texts(plan: dict) -> list[str]:
 
 
 def _provider(store):
-    """ارائه‌دهنده. (داخلی)
+    """تأمین‌کنندهٔ گفتار فارسیِ فروشگاه (سرویسِ TTS سایت).
     ورودی: store؛ خروجی: نتیجهٔ get_tts_provider.
     """
     from services.audio import tts
@@ -57,7 +57,7 @@ def _provider(store):
 
 
 def _voice_id(provider) -> str:
-    """شناسهٔ صدا. (داخلی)
+    """شناسهٔ صدای تأمین‌کننده (نام:صدا) برای کَش.
     ورودی: provider؛ خروجی: str.
     برمی‌گرداند: f"{getattr (provider, 'name', '')}:{getattr (provider, 'voice', '')}"
     """
@@ -65,7 +65,7 @@ def _voice_id(provider) -> str:
 
 
 def synthesize_to(provider, text: str, out_mp3: Path) -> Path:
-    """synthesize به.
+    """متن را با تأمین‌کننده به mp3 درمی‌آورد و در out_mp3 می‌نویسد.
     ورودی: provider، text: str، out_mp3: Path؛ خروجی: Path.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: parent.mkdir، out_mp3.with_name، media.run_ff،
     provider.synthesize، p.unlink.
@@ -113,7 +113,7 @@ def build_cues(session) -> dict:
 
 
 def voiceover(store, text: str, out_mp3: Path) -> tuple[Path, str]:
-    """گویندگی.
+    """گویندهٔ تبلیغ: متن را به mp3 درمی‌آورد؛ برمی‌گرداند (مسیر، شناسهٔ صدا).
     ورودی: store، text: str، out_mp3: Path؛ خروجی: tuple[Path, str].
     """
     provider = _provider(store)

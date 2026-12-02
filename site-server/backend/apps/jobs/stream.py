@@ -69,7 +69,7 @@ _stream_lock = threading.Lock()
 
 
 def max_streams() -> int:
-    """جریان‌های بیشینه.
+    """سقفِ جریان‌های هم‌زمانِ SSE (MAX_SSE_STREAMS؛ پیش‌فرض ۴).
     خروجی: int.
     برمی‌گرداند: int (settings.UPMARKET_AI.get ('MAX_SSE_STREAMS', 4))
     """
@@ -77,7 +77,7 @@ def max_streams() -> int:
 
 
 def _acquire() -> bool:
-    """گرفتنِ قفل. (داخلی)
+    """یک جایگاهِ جریان می‌گیرد؛ پر بود ⇒ False.
     خروجی: bool.
     فراخوانی‌ها: max_streams.
     """
@@ -90,14 +90,14 @@ def _acquire() -> bool:
 
 
 def _release() -> None:
-    """آزادسازی. (داخلی)"""
+    """جایگاهِ جریان را آزاد می‌کند."""
     global _open_streams
     with _stream_lock:
         _open_streams = max(0, _open_streams - 1)
 
 
 def open_stream_count() -> int:
-    """باز کردنِ تعدادِ جریان.
+    """تعدادِ جریان‌های بازِ SSE.
     خروجی: int.
     برمی‌گرداند: _open_streams
     """
@@ -117,7 +117,7 @@ HEARTBEAT_SECONDS = 20
 
 
 def _event(name: str, payload: dict) -> str:
-    """رویداد. (داخلی)
+    """یک رویدادِ SSE را به متن (event:/data:) درمی‌آورد.
     ورودی: name: str، payload: dict؛ خروجی: str.
     """
     return f"event: {name}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
@@ -145,7 +145,7 @@ def job_events(job_id: int, user):
 
 
 def _tick(job_id: int, started: float, last_payload, last_sent):
-    """یک نوبتِ. (داخلی)
+    """مولدِ جریانِ پیشرفتِ کار: هر چند ثانیه وضع را می‌فرستد تا پایانِ کار یا مهلت.
     ورودی: job_id: int، started: float، last_payload، last_sent؛ خروجی: generator.
     اثر: انتظار (sleep)؛ مدل‌ها: Job؛ فراخوانی‌ها: JobSerializer، logger.info، _event.
     """
@@ -211,7 +211,7 @@ class EventStreamRenderer(BaseRenderer):
     charset = "utf-8"
 
     def render(self, data, accepted_media_type=None, renderer_context=None):
-        """رندر.
+        """رندرِ SSE: دادهٔ از-پیش-ساخته‌شده را همان‌طور برمی‌گرداند.
         ورودی: data، accepted_media_type = None، renderer_context = None؛ خروجی: مقدارِ data.
         برمی‌گرداند: data
         """

@@ -49,7 +49,7 @@ _worker_cache = {"at": 0.0, "up": False}
 
 
 def broker_host_port() -> tuple[str, int]:
-    """پورتِ میزبانِ واسط.
+    """میزبان و پورتِ بروکرِ Celery از CELERY_BROKER_URL (پیش‌فرض localhost:6379).
     خروجی: tuple[str, int].
     """
     parsed = urlparse(settings.CELERY_BROKER_URL or "")

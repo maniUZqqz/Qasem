@@ -186,14 +186,14 @@ class MotionCustomStyle(TimeStampedModel):
 
     @property
     def scope(self) -> str:
-        """ویژگیِ محاسبه‌شده (property): دامنه.
+        """ویژگیِ محاسبه‌شده (property): دامنهٔ سبک: «global» اگر به فروشگاه وابسته نیست، وگرنه «store».
         خروجی: str.
         برمی‌گرداند: 'global' if self.store_id is None else 'store'
         """
         return "global" if self.store_id is None else "store"
 
     def as_styledef(self) -> dict:
-        """به‌عنوان تعریفِ سبک.
+        """سبکِ سفارشی را به قالبِ تعریفِ سبکِ موتورِ موشن (styledef) تبدیل می‌کند.
         خروجی: dict.
         فراخوانی‌ها: custom.to_styledef.
         """

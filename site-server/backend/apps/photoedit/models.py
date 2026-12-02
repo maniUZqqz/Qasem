@@ -64,7 +64,7 @@ class PhotoAsset(TimeStampedModel):
 
     @property
     def dir_rel(self) -> str:
-        """ویژگیِ محاسبه‌شده (property): نسبیِ پوشه.
+        """ویژگیِ محاسبه‌شده (property): پوشهٔ نسبیِ فایل‌های دارایی (photoedit/s<فروشگاه>/a<pk>).
         خروجی: str.
         برمی‌گرداند: f'photoedit/s{self.store_id}/a{self.pk}'
         """
@@ -125,7 +125,7 @@ class PhotoEdit(TimeStampedModel):
 
     @property
     def dir_rel(self) -> str:
-        """ویژگیِ محاسبه‌شده (property): نسبیِ پوشه.
+        """ویژگیِ محاسبه‌شده (property): پوشهٔ نسبیِ فایل‌های ویرایش (کنارِ دارایی، v<شماره>).
         خروجی: str.
         برمی‌گرداند: f'{self.asset.dir_rel}/v{self.number}'
         """
@@ -133,7 +133,7 @@ class PhotoEdit(TimeStampedModel):
 
     @property
     def active(self) -> bool:
-        """ویژگیِ محاسبه‌شده (property): فعال.
+        """ویژگیِ محاسبه‌شده (property): آیا ویرایش هنوز فعال است؟ (state در ACTIVE)
         خروجی: bool.
         برمی‌گرداند: self.state in self.ACTIVE
         """
@@ -168,7 +168,7 @@ class PhotoProject(TimeStampedModel):
 
     @property
     def dir_rel(self) -> str:
-        """ویژگیِ محاسبه‌شده (property): نسبیِ پوشه.
+        """ویژگیِ محاسبه‌شده (property): پوشهٔ نسبیِ فایل‌های پروژه (کنارِ دارایی، p<pk>).
         خروجی: str.
         برمی‌گرداند: f'{self.asset.dir_rel}/p{self.pk}'
         """
@@ -226,7 +226,7 @@ class PhotoDesign(TimeStampedModel):
 
     @property
     def dir_rel(self) -> str:
-        """ویژگیِ محاسبه‌شده (property): نسبیِ پوشه.
+        """ویژگیِ محاسبه‌شده (property): پوشهٔ نسبیِ فایل‌های طراحیِ خودکار (کنارِ دارایی، designs/d<pk>).
         خروجی: str.
         برمی‌گرداند: f'{self.asset.dir_rel}/designs/d{self.pk}'
         """
@@ -234,7 +234,7 @@ class PhotoDesign(TimeStampedModel):
 
     @property
     def active(self) -> bool:
-        """ویژگیِ محاسبه‌شده (property): فعال.
+        """ویژگیِ محاسبه‌شده (property): آیا طراحی هنوز فعال است؟ (state در ACTIVE)
         خروجی: bool.
         برمی‌گرداند: self.state in self.ACTIVE
         """
@@ -300,7 +300,7 @@ class PhotoDesignBatch(TimeStampedModel):
 
     @property
     def active(self) -> bool:
-        """ویژگیِ محاسبه‌شده (property): فعال.
+        """ویژگیِ محاسبه‌شده (property): آیا دستهٔ طراحی هنوز فعال است؟ (state در ACTIVE)
         خروجی: bool.
         برمی‌گرداند: self.state in self.ACTIVE
         """

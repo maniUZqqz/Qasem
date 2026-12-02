@@ -34,16 +34,16 @@ class TableTests(SimpleTestCase):
             )
 
     def test_approval_cannot_be_skipped(self):
-        """آزمون: approval cannot be skipped."""
+        """آزمون: تأیید را نمی‌شود رد کرد."""
         self.assertFalse(machine.can(machine.WAITING_APPROVAL, machine.COMPLETED))
         self.assertFalse(machine.can(machine.WAITING_APPROVAL, machine.RENDERING))
 
     def test_a_job_cannot_re_enter_rendering(self):
-        """آزمون: a job cannot re enter rendering."""
+        """آزمون: کار نمی‌تواند دوباره وارد رندر شود."""
         self.assertFalse(machine.can(machine.RENDERING, machine.RENDERING))
 
     def test_anything_can_fail_or_be_cancelled(self):
-        """آزمون: anything can fail or be cancelled."""
+        """آزمون: هر چیزی می‌تواند ناموفق یا لغو شود."""
         for state in (machine.QUEUED, machine.PROCESSING, machine.PREVIEW,
                       machine.WAITING_APPROVAL, machine.APPROVED,
                       machine.RENDERING, machine.QC):
@@ -51,7 +51,7 @@ class TableTests(SimpleTestCase):
             self.assertTrue(machine.can(state, machine.CANCELLED))
 
     def test_nothing_leaves_a_terminal_state(self):
-        """آزمون: nothing leaves a terminal state."""
+        """آزمون: هیچ چیز از وضعِ پایانی بیرون نمی‌رود."""
         for state in machine.TERMINAL:
             self.assertEqual(machine.allowed(state), frozenset())
             self.assertFalse(machine.can(state, machine.PROCESSING))
@@ -71,7 +71,7 @@ class TableTests(SimpleTestCase):
         self.assertTrue(machine.can(machine.QUEUED, machine.RUNNING))
 
     def test_every_state_has_a_persian_label(self):
-        """آزمون: every state has a persian label."""
+        """آزمون: هر وضع برچسبِ فارسی دارد."""
         for state in list(machine.ACTIVE) + list(machine.TERMINAL):
             self.assertNotEqual(machine.label(state), state, f"«{state}» ترجمه ندارد")
 
@@ -84,7 +84,7 @@ class AdvanceTests(TestCase):
         self.store = Store.objects.create(owner=owner, name="فروشگاه ماشین حالت")
 
     def _job(self, state=Job.State.QUEUED):
-        """کار. (داخلی)
+        """کارِ نمونه با وضع.
         ورودی: state = Job.State.QUEUED؛ خروجی: نتیجهٔ create.
         """
         return Job.objects.create(
@@ -92,7 +92,7 @@ class AdvanceTests(TestCase):
         )
 
     def test_a_legal_move_is_saved(self):
-        """آزمون: a legal move is saved."""
+        """آزمون: حرکتِ مجاز ذخیره می‌شود."""
         job = self._job()
         job.advance(Job.State.PROCESSING, label="شروع شد")
         job.refresh_from_db()
@@ -100,7 +100,7 @@ class AdvanceTests(TestCase):
         self.assertEqual(job.current_step_label, "شروع شد")
 
     def test_an_illegal_move_raises_and_changes_nothing(self):
-        """آزمون: an illegal move raises and changes nothing."""
+        """آزمون: حرکتِ غیرمجاز خطا می‌دهد و چیزی را عوض نمی‌کند."""
         job = self._job(Job.State.WAITING_APPROVAL)
         with self.assertRaises(machine.IllegalTransition):
             job.advance(Job.State.COMPLETED)
@@ -108,14 +108,14 @@ class AdvanceTests(TestCase):
         self.assertEqual(job.state, Job.State.WAITING_APPROVAL)
 
     def test_the_preview_payload_travels_with_the_move(self):
-        """آزمون: the preview payload travels with the move."""
+        """آزمون: payload ِ پیش‌نمایش با حرکت می‌رود."""
         job = self._job(Job.State.PROCESSING)
         job.advance(Job.State.PREVIEW, preview={"segment_index": 1})
         job.refresh_from_db()
         self.assertEqual(job.preview["segment_index"], 1)
 
     def test_awaiting_human_is_derived_not_guessed(self):
-        """آزمون: awaiting human is derived not guessed."""
+        """آزمون: «منتظرِ انسان» محاسبه می‌شود نه حدس."""
         self.assertTrue(self._job(Job.State.WAITING_APPROVAL).awaiting_human)
         self.assertFalse(self._job(Job.State.RENDERING).awaiting_human)
 
@@ -126,7 +126,7 @@ class AdvanceTests(TestCase):
         self.assertTrue(job.cancel_pending())
 
     def test_a_finished_job_cannot_be_asked_to_stop(self):
-        """آزمون: a finished job cannot be asked to stop."""
+        """آزمون: از کارِ تمام‌شده نمی‌شود خواست بایستد."""
         job = self._job(Job.State.COMPLETED)
         self.assertFalse(job.request_cancel())
         self.assertFalse(job.cancel_pending())
@@ -153,7 +153,7 @@ class RestartSurvivalTests(TestCase):
         self.store = Store.objects.create(owner=owner, name="فروشگاه ری‌استارت")
 
     def _job(self, state):
-        """کار. (داخلی)
+        """کارِ نمونه با وضع.
         ورودی: state؛ خروجی: نتیجهٔ create.
         """
         return Job.objects.create(
@@ -161,7 +161,7 @@ class RestartSurvivalTests(TestCase):
         )
 
     def test_a_parked_job_survives(self):
-        """آزمون: a parked job survives."""
+        """آزمون: کارِ پارک‌شده جان به در می‌برد."""
         from django.test import override_settings
 
         from . import staleness

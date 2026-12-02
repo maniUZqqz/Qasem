@@ -33,7 +33,7 @@ _SAFE = {
 
 
 def canvas_size(fmt: str, photo_size: tuple[int, int] | None = None) -> tuple[int, int]:
-    """اندازهٔ بوم.
+    """اندازهٔ بومِ یک قاب (قالبِ شبکه‌ها یا اندازهٔ عکس) را (پهنا، ارتفاع) می‌دهد.
     ورودی: fmt: str، photo_size: tuple[int, int] | None = None؛ خروجی: tuple[int, int].
     """
     if fmt in catalog.SOCIAL_FORMATS:
@@ -68,7 +68,7 @@ def slot(name: str, fmt: str, W: int, H: int) -> tuple[float, float, float, floa
     cls = class_of(fmt, W, H)
 
     def box(fx0, fy0, fx1, fy1):
-        """کادر. (تودرتو)
+        """جعبه‌ای در کسرِ (fx0, fy0, fx1, fy1) از اسلاتِ جاری را به مختصاتِ بوم می‌برد.
         ورودی: fx0، fy0، fx1، fy1؛ خروجی: tuple (4 مقدار).
         برمی‌گرداند: (sx0 + sw * fx0, sy0 + sh * fy0, sx0 + sw * fx1, sy0 + sh * fy1)
         """
@@ -106,14 +106,14 @@ SLOT_FA = {"top": "بالا", "bottom": "پایین", "middle": "وسط", "upper
 
 
 def inside(rect, safe) -> bool:
-    """درون.
+    """آیا مستطیل داخلِ ناحیهٔ امن است؟
     ورودی: rect، safe؛ خروجی: bool.
     """
     return rect[0] >= safe[0] - 1e-3 and rect[1] >= safe[1] - 1e-3 and rect[2] <= safe[2] + 1e-3 and rect[3] <= safe[3] + 1e-3
 
 
 def overlap_area(a, b) -> float:
-    """مساحتِ هم‌پوشانی.
+    """مساحتِ اشتراکِ دو مستطیل.
     ورودی: a، b؛ خروجی: float.
     """
     w = min(a[2], b[2]) - max(a[0], b[0])
@@ -122,7 +122,7 @@ def overlap_area(a, b) -> float:
 
 
 def area(a) -> float:
-    """مساحت.
+    """مساحتِ یک مستطیل.
     ورودی: a؛ خروجی: float.
     برمی‌گرداند: max (0.0, a[2] - a[0]) * max (0.0, a[3] - a[1])
     """

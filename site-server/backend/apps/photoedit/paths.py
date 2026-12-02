@@ -34,7 +34,7 @@ _CHUNK_SAMPLES = 4_000_000
 
 
 def _handle(h):
-    """پردازش. (داخلی)
+    """دستگیرهٔ بزیه را از ورودی می‌خواند.
     ورودی: h؛ خروجی: tuple (2 مقدار) | None.
     """
     if isinstance(h, (list, tuple)) and len(h) >= 2:
@@ -85,7 +85,7 @@ def fill_coverage(poly: list[tuple[float, float]], width: int, height: int, ss: 
 
 
 def _fill_edges(polys: list[np.ndarray], width: int, height: int, ss: int) -> np.ndarray:
-    """لبه‌های پرکردن. (داخلی)
+    """پوششِ پیکسلیِ لبه‌های چندضلعی‌ها را با ابرنمونه‌برداری می‌سازد.
     ورودی: polys: list[np.ndarray]، width: int، height: int، ss: int؛ خروجی: np.ndarray.
     فراخوانی‌ها: np.zeros، np.concatenate، np.maximum، np.repeat، np.lexsort، np.cumsum.
     """
@@ -156,7 +156,7 @@ def _oriented(pts: np.ndarray) -> np.ndarray:
 
 
 def _circle(cx: float, cy: float, r: float) -> np.ndarray:
-    """دایره. (داخلی)
+    """چندضلعیِ تقریبیِ دایره (n ضلع بر پایهٔ شعاع).
     ورودی: cx: float، cy: float، r: float؛ خروجی: np.ndarray.
     """
     n = max(8, min(48, int(math.ceil(r * 2.0)) + 6))

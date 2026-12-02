@@ -20,7 +20,7 @@ from . import SelfTest, Spec, Verdict, caps_ok, register
 
 
 def virtual(ctx) -> Verdict:
-    """مجازی.
+    """آزمونِ مجازیِ شخصیتِ برند: موتورِ برداری را روی خودِ سایت (بی‌گره) اجرا و حکم می‌دهد.
     ورودی: ctx؛ خروجی: Verdict.
     فراخوانی‌ها: _bc.run_engine، Verdict.failed، Verdict.passed.
     """
@@ -33,7 +33,7 @@ def virtual(ctx) -> Verdict:
 
 
 def available(node):
-    """در دسترس.
+    """آیا گره ComfyUI دارد؟ برمی‌گرداند (بله/نه، دلیلِ فارسی).
     ورودی: node؛ خروجی: tuple (2 مقدار).
     فراخوانی‌ها: caps_ok.
     """
@@ -51,7 +51,7 @@ def available(node):
 
 
 def build(ctx):
-    """ساخت.
+    """مشخصاتِ کارِ رندرِ هوش‌مصنوعیِ شخصیت را می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     s = _bc.node_spec()
@@ -59,7 +59,7 @@ def build(ctx):
 
 
 def check(ctx, job):
-    """بررسی.
+    """تصویرِ خروجی را (وجود، ابعاد، شباهتِ رنگ) می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed.
     فراخوانی‌ها: ctx.read_output، _bc.check_node_image، Verdict.failed، Verdict.passed،
     job.outputs.

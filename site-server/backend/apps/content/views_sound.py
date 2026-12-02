@@ -59,7 +59,7 @@ SAMPLE_TEXT = {
 
 
 def _error(code: str, message: str, http=status.HTTP_400_BAD_REQUEST) -> Response:
-    """خطا. (داخلی)
+    """پاسخِ خطای هم‌شکل: {"error": {code, message}} با کدِ HTTP (پیش‌فرض ۴۰۰).
     ورودی: code: str، message: str، http = …؛ خروجی: Response.
     برمی‌گرداند: Response ({'error': {'code': code, 'message': message}}, status=http)
     """
@@ -112,7 +112,7 @@ def _clean_pronunciations(raw) -> dict[str, str]:
 
 
 def _voice_payload(store) -> dict:
-    """بارِ درخواستِ صدا. (داخلی)
+    """اطلاعاتِ صدای گویندهٔ فروشگاه (پروفایلِ ذخیره‌شده، موتورها، واژه‌نامهٔ تلفظ) را برای پنل جمع می‌کند.
     ورودی: store؛ خروجی: dict.
     مدل‌ها: ClonedVoice؛ فراخوانی‌ها: from_store، voice_profile.VoiceProfile،
     node_audio.moss_ready، saved.validate، saved.describe، voice_profile.options.

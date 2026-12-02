@@ -31,7 +31,7 @@ FINAL_STATES = ('COMPLETED', 'FAILED', 'CANCELLED')
 # ───────────────────────── کمک‌ها
 
 def worker_json(w):
-    """ورکر (JSON).
+    """یک کارگر را برای پنل به dict تبدیل می‌کند (وضع، GPU، پروفایل‌ها). (JSON)
     ورودی: w؛ خروجی: dict با کلیدهای id/name/enabled/online/has_gpu/profiles.
     """
     return {'id': w.pk, 'name': w.name, 'enabled': w.enabled, 'online': w.online, 'has_gpu': w.has_gpu,
@@ -40,7 +40,7 @@ def worker_json(w):
 
 
 def ai_json():
-    """هوش مصنوعی (JSON).
+    """تنظیماتِ هوش‌مصنوعی را برای پنل به dict تبدیل می‌کند (بدونِ کلید). (JSON)
     خروجی: dict با کلیدهای ready/enabled/model/tts_model/tts_enabled/base_url.
     """
     ai = AiSettings.get()
@@ -59,7 +59,7 @@ def _worker_server(request):
 
 
 def _counts():
-    """تعداد‌ها. (داخلی)
+    """شمارِ کارهای فعال و کل برای داشبورد.
     خروجی: tuple (2 مقدار).
     """
     active = Job.objects.exclude(state__in=FINAL_STATES).exclude(project__title='__thumbnails__').count()
@@ -71,7 +71,7 @@ def _counts():
 
 @panel_view(['GET'])
 def dashboard(request):
-    """تابعِ «dashboard».
+    """GET: داشبوردِ ویدیوی سه‌بعدی: پروژه‌های اخیر، شمارِ کارها و وضعِ کارگرها.
     ورودی: request؛ خروجی: Response.
     مدل‌ها: Project، Job، Worker؛ فراخوانی‌ها: panel_view، _counts، Response، ai_json، counts،
     _origin.
@@ -103,7 +103,7 @@ def status(request):
 
 @panel_view(['GET'])
 def templates_list(request):
-    """قالب‌ها (فهرست).
+    """GET: فهرستِ قالب‌های آمادهٔ پروژه. (فهرست)
     ورودی: request؛ خروجی: Response.
     برمی‌گرداند: Response ([{'id': k, **v} for (k, v) in T.TEMPLATES.items ()])
     """
@@ -138,7 +138,7 @@ def asset_thumbnails(request):
 # ───────────────────────── بسته‌های دارایی (محیط، شخص، حرکت، محصول، نور، دوربین)
 
 def _truthy(v):
-    """تابعِ «truthy». (داخلی)
+    """رشته را بولی می‌کند («1/true/yes/on»).
     ورودی: v؛ خروجی: bool.
     برمی‌گرداند: str (v).strip ().lower () in ('1', 'true', 'yes', 'on')
     """
@@ -184,7 +184,7 @@ def asset_packs(request):
 
 @panel_view(['POST'])
 def asset_pack_toggle(request, pack_id):
-    """تغییرِ بستهٔ دارایی.
+    """POST: بستهٔ دارایی pack_id را فعال/غیرفعال می‌کند.
     ورودی: request، pack_id؛ خروجی: Response.
     خطا: PK.PackError؛ فراخوانی‌ها: panel_view، Response، PK.set_enabled، path.isdir،
     PK.read_info، PK.PackError.
@@ -202,7 +202,7 @@ def asset_pack_toggle(request, pack_id):
 
 @panel_view(['DELETE'])
 def asset_pack_delete(request, pack_id):
-    """حذفِ بستهٔ دارایی.
+    """DELETE: بستهٔ دارایی pack_id را حذف می‌کند.
     ورودی: request، pack_id؛ خروجی: Response.
     فراخوانی‌ها: panel_view، Response، PK.delete.
     """
@@ -236,7 +236,7 @@ def asset_pack_example(request):
 
 @panel_view(['GET', 'POST'])
 def workers(request):
-    """ورکرها.
+    """GET: فهرستِ کارگرها؛ POST: کارگرِ تازه می‌سازد (با توکن).
     ورودی: request؛ خروجی: Response.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: Worker؛ فراخوانی‌ها: panel_view، objects.get_or_create،
     w.save، Response، worker_json، _worker_server.
@@ -260,7 +260,7 @@ def workers(request):
 
 @panel_view(['POST'])
 def worker_toggle(request, pk):
-    """تغییرِ ورکر.
+    """POST: کارگر را فعال/غیرفعال می‌کند.
     ورودی: request، pk؛ خروجی: Response.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: panel_view، get_object_or_404، w.save، Response،
     worker_json.

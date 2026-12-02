@@ -55,7 +55,7 @@ DEFAULT_ROLE = "coach"
 
 
 def _hsl(hx: str) -> tuple[float, float, float]:
-    """تابعِ «hsl». (داخلی)
+    """رنگِ hex را به (رنگ‌مایه، اشباع، روشنایی) تبدیل می‌کند.
     ورودی: hx: str؛ خروجی: tuple[float, float, float].
     """
     r, g, b = (int(hx[i:i + 2], 16) / 255 for i in (1, 3, 5))
@@ -64,7 +64,7 @@ def _hsl(hx: str) -> tuple[float, float, float]:
 
 
 def _from_hsl(h: float, s: float, l: float) -> str:
-    """از HSL. (داخلی)
+    """از (رنگ‌مایه، اشباع، روشنایی) رنگِ hex می‌سازد (با گیره‌کردنِ مقادیر).
     ورودی: h: float، s: float، l: float؛ خروجی: str.
     """
     r, g, b = colorsys.hls_to_rgb(h % 1.0, max(0.0, min(1.0, l)), max(0.0, min(1.0, s)))
@@ -72,7 +72,7 @@ def _from_hsl(h: float, s: float, l: float) -> str:
 
 
 def _dist(a: str, b: str) -> float:
-    """فاصله. (داخلی)
+    """مربعِ فاصلهٔ رنگیِ دو رنگِ hex.
     ورودی: a: str، b: str؛ خروجی: float.
     برمی‌گرداند: sum (((int (a[i:i + 2], 16) - int (b[i:i + 2], 16)) ** 2 for i in (1, 3, 5)))
     ** 0.5
@@ -81,7 +81,7 @@ def _dist(a: str, b: str) -> float:
 
 
 def clean_colours(colours) -> list[str]:
-    """پاک‌سازیِ رنگ‌ها.
+    """رنگ‌ها را به hex ِ معتبرِ بدونِ تکرار تبدیل می‌کند.
     ورودی: colours؛ خروجی: list[str].
     """
     out = []
@@ -127,7 +127,7 @@ def spec_from_brand(role: str, colours, name: str = "", *, logo: bool = False) -
 
 
 def roles_public() -> list[dict]:
-    """نقش‌ها عمومی.
+    """فهرستِ نقش‌های ماسکوت (کلید، نامِ فارسی، راهنما، پس‌زمینهٔ پیش‌فرض) برای پنل.
     خروجی: list[dict].
     """
     return [{"key": k, "fa": v["fa"], "hint": v["hint"], "background": v["background"], "expression": v["expression"], "pose": v["pose"], "tags": list(v["tags"])}

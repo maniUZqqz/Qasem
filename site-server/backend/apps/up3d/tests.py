@@ -19,7 +19,7 @@ from .models import Job, Project, SceneVersion, Worker
 
 
 def _valid_doc():
-    """سندِ معتبر. (داخلی)
+    """سندِ صحنهٔ معتبرِ نمونه از قالبِ quick.
     خروجی: نتیجهٔ build.
     """
     return templates.build('quick', {'product_name': 'آزمون', 'benefits': ['خوب']}, SV.reg())
@@ -28,7 +28,7 @@ def _valid_doc():
 class QualityOverrideTests(TestCase):
     """گروهِ آزمون‌های «override کیفیت» — 4 آزمون."""
     def test_clean_quality_keeps_only_known_keys_in_range(self):
-        """آزمون: clean quality keeps only known keys in range."""
+        """آزمون: clean quality فقط کلیدهای شناخته در بازه را نگه می‌دارد."""
         q = compiler.clean_quality({'resolution': '1280', 'samples': 32, 'frame_step': '2', 'denoise': 'false',
                                     'motion_blur': True, 'bogus': 1, 'bounces': {'total': 99}})
         self.assertEqual(q, {'resolution': 1280, 'samples': 32, 'frame_step': 2, 'denoise': False, 'motion_blur': True})
@@ -36,7 +36,7 @@ class QualityOverrideTests(TestCase):
         self.assertEqual(compiler.clean_quality(None), {})
 
     def test_clean_quality_rejects_out_of_range(self):
-        """آزمون: clean quality rejects out of range."""
+        """آزمون: clean quality خارج از بازه را رد می‌کند."""
         with self.assertRaises(ValueError):
             compiler.clean_quality({'resolution': 100})
         with self.assertRaises(ValueError):
@@ -45,7 +45,7 @@ class QualityOverrideTests(TestCase):
             compiler.clean_quality({'samples': 'abc'})
 
     def test_overrides_reach_compiled_profile_and_resolution(self):
-        """آزمون: overrides reach compiled profile and resolution."""
+        """آزمون: بازنویسی‌ها به پروفایلِ کامپایل‌شده و رزولوشن می‌رسند."""
         reg = SV.reg()
         doc = _valid_doc()
         base = compiler.compile_scene(doc, reg, 'preview')
@@ -59,7 +59,7 @@ class QualityOverrideTests(TestCase):
         self.assertEqual(over['profile']['folder'], base['profile']['folder'], 'پوشهٔ دارایی باید بماند')
 
     def test_quality_scale_and_frames(self):
-        """آزمون: quality scale and frames."""
+        """آزمون: مقیاس و فریم‌های کیفیت."""
         prof = SV.reg().get('render_profile', 'preview')   # 640px, 14 spp, step 2
         self.assertAlmostEqual(compiler.quality_scale(prof, None), 1.0)
         self.assertAlmostEqual(compiler.quality_scale(prof, {'resolution': 1280}), 4.0)
@@ -88,7 +88,7 @@ class WaitingForWorkerTests(TestCase):
                                              capabilities={'gpu': ['OPTIX:RTX'], 'version': '1.1.0'})
 
     def test_request_job_records_quality_and_frame_count(self):
-        """آزمون: request job records quality and frame count."""
+        """آزمون: ثبتِ کار کیفیت و تعدادِ فریم را ثبت می‌کند."""
         base = SV.request_job(self.project, 'render', 'preview')
         tuned = SV.request_job(self.project, 'render', 'preview', {'quality': {'frame_step': '1', 'resolution': 960}})
         self.assertEqual(tuned.params['quality'], {'frame_step': 1, 'resolution': 960})
@@ -98,7 +98,7 @@ class WaitingForWorkerTests(TestCase):
             SV.request_job(self.project, 'render', 'preview', {'quality': {'resolution': 10}})
 
     def test_api_render_accepts_quality_and_rejects_bad(self):
-        """آزمون: api render accepts quality and rejects bad."""
+        """آزمون: API ِ رندر کیفیت را می‌پذیرد و بد را رد می‌کند."""
         r = self.client.post('/api/v1/up3d/video-projects/%d/preview/' % self.project.pk,
                              {'profile': 'preview', 'quality': {'samples': 8, 'frame_step': 2}}, format='json')
         self.assertEqual(r.status_code, 201, r.content)
@@ -109,7 +109,7 @@ class WaitingForWorkerTests(TestCase):
         self.assertIn('samples', r.json()['error'])
 
     def test_waiting_info_explains_gpu_need_and_allow_cpu_unblocks(self):
-        """آزمون: waiting info explains gpu need and allow cpu unblocks."""
+        """آزمون: اطلاعِ انتظار نیاز به GPU را می‌گوید و allow cpu قفل را باز می‌کند."""
         job = SV.request_job(self.project, 'render', 'high')
         job.owner = 'worker'
         job.state = 'SCENE_BUILDING'
@@ -133,7 +133,7 @@ class WaitingForWorkerTests(TestCase):
         self.assertEqual(r.status_code, 400, 'کارِ گرفته‌شده دیگر تغییر نمی‌کند')
 
     def test_waiting_is_null_when_worker_took_the_job(self):
-        """آزمون: waiting is null when worker took the job."""
+        """آزمون: وقتی کارگر کار را گرفت انتظار null است."""
         job = SV.request_job(self.project, 'render', 'animatic')
         job.owner = 'worker'
         job.state = 'SCENE_BUILDING'
@@ -145,7 +145,7 @@ class WaitingForWorkerTests(TestCase):
         self.assertEqual(r.json()['worker'], 'server-cpu')
 
     def test_estimate_endpoint_scales_with_quality(self):
-        """آزمون: estimate endpoint scales with quality."""
+        """آزمون: نقطهٔ برآورد با کیفیت مقیاس می‌گیرد."""
         base = self.client.get('/api/v1/up3d/estimate/', {'profile': 'preview', 'project': self.project.pk}).json()
         tuned = self.client.get('/api/v1/up3d/estimate/', {'profile': 'preview', 'project': self.project.pk,
                                                              'resolution': 1280}).json()
@@ -189,7 +189,7 @@ Frame Time: 0.041667
 
 
 def _zip(files):
-    """فشرده‌سازی. (داخلی)
+    """چند فایل را در یک zip ِ حافظه‌ای می‌گذارد.
     ورودی: files؛ خروجی: نتیجهٔ getvalue.
     فراخوانی‌ها: io.BytesIO، buf.getvalue، zipfile.ZipFile، zf.writestr.
     """
@@ -201,7 +201,7 @@ def _zip(files):
 
 
 def _pack_files():
-    """بسته‌بندیِ فایل‌ها. (داخلی)
+    """فایل‌های نمونهٔ بستهٔ دارایی.
     خروجی: dict با کلیدهای
     pack.json/my_room/manifest.json/my_room/room.glb/animations/hello_clip/manifest.json/animations/hello_clip/hello.bvh/people/ali/manifest.json.
     """
@@ -230,14 +230,14 @@ class PackManifestTests(TestCase):
         shutil.rmtree(self.dir, ignore_errors=True)
 
     def _f(self, name, data=b'x'):
-        """متدِ «f». (داخلی)
+        """فایلی با نام و محتوا در پوشهٔ آزمون می‌نویسد.
         ورودی: name، data = b'x'.
         """
         with open(os.path.join(self.dir, name), 'wb') as fh:
             fh.write(data if isinstance(data, bytes) else data.encode())
 
     def test_environment_file_gets_defaults_and_checks_file(self):
-        """آزمون: environment file gets defaults and checks file."""
+        """آزمون: فایلِ محیط پیش‌فرض می‌گیرد و فایل را بررسی می‌کند."""
         self._f('room.glb')
         m, err, warn = PK.validate_manifest({'id': 'room_a', 'file': 'room.glb'}, 'scene', self.dir, SV.reg())
         self.assertEqual(err, [])
@@ -254,7 +254,7 @@ class PackManifestTests(TestCase):
         self.assertTrue(any('نسبی' in e for e in err))
 
     def test_character_rigmap_and_mpfb_defaults(self):
-        """آزمون: character rigmap and mpfb defaults."""
+        """آزمون: شخصیت، rigmap و پیش‌فرض‌های mpfb."""
         self._f('a.fbx')
         m, err, _ = PK.validate_manifest({'id': 'p1x', 'provider': 'file', 'path': 'a.fbx', 'rigmap': 'mixamo', 'gender': 'male'},
                                          'person', self.dir)
@@ -270,7 +270,7 @@ class PackManifestTests(TestCase):
         self.assertTrue(m.get('skin'), 'پوست از شخصِ پیش‌فرضِ کتابخانه')
 
     def test_motion_clip_duration_from_bvh_and_channels(self):
-        """آزمون: motion clip duration from bvh and channels."""
+        """آزمون: مدتِ کلیپِ حرکت از bvh و کانال‌ها."""
         self._f('c.bvh', BVH)
         m, err, _ = PK.validate_manifest({'id': 'clip_a', 'source': {'type': 'clip', 'file': 'c.bvh'}}, 'animation', self.dir)
         self.assertEqual(err, [])
@@ -283,7 +283,7 @@ class PackManifestTests(TestCase):
         self.assertTrue(err)
 
     def test_product_lighting_shot_and_id(self):
-        """آزمون: product lighting shot and id."""
+        """آزمون: نورپردازیِ محصول، نما و شناسه."""
         _, err, _ = PK.validate_manifest({'id': 'bottle_x', 'builder': 'perfume_bottle'}, 'product', self.dir)
         self.assertTrue(any('dimensions' in e for e in err))
         m, err, _ = PK.validate_manifest({'id': 'bottle_y', 'builder': 'perfume_bottle', 'dimensions': [0.06, 0.04, 0.14]},
@@ -327,7 +327,7 @@ class PackInstallTests(TestCase):
         registry()
 
     def test_install_toggle_delete_updates_registry(self):
-        """آزمون: install toggle delete updates registry."""
+        """آزمون: نصب، سوییچ و حذف رجیستری را به‌روز می‌کند."""
         rep = PK.install_zip(self.zip, reg=registry(), source_name='shop.zip')
         self.assertTrue(rep['ok'], rep)
         self.assertEqual(rep['pack'], 'shop_pack')
@@ -353,7 +353,7 @@ class PackInstallTests(TestCase):
         self.assertIsNone(registry().get('motion', 'hello_clip'))
 
     def test_dry_run_and_rejections(self):
-        """آزمون: dry run and rejections."""
+        """آزمون: اجرای آزمایشی و ردها."""
         rep = PK.install_zip(self.zip, reg=registry(), dry_run=True)
         self.assertTrue(rep['ok'] and rep['dry_run'])
         self.assertFalse(os.path.exists(os.path.join(self.data, 'asset-packs', 'shop_pack')))
@@ -370,7 +370,7 @@ class PackInstallTests(TestCase):
         self.assertEqual([n for n in os.listdir(os.path.join(self.data, 'asset-packs')) if not n.startswith('.stamp')], [])
 
     def test_api_upload_list_toggle_delete(self):
-        """آزمون: api upload list toggle delete."""
+        """آزمون: آپلود، فهرست، سوییچ و حذفِ API."""
         up = SimpleUploadedFile('shop.zip', _zip(_pack_files()), content_type='application/zip')
         r = self.client.post('/api/v1/up3d/asset-packs/', {'file': up}, format='multipart')
         self.assertEqual(r.status_code, 201, r.content)
@@ -394,7 +394,7 @@ class PackInstallTests(TestCase):
         self.assertIn(anon.get('/api/v1/up3d/asset-packs/').status_code, (401, 403))
 
     def test_pack_assets_ship_with_the_job(self):
-        """آزمون: pack assets ship with the job."""
+        """آزمون: دارایی‌های بسته با کار می‌روند."""
         PK.install_zip(self.zip, reg=registry())
         doc = _valid_doc()
         doc['environment'] = {'id': 'my_room', 'params': {}}
@@ -422,7 +422,7 @@ class GpuFirstRoutingTests(TestCase):
                                          capabilities={'gpu': ['OPTIX:RTX 3060'], 'version': '1.1.0', 'mpfb': True})
 
     def test_legacy_or_mpfb_less_workers_get_no_jobs(self):
-        """آزمون: legacy or mpfb less workers get no jobs."""
+        """آزمون: کارگرهای legacy یا بدونِ mpfb کار نمی‌گیرند."""
         self.gpu.capabilities = {'gpu': ['OPTIX:RTX 3060'], 'version': '1.0.0'}
         self.gpu.save()
         j = self._job('preview')
@@ -440,13 +440,13 @@ class GpuFirstRoutingTests(TestCase):
         self.assertIsNone(SV.claim(self.gpu), 'بی‌دادهٔ MPFB ⇐ کارِ با مجریِ MPFB نه')
 
     def _job(self, profile, **kw):
-        """کار. (داخلی)
+        """کارِ رندر با پروفایلِ داده‌شده برای آزمونِ مسیریابیِ GPU می‌سازد.
         ورودی: profile، **kw؛ خروجی: نتیجهٔ create.
         """
         return Job.objects.create(kind='render', profile=profile, owner='worker', state='SCENE_BUILDING', params=kw)
 
     def test_cpu_leaves_jobs_for_an_idle_gpu(self):
-        """آزمون: cpu leaves jobs for an idle gpu."""
+        """آزمون: CPU کارها را برای GPU ِ بی‌کار می‌گذارد."""
         j = self._job('preview')
         self.assertIsNone(SV.claim(self.cpu), 'GPU ِ بیکار آنلاین است')
         self.assertEqual(SV.claim(self.gpu)['id'], j.pk)
@@ -456,7 +456,7 @@ class GpuFirstRoutingTests(TestCase):
         self.assertEqual(SV.claim(self.cpu)['id'], j2.pk, 'GPU آفلاین ⇐ سرور خودش می‌سازد')
 
     def test_busy_gpu_cpu_takes_light_jobs_first_and_not_gpu_class(self):
-        """آزمون: busy gpu cpu takes light jobs first and not gpu class."""
+        """آزمون: GPU ِ مشغول: CPU اول کارهای سبک را می‌گیرد و نه ردهٔ GPU را."""
         busy = self._job('high')
         SV.claim(self.gpu)
         self.assertEqual(Job.objects.get(pk=busy.pk).worker, self.gpu)
@@ -469,7 +469,7 @@ class GpuFirstRoutingTests(TestCase):
         self.assertIsNone(Job.objects.get(pk=heavy.pk).worker)
 
     def test_long_cpu_render_is_handed_to_gpu_or_yields(self):
-        """آزمون: long cpu render is handed to gpu or yields."""
+        """آزمون: رندرِ بلندِ CPU به GPU می‌رسد یا کنار می‌رود."""
         self.gpu.last_seen = timezone.now() - timedelta(hours=1)
         self.gpu.save()
         heavy = self._job('high', allow_cpu=True)
@@ -493,7 +493,7 @@ class GpuFirstRoutingTests(TestCase):
         self.assertEqual(SV.claim(self.gpu)['id'], heavy.pk)
 
     def test_restarted_worker_gets_its_unfinished_job_back(self):
-        """آزمون: restarted worker gets its unfinished job back."""
+        """آزمون: کارگرِ ری‌استارت‌شده کارِ ناتمامش را پس می‌گیرد."""
         j = self._job('animatic')
         self.gpu.last_seen = timezone.now() - timedelta(hours=1)
         self.gpu.save()
@@ -504,7 +504,7 @@ class GpuFirstRoutingTests(TestCase):
         self.assertNotEqual(SV.claim(self.cpu)['id'], j.pk)
 
     def test_node_is_asked_to_start_its_3d_worker_while_jobs_wait(self):
-        """آزمون: node is asked to start its 3d worker while jobs wait."""
+        """آزمون: از گره خواسته می‌شود وقتی کار منتظر است کارگرِ سه‌بعدی‌اش را شروع کند."""
         from apps.compute.models import ComputeNode
         node = ComputeNode.objects.create(name='DESKTOP-GPU', capabilities={'gpu': 'RTX 3060', 'startable': {'worker3d': True}})
         self.assertFalse(SV.wants_gpu_worker(node))
@@ -525,7 +525,7 @@ class GpuFirstRoutingTests(TestCase):
         self.assertTrue(nodes[0]['startable'])
 
     def test_package_contains_nested_pack_inputs(self):
-        """آزمون: package contains nested pack inputs."""
+        """آزمون: بسته ورودی‌های packِ تودرتو را دارد."""
         data = tempfile.mkdtemp()
         try:
             with mock.patch.object(SV, 'DATA', data):
@@ -566,7 +566,7 @@ def _editor_doc():
 class SceneEditorTests(TestCase):
     """گروهِ آزمون‌های «ویرایشگرِ صحنه» — 5 آزمون."""
     def test_editor_doc_is_valid_and_compiles_free_placement(self):
-        """آزمون: editor doc is valid and compiles free placement."""
+        """آزمون: سندِ ویرایشگر معتبر است و جایگذاریِ آزاد کامپایل می‌شود."""
         from up3d import keys as K
         from up3d.validate import validate
         r = SV.reg()
@@ -600,7 +600,7 @@ class SceneEditorTests(TestCase):
         self.assertAlmostEqual(K.ease('smooth', 0.5), 0.5)
 
     def test_free_shot_without_keys_is_error_and_repair_falls_back(self):
-        """آزمون: free shot without keys is error and repair falls back."""
+        """آزمون: نمای آزاد بدونِ کلید خطاست و تعمیر به جایگزین برمی‌گردد."""
         from up3d.validate import repair, validate
         r = SV.reg()
         doc = _editor_doc()
@@ -613,7 +613,7 @@ class SceneEditorTests(TestCase):
         self.assertTrue(fixed['shots'][0].get('shot'))
 
     def test_free_actor_skips_mark_checks_and_survives_repair(self):
-        """آزمون: free actor skips mark checks and survives repair."""
+        """آزمون: بازیگرِ آزاد بررسی‌های نشان را رد می‌کند و از تعمیر جان به در می‌برد."""
         from up3d.validate import repair
         r = SV.reg()
         doc = _editor_doc()
@@ -626,7 +626,7 @@ class SceneEditorTests(TestCase):
         self.assertEqual(comp['actors'][0]['mark']['pos'], [0.4, 0.2, 0.0])
 
     def test_editor_jobs_only_go_to_new_workers(self):
-        """آزمون: editor jobs only go to new workers."""
+        """آزمون: کارهای ویرایشگر فقط به کارگرهای جدید می‌روند."""
         now = timezone.now()
         old = Worker.objects.create(name='old-cpu', last_seen=now, capabilities={'gpu': None, 'version': '1.1.0'})
         new = Worker.objects.create(name='new-cpu', last_seen=now, capabilities={'gpu': None, 'version': '1.2.0'})
@@ -640,7 +640,7 @@ class SceneEditorTests(TestCase):
         self.assertEqual(SV.claim(new)['id'], j.pk)
 
     def test_asset_preview_queue_and_cache(self):
-        """آزمون: asset preview queue and cache."""
+        """آزمون: پیش‌نمایشِ دارایی، صف و کَش."""
         import os
         st = SV.preview_status('product', 'can_drink')
         if st['state'] == 'ready':
@@ -689,7 +689,7 @@ CHAGHER = {'product_name': 'چغر', 'brand': 'چغر', 'tagline': 'با چغر 
 class Engine13AssetTests(TestCase):
     """گروهِ آزمون‌های «داراییِ 13 موتور» — 14 آزمون."""
     def test_every_new_asset_is_in_the_registry_without_problems(self):
-        """آزمون: every new asset is in the registry without problems."""
+        """آزمون: هر دارایی تازه بدونِ مشکل در رجیستری است."""
         r = SV.reg()
         self.assertEqual(r.problems, [])
         for kind, ids in (('lighting', NEW_LIGHTING), ('environment', NEW_ENVS), ('product', NEW_PRODUCTS), ('shot', NEW_SHOTS)):
@@ -700,7 +700,7 @@ class Engine13AssetTests(TestCase):
                 self.assertTrue(a.label(), i)
 
     def test_hdri_environments_are_mirrored_cc0_files(self):
-        """آزمون: hdri environments are mirrored cc0 files."""
+        """آزمون: محیط‌های hdri فایل‌های CC0 آینه‌شده‌اند."""
         root = _os.path.join(str(SV.settings.UP3D_ROOT), 'assets', 'hdri')
         names = {SV.reg().get('lighting', i)['world'].get('hdri') for i in NEW_LIGHTING}
         for n in {x for x in names if x}:
@@ -711,7 +711,7 @@ class Engine13AssetTests(TestCase):
             self.assertIn(n, sources)
 
     def test_all_new_camera_moves_are_offered_by_the_shots_that_use_them(self):
-        """آزمون: all new camera moves are offered by the shots that use them."""
+        """آزمون: همهٔ حرکت‌های دوربینِ تازه در نماهایی که از آن‌ها استفاده می‌کنند عرضه می‌شوند."""
         r = SV.reg()
         for sid in ('stage_hero', 'stage_low', 'stage_wide', 'stage_macro', 'product_hero', 'product_macro'):
             for mv in NEW_MOVES:
@@ -720,7 +720,7 @@ class Engine13AssetTests(TestCase):
             self.assertIn('arc_left', r.get('shot', sid)['moves'])
 
     def test_every_ad_template_builds_a_valid_scene_that_needs_the_new_engine(self):
-        """آزمون: every ad template builds a valid scene that needs the new engine."""
+        """آزمون: هر قالبِ تبلیغ صحنهٔ معتبری می‌سازد که موتورِ تازه می‌خواهد."""
         from up3d.validate import needs_v13, validate
         from up3d.templates import TEMPLATES
         r = SV.reg()
@@ -738,7 +738,7 @@ class Engine13AssetTests(TestCase):
             self.assertIn(doc['render']['look'], ('agx', 'agx_soft', 'agx_contrast', 'agx_punchy', 'agx_golden', 'agx_bw'))
 
     def test_presenter_templates_are_untouched_and_still_valid_for_old_workers(self):
-        """آزمون: presenter templates are untouched and still valid for old workers."""
+        """آزمون: قالب‌های ارائه‌دهنده دست‌نخورده و برای کارگرهای قدیمی هنوز معتبرند."""
         from up3d.validate import needs_v13
         r = SV.reg()
         for t in ('showcase', 'quick', 'testimonial', 'ritual', 'product_only'):
@@ -747,7 +747,7 @@ class Engine13AssetTests(TestCase):
             self.assertEqual(templates.TEMPLATES[t]['group'], 'presenter')
 
     def test_template_listing_carries_group_hint_and_inputs(self):
-        """آزمون: template listing carries group hint and inputs."""
+        """آزمون: فهرستِ قالب گروه، راهنما و ورودی‌ها را دارد."""
         c = APIClient()
         u = get_user_model().objects.create_user('staff1', password='x', is_staff=True)
         c.force_authenticate(u)
@@ -760,7 +760,7 @@ class Engine13AssetTests(TestCase):
         self.assertEqual(rows['showcase']['group'], 'presenter')
 
     def test_turntable_template_turns_the_product_and_chagher_text_is_persian(self):
-        """آزمون: turntable template turns the product and chagher text is persian."""
+        """آزمون: قالبِ گردانِ محصول آن را می‌چرخاند و متنِ چغر فارسی است."""
         r = SV.reg()
         doc = templates.build('turntable', dict(CHAGHER), r)
         spin = [s for s in doc['shots'] if s['move'] == 'turntable'][0]
@@ -774,7 +774,7 @@ class Engine13AssetTests(TestCase):
         self.assertEqual(p['params']['color'], '#126F85')
 
     def test_render_block_is_normalised_and_clamped(self):
-        """آزمون: render block is normalised and clamped."""
+        """آزمون: بلوکِ رندر نرمال و گیره می‌شود."""
         from up3d import scene as S
         out = S.norm_render({'look': 'agx_golden', 'ease': 'expo', 'exposure': 9, 'fstop': 0.1, 'handheld': 5, 'dof': 'off', 'motion_blur': '1',
                              'bloom': -1, 'bogus': 1, 'fade_in': 'x'})
@@ -793,7 +793,7 @@ class Engine13AssetTests(TestCase):
         self.assertNotIn('render', doc)
 
     def test_ai_director_does_not_see_the_special_builders(self):
-        """آزمون: ai director does not see the special builders."""
+        """آزمون: کارگردانِ هوش‌مصنوعی سازنده‌های ویژه را نمی‌بیند."""
         cat = SV.reg().catalog_for_ai()
         for hidden in ('text_3d', 'logo_3d', 'phone_showcase', 'material_object'):
             self.assertNotIn('- %s:' % hidden, cat)
@@ -803,7 +803,7 @@ class Engine13AssetTests(TestCase):
         self.assertIn('- studio_warm:', cat)
 
     def test_brand_screens_are_made_from_the_brief_only(self):
-        """آزمون: brand screens are made from the brief only."""
+        """آزمون: صفحه‌های برند فقط از شرح ساخته می‌شوند."""
         from PIL import Image
         from up3d import screens
         with _tempfile.TemporaryDirectory() as d:
@@ -816,7 +816,7 @@ class Engine13AssetTests(TestCase):
                                                          size=(390, 844), out_dir=d))        # cached: same names
 
     def test_3d_persian_text_and_pbr_object_dimensions_travel_in_the_compiled_scene(self):
-        """آزمون: 3d persian text and pbr object dimensions travel in the compiled scene."""
+        """آزمون: متنِ سه‌بعدیِ فارسی و ابعادِ شیءِ PBR با صحنهٔ کامپایل‌شده می‌روند."""
         try:
             import cv2  # noqa: F401
         except ImportError:
@@ -841,7 +841,7 @@ class Engine13AssetTests(TestCase):
             self.assertEqual(comp['products'][0]['dimensions'], [0.1, 0.1, 0.1])
 
     def test_phone_screens_travel_with_the_job_as_relative_paths(self):
-        """آزمون: phone screens travel with the job as relative paths."""
+        """آزمون: صفحه‌های گوشی با مسیرِ نسبی همراهِ کار می‌روند."""
         from up3d import pipeline
         from up3d.assets import registry
         reg = registry()
@@ -855,7 +855,7 @@ class Engine13AssetTests(TestCase):
                 self.assertTrue(_os.path.isfile(_os.path.join(d, prm[k])))
 
     def test_old_workers_never_get_a_1_3_scene(self):
-        """آزمون: old workers never get a 1 3 scene."""
+        """آزمون: کارگرهای قدیمی هرگز صحنهٔ ۱٫۳ نمی‌گیرند."""
         project = Project.objects.create(title='v13', brief={})
         v = SV.new_version(project, templates.build('app_showcase', dict(CHAGHER), SV.reg()), 'test', 'x')
         j = Job.objects.create(project=project, version=v, kind='render', profile='high', owner='worker', state='SCENE_BUILDING')
@@ -869,7 +869,7 @@ class Engine13AssetTests(TestCase):
         self.assertEqual(SV.claim(new)['id'], j.pk)
 
     def test_up3d_package_and_pack_validation_know_the_new_builders_and_moves(self):
-        """آزمون: up3d package and pack validation know the new builders and moves."""
+        """آزمون: بسته و اعتبارسنجیِ pack سازنده‌ها و حرکت‌های تازه را می‌شناسند."""
         from up3d import packs
         for b in ('stage', 'open_air'):
             self.assertIn(b, packs.ENV_BUILDERS)
@@ -893,20 +893,20 @@ class NodeRenderQueueTests(TestCase):
         self.cpu = Worker.objects.create(name='server-cpu', last_seen=now, capabilities={'gpu': None, 'version': '1.3.0', 'mpfb': True})
 
     def _job(self, profile, **kw):
-        """کار. (داخلی)
+        """کارِ رندر با پروفایلِ داده‌شده برای آزمونِ صفِ گره می‌سازد.
         ورودی: profile، **kw؛ خروجی: نتیجهٔ create.
         """
         return Job.objects.create(kind='render', profile=profile, owner='worker', state='SCENE_BUILDING', params=kw)
 
     def _queue_rows(self):
-        """ردیف‌های صف. (داخلی)
+        """ردیف‌های صفِ پردازش (ComputeJob) را فهرست می‌کند.
         خروجی: نتیجهٔ list.
         """
         from apps.compute.models import ComputeJob
         return list(ComputeJob.objects.filter(kind='up3d.render').order_by('created_at'))
 
     def test_waiting_gpu_job_becomes_one_durable_queue_job(self):
-        """آزمون: waiting gpu job becomes one durable queue job."""
+        """آزمون: کارِ GPU ِ منتظر یک کارِ ماندگارِ صف می‌شود."""
         j = self._job('high')
         self.assertEqual(SV.dispatch_to_nodes(min_gap=0), 1)
         rows = self._queue_rows()
@@ -918,7 +918,7 @@ class NodeRenderQueueTests(TestCase):
         self.assertIn('صفِ سرورِ پردازش', Job.objects.get(pk=j.pk).log)
 
     def test_job_like_36_waits_while_the_node_is_off_and_runs_by_itself_when_it_returns(self):
-        """آزمون: job like 36 waits while the node is off and runs by itself when it returns."""
+        """آزمون: کارِ شبیهِ ۳۶ تا خاموشیِ گره منتظر می‌ماند و با بازگشتش خودش اجرا می‌شود."""
         from apps.compute import services as CS
         from apps.compute.models import ComputeJob, ComputeNode
         j = self._job('high')
@@ -938,7 +938,7 @@ class NodeRenderQueueTests(TestCase):
         self.assertEqual(got.payload['up3d_job'], j.pk)
 
     def test_agent_without_the_kind_gets_nothing_and_keeps_the_old_service_path(self):
-        """آزمون: agent without the kind gets nothing and keeps the old service path."""
+        """آزمون: عاملِ بدونِ نوع چیزی نمی‌گیرد و مسیرِ سرویسِ قدیمی را نگه می‌دارد."""
         from apps.compute.models import ComputeNode
         ComputeNode.objects.filter(pk=self.node.pk).update(capabilities={'gpu': 'RTX 3060', 'startable': {'worker3d': True}})
         self._job('high')
@@ -947,14 +947,14 @@ class NodeRenderQueueTests(TestCase):
         self.assertTrue(SV.wants_gpu_worker(self.node), 'old agents are still asked to start worker-3d.bat')
 
     def test_new_agent_is_not_asked_to_start_a_second_gpu_consumer(self):
-        """آزمون: new agent is not asked to start a second gpu consumer."""
+        """آزمون: از عاملِ تازه خواسته نمی‌شود مصرف‌کنندهٔ دومِ GPU شروع کند."""
         self._job('high')
         self.assertFalse(SV.wants_gpu_worker(self.node))
         info = SV.gpu_nodes()[0]
         self.assertTrue(info['via_queue'])
 
     def test_light_job_goes_to_the_node_only_when_its_card_is_idle(self):
-        """آزمون: light job goes to the node only when its card is idle."""
+        """آزمون: کارِ سبک فقط وقتی کارتش بی‌کار است به گره می‌رود."""
         from apps.compute.models import ComputeJob
         light = self._job('animatic')
         self.assertEqual(SV.dispatch_to_nodes(min_gap=0), 1, 'idle GPU first')
@@ -968,7 +968,7 @@ class NodeRenderQueueTests(TestCase):
         heavy_other.delete()
 
     def test_claim_only_the_requested_job(self):
-        """آزمون: claim only the requested job."""
+        """آزمون: فقط کارِ خواسته گرفته می‌شود."""
         a, b = self._job('high'), self._job('high')
         self.assertEqual(SV.claim(self.worker, only=b.pk)['id'], b.pk)
         self.assertIsNone(SV.claim(self.worker, only=b.pk + 99))
@@ -976,7 +976,7 @@ class NodeRenderQueueTests(TestCase):
         self.assertIsNone(SV.claim(self.worker, only=a.pk), 'a cancelled job is not given')
 
     def test_worker_claim_api_accepts_only_job_and_keeps_capabilities_clean(self):
-        """آزمون: worker claim api accepts only job and keeps capabilities clean."""
+        """آزمون: API ِ گرفتنِ کارگر فقط کار را می‌پذیرد و قابلیت‌ها را تمیز نگه می‌دارد."""
         j = self._job('high')
         self._job('high')
         c = APIClient()
@@ -988,7 +988,7 @@ class NodeRenderQueueTests(TestCase):
         self.assertNotIn('only_job', self.worker.capabilities)
 
     def test_node_token_gets_a_worker_row_and_heartbeat_marks_gpu(self):
-        """آزمون: node token gets a worker row and heartbeat marks gpu."""
+        """آزمون: توکنِ گره ردیفِ کارگر می‌گیرد و ضربان GPU را علامت می‌زند."""
         from apps.compute.models import ComputeNode
         other = ComputeNode.objects.create(name='LAB-PC', capabilities={'kinds': ['up3d.render']})
         c = APIClient()
@@ -999,7 +999,7 @@ class NodeRenderQueueTests(TestCase):
         self.assertTrue(w.has_gpu and w.online)
 
     def test_queue_job_waits_for_blender_install_then_runs(self):
-        """آزمون: queue job waits for blender install then runs."""
+        """آزمون: کارِ صف منتظرِ نصبِ blender می‌ماند و بعد اجرا می‌شود."""
         from apps.compute import services as CS
         from apps.compute.models import ComputeNode
         self._job('high')
@@ -1019,21 +1019,21 @@ class NodeRenderQueueTests(TestCase):
         self.assertEqual(CS.claim(self.node).kind, 'up3d.render')
 
     def test_waiting_info_says_the_node_will_take_it(self):
-        """آزمون: waiting info says the node will take it."""
+        """آزمون: اطلاعِ انتظار می‌گوید گره آن را می‌گیرد."""
         j = self._job('high')
         info = SV.waiting_info(j)
         self.assertEqual(info['node_queue'], ['DESKTOP-GPU'])
         self.assertTrue(info['gpu_nodes'][0]['via_queue'])
 
     def test_compute_queue_knows_the_kind_for_panel_text(self):
-        """آزمون: compute queue knows the kind for panel text."""
+        """آزمون: صفِ پردازش نوعِ کار را برای متنِ پنل می‌شناسد."""
         from apps.compute import queue as Q
         self.assertTrue(Q.node_takes(self.node, 'up3d.render'))
         from apps.compute.models import ComputeNode
         self.assertFalse(Q.node_takes(ComputeNode(name='old', capabilities={'kinds': ['echo']}), 'up3d.render'))
 
     def test_selftests_are_registered_and_build_a_real_package(self):
-        """آزمون: selftests are registered and build a real package."""
+        """آزمون: خودآزمون‌ها ثبت‌اند و بسته‌ای واقعی می‌سازند."""
         from apps.compute import selftests as ST
         ST.load_all(force=True)
         self.assertIn('up3d_stage', ST.REGISTRY)
@@ -1063,7 +1063,7 @@ class NodeRenderQueueTests(TestCase):
         self.assertTrue(comp['products'][0]['outline']['polys'])
 
     def test_dispatch_skips_what_the_node_cannot_take_and_does_not_loop(self):
-        """آزمون: dispatch skips what the node cannot take and does not loop."""
+        """آزمون: dispatch آنچه گره نمی‌تواند را رد می‌کند و حلقه نمی‌شود."""
         from apps.compute.models import ComputeJob
         project = Project.objects.create(title='presenter', brief={})
         v = SV.new_version(project, _valid_doc(), 'test', 'x')
@@ -1086,7 +1086,7 @@ class RealRenderSmokeTests(TestCase):
             self.skipTest('Blender is not installed here')
 
     def _still(self, template, frame=60):
-        """ثابت. (داخلی)
+        """یک فریم از رندرِ قالب را می‌گیرد و آمارِ رنگش را می‌سنجد.
         ورودی: template، frame = 60؛ خروجی: tuple (4 مقدار).
         فراخوانی‌ها: registry، templates.build، _tempfile.TemporaryDirectory، pipeline.prepare،
         pipeline.render، convert.
@@ -1107,7 +1107,7 @@ class RealRenderSmokeTests(TestCase):
             return im.size, st.mean[0], st.stddev[0], rep
 
     def test_turntable_template_renders_with_agx_on_the_cpu(self):
-        """آزمون: turntable template renders with agx on the cpu."""
+        """آزمون: قالبِ turntable با agx روی CPU رندر می‌شود."""
         size, mean, std, rep = self._still('turntable')
         self.assertEqual(size[0] % 2, 0)
         self.assertGreater(mean, 25, 'not black')
@@ -1119,7 +1119,7 @@ class RealRenderSmokeTests(TestCase):
         self.assertEqual(rep['warnings'] if 'warnings' in rep else [], [])
 
     def test_persian_3d_logo_and_phone_templates_render(self):
-        """آزمون: persian 3d logo and phone templates render."""
+        """آزمون: قالب‌های لوگو و گوشیِ سه‌بعدیِ فارسی رندر می‌شوند."""
         for t in ('logo_reveal', 'app_showcase'):
             size, mean, std, rep = self._still(t, 120)
             self.assertGreater(std, 8, t)
@@ -1149,7 +1149,7 @@ class QueueWithoutCpuTests(TestCase):
                                                capabilities={'gpu': 'RTX 3060', 'agent': '2.10', 'kinds': ['echo']})
 
     def test_estimate_names_the_gpu_node_so_the_panel_can_say_what_it_waits_for(self):
-        """آزمون: estimate names the gpu node so the panel can say what it waits for."""
+        """آزمون: برآورد نامِ گرهٔ GPU را می‌آورد تا پنل بگوید منتظرِ چیست."""
         r = self.client.get('/api/v1/up3d/estimate/', {'profile': 'high', 'project': self.project.pk})
         self.assertEqual(r.status_code, 200)
         e = r.json()
@@ -1161,7 +1161,7 @@ class QueueWithoutCpuTests(TestCase):
         self.assertNotIn('gpu_nodes', ok, 'only sent when nobody is ready')
 
     def test_render_without_allow_cpu_creates_a_job_that_waits_for_the_node(self):
-        """آزمون: render without allow cpu creates a job that waits for the node."""
+        """آزمون: رندر بدونِ allow cpu کاری می‌سازد که منتظرِ گره می‌ماند."""
         r = self.client.post('/api/v1/up3d/video-projects/%d/render/' % self.project.pk, {'profile': 'standard'}, format='json')
         self.assertEqual(r.status_code, 201, r.content)
         job = Job.objects.get(pk=r.json()['id'])
@@ -1176,7 +1176,7 @@ class QueueWithoutCpuTests(TestCase):
         self.assertEqual(w['node_queue'], [], 'the old agent cannot take it yet; it updates itself first')
 
     def test_the_update_makes_the_node_take_it(self):
-        """آزمون: the update makes the node take it."""
+        """آزمون: به‌روزرسانی گره را وادار به گرفتنِ کار می‌کند."""
         r = self.client.post('/api/v1/up3d/video-projects/%d/render/' % self.project.pk, {'profile': 'high'}, format='json')
         job = Job.objects.get(pk=r.json()['id'])
         job.owner, job.state = 'worker', 'SCENE_BUILDING'
@@ -1191,7 +1191,7 @@ class QueueWithoutCpuTests(TestCase):
 class AssetFileTests(TestCase):
     """گروهِ آزمون‌های «فایلِ دارایی» — 1 آزمون."""
     def test_images_are_not_rate_limited_and_are_cacheable(self):
-        """آزمون: images are not rate limited and are cacheable."""
+        """آزمون: تصویرها نرخ‌محدود نیستند و کَش‌شدنی‌اند."""
         from . import api
         self.assertEqual(api.asset_file.cls.throttle_classes, [], 'an <img> has no token: the anonymous 30/min cap gave 429 to the editor')
         r = APIClient().get('/3d/asset-file/environment/stage/thumbnail.jpg')      # anonymous, like an <img>
@@ -1204,7 +1204,7 @@ class AssetFileTests(TestCase):
 class LightingShotThumbnailTests(TestCase):
     """گروهِ آزمون‌های «تصویر بندانگشتیِ نمای lighting» — 2 آزمون."""
     def test_every_lighting_and_shot_has_a_picture_and_a_valid_thumbnail_scene(self):
-        """آزمون: every lighting and shot has a picture and a valid thumbnail scene."""
+        """آزمون: هر نور و نما تصویر و صحنهٔ تامنیلِ معتبر دارد."""
         from up3d.validate import validate
         r = SV.reg()
         for kind in ('lighting', 'shot'):
@@ -1220,7 +1220,7 @@ class LightingShotThumbnailTests(TestCase):
                     self.assertEqual(doc['shots'][0]['shot'], a.id)
 
     def test_the_thumbnail_api_accepts_both_kinds(self):
-        """آزمون: the thumbnail api accepts both kinds."""
+        """آزمون: API ِ تامنیل هر دو نوع را می‌پذیرد."""
         User = get_user_model()
         c = APIClient()
         c.force_authenticate(user=User.objects.create_user(username='staff-th', password='x', is_staff=True))
@@ -1236,7 +1236,7 @@ class Text3dFixTests(TestCase):
     LONG = 'پژوهش گچ‌بری Chagher ۱۴۰۵'
 
     def test_a_long_one_line_name_wraps_to_balanced_lines_and_grows_taller(self):
-        """آزمون: a long one line name wraps to balanced lines and grows taller."""
+        """آزمون: نامِ یک‌خطیِ بلند به خط‌های متوازن می‌شکند و بلندتر می‌شود."""
         from up3d import text3d
         flat = text3d.text_outline({'text': self.LONG, 'width_m': 0.46, 'wrap_ratio': 0})
         wrapped = text3d.text_outline({'text': self.LONG, 'width_m': 0.46, 'wrap_ratio': 2.6})
@@ -1246,7 +1246,7 @@ class Text3dFixTests(TestCase):
         self.assertAlmostEqual(wrapped['w'], 0.46, places=2)
 
     def test_wrap_keeps_word_order_and_leaves_short_or_explicit_texts_alone(self):
-        """آزمون: wrap keeps word order and leaves short or explicit texts alone."""
+        """آزمون: wrap ترتیبِ واژه‌ها را نگه می‌دارد و متن‌های کوتاه یا صریح را دست‌نخورده می‌گذارد."""
         from up3d import text3d
         out = text3d.wrap_text(self.LONG, 'Black', 2.6)
         self.assertIn('\n', out)
@@ -1258,7 +1258,7 @@ class Text3dFixTests(TestCase):
         self.assertEqual(text3d.wrap_text(self.LONG, 'Black', 0), self.LONG, 'wrap_ratio 0 switches it off')
 
     def test_logo_ad_template_asks_for_a_wrap_that_fits_the_frame(self):
-        """آزمون: logo ad template asks for a wrap that fits the frame."""
+        """آزمون: قالبِ تبلیغِ لوگو wrap ِ جاشونده در قاب می‌خواهد."""
         from up3d.templates_ad import TEXT_WRAP_RATIO
         r = SV.reg()
         for aspect, ratio in TEXT_WRAP_RATIO.items():
@@ -1267,7 +1267,7 @@ class Text3dFixTests(TestCase):
         self.assertLess(TEXT_WRAP_RATIO['9:16'], TEXT_WRAP_RATIO['16:9'])
 
     def test_small_logo_contours_are_smooth_not_stair_stepped(self):
-        """آزمون: small logo contours are smooth not stair stepped."""
+        """آزمون: کانتورِ لوگوی کوچک نرم است نه پله‌ای."""
         import math
         from PIL import Image, ImageDraw
         from up3d import text3d
@@ -1295,7 +1295,7 @@ class Text3dFixTests(TestCase):
 class DeviceTextTests(TestCase):
     """گروهِ آزمون‌های «دستگاه (متن)» — 1 آزمون."""
     def test_device_is_a_readable_persian_line_not_raw_json(self):
-        """آزمون: device is a readable persian line not raw json."""
+        """آزمون: دستگاه یک خطِ فارسیِ خوانا است نه JSON ِ خام."""
         from up3d.worker import device_text
         self.assertEqual(device_text({'type': 'CPU'}), 'پردازنده (CPU)')
         gpu = device_text({'type': 'OPTIX', 'devices': ['NVIDIA GeForce RTX 3060']})
@@ -1308,7 +1308,7 @@ class DeviceTextTests(TestCase):
 class HdriSunsetTests(TestCase):
     """گروهِ آزمون‌های «sunset hdri» — 2 آزمون."""
     def test_sunset_has_a_warm_front_key_and_the_sun_turned_towards_the_stage(self):
-        """آزمون: sunset has a warm front key and the sun turned towards the stage."""
+        """آزمون: غروب کلیدِ گرم در جلو دارد و خورشید به سمتِ صحنه چرخیده است."""
         lt = SV.reg().get('lighting', 'hdri_sunset')
         self.assertTrue(lt['rig'], 'only the HDRI lit the product from behind: cold blue-grey')
         self.assertLessEqual(min(l.get('kelvin', 5500) for l in lt['rig']), 4200, 'a warm key')

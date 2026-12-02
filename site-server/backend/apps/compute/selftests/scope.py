@@ -60,7 +60,7 @@ FEATURE_FILES = {
 
 
 def is_cheap(t) -> bool:
-    """آیا «cheap» برقرار است؟
+    """آیا آزمون «ارزان» است (CHEAP) و می‌شود هر ضربان اجرا شود؟
     ورودی: t؛ خروجی: bool.
     """
     return t.key in CHEAP
@@ -75,7 +75,7 @@ def is_heavy(t) -> bool:
 
 
 def feature_patterns(t) -> tuple:
-    """الگو‌های قابلیت.
+    """الگوهای فایل‌هایی که اگر عوض شوند آزمون باید دوباره اجرا شود.
     ورودی: t؛ خروجی: tuple.
     """
     return tuple(getattr(t, "files", ()) or ()) or FEATURE_FILES.get(t.key, ())
@@ -101,7 +101,7 @@ def feature_fp(patterns, files: dict) -> str:
 
 
 def code_fp(t, files: dict) -> str:
-    """fp کد.
+    """اثرِ انگشتِ کدِ فایل‌های مرتبطِ آزمون؛ اگر عوض شد آزمون دوباره اجرا می‌شود.
     ورودی: t، files: dict؛ خروجی: str.
     """
     pats = feature_patterns(t)

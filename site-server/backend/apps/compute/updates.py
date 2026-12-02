@@ -48,7 +48,7 @@ _CACHE: dict = {"at": 0.0, "fp": None, "manifest": None}
 
 
 def source_dir() -> Path:
-    """پوشهٔ منبع.
+    """پوشهٔ کدِ پردازش (processing/) روی سایت (NM_PROCESSING_DIR یا کنارِ backend).
     خروجی: Path.
     برمی‌گرداند: Path (getattr (settings, 'NM_PROCESSING_DIR', '') or Path
     (settings.BASE_DIR).parent / 'processing')
@@ -57,7 +57,7 @@ def source_dir() -> Path:
 
 
 def build_dir() -> Path:
-    """ساختِ پوشه.
+    """پوشهٔ ساختِ بستهٔ به‌روزرسانی (data/…).
     خروجی: Path.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: d.mkdir، data_root.
     """
@@ -68,7 +68,7 @@ def build_dir() -> Path:
 
 
 def _skipped(rel: str, is_dir: bool) -> bool:
-    """ردشده. (داخلی)
+    """آیا فایل/پوشه از بستهٔ به‌روزرسانی کنار گذاشته می‌شود؟ (کَش، venv، فایل‌های موقت).
     ورودی: rel: str، is_dir: bool؛ خروجی: bool.
     فراخوانی‌ها: fnmatch.fnmatch.
     """
@@ -99,7 +99,7 @@ def source_files(root: Path | None = None) -> list[tuple[str, Path]]:
 
 
 def fingerprint(files) -> str:
-    """اثرِ انگشت.
+    """اثرِ انگشتِ SHA1 از مسیر و محتوای فهرستِ فایل‌ها (تا نسخهٔ کد شناخته شود).
     ورودی: files؛ خروجی: str.
     فراخوانی‌ها: hashlib.sha1، h.hexdigest، p.stat.
     """
@@ -111,7 +111,7 @@ def fingerprint(files) -> str:
 
 
 def _sha(path: Path) -> str:
-    """تابعِ «sha». (داخلی)
+    """SHA-256 ِ فایل.
     ورودی: path: Path؛ خروجی: str.
     فراخوانی‌ها: hashlib.sha256، h.hexdigest.
     """
@@ -123,7 +123,7 @@ def _sha(path: Path) -> str:
 
 
 def _version_of(path: Path, default=None):
-    """نسخه. (داخلی)
+    """نسخهٔ عاملِ پردازش (VERSION در agent.py)؛ خطا ⇒ «؟».
     ورودی: path: Path، default = None؛ خروجی: مقدارِ default.
     فراخوانی‌ها: path.read_text.
     """
@@ -135,7 +135,7 @@ def _version_of(path: Path, default=None):
 
 
 def _build(src: Path, files, fp: str) -> dict:
-    """ساخت. (داخلی)
+    """بستهٔ zip ِ کدِ پردازش را می‌سازد و manifest ِ آن (نسخه، fp، فایل‌ها) را برمی‌گرداند.
     ورودی: src: Path، files، fp: str؛ خروجی: dict.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: hexdigest، build_dir، _sha، _version_of،
     tmpm.write_text، zipfile.ZipFile.
@@ -325,7 +325,7 @@ def list_downloads() -> list[dict]:
 
 
 def _vtuple(v) -> tuple:
-    """چندتاییِ نسخه. (داخلی)
+    """نسخه را به تاپلِ عددی تبدیل می‌کند؛ نامعتبر ⇒ ().
     ورودی: v؛ خروجی: tuple.
     """
     try:

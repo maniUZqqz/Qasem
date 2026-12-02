@@ -28,7 +28,7 @@ DATA = str(settings.UP3D_DATA_DIR)
 
 
 def reg():
-    """تابعِ «reg».
+    """ثبتِ دارایی‌های سه‌بعدی (registry) را برمی‌گرداند.
     خروجی: نتیجهٔ registry.
     برمی‌گرداند: registry ()
     """
@@ -36,7 +36,7 @@ def reg():
 
 
 def data_abs(rel):
-    """مطلقِ داده.
+    """مسیرِ مطلقِ یک فایلِ نسبی در پوشهٔ دادهٔ up3d (DATA).
     ورودی: rel؛ خروجی: نتیجهٔ join.
     برمی‌گرداند: os.path.join (DATA, rel)
     """
@@ -44,14 +44,14 @@ def data_abs(rel):
 
 
 def file_url(rel):
-    """نشانیِ فایل.
+    """نشانیِ عمومیِ فایل از مسیرِ نسبی (UP3D_FILES_URL + مسیر)؛ خالی ⇒ رشتهٔ خالی.
     ورودی: rel.
     """
     return settings.UP3D_FILES_URL + rel.replace('\\', '/') if rel else ''
 
 
 def job_dir(job):
-    """پوشهٔ کار.
+    """پوشهٔ فایل‌های یک کار را (اگر نبود) می‌سازد و مسیرش را برمی‌گرداند.
     ورودی: job؛ خروجی: مقدارِ d.
     """
     d = data_abs(job.dir_rel())
@@ -71,7 +71,8 @@ def delete_project(project):
 # ───────────────────────── نسخه‌ها
 
 def new_version(project, doc, source='editor', note='', auto_repair=False):
-    """نسخهٔ جدید.
+    """نسخهٔ تازهٔ سندِ صحنه برای پروژه می‌سازد: سند را اعتبارسنجی (و با auto_repair تعمیر) می‌کند و
+    تغییرها را ثبت می‌کند.
     ورودی: project، doc، source = «editor»، note = «»، auto_repair = False؛ خروجی: مقدارِ v.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: SceneVersion؛ فراخوانی‌ها: reg، objects.create، project.save،
     repair، S.normalize، validate.
@@ -98,7 +99,7 @@ def new_version(project, doc, source='editor', note='', auto_repair=False):
 # ───────────────────────── پروژه و برنامه‌ریزی
 
 def create_project(user, brief, mode='ai', template='showcase', title=None):
-    """ایجادِ پروژه.
+    """پروژهٔ تازه از brief می‌سازد؛ در حالتِ ai کارِ «طرح‌ریزی» را هم می‌سازد؛ برمی‌گرداند (پروژه، کار).
     ورودی: user، brief، mode = «ai»، template = «showcase»، title = None؛ خروجی: tuple (2
     مقدار).
     اثر: نوشتن در دیتابیس؛ مدل‌ها: Project، Job؛ فراخوانی‌ها: objects.create، job.add_log.
@@ -111,7 +112,7 @@ def create_project(user, brief, mode='ai', template='showcase', title=None):
 
 
 def process_plan(job):
-    """برنامهٔ فرایند.
+    """اجرای کارِ طرح‌ریزی روی سایت: کارگردانِ هوش‌مصنوعی طرح را می‌نویسد و نسخهٔ تازه می‌سازد (وضعِ PLANNING).
     ورودی: job؛ خروجی: مقدارِ v.
     فراخوانی‌ها: job.set_state، new_version، ai.can_plan، ai.routed_llm، director.plan،
     templates.build.
@@ -147,7 +148,7 @@ def process_plan(job):
 
 
 def ai_edit(project, instruction, user=None):
-    """ویرایشِ هوش مصنوعی.
+    """دستورِ متنیِ کاربر را با هوش‌مصنوعی روی سندِ صحنه اعمال می‌کند و نسخهٔ تازه می‌سازد؛ AI غیرفعال ⇒ خطا.
     ورودی: project، instruction، user = None؛ خروجی: tuple (2 مقدار).
     خطا: director.DirectorError؛ فراخوانی‌ها: ai.routed_llm، director.edit، new_version،
     ai.can_plan، director.DirectorError، reg.
@@ -170,7 +171,7 @@ clean_quality = compiler.clean_quality      # تنظیمِ دستیِ کیفیت
 
 
 def frames_of(doc, profile_id, quality=None):
-    """فریم‌ها.
+    """تعدادِ فریمِ یک رندر را از سند، پروفایل (با کیفیتِ دستی) و fps ِ خروجی حساب می‌کند.
     ورودی: doc، profile_id، quality = None؛ خروجی: نتیجهٔ max.
     فراخوانی‌ها: compiler.with_overrides، reg.
     """
@@ -215,7 +216,7 @@ UP3D_KIND = 'up3d.render'     # نوعِ کارِ صفِ پردازش (agent 2.1
 
 
 def worker_version(worker):
-    """نسخهٔ ورکر.
+    """نسخهٔ عددیِ عاملِ کارگر از توانمندی‌هایش (نبود ⇒ ۰).
     ورودی: worker؛ خروجی: نتیجهٔ tuple | tuple (1 مقدار).
     """
     v = str((worker.capabilities or {}).get('version') or '0')
@@ -226,7 +227,7 @@ def worker_version(worker):
 
 
 def needs_mpfb(job):
-    """آیا نیاز به «mpfb» هست؟
+    """آیا سندِ این کار شخصیتِ MPFB (انسانِ سه‌بعدی) دارد و پس نیاز به کارگرِ مجهز؟
     ورودی: job؛ خروجی: bool.
     فراخوانی‌ها: reg.
     """
@@ -443,7 +444,7 @@ def game_pack_doc(character_id):
 
 
 def request_job(project, kind='render', profile='preview', params=None, version=None, user=None):
-    """کارِ درخواست.
+    """برای پروژه کارِ تازه (render، export، ...) با پروفایل و پارامترها می‌سازد؛ کار را برمی‌گرداند.
     ورودی: project، kind = «render»، profile = «preview»، params = None، version = None، user =
     None؛ خروجی: مقدارِ job.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ خطا: ValueError؛ فراخوانی‌ها: estimate، objects.create،
@@ -480,7 +481,8 @@ def request_job(project, kind='render', profile='preview', params=None, version=
 
 
 def cancel(job):
-    """لغو.
+    """کار را لغو می‌کند: درخواستِ لغو را ثبت می‌کند و اگر کارِ پنل است یا کارگری ندارد همان‌جا
+    CANCELLED می‌کند؛ کارِ پایان‌یافته ⇒ بی‌اثر.
     ورودی: job.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: job.save، job.set_state.
     """
@@ -527,7 +529,8 @@ def process_prepare(job):
 
 
 def engine_mode(job):
-    """حالتِ موتور.
+    """حالتِ موتور و آرگومان‌های خطِ فرمانِ آن را از نوعِ کار می‌دهد: render، export (قالب)، contact
+    (تعداد)، thumbnail (still یا فریم).
     ورودی: job؛ خروجی: tuple (2 مقدار).
     """
     if job.kind == 'render':
@@ -605,7 +608,8 @@ def package(job):
 
 
 def worker_progress(job, data, worker=None):
-    """پیشرفتِ ورکر.
+    """گزارشِ پیشرفتِ کارگر را ثبت می‌کند؛ اگر کار دیگر مالِ این کارگر نیست (مثلاً لغو شد) دلیلِ
+    رهاکردن را برمی‌گرداند.
     ورودی: job، data، worker = None؛ خروجی: dict با کلیدهای cancel/release | dict با کلیدهای
     cancel.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: job.save، release_reason، job.add_log.
@@ -637,7 +641,7 @@ def worker_progress(job, data, worker=None):
 
 
 def worker_upload(job, files):
-    """آپلودِ ورکر.
+    """فایل‌های خروجیِ کارگر را در پوشهٔ کار ذخیره و در فهرستِ فایل‌های کار ثبت می‌کند.
     ورودی: job، files.
     اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: job_dir، job.save،
     path.basename، f.chunks، job.dir_rel.
@@ -685,7 +689,7 @@ def worker_finish(job, worker, ok, error='', seconds=None):
 
 
 def process_finish(job):
-    """پایانِ فرایند.
+    """پس از پایانِ کار خروجی را پردازش می‌کند (مثلاً ثبتِ ویدیوی render) و وضعِ نهایی را می‌نویسد.
     ورودی: job.
     اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ خطا: RuntimeError؛ فراخوانی‌ها: job_dir،
     job.set_state، pipeline.finish، job.dir_rel، project.save، preview_path.
@@ -827,7 +831,8 @@ def dispatch_to_nodes(min_gap=8.0):
 
 
 def orchestrate_once():
-    """یک‌بارِ orchestrate.
+    """یک دورِ هماهنگ‌کننده: لغوهای در انتظار و کارهای کهنه/آماده را رسیدگی می‌کند؛ برمی‌گرداند
+    تعدادِ کارهای انجام‌شده.
     خروجی: مقدارِ did.
     مدل‌ها: Job؛ فراخوانی‌ها: requeue_stale، job.set_state، dispatch_to_nodes،
     traceback.print_exc، process_plan، process_prepare.
@@ -862,7 +867,7 @@ def orchestrate_once():
 # ───────────────────────── تصویرِ دارایی‌ها (با خودِ موتور)
 
 def thumbnail_doc(kind, asset_id):
-    """سندِ تصویر بندانگشتی.
+    """سندِ صحنهٔ کوچکِ ۳ثانیه‌ای برای ساختنِ تامنیلِ پیش‌نمایشِ یک دارایی (kind).
     ورودی: kind، asset_id؛ خروجی: مقدارِ doc.
     فراخوانی‌ها: reg، S.new_scene، repair، r.default، SC.make_screens.
     """
@@ -950,7 +955,7 @@ MODEL_EXTS = ('.glb', '.gltf', '.fbx', '.obj', '.bvh')
 
 
 def preview_key(asset):
-    """کلیدِ پیش‌نمایش.
+    """کلیدِ کَشِ پیش‌نمایشِ دارایی از هشِ ویژگی‌های عمومیِ آن.
     ورودی: asset.
     """
     pub = {k: v for k, v in asset.items() if not k.startswith('_') and k not in ('thumbnail', 'description', 'name')}
@@ -959,7 +964,7 @@ def preview_key(asset):
 
 
 def preview_path(kind, asset_id, key):
-    """مسیرِ پیش‌نمایش.
+    """مسیرِ فایلِ پیش‌نمایشِ کَش‌شده (cache/previews/<kind>)؛ پوشه را می‌سازد.
     ورودی: kind، asset_id، key؛ خروجی: نتیجهٔ join.
     """
     d = data_abs(os.path.join('cache', 'previews', kind))
@@ -1010,7 +1015,7 @@ def preview_doc(kind, asset_id):
 
 
 def _preview_job(kind, asset_id, key):
-    """کارِ پیش‌نمایش. (داخلی)
+    """کارِ export ِ تامنیلِ دارایی با همین کلید را پیدا می‌کند؛ نبود ⇒ None.
     ورودی: kind، asset_id، key؛ خروجی: مقدارِ j | None.
     مدل‌ها: Job.
     """
@@ -1053,7 +1058,7 @@ def preview_status(kind, asset_id):
 
 
 def request_preview(kind, asset_id, force=False):
-    """پیش‌نمایشِ درخواست.
+    """اگر پیش‌نمایشِ دارایی آماده یا در حالِ ساخت نیست آن را در صف می‌گذارد؛ وضعِ پیش‌نمایش را برمی‌گرداند.
     ورودی: kind، asset_id، force = False؛ خروجی: مقدارِ st | dict با کلیدهای state/job/message.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: Project، Job؛ فراخوانی‌ها: preview_status، preview_key،
     objects.get_or_create، objects.create، j.add_log، reg.
@@ -1084,7 +1089,7 @@ def preview_file(kind, asset_id):
 
 
 def request_thumbnail(kind, asset_id):
-    """تصویر بندانگشتیِ درخواست.
+    """کارِ ساختنِ تامنیلِ دارایی را در پروژهٔ «__thumbnails__» می‌سازد و صف می‌کند.
     ورودی: kind، asset_id؛ خروجی: نتیجهٔ create.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: Project، Job؛ فراخوانی‌ها: thumbnail_doc،
     objects.get_or_create، objects.create.

@@ -48,7 +48,7 @@ ENGINE_FEATURES = ("style_def",)
 
 
 def say(msg: str) -> None:
-    """تابعِ «say».
+    """پیام را در خروجیِ استاندارد (با flush) چاپ می‌کند.
     ورودی: msg: str.
     کار: print (msg, flush=True)
     """
@@ -56,7 +56,7 @@ def say(msg: str) -> None:
 
 
 def run(cmd, cwd=None, timeout=1800, env=None):
-    """اجرا.
+    """یک فرمان را با مهلت و محیط اجرا می‌کند و خروجی را زنده چاپ می‌کند؛ ناموفق ⇒ خطا.
     ورودی: cmd، cwd = None، timeout = 1800، env = None.
     اثر: اجرای برنامهٔ بیرونی؛ خطا: RuntimeError؛ فراخوانی‌ها: subprocess.run، RuntimeError.
     """
@@ -69,7 +69,7 @@ def run(cmd, cwd=None, timeout=1800, env=None):
 
 
 def sha256_file(path: Path) -> str:
-    """فایلِ SHA-256.
+    """SHA-256 ِ فایل را تکه‌تکه حساب می‌کند.
     ورودی: path: Path؛ خروجی: str.
     فراخوانی‌ها: hashlib.sha256، h.hexdigest.
     """
@@ -133,7 +133,7 @@ def step_toolchain() -> None:
 
 
 def step_catalog() -> None:
-    """فهرستِ مرحله.
+    """گامِ «کاتالوگ»: فایلِ کاتالوگِ سبک‌ها را برای بستهٔ Remotion می‌نویسد.
     فراخوانی‌ها: catalog.write_generated، say، runner.repo_motion_dir.
     """
     p = catalog.write_generated(runner.repo_motion_dir() / "remotion" / "src" / "styles.generated.json")
@@ -141,7 +141,7 @@ def step_catalog() -> None:
 
 
 def step_fonts() -> None:
-    """فونت‌های مرحله.
+    """گامِ «فونت‌ها»: فونت‌های لازم را برای رندر آماده می‌کند.
     فراخوانی‌ها: runner.node_bin، say، run، runner.repo_motion_dir، runner.tools_dir.
     """
     node = runner.node_bin()
@@ -149,7 +149,7 @@ def step_fonts() -> None:
 
 
 def step_shell() -> None:
-    """پوستهٔ مرحله.
+    """گامِ «پوسته»: پوستهٔ رندر (shell) را با node می‌سازد.
     فراخوانی‌ها: runner.node_bin، say، run، runner.bundle_dir، runner.repo_motion_dir،
     runner.tools_dir.
     """
@@ -158,7 +158,7 @@ def step_shell() -> None:
 
 
 def step_player() -> None:
-    """پخش‌کنندهٔ مرحله.
+    """گامِ «پخش‌کننده»: player.js را برای پیش‌نمایشِ مرورگر می‌سازد.
     فراخوانی‌ها: runner.node_bin، say، runner.data_dir، run، runner.repo_motion_dir،
     runner.tools_dir.
     """
@@ -182,7 +182,7 @@ def step_browser() -> None:
 
 
 def _node_sha() -> str:
-    """SHA گره. (داخلی)
+    """هشِ SHA-256 ِ بستهٔ Node را از نشانی‌های رسمی می‌گیرد؛ نرسید ⇒ خالی.
     خروجی: str.
     اثر: درخواستِ شبکه (HTTP)؛ خطا: RuntimeError؛ فراخوانی‌ها: RuntimeError، request.urlopen،
     request.Request.
@@ -217,7 +217,7 @@ def _win_modules(work: Path) -> Path:
 
 
 def source_hash() -> str:
-    """هشِ منبع.
+    """هشِ کدِ منبعِ بستهٔ رندر (برای تشخیصِ نیازِ ساختِ دوباره).
     خروجی: str.
     فراخوانی‌ها: hashlib.sha256، runner.bundle_version، read_bytes، h.hexdigest،
     runner.tools_dir.
@@ -233,7 +233,7 @@ def source_hash() -> str:
 
 
 def downloads_dir() -> Path:
-    """پوشهٔ دانلودها.
+    """پوشهٔ فایل‌های دانلودیِ پردازش (updates.downloads).
     خروجی: Path.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: updates.downloads_dir، d.mkdir.
     """
@@ -298,7 +298,7 @@ ORDER = ["toolchain", "catalog", "fonts", "shell", "player", "browser", "pack"]
 
 
 def build(only: list[str] | None = None, skip: list[str] | None = None) -> int:
-    """ساخت.
+    """همهٔ گام‌های ساختِ موشن را (یا فقط only، بدونِ skip) اجرا می‌کند؛ برمی‌گرداند تعدادِ شکست‌ها.
     ورودی: only: list[str] | None = None، skip: list[str] | None = None؛ خروجی: int.
     فراخوانی‌ها: say.
     """

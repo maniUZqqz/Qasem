@@ -187,7 +187,7 @@ class Job(TimeStampedModel):
         self.save(update_fields=["state", "current_step_label", "total_steps", "updated_at"])
 
     def mark_progress(self, step, label=""):
-        """علامت‌گذاریِ پیشرفت.
+        """پیشرفتِ کار (گام و برچسب) را ذخیره می‌کند.
         ورودی: step، label = «».
         اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: self.save.
         """
@@ -197,7 +197,7 @@ class Job(TimeStampedModel):
         self.save(update_fields=["progress_step", "current_step_label", "updated_at"])
 
     def mark_completed(self, result=None):
-        """علامت‌گذاریِ تمام‌شده.
+        """کار را «تمام‌شده» ثبت می‌کند و نتیجه را می‌نویسد.
         ورودی: result = None.
         اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: self.save.
         """
@@ -207,7 +207,7 @@ class Job(TimeStampedModel):
         self.save(update_fields=["state", "result", "current_step_label", "updated_at"])
 
     def mark_failed(self, error):
-        """علامت‌گذاریِ ناموفق.
+        """کار را «ناموفق» ثبت می‌کند و متنِ خطا را می‌نویسد؛ خودش هرگز خطا نمی‌دهد.
         ورودی: error.
         اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: self.save، park.maybe_park.
         یادداشتِ کد: صفِ ماندگار (apps.compute.park): خطایی که می‌گوید «سرورِ پردازش خاموش است»

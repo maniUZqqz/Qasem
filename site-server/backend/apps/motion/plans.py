@@ -27,7 +27,7 @@ class PlanError(ValueError):
 
 
 def _clean(spec: dict, notes=None) -> dict:
-    """پاک‌سازی. (داخلی)
+    """طرحِ ورودی را پاک‌سازی و normalize می‌کند؛ نامعتبر ⇒ خطای اعتبارسنجی.
     ورودی: spec: dict، notes = None؛ خروجی: dict.
     خطا: PlanError؛ فراخوانی‌ها: specs.normalize_spec، PlanError.
     """
@@ -41,7 +41,7 @@ def _clean(spec: dict, notes=None) -> dict:
 
 @transaction.atomic
 def create(store, user, spec: dict, *, title: str = "", source: str = "user", label: str = "نسخهٔ اول") -> MotionPlan:
-    """ایجاد.
+    """طرحِ زنده (MotionPlan) تازه با نسخهٔ اولِ تاریخچه می‌سازد.
     ورودی: store، user، spec: dict، title: str = «»، source: str = «user»، label: str = «نسخهٔ
     اول»؛ خروجی: MotionPlan.
     اثر: نوشتن در دیتابیس؛ داخلِ تراکنش؛ مدل‌ها: MotionPlan، MotionPlanRev؛ فراخوانی‌ها: _clean،
@@ -54,7 +54,7 @@ def create(store, user, spec: dict, *, title: str = "", source: str = "user", la
 
 
 def _title_of(spec: dict) -> str:
-    """عنوان. (داخلی)
+    """عنوانِ پیش‌فرضِ طرح از عنوانِ صحنهٔ اول.
     ورودی: spec: dict؛ خروجی: str.
     """
     sc = spec["scenes"][0]
@@ -89,7 +89,7 @@ def commit(plan: MotionPlan, spec: dict, *, label: str = "", source: str = "user
 
 
 def _same(a: dict, b: dict) -> bool:
-    """همان. (داخلی)
+    """آیا دو طرح (بدونِ کلیدهای محاسباتی) یکسان‌اند؟
     ورودی: a: dict، b: dict؛ خروجی: bool.
     """
     f = lambda s: {k: v for k, v in s.items() if k not in ("total_s", "safe")}  # noqa: E731
@@ -109,7 +109,7 @@ def apply_ops(plan: MotionPlan, ops, *, label: str = "", source: str = "patch") 
 
 
 def history(plan: MotionPlan) -> list:
-    """تاریخچه.
+    """تاریخچهٔ نسخه‌های طرح (شماره، برچسب، منبع، جاری‌بودن).
     ورودی: plan: MotionPlan؛ خروجی: list.
     """
     return [{"n": r.n, "label": r.label, "source": r.source, "current": r.n == plan.cursor, "created_at": r.created_at.isoformat(), "ops": r.ops}
@@ -131,7 +131,7 @@ def step(plan: MotionPlan, direction: int) -> MotionPlan:
 
 @transaction.atomic
 def restore(plan: MotionPlan, n: int) -> MotionPlan:
-    """بازیابی.
+    """طرح را به نسخهٔ n برمی‌گرداند (مکان‌نمای تاریخچه را جابه‌جا می‌کند).
     ورودی: plan: MotionPlan، n: int؛ خروجی: MotionPlan.
     اثر: نوشتن در دیتابیس؛ داخلِ تراکنش؛ مدل‌ها: MotionPlanRev، MotionPlan؛ خطا: PlanError؛
     فراخوانی‌ها: plan.save، PlanError، select_for_update.
@@ -146,7 +146,7 @@ def restore(plan: MotionPlan, n: int) -> MotionPlan:
 
 
 def can_undo(plan: MotionPlan) -> bool:
-    """آیا امکانِ «واگرد» هست؟
+    """آیا نسخهٔ قبلی برای «واگرد» هست؟
     ورودی: plan: MotionPlan؛ خروجی: bool.
     برمی‌گرداند: MotionPlanRev.objects.filter (plan=plan, n=plan.cursor - 1).exists ()
     """
@@ -154,7 +154,7 @@ def can_undo(plan: MotionPlan) -> bool:
 
 
 def can_redo(plan: MotionPlan) -> bool:
-    """آیا امکانِ «ازنو» هست؟
+    """آیا نسخهٔ بعدی برای «ازنو» هست؟
     ورودی: plan: MotionPlan؛ خروجی: bool.
     برمی‌گرداند: MotionPlanRev.objects.filter (plan=plan, n=plan.cursor + 1).exists ()
     """
@@ -177,7 +177,7 @@ def warnings(plan: MotionPlan) -> list:
 
 
 def plan_dict(plan: MotionPlan, *, with_history: bool = True) -> dict:
-    """برنامه (دیکشنری).
+    """طرح را برای API به dict تبدیل می‌کند؛ with_history ⇒ تاریخچه هم می‌آید. (دیکشنری)
     ورودی: plan: MotionPlan، with_history: bool = True؛ خروجی: dict.
     فراخوانی‌ها: can_undo، can_redo، services.qa_public، services.critique_public، warnings،
     history.

@@ -106,7 +106,7 @@ _HEX = re.compile(r"^#[0-9a-f]{6}$")
 
 
 def hex_ok(v: Any, default: str) -> str:
-    """موفقِ هگز.
+    """رنگِ hex را اعتبارسنجی می‌کند؛ نامعتبر ⇒ default.
     ورودی: v: Any، default: str؛ خروجی: str.
     """
     s = str(v or "").strip().lower()
@@ -116,7 +116,7 @@ def hex_ok(v: Any, default: str) -> str:
 
 
 def _num(v: Any, lo: float, hi: float, default: float) -> float:
-    """عدد. (داخلی)
+    """عدد را در بازهٔ [lo, hi] نگه می‌دارد؛ نامعتبر ⇒ default.
     ورودی: v: Any، lo: float، hi: float، default: float؛ خروجی: float.
     """
     try:
@@ -153,7 +153,7 @@ def clean_layer(raw: Any, idx: int = 0) -> dict | None:
                 continue
 
             def h(v):
-                """تابعِ «h». (تودرتو)
+                """رنگِ لایه را به hex ِ معتبر می‌رساند (نامعتبر ⇒ مقدارِ پیش‌فرضِ لایه).
                 ورودی: v.
                 """
                 return [round(_num(v[0], -4, 4, 0.0), 4), round(_num(v[1], -4, 4, 0.0), 4)] if isinstance(v, (list, tuple)) and len(v) == 2 else None
@@ -195,7 +195,7 @@ def normalize(data: dict | None, *, name: str = "") -> dict:
 
 
 def doc_hash(doc: dict) -> str:
-    """هشِ سند.
+    """هشِ پایدارِ سندِ شخصیت (برای کلیدِ کَش و تشخیصِ تغییر).
     ورودی: doc: dict؛ خروجی: str.
     """
     s = normalize(doc)
@@ -254,7 +254,7 @@ def palette(doc: dict, *, style: str | None = None) -> list[dict]:
 
 
 def role_look(role: str) -> dict:
-    """سبک تصویرِ نقش.
+    """ظاهرِ پیش‌فرضِ یک نقش (ROLE_LOOK)؛ نقشِ ناشناخته ⇒ نقشِ «coach».
     ورودی: role: str؛ خروجی: dict.
     برمی‌گرداند: dict (ROLE_LOOK.get (role) or ROLE_LOOK['coach'])
     """

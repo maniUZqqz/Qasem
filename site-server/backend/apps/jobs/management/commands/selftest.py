@@ -78,7 +78,7 @@ class Failure(Exception):
 
 
 def check(condition, message):
-    """بررسی.
+    """اگر شرط نادرست بود با پیام خطا می‌دهد (assertِ ساده برای خودآزمون).
     ورودی: condition، message.
     """
     if not condition:
@@ -147,14 +147,15 @@ class Command(BaseCommand):
         return store, product
 
     def _cleanup(self):
-        """پاک‌سازی. (داخلی)
+        """فروشگاه و کاربرِ ساختگیِ خودآزمون را پاک می‌کند.
         اثر: نوشتن در دیتابیس؛ مدل‌ها: Store، User؛ فراخوانی‌ها: delete.
         """
         Store.objects.filter(name=SELFTEST_STORE).delete()
         User.objects.filter(username="__selftest_user__").delete()
 
     def _set_style(self, style, first_model_fails=False):
-        """تنظیمِ سبک. (داخلی)
+        """سبکِ سرورِ هوش‌مصنوعیِ آزمایشی (mock) را عوض می‌کند و کَشِ مدل‌ها را خالی می‌کند؛
+        first_model_fails ⇒ مدلِ اول خطا می‌دهد.
         ورودی: style، first_model_fails = False.
         اثر: درخواستِ شبکه (HTTP)؛ فراخوانی‌ها: requests.post، net.clear_cache.
         """
@@ -167,7 +168,7 @@ class Command(BaseCommand):
         net.clear_cache()
 
     def _job(self, store, job_type):
-        """کار. (داخلی)
+        """Jobِ تازه از نوعِ job_type برای فروشگاه می‌سازد.
         ورودی: store، job_type؛ خروجی: نتیجهٔ create.
         برمی‌گرداند: Job.objects.create (store=store, type=job_type)
         """
@@ -175,7 +176,8 @@ class Command(BaseCommand):
 
     # ------------------------------------------------------------------ checks
     def _run_analysis(self, store, product):
-        """اجرای تحلیل. (داخلی)
+        """گامِ «تحلیلِ محصول» خودآزمون: دادهٔ قبلی را پاک می‌کند، Job می‌سازد، تسک را اجرا می‌کند و
+        نتیجه را می‌سنجد.
         ورودی: store، product؛ خروجی: str.
         اثر: نوشتن در دیتابیس؛ مدل‌ها: ProductIntelligence؛ فراخوانی‌ها: delete، self._job،
         analyze_product_task.apply، job.refresh_from_db، check.
@@ -196,7 +198,8 @@ class Command(BaseCommand):
         return f"{len(row.selling_points)} نقطه قوت، {len(row.objections)} اعتراض"
 
     def _run_market(self, store, product):
-        """اجرای بازار. (داخلی)
+        """گامِ «تحلیلِ بازار» خودآزمون: دادهٔ قبلی را پاک می‌کند، Job می‌سازد، تسک را اجرا می‌کند و
+        نتیجه را می‌سنجد.
         ورودی: store، product؛ خروجی: str.
         اثر: نوشتن در دیتابیس؛ مدل‌ها: MarketResearch؛ فراخوانی‌ها: delete، self._job،
         analyze_market_task.apply، job.refresh_from_db، check.
@@ -218,7 +221,7 @@ class Command(BaseCommand):
         return f"{len(competitors)} رقیب، اطمینان {row.confidence}"
 
     def _run_captions(self, store, product):
-        """اجرای زیرنویس‌ها. (داخلی)
+        """گامِ «کپشن» خودآزمون: دادهٔ قبلی را پاک می‌کند، Job می‌سازد، تسک را اجرا می‌کند و نتیجه را می‌سنجد.
         ورودی: store، product؛ خروجی: str.
         اثر: نوشتن در دیتابیس؛ مدل‌ها: Caption؛ فراخوانی‌ها: delete، self._job،
         generate_captions_task.apply، job.refresh_from_db، check.
@@ -239,7 +242,8 @@ class Command(BaseCommand):
         return f"{len(rows)} پلتفرم"
 
     def _run_image(self, store, product):
-        """اجرای تصویر. (داخلی)
+        """گامِ «ساختِ تصویر» خودآزمون: دادهٔ قبلی را پاک می‌کند، Job می‌سازد، تسک را اجرا می‌کند و
+        نتیجه را می‌سنجد.
         ورودی: store، product؛ خروجی: str.
         اثر: نوشتن در دیتابیس؛ مدل‌ها: GeneratedImage؛ فراخوانی‌ها: delete، self._job،
         generate_image_task.apply، job.refresh_from_db، check.
@@ -267,7 +271,8 @@ class Command(BaseCommand):
         return f"{path.name} — «{overlay['headline']}» / {badge}"
 
     def _run_script(self, store, product):
-        """اجرای اسکریپت. (داخلی)
+        """گامِ «فیلم‌نامه» خودآزمون: دادهٔ قبلی را پاک می‌کند، Job می‌سازد، تسک را اجرا می‌کند و
+        نتیجه را می‌سنجد.
         ورودی: store، product؛ خروجی: str.
         اثر: نوشتن در دیتابیس؛ مدل‌ها: VideoScript؛ فراخوانی‌ها: delete، self._job، apply،
         job.refresh_from_db، check.
@@ -289,7 +294,8 @@ class Command(BaseCommand):
         return f"{len(scenes)} صحنه، CTA: «{script.cta[:28]}»"
 
     def _run_video(self, store, product):
-        """اجرای ویدیو. (داخلی)
+        """گامِ «ویدیو» خودآزمون: از فیلم‌نامهٔ ساخته‌شده ویدیو می‌سازد (بدونِ فیلم‌نامه ⇒ خطا) و
+        نتیجه را می‌سنجد.
         ورودی: store، product؛ خروجی: str.
         مدل‌ها: VideoScript؛ فراخوانی‌ها: check، self._job، generate_video_task.apply،
         job.refresh_from_db، script.refresh_from_db، self._probe.
@@ -323,7 +329,8 @@ class Command(BaseCommand):
         return f"final.mp4 {final.stat().st_size // 1024}KB، {duration}، {len(segments)} قطعه"
 
     def _run_chat(self, store, product):
-        """اجرای گفتگو. (داخلی)
+        """گامِ «چتِ فروش» خودآزمون: عاملِ فروش (run_sales_agent) را روی یک گفت‌وگوی ساختگی اجرا و
+        نتیجه را می‌سنجد.
         ورودی: store، product؛ خروجی: str.
         اثر: نوشتن در دیتابیس؛ مدل‌ها: Customer، Conversation؛ فراخوانی‌ها:
         objects.get_or_create، objects.create، run_sales_agent، check.
@@ -340,7 +347,7 @@ class Command(BaseCommand):
 
     @staticmethod
     def _probe(path):
-        """کاوش. (داخلی، static)
+        """طولِ فایلِ رسانه را با ffprobe می‌خواند و به‌شکلِ «N.Ns» برمی‌گرداند؛ خطا ⇒ «طول نامشخص». (static)
         ورودی: path؛ خروجی: str.
         اثر: اجرای برنامهٔ بیرونی (ffprobe)؛ فراخوانی‌ها: subprocess.run.
         """
@@ -476,7 +483,7 @@ class Command(BaseCommand):
         return 0
 
     def _attempt(self, runner, store, product, label) -> int:
-        """تلاش. (داخلی)
+        """یک گامِ خودآزمون (runner) را با زمان‌سنجی اجرا می‌کند و نتیجه‌اش را می‌شمارد.
         ورودی: runner، store، product، label؛ خروجی: int.
         فراخوانی‌ها: runner، style.ERROR.
         """

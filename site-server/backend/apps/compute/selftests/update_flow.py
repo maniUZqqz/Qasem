@@ -23,7 +23,7 @@ IDLE_WAIT_S = 30 * 60
 
 
 def _code(caps) -> str:
-    """کد. (داخلی)
+    """شناسهٔ نسخهٔ کدِ گره از توانمندی‌ها (رشتهٔ خالی در نبود).
     ورودی: caps؛ خروجی: str.
     """
     c = caps.get("code") if isinstance(caps.get("code"), dict) else {}
@@ -31,14 +31,14 @@ def _code(caps) -> str:
 
 
 def _label(caps) -> str:
-    """برچسب. (داخلی)
+    """برچسبِ نسخهٔ عامل و کدِ آن برای نمایش (v… (کد)).
     ورودی: caps؛ خروجی: str.
     """
     return "v%s (%s)" % (caps.get("agent") or "?", _code(caps) or "بی‌شناسه")
 
 
 def _idle(node) -> bool:
-    """بی‌کار. (داخلی)
+    """آیا گره بی‌کار است؟ (کارِ گرفته‌شده یا در حال اجرا ندارد).
     ورودی: node؛ خروجی: bool.
     """
     return not ComputeJob.objects.filter(node=node, state__in=[ComputeJob.State.CLAIMED, ComputeJob.State.RUNNING]).exclude(
@@ -46,7 +46,7 @@ def _idle(node) -> bool:
 
 
 def _supports(node, action) -> bool:
-    """تابعِ «supports». (داخلی)
+    """آیا عاملِ گره دستورِ action را پشتیبانی می‌کند؟
     ورودی: node، action؛ خروجی: bool.
     """
     caps = node.capabilities or {}
@@ -54,7 +54,7 @@ def _supports(node, action) -> bool:
 
 
 def virtual(ctx):
-    """مجازی.
+    """آزمونِ مجازیِ «دستورها»: بعد از دستورِ به‌روزرسانی، عامل با نسخهٔ تازه برمی‌گردد؛ حکم می‌دهد.
     ورودی: ctx؛ خروجی: نتیجهٔ failed | نتیجهٔ passed | نتیجهٔ waiting | ….
     فراخوانی‌ها: U.latest، C.state، Verdict.waiting، parse_datetime، _supports، Verdict.failed.
     """

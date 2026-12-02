@@ -19,7 +19,7 @@ MAX_SHOW = 400_000
 
 
 def available():
-    """در دسترس.
+    """آیا git روی این ماشین نصب است؟
     خروجی: bool.
     برمی‌گرداند: shutil.which ('git') is not None
     """
@@ -27,7 +27,7 @@ def available():
 
 
 def _git(project, *args, timeout=60):
-    """تابعِ «git». (داخلی)
+    """یک فرمانِ git را در پوشهٔ پروژه با هویتِ ثابتِ استودیو و مهلت اجرا می‌کند.
     ورودی: project، *args، timeout = 60؛ خروجی: نتیجهٔ run.
     اثر: اجرای برنامهٔ بیرونی (git)؛ فراخوانی‌ها: subprocess.run.
     """
@@ -38,7 +38,7 @@ def _git(project, *args, timeout=60):
 
 
 def ensure_repo(project):
-    """اطمینان از وجودِ مخزن.
+    """اگر پروژه مخزنِ git ندارد، می‌سازد (git init + commit اولیه).
     ورودی: project؛ خروجی: bool.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: path.isdir، _git، available.
     """
@@ -75,7 +75,7 @@ def commit(project, message):
 
 
 def log(project, n=60):
-    """ثبت لاگ.
+    """تاریخچهٔ n commit ِ آخرِ پروژه؛ مخزن نبود ⇒ فهرستِ خالی.
     ورودی: project، n = 60؛ خروجی: list | مقدارِ out.
     فراخوانی‌ها: _git، path.isdir.
     """

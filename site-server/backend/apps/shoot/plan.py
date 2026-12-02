@@ -28,7 +28,7 @@ _LAST = threading.local()                     # آخرین ask_model در این
 
 
 def last_outage() -> bool:
-    """قطعیِ last.
+    """آیا آخرین تحلیلِ این نخ به‌خاطرِ خاموشیِ هوش‌مصنوعی با طرحِ قالبی ساخته شد؟
     خروجی: bool.
     برمی‌گرداند: bool (getattr (_LAST, 'outage', False))
     """
@@ -44,7 +44,7 @@ _FA_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 
 
 def fa_num(value) -> str:
-    """عددِ فارسی.
+    """عدد را با رقم‌های فارسی می‌نویسد؛ اعشارِ صحیح (مثل ۲٫۰) ⇒ بدونِ اعشار.
     ورودی: value؛ خروجی: str.
     """
     if isinstance(value, float) and value.is_integer():
@@ -102,7 +102,7 @@ SPEED_FA = {"slow": "آرام", "medium": "معمولی", "fast": "تند"}
 
 
 def _arrow_for(move: str, direction: str) -> str:
-    """پیکان برای. (داخلی)
+    """نمادِ جهتِ حرکتِ دوربین (⟲ برای orbit، ← ↑ ...) را می‌دهد.
     ورودی: move: str، direction: str؛ خروجی: str.
     """
     if move == "orbit":
@@ -281,7 +281,7 @@ def detect_category(*texts: str) -> str:
 
 
 def _clip_text(value, limit: int) -> str:
-    """کلیپ (متن). (داخلی)
+    """متن را فشرده و تا limit نویسه می‌برد.
     ورودی: value، limit: int؛ خروجی: str.
     """
     text = re.sub(r"\s+", " ", str(value or "")).strip()
@@ -289,7 +289,7 @@ def _clip_text(value, limit: int) -> str:
 
 
 def _num(value, default, low, high):
-    """عدد. (داخلی)
+    """عدد را در بازهٔ [low, high] می‌گیرد؛ ناخوانا ⇒ default.
     ورودی: value، default، low، high؛ خروجی: مقدارِ default | نتیجهٔ max.
     """
     try:
@@ -304,7 +304,7 @@ def _num(value, default, low, high):
 # ───────────────────────────── ساختنِ قلم‌ها
 
 def photo_item(angle: str, *, instruction: str = "", tip: str = "") -> dict:
-    """موردِ عکس.
+    """یک «عکسِ» برنامه برای زاویهٔ angle (دستور، نکته) می‌سازد.
     ورودی: angle: str، instruction: str = «»، tip: str = «»؛ خروجی: dict.
     فراخوانی‌ها: _clip_text.
     """
@@ -321,7 +321,7 @@ def photo_item(angle: str, *, instruction: str = "", tip: str = "") -> dict:
 
 def video_item(index: int, move: str, params: dict | None = None, *, instruction: str = "", caption: str = "",
                cues=None, tip: str = "") -> dict:
-    """موردِ ویدیو.
+    """یک «ویدیو»ی برنامه برای حرکتِ move با پارامترها و دستورِ فارسی می‌سازد.
     ورودی: index: int، move: str، params: dict | None = None، instruction: str = «»، caption:
     str = «»، cues = None، tip: str = «»؛ خروجی: dict.
     فراخوانی‌ها: _clip_text، _num، move_instruction، _arrow_for، move_cues.
@@ -374,7 +374,7 @@ def video_item(index: int, move: str, params: dict | None = None, *, instruction
 
 
 def _fallback_features(product) -> list[str]:
-    """قابلیت‌های جایگزین. (داخلی)
+    """ویژگی‌های جایگزینِ محصول (بدونِ هوش‌مصنوعی) را از نام/دسته می‌سازد.
     ورودی: product؛ خروجی: list[str].
     فراخوانی‌ها: _clip_text.
     """
@@ -397,7 +397,7 @@ def _fallback_features(product) -> list[str]:
 
 
 def _price_text(product) -> str:
-    """قیمت (متن). (داخلی)
+    """قیمتِ محصول را برای متنِ برنامه (فارسی) می‌دهد؛ خطا ⇒ رشتهٔ خالی.
     ورودی: product؛ خروجی: str.
     فراخوانی‌ها: fa_num.
     """
@@ -411,7 +411,7 @@ def _price_text(product) -> str:
 
 
 def default_voiceover(name: str, features: list[str], cta: str) -> str:
-    """گویندگیِ پیش‌فرض.
+    """متنِ گویندگیِ پیش‌فرض را از نام، ویژگی‌ها و CTA می‌سازد.
     ورودی: name: str، features: list[str]، cta: str؛ خروجی: str.
     فراخوانی‌ها: _clip_text.
     """
@@ -423,7 +423,7 @@ def default_voiceover(name: str, features: list[str], cta: str) -> str:
 
 
 def template_plan(product, category: str | None = None, *, purpose: str = "ad") -> dict:
-    """برنامهٔ قالب.
+    """برنامهٔ قالبیِ (بدونِ هوش‌مصنوعی) عکاسی/فیلم‌برداری را برای محصول و هدف می‌سازد.
     ورودی: product، category: str | None = None، purpose: str = «ad»؛ خروجی: dict.
     فراخوانی‌ها: _fallback_features، _assign_captions، detect_category، photo_item، video_item،
     _clip_text.
@@ -452,7 +452,7 @@ def template_plan(product, category: str | None = None, *, purpose: str = "ad") 
 
 
 def _assign_captions(plan: dict) -> None:
-    """تخصیصِ زیرنویس‌ها. (داخلی)
+    """کپشنِ هر نما را از ویژگی‌های محصول پر می‌کند.
     ورودی: plan: dict.
     فراخوانی‌ها: _clip_text.
     """
@@ -577,7 +577,7 @@ SYSTEM = (
 
 
 def build_prompt(product, category_hint: str) -> str:
-    """ساختِ پرامپت.
+    """پرامپتِ تحلیلِ محصول (ویژگی‌ها و دسته) را برای ساختِ برنامهٔ هوشمند می‌سازد.
     ورودی: product، category_hint: str؛ خروجی: str.
     فراخوانی‌ها: _price_text، _clip_text.
     """
@@ -609,7 +609,7 @@ def build_prompt(product, category_hint: str) -> str:
 
 
 def _image_payload(product, limit: int = 2) -> list[str]:
-    """بارِ درخواستِ تصویر. (داخلی)
+    """تصویرهای محصول (تا limit) را به base64 ِ JPEG کوچک برای مدلِ بینایی درمی‌آورد.
     ورودی: product، limit: int = 2؛ خروجی: list[str].
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: ImageOps.exif_transpose، img.convert، img.thumbnail،
     io.BytesIO، img.save، logger.info.

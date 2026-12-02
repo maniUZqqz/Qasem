@@ -88,7 +88,7 @@ def store_logo(store) -> Image.Image | None:
 
 
 def effective_brand(m: Mascot) -> list[str]:
-    """برندِ مؤثر.
+    """رنگ‌های برندِ مؤثرِ ماسکوت: رنگ‌های خودش (تا ۴ تا)، وگرنه رنگ‌های برندِ فروشگاه.
     ورودی: m: Mascot؛ خروجی: list[str].
     برمی‌گرداند: B.clean_colours (m.brand_colours)[:4] or brand_colours (m.store)
     """
@@ -98,7 +98,7 @@ def effective_brand(m: Mascot) -> list[str]:
 # ───────────────────────────── رکوردها
 
 def _clean_name(name, default: str) -> str:
-    """پاک‌سازیِ نام. (داخلی)
+    """نام را تمیز می‌کند: فاصله‌ها یکی، حداکثر ۸۰ نویسه؛ خالی ⇒ default.
     ورودی: name، default: str؛ خروجی: str.
     """
     n = " ".join(str(name or "").split())[:80]
@@ -106,7 +106,7 @@ def _clean_name(name, default: str) -> str:
 
 
 def create(store, user, *, role: str = B.DEFAULT_ROLE, name: str = "", use_logo: bool = True, brand: list | None = None) -> Mascot:
-    """ایجاد.
+    """ماسکوتِ تازه برای فروشگاه می‌سازد (نقش، نام، لوگو، رنگ‌ها)؛ بیش از MAX_MASCOTS ⇒ خطا.
     ورودی: store، user، role: str = B.DEFAULT_ROLE، name: str = «»، use_logo: bool = True،
     brand: list | None = None؛ خروجی: Mascot.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: Mascot؛ خطا: MascotError؛ فراخوانی‌ها: _clean_name،
@@ -165,7 +165,7 @@ def lock(m: Mascot) -> Mascot:
 
 
 def unlock(m: Mascot) -> Mascot:
-    """باز کردن قفل.
+    """قفلِ ماسکوت را برمی‌دارد.
     ورودی: m: Mascot؛ خروجی: Mascot.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: m.save.
     """
@@ -178,7 +178,7 @@ def unlock(m: Mascot) -> Mascot:
 # ───────────────────────────── گزینه‌های ساخت
 
 def _hex_or_none(v) -> str | None:
-    """هگز یا هیچ. (داخلی)
+    """یک رنگ را به hex ِ استاندارد تبدیل می‌کند؛ نامعتبر ⇒ None.
     ورودی: v؛ خروجی: str | None.
     """
     c = B.clean_colours([v])
@@ -186,7 +186,7 @@ def _hex_or_none(v) -> str | None:
 
 
 def clean_options(d: dict, m: Mascot | None = None) -> dict:
-    """پاک‌سازیِ گزینه‌ها.
+    """گزینه‌های رندرِ ماسکوت را پاک‌سازی و اعتبارسنجی می‌کند (اندازه، جایگاه، ...) با درنظرگرفتنِ نقشِ ماسکوت.
     ورودی: d: dict، m: Mascot | None = None؛ خروجی: dict.
     خطا: MascotError؛ فراخوانی‌ها: MascotError، _hex_or_none.
     """
@@ -238,7 +238,7 @@ def check_claims(opts: dict) -> None:
 
 
 def _scene(m: Mascot, opts: dict, colours: list[str], *, scale: float = 1.0) -> dict:
-    """صحنه. (داخلی)
+    """صحنهٔ رندرِ ماسکوت (اندازه، رنگ‌ها، جایگاه، ...) را از گزینه‌ها می‌سازد؛ scale برای پیش‌نمایشِ کوچک‌تر.
     ورودی: m: Mascot، opts: dict، colours: list[str]، scale: float = 1.0؛ خروجی: dict.
     فراخوانی‌ها: compose.size_of.
     """
@@ -281,7 +281,7 @@ def preview(m: Mascot, d: dict) -> dict:
 # ───────────────────────────── رندر و ثبت
 
 def _logo_key(logo: Image.Image | None) -> str:
-    """کلیدِ لوگو. (داخلی)
+    """اثرِ انگشتِ لوگو (SHA1 از نسخهٔ ۱۶×۱۶) برای کلیدِ کَش؛ بدونِ لوگو ⇒ رشتهٔ ثابت.
     ورودی: logo: Image.Image | None؛ خروجی: str.
     """
     if logo is None:
@@ -290,7 +290,7 @@ def _logo_key(logo: Image.Image | None) -> str:
 
 
 def _key(m: Mascot, kind: str, payload: dict, colours: list[str], logo: Image.Image | None) -> str:
-    """کلید. (داخلی)
+    """کلیدِ کَشِ رندر: SHA-256 از نوع، پارامترها، هشِ مشخصات، نسخه، رنگ‌ها و لوگو.
     ورودی: m: Mascot، kind: str، payload: dict، colours: list[str]، logo: Image.Image | None؛
     خروجی: str.
     """
@@ -299,7 +299,7 @@ def _key(m: Mascot, kind: str, payload: dict, colours: list[str], logo: Image.Im
 
 
 def _public_opts(opts: dict) -> dict:
-    """گزینه‌های عمومی. (داخلی)
+    """گزینه‌ها را بدونِ کلیدِ داخلیِ allow_claims برای نمایش برمی‌گرداند.
     ورودی: opts: dict؛ خروجی: dict.
     برمی‌گرداند: {k: v for (k, v) in opts.items () if k != 'allow_claims'}
     """
@@ -307,7 +307,7 @@ def _public_opts(opts: dict) -> dict:
 
 
 def qa_public(res: dict) -> dict:
-    """کنترل کیفیت عمومی.
+    """نتیجهٔ کنترلِ کیفیتِ پالت را برای API خلاصه می‌کند (قبول، امتیاز، رنگ‌ها).
     ورودی: res: dict؛ خروجی: dict.
     """
     return {"ok": res["ok"], "score": res["palette_score"], "colours": [{k: c[k] for k in ("role", "hex", "name", "found", "share")} for c in res["colours"]],
@@ -315,7 +315,7 @@ def qa_public(res: dict) -> dict:
 
 
 def _hit(m: Mascot, key: str) -> MascotRender | None:
-    """برخورد. (داخلی)
+    """رندرِ کَش‌شدهٔ همین کلید را برمی‌گرداند؛ نبود یا فایلش پاک‌شده ⇒ None.
     ورودی: m: Mascot، key: str؛ خروجی: MascotRender | None.
     مدل‌ها: MascotRender؛ فراخوانی‌ها: r.delete، photo.abs_path.
     """
@@ -328,7 +328,7 @@ def _hit(m: Mascot, key: str) -> MascotRender | None:
 
 
 def _png(img: Image.Image) -> bytes:
-    """تابعِ «png». (داخلی)
+    """تصویرِ Pillow را به بایت‌های PNG تبدیل می‌کند.
     ورودی: img: Image.Image؛ خروجی: bytes.
     """
     buf = io.BytesIO()
@@ -337,7 +337,8 @@ def _png(img: Image.Image) -> bytes:
 
 
 def _register(m: Mascot, user, kind: str, key: str, png: bytes, title: str, size: tuple[int, int], params: dict, qa_res: dict | None) -> MascotRender:
-    """ثبت. (داخلی)
+    """خروجیِ رندر را در کتابخانهٔ ادیتورِ عکس ثبت می‌کند (دارایی با source_ref = mascot:<key>) و
+    ردیفِ MascotRender را می‌سازد.
     ورودی: m: Mascot، user، kind: str، key: str، png: bytes، title: str، size: tuple[int, int]،
     …؛ خروجی: MascotRender.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: MascotRender، PhotoAsset؛ فراخوانی‌ها: update_or_create،
@@ -405,7 +406,7 @@ def render_sticker(m: Mascot, user, d: dict) -> tuple[MascotRender, bool]:
 
 
 def render_sheet(m: Mascot, user) -> tuple[MascotRender, bool]:
-    """رندرِ برگه.
+    """برگهٔ مدلِ ماسکوت را رندر می‌کند (با کَش)؛ برمی‌گرداند (ردیفِ رندر، از-کَش).
     ورودی: m: Mascot، user؛ خروجی: tuple[MascotRender, bool].
     فراخوانی‌ها: effective_brand، _key، _hit، store_logo، compose.model_sheet، _register.
     """
@@ -437,7 +438,7 @@ def run_check(m: Mascot) -> dict:
 # ───────────────────────────── نمایش
 
 def asset_row(a: PhotoAsset | None) -> dict | None:
-    """ردیفِ دارایی.
+    """دارایی را برای API به dict تبدیل می‌کند (شناسه، عنوان، تامنیل، نشانی)؛ None ⇒ None.
     ورودی: a: PhotoAsset | None؛ خروجی: dict | None.
     فراخوانی‌ها: photo.media_url.
     """
@@ -448,7 +449,7 @@ def asset_row(a: PhotoAsset | None) -> dict | None:
 
 
 def render_dict(r: MascotRender, *, cached: bool | None = None) -> dict:
-    """رندرِ دیکشنری.
+    """یک رندر را برای API به dict تبدیل می‌کند (نوع، نشانیِ تصویر، cached).
     ورودی: r: MascotRender، cached: bool | None = None؛ خروجی: dict.
     فراخوانی‌ها: r.get_kind_display، asset_row، photo.media_url.
     """
@@ -464,7 +465,7 @@ def render_dict(r: MascotRender, *, cached: bool | None = None) -> dict:
 
 
 def mascot_dict(m: Mascot, *, with_cover: bool = True) -> dict:
-    """ماسکوت (دیکشنری).
+    """ماسکوت را برای API به dict تبدیل می‌کند (مشخصات، نقش، رنگ‌ها، جلد). (دیکشنری)
     ورودی: m: Mascot، with_cover: bool = True؛ خروجی: dict.
     فراخوانی‌ها: S.normalize، S.palette، S.anchor_text، photo.media_url.
     """
@@ -481,7 +482,7 @@ def mascot_dict(m: Mascot, *, with_cover: bool = True) -> dict:
 
 
 def options_public() -> dict:
-    """گزینه‌ها عمومی.
+    """گزینه‌های قابلِ انتخابِ ماسکوت (نقش‌ها، اندازه‌ها، ...) را برای پنل می‌دهد.
     خروجی: dict.
     فراخوانی‌ها: poses.tags_of.
     """
@@ -500,7 +501,7 @@ def options_public() -> dict:
 
 
 def overview(store) -> dict:
-    """نمای کلی.
+    """نمای کلیِ ماسکوت‌های یک فروشگاه به‌همراهِ رنگ‌های برند.
     ورودی: store؛ خروجی: dict.
     مدل‌ها: Mascot؛ فراخوانی‌ها: brand_colours، B.roles_public، options_public،
     copy_guard.suggested_lines، mascot_dict، store_logo.

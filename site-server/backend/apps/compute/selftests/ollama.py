@@ -10,7 +10,7 @@ VISION_PREFERENCE = ("qwen3-vl:8b", "qwen3-vl:4b", "qwen2.5vl:7b", "qwen2.5vl", 
 
 
 def pick_text(models: list[str], configured: str = "") -> str:
-    """انتخابِ متن.
+    """از بینِ مدل‌های نصب‌شده مدلِ متنی را انتخاب می‌کند: configured اگر نصب بود، وگرنه بهترین گزینه.
     ورودی: models: list[str]، configured: str = «»؛ خروجی: str.
     """
     if configured and configured in models:
@@ -25,14 +25,14 @@ def pick_text(models: list[str], configured: str = "") -> str:
 
 
 def vision_models(models: list[str]) -> list[str]:
-    """مدل‌های بینایی.
+    """مدل‌های «بینایی» را از میانِ مدل‌ها (با VISION_HINTS) جدا می‌کند.
     ورودی: models: list[str]؛ خروجی: list[str].
     """
     return [m for m in models if any(h in m.lower() for h in VISION_HINTS)]
 
 
 def pick_vision(models: list[str], configured: str = "") -> str:
-    """انتخابِ بینایی.
+    """مدلِ بینایی را انتخاب می‌کند: configured اگر نصب بود، وگرنه اولین مدلِ بینایی.
     ورودی: models: list[str]، configured: str = «»؛ خروجی: str.
     فراخوانی‌ها: vision_models.
     """
@@ -47,7 +47,7 @@ def pick_vision(models: list[str], configured: str = "") -> str:
 
 
 def _configured(kind: str) -> str:
-    """تابعِ «configured». (داخلی)
+    """نامِ مدلِ پیکربندی‌شدهٔ نوعِ kind (text یا vision) از تنظیمات؛ خطا ⇒ رشتهٔ خالی.
     ورودی: kind: str؛ خروجی: str.
     فراخوانی‌ها: priority.config، priority.local_model.
     """
@@ -61,7 +61,7 @@ def _configured(kind: str) -> str:
 
 
 def _text_available(node):
-    """در دسترسِ متن. (داخلی)
+    """آیا گره Ollama دارد؟ برمی‌گرداند (بله/نه، دلیلِ فارسی).
     ورودی: node؛ خروجی: tuple (2 مقدار).
     فراخوانی‌ها: caps_ok.
     """
@@ -73,7 +73,7 @@ def _text_available(node):
 
 
 def _vision_available(node):
-    """در دسترسِ بینایی. (داخلی)
+    """آیا گره Ollama و مدلِ بینایی دارد؟
     ورودی: node؛ خروجی: tuple (2 مقدار).
     فراخوانی‌ها: _text_available، vision_models.
     """
@@ -90,14 +90,14 @@ CHAGHER_PROMPT = ("«چغر» دستیار هوش مصنوعیِ مربی‌ها
 
 
 def persian_letters(text: str) -> int:
-    """letters فارسی.
+    """تعدادِ حروفِ فارسی در متن.
     ورودی: text: str؛ خروجی: int.
     """
     return sum(1 for ch in text if 0x600 <= ord(ch) <= 0x6ff and ch.isalpha())
 
 
 def build_text(ctx):
-    """ساختِ متن.
+    """مشخصاتِ کارِ پرسشِ متنی از Ollama را با مدلِ انتخاب‌شده می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     فراخوانی‌ها: pick_text، Spec، ctx.installed_ollama، _configured.
     """
@@ -108,7 +108,7 @@ def build_text(ctx):
 
 
 def _tps(data: dict):
-    """تابعِ «tps». (داخلی)
+    """سرعتِ تولیدِ توکن (token/s) را از نتیجه درمی‌آورد؛ نبود ⇒ None.
     ورودی: data: dict؛ خروجی: نتیجهٔ round | None.
     """
     try:
@@ -118,7 +118,7 @@ def _tps(data: dict):
 
 
 def check_text(ctx, job):
-    """بررسیِ متن.
+    """پاسخِ متنی را می‌سنجد (فارسی‌بودن و سرعت) و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.read_json، ctx.meta، _tps، Verdict.passed، Verdict.failed، persian_letters.
     """
@@ -140,7 +140,7 @@ def check_text(ctx, job):
 
 
 def build_vision(ctx):
-    """ساختِ بینایی.
+    """مشخصاتِ کارِ پرسش از تصویر با مدلِ بینایی را می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     فراخوانی‌ها: pick_vision، Spec، ctx.installed_ollama، _configured، png.
     """
@@ -152,7 +152,7 @@ def build_vision(ctx):
 
 
 def check_vision(ctx, job):
-    """بررسیِ بینایی.
+    """پاسخِ بینایی را می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.read_json، Verdict.failed، Verdict.passed.
     """

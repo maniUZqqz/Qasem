@@ -18,7 +18,7 @@ TMP = tempfile.mkdtemp(prefix="nm-compute-matting-test-")
 
 
 def caps(models=None, runtime=True, agent="2.7", **extra):
-    """توانایی‌ها.
+    """توانمندی‌های ساختگیِ گره با photo_matting و runtime.
     ورودی: models = None، runtime = True، agent = «2.7»، **extra؛ خروجی: مقدارِ c.
     """
     c = {"agent": agent, "photo_matting": True,
@@ -31,7 +31,7 @@ def caps(models=None, runtime=True, agent="2.7", **extra):
 
 
 def node(name="gpu-1", online=True, **kw):
-    """گره.
+    """گرهٔ ساختگی با توانمندی‌های matting می‌سازد.
     ورودی: name = «gpu-1»، online = True، **kw؛ خروجی: نتیجهٔ create.
     """
     return ComputeNode.objects.create(name=name, capabilities=caps(**kw),
@@ -39,7 +39,7 @@ def node(name="gpu-1", online=True, **kw):
 
 
 def photo_file():
-    """فایلِ عکس.
+    """فایلِ عکسِ نمونه در پوشهٔ موقت.
     خروجی: نتیجهٔ str.
     """
     p = Path(TMP) / "in.jpg"
@@ -51,13 +51,13 @@ def photo_file():
 class MattingQueueTests(TestCase):
     """گروهِ آزمون‌های «صفِ جداسازی پس‌زمینه» — 8 آزمون."""
     def test_the_kind_has_its_own_capability_not_the_photo_kit(self):
-        """آزمون: the kind has its own capability not the photo kit."""
+        """آزمون: این نوع قابلیتِ خودش را دارد نه کیتِ عکس."""
         self.assertEqual(capability_for("photo.matting"), "photo_matting")
         self.assertEqual(capability_for("photo.edit"), "photo")
         self.assertEqual(capability_for("photo.analyze"), "photo")
 
     def test_waits_for_the_model_and_runs_when_it_arrives(self):
-        """آزمون: waits for the model and runs when it arrives."""
+        """آزمون: برای مدل صبر می‌کند و با رسیدنش اجرا می‌شود."""
         n = node(models={"u2netp": "installed"})
         job = matting.request("isnet", photo_file(), name="a.jpg")
         self.assertEqual(job.state, "QUEUED")
@@ -75,7 +75,7 @@ class MattingQueueTests(TestCase):
         self.assertEqual(got.pk, job.pk)
 
     def test_runtime_not_ready_keeps_the_job_queued_with_its_own_text(self):
-        """آزمون: runtime not ready keeps the job queued with its own text."""
+        """آزمون: آماده‌نبودنِ محیط کار را با متنِ خودش در صف نگه می‌دارد."""
         n = node(models={"u2netp": "installed"}, runtime=False)
         job = matting.request("u2netp", photo_file(), name="b.jpg")
         self.assertIsNone(SV.claim(n))
@@ -88,7 +88,7 @@ class MattingQueueTests(TestCase):
         self.assertEqual(SV.claim(n).pk, job.pk)
 
     def test_text_says_runtime_when_the_model_is_there_but_the_environment_is_not(self):
-        """آزمون: text says runtime when the model is there but the environment is not."""
+        """آزمون: متن می‌گوید محیط آماده نیست وقتی مدل هست."""
         node(models={"u2netp": "installed"}, runtime=False)
         matting.request("u2netp", photo_file(), name="c.jpg")
         row = QV.listing("waiting")["jobs"][0]
@@ -96,7 +96,7 @@ class MattingQueueTests(TestCase):
         self.assertIn("محیطِ اجرا", row["status_text"])
 
     def test_a_node_without_the_capability_never_gets_it_even_with_the_photo_kit_up(self):
-        """آزمون: a node without the capability never gets it even with the photo kit up."""
+        """آزمون: گرهٔ بدونِ قابلیت هرگز آن را نمی‌گیرد حتی با کیتِ عکس."""
         old = ComputeNode.objects.create(name="old", capabilities={"photo": True, "agent": "2.6"}, last_seen=timezone.now())
         with self.assertRaises(matting.MattingError) as ctx:
             matting.request("u2netp", photo_file(), name="d.jpg")
@@ -110,7 +110,7 @@ class MattingQueueTests(TestCase):
         self.assertEqual(SV.claim(n).pk, job2.pk)
 
     def test_other_jobs_are_not_blocked_by_the_matting_rule(self):
-        """آزمون: other jobs are not blocked by the matting rule."""
+        """آزمون: کارهای دیگر با قاعدهٔ matting بسته نمی‌شوند."""
         n = node(models={})
         n.capabilities = {**n.capabilities, "photo": True}
         n.save()
@@ -118,7 +118,7 @@ class MattingQueueTests(TestCase):
         self.assertEqual(SV.claim(n).pk, job.pk)
 
     def test_dedupe_and_cancel_work_like_every_other_job(self):
-        """آزمون: dedupe and cancel work like every other job."""
+        """آزمون: حذفِ تکراری و لغو مثلِ هر کارِ دیگر کار می‌کند."""
         n = node(models={"u2netp": "installed"})
         a = matting.request("u2netp", photo_file(), name="f.jpg")
         SV.claim(n)
@@ -134,7 +134,7 @@ class MattingQueueTests(TestCase):
         self.assertEqual(c.state, "CANCELLED")
 
     def test_bad_input_is_refused_in_persian(self):
-        """آزمون: bad input is refused in persian."""
+        """آزمون: ورودیِ بد به فارسی رد می‌شود."""
         node()
         with self.assertRaises(matting.MattingError) as ctx:
             matting.request("nope", photo_file())
@@ -145,7 +145,7 @@ class MattingQueueTests(TestCase):
 class MattingStatusTests(TestCase):
     """گروهِ آزمون‌های «وضعیتِ جداسازی پس‌زمینه» — 3 آزمون."""
     def test_best_state_over_the_nodes_and_where_it_is_ready(self):
-        """آزمون: best state over the nodes and where it is ready."""
+        """آزمون: بهترین وضع بینِ گره‌ها و جایی که آماده است."""
         node("gpu-1", models={"u2netp": "installed", "isnet": {"state": "downloading", "progress": 0.4}})
         node("gpu-2", online=False, models={"u2netp": "installed", "birefnet-lite": {"state": "failed", "error": "sha256 mismatch"}})
         st = matting.status()
@@ -159,7 +159,7 @@ class MattingStatusTests(TestCase):
         self.assertEqual(m["u2netp"]["license"], "Apache-2.0")
 
     def test_no_capable_node_says_what_to_do(self):
-        """آزمون: no capable node says what to do."""
+        """آزمون: نبودِ گرهٔ توانا می‌گوید چه باید کرد."""
         st = matting.status()
         self.assertFalse(st["node_online"])
         self.assertEqual(st["models"]["isnet"]["state"], "missing")
@@ -170,7 +170,7 @@ class MattingStatusTests(TestCase):
         self.assertIn("Update.bat", st["message"])
 
     def test_the_model_table_matches_the_node_side_names(self):
-        """آزمون: the model table matches the node side names."""
+        """آزمون: جدولِ مدل با نام‌های سمتِ گره جور است."""
         self.assertEqual(list(matting.MODELS), ["u2netp", "isnet", "birefnet-lite"])
         self.assertEqual(matting.MODELS["birefnet-lite"]["package"], "photo-background", "BiRefNet-lite is the photo kit's own file: never downloaded twice")
 
@@ -179,7 +179,7 @@ class MattingStatusTests(TestCase):
 class MattingDownloadTests(TestCase):
     """گروهِ آزمون‌های «دانلودِ جداسازی پس‌زمینه» — 4 آزمون."""
     def test_download_goes_to_a_node_as_a_scheduled_node_models_job_with_the_right_packages(self):
-        """آزمون: download goes to a node as a scheduled node models job with the right packages."""
+        """آزمون: دانلود به‌صورتِ کارِ زمان‌بندی‌شدهٔ مدل‌های گره با بسته‌های درست می‌رود."""
         n = node(models={}, runtime=True)
         job = matting.start_download(["isnet", "birefnet-lite"], when={"mode": "window"})
         self.assertEqual(job.kind, "node.models")
@@ -188,7 +188,7 @@ class MattingDownloadTests(TestCase):
         self.assertTrue(job.window, "the nightly window is the default for big downloads")
 
     def test_the_runtime_package_is_added_only_when_no_python_on_the_node_has_onnxruntime(self):
-        """آزمون: the runtime package is added only when no python on the node has onnxruntime."""
+        """آزمون: بستهٔ runtime فقط وقتی افزوده می‌شود که هیچ پایتونِ گره onnxruntime نداشته باشد."""
         node("a", models={}, runtime=False)
         job = matting.start_download(["u2netp"], when={"mode": "now"})
         self.assertEqual(job.payload["packages"], ["matting-runtime", "matting-u2netp"])
@@ -197,7 +197,7 @@ class MattingDownloadTests(TestCase):
         self.assertEqual(matting.start_download(["u2netp"], when={"mode": "now"}).payload["packages"], ["matting-u2netp"])
 
     def test_errors(self):
-        """آزمون: errors."""
+        """آزمون: خطاها."""
         with self.assertRaises(matting.MattingError):
             matting.start_download([])
         node()
@@ -211,7 +211,7 @@ class MattingDownloadTests(TestCase):
             matting.start_download(["u2netp"])
 
     def test_test_job_waits_for_the_model(self):
-        """آزمون: test job waits for the model."""
+        """آزمون: کارِ آزمون منتظرِ مدل می‌ماند."""
         n = node(models={})
         job = matting.start_test("u2netp")
         self.assertEqual((job.kind, job.payload), ("photo.matting", {"model": "u2netp", "bench": True}))
@@ -230,7 +230,7 @@ class MattingApiTests(TestCase):
         self.c.force_authenticate(get_user_model().objects.create_user("boss", "b@x.io", "pw", is_staff=True))
 
     def test_only_staff(self):
-        """آزمون: only staff."""
+        """آزمون: فقط کارکنان."""
         plain = APIClient()
         plain.force_authenticate(get_user_model().objects.create_user("pleb", "p@x.io", "pw"))
         for url in ("/api/v1/compute/matting/",):
@@ -238,7 +238,7 @@ class MattingApiTests(TestCase):
         self.assertEqual(plain.post("/api/v1/compute/matting/download/", {"models": ["u2netp"]}, format="json").status_code, 403)
 
     def test_status_download_and_test(self):
-        """آزمون: status download and test."""
+        """آزمون: وضع، دانلود و آزمون."""
         node(models={"u2netp": "installed"})
         r = self.c.get("/api/v1/compute/matting/")
         self.assertEqual(r.status_code, 200)

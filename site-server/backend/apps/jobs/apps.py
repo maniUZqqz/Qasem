@@ -57,7 +57,8 @@ class JobsConfig(AppConfig):
         state = {"done": False}
 
         def _reap_once(**_kwargs):
-            """جمع‌آوریِ یک‌بار. (داخلی، تودرتو)
+            """یک بار، پس از بالا آمدنِ برنامه، کارهای یتیمِ پردازشِ قبلی را جمع می‌کند و دوباره خود
+            را خاموش می‌کند.
             ورودی: **_kwargs.
             فراخوانی‌ها: request_started.disconnect، staleness.reap_on_start.
             """

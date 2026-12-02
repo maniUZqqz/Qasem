@@ -27,7 +27,7 @@ POLL_HOURS = 24
 
 
 def _eager() -> bool:
-    """فوری. (داخلی)
+    """آیا Celery در حالتِ eager (اجرای هم‌زمان؛ برای آزمون) است؟
     خروجی: bool.
     برمی‌گرداند: bool (getattr (settings, 'CELERY_TASK_ALWAYS_EAGER', False))
     """
@@ -35,7 +35,7 @@ def _eager() -> bool:
 
 
 def _edit(edit_id: int) -> PhotoEdit | None:
-    """ویرایش. (داخلی)
+    """ویرایشِ edit_id را با دارایی و فروشگاهش می‌گیرد؛ نبود ⇒ None.
     ورودی: edit_id: int؛ خروجی: PhotoEdit | None.
     برمی‌گرداند: PhotoEdit.objects.filter (pk=edit_id).select_related ('asset',
     'asset__store').first ()
@@ -44,7 +44,7 @@ def _edit(edit_id: int) -> PhotoEdit | None:
 
 
 def _schedule_poll(edit_id: int, started: str | None = None) -> None:
-    """پایشِ زمان‌بندی. (داخلی)
+    """پیگیریِ ویرایشِ روی گره را زمان‌بندی می‌کند؛ اگر گره آنلاین نیست کم‌تر پرس‌وجو می‌کند.
     ورودی: edit_id: int، started: str | None = None.
     اثر: صف‌کردنِ تسکِ Celery: poll_edit_task؛ فراخوانی‌ها: _eager، poll_edit_task.apply_async،
     services.node_status.
@@ -58,7 +58,8 @@ def _schedule_poll(edit_id: int, started: str | None = None) -> None:
 
 @shared_task(ignore_result=True)
 def start_edit_task(edit_id: int) -> None:
-    """تسکِ Celery: شروعِ تسکِ ویرایش.
+    """تسکِ Celery: ویرایش را شروع می‌کند (services.start)؛ اگر روی گره رفت پیگیری را زمان‌بندی
+    می‌کند و اگر پیش‌تر ساخته شده بود مرحلهٔ سایتی را همان‌جا اجرا می‌کند.
     ورودی: edit_id: int.
     فراخوانی‌ها: shared_task، _edit، services.start، services.refresh، _schedule_poll،
     edit.refresh_from_db.
@@ -77,7 +78,7 @@ def start_edit_task(edit_id: int) -> None:
 
 @shared_task(ignore_result=True)
 def poll_edit_task(edit_id: int, started: str | None = None) -> None:
-    """تسکِ Celery: پایشِ تسکِ ویرایش.
+    """تسکِ Celery: وضعِ ویرایشِ روی گره را می‌خواند؛ تمام شد ⇒ مرحلهٔ بعد؛ نشد ⇒ دوباره زمان‌بندی.
     ورودی: edit_id: int، started: str | None = None.
     اثر: صف‌کردنِ تسکِ Celery: finish_edit_task؛ فراخوانی‌ها: shared_task، _edit،
     services.refresh، edit.refresh_from_db، _schedule_poll، finish_edit_task.delay.
@@ -103,7 +104,7 @@ def poll_edit_task(edit_id: int, started: str | None = None) -> None:
 
 @shared_task(ignore_result=True, soft_time_limit=900)
 def finish_edit_task(edit_id: int) -> None:
-    """تسکِ Celery: پایانِ تسکِ ویرایش.
+    """تسکِ Celery: مرحلهٔ پایانیِ ویرایش را روی سایت انجام می‌دهد؛ فقط وقتی ویرایش در وضعِ SERVER است.
     ورودی: edit_id: int.
     """
     edit = _edit(edit_id)

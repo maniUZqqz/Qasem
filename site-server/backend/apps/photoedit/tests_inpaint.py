@@ -37,7 +37,7 @@ ALL_NODES = sorted(ig.OUTPUTS) + ["KSamplerAdvanced"]
 
 
 def caps(checkpoints=None, unet=None, clip=None, vae=None, nodes=ALL_NODES, vram=None, **more):
-    """توانایی‌ها.
+    """توانمندی‌های ساختگیِ ComfyUI با checkpoint، unet، clip و vae.
     ورودی: checkpoints = None، unet = None، clip = None، vae = None، nodes = ALL_NODES، vram =
     None، **more؛ خروجی: مقدارِ out.
     """
@@ -49,7 +49,7 @@ def caps(checkpoints=None, unet=None, clip=None, vae=None, nodes=ALL_NODES, vram
 
 
 def png_bytes(im: Image.Image) -> bytes:
-    """PNG (بایت).
+    """تصویر را به بایت‌های PNG تبدیل می‌کند. (بایت)
     ورودی: im: Image.Image؛ خروجی: bytes.
     """
     buf = io.BytesIO()
@@ -58,7 +58,7 @@ def png_bytes(im: Image.Image) -> bytes:
 
 
 def png_file(im: Image.Image, name: str) -> io.BytesIO:
-    """فایلِ PNG.
+    """تصویر را به فایل‌مانندِ PNG برای آپلود تبدیل می‌کند.
     ورودی: im: Image.Image، name: str؛ خروجی: io.BytesIO.
     """
     f = io.BytesIO(png_bytes(im))
@@ -67,7 +67,7 @@ def png_file(im: Image.Image, name: str) -> io.BytesIO:
 
 
 def disc_mask(w, h, cx, cy, r) -> Image.Image:
-    """ماسکِ disc.
+    """ماسکِ دیسکِ سفید روی زمینهٔ سیاه.
     ورودی: w، h، cx، cy، r؛ خروجی: Image.Image.
     """
     m = Image.new("L", (w, h), 0)
@@ -76,14 +76,14 @@ def disc_mask(w, h, cx, cy, r) -> Image.Image:
 
 
 def classes(graph) -> list[str]:
-    """کلاس‌ها.
+    """نوعِ node های گراف را مرتب برمی‌گرداند.
     ورودی: graph؛ خروجی: list[str].
     """
     return sorted(n["class_type"] for n in graph.values())
 
 
 def graph_for(choice, prompt="", seed=7, size=(1024, 768)):
-    """گراف برای.
+    """گرافِ ComfyUI را برای انتخابِ مدل با پرامپت، بذر و اندازه می‌سازد.
     ورودی: choice، prompt = «»، seed = 7، size = …؛ خروجی: مقدارِ g.
     """
     g = ig.build(choice, "i.png", "m.png", prompt, seed, size)
@@ -96,7 +96,7 @@ def graph_for(choice, prompt="", seed=7, size=(1024, 768)):
 class ChooseAndBuildTests(SimpleTestCase):
     """گروهِ آزمون‌های «انتخاب و ساخت» — 15 آزمون."""
     def test_fill_checkpoint_wins_over_dev(self):
-        """آزمون: fill checkpoint wins over dev."""
+        """آزمون: checkpoint ِ fill بر dev می‌چربد."""
         c = ig.choose(caps(checkpoints=["sdxl_base.safetensors", CKPT, "FLUX1-Fill-dev-fp8.safetensors"]))
         self.assertEqual((c["kind"], c["loader"], c["ckpt"]), ("fill", "checkpoint", "FLUX1-Fill-dev-fp8.safetensors"))
         self.assertEqual((c["guidance"], c["steps"]), (30.0, 20))
@@ -109,7 +109,7 @@ class ChooseAndBuildTests(SimpleTestCase):
         self.assertFalse(c["assumed"])
 
     def test_fill_unet_with_encoder_lists(self):
-        """آزمون: fill unet with encoder lists."""
+        """آزمون: unet ِ fill با فهرستِ encoder ها."""
         lists = dict(unet=[FILL, "flux1-dev.safetensors"],
                      clip=["clip_l.safetensors", "t5xxl_fp16.safetensors", "t5xxl_fp8_e4m3fn.safetensors", "umt5.safetensors"],
                      vae=["sdxl_vae.safetensors", "ae.safetensors"], checkpoints=[])
@@ -131,7 +131,7 @@ class ChooseAndBuildTests(SimpleTestCase):
         self.assertNotIn("CheckpointLoaderSimple", classes(g))
 
     def test_fill_unet_without_encoder_lists_uses_defaults(self):
-        """آزمون: fill unet without encoder lists uses defaults."""
+        """آزمون: unet ِ fill بدونِ فهرستِ encoder از پیش‌فرض‌ها استفاده می‌کند."""
         c = ig.choose(caps(unet=[FILL], checkpoints=[]))      # clip/vae گزارش نشده (agent فعلی)
         self.assertEqual((c["kind"], c["loader"]), ("fill", "unet"))
         self.assertEqual((c["clip_l"], c["vae"]), (ig.DEFAULT_CLIP_L, ig.DEFAULT_VAE))
@@ -141,13 +141,13 @@ class ChooseAndBuildTests(SimpleTestCase):
         self.assertEqual(ig.choose(caps(unet=[FILL], checkpoints=[], vram=32000))["t5"], ig.DEFAULT_T5_FP16)
 
     def test_fill_unet_with_unusable_encoders_falls_back_to_dev_checkpoint(self):
-        """آزمون: fill unet with unusable encoders falls back to dev checkpoint."""
+        """آزمون: unet ِ fill با encoder ِ ناقابل به checkpoint ِ dev برمی‌گردد."""
         c = ig.choose(caps(unet=[FILL], checkpoints=[CKPT], clip=["only_something_else.safetensors"], vae=["ae.safetensors"]))
         self.assertEqual((c["kind"], c["loader"], c["ckpt"]), ("dev", "checkpoint", CKPT))
         self.assertTrue(any("Fill" in n and "کنار گذاشته شد" in n for n in c["notes"]), c["notes"])
 
     def test_dev_checkpoint_graph_shape(self):
-        """آزمون: dev checkpoint graph shape."""
+        """آزمون: شکلِ گرافِ checkpoint ِ dev."""
         c = ig.choose(caps(checkpoints=["sd_xl_base_1.0.safetensors", CKPT], unet=[]))
         self.assertEqual((c["kind"], c["loader"], c["ckpt"]), ("dev", "checkpoint", CKPT))
         self.assertEqual((c["guidance"], c["steps"]), (4.0, 28))
@@ -172,7 +172,7 @@ class ChooseAndBuildTests(SimpleTestCase):
         self.assertEqual(g["27"]["inputs"]["filename_prefix"], "nm/genfill")
 
     def test_dev_unet(self):
-        """آزمون: dev unet."""
+        """آزمون: unet ِ dev."""
         c = ig.choose(caps(checkpoints=[], unet=["flux1-dev-fp8.safetensors"], clip=["clip_l.safetensors", "t5xxl_fp8_e4m3fn.safetensors"],
                            vae=["ae.safetensors"]))
         self.assertEqual((c["kind"], c["loader"], c["unet"]), ("dev", "unet", "flux1-dev-fp8.safetensors"))
@@ -182,7 +182,7 @@ class ChooseAndBuildTests(SimpleTestCase):
         self.assertEqual(g["25"]["inputs"]["steps"], 28)
 
     def test_unknown_caps_assume_default_dev_checkpoint(self):
-        """آزمون: unknown caps assume default dev checkpoint."""
+        """آزمون: قابلیتِ ناشناخته checkpoint ِ پیش‌فرضِ dev را فرض می‌کند."""
         for unknown in (None, {}, {"photo": True}, {"comfyui": True, "comfy_models": {}},
                         {"comfy_models": {"upscale": ["4x.pth"]}}, "garbage"):
             c = ig.choose(unknown)
@@ -191,7 +191,7 @@ class ChooseAndBuildTests(SimpleTestCase):
             graph_for(c)
 
     def test_nothing_flux_like_lists_what_was_found(self):
-        """آزمون: nothing flux like lists what was found."""
+        """آزمون: هیچ چیزِ flux‌مانندی آنچه یافت شد را فهرست می‌کند."""
         with self.assertRaises(ig.GraphError) as cm:
             ig.choose(caps(checkpoints=["sd_xl_base_1.0.safetensors", "v1-5-pruned.safetensors"], unet=["wan2.2_i2v.safetensors"]))
         msg = str(cm.exception)
@@ -203,7 +203,7 @@ class ChooseAndBuildTests(SimpleTestCase):
         self.assertIn("هیچ", str(cm.exception))
 
     def test_other_flux_variants_are_not_dev(self):
-        """آزمون: other flux variants are not dev."""
+        """آزمون: گونه‌های دیگرِ flux dev نیستند."""
         for name in ("flux1-schnell.safetensors", "flux1-canny-dev.safetensors", "flux1-depth-dev.safetensors",
                      "flux1-redux-dev.safetensors", "FLUX.1-Kontext-dev.safetensors", "flux-dev-lora.safetensors"):
             self.assertFalse(ig.is_dev(name), name)
@@ -212,13 +212,13 @@ class ChooseAndBuildTests(SimpleTestCase):
             ig.choose(caps(checkpoints=["flux1-schnell.safetensors"], unet=["flux1-canny-dev.safetensors"]))
 
     def test_prefers_fp8_on_small_gpu_and_full_precision_on_big(self):
-        """آزمون: prefers fp8 on small gpu and full precision on big."""
+        """آزمون: روی GPU ِ کوچک fp8 و روی بزرگ دقتِ کامل را ترجیح می‌دهد."""
         names = ["flux1-dev.safetensors", "flux1-dev-fp8.safetensors"]
         self.assertEqual(ig.choose(caps(checkpoints=names))["ckpt"], "flux1-dev-fp8.safetensors")
         self.assertEqual(ig.choose(caps(checkpoints=names, vram=24576))["ckpt"], "flux1-dev.safetensors")
 
     def test_required_nodes_and_check_nodes(self):
-        """آزمون: required nodes and check nodes."""
+        """آزمون: node های لازم و بررسی."""
         c = ig.choose(caps(unet=[FILL], checkpoints=[]))
         self.assertEqual(c["required_nodes"], classes_unique(graph_for(c)))
         for must in ("DifferentialDiffusion", "InpaintModelConditioning", "GrowMask", "UNETLoader", "DualCLIPLoader", "VAELoader"):
@@ -231,7 +231,7 @@ class ChooseAndBuildTests(SimpleTestCase):
         self.assertEqual(ig.check_nodes(g, []), [])
 
     def test_validator_catches_broken_graphs(self):
-        """آزمون: validator catches broken graphs."""
+        """آزمون: اعتبارسنج گراف‌های شکسته را می‌گیرد."""
         good = graph_for(ig.choose(None))
         self.assertEqual(ig.validate(good), [])
         import copy
@@ -255,7 +255,7 @@ class ChooseAndBuildTests(SimpleTestCase):
         self.assertTrue(ig.validate({}))
 
     def test_every_link_in_every_case_is_valid(self):
-        """آزمون: every link in every case is valid."""
+        """آزمون: هر لینک در هر حالت معتبر است."""
         cases = [caps(checkpoints=[FILL]), caps(unet=[FILL], checkpoints=[]), caps(checkpoints=[CKPT]),
                  caps(unet=["flux1-dev.safetensors"], checkpoints=[]), None, {}]
         for cs in cases:
@@ -264,7 +264,7 @@ class ChooseAndBuildTests(SimpleTestCase):
                 self.assertEqual(ig.validate(ig.build(c, "a.png", "b.png", prompt, 1, (512, 512))), [], (cs, prompt))
 
     def test_prompt_rules(self):
-        """آزمون: prompt rules."""
+        """آزمون: قاعده‌های پرامپت."""
         self.assertEqual(ig.effective_prompt(""), ig.DEFAULT_PROMPT)
         self.assertEqual(ig.effective_prompt("   \n "), ig.DEFAULT_PROMPT)
         self.assertTrue(ig.effective_prompt("blue sky").startswith("blue sky, "))
@@ -272,7 +272,7 @@ class ChooseAndBuildTests(SimpleTestCase):
         self.assertEqual(ig.effective_prompt("  two   spaces "), "two spaces, " + ig.PROMPT_SUFFIX)
 
     def test_grow_scales_with_size_and_is_bounded(self):
-        """آزمون: grow scales with size and is bounded."""
+        """آزمون: grow با اندازه مقیاس می‌گیرد و محدود است."""
         self.assertEqual(ig.grow_for((64, 64)), 4)
         self.assertEqual(ig.grow_for((512, 512)), 8)
         self.assertEqual(ig.grow_for((1024, 1024)), 15)
@@ -280,7 +280,7 @@ class ChooseAndBuildTests(SimpleTestCase):
 
 
 def classes_unique(graph) -> list[str]:
-    """یکتای کلاس‌ها.
+    """نوعِ یکتای node های گراف را مرتب برمی‌گرداند.
     ورودی: graph؛ خروجی: list[str].
     """
     return sorted({n["class_type"] for n in graph.values()})
@@ -291,7 +291,7 @@ def classes_unique(graph) -> list[str]:
 class CropMathTests(SimpleTestCase):
     """گروهِ آزمون‌های «math برش» — 13 آزمون."""
     def check(self, canvas, bbox):
-        """بررسی.
+        """برشِ محاسبه‌شده را با ریاضیِ تراز و اندازه می‌سنجد.
         ورودی: canvas، bbox؛ خروجی: tuple (3 مقدار).
         فراخوانی‌ها: inpaint.plan_crop.
         """
@@ -307,7 +307,7 @@ class CropMathTests(SimpleTestCase):
         return rect, size, scale
 
     def test_padding_is_35_percent_of_the_mask_box(self):
-        """آزمون: padding is 35 percent of the mask box."""
+        """آزمون: padding ۳۵٪ جعبهٔ ماسک است."""
         rect, size, scale = self.check((2048, 1536), (800, 600, 1200, 900))        # ۴۰۰ × ۳۰۰ ⇒ حاشیه ۱۴۰
         self.assertLessEqual(rect[0], 800 - 140)
         self.assertGreaterEqual(rect[2], 1200 + 140)
@@ -317,7 +317,7 @@ class CropMathTests(SimpleTestCase):
         self.assertEqual(scale, 1.0)
 
     def test_tiny_mask_gets_min_padding_and_context(self):
-        """آزمون: tiny mask gets min padding and context."""
+        """آزمون: ماسکِ ریز حداقلِ padding و زمینه می‌گیرد."""
         rect, size, scale = self.check((2048, 1536), (1000, 700, 1010, 710))
         self.assertEqual((rect[2] - rect[0], rect[3] - rect[1]), (512, 512))
         self.assertEqual((size, scale), ((512, 512), 1.0))
@@ -326,39 +326,39 @@ class CropMathTests(SimpleTestCase):
         self.check((2048, 1536), (2047, 1535, 2048, 1536))
 
     def test_edge_and_corner_masks(self):
-        """آزمون: edge and corner masks."""
+        """آزمون: ماسکِ لبه و گوشه."""
         for bbox in ((0, 0, 20, 20), (1980, 1500, 2048, 1536), (0, 700, 30, 760), (1000, 0, 1100, 40),
                      (0, 0, 2048, 10), (0, 0, 10, 1536)):
             self.check((2048, 1536), bbox)
 
     def test_mask_over_whole_canvas_is_scaled_down_to_1024(self):
-        """آزمون: mask over whole canvas is scaled down to 1024."""
+        """آزمون: ماسکِ تمامِ بوم تا ۱۰۲۴ کوچک می‌شود."""
         rect, size, scale = self.check((2048, 1536), (0, 0, 2048, 1536))
         self.assertEqual(rect, (0, 0, 2048, 1536))
         self.assertEqual(size, (1024, 768))
         self.assertAlmostEqual(scale, 0.5)
 
     def test_small_image_is_scaled_up_to_512(self):
-        """آزمون: small image is scaled up to 512."""
+        """آزمون: تصویرِ کوچک تا ۵۱۲ بزرگ می‌شود."""
         rect, size, scale = self.check((200, 150), (80, 60, 120, 90))
         self.assertEqual(rect, (0, 0, 200, 150))
         self.assertEqual(size, (512, 384))
         self.assertAlmostEqual(scale, 2.56)
 
     def test_unaligned_canvas_crop_is_resampled_to_a_multiple_of_16(self):
-        """آزمون: unaligned canvas crop is resampled to a multiple of 16."""
+        """آزمون: برشِ نامتراز به مضربِ ۱۶ بازنمونه می‌شود."""
         rect, size, scale = self.check((1000, 723), (0, 0, 1000, 723))
         self.assertEqual(rect, (0, 0, 1000, 723))             # به مضرب ۱۶ نمی‌رسد؛ اندازهٔ مدل گرد می‌شود
         self.assertEqual(size[0] % 16, 0)
 
     def test_aligned_crop_is_sent_without_resampling(self):
-        """آزمون: aligned crop is sent without resampling."""
+        """آزمون: برشِ تراز بدونِ بازنمونه فرستاده می‌شود."""
         rect, size, scale = self.check((1600, 1200), (700, 500, 900, 700))
         self.assertEqual(size, (rect[2] - rect[0], rect[3] - rect[1]))
         self.assertEqual(scale, 1.0)
 
     def test_invariants_on_random_masks(self):
-        """آزمون: invariants on random masks."""
+        """آزمون: پایداری روی ماسک‌های تصادفی."""
         rnd = random.Random(7)
         for _ in range(400):
             W, H = rnd.choice([64, 100, 333, 700, 1000, 1500, 2048]), rnd.choice([64, 90, 400, 800, 1200, 2048])
@@ -372,13 +372,13 @@ class CropMathTests(SimpleTestCase):
 
     # ───── prepare()
     def scene(self, w=1200, h=900):
-        """صحنه.
+        """صحنهٔ نمونه: عکس و ماسکِ دیسک.
         ورودی: w = 1200، h = 900؛ خروجی: tuple (2 مقدار).
         """
         return photo(w, h), disc_mask(w, h, 600, 450, 70)
 
     def test_prepare_outputs_match_the_plan(self):
-        """آزمون: prepare outputs match the plan."""
+        """آزمون: خروجی‌های prepare با طرح جور است."""
         img, mask = self.scene()
         p = inpaint.prepare(png_bytes(img), png_bytes(mask), "  یک   گل ")
         self.assertEqual(p.canvas, (1200, 900))
@@ -402,7 +402,7 @@ class CropMathTests(SimpleTestCase):
         self.assertEqual(p.grow, ig.grow_for(p.size))
 
     def test_prepare_scales_big_crops_down_and_keeps_thin_strokes(self):
-        """آزمون: prepare scales big crops down and keeps thin strokes."""
+        """آزمون: prepare برش‌های بزرگ را کوچک می‌کند و خط‌های نازک را نگه می‌دارد."""
         img = photo(2048, 1536)
         mask = Image.new("L", (2048, 1536), 0)
         ImageDraw.Draw(mask).line([(0, 0), (2047, 1535)], fill=255, width=3)      # قلمِ نازکِ قطری
@@ -413,7 +413,7 @@ class CropMathTests(SimpleTestCase):
         self.assertGreater(int((soft == 255).sum()), 500)            # بعد از کوچک‌کردن گم نشد
 
     def test_prepare_mask_conventions(self):
-        """آزمون: prepare mask conventions."""
+        """آزمون: قراردادهای ماسکِ prepare."""
         img = photo(400, 300)
         m = disc_mask(400, 300, 200, 150, 30)
         white_on_clear = Image.new("RGBA", (400, 300), (0, 0, 0, 0))
@@ -434,7 +434,7 @@ class CropMathTests(SimpleTestCase):
         self.assertIn("اندازهٔ ماسک", str(cm.exception))
 
     def test_prepare_validation_errors_are_persian(self):
-        """آزمون: prepare validation errors are persian."""
+        """آزمون: خطاهای اعتبارسنجیِ prepare فارسی‌اند."""
         img = photo(400, 300)
         empty = Image.new("L", (400, 300), 0)
         dim = Image.new("L", (400, 300), 100)                     # هیچ پیکسلِ ≥ ۱۲۸ ⇒ خالی
@@ -462,7 +462,7 @@ class CropMathTests(SimpleTestCase):
             inpaint.prepare(png_bytes(img), b"")
 
     def test_prepare_flattens_transparent_image_on_white(self):
-        """آزمون: prepare flattens transparent image on white."""
+        """آزمون: prepare تصویرِ شفاف را روی سفید تخت می‌کند."""
         rgba = Image.new("RGBA", (300, 300), (0, 0, 0, 0))
         p = inpaint.prepare(png_bytes(rgba), png_bytes(disc_mask(300, 300, 150, 150, 20)))
         sent = np.asarray(Image.open(io.BytesIO(p.image_png)))
@@ -480,7 +480,7 @@ class PasteBackTests(SimpleTestCase):
         self.mask = disc_mask(800, 600, 400, 300, 60)
 
     def run_prep(self, result_of=None):
-        """اجرای prep.
+        """آماده‌سازیِ inpaint را روی عکس و ماسک اجرا می‌کند.
         ورودی: result_of = None؛ خروجی: tuple (4 مقدار).
         فراخوانی‌ها: inpaint.prepare، orig.crop، png_bytes، io.BytesIO، result_of.
         """
@@ -491,20 +491,20 @@ class PasteBackTests(SimpleTestCase):
         return prep, crop_orig, full, result
 
     def paste(self, prep, crop_orig, full, result, **kw):
-        """چسباندن.
+        """نتیجه را به عکسِ اصلی می‌چسباند (paste back).
         ورودی: prep، crop_orig، full، result، **kw؛ خروجی: نتیجهٔ paste_back.
         """
         return inpaint.paste_back(crop_orig, result, full, prep.feather, origin=prep.rect[:2], canvas=prep.canvas,
                                   grow=prep.grow_full, **kw)
 
     def blue_result(self, prep, crop_orig):
-        """نتیجهٔ blue.
+        """تصویرِ آبیِ هم‌اندازهٔ برش به‌عنوانِ نتیجهٔ ساختگیِ گره.
         ورودی: prep، crop_orig؛ خروجی: نتیجهٔ new.
         """
         return Image.new("RGB", crop_orig.size, (20, 40, 220))
 
     def test_alpha_is_feathered_and_full_inside_the_mask(self):
-        """آزمون: alpha is feathered and full inside the mask."""
+        """آزمون: آلفا نرم می‌شود و داخلِ ماسک کامل است."""
         crop = Image.new("RGB", (300, 300), (128, 128, 128))
         mask = disc_mask(300, 300, 150, 150, 60)
         res = inpaint.paste_back(crop, Image.new("RGB", (300, 300), (255, 0, 0)), mask, 6.0)
@@ -525,7 +525,7 @@ class PasteBackTests(SimpleTestCase):
         self.assertEqual(tuple(res.patch.getpixel((150 - x0, 150 - y0)))[:3], (255, 0, 0))
 
     def test_exact_placement_over_the_original_pixels(self):
-        """آزمون: exact placement over the original pixels."""
+        """آزمون: جایگذاری دقیق روی پیکسل‌های اصل."""
         prep, crop_orig, full, result = self.run_prep(self.blue_result)
         res = self.paste(prep, crop_orig, full, result)
         W, H = self.canvas
@@ -555,7 +555,7 @@ class PasteBackTests(SimpleTestCase):
         self.assertTrue((comp == out[y0:y0 + comp.shape[0], x0:x0 + comp.shape[1]]).all())
 
     def test_node_may_return_a_different_size(self):
-        """آزمون: node may return a different size."""
+        """آزمون: گره می‌تواند اندازهٔ دیگری برگرداند."""
         prep, crop_orig, full, _ = self.run_prep()
         for factor in (2.0, 0.5, 1.37):
             result = Image.new("RGB", (round(crop_orig.width * factor), round(crop_orig.height * factor)), (10, 200, 30))
@@ -570,7 +570,7 @@ class PasteBackTests(SimpleTestCase):
         self.assertIsNone(sized.composite)
 
     def test_grow_extends_the_replaced_area_past_the_users_mask(self):
-        """آزمون: grow extends the replaced area past the users mask."""
+        """آزمون: grow ناحیهٔ جایگزین را از ماسکِ کاربر فراتر می‌برد."""
         crop = Image.new("RGB", (300, 300), (0, 0, 0))
         mask = disc_mask(300, 300, 150, 150, 40)
         plain = inpaint.paste_back(crop, Image.new("RGB", (300, 300), (255, 255, 255)), mask, 1.0, grow=0)
@@ -581,7 +581,7 @@ class PasteBackTests(SimpleTestCase):
         self.assertEqual(int(a[grown.patch.height // 2, left]), 255)
 
     def test_thin_stroke_survives(self):
-        """آزمون: thin stroke survives."""
+        """آزمون: خطِ نازک جان به در می‌برد."""
         crop = Image.new("RGB", (200, 200), (0, 0, 0))
         mask = Image.new("L", (200, 200), 0)
         ImageDraw.Draw(mask).line([(20, 100), (180, 100)], fill=255, width=1)
@@ -591,12 +591,12 @@ class PasteBackTests(SimpleTestCase):
         self.assertGreaterEqual(int((a == 255).sum()), 150)
 
     def test_empty_mask_is_rejected(self):
-        """آزمون: empty mask is rejected."""
+        """آزمون: ماسکِ خالی رد می‌شود."""
         with self.assertRaises(inpaint.InpaintError):
             inpaint.paste_back((50, 50), Image.new("RGB", (50, 50)), Image.new("L", (50, 50), 0), 3.0)
 
     def test_mask_of_other_size_is_resized(self):
-        """آزمون: mask of other size is resized."""
+        """آزمون: ماسکِ اندازهٔ دیگر تغییر اندازه می‌دهد."""
         crop = Image.new("RGB", (200, 200), (0, 0, 0))
         res = inpaint.paste_back(crop, Image.new("RGB", (200, 200), (50, 60, 70)), disc_mask(100, 100, 50, 50, 20), 2.0)
         self.assertTrue(70 <= res.patch.width <= 100)
@@ -617,14 +617,14 @@ class GenFillApiTests(ApiTestBase):
         self.url = f"{self.base}/genfill/"
 
     def comfy_node(self, **extra):
-        """گرهٔ ComfyUI.
+        """گرهٔ ComfyUIِ ساختگی برای آزمونِ پرکردنِ هوشمند.
         ورودی: **extra؛ خروجی: نتیجهٔ create.
         """
         return ComputeNode.objects.create(name="gpu-comfy", last_seen=timezone.now(),
                                           capabilities={"photo": True} | services.genfill_fake_caps() | extra)
 
     def post(self, *, asset=None, image=None, mask=None, base=None, **fields):
-        """پست.
+        """درخواستِ پرکردنِ هوشمند را با عکس، ماسک و پرامپت می‌فرستد.
         ورودی: asset = None، image = None، mask = None، base = None، **fields؛ خروجی: نتیجهٔ
         post.
         """
@@ -633,13 +633,13 @@ class GenFillApiTests(ApiTestBase):
         return self.api.post(base or self.url, body, format="multipart")
 
     def finish(self, uid, **kw):
-        """پایان.
+        """کارِ genfill را برای آزمون با نتیجه تمام می‌کند.
         ورودی: uid، **kw؛ خروجی: نتیجهٔ genfill_finish_for_test.
         """
         return services.genfill_finish_for_test(ComputeJob.objects.get(uid=uid), None, **kw)
 
     def test_offline_request_waits_in_the_queue(self):
-        """آزمون: offline request waits in the queue."""
+        """آزمون: درخواستِ آفلاین در صف منتظر می‌ماند."""
         r = self.post(prompt="blue sky over the sea", seed="12")      # انگلیسی ⇒ بی ترجمه؛ فارسی: tests_translate.py
         self.assertEqual(r.status_code, 201, r.content)
         body = r.json()
@@ -669,13 +669,13 @@ class GenFillApiTests(ApiTestBase):
         self.assertNotIn("asset", st)
 
     def test_empty_prompt_removes_object(self):
-        """آزمون: empty prompt removes object."""
+        """آزمون: پرامپتِ خالی شیء را حذف می‌کند."""
         job = ComputeJob.objects.get(uid=self.post().json()["job"])
         self.assertEqual(job.payload["graph"]["20"]["inputs"]["text"], ig.DEFAULT_PROMPT)
         self.assertEqual(job.payload["x_genfill"]["prompt"], "")
 
     def test_online_node_with_models_picks_fill_when_installed(self):
-        """آزمون: online node with models picks fill when installed."""
+        """آزمون: گرهٔ آنلاین با مدل‌ها وقتی fill نصب است آن را انتخاب می‌کند."""
         self.comfy_node(comfy_models={"checkpoints": [CKPT], "unet": [FILL],
                                       "clip": ["clip_l.safetensors", "t5xxl_fp8_e4m3fn.safetensors"], "vae": ["ae.safetensors"]},
                         comfy_nodes=ALL_NODES)
@@ -687,7 +687,7 @@ class GenFillApiTests(ApiTestBase):
         self.assertEqual(g["21"]["inputs"]["guidance"], 30.0)
 
     def test_node_without_flux_gets_a_clear_error_and_no_job(self):
-        """آزمون: node without flux gets a clear error and no job."""
+        """آزمون: گرهٔ بدونِ flux خطای روشن می‌گیرد و کاری نمی‌سازد."""
         self.comfy_node(comfy_models={"checkpoints": ["sd_xl_base_1.0.safetensors"], "unet": []})
         r = self.post()
         self.assertEqual(r.status_code, 400)
@@ -697,7 +697,7 @@ class GenFillApiTests(ApiTestBase):
         self.assertEqual(ComputeJob.objects.filter(origin="photogenfill").count(), 0)
 
     def test_missing_comfy_nodes_are_named(self):
-        """آزمون: missing comfy nodes are named."""
+        """آزمون: node های comfy ِ کم‌بود نام برده می‌شوند."""
         nodes = [n for n in services.genfill_fake_caps()["comfy_nodes"] if n != "DifferentialDiffusion"]
         self.comfy_node(comfy_nodes=nodes)
         r = self.post()
@@ -706,7 +706,7 @@ class GenFillApiTests(ApiTestBase):
         self.assertEqual(ComputeJob.objects.filter(origin="photogenfill").count(), 0)
 
     def test_complete_makes_asset_and_exact_layer(self):
-        """آزمون: complete makes asset and exact layer."""
+        """آزمون: complete دارایی و لایهٔ دقیق می‌سازد."""
         self.comfy_node()
         body = self.post(prompt="blue sky", seed=3).json()
         job = ComputeJob.objects.get(uid=body["job"])
@@ -755,7 +755,7 @@ class GenFillApiTests(ApiTestBase):
         self.assertEqual(ok[1]["src"]["asset"], a["id"])
 
     def test_result_of_other_size_still_lands_exactly(self):
-        """آزمون: result of other size still lands exactly."""
+        """آزمون: نتیجهٔ اندازهٔ دیگر هم دقیق می‌نشیند."""
         self.comfy_node()
         same = self.post(seed=4).json()
         self.finish(same["job"])
@@ -769,7 +769,7 @@ class GenFillApiTests(ApiTestBase):
         self.assertEqual(patch.size, tuple(b["size"]))
 
     def test_failed_job_is_reported_in_persian(self):
-        """آزمون: failed job is reported in persian."""
+        """آزمون: کارِ ناموفق به فارسی گزارش می‌شود."""
         self.comfy_node()
         body = self.post().json()
         self.finish(body["job"], error="ComfyUI rejected the graph (HTTP 400): ckpt_name: Value not in list: 'x.safetensors'")
@@ -782,7 +782,7 @@ class GenFillApiTests(ApiTestBase):
         self.assertIn("حافظهٔ کارتِ گرافیک", services._genfill_error_text("CUDA out of memory. Tried to allocate"))
 
     def test_running_state_names_the_node(self):
-        """آزمون: running state names the node."""
+        """آزمون: وضعِ در حال اجرا گره را نام می‌برد."""
         node = self.comfy_node()
         body = self.post().json()
         ComputeJob.objects.filter(uid=body["job"]).update(state="RUNNING", node=node, progress=0.5)
@@ -792,14 +792,14 @@ class GenFillApiTests(ApiTestBase):
         self.assertEqual(st["progress"], 0.5)
 
     def test_cancel(self):
-        """آزمون: cancel."""
+        """آزمون: لغو."""
         body = self.post().json()
         self.assertEqual(self.api.delete(f"{self.url}{body['job']}/").status_code, 204)
         st = self.api.get(f"{self.url}{body['job']}/").json()
         self.assertEqual((st["state"], st["message"]), ("CANCELLED", "لغو شد"))
 
     def test_bad_requests(self):
-        """آزمون: bad requests."""
+        """آزمون: درخواست‌های بد."""
         r = self.api.post(self.url, {"asset": self.aid}, format="multipart")
         self.assertEqual(r.status_code, 400)
         self.assertIn("image", r.json()["error"]["message"])
@@ -819,7 +819,7 @@ class GenFillApiTests(ApiTestBase):
         self.assertEqual(ComputeJob.objects.filter(origin="photogenfill").count(), 0)
 
     def test_store_isolation(self):
-        """آزمون: store isolation."""
+        """آزمون: جداییِ فروشگاه‌ها."""
         other_owner = User.objects.create_user("photo-other", password="x")
         other_store = Store.objects.create(owner=other_owner, name="فروشگاهِ دیگر")
         foreign = PhotoAsset.objects.create(store=other_store, title="x", original="-")
@@ -839,7 +839,7 @@ class GenFillApiTests(ApiTestBase):
         self.assertEqual(self.api.get(f"{self.url}{exact.uid}/").status_code, 404)
 
     def test_too_many_active_jobs_are_refused(self):
-        """آزمون: too many active jobs are refused."""
+        """آزمون: کارهای فعالِ زیاد رد می‌شوند."""
         for _ in range(services.GENFILL_MAX_ACTIVE):
             ComputeJob.objects.create(kind="comfy.graph", origin="photogenfill", store=self.store, payload={})
         r = self.post()
@@ -849,7 +849,7 @@ class GenFillApiTests(ApiTestBase):
         self.assertEqual(self.post().status_code, 201)
 
     def test_same_request_with_same_seed_reuses_the_finished_job(self):
-        """آزمون: same request with same seed reuses the finished job."""
+        """آزمون: درخواستِ یکسان با بذرِ یکسان کارِ تمام‌شده را دوباره استفاده می‌کند."""
         self.comfy_node()
         first = self.post(seed=21).json()
         self.finish(first["job"])
@@ -861,7 +861,7 @@ class GenFillApiTests(ApiTestBase):
         self.assertEqual(fresh["state"], "QUEUED")
 
     def test_two_pollers_make_one_asset(self):
-        """آزمون: two pollers make one asset."""
+        """آزمون: دو poll یک دارایی می‌سازند."""
         self.comfy_node()
         body = self.post().json()
         self.finish(body["job"])
@@ -881,7 +881,7 @@ class GenFillApiTests(ApiTestBase):
         self.assertEqual(first["state"], "READY")
 
     def test_lost_mask_input_fails_cleanly(self):
-        """آزمون: lost mask input fails cleanly."""
+        """آزمون: ورودیِ ماسکِ گمشده تمیز شکست می‌خورد."""
         self.comfy_node()
         body = self.post().json()
         self.finish(body["job"])
@@ -892,7 +892,7 @@ class GenFillApiTests(ApiTestBase):
         self.assertIn("ماسک", st["error"])
 
     def test_deleting_the_source_asset_does_not_break_the_result(self):
-        """آزمون: deleting the source asset does not break the result."""
+        """آزمون: حذفِ داراییِ منبع نتیجه را نمی‌شکند."""
         self.comfy_node()
         body = self.post().json()
         self.finish(body["job"])
@@ -901,7 +901,7 @@ class GenFillApiTests(ApiTestBase):
         self.assertEqual(st["state"], "READY", st)
 
     def test_fake_node_command_drives_genfill(self):
-        """آزمون: fake node command drives genfill."""
+        """آزمون: فرمانِ گرهٔ ساختگی genfill را می‌راند."""
         (aid,) = self.upload(photo(500, 400, seed=2))
         call_command("photoedit_fake_node", "online", "--comfy", stdout=io.StringIO())
         r = self.post(asset=aid, image=photo(500, 400, seed=8), mask=disc_mask(500, 400, 250, 200, 30)).json()

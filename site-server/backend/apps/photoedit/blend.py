@@ -21,7 +21,7 @@ BLEND_MODES = (
 
 
 def _lum(c: np.ndarray) -> np.ndarray:
-    """روشنایی. (داخلی)
+    """روشنایی (luma) رنگ‌های آرایهٔ RGB.
     ورودی: c: np.ndarray؛ خروجی: np.ndarray.
     برمی‌گرداند: 0.3 * c[..., 0] + 0.59 * c[..., 1] + 0.11 * c[..., 2]
     """
@@ -29,7 +29,7 @@ def _lum(c: np.ndarray) -> np.ndarray:
 
 
 def _clip_color(c: np.ndarray) -> np.ndarray:
-    """رنگِ کلیپ. (داخلی)
+    """رنگ را به‌گونه‌ای برش می‌دهد که از بازهٔ ۰ تا ۱ بیرون نزند و روشنایی‌اش حفظ شود (W3C).
     ورودی: c: np.ndarray؛ خروجی: np.ndarray.
     فراخوانی‌ها: _lum، np.errstate، np.where.
     """
@@ -43,7 +43,7 @@ def _clip_color(c: np.ndarray) -> np.ndarray:
 
 
 def _set_lum(c: np.ndarray, l: np.ndarray) -> np.ndarray:
-    """تنظیمِ روشنایی. (داخلی)
+    """روشنایی رنگ را روی l تنظیم می‌کند (W3C SetLum).
     ورودی: c: np.ndarray، l: np.ndarray؛ خروجی: np.ndarray.
     """
     d = (l - _lum(c))[..., None]
@@ -51,7 +51,7 @@ def _set_lum(c: np.ndarray, l: np.ndarray) -> np.ndarray:
 
 
 def _sat(c: np.ndarray) -> np.ndarray:
-    """اشباع. (داخلی)
+    """اشباع رنگ (بیشینه منهای کمینهٔ کانال‌ها).
     ورودی: c: np.ndarray؛ خروجی: np.ndarray.
     برمی‌گرداند: c.max (axis=-1) - c.min (axis=-1)
     """
@@ -59,7 +59,7 @@ def _sat(c: np.ndarray) -> np.ndarray:
 
 
 def _set_sat(c: np.ndarray, s: np.ndarray) -> np.ndarray:
-    """تنظیمِ اشباع. (داخلی)
+    """اشباع رنگ را روی s تنظیم می‌کند (W3C SetSat).
     ورودی: c: np.ndarray، s: np.ndarray؛ خروجی: np.ndarray.
     فراخوانی‌ها: np.errstate، np.where.
     """
@@ -72,7 +72,7 @@ def _set_sat(c: np.ndarray, s: np.ndarray) -> np.ndarray:
 
 
 def _hard_light(cb: np.ndarray, cs: np.ndarray) -> np.ndarray:
-    """نورِ سخت. (داخلی)
+    """ترکیبِ «hard-light» (نورِ سخت) برای کانال‌ها.
     ورودی: cb: np.ndarray، cs: np.ndarray؛ خروجی: np.ndarray.
     برمی‌گرداند: np.where (cs <= 0.5, cb * (2 * cs), cb + (2 * cs - 1) - cb * (2 * cs - 1))
     """
@@ -80,7 +80,7 @@ def _hard_light(cb: np.ndarray, cs: np.ndarray) -> np.ndarray:
 
 
 def _soft_light(cb: np.ndarray, cs: np.ndarray) -> np.ndarray:
-    """نورِ نرم. (داخلی)
+    """ترکیبِ «soft-light» (نورِ نرم) برای کانال‌ها.
     ورودی: cb: np.ndarray، cs: np.ndarray؛ خروجی: np.ndarray.
     """
     d = np.where(cb <= 0.25, ((16 * cb - 12) * cb + 4) * cb, np.sqrt(np.maximum(cb, 0)))
@@ -88,7 +88,7 @@ def _soft_light(cb: np.ndarray, cs: np.ndarray) -> np.ndarray:
 
 
 def blend(mode: str, cb: np.ndarray, cs: np.ndarray) -> np.ndarray:
-    """ترکیب.
+    """لایهٔ رو (cs) را روی پس‌زمینه (cb) با حالتِ ترکیبِ mode (W3C) درهم می‌آمیزد.
     ورودی: mode: str، cb: np.ndarray، cs: np.ndarray؛ خروجی: np.ndarray.
     خطا: ValueError؛ فراخوانی‌ها: ValueError، _hard_light، _soft_light، np.minimum، np.maximum،
     np.where.

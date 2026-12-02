@@ -34,7 +34,7 @@ class OpError(Exception):
 # ───────────────────────────── خواندن و نوشتن
 
 def load(path) -> Image.Image:
-    """بارگذاری.
+    """تصویر را از مسیر باز می‌کند (خراب ⇒ OpError).
     ورودی: path؛ خروجی: Image.Image.
     خطا: OpError؛ فراخوانی‌ها: ImageOps.exif_transpose، img.load، img.convert، OpError،
     img.getextrema.
@@ -66,7 +66,7 @@ def orientation(path) -> int:
 
 
 def _rgb(img: Image.Image) -> tuple[Image.Image, Image.Image | None]:
-    """تابعِ «rgb». (داخلی)
+    """تصویر را به RGB و آلفای جدا می‌شکند.
     ورودی: img: Image.Image؛ خروجی: tuple[Image.Image, Image.Image | None].
     """
     if img.mode == "RGBA":
@@ -75,7 +75,7 @@ def _rgb(img: Image.Image) -> tuple[Image.Image, Image.Image | None]:
 
 
 def _with_alpha(rgb: Image.Image, alpha: Image.Image | None) -> Image.Image:
-    """با آلفا. (داخلی)
+    """آلفای جداشده را دوباره به RGB می‌چسباند؛ بدونِ آلفا ⇒ همان RGB.
     ورودی: rgb: Image.Image، alpha: Image.Image | None؛ خروجی: Image.Image.
     فراخوانی‌ها: rgb.convert، out.putalpha.
     """
@@ -87,7 +87,7 @@ def _with_alpha(rgb: Image.Image, alpha: Image.Image | None) -> Image.Image:
 
 
 def flatten(img: Image.Image, color=(255, 255, 255)) -> Image.Image:
-    """تخت‌سازی.
+    """تصویر را روی زمینهٔ تخت می‌گذارد؛ اگر آلفا ندارد همان.
     ورودی: img: Image.Image، color = …؛ خروجی: Image.Image.
     فراخوانی‌ها: Image.new، bg.paste، img.convert، img.getchannel.
     """
@@ -119,7 +119,7 @@ def encode(img: Image.Image, fmt: str = "jpeg", quality: int = 90, max_kb: int =
 
 
 def thumbnail(img: Image.Image, side: int) -> Image.Image:
-    """تصویر بندانگشتی.
+    """کپیِ کوچک‌شدهٔ تصویر با ضلعِ بلندِ side.
     ورودی: img: Image.Image، side: int؛ خروجی: Image.Image.
     """
     t = img.copy()
@@ -128,7 +128,7 @@ def thumbnail(img: Image.Image, side: int) -> Image.Image:
 
 
 def jpeg_bytes(img: Image.Image, side: int, quality: int = 84) -> bytes:
-    """JPEG (بایت).
+    """تصویر را کوچک می‌کند و به بایت‌های JPEG (کیفیتِ quality) درمی‌آورد. (بایت)
     ورودی: img: Image.Image، side: int، quality: int = 84؛ خروجی: bytes.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: thumbnail، io.BytesIO، save، buf.getvalue، Image.new،
     ImageDraw.Draw.
@@ -151,7 +151,7 @@ def jpeg_bytes(img: Image.Image, side: int, quality: int = 84) -> bytes:
 # ───────────────────────────── اندازه‌گیری
 
 def _small_gray(img: Image.Image, side=800) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
-    """خاکستریِ کوچک. (داخلی)
+    """تصویرِ کوچکِ خاکستری و آرایه‌های کمکی را برای اندازه‌گیریِ سریع می‌سازد.
     ورودی: img: Image.Image، side = 800؛ خروجی: tuple[np.ndarray, np.ndarray, np.ndar….
     فراخوانی‌ها: thumbnail، _rgb، np.asarray.
     """
@@ -261,7 +261,7 @@ def findings(f: dict) -> list[dict]:
     graphic = bool(f.get("graphic"))
 
     def add(what, note, value):
-        """افزودن. (تودرتو)
+        """یک «یافته» (چه، یادداشت، مقدار) را اضافه می‌کند؛ برای گرافیک یافته‌های فقط‌عکس رد می‌شوند.
         ورودی: what، note، value.
         """
         if graphic and what in PHOTO_ONLY_FINDINGS:
@@ -297,7 +297,7 @@ def findings(f: dict) -> list[dict]:
 # ───────────────────────────── کارها
 
 def _blend(a: Image.Image, b: Image.Image, strength: float) -> Image.Image:
-    """ترکیب. (داخلی)
+    """ترکیبِ دو تصویر با نسبتِ strength (۰ تا ۱).
     ورودی: a: Image.Image، b: Image.Image، strength: float؛ خروجی: Image.Image.
     فراخوانی‌ها: Image.blend.
     """
@@ -355,7 +355,7 @@ def op_auto_tone(img, p, ctx):
 
 
 def op_color(img, p, ctx):
-    """رنگِ عملیات.
+    """عملیاتِ «رنگ» (روشنایی، کنتراست، اشباع، ...) روی تصویر.
     ورودی: img، p، ctx؛ خروجی: نتیجهٔ _with_alpha.
     فراخوانی‌ها: _rgb، _with_alpha، enhance، r.point، b.point، Image.merge.
     """
@@ -380,7 +380,7 @@ def op_color(img, p, ctx):
 
 
 def op_look(img, p, ctx):
-    """سبک تصویرِ عملیات.
+    """عملیاتِ «نگاه (look)» (افکتِ آماده) روی تصویر.
     ورودی: img، p، ctx؛ خروجی: نتیجهٔ _with_alpha.
     فراخوانی‌ها: _rgb، _with_alpha، convert، _blend، enhance، ImageOps.colorize.
     """
@@ -419,7 +419,7 @@ def _inner_rect(w: int, h: int, angle_deg: float) -> tuple[int, int]:
 
 
 def op_rotate(img, p, ctx):
-    """چرخاندنِ عملیات.
+    """عملیاتِ «چرخش» (turn و بریدنِ حاشیه).
     ورودی: img، p، ctx؛ خروجی: مقدارِ img.
     فراخوانی‌ها: img.rotate، _inner_rect، rot.crop، ImageOps.mirror، ImageOps.flip.
     """
@@ -514,7 +514,7 @@ def _subject_box(e, alpha: bool):
     trim = SUBJECT_TRIM * total
 
     def span(v):
-        """بازه. (تودرتو)
+        """بازهٔ غیرِ صفرِ یک بردارِ تجمعی (برای کادرِ سوژه).
         ورودی: v؛ خروجی: tuple (2 مقدار).
         فراخوانی‌ها: np.cumsum، np.argmax.
         """
@@ -727,7 +727,7 @@ def op_crop_rect(img, p, ctx):
 
 
 def op_resize(img, p, ctx):
-    """تغییر اندازهٔ عملیات.
+    """عملیاتِ «تغییرِ اندازه» (ضلعِ بلند).
     ورودی: img، p، ctx؛ خروجی: مقدارِ img | مقدارِ out.
     فراخوانی‌ها: out.thumbnail.
     """
@@ -741,7 +741,7 @@ def op_resize(img, p, ctx):
 
 
 def _font(size: int, bold=True):
-    """فونت. (داخلی)
+    """فونتِ پررنگ یا معمولی با اندازهٔ size.
     ورودی: size: int، bold = True؛ خروجی: نتیجهٔ truetype.
     """
     path = tov._find_font(tov.FONT_CANDIDATES_BOLD if bold else tov.FONT_CANDIDATES_REGULAR)
@@ -749,7 +749,7 @@ def _font(size: int, bold=True):
 
 
 def _wrap(draw, text: str, font, max_w: int) -> list[str]:
-    """بسته‌بندی. (داخلی)
+    """متن را به خط‌هایی با پهنای حداکثرِ max_w می‌شکند.
     ورودی: draw، text: str، font، max_w: int؛ خروجی: list[str].
     فراخوانی‌ها: draw.textlength، tov.shape_rtl، tov._draw_kwargs.
     """
@@ -767,7 +767,7 @@ def _wrap(draw, text: str, font, max_w: int) -> list[str]:
 
 
 def _hex(c: str, alpha: int = 255):
-    """هگز. (داخلی)
+    """رنگِ hex را به (R, G, B, A) تبدیل می‌کند.
     ورودی: c: str، alpha: int = 255؛ خروجی: tuple (4 مقدار).
     """
     c = c.lstrip("#")
@@ -775,7 +775,7 @@ def _hex(c: str, alpha: int = 255):
 
 
 def op_text(img, p, ctx):
-    """عملیات (متن).
+    """عملیاتِ «متن»: متن را با فونت و جایگاهِ دلخواه روی تصویر می‌نویسد. (متن)
     ورودی: img، p، ctx.
     فراخوانی‌ها: img.convert، Image.new، ImageDraw.Draw، _hex، Image.alpha_composite، _font.
     """
@@ -827,7 +827,7 @@ def op_text(img, p, ctx):
 
 
 def _place(pos: str, w: int, h: int, lw: int, lh: int, margin: int) -> tuple[int, int]:
-    """قرار. (داخلی)
+    """جایگاهِ (x, y) یک جعبه (lw×lh) در تصویرِ w×h برای گوشهٔ pos با حاشیهٔ margin.
     ورودی: pos: str، w: int، h: int، lw: int، lh: int، margin: int؛ خروجی: tuple[int, int].
     """
     return {
@@ -838,7 +838,7 @@ def _place(pos: str, w: int, h: int, lw: int, lh: int, margin: int) -> tuple[int
 
 
 def op_logo(img, p, ctx):
-    """لوگوی عملیات.
+    """عملیاتِ «لوگو»: لوگوی برند را در گوشهٔ دلخواه می‌گذارد.
     ورودی: img، p، ctx.
     خطا: OpError؛ فراخوانی‌ها: convert، logo.resize، _place، img.convert، base.alpha_composite،
     OpError.
@@ -863,7 +863,7 @@ def op_logo(img, p, ctx):
 
 
 def op_watermark(img, p, ctx):
-    """واترمارکِ عملیات.
+    """عملیاتِ «واترمارک»: متنِ واترمارک (یا نامِ فروشگاه) را می‌نویسد.
     ورودی: img، p، ctx.
     فراخوانی‌ها: _font، tov.shape_rtl، _hex، img.convert، ImageDraw.Draw، Image.new.
     """
@@ -920,7 +920,7 @@ def op_develop(img, p, ctx):
 
 
 def op_compose(img, p, ctx):
-    """ترکیبِ عملیات.
+    """عملیاتِ «ترکیب»: لایه‌های پروژه را با layers.compose ترکیب می‌کند.
     ورودی: img، p، ctx؛ خروجی: نتیجهٔ compose.
     """
     from . import layers
@@ -959,7 +959,7 @@ def op_perspective(img, p, ctx):
     src = np.float32([[x * w - 0.5, y * h - 0.5] for x, y in pts])
 
     def dist(a, b):
-        """فاصله. (تودرتو)
+        """فاصلهٔ پیکسلیِ دو نقطهٔ نسبی.
         ورودی: a، b؛ خروجی: نتیجهٔ hypot.
         برمی‌گرداند: math.hypot ((a[0] - b[0]) * w, (a[1] - b[1]) * h)
         """
@@ -1002,7 +1002,7 @@ def run(img: Image.Image, ops: list[dict], ctx: dict) -> tuple[Image.Image, dict
 
 
 def default_format(img: Image.Image, source_suffix: str) -> str:
-    """قالبِ پیش‌فرض.
+    """قالبِ خروجیِ پیش‌فرض: PNG اگر آلفا دارد، وگرنه از پسوندِ منبع/JPEG.
     ورودی: img: Image.Image، source_suffix: str؛ خروجی: str.
     """
     if img.mode == "RGBA":
@@ -1011,7 +1011,7 @@ def default_format(img: Image.Image, source_suffix: str) -> str:
 
 
 def save_bytes(path: Path, data: bytes) -> None:
-    """ذخیرهٔ بایت.
+    """بایت‌ها را در مسیر می‌نویسد (پوشه را اگر نبود می‌سازد).
     ورودی: path: Path، data: bytes.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: parent.mkdir، tmp.write_bytes.
     """
@@ -1022,7 +1022,7 @@ def save_bytes(path: Path, data: bytes) -> None:
 
 
 def same_image(a: Image.Image, b: Image.Image) -> bool:
-    """تصویرِ همان.
+    """آیا دو تصویر یکسان‌اند (اندازه، حالت، پیکسل‌ها)؟
     ورودی: a: Image.Image، b: Image.Image؛ خروجی: bool.
     """
     if a.size != b.size or a.mode != b.mode:

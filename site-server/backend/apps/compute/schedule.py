@@ -47,7 +47,7 @@ class ScheduleError(ValidationError):
 
 
 def fa(value) -> str:
-    """فارسی.
+    """عدد را با رقم‌های فارسی می‌نویسد.
     ورودی: value؛ خروجی: str.
     برمی‌گرداند: str (value).translate (_FA)
     """
@@ -55,7 +55,7 @@ def fa(value) -> str:
 
 
 def _ascii(text) -> str:
-    """تابعِ «ascii». (داخلی)
+    """رقم‌های فارسی/عربی را به لاتین برمی‌گرداند و فاصله‌ها را می‌گیرد.
     ورودی: text؛ خروجی: str.
     برمی‌گرداند: str (text or '').translate (_DIGITS).strip ()
     """
@@ -63,7 +63,7 @@ def _ascii(text) -> str:
 
 
 def _config(cfg):
-    """پیکربندی. (داخلی)
+    """تنظیماتِ زمان‌بندیِ دانلود را از cfg (یا از تنظیماتِ سراسری) می‌گیرد.
     ورودی: cfg؛ خروجی: مقدارِ cfg | نتیجهٔ get.
     """
     if cfg is not None:

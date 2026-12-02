@@ -43,7 +43,7 @@ _FA = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 
 
 def fa(n) -> str:
-    """فارسی.
+    """عدد را با رقم‌های فارسی می‌نویسد.
     ورودی: n؛ خروجی: str.
     برمی‌گرداند: str (n).translate (_FA)
     """
@@ -51,7 +51,7 @@ def fa(n) -> str:
 
 
 def _mb(n) -> str:
-    """مگابایت. (داخلی)
+    """حجم (بایت) را به متنِ «N مگابایت/گیگابایت» با رقمِ فارسی تبدیل می‌کند.
     ورودی: n؛ خروجی: str.
     فراخوانی‌ها: fa.
     """
@@ -62,7 +62,7 @@ def _mb(n) -> str:
 
 
 def _row(key, title, state, detail="", **extra) -> dict:
-    """ردیف. (داخلی)
+    """یک ردیفِ گزارشِ «امشب» (کلید، عنوان، وضع، جزئیات، موارد اضافه) می‌سازد.
     ورودی: key، title، state، detail = «»، **extra؛ خروجی: dict.
     برمی‌گرداند: {'key': key, 'title': title, 'state': state, 'detail': detail, **extra}
     """
@@ -85,14 +85,14 @@ def pick_node(pk=None) -> ComputeNode | None:
 # ───────────────────────────── آنچه قرار است نصب شود (از requirements.d؛ حتی وقتی گره خاموش است)
 
 def _declared_bytes(spec: dict) -> int:
-    """اعلام‌شده (بایت). (داخلی)
+    """حجمِ بایتِ اعلام‌شدهٔ همهٔ دانلودهای یک مشخصه (spec) را جمع می‌زند.
     ورودی: spec: dict؛ خروجی: int.
     فراخوانی‌ها: walk.
     """
     total = 0
 
     def walk(o):
-        """پیمایش. (تودرتو)
+        """درختِ مشخصه را می‌پیماید و حجم‌ها را به total می‌افزاید.
         ورودی: o.
         فراخوانی‌ها: walk.
         """
@@ -155,7 +155,7 @@ MOTION_TITLE = "استودیوی موشن: Node.js، رندرر و مرورگر"
 # ───────────────────────────── بخش‌ها
 
 def power_row(node) -> dict:
-    """ردیفِ برق.
+    """ردیفِ «روشنِ گره» برای گزارشِ «امشب»: گره آنلاین است؟ آخرین دیدن؟ برمی‌گرداند dict.
     ورودی: node؛ خروجی: dict.
     فراخوانی‌ها: _row، fa.
     """
@@ -176,7 +176,7 @@ def power_row(node) -> dict:
 
 
 def update_row(node) -> dict:
-    """به‌روزرسانیِ ردیف.
+    """ردیفِ «به‌روزرسانیِ خودکارِ نرم‌افزارِ گره» برای گزارشِ «امشب»: نسخهٔ گره، آخرین نسخه و وضعِ به‌روزرسانی.
     ورودی: node؛ خروجی: dict.
     فراخوانی‌ها: U.latest، U.update_state، autopilot.update_wanted، NodeAuto.of، _row، fa.
     """
@@ -328,7 +328,7 @@ def models_row(node) -> dict:
 
 
 def selftests_rows(node) -> tuple[dict, list[dict]]:
-    """ردیف‌های خودآزمون‌ها.
+    """ردیف‌های «آزمونِ خودکارِ هر ویژگی» برای گزارشِ «امشب»؛ برمی‌گرداند (ردیفِ خلاصه، ردیف‌های ویژگی‌ها).
     ورودی: node؛ خروجی: tuple[dict, list[dict]].
     فراخوانی‌ها: Counter، runner.latest_run، _row، fa، r.get_state_display.
     """
@@ -486,7 +486,7 @@ def before_checklist(planned: list[dict]) -> list[dict]:
 # ───────────────────────────── گزارشِ کامل
 
 def _safe(fn, key, title, *a):
-    """امن. (داخلی)
+    """یک بخشِ گزارش را با تابعِ fn می‌سازد؛ اگر خطا داد به‌جایش ردیفِ «نامشخص» می‌گذارد تا گزارش نشکند.
     ورودی: fn، key، title، *a؛ خروجی: نتیجهٔ fn | نتیجهٔ _row.
     فراخوانی‌ها: fn، logger.exception، _row.
     """
@@ -515,7 +515,7 @@ def _phase(node, steps: dict) -> tuple[str, str]:
 
 
 def build(node_pk=None) -> dict:
-    """ساخت.
+    """گزارشِ زنده و کاملِ «امشب: روشن کردنِ سرورِ پردازش» را می‌سازد (برای گرهٔ node_pk یا گرهٔ اصلی).
     ورودی: node_pk = None؛ خروجی: dict.
     فراخوانی‌ها: pick_node، planned_features، _safe، _phase، Counter، installs_rows.
     """

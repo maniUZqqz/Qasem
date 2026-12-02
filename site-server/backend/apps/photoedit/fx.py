@@ -38,7 +38,7 @@ STRIP_PIXELS = 2_000_000
 
 
 def _rgb(hex_color: str) -> np.ndarray:
-    """تابعِ «rgb». (داخلی)
+    """رنگِ hex را به آرایهٔ (R, G, B) تبدیل می‌کند.
     ورودی: hex_color: str؛ خروجی: np.ndarray.
     برمی‌گرداند: np.array ([int (hex_color[i:i + 2], 16) for i in (1, 3, 5)], np.float32) /
     255.0
@@ -61,7 +61,7 @@ def effective(fx) -> dict:
 
 
 def active(fx) -> bool:
-    """فعال.
+    """آیا افکتِ لایه (fx) چیزی می‌افزاید؟
     ورودی: fx؛ خروجی: bool.
     برمی‌گرداند: bool (effective (fx))
     """
@@ -99,7 +99,7 @@ def dilate_disc(a: np.ndarray, r_px: float) -> np.ndarray:
 
 
 def _u8(f: np.ndarray, gain: float) -> np.ndarray:
-    """۸ بیتی. (داخلی)
+    """آرایهٔ [۰..۱] را با gain به uint8 تبدیل می‌کند (برش و گرد).
     ورودی: f: np.ndarray، gain: float؛ خروجی: np.ndarray.
     برمی‌گرداند: np.clip (np.rint (f * gain), 0, 255).astype (np.uint8)
     """

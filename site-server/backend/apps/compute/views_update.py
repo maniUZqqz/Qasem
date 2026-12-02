@@ -27,7 +27,7 @@ from .models import ComputeNode
 
 
 def _node_or_staff(request):
-    """گره یا کارکنان. (داخلی)
+    """فقط گرهٔ احرازشده یا کاربرِ کارکنان را می‌پذیرد؛ بقیه ⇒ خطای دسترسی.
     ورودی: request.
     خطا: exceptions.NotAuthenticated؛ فراخوانی‌ها: exceptions.NotAuthenticated.
     """
@@ -39,7 +39,7 @@ def _node_or_staff(request):
 
 
 def _both(fn):
-    """هر دو. (داخلی)
+    """دکوراتور: نما را برای GET هم با احرازِ گره و هم با احرازِ کاربرِ کارکنان در دسترس می‌کند.
     ورودی: fn؛ خروجی: نتیجهٔ ?.
     """
     return api_view(["GET"])(authentication_classes([NodeAuth] + list(api_settings.DEFAULT_AUTHENTICATION_CLASSES))(
@@ -52,7 +52,7 @@ def _public(fn):
 
 
 def _iter_file(path, start, end, chunk=256 * 1024):
-    """پیمایشِ فایل. (داخلی)
+    """بایت‌های فایل را از start تا end تکه‌تکه (chunk) می‌خواند — برای پاسخِ استریم و Range.
     ورودی: path، start، end، chunk = …؛ خروجی: generator.
     فراخوانی‌ها: fh.seek.
     """
@@ -97,7 +97,7 @@ def ranged_file(request, path, content_type, filename):
 
 @_both
 def manifest(request):
-    """مانیفست.
+    """GET: چکیدهٔ بستهٔ کدِ عاملِ گره (نسخه و فهرستِ فایل‌ها) بدونِ fingerprint ِ داخلی.
     ورودی: request؛ خروجی: Response.
     فراخوانی‌ها: _node_or_staff، Response، U.current_manifest.
     """
@@ -111,7 +111,7 @@ def manifest(request):
 
 @_both
 def package(request):
-    """بسته.
+    """GET: بستهٔ کدِ عاملِ گره را برای به‌روزرسانی می‌دهد؛ نبودِ بسته ⇒ خطا.
     ورودی: request؛ خروجی: Response | نتیجهٔ ranged_file.
     فراخوانی‌ها: _node_or_staff، ranged_file، U.package_path، U.current_manifest، Response.
     """
@@ -142,7 +142,7 @@ def update_bat(request):
 
 @_public
 def bootstrap(request):
-    """راه‌اندازی اولیه.
+    """GET: اسکریپت/فایلِ نصبِ اولیهٔ عاملِ گره؛ با ?info فقط مشخصاتِ آن را می‌دهد.
     ورودی: request؛ خروجی: Response | مقدارِ resp.
     فراخوانی‌ها: ranged_file، U.bootstrap، Response.
     """

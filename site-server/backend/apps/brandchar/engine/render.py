@@ -34,7 +34,7 @@ def actor_spec(doc: dict) -> dict:
 
 
 def actor(doc: dict, *, pose: str = "stand", expression: str = "happy", flip: bool = False, prop: str | None = None, **kw) -> dict:
-    """بازیگر.
+    """توضیحِ «بازیگر» برای رندر: مشخصاتِ شخصیت + ژست + حالت + وارونگی + وسیله.
     ورودی: doc: dict، pose: str = «stand»، expression: str = «happy»، flip: bool = False، prop:
     str | None = None، **kw؛ خروجی: dict.
     برمی‌گرداند: {'spec': actor_spec (doc), 'pose': pose, 'expression': expression, 'flip':
@@ -59,7 +59,7 @@ def scene(doc: dict, opts: dict, brand: list[str], *, scale: float = 1.0) -> dic
 
 
 def still(doc: dict, opts: dict, brand: list[str], logo: Image.Image | None, *, scale: float = 1.0) -> tuple[Image.Image, dict]:
-    """ثابت.
+    """تصویرِ پست/استوری را می‌سازد؛ برمی‌گرداند (تصویر، فراداده).
     ورودی: doc: dict، opts: dict، brand: list[str]، logo: Image.Image | None، scale: float =
     1.0؛ خروجی: tuple[Image.Image, dict].
     برمی‌گرداند: compose.compose_still (scene (doc, opts, brand, scale=scale), logo=logo)
@@ -68,7 +68,7 @@ def still(doc: dict, opts: dict, brand: list[str], logo: Image.Image | None, *, 
 
 
 def logo_for(doc: dict, logo: Image.Image | None) -> Image.Image | None:
-    """لوگو برای.
+    """لوگو را فقط وقتی برمی‌گرداند که سندِ شخصیت لوگو را روی سینه خواسته باشد.
     ورودی: doc: dict، logo: Image.Image | None؛ خروجی: Image.Image | None.
     برمی‌گرداند: logo if D.normalize (doc)['logo'] == 'chest' else None
     """
@@ -77,7 +77,7 @@ def logo_for(doc: dict, logo: Image.Image | None) -> Image.Image | None:
 
 def sticker(doc: dict, *, pose: str = "thumbs_up", expression: str = "happy", prop: str | None = None, flip: bool = False, logo: Image.Image | None = None,
             crop: str = "full", height_px: int = 1500) -> tuple[Image.Image, dict]:
-    """استیکر.
+    """استیکرِ شخصیت را با ژست، حالت و برش می‌سازد؛ برمی‌گرداند (تصویر، فراداده).
     ورودی: doc: dict، pose: str = «thumbs_up»، expression: str = «happy»، prop: str | None =
     None، flip: bool = False، logo: Image.Image | None = None، crop: str = «full»، …؛ خروجی:
     tuple[Image.Image, dict].
@@ -86,7 +86,7 @@ def sticker(doc: dict, *, pose: str = "thumbs_up", expression: str = "happy", pr
 
 
 def qa_shot(doc: dict, *, pose: str = "stand", expression: str = "happy", prop: str | None = None, flip: bool = False, logo: Image.Image | None = None):
-    """نمای کنترل کیفیت.
+    """یک نمای کنترلِ کیفیت (رنگ‌ها و ثبات) از شخصیتِ ساخته‌شده با ژست/حالتِ مشخص می‌گیرد.
     ورودی: doc: dict، pose: str = «stand»، expression: str = «happy»، prop: str | None = None،
     flip: bool = False، logo: Image.Image | None = None؛ خروجی: نتیجهٔ qa_layer.
     برمی‌گرداند: compose.qa_layer (actor (doc, pose=pose, expression=expression, flip=flip,
@@ -96,7 +96,7 @@ def qa_shot(doc: dict, *, pose: str = "stand", expression: str = "happy", prop: 
 
 
 def check_one(doc: dict, *, pose: str = "stand", expression: str = "happy", logo: Image.Image | None = None, flip: bool = False) -> dict:
-    """بررسیِ یک.
+    """یک ژست/حالت را می‌سازد و کنترلِ رنگ را روی آن اجرا می‌کند؛ نتیجه را برمی‌گرداند.
     ورودی: doc: dict، pose: str = «stand»، expression: str = «happy»، logo: Image.Image | None =
     None، flip: bool = False؛ خروجی: dict.
     """
@@ -106,7 +106,7 @@ def check_one(doc: dict, *, pose: str = "stand", expression: str = "happy", logo
 
 
 def qa_public(res: dict) -> dict:
-    """کنترل کیفیت عمومی.
+    """نتیجهٔ کنترلِ کیفیت را برای API خلاصه می‌کند.
     ورودی: res: dict؛ خروجی: dict.
     """
     return {"ok": res["ok"], "score": res["palette_score"], "colours": [{**{k: c.get(k) for k in ("role", "hex", "name", "found", "share")}, "name_fa": MS.fa_word(c.get("name") or "")} for c in res["colours"]],
@@ -117,7 +117,7 @@ MIN_PX = 0.5
 
 
 def canvas_for(size: str, min_px: float = MIN_PX) -> tuple[int, int]:
-    """بوم برای.
+    """اندازهٔ بومِ پیکسلیِ یک اندازهٔ نام‌دار (پست، استوری، ...) را می‌دهد؛ ریزتر از min_px نمی‌شود.
     ورودی: size: str، min_px: float = MIN_PX؛ خروجی: tuple[int, int].
     فراخوانی‌ها: compose.size_of.
     """

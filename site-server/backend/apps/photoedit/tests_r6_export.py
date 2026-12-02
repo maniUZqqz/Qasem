@@ -21,7 +21,7 @@ from .tests_r5 import paint_layer
 
 
 def solid(w, h, c):
-    """تک‌رنگ.
+    """تصویرِ RGBA تک‌رنگ w×h.
     ورودی: w، h، c؛ خروجی: نتیجهٔ new.
     """
     return Image.new("RGBA", (w, h), c)
@@ -30,7 +30,7 @@ def solid(w, h, c):
 class PsdWriterTests(SimpleTestCase):
     """گروهِ آزمون‌های «writer PSD» — 4 آزمون."""
     def test_roundtrip_layers_positions_names_opacity_blend_hidden_and_merged(self):
-        """آزمون: roundtrip layers positions names opacity blend hidden and merged."""
+        """آزمون: رفت‌وبرگشتِ لایه‌ها، جایگاه، نام، شفافیت، blend، پنهان و ادغام."""
         merged = Image.new("RGB", (40, 30), (10, 20, 30))
         a = psd.PsdLayer("عکس", solid(40, 30, (10, 20, 30, 255)))
         b = psd.PsdLayer("لایهٔ قرمز", solid(12, 8, (255, 0, 0, 200)), x=5, y=7, opacity=0.5, blend="multiply")
@@ -48,7 +48,7 @@ class PsdWriterTests(SimpleTestCase):
         self.assertTrue(np.array_equal(back["merged"][..., 0], np.full((30, 40), 10)))
 
     def test_pillow_opens_the_merged_image(self):
-        """آزمون: pillow opens the merged image."""
+        """آزمون: Pillow تصویرِ ادغام‌شده را باز می‌کند."""
         merged = Image.new("RGB", (64, 48), (200, 100, 50))
         raw = psd.write_psd((64, 48), merged, [psd.PsdLayer("L", solid(10, 10, (1, 2, 3, 255)))])
         im = Image.open(io.BytesIO(raw))
@@ -57,7 +57,7 @@ class PsdWriterTests(SimpleTestCase):
         self.assertEqual(im.convert("RGB").getpixel((5, 5)), (200, 100, 50))
 
     def test_alpha_merged_is_flattened_on_white_and_bad_size_rejected(self):
-        """آزمون: alpha merged is flattened on white and bad size rejected."""
+        """آزمون: آلفا روی سفید تخت می‌شود و اندازهٔ بد رد می‌شود."""
         m = Image.new("RGBA", (6, 6), (255, 0, 0, 0))
         raw = psd.write_psd((6, 6), m, [])
         self.assertEqual(Image.open(io.BytesIO(raw)).convert("RGB").getpixel((1, 1)), (255, 255, 255))
@@ -67,7 +67,7 @@ class PsdWriterTests(SimpleTestCase):
             psd.read_psd(b"nope")
 
     def test_every_blend_mode_has_a_key(self):
-        """آزمون: every blend mode has a key."""
+        """آزمون: هر حالتِ blend کلید دارد."""
         self.assertEqual(set(psd.BLEND_KEYS), set(layers.BLEND_MODES))
         self.assertEqual(len(set(psd.BLEND_KEYS.values())), len(psd.BLEND_KEYS))
 
@@ -75,7 +75,7 @@ class PsdWriterTests(SimpleTestCase):
 class ConvertTests(SimpleTestCase):
     """گروهِ آزمون‌های «تبدیل» — 2 آزمون."""
     def test_every_format_opens_with_the_right_size_and_type(self):
-        """آزمون: every format opens with the right size and type."""
+        """آزمون: هر قالب با اندازه و نوعِ درست باز می‌شود."""
         img = Image.new("RGBA", (120, 80), (255, 0, 0, 255))
         img.paste((0, 0, 255, 128), (60, 0, 120, 80))
         for fmt, pil in (("tiff", "TIFF"), ("gif", "GIF"), ("bmp", "BMP"), ("png", "PNG"), ("jpeg", "JPEG"), ("webp", "WEBP")):
@@ -96,7 +96,7 @@ class ConvertTests(SimpleTestCase):
             exportfmt.convert(img, "exe")
 
     def test_transparent_is_flattened_on_white_for_formats_without_alpha(self):
-        """آزمون: transparent is flattened on white for formats without alpha."""
+        """آزمون: شفاف برای قالب‌های بدونِ آلفا روی سفید تخت می‌شود."""
         img = Image.new("RGBA", (10, 10), (0, 0, 0, 0))
         for fmt in ("gif", "bmp", "jpeg"):
             px = Image.open(io.BytesIO(exportfmt.convert(img, fmt))).convert("RGB").getpixel((5, 5))
@@ -106,7 +106,7 @@ class ConvertTests(SimpleTestCase):
 class LayerRasterTests(SimpleTestCase):
     """گروهِ آزمون‌های «raster لایه» — 1 آزمون."""
     def test_masks_are_baked_and_non_pixel_layers_skipped(self):
-        """آزمون: masks are baked and non pixel layers skipped."""
+        """آزمون: ماسک‌ها پخته می‌شوند و لایه‌های غیرِ پیکسلی رد می‌شوند."""
         base = Image.new("RGB", (60, 40), (10, 10, 10))
         lst = layers.normalize_layers([
             base_layer(),
@@ -124,7 +124,7 @@ class LayerRasterTests(SimpleTestCase):
 class ExportApiTests(ApiTestBase):
     """گروهِ آزمون‌های «API خروجی» — 2 آزمون."""
     def project(self, layers_):
-        """پروژه.
+        """پروژه‌ای با لایه‌های داده‌شده می‌سازد.
         ورودی: layers_.
         فراخوانی‌ها: self.upload، api.post، photo، r.json.
         """
@@ -134,7 +134,7 @@ class ExportApiTests(ApiTestBase):
         return r.json()["project"]
 
     def test_every_format_downloads_and_psd_has_the_layers(self):
-        """آزمون: every format downloads and psd has the layers."""
+        """آزمون: هر قالب دانلود می‌شود و psd لایه‌ها را دارد."""
         text = {"id": "t1", "type": "text", "name": "تیتر", "text": "SALE", "size": 0.12, "color": "#ffffff", "cx": 0.5, "cy": 0.3, "underline": True}
         shape = {"id": "s1", "type": "shape", "name": "کادر", "shape": "rect", "cx": 0.5, "cy": 0.7, "w": 0.3, "h": 0.2, "fill": {"type": "solid", "color": "#0000ff", "opacity": 1}, "opacity": 0.8}
         p = self.project([base_layer(), shape, text, paint_layer(pid="pp1", name="نقاشی")])
@@ -167,7 +167,7 @@ class ExportApiTests(ApiTestBase):
         self.assertIsInstance(unquote(r["X-Export-Notes"]), str)
 
     def test_bad_format_missing_project_and_other_user(self):
-        """آزمون: bad format missing project and other user."""
+        """آزمون: قالبِ بد، پروژهٔ ناموجود و کاربرِ دیگر."""
         p = self.project([base_layer()])
         pid = p["id"]
         self.assertEqual(self.api.get(f"{self.base}/projects/{pid}/export/?fmt=exe").status_code, 400)
@@ -185,7 +185,7 @@ class ExportApiTests(ApiTestBase):
 class PsdGuardTests(SimpleTestCase):
     """گروهِ آزمون‌های «نگهبانِ PSD» — 2 آزمون."""
     def test_psd_refuses_huge_projects_before_allocating(self):
-        """آزمون: psd refuses huge projects before allocating."""
+        """آزمون: psd پروژه‌های بزرگ را پیش از تخصیص رد می‌کند."""
         from unittest import mock
 
         frame = Image.new("RGB", (1000, 1000), (9, 9, 9))
@@ -196,7 +196,7 @@ class PsdGuardTests(SimpleTestCase):
         self.assertIn("خیلی بزرگ", str(cm.exception))
 
     def test_joined_writer_matches_the_documented_layout(self):
-        """آزمون: joined writer matches the documented layout."""
+        """آزمون: نویسندهٔ یکپارچه با چیدمانِ مستند جور است."""
         merged = Image.new("RGB", (16, 12), (1, 2, 3))
         raw = psd.write_psd((16, 12), merged, [psd.PsdLayer("a", solid(16, 12, (4, 5, 6, 255))), psd.PsdLayer("b", solid(3, 3, (7, 8, 9, 100)), x=2, y=2)])
         back = psd.read_psd(raw)

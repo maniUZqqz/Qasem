@@ -18,7 +18,7 @@ report = []
 
 
 def check(name, ok, detail=""):
-    """بررسی.
+    """یک بررسیِ خودآزمونِ رابط را ثبت می‌کند (نام، قبول؟، جزئیات).
     ورودی: name، ok، detail = «».
     """
     report.append((name, bool(ok), detail))
@@ -26,7 +26,7 @@ def check(name, ok, detail=""):
 
 
 def run(p, vw, vh, theme, tag):
-    """اجرا.
+    """یک اجرای کاملِ خودآزمونِ رابط (Playwright) در اندازهٔ صفحه و تمِ داده‌شده: ورود، ساخت، ذخیره، ...
     ورودی: p، vw، vh، theme، tag.
     اثر: انتظار (sleep)؛ فراخوانی‌ها: chromium.launch، browser.new_context، ctx.new_page،
     page.on، request.post، r.json.
@@ -44,7 +44,7 @@ def run(p, vw, vh, theme, tag):
         page.evaluate("t => { localStorage.setItem('access', t.access); localStorage.setItem('refresh', t.refresh); localStorage.setItem('upmarket-theme', '%s'); }" % theme, tok)
 
         def go(path, wait_sel, name):
-            """تابعِ «go». (تودرتو)
+            """رفتن به یک صفحهٔ پنل و گرفتنِ اسکرین‌شات و بررسیِ انتخابگرِ منتظر.
             ورودی: path، wait_sel، name.
             اثر: انتظار (sleep)؛ فراخوانی‌ها: page.goto، page.wait_for_selector،
             page.screenshot، page.evaluate، check.
@@ -83,7 +83,7 @@ def run(p, vw, vh, theme, tag):
         rows = lambda: page.locator(".bce-layers [role=option]").count()
 
         def draw(tool, fx, fy, w, h):
-            """ترسیم. (تودرتو)
+            """کشیدنِ ابزار روی بومِ ادیتور با ماوس (از ناحیهٔ نسبیِ fx/fy تا اندازهٔ w×h).
             ورودی: tool، fx، fy، w، h.
             اثر: انتظار (sleep)؛ فراخوانی‌ها: click، scroll_into_view_if_needed، bounding_box،
             mouse.move، mouse.down، mouse.up.

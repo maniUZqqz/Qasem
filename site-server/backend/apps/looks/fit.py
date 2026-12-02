@@ -42,7 +42,7 @@ PRODUCT_GUARD = "the exact same product, unchanged shape, colour and branding"
 
 
 def fragments(text: str) -> list[str]:
-    """تکه‌ها.
+    """رشتهٔ جداشده با ویرگول را به فهرستِ قطعه‌های تمیز تبدیل می‌کند.
     ورودی: text: str؛ خروجی: list[str].
     برمی‌گرداند: [p.strip () for p in (text or '').split (',') if p.strip ()]
     """
@@ -76,7 +76,7 @@ AD_FIT_OVERRIDES = {
 
 
 def ad_fit_of(key: str, style: dict) -> list[str]:
-    """جاسازیِ تبلیغ.
+    """برای یک سبک فهرستِ «کدام تبلیغ مناسب است» را برمی‌گرداند: از AD_FIT_OVERRIDES یا از روی ویژگی‌ها.
     ورودی: key: str، style: dict؛ خروجی: list[str].
     """
     if key in AD_FIT_OVERRIDES:
@@ -210,7 +210,7 @@ def fold(text: str) -> str:
 
 
 def _score(text: str, words: tuple[str, ...]) -> int:
-    """امتیازدهی. (داخلی)
+    """امتیازِ تطبیقِ متن با فهرستِ واژه‌ها (شمارِ واژه‌های یافت‌شده).
     ورودی: text: str، words: tuple[str, ...]؛ خروجی: int.
     """
     t = f" {fold(text)} "
@@ -218,7 +218,7 @@ def _score(text: str, words: tuple[str, ...]) -> int:
 
 
 def _profile_texts(store) -> dict[str, str]:
-    """متن‌های پروفایل. (داخلی)
+    """متنِ پروفایلِ فروشگاه (نام، حوزه، توضیح) برای تطبیقِ سبک.
     ورودی: store؛ خروجی: dict[str, str].
     """
     prof = getattr(store, "profile", None)
@@ -244,7 +244,7 @@ def business_matches(store) -> list[tuple[int, tuple]]:
 
 
 def _hex_rgb(c: str) -> tuple[float, float, float]:
-    """RGB هگز. (داخلی)
+    """رنگِ hex را به (r, g, b) با مقیاسِ ۰ تا ۱ تبدیل می‌کند.
     ورودی: c: str؛ خروجی: tuple[float, float, float].
     """
     c = c.lstrip("#")
@@ -252,7 +252,7 @@ def _hex_rgb(c: str) -> tuple[float, float, float]:
 
 
 def brand_primary(store) -> str:
-    """اصلیِ برند.
+    """رنگِ اصلیِ برندِ فروشگاه (hex)؛ نبود ⇒ پیش‌فرض.
     ورودی: store؛ خروجی: str.
     فراخوانی‌ها: re.fullmatch.
     """
@@ -275,7 +275,7 @@ def nearest_themes(color: str, themes: dict[str, dict], n: int = 2) -> list[str]
     h, s, v = colorsys.rgb_to_hsv(*_hex_rgb(color))
 
     def dist(key: str) -> float:
-        """فاصله. (تودرتو)
+        """فاصلهٔ رنگیِ پالتِ تمِ key تا رنگِ برند (برای مرتب‌کردنِ نزدیک‌ترین تم‌ها).
         ورودی: key: str؛ خروجی: float.
         فراخوانی‌ها: colorsys.rgb_to_hsv، _hex_rgb.
         """

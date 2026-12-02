@@ -19,7 +19,7 @@ PINNED = ['hero_center_glow', 'cta_center_box']
 
 
 def _design():
-    """طراحی. (داخلی)
+    """قالبِ طراحیِ نمونه برای سایت‌ساز را از ai_context می‌گیرد.
     خروجی: نتیجهٔ build.
     """
     from apps.projects.builder import ai_context
@@ -27,7 +27,7 @@ def _design():
 
 
 def build(ctx):
-    """ساخت.
+    """مشخصاتِ کارِ آزمونِ سایت‌ساز را (حالتِ AI و سبک/قطعه) می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     فراخوانی‌ها: _design، pick_text، Spec، ctx.installed_ollama، _configured.
     """
@@ -41,7 +41,7 @@ def build(ctx):
 
 
 def check(ctx, job):
-    """بررسی.
+    """خروجیِ کار را با قراردادِ سایت‌ساز (سبک و قطعه‌ها) می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.read_json، ctx.meta، C.used_in_html، ai_context.attach_css، Verdict.passed،
     Verdict.failed.
@@ -70,7 +70,7 @@ def check(ctx, job):
 
 
 def virtual(ctx):
-    """مجازی.
+    """آزمونِ مجازیِ سایت‌ساز: سبک‌ها و قطعه‌ها بدونِ گره درست ساخته می‌شوند؛ حکم می‌دهد.
     ورودی: ctx؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: Verdict.passed، render_doc، ai_context.build، clean_doc، Ctx، C.class_of.
     """

@@ -21,7 +21,7 @@ from .tests import ApiTestBase
 
 
 def textured(w=240, h=180, seed=1):
-    """تابعِ «textured».
+    """تصویرِ بافت‌دار.
     ورودی: w = 240، h = 180، seed = 1؛ خروجی: نتیجهٔ convert.
     فراخوانی‌ها: random.default_rng، rng.normal، convert، np.stack، Image.fromarray، np.clip.
     """
@@ -34,7 +34,7 @@ def textured(w=240, h=180, seed=1):
 
 
 def bbox_mask(img, box):
-    """ماسکِ کادر محاصره.
+    """ماسکِ مستطیلی.
     ورودی: img، box؛ خروجی: مقدارِ m.
     """
     m = Image.new("L", img.size, 0)
@@ -43,7 +43,7 @@ def bbox_mask(img, box):
 
 
 def lap_var(img):
-    """تابعِ «lap var».
+    """واریانسِ لاپلاسین (معیارِ تیزی).
     ورودی: img؛ خروجی: نتیجهٔ float.
     """
     g = cv2.cvtColor(np.asarray(img.convert("RGB")), cv2.COLOR_RGB2GRAY)
@@ -51,7 +51,7 @@ def lap_var(img):
 
 
 def png(img):
-    """تابعِ «png».
+    """تصویر را به PNG بایتی می‌کند.
     ورودی: img؛ خروجی: مقدارِ b.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: io.BytesIO، img.save، b.seek.
     """
@@ -65,7 +65,7 @@ def png(img):
 class EffectsCoreTests(SimpleTestCase):
     """گروهِ آزمون‌های «core افکت‌ها» — 9 آزمون."""
     def test_every_effect_runs_changes_the_image_and_keeps_the_contract(self):
-        """آزمون: every effect runs changes the image and keeps the contract."""
+        """آزمون: هر افکت اجرا می‌شود، تصویر را عوض می‌کند و قرارداد را نگه می‌دارد."""
         src = textured()
         framed = np.asarray(src).copy()
         framed[:30, :, 3] = 0                                # سبک‌های لایه از روی آلفا کار می‌کنند ⇒ لبهٔ شفاف لازم است
@@ -87,7 +87,7 @@ class EffectsCoreTests(SimpleTestCase):
         self.assertGreaterEqual(n, 50)
 
     def test_catalog_shape_and_persian(self):
-        """آزمون: catalog shape and persian."""
+        """آزمون: شکلِ کاتالوگ و فارسی‌بودنش."""
         cat = effects.catalog()
         self.assertEqual(len(cat), len(effects.REGISTRY))
         for e in cat:
@@ -104,7 +104,7 @@ class EffectsCoreTests(SimpleTestCase):
         self.assertEqual(len({e["id"] for e in cat}), len(cat))
 
     def test_frontend_registry_matches_server_ids(self):
-        """آزمون: frontend registry matches server ids."""
+        """آزمون: رجیستریِ فرانت با شناسه‌های سرور جور است."""
         ts = Path(__file__).resolve().parents[3] / "frontend" / "src" / "features" / "content" / "photo" / "pro" / "menu" / "effects.ts"
         if not ts.is_file():
             self.skipTest("فایلِ فرانت کنارِ بک‌اند نیست")
@@ -112,7 +112,7 @@ class EffectsCoreTests(SimpleTestCase):
         self.assertEqual(ids, set(effects.REGISTRY), "شناسهٔ فیلترها در فرانت و سرور یکی نیست")
 
     def test_params_are_clamped_and_garbage_falls_back(self):
-        """آزمون: params are clamped and garbage falls back."""
+        """آزمون: پارامترها گیره می‌شوند و آشغال به پیش‌فرض برمی‌گردد."""
         e = effects.REGISTRY["gaussian_blur"]
         self.assertEqual(effects._clean_params(e, {"radius": 99999})["radius"], 60)
         self.assertEqual(effects._clean_params(e, {"radius": "abc"})["radius"], 6)
@@ -126,7 +126,7 @@ class EffectsCoreTests(SimpleTestCase):
             effects.run("gaussian_blur", Image.new("RGBA", (2, 2)), {})
 
     def test_mask_limits_the_effect_to_the_selection(self):
-        """آزمون: mask limits the effect to the selection."""
+        """آزمون: ماسک افکت را به انتخاب محدود می‌کند."""
         src = textured()
         out, _ = effects.run("invert", src, {}, bbox_mask(src, (0, 0, 120, 180)))
         a, b = np.asarray(src).astype(int), np.asarray(out).astype(int)
@@ -134,14 +134,14 @@ class EffectsCoreTests(SimpleTestCase):
         self.assertGreater(float(np.abs(a[:, :110, :3] - b[:, :110, :3]).mean()), 40)     # سمتِ چپ وارونه
 
     def test_alpha_is_preserved_by_color_effects(self):
-        """آزمون: alpha is preserved by color effects."""
+        """آزمون: افکت‌های رنگ آلفا را حفظ می‌کنند."""
         arr = np.asarray(textured()).copy()
         arr[:, :60, 3] = 0
         out, _ = effects.run("posterize", Image.fromarray(arr, "RGBA"), {"levels": 3})
         self.assertEqual(int(np.asarray(out)[:, :60, 3].max()), 0)
 
     def test_blur_really_blurs_and_sharpen_really_sharpens(self):
-        """آزمون: blur really blurs and sharpen really sharpens."""
+        """آزمون: محو واقعاً محو می‌کند و شارپ واقعاً شارپ."""
         src = textured()
         blurred, _ = effects.run("gaussian_blur", src, {"radius": 5})
         sharp, _ = effects.run("unsharp_mask", blurred, {"amount": 300, "radius": 2})
@@ -149,7 +149,7 @@ class EffectsCoreTests(SimpleTestCase):
         self.assertGreater(lap_var(sharp), lap_var(blurred) * 1.5)
 
     def test_remove_object_needs_a_selection_and_fills_it(self):
-        """آزمون: remove object needs a selection and fills it."""
+        """آزمون: حذفِ شیء انتخاب می‌خواهد و آن را پُر می‌کند."""
         arr = np.full((150, 200, 4), 255, np.uint8)
         arr[..., :3] = (90, 140, 200)
         arr[60:80, 90:110, :3] = (255, 0, 0)
@@ -162,7 +162,7 @@ class EffectsCoreTests(SimpleTestCase):
         self.assertLess(int(np.abs(px - np.array([90, 140, 200])).max()), 25)
 
     def test_photo_kind_effects(self):
-        """آزمون: photo kind effects."""
+        """آزمون: افکت‌های نوعِ عکس."""
         src = textured(300, 200)
         o, _ = effects.run("image_size", src, {"width": 150, "keep": True})
         self.assertEqual(o.size, (150, 100))
@@ -194,7 +194,7 @@ class EffectsCoreTests(SimpleTestCase):
 class EffectsApiTests(ApiTestBase):
     """گروهِ آزمون‌های «API افکت‌ها» — 1 آزمون."""
     def test_catalog_preview_apply_and_permissions(self):
-        """آزمون: catalog preview apply and permissions."""
+        """آزمون: پیش‌نمایش، اعمال و دسترسیِ کاتالوگ."""
         r = self.api.get(f"{self.base}/effects/")
         self.assertEqual(r.status_code, 200)
         self.assertGreaterEqual(len(r.json()["effects"]), 44)

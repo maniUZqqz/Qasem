@@ -29,7 +29,7 @@ class ChagherAnalysisCoverageTests(TestCase):
         load_all()
 
     def verdict(self):
-        """حکم.
+        """حکمِ آزمونِ مجازیِ «محتوای چغر» را می‌گیرد.
         خروجی: نتیجهٔ virtual.
         اثر: نوشتن در دیتابیس؛ مدل‌ها: SelfTestRun، SelfTestResult؛ فراخوانی‌ها: objects.create،
         virtual، Ctx.
@@ -41,32 +41,32 @@ class ChagherAnalysisCoverageTests(TestCase):
         return virtual(Ctx(self.node, run, {}, result=res))
 
     def test_still_registered_and_optional(self):
-        """آزمون: still registered and optional."""
+        """آزمون: هنوز ثبت‌شده و اختیاری است."""
         self.assertTrue(REGISTRY["chagher_content"].optional)
 
     def test_a_product_with_no_analysis_and_nothing_queued_fails_and_names_it(self):
-        """آزمون: a product with no analysis and nothing queued fails and names it."""
+        """آزمون: محصولِ بدونِ تحلیل و بدونِ صف شکست می‌خورد و نامش را می‌آورد."""
         v = self.verdict()
         self.assertFalse(v.ok)
         self.assertIn(str(self.flagship.pk), v.detail)
         self.assertEqual(v.extra["no_analysis"], [self.flagship.pk])
 
     def test_a_queued_analysis_job_counts(self):
-        """آزمون: a queued analysis job counts."""
+        """آزمون: کارِ تحلیلِ در صف شمرده می‌شود."""
         Job.objects.create(store=self.store, type=Job.Type.PRODUCT_ANALYSIS, state=Job.State.QUEUED,
                            context={"product_id": self.flagship.pk})
         v = self.verdict()
         self.assertTrue(v.ok, v.detail)
 
     def test_a_cancelled_analysis_job_does_not_count(self):
-        """آزمون: a cancelled analysis job does not count."""
+        """آزمون: کارِ تحلیلِ لغوشده شمرده نمی‌شود."""
         # the exact situation of job 371: cancelled once, never queued again
         Job.objects.create(store=self.store, type=Job.Type.PRODUCT_ANALYSIS, state=Job.State.CANCELLED,
                            context={"product_id": self.flagship.pk})
         self.assertFalse(self.verdict().ok)
 
     def test_a_finished_analysis_counts(self):
-        """آزمون: a finished analysis counts."""
+        """آزمون: تحلیلِ تمام‌شده شمرده می‌شود."""
         ProductIntelligence.objects.create(product=self.flagship)
         v = self.verdict()
         self.assertTrue(v.ok, v.detail)

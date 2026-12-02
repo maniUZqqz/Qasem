@@ -25,7 +25,7 @@ from . import queue as QV
 
 
 def _data(request) -> dict:
-    """داده. (داخلی)
+    """بدنهٔ JSONِ درخواست را به‌شکلِ dict برمی‌گرداند (چیزِ دیگر ⇒ {}).
     ورودی: request؛ خروجی: dict.
     برمی‌گرداند: request.data if isinstance (request.data, dict) else {}
     """
@@ -33,7 +33,7 @@ def _data(request) -> dict:
 
 
 def _int(value, default: int, lo: int, hi: int) -> int:
-    """عدد صحیح. (داخلی)
+    """مقدار را عددِ صحیح می‌کند و در بازهٔ [lo, hi] نگه می‌دارد؛ ناخوانا ⇒ default.
     ورودی: value، default: int، lo: int، hi: int؛ خروجی: int.
     """
     try:

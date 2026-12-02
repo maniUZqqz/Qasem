@@ -33,7 +33,7 @@ SINGLE = {"rotate", "crop", "frame", "grade", "cutout", "backdrop", "shadow", "e
 
 
 def _p(key, typ, title, default=None, *, lo=None, hi=None, options=None, help_="", max_len=None):
-    """تابعِ «p». (داخلی)
+    """تعریفِ یک پارامترِ ابزار (کلید، نوع، عنوان، پیش‌فرض، بازه).
     ورودی: key، typ، title، default = None، lo = None، hi = None، options = None، …؛ خروجی: dict
     با کلیدهای key/type/title/default/min/max.
     """
@@ -130,7 +130,7 @@ class PlanError(ValueError):
 
 
 def _num(v, lo, hi, default):
-    """عدد. (داخلی)
+    """عدد را در بازهٔ [lo, hi] می‌گیرد؛ ناخوانا ⇒ default.
     ورودی: v، lo، hi، default؛ خروجی: مقدارِ default | نتیجهٔ max.
     """
     try:
@@ -143,7 +143,7 @@ def _num(v, lo, hi, default):
 
 
 def clean_color(v, default) -> str:
-    """پاک‌سازیِ رنگ.
+    """رنگ را اعتبارسنجی می‌کند (hex)؛ نامعتبر ⇒ default.
     ورودی: v، default؛ خروجی: str.
     """
     if isinstance(v, str):
@@ -156,7 +156,7 @@ def clean_color(v, default) -> str:
 
 
 def clean_param(spec: dict, v):
-    """پاک‌سازیِ پارامتر.
+    """مقدارِ یک پارامتر را بر پایهٔ تعریفش (نوع، بازه، گزینه‌ها) پاک‌سازی می‌کند.
     ورودی: spec: dict، v؛ خروجی: نتیجهٔ round | نتیجهٔ int | bool | ….
     فراخوانی‌ها: clean_color، catalog.normalize_curve، _num، fontreg.known، smart.clean_adjust،
     catalog.kit_presets.
@@ -251,7 +251,7 @@ def clean_plan(raw) -> tuple[dict, list[str]]:
 
 
 def find(plan: dict, tool: str) -> dict | None:
-    """یافتن.
+    """اولین گامِ ابزارِ tool را در برنامه می‌یابد؛ نبود ⇒ None.
     ورودی: plan: dict، tool: str؛ خروجی: dict | None.
     برمی‌گرداند: next ((s for s in plan['steps'] if s['tool'] == tool and s['on']), None)
     """

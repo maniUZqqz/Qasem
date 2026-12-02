@@ -21,7 +21,7 @@ from . import primitives as P
 
 def person(size: tuple[int, int] = (640, 820), skin: str = "#f2c29b", shirt: str = "#2563eb", hair: str = "#2b1d14",
            mood: str = "happy") -> Image.Image:
-    """تابعِ «person».
+    """تصویرِ ساختگیِ برداریِ یک آدم (بدونِ عکسِ واقعی) برای پیش‌نمایش و آزمون.
     ورودی: size: tuple[int, int] = …، skin: str = «#f2c29b»، shirt: str = «#2563eb»، hair: str =
     «#2b1d14»، mood: str = «happy»؛ خروجی: Image.Image.
     فراخوانی‌ها: Image.new، ImageDraw.Draw، d.ellipse، d.rectangle، d.rounded_rectangle،
@@ -69,7 +69,7 @@ def person(size: tuple[int, int] = (640, 820), skin: str = "#f2c29b", shirt: str
 
 
 def product(size: tuple[int, int] = (520, 760), color: str = "#e11d48", cap: str = "#111827") -> Image.Image:
-    """محصول.
+    """تصویرِ ساختگیِ یک محصول (بطری با درپوش) برای پیش‌نمایش و آزمون.
     ورودی: size: tuple[int, int] = …، color: str = «#e11d48»، cap: str = «#111827»؛ خروجی:
     Image.Image.
     فراخوانی‌ها: Image.new، ImageDraw.Draw، d.rounded_rectangle، big.resize، rounded_rectangle،
@@ -96,7 +96,7 @@ def product(size: tuple[int, int] = (520, 760), color: str = "#e11d48", cap: str
 
 def scene(size: tuple[int, int] = (1280, 800), seed: int = 4, palette: tuple[str, str, str] = ("#0ea5e9", "#a7f3d0", "#f59e0b")
           ) -> Image.Image:
-    """صحنه.
+    """تصویرِ ساختگیِ یک صحنه (پس‌زمینهٔ رنگی با شکل‌های تصادفی از seed) برای پیش‌نمایش و آزمون.
     ورودی: size: tuple[int, int] = …، seed: int = 4، palette: tuple[str, str, str] = …؛ خروجی:
     Image.Image.
     فراخوانی‌ها: random.Random، convert، ImageDraw.Draw، d.ellipse، d.polygon،

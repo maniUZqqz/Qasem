@@ -45,7 +45,7 @@ def _blit(canvas: Image.Image, layer: Image.Image, x: int, y: int) -> None:
 
 
 def pose_of(name: str | None) -> str:
-    """ژست.
+    """نامِ ژست را اعتبارسنجی می‌کند؛ ناشناخته ⇒ «stand».
     ورودی: name: str | None؛ خروجی: str.
     برمی‌گرداند: name if name in poses.POSES else 'stand'
     """
@@ -53,7 +53,7 @@ def pose_of(name: str | None) -> str:
 
 
 def pose_tuples(pose: str) -> dict[str, tuple[float, float, float, float, float]]:
-    """چندتایی‌های ژست.
+    """مقدارهای ژست (زاویه و جایگاهِ قطعه‌ها) را به‌صورتِ dict می‌دهد.
     ورودی: pose: str؛ خروجی: dict[str, tuple[float, float, float, ….
     فراخوانی‌ها: pose_of.
     """
@@ -104,14 +104,14 @@ def _barbell(layer: Image.Image, left: tuple[float, float], right: tuple[float, 
     d = ImageDraw.Draw(reg)
 
     def P(x, y):
-        """تابعِ «p». (تودرتو)
+        """نقطهٔ (x, y) را به مختصاتِ بومِ دمبل (با مقیاسِ ss) می‌برد.
         ورودی: x، y؛ خروجی: tuple (2 مقدار).
         برمی‌گرداند: ((x - x0) * ss, (y - y0) * ss)
         """
         return ((x - x0) * ss, (y - y0) * ss)
 
     def poly(cx, cy, wp, hp, fill):
-        """چندضلعی. (تودرتو)
+        """مستطیلِ چرخیدهٔ دمبل را (مرکز، پهنا، ارتفاع) به چندضلعی تبدیل و پر می‌کند.
         ورودی: cx، cy، wp، hp، fill.
         فراخوانی‌ها: d.polygon، d.line، P، S.hex_rgba.
         """

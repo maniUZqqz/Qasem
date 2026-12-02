@@ -52,7 +52,7 @@ logger = logging.getLogger(__name__)
 
 
 def _err(message: str, code: str = "thumbs", http=status.HTTP_400_BAD_REQUEST, extra: dict | None = None):
-    """خطا. (داخلی)
+    """پاسخِ خطای هم‌شکل: {"error": {code, message, ...}} با کدِ HTTP (پیش‌فرض ۴۰۰).
     ورودی: message: str، code: str = «thumbs»، http = …، extra: dict | None = None؛ خروجی:
     Response.
     برمی‌گرداند: Response ({'error': {'code': code, 'message': message, **(extra or {})}},
@@ -62,7 +62,7 @@ def _err(message: str, code: str = "thumbs", http=status.HTTP_400_BAD_REQUEST, e
 
 
 def _int(value, default: int) -> int:
-    """عدد صحیح. (داخلی)
+    """مقدار را عددِ صحیح می‌کند؛ ناخوانا ⇒ default.
     ورودی: value، default: int؛ خروجی: int.
     """
     try:
@@ -72,7 +72,7 @@ def _int(value, default: int) -> int:
 
 
 def _not_found():
-    """بدونِ یافت‌شده. (داخلی)
+    """پاسخِ استانداردِ ۴۰۴ «پیدا نشد».
     خروجی: نتیجهٔ _err.
     برمی‌گرداند: _err ('پیدا نشد.', 'not_found', status.HTTP_404_NOT_FOUND)
     """
@@ -80,7 +80,7 @@ def _not_found():
 
 
 def _store(request, store_id, write: bool = True):
-    """فروشگاه. (داخلی)
+    """فروشگاهِ درخواست را با بررسیِ دسترسیِ «محتوا» برمی‌دارد (write=False یعنی فقط خواندن).
     ورودی: request، store_id، write: bool = True؛ خروجی: نتیجهٔ get_store.
     برمی‌گرداند: access.get_store (request.user, store_id, access.CONTENT, write=write)
     """
@@ -88,7 +88,7 @@ def _store(request, store_id, write: bool = True):
 
 
 def _item(store, pk) -> Thumbnail | None:
-    """مورد. (داخلی)
+    """تامنیلِ pk را فقط در همین فروشگاه پیدا می‌کند؛ نبود یا شناسهٔ نامعتبر ⇒ None.
     ورودی: store، pk؛ خروجی: Thumbnail | None.
     مدل‌ها: Thumbnail.
     """
@@ -99,11 +99,12 @@ def _item(store, pk) -> Thumbnail | None:
 
 
 def _sample_url(store_id):
-    """نشانیِ نمونه. (داخلی)
+    """سازندهٔ تابعِ نشانیِ نمونه: نشانیِ تصویرِ نمونهٔ هر سبک را برای این فروشگاه می‌سازد.
     ورودی: store_id؛ خروجی: مقدارِ fn.
     """
     def fn(style, fmt):
-        """تابع. (تودرتو)
+        """نشانیِ تصویرِ نمونهٔ سبکِ style با قالبِ fmt برای این فروشگاه
+        (…/thumbnails/styles/<style>/sample.jpg).
         ورودی: style، fmt؛ خروجی: str.
         """
         return f"/api/v1/stores/{store_id}/thumbnails/styles/{style}/sample.jpg?fmt={fmt}"
@@ -111,7 +112,7 @@ def _sample_url(store_id):
 
 
 def styles_public() -> list[dict]:
-    """سبک‌ها عمومی.
+    """فهرستِ همگانیِ سبک‌های تامنیل به ترتیبِ STYLE_ORDER (هر سبک public ِ خودش).
     خروجی: list[dict].
     برمی‌گرداند: [STYLES[k].public () for k in STYLE_ORDER]
     """
@@ -119,7 +120,7 @@ def styles_public() -> list[dict]:
 
 
 def fonts_public() -> list[dict]:
-    """فونت‌ها عمومی.
+    """فهرستِ فونت‌های قابلِ انتخاب در تامنیل (کلید و عنوان).
     خروجی: list[dict].
     برمی‌گرداند: [{'key': k, 'title': v[0]} for (k, v) in typo.FONT_CHOICES.items ()]
     """

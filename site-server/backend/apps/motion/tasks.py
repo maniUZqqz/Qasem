@@ -31,7 +31,7 @@ POLL_HOURS = 48
 
 
 def _eager() -> bool:
-    """فوری. (داخلی)
+    """آیا Celery در حالتِ eager (اجرای هم‌زمان؛ برای آزمون) است؟
     خروجی: bool.
     برمی‌گرداند: bool (getattr (settings, 'CELERY_TASK_ALWAYS_EAGER', False))
     """
@@ -39,7 +39,7 @@ def _eager() -> bool:
 
 
 def schedule_poll(render_id: int) -> None:
-    """پایشِ زمان‌بندی.
+    """پیگیریِ رندرِ موشنِ روی گره را زمان‌بندی می‌کند (در حالتِ eager جداگانه اجرا می‌شود).
     ورودی: render_id: int.
     اثر: صف‌کردنِ تسکِ Celery: poll_render_task؛ فراخوانی‌ها: _eager،
     poll_render_task.apply_async، CS.online_nodes.
@@ -54,7 +54,8 @@ def schedule_poll(render_id: int) -> None:
 
 @shared_task(ignore_result=True, name="apps.motion.tasks.poll_render_task")
 def poll_render_task(render_id: int) -> None:
-    """تسکِ Celery: پایشِ تسکِ رندر.
+    """تسکِ Celery: وضعِ کارِ رندرِ روی گره را می‌خواند و رندر را به‌روز می‌کند؛ اگر هنوز تمام نشده
+    دوباره زمان‌بندی می‌شود.
     ورودی: render_id: int.
     مدل‌ها: MotionRender؛ فراخوانی‌ها: shared_task، services.refresh، schedule_poll.
     """
@@ -70,7 +71,7 @@ def poll_render_task(render_id: int) -> None:
 
 @shared_task(ignore_result=True, name="apps.motion.tasks.site_render_task", time_limit=services.runner.SITE_TIMEOUT_S + 600)
 def site_render_task(render_id: int) -> None:
-    """تسکِ Celery: تسکِ رندرِ سایت.
+    """تسکِ Celery: رندرِ موشن را روی خودِ سرورِ سایت (نه گره) اجرا می‌کند.
     ورودی: render_id: int.
     مدل‌ها: MotionRender؛ فراخوانی‌ها: shared_task، services.render_on_site.
     """
@@ -152,7 +153,7 @@ def qa_running(qa: dict | None) -> bool:
 
 
 def qa_start_state() -> dict:
-    """وضعیتِ شروعِ کنترل کیفیت.
+    """وضعِ آغازینِ کنترلِ کیفیت: «در حال اجراست» با زمانِ شروع.
     خروجی: dict.
     """
     now = timezone.now().isoformat()
@@ -175,14 +176,14 @@ def qa_task(plan_id: int, apply_fixes: bool = True, geometry: bool = True) -> No
     live = (plan.qa if (plan.qa or {}).get("state") == "running" else None) or qa_start_state()
 
     def push() -> None:
-        """فرستادن. (تودرتو)
+        """وضعِ زندهٔ کنترلِ کیفیت را (با ضربان) در طرحِ موشن ذخیره می‌کند؛ فقط تا وقتی هنوز running است.
         اثر: نوشتن در دیتابیس؛ مدل‌ها: MotionPlan.
         """
         live["beat"] = timezone.now().isoformat()
         MotionPlan.objects.filter(pk=plan_id, qa__state="running").update(qa=live)       # an edit in the meantime (qa reset) stops the updates
 
     def on_progress(ev: dict) -> None:
-        """روی پیشرفت. (تودرتو)
+        """پیشرفتِ کنترلِ کیفیت (دور، مرحله، پیام) را در وضعِ زنده می‌نویسد.
         ورودی: ev: dict.
         """
         live["progress"] = {k: ev.get(k) for k in ("n", "rounds", "phase", "message")}
@@ -190,7 +191,7 @@ def qa_task(plan_id: int, apply_fixes: bool = True, geometry: bool = True) -> No
         push()
 
     def on_round(rec: dict) -> None:
-        """روی دور. (تودرتو)
+        """نتیجهٔ هر دورِ بازبینی را به وضعِ زنده اضافه و ذخیره می‌کند.
         ورودی: rec: dict.
         """
         live["rounds"] = [*live.get("rounds", []), json.loads(json.dumps(rec, default=str))]
@@ -225,7 +226,7 @@ def style_check_task(check_id: int) -> None:
 
 
 def dispatch_style_check(check_id: int) -> None:
-    """توزیعِ بررسیِ سبک.
+    """بررسیِ سبکِ check_id را در صف می‌گذارد.
     ورودی: check_id: int.
     کار: _run (style_check_task, check_id)
     """
@@ -233,7 +234,7 @@ def dispatch_style_check(check_id: int) -> None:
 
 
 def schedule_critique(plan) -> dict:
-    """نقدِ زمان‌بندی.
+    """درخواستِ نقدِ طرح را ثبت می‌کند (critique.request) و وضعش را برمی‌گرداند.
     ورودی: plan؛ خروجی: dict.
     فراخوانی‌ها: critique.request، _run.
     """
@@ -261,7 +262,7 @@ def dispatch(render: MotionRender) -> None:
 
 
 def _run(task, *args) -> None:
-    """اجرا. (داخلی)
+    """تسک را به Celery می‌سپارد؛ اگر بروکر نبود همان‌جا و هم‌زمان اجرایش می‌کند.
     ورودی: task، *args.
     اثر: صف‌کردنِ تسکِ Celery: task؛ فراخوانی‌ها: task.delay، logger.warning، task.
     """

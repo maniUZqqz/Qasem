@@ -43,7 +43,7 @@ SPRING_VALUES = {
 
 
 def _admin(user) -> bool:
-    """ادمین. (داخلی)
+    """آیا کاربر مدیر است؟ (is_staff یا is_superuser)
     ورودی: user؛ خروجی: bool.
     برمی‌گرداند: bool (getattr (user, 'is_staff', False) or getattr (user, 'is_superuser',
     False))
@@ -52,14 +52,14 @@ def _admin(user) -> bool:
 
 
 def style_schema() -> dict:
-    """ساختارِ سبک.
+    """شمایِ سبکِ سفارشی را برای ویرایشگر می‌سازد: بخش‌ها و نوع‌های هر بخش با برچسبِ فارسی و پارامترها.
     خروجی: dict.
     فراخوانی‌ها: custom.schema، custom.font_options، section، custom.blank_style.
     """
     sch = custom.schema()
 
     def section(sec: str, kinds) -> list:
-        """بخش. (تودرتو)
+        """یک بخشِ شما را (نوع‌ها با برچسب و پارامتر) به فهرستِ dict تبدیل می‌کند.
         ورودی: sec: str، kinds؛ خروجی: list.
         برمی‌گرداند: [{'id': k, 'label': custom.KIND_LABELS.get (sec, {}).get (k, k), 'params':
         sch[sec].get (k, {})} for k in kinds]
@@ -98,7 +98,7 @@ class SchemaView(APIView):
 
 
 def _rows(store) -> list:
-    """ردیف‌ها. (داخلی)
+    """سبک‌های سفارشیِ این فروشگاه + سبک‌های همگانی (بدونِ فروشگاه) را، تازه‌ترین اول، به فهرستِ dict تبدیل می‌کند.
     ورودی: store؛ خروجی: list.
     مدل‌ها: MotionCustomStyle؛ فراخوانی‌ها: r.as_styledef.
     """
@@ -111,7 +111,7 @@ def _rows(store) -> list:
 
 
 def _style_in(request) -> dict:
-    """سبک در. (داخلی)
+    """سبکِ ورودی را از بدنه می‌خواند (فیلدِ style)؛ dict نبود ⇒ خطای اعتبارسنجی.
     ورودی: request؛ خروجی: dict.
     خطا: custom.StyleError؛ فراخوانی‌ها: custom.StyleError.
     """
@@ -122,7 +122,7 @@ def _style_in(request) -> dict:
 
 
 def _owner_row(request, store, pk) -> MotionCustomStyle | None:
-    """ردیفِ مالک. (داخلی)
+    """سبکِ pk را برای ویرایش می‌گیرد: سبکِ این فروشگاه یا (برای مدیر) سبکِ همگانی؛ نبود/نامجاز ⇒ None.
     ورودی: request، store، pk؛ خروجی: MotionCustomStyle | None.
     مدل‌ها: MotionCustomStyle.
     """

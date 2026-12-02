@@ -64,7 +64,7 @@ def _flag_of(error) -> str:
 
 
 def _current_task():
-    """تسکِ جاری. (داخلی)
+    """تسکِ Celery ِ جاری را (در صورتِ وجود) برمی‌گرداند؛ خارج از تسک ⇒ None.
     خروجی: None | مقدارِ task.
     """
     try:
@@ -121,7 +121,7 @@ def maybe_park(job, error) -> bool:
     from apps.jobs.models import Job
     now = timezone.now()
     def _write():
-        """نوشتن. (داخلی، تودرتو)
+        """ردیفِ «جایگزین» را داخلِ تراکنش می‌نویسد.
         خروجی: مقدارِ ph.
         اثر: نوشتن در دیتابیس؛ داخلِ تراکنش؛ مدل‌ها: ComputeJob؛ فراخوانی‌ها:
         transaction.atomic، job.save، ph.save، objects.create.
@@ -154,7 +154,7 @@ def maybe_park(job, error) -> bool:
 
 
 def _row(ref: dict):
-    """ردیف. (داخلی)
+    """ردیفِ مرجعِ پارک‌شده را می‌یابد (برای Job: jobs.Job با شناسه).
     ورودی: ref: dict؛ خروجی: نتیجهٔ first | None.
     مدل‌ها: Job.
     """
@@ -215,7 +215,7 @@ def on_expired(ph: ComputeJob) -> None:
 
 
 def _dispatch(ph: ComputeJob, payload: dict) -> bool:
-    """توزیع. (داخلی)
+    """کارِ پارک‌شده را دوباره اجرا می‌کند؛ True اگر اجرا شد.
     ورودی: ph: ComputeJob، payload: dict؛ خروجی: bool.
     اثر: صف‌کردنِ تسکِ Celery: current_app؛ فراخوانی‌ها: current_app.send_task، logger.warning.
     """

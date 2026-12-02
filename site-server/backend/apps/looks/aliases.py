@@ -125,7 +125,7 @@ KNOWN_AS: dict[str, str] = {
 
 
 def known_as(key: str) -> str:
-    """شناخته‌شده به‌عنوان.
+    """نامِ «شناخته‌شده به‌عنوانِ» سبک (key) در ابزارهای دیگر؛ نبود ⇒ ''.
     ورودی: key: str؛ خروجی: str.
     برمی‌گرداند: KNOWN_AS.get (key, '')
     """
@@ -133,7 +133,7 @@ def known_as(key: str) -> str:
 
 
 def terms_for(key: str) -> list[str]:
-    """terms برای.
+    """عبارت‌های جست‌وجوی هم‌معنیِ سبک (ALIASES).
     ورودی: key: str؛ خروجی: list[str].
     برمی‌گرداند: ALIASES.get (key, [])
     """

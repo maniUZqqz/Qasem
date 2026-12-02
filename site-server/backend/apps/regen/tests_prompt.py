@@ -19,7 +19,7 @@ ENGLISH = "A young woman walks slowly along a rainy street at night, same lighti
 class ModelPromptTests(TestCase):
     """گروهِ آزمون‌های «پرامپتِ مدل» — 5 آزمون."""
     def provider(self, result=None, exc=None):
-        """ارائه‌دهنده.
+        """تأمین‌کنندهٔ ساختگی با نتیجه یا استثنا.
         ورودی: result = None، exc = None؛ خروجی: مقدارِ m.
         """
         m = mock.MagicMock()
@@ -30,7 +30,7 @@ class ModelPromptTests(TestCase):
         return m
 
     def run_prompt(self, provider, text="زنی آرام در خیابانِ بارانی راه می‌رود"):
-        """اجرای پرامپت.
+        """ترجمهٔ پرامپت را با تأمین‌کننده و دروازهٔ ساختگی اجرا می‌کند.
         ورودی: provider، text = «زنی آرام در خیابانِ…»؛ خروجی: نتیجهٔ model_prompt.
         """
         with mock.patch("services.ai.gateway.text_provider", return_value=provider):
@@ -47,25 +47,25 @@ class ModelPromptTests(TestCase):
         self.assertEqual(kwargs["system"], services.PROMPT_SYSTEM)
 
     def test_a_plain_dict_still_works(self):
-        """آزمون: a plain dict still works."""
+        """آزمون: dictِ ساده هنوز کار می‌کند."""
         out, source = self.run_prompt(self.provider({"prompt": ENGLISH}))
         self.assertEqual((out, source), (ENGLISH, "ai"))
 
     def test_an_answer_that_is_still_persian_or_too_short_is_not_used(self):
-        """آزمون: an answer that is still persian or too short is not used."""
+        """آزمون: پاسخی که هنوز فارسی یا خیلی کوتاه است استفاده نمی‌شود."""
         for bad in ({"prompt": "یک زن در خیابان راه می‌رود، آرام و بی‌صدا در باران"}, {"prompt": "A cat."}, {"prompt": ""}, {}):
             out, source = self.run_prompt(self.provider((bad, "{}")))
             self.assertEqual(source, "fallback", bad)
             self.assertIn("زنی آرام", out)                     # the user's own text goes on (umT5 is multilingual)
 
     def test_a_dead_model_falls_back_to_the_users_text(self):
-        """آزمون: a dead model falls back to the users text."""
+        """آزمون: مدلِ مرده به متنِ کاربر برمی‌گردد."""
         out, source = self.run_prompt(self.provider(exc=RuntimeError("هیچ‌کدام از دو مسیرِ هوش مصنوعی جواب ندادند")))
         self.assertEqual(source, "fallback")
         self.assertTrue(out.startswith("زنی آرام"))
 
     def test_an_english_request_and_an_empty_one_never_reach_the_model(self):
-        """آزمون: an english request and an empty one never reach the model."""
+        """آزمون: درخواستِ انگلیسی و خالی هرگز به مدل نمی‌رسد."""
         provider = self.provider(({"prompt": ENGLISH}, "{}"))
         out, source = self.run_prompt(provider, "a woman walks in the rain")
         self.assertEqual(source, "user")

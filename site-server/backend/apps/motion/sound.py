@@ -50,7 +50,7 @@ class AudioPending(SoundError):
 
 
 def _ffmpeg() -> str:
-    """تابعِ «ffmpeg». (داخلی)
+    """مسیرِ ffmpeg (از ابزارِ مشترکِ پروژه).
     خروجی: str.
     فراخوانی‌ها: shutil.which.
     """
@@ -63,7 +63,7 @@ def _ffmpeg() -> str:
 
 
 def _ff(args: list, timeout: int = 300) -> subprocess.CompletedProcess:
-    """تابعِ «ff». (داخلی)
+    """ffmpeg را با آرگومان‌ها و مهلت اجرا می‌کند و نتیجه را برمی‌گرداند.
     ورودی: args: list، timeout: int = 300؛ خروجی: subprocess.CompletedProcess.
     اثر: اجرای برنامهٔ بیرونی؛ خطا: SoundError؛ فراخوانی‌ها: subprocess.run، SoundError،
     _ffmpeg.
@@ -75,7 +75,7 @@ def _ff(args: list, timeout: int = 300) -> subprocess.CompletedProcess:
 
 
 def _ffprobe() -> str:
-    """تابعِ «ffprobe». (داخلی)
+    """مسیرِ ffprobe (کنارِ ffmpeg).
     خروجی: str.
     """
     sib = Path(_ffmpeg()).with_name("ffprobe")
@@ -83,7 +83,7 @@ def _ffprobe() -> str:
 
 
 def duration_of(path) -> float:
-    """مدت.
+    """مدتِ فایلِ رسانه (ثانیه) را با ffprobe می‌خواند.
     ورودی: path؛ خروجی: float.
     اثر: اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: subprocess.run، _ffprobe.
     """
@@ -97,7 +97,7 @@ def duration_of(path) -> float:
 # ───────────────────────────────────────────── متنِ گفتار
 
 def _join_fa(parts: list) -> str:
-    """پیوستنِ فارسی. (داخلی)
+    """چند جمله را با «. » به هم می‌چسباند (علامت‌هایِ پایانیِ اضافه را برمی‌دارد).
     ورودی: parts: list؛ خروجی: str.
     """
     parts = [p.strip().rstrip(".،!؟") for p in parts if p and p.strip()]
@@ -143,7 +143,7 @@ def auto_narration(sc: dict) -> str:
 
 
 def narration_texts(spec: dict) -> list:
-    """متن‌های روایت.
+    """متنِ گفتارِ هر صحنه را برای گوینده می‌سازد.
     ورودی: spec: dict؛ خروجی: list.
     فراخوانی‌ها: auto_narration.
     """
@@ -248,7 +248,7 @@ def _edge_with_cues(voice: str, text: str, out: Path, store=None) -> dict | None
         text = written
 
     async def go():
-        """تابعِ «go». (تودرتو، async)
+        """موتورِ edge-tts را با مرزِ کلمه‌ها اجرا می‌کند و صدا و زمانِ کلمه‌ها را برمی‌گرداند. (async)
         خروجی: tuple (2 مقدار).
         فراخوانی‌ها: comm.stream، edge_tts.Communicate.
         """
@@ -411,7 +411,7 @@ def word_cues(text: str, clip: Path, seconds: float, *, store=None, asr=None, gi
     fn = asr
     if fn is None:
         def fn(path):  # noqa: E306
-            """تابع. (تودرتو)
+            """از فایلِ صدا زمانِ هر کلمه را (با ابزارِ ویرایش) درمی‌آورد.
             ورودی: path.
             """
             from services.editing import captions
@@ -486,7 +486,7 @@ def snap_durations(spec: dict, beats: list, minimum: list) -> list:
 # ───────────────────────────────────────────── افکتِ صوتیِ ساختهٔ خودِ سامانه (numpy؛ بدونِ هیچ نمونهٔ بیرونی)
 
 def synth_sfx(kind: str, path: Path, level_db: float = -14.0) -> Path:
-    """افکت صوتیِ ساخت.
+    """صدای افکتِ نوعِ kind (مثلاً whoosh) را با numpy می‌سازد و در path می‌نویسد.
     ورودی: kind: str، path: Path، level_db: float = -14.0؛ خروجی: Path.
     فراخوانی‌ها: random.default_rng، np.repeat، w.setnchannels، w.setsampwidth، w.setframerate،
     w.writeframes.
@@ -497,7 +497,7 @@ def synth_sfx(kind: str, path: Path, level_db: float = -14.0) -> Path:
     rng = np.random.default_rng({"whoosh": 1, "pop": 2, "tick": 3, "hit": 4, "rise": 5}.get(kind, 0))
 
     def env(n, a, d):
-        """محیط. (تودرتو)
+        """منحنیِ پوشش (envelope) افکت با حمله و افت.
         ورودی: n، a، d.
         """
         t = np.arange(n) / sr
@@ -661,7 +661,7 @@ def mux(video: Path, audio: Path, out: Path) -> Path:
 
 
 def has_audio(path) -> bool:
-    """آیا «صدا» وجود دارد؟
+    """آیا فایل ردِ صوتی دارد؟ (ffprobe).
     ورودی: path؛ خروجی: bool.
     """
     p = subprocess.run([_ffprobe(), "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_name", "-of", "csv=p=0", str(path)],
@@ -672,7 +672,7 @@ def has_audio(path) -> bool:
 # ───────────────────────────────────────────── همه با هم
 
 def wanted(spec: dict) -> bool:
-    """موردنظر.
+    """آیا طرح صدا می‌خواهد (گوینده، موسیقی یا افکت)؟
     ورودی: spec: dict؛ خروجی: bool.
     """
     a = spec.get("audio") or {}

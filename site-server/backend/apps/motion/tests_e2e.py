@@ -27,14 +27,14 @@ FFPROBE = shutil.which("ffprobe") or "/usr/local/bin/ffprobe"
 
 
 def ready() -> bool:
-    """آماده.
+    """آیا رندرِ واقعیِ سایت آماده است؟ (برای رد کردنِ آزمونِ واقعی).
     خروجی: bool.
     """
     return runner.site_status()["ready"] and bool(runner.node_bin()) and (runner.repo_motion_dir() / "node_modules" / "sucrase").exists()
 
 
 def probe(path: Path) -> dict:
-    """کاوش.
+    """مشخصاتِ فایل را با ffprobe می‌خواند.
     ورودی: path: Path؛ خروجی: dict.
     اثر: اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: subprocess.run.
     """
@@ -46,7 +46,7 @@ def probe(path: Path) -> dict:
 
 
 def frame_png(video: Path, at: float, dest: Path) -> Image.Image:
-    """فریم (PNG).
+    """یک فریمِ ویدیو را به PNG بیرون می‌کشد. (PNG)
     ورودی: video: Path، at: float، dest: Path؛ خروجی: Image.Image.
     """
     subprocess.run([FFMPEG, "-v", "error", "-y", "-ss", str(at), "-i", str(video), "-frames:v", "1", str(dest)], check=True, capture_output=True)
@@ -54,7 +54,7 @@ def frame_png(video: Path, at: float, dest: Path) -> Image.Image:
 
 
 def share_near(im: Image.Image, rgb, tol=40) -> float:
-    """تابعِ «share near».
+    """سهمِ پیکسل‌های نزدیک به رنگ در تصویر.
     ورودی: im: Image.Image، rgb، tol = 40؛ خروجی: float.
     """
     n = sum(1 for p in im.getdata() if abs(p[0] - rgb[0]) < tol and abs(p[1] - rgb[1]) < tol and abs(p[2] - rgb[2]) < tol)
@@ -82,7 +82,7 @@ class RealRenders(TestCase):
         shutil.rmtree(self.media, ignore_errors=True)
 
     def video_of(self, render_id: int) -> Path:
-        """ویدیو.
+        """فایلِ ویدیوییِ ثبت‌شدهٔ رندر را برمی‌گرداند.
         ورودی: render_id: int؛ خروجی: Path.
         مدل‌ها: MotionRender، UploadedVideo.
         """
@@ -92,7 +92,7 @@ class RealRenders(TestCase):
         return Path(UploadedVideo.objects.get(pk=render.video_id).video.path)
 
     def test_template_render_3s_540p_with_persian_text(self):
-        """آزمون: template render 3s 540p with persian text."""
+        """آزمون: رندرِ قالبِ ۳ثانیه‌ای ۵۴۰p با متنِ فارسی."""
         spec = {"style": "flat-vector", "aspect": "9:16", "lang": "fa", "brand": {"colors": ["#126F85", "#163F75"], "use_brand_colors": True},
                 "scenes": [{"type": "title", "duration": 3, "kicker": "چغر", "title": "با چغر، چغرتر شو", "subtitle": "دستیارِ هوش مصنوعیِ مربی‌ها"}]}
         r = self.api.post(f"{self.base}/renders/", {"mode": "template", "spec": spec, "quality": "540", "target": "site"}, format="json")
@@ -122,7 +122,7 @@ class RealRenders(TestCase):
         self.assertGreater(d["bytes"], 3000)
 
     def test_two_styles_do_not_look_alike(self):
-        """آزمون: two styles do not look alike."""
+        """آزمون: دو سبک شبیه هم نیستند."""
         frames = {}
         for style in ("pixel-art", "watercolor"):
             spec = {"style": style, "aspect": "1:1", "lang": "fa", "scenes": [{"type": "title", "duration": 2, "title": "سلام", "subtitle": "دنیا"}]}
@@ -151,7 +151,7 @@ class RealRenders(TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
     def test_code_mode_sample_renders(self):
-        """آزمون: code mode sample renders."""
+        """آزمون: نمونهٔ حالتِ کد رندر می‌شود."""
         r = self.api.post(f"{self.base}/renders/", {"mode": "code", "code": samples.HELLO, "quality": "360", "target": "site", "width": 1080, "height": 1920}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         d = self.api.get(f"{self.base}/renders/{r.json()['render']['id']}/").json()["render"]
@@ -160,7 +160,7 @@ class RealRenders(TestCase):
         self.assertAlmostEqual(d["duration_s"], 5.0, delta=0.2)
 
     def test_styled_code_sample_uses_the_studio_styles(self):
-        """آزمون: styled code sample uses the studio styles."""
+        """آزمون: نمونهٔ کدِ دارای سبک از سبک‌های استودیو استفاده می‌کند."""
         r = self.api.post(f"{self.base}/renders/", {"mode": "code", "code": samples.STYLED, "quality": "360", "target": "site", "width": 1080, "height": 1350}, format="json")
         d = self.api.get(f"{self.base}/renders/{r.json()['render']['id']}/").json()["render"]
         self.assertEqual(d["state"], "READY", d)
@@ -211,7 +211,7 @@ class RuntimeSandbox(TestCase):
         shutil.rmtree(self.work, ignore_errors=True)
 
     def render(self, code: str, max_seconds=5):
-        """رندر.
+        """کدِ نمونه را در sandbox ِ موشن اجرا می‌کند.
         ورودی: code: str، max_seconds = 5؛ خروجی: نتیجهٔ run_render.
         اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: runner.compile_code، write_text،
         runner.run_render.
@@ -223,7 +223,7 @@ class RuntimeSandbox(TestCase):
         return runner.run_render(job, workdir=self.work, timeout=240)
 
     def test_network_and_globals_are_locked_in_the_page(self):
-        """آزمون: network and globals are locked in the page."""
+        """آزمون: شبکه و globalها در صفحه قفل‌اند."""
         done = self.render(SANDBOX_NET)
         out = Path(done["out"])
         self.assertTrue(out.is_file())
@@ -233,13 +233,13 @@ class RuntimeSandbox(TestCase):
         self.assertLess(r, 60)
 
     def test_a_module_outside_the_allowlist_cannot_be_loaded_at_run_time(self):
-        """آزمون: a module outside the allowlist cannot be loaded at run time."""
+        """آزمون: ماژولِ خارج از allowlist در زمانِ اجرا بار نمی‌شود."""
         with self.assertRaises(runner.RenderError) as cm:
             self.render(SANDBOX_FS)
         self.assertIn("غیرمجاز", str(cm.exception))
 
     def test_length_cap_is_enforced_by_the_loader(self):
-        """آزمون: length cap is enforced by the loader."""
+        """آزمون: سقفِ طول را بارگذار اعمال می‌کند."""
         done = None
         try:
             done = self.render(SANDBOX_LONG, max_seconds=2)

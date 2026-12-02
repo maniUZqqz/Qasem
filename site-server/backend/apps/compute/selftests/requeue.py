@@ -42,7 +42,7 @@ def node_reason(job) -> bool:
 
 
 def candidates(kinds, match=None, days: int = LOOKBACK_DAYS, limit: int = LIMIT):
-    """نامزد‌ها.
+    """کارهای ناموفقِ اخیرِ همان قابلیت (در LOOKBACK_DAYS روز، حداکثر limit) را برای صف‌کردنِ دوباره پیدا می‌کند.
     ورودی: kinds، match = None، days: int = LOOKBACK_DAYS، limit: int = LIMIT؛ خروجی: مقدارِ
     out.
     مدل‌ها: RequeueRecord، ComputeJob؛ فراخوانی‌ها: node_reason.

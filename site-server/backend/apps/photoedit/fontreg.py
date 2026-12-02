@@ -55,7 +55,7 @@ TEXT_FONTS = ("vazirmatn", "estedad", "shabnam", "samim", "sahel")
 
 
 def _files(key: str) -> dict[int, Path]:
-    """فایل‌ها. (داخلی)
+    """فایل‌های وزن‌های یک فونت (وزن ⇒ مسیر)؛ فونتِ ناشناخته ⇒ {}.
     ورودی: key: str؛ خروجی: dict[int, Path].
     """
     spec = FONTS.get(key)
@@ -75,7 +75,7 @@ def available() -> list[str]:
 
 
 def known(key) -> bool:
-    """شناخته‌شده.
+    """آیا فونت شناخته‌شده و فایلش موجود است؟
     ورودی: key؛ خروجی: bool.
     برمی‌گرداند: isinstance (key, str) and (key == DEFAULT or key in available ())
     """
@@ -83,7 +83,7 @@ def known(key) -> bool:
 
 
 def weights(key: str) -> list[int]:
-    """وزن‌ها.
+    """وزن‌های موجودِ فونت (مرتب).
     ورودی: key: str؛ خروجی: list[int].
     برمی‌گرداند: sorted (_files (key))
     """
@@ -100,7 +100,7 @@ def path(key: str, weight: int) -> str | None:
 
 
 def info(key: str) -> dict:
-    """اطلاعات.
+    """مشخصاتِ فونت (نام، مجوز، وزن‌ها) برای پنل.
     ورودی: key: str؛ خروجی: dict.
     """
     spec = FONTS[key]

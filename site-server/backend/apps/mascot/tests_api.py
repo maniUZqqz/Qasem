@@ -47,7 +47,7 @@ class MascotApiBase(TestCase):
         shutil.rmtree(self.data, ignore_errors=True)
 
     def create(self, **kw):
-        """ایجاد.
+        """ماسکوت می‌سازد.
         ورودی: **kw؛ خروجی: نتیجهٔ json.
         """
         r = self.api.post(f"{self.base}/", {"role": "coach", "use_logo": False, **kw}, format="json")
@@ -55,7 +55,7 @@ class MascotApiBase(TestCase):
         return r.json()
 
     def render(self, mid, **kw):
-        """رندر.
+        """ماسکوت را رندر می‌کند.
         ورودی: mid، **kw؛ خروجی: نتیجهٔ post.
         """
         body = {"pose": "thumbs_up", "expression": "happy", "background": "brand", "size": "ig_square", **kw}
@@ -65,7 +65,7 @@ class MascotApiBase(TestCase):
 class OverviewAndCreateTests(MascotApiBase):
     """گروهِ آزمون‌های «نمای کلی و ایجاد» — 4 آزمون."""
     def test_overview_lists_everything_the_page_needs(self):
-        """آزمون: overview lists everything the page needs."""
+        """آزمون: نما هر چیزی را که صفحه لازم دارد فهرست می‌کند."""
         r = self.api.get(f"{self.base}/")
         self.assertEqual(r.status_code, 200, r.content)
         b = r.json()
@@ -84,7 +84,7 @@ class OverviewAndCreateTests(MascotApiBase):
         self.assertTrue(b["notes"])
 
     def test_create_from_a_role_takes_the_brand_colours(self):
-        """آزمون: create from a role takes the brand colours."""
+        """آزمون: ساخت از نقش رنگ‌های برند را می‌گیرد."""
         m = self.create(name="مربی چغر")
         self.assertEqual((m["name"], m["role"], m["role_fa"], m["version"], m["locked"]), ("مربی چغر", "coach", "مربی", 0, False))
         self.assertEqual(m["spec"]["hat"], "headband")
@@ -97,7 +97,7 @@ class OverviewAndCreateTests(MascotApiBase):
         self.assertEqual(ov["mascots"][0]["id"], m["id"])
 
     def test_unknown_role_falls_back_and_the_limit_is_enforced(self):
-        """آزمون: unknown role falls back and the limit is enforced."""
+        """آزمون: نقشِ ناشناخته برمی‌گردد و سقف اعمال می‌شود."""
         self.assertEqual(self.create(role="zzz")["role"], "coach")
         for _ in range(7):
             self.create()
@@ -106,7 +106,7 @@ class OverviewAndCreateTests(MascotApiBase):
         self.assertIn("حداکثر", r.json()["error"]["message"])
 
     def test_chest_logo_needs_a_store_logo(self):
-        """آزمون: chest logo needs a store logo."""
+        """آزمون: لوگوی سینه لوگوی فروشگاه می‌خواهد."""
         with mock.patch("apps.mascot.services.store_logo", return_value=selftest.synthetic_logo()):
             m = self.api.post(f"{self.base}/", {"role": "coach", "use_logo": True}, format="json").json()
         self.assertEqual(m["spec"]["logo"], "chest")
@@ -118,7 +118,7 @@ class OverviewAndCreateTests(MascotApiBase):
 class AccessTests(MascotApiBase):
     """گروهِ آزمون‌های «access» — 2 آزمون."""
     def test_roles(self):
-        """آزمون: roles."""
+        """آزمون: نقش‌ها."""
         m = self.create()
         viewer = User.objects.create_user("v", password="x")
         Membership.objects.create(store=self.store, user=viewer, role="VIEWER")
@@ -144,7 +144,7 @@ class AccessTests(MascotApiBase):
         self.assertIn(c.get(f"{self.base}/").status_code, (401, 403))
 
     def test_another_stores_mascot_is_not_reachable(self):
-        """آزمون: another stores mascot is not reachable."""
+        """آزمون: ماسکوتِ فروشگاهِ دیگر در دسترس نیست."""
         m = self.create()
         other_owner = User.objects.create_user("o2", password="x")
         other = Store.objects.create(owner=other_owner, name="دیگری")
@@ -157,7 +157,7 @@ class AccessTests(MascotApiBase):
 class LockAndVersionTests(MascotApiBase):
     """گروهِ آزمون‌های «قفل و نسخه» — 2 آزمون."""
     def test_lock_bumps_the_version_and_freezes_the_look(self):
-        """آزمون: lock bumps the version and freezes the look."""
+        """آزمون: قفل نسخه را بالا می‌برد و ظاهر را یخ می‌کند."""
         m = self.create()
         mid = m["id"]
         r = self.api.patch(f"{self.base}/{mid}/", {"name": "مربیِ ما", "spec": {"hat": "cap", "hat_colour": "#d94a3d"}}, format="json")
@@ -176,7 +176,7 @@ class LockAndVersionTests(MascotApiBase):
         self.assertEqual(self.api.post(f"{self.base}/{mid}/lock/").json()["version"], 2)
 
     def test_the_version_is_part_of_every_renders_key(self):
-        """آزمون: the version is part of every renders key."""
+        """آزمون: نسخه جزوِ کلیدِ هر رندر است."""
         m = self.create()
         mid = m["id"]
         first = self.render(mid).json()
@@ -198,7 +198,7 @@ class LockAndVersionTests(MascotApiBase):
 class RenderTests(MascotApiBase):
     """گروهِ آزمون‌های «رندر» — 6 آزمون."""
     def test_render_is_cached_and_registered_in_the_photo_library(self):
-        """آزمون: render is cached and registered in the photo library."""
+        """آزمون: رندر کَش می‌شود و در کتابخانهٔ عکس ثبت می‌شود."""
         m = self.create()
         r1 = self.render(m["id"], bubble={"text": "با چغر چغر تر شو", "kind": "say"})
         self.assertEqual(r1.status_code, 201, r1.content)
@@ -222,7 +222,7 @@ class RenderTests(MascotApiBase):
         self.assertNotEqual(r3.json()["id"], b1["id"])
 
     def test_all_four_sizes_and_every_pose_family(self):
-        """آزمون: all four sizes and every pose family."""
+        """آزمون: هر چهار اندازه و هر خانوادهٔ ژست."""
         m = self.create()
         for size, (w, h) in {"ig_portrait": (1080, 1350), "ig_square": (1080, 1080), "story": (1080, 1920), "wide": (1920, 1080)}.items():
             b = self.render(m["id"], size=size, pose="point_up").json()
@@ -234,7 +234,7 @@ class RenderTests(MascotApiBase):
             self.assertTrue(r.json()["qa"]["ok"], (pose, r.json()["qa"]))
 
     def test_every_background_and_a_custom_colour(self):
-        """آزمون: every background and a custom colour."""
+        """آزمون: هر پس‌زمینه و رنگِ دلخواه."""
         m = self.create()
         for key in scenes.keys():
             self.assertIn(self.render(m["id"], background=key, size="ig_portrait", pose="wave").status_code, (200, 201), key)
@@ -243,7 +243,7 @@ class RenderTests(MascotApiBase):
         self.assertEqual(r.json()["params"]["background"], "#336699")
 
     def test_bad_options_are_refused_in_persian(self):
-        """آزمون: bad options are refused in persian."""
+        """آزمون: گزینه‌های بد به فارسی رد می‌شوند."""
         m = self.create()
         for key, val, msg in (("size", "huge", "اندازه"), ("pose", "dance", "ژست"), ("expression", "evil", "حالت"), ("background", "mars", "پس‌زمینه"), ("prop", "gun", "وسیله")):
             r = self.render(m["id"], **{key: val})
@@ -257,7 +257,7 @@ class RenderTests(MascotApiBase):
         m = self.create()
 
         def no_net(*a, **k):
-            """متدِ «no net». (تودرتو)
+            """جایگزینی که اگر شبکه باز شود آزمون را می‌شکند.
             ورودی: *a، **k.
             """
             raise AssertionError("the mascot must not open a network connection")
@@ -269,7 +269,7 @@ class RenderTests(MascotApiBase):
         self.assertEqual(ComputeJob.objects.count(), 0)
 
     def test_a_render_whose_library_photo_was_deleted_is_made_again(self):
-        """آزمون: a render whose library photo was deleted is made again."""
+        """آزمون: رندری که عکسِ کتابخانه‌اش پاک شده دوباره ساخته می‌شود."""
         m = self.create()
         first = self.render(m["id"]).json()
         PhotoAsset.objects.filter(pk=first["asset"]["id"]).delete()
@@ -281,7 +281,7 @@ class RenderTests(MascotApiBase):
 class ClaimGuardTests(MascotApiBase):
     """گروهِ آزمون‌های «نگهبانِ برداشتن» — 4 آزمون."""
     def test_price_statistics_results_testimonials_and_medical_claims_are_refused(self):
-        """آزمون: price statistics results testimonials and medical claims are refused."""
+        """آزمون: آمارِ قیمت، نتیجه، نظرِ مشتری و ادعاهای پزشکی رد می‌شوند."""
         m = self.create()
         for t, code in (("فقط ۵۰۰ هزار تومان", "price"), ("۹۸٪ رضایت", "statistic"), ("نتیجه تضمینی", "result_claim"), ("مشتری‌های ما می‌گویند عالیه", "testimonial"),
                         ("درمان کمردرد", "medical")):
@@ -296,7 +296,7 @@ class ClaimGuardTests(MascotApiBase):
         self.assertEqual(MascotRender.objects.count(), 0)                                                  # هیچ تصویری ساخته نشد
 
     def test_confirming_the_claim_makes_it_and_records_the_confirmation(self):
-        """آزمون: confirming the claim makes it and records the confirmation."""
+        """آزمون: تأییدِ ادعا آن را اجازه می‌دهد و تأیید را ثبت می‌کند."""
         m = self.create()
         r = self.render(m["id"], bubble={"text": "۵۰۰ هزار تومان"}, allow_claims=True)
         self.assertEqual(r.status_code, 201, r.content)
@@ -305,13 +305,13 @@ class ClaimGuardTests(MascotApiBase):
         self.assertFalse(ok["params"]["claims_confirmed"])
 
     def test_the_suggested_lines_can_all_be_used_as_they_are(self):
-        """آزمون: the suggested lines can all be used as they are."""
+        """آزمون: جمله‌های پیشنهادی همه همین‌طور قابلِ استفاده‌اند."""
         m = self.create()
         for row in self.api.get(f"{self.base}/").json()["lines"][:5]:
             self.assertEqual(self.render(m["id"], bubble={"text": row["text"]}, pose="stand").status_code, 201, row["text"])
 
     def test_preview_warns_before_anything_is_made(self):
-        """آزمون: preview warns before anything is made."""
+        """آزمون: پیش‌نمایش پیش از ساختن هشدار می‌دهد."""
         m = self.create()
         p = self.api.post(f"{self.base}/{m['id']}/preview/", {"pose": "wave", "bubble": {"text": "۹۸٪ رضایت"}}, format="json").json()
         self.assertEqual([c["code"] for c in p["claims"]], ["statistic"])
@@ -321,7 +321,7 @@ class ClaimGuardTests(MascotApiBase):
 class PreviewStickerSheetTests(MascotApiBase):
     """گروهِ آزمون‌های «برگهٔ استیکرِ پیش‌نمایش» — 4 آزمون."""
     def test_preview_is_fast_unsaved_and_can_try_an_unsaved_look(self):
-        """آزمون: preview is fast unsaved and can try an unsaved look."""
+        """آزمون: پیش‌نمایش سریع و ذخیره‌نشده است و ظاهرِ ذخیره‌نشده را می‌آزماید."""
         m = self.create()
         mid = m["id"]
         p = self.api.post(f"{self.base}/{mid}/preview/", {"pose": "wave", "size": "ig_portrait", "background": "gym"}, format="json")
@@ -336,7 +336,7 @@ class PreviewStickerSheetTests(MascotApiBase):
         self.assertEqual((MascotRender.objects.count(), PhotoAsset.objects.count()), (0, 0))
 
     def test_sticker_is_a_transparent_png_in_the_library(self):
-        """آزمون: sticker is a transparent png in the library."""
+        """آزمون: استیکر یک PNG شفاف در کتابخانه است."""
         m = self.create()
         r = self.api.post(f"{self.base}/{m['id']}/sticker/", {"pose": "thumbs_up", "crop": "bust"}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
@@ -356,7 +356,7 @@ class PreviewStickerSheetTests(MascotApiBase):
         self.assertEqual(self.api.post(f"{self.base}/{m['id']}/sticker/", {"pose": "dance"}, format="json").status_code, 400)
 
     def test_model_sheet(self):
-        """آزمون: model sheet."""
+        """آزمون: برگهٔ مدل."""
         m = self.create(name="مربی چغر")
         r = self.api.post(f"{self.base}/{m['id']}/sheet/", format="json")
         self.assertEqual(r.status_code, 201, r.content)
@@ -364,7 +364,7 @@ class PreviewStickerSheetTests(MascotApiBase):
         self.assertEqual(self.api.post(f"{self.base}/{m['id']}/sheet/", format="json").json()["cached"], True)
 
     def test_consistency_check_covers_every_pose_in_four_sizes_and_is_remembered(self):
-        """آزمون: consistency check covers every pose in four sizes and is remembered."""
+        """آزمون: بررسیِ ثبات هر ژست را در چهار اندازه می‌پوشاند و به‌خاطر سپرده می‌شود."""
         m = self.create()
         with mock.patch.object(selftest, "grid", wraps=selftest.grid) as spy:
             r = self.api.post(f"{self.base}/{m['id']}/check/", format="json")
@@ -381,7 +381,7 @@ class PreviewStickerSheetTests(MascotApiBase):
 class ShotsTests(MascotApiBase):
     """گروهِ آزمون‌های «نما‌ها» — 3 آزمون."""
     def test_list_get_download_delete(self):
-        """آزمون: list get download delete."""
+        """آزمون: فهرست، دریافت، دانلود و حذف."""
         m = self.create()
         mid = m["id"]
         a = self.render(mid, pose="wave").json()
@@ -400,7 +400,7 @@ class ShotsTests(MascotApiBase):
         self.assertTrue(PhotoAsset.objects.filter(pk=a["asset"]["id"]).exists())                           # عکسِ کتابخانه می‌ماند
 
     def test_deleting_the_mascot_keeps_the_library_photos(self):
-        """آزمون: deleting the mascot keeps the library photos."""
+        """آزمون: حذفِ ماسکوت عکس‌های کتابخانه را نگه می‌دارد."""
         m = self.create()
         a = self.render(m["id"]).json()
         self.assertEqual(self.api.delete(f"{self.base}/{m['id']}/").status_code, 204)
@@ -409,7 +409,7 @@ class ShotsTests(MascotApiBase):
         self.assertEqual(self.api.get(f"{self.base}/{m['id']}/").status_code, 404)
 
     def test_renders_are_pruned(self):
-        """آزمون: renders are pruned."""
+        """آزمون: رندرها هرس می‌شوند."""
         from . import services
 
         m = self.create()
@@ -422,7 +422,7 @@ class ShotsTests(MascotApiBase):
 class GuardUnitTests(TestCase):
     """گروهِ آزمون‌های «واحدِ نگهبان» — 1 آزمون."""
     def test_confirmed_claims_are_not_blocked_by_the_service(self):
-        """آزمون: confirmed claims are not blocked by the service."""
+        """آزمون: ادعاهای تأییدشده را سرویس مسدود نمی‌کند."""
         from . import services
 
         opts = services.clean_options({"bubble": {"text": "۹۸٪"}, "allow_claims": True})

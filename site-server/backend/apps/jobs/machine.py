@@ -98,7 +98,7 @@ class IllegalTransition(Exception):
 
 
 def label(state: str) -> str:
-    """برچسب.
+    """برچسبِ فارسیِ یک وضعیتِ کار (ناشناخته ⇒ خودِ کد).
     ورودی: state: str؛ خروجی: str.
     برمی‌گرداند: _LABEL.get (state, state)
     """

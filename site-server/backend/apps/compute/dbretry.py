@@ -66,13 +66,13 @@ def call_with_retry(fn, *args, _tries: int | None = None, _what: str = "", **kwa
 def retry_on_lock(fn=None, *, tries: int | None = None):
     """دکوراتور: همان call_with_retry برای یک تابعِ کوتاه و idempotent (فقط یک نوشتن یا چند نوشتنِ بی‌اثرِ تکراری)."""
     def deco(f):
-        """تزئین. (تودرتو)
+        """دکوراتورِ «تلاشِ دوباره هنگامِ قفلِ SQLite» با tries مشخص: تابع را در wrapper می‌پیچد.
         ورودی: f؛ خروجی: مقدارِ wrapper.
         فراخوانی‌ها: functools.wraps، call_with_retry.
         """
         @functools.wraps(f)
         def wrapper(*args, **kwargs):
-            """پوشش. (تودرتو)
+            """تابعِ f را با call_with_retry اجرا می‌کند تا «database is locked» خطا نشود.
             ورودی: *args، **kwargs؛ خروجی: نتیجهٔ call_with_retry.
             برمی‌گرداند: call_with_retry (f, *args, _tries=tries, _what=f.__name__, **kwargs)
             """

@@ -42,7 +42,7 @@ KIND_META = [
 
 
 def _err(message: str, code: str = "looks", http=status.HTTP_400_BAD_REQUEST):
-    """خطا. (داخلی)
+    """پاسخِ خطای هم‌شکل: {"error": {code, message}} با کدِ HTTP (پیش‌فرض ۴۰۰).
     ورودی: message: str، code: str = «looks»، http = …؛ خروجی: Response.
     برمی‌گرداند: Response ({'error': {'code': code, 'message': message}}, status=http)
     """
@@ -50,7 +50,7 @@ def _err(message: str, code: str = "looks", http=status.HTTP_400_BAD_REQUEST):
 
 
 def _store(request, store_id):
-    """فروشگاه. (داخلی)
+    """فروشگاهِ پارامترِ store (اختیاری) را با دسترسیِ «محتوا» (فقط خواندن) برمی‌دارد؛ نبود/نامعتبر ⇒ None.
     ورودی: request، store_id؛ خروجی: None | نتیجهٔ get_store.
     فراخوانی‌ها: access.get_store.
     """
@@ -68,7 +68,7 @@ class PreviewThrottle(AnonRateThrottle):
 
 
 def _usable(row: dict, kind: str) -> bool:
-    """قابل‌استفاده. (داخلی)
+    """آیا این سبک برای نوعِ خروجیِ kind مناسب است؟ سبک‌های «ناامنِ محصول» برای نوع‌های محصولی کنار می‌روند.
     ورودی: row: dict، kind: str؛ خروجی: bool.
     برمی‌گرداند: kind not in compose.PRODUCT_KINDS or bool (row['product_safe'])
     """

@@ -68,7 +68,7 @@ def grid(spec: dict, *, logo: Image.Image | None = None, pose_list: list[str] | 
 
 
 def run(*, pose_list: list[str] | None = None, sizes: tuple[str, ...] | None = None, min_px: float = MIN_PX) -> dict:
-    """اجرا.
+    """خودآزمونِ ماسکوت: همهٔ ژست‌ها و اندازه‌ها را می‌سازد و کنترل‌ها (رنگ، اندازه) را اجرا می‌کند؛ گزارش می‌دهد.
     ورودی: pose_list: list[str] | None = None، sizes: tuple[str, ...] | None = None، min_px:
     float = MIN_PX؛ خروجی: dict.
     """

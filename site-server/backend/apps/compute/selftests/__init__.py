@@ -63,35 +63,35 @@ class Verdict:
 
     @classmethod
     def passed(cls, detail: str = "", **kw):
-        """متدِ «passed». (classmethod)
+        """نتیجهٔ «قبول» با توضیح. (classmethod)
         ورودی: detail: str = «»، **kw؛ خروجی: نتیجهٔ cls.
         """
         return cls(True, detail, **kw)
 
     @classmethod
     def failed(cls, detail: str, **kw):
-        """ناموفق. (classmethod)
+        """نتیجهٔ «رد» با توضیح. (classmethod)
         ورودی: detail: str، **kw؛ خروجی: نتیجهٔ cls.
         """
         return cls(False, detail, **kw)
 
     @classmethod
     def skipped(cls, detail: str):
-        """ردشده. (classmethod)
+        """نتیجهٔ «ردشدنِ بی‌گناه» (skip): آزمون برای این گره موضوع ندارد. (classmethod)
         ورودی: detail: str؛ خروجی: نتیجهٔ cls.
         """
         return cls(False, detail, skip=True)
 
     @classmethod
     def waiting(cls, detail: str, **kw):
-        """منتظر. (classmethod)
+        """نتیجهٔ «منتظر» (wait): شرطِ آزمون هنوز آماده نیست. (classmethod)
         ورودی: detail: str، **kw؛ خروجی: نتیجهٔ cls.
         """
         return cls(False, detail, wait=True, **kw)
 
 
 def _always(node):
-    """همیشه. (داخلی)
+    """شرطِ پیش‌فرضِ آزمون: همیشه اجرا شود.
     ورودی: node؛ خروجی: tuple (2 مقدار).
     """
     return True, ""
@@ -106,7 +106,7 @@ BOOT_BUSY = ("installing", "waiting")
 
 
 def version_tuple(v) -> tuple:
-    """نسخه (چندتایی).
+    """رشتهٔ نسخه را به تاپلِ عددی برای مقایسه تبدیل می‌کند. (چندتایی)
     ورودی: v؛ خروجی: tuple.
     """
     out = []
@@ -172,7 +172,7 @@ _LOADED = {"done": False}
 
 
 def register(test: SelfTest) -> SelfTest:
-    """ثبت.
+    """آزمون را در رجیستری ثبت می‌کند و برمی‌گرداند.
     ورودی: test: SelfTest؛ خروجی: SelfTest.
     """
     REGISTRY[test.key] = test
@@ -240,13 +240,13 @@ class Ctx:
 
     @property
     def caps(self) -> dict:
-        """ویژگیِ محاسبه‌شده (property): توانایی‌ها.
+        """ویژگیِ محاسبه‌شده (property): توانمندی‌های گزارش‌شدهٔ گره.
         خروجی: dict.
         """
         return self.node.capabilities or {}
 
     def job(self, key: str):
-        """کار.
+        """کارِ آزمونِ key را در همین اجرا می‌یابد؛ نبود ⇒ None.
         ورودی: key: str.
         مدل‌ها: ComputeJob.
         """
@@ -256,7 +256,7 @@ class Ctx:
         return ComputeJob.objects.filter(uid=r.job_uid).first() if r and r.job_uid else None
 
     def output_path(self, job, name: str):
-        """مسیرِ خروجی.
+        """مسیرِ فایلِ خروجیِ name از کارِ job.
         ورودی: job، name: str؛ خروجی: نتیجهٔ output_path.
         """
         from .. import services as SV
@@ -264,7 +264,7 @@ class Ctx:
         return SV.output_path(job, name)
 
     def read_output(self, job, name: str) -> bytes | None:
-        """خواندنِ خروجی.
+        """بایت‌های فایلِ خروجی؛ نبود ⇒ None.
         ورودی: job، name: str؛ خروجی: bytes | None.
         فراخوانی‌ها: self.output_path، p.read_bytes.
         """
@@ -275,7 +275,7 @@ class Ctx:
             return None
 
     def read_json(self, job, name: str):
-        """خواندنِ JSON.
+        """فایلِ خروجی را JSON می‌خواند؛ خراب ⇒ None.
         ورودی: job، name: str؛ خروجی: None | نتیجهٔ loads.
         فراخوانی‌ها: self.read_output.
         """
@@ -288,13 +288,13 @@ class Ctx:
             return None
 
     def meta(self, job) -> dict:
-        """فراداده.
+        """فراداده‌ی (meta) نتیجهٔ کار (دستگاه، ...)؛ بدونِ کار ⇒ {}.
         ورودی: job؛ خروجی: dict.
         """
         return ((job.result or {}).get("meta") or {}) if job else {}
 
     def installed_ollama(self) -> list[str]:
-        """متدِ «installed ollama».
+        """فهرستِ مدل‌های Ollama نصب‌شده روی گره.
         خروجی: list[str].
         """
         return [m for m in (self.caps.get("ollama_models") or []) if isinstance(m, str)]

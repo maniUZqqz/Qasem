@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 
 
 def _editing_root() -> Path:
-    """ریشهٔ ویرایش. (داخلی)
+    """پوشهٔ MEDIA_ROOT/generated/editing؛ اگر نبود می‌سازد.
     خروجی: Path.
     """
     path = Path(settings.MEDIA_ROOT) / "generated" / "editing"
@@ -49,7 +49,7 @@ def _editing_root() -> Path:
 
 
 def slim_plan(views: list[dict]) -> list[dict]:
-    """برنامهٔ سبک‌شده.
+    """طرحِ کارگردان را سبک می‌کند: برای هر نما فقط کلیدهای لازم برای ذخیره و نمایش می‌ماند.
     ورودی: views: list[dict]؛ خروجی: list[dict].
     """
     keys = ("id", "tool", "title", "text", "group", "why", "params", "on", "round", "ok", "skipped", "message", "notes")
@@ -57,7 +57,7 @@ def slim_plan(views: list[dict]) -> list[dict]:
 
 
 def slim_critique(report: dict) -> dict:
-    """نقدِ سبک‌شده.
+    """گزارشِ نقدِ کارگردان را به امتیاز، خلاصه و نقدِ بینایی خلاصه می‌کند.
     ورودی: report: dict؛ خروجی: dict.
     """
     return {"score": report["score"], "summary": report["summary"], "vision": report.get("vision"),
@@ -163,7 +163,7 @@ def _queue_fill(job: Job, store, payload: dict, result: dict, final: dict, deliv
 
 
 def _frames_of(video: Path, total: float, n: int = 6) -> list[str]:
-    """فریم‌ها. (داخلی)
+    """از ویدیو n فریمِ پراکنده (با ffmpeg) برای نقدِ بینایی بیرون می‌کشد و مسیرها را برمی‌گرداند.
     ورودی: video: Path، total: float، n: int = 6؛ خروجی: list[str].
     اثر: نوشتن/حذفِ فایل یا پوشه؛ اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: video.with_name،
     subprocess.run، jpg.unlink، jpg.stat، base64.b64encode، jpg.read_bytes.
@@ -190,7 +190,7 @@ def preview_reviewer(job: Job, store, holder: dict):
     from .tasks_editing import _render_slot
 
     def review(project: dict) -> list[str]:
-        """بازبینی. (تودرتو)
+        """پیش‌نمایشِ پروژه را می‌سازد و فریم‌هایش را برای نقدِ بینایی برمی‌گرداند.
         ورودی: project: dict؛ خروجی: list[str].
         اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: folder.mkdir، _frames_of، _editing_root،
         _render_slot، media.media_rel، editor_project.sources.
@@ -210,7 +210,7 @@ def preview_reviewer(job: Job, store, holder: dict):
 
 
 def _options(raw: dict) -> director_loop.Options:
-    """گزینه‌ها. (داخلی)
+    """تنظیماتِ حلقهٔ کارگردان (director_loop.Options) را از ورودیِ خام می‌سازد.
     ورودی: raw: dict؛ خروجی: director_loop.Options.
     فراخوانی‌ها: director_loop.Options.
     """
@@ -227,7 +227,8 @@ def _options(raw: dict) -> director_loop.Options:
 
 @shared_task(bind=True)
 def director_task(self, job_id, payload):
-    """تسکِ Celery: تسکِ کارگردان.
+    """تسکِ Celery: «کارگردان»: ویدیو را تحلیل می‌کند، طرحِ ویرایش و نسخه‌ها را می‌سازد و (در صورتِ
+    انتخاب) پیش‌نمایش و نقدِ بینایی می‌گیرد؛ پیشرفت را در Job می‌نویسد.
     ورودی: job_id، payload؛ خروجی: dict با کلیدهای ok | dict با کلیدهای error.
     مدل‌ها: Job، DirectorDraft؛ خطا: ValueError؛ فراخوانی‌ها: shared_task، job.mark_running،
     captions_mod.clean_language، store_ctx، drafts_mod.purge، job.mark_progress.
@@ -252,7 +253,7 @@ def director_task(self, job_id, payload):
                 missing.append(ref)
 
         def report(fraction, label=""):
-            """گزارش. (تودرتو)
+            """پیشرفت (۰ تا ۰٫۹۹) را به درصد تبدیل می‌کند و روی Job می‌نویسد.
             ورودی: fraction، label = «».
             کار: job.mark_progress (int (100 * max (0.0, min (0.99, fraction))), label)
             """

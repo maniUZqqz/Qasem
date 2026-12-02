@@ -23,7 +23,7 @@ SPEC = {
 
 
 def _available(node):
-    """در دسترس. (داخلی)
+    """آیا گره رندرِ موشنِ همراهِ صدا را می‌تواند؟
     ورودی: node؛ خروجی: tuple (2 مقدار).
     """
     caps = node.capabilities or {}
@@ -54,7 +54,7 @@ def _mix_bytes() -> bytes:
 
 
 def build(ctx):
-    """ساخت.
+    """مشخصاتِ کارِ رندرِ سه‌ثانیه‌ایِ موشن با صدا را می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     payload = {"composition": "Template", "props": {"spec": SPEC}, "scale": 0.5, "crf": 23, "max_seconds": 10, "title": "motion audio selftest", "style": "flat-vector",
@@ -63,7 +63,7 @@ def build(ctx):
 
 
 def check(ctx, job):
-    """بررسی.
+    """فراداده‌ی کار (صدا دارد؟ مدت) را می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.meta، ctx.output_path، Verdict.passed، Verdict.failed، sound.has_audio،
     sound.duration_of.

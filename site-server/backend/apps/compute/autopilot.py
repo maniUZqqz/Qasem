@@ -41,7 +41,7 @@ BACKGROUND_KINDS = ("ollama.pull", "node.models")
 
 
 def code_key(caps: dict) -> str:
-    """کلیدِ کد.
+    """شناسهٔ نسخهٔ کدِ عاملِ گره از توانمندی‌ها (رشتهٔ خالی در نبود).
     ورودی: caps: dict؛ خروجی: str.
     """
     code = caps.get("code") if isinstance(caps.get("code"), dict) else {}
@@ -149,7 +149,7 @@ ONLINE_GAP = 600                  # ثانیه: قطعیِ کوتاه‌تر «�
 
 
 def _presence_path() -> Path:
-    """مسیرِ حضور. (داخلی)
+    """مسیرِ فایلِ ذخیرهٔ وضعِ آنلاین‌بودنِ گره‌ها (node-online-state.json).
     خروجی: Path.
     برمی‌گرداند: Path (settings.NM_DATA_DIR) / 'node-online-state.json'
     """

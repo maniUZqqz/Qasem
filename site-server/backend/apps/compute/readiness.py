@@ -67,7 +67,7 @@ SITE_NAME = re.compile(r"3d/files/downloads/([A-Za-z0-9][A-Za-z0-9._-]{2,120}\.[
 
 
 def _row(key, label, state, detail="", **extra):
-    """ردیف. (داخلی)
+    """یک ردیفِ گزارش (کلید، برچسب، وضع، جزئیات، موارد اضافه) را می‌سازد.
     ورودی: key، label، state، detail = «»، **extra؛ خروجی: dict.
     برمی‌گرداند: {'key': key, 'label': label, 'state': state, 'detail': detail, **extra}
     """
@@ -75,7 +75,7 @@ def _row(key, label, state, detail="", **extra):
 
 
 def _version_of(processing: Path) -> str:
-    """نسخه. (داخلی)
+    """نسخهٔ بستهٔ پردازش را از مسیر می‌خواند؛ خطا ⇒ «؟».
     ورودی: processing: Path؛ خروجی: str.
     فراخوانی‌ها: read_text.
     """
@@ -98,7 +98,7 @@ def mirror_names(processing: Path) -> dict:
             continue
 
         def walk(o):
-            """پیمایش. (تودرتو)
+            """ساختارِ تودرتوی JSON را می‌پیماید و نامِ فایل‌های آینه را جمع می‌کند.
             ورودی: o.
             فراخوانی‌ها: walk.
             """
@@ -143,7 +143,7 @@ def mirror_names(processing: Path) -> dict:
 
 
 def package_rows(processing: Path) -> list:
-    """ردیف‌های بسته.
+    """ردیف‌های «بسته‌های پردازش» (نسخه و وجودِ فایل) برای گزارشِ آمادگی.
     ورودی: processing: Path؛ خروجی: list.
     فراخوانی‌ها: _version_of، U.current_manifest، _row، glob.
     """
@@ -167,7 +167,7 @@ def package_rows(processing: Path) -> list:
 
 
 def mirror_rows(processing: Path) -> list:
-    """ردیف‌های آینه.
+    """ردیف‌های «آینهٔ فایل‌ها» (دانلودهای آماده/ناقص) برای گزارشِ آمادگی.
     ورودی: processing: Path؛ خروجی: list.
     فراخوانی‌ها: mirror_names، _row، U.list_downloads.
     """
@@ -184,7 +184,7 @@ def mirror_rows(processing: Path) -> list:
 
 
 def download_rows() -> list:
-    """دانلودِ ردیف‌ها.
+    """ردیف‌های «دانلود» (تنظیمات و وضعِ دانلودِ خودکار) برای گزارشِ آمادگی.
     خروجی: list.
     فراخوانی‌ها: _row.
     """
@@ -196,7 +196,7 @@ def download_rows() -> list:
 
 
 def automation_rows() -> list:
-    """ردیف‌های خودکارسازی.
+    """ردیف‌های «خودکارها» (روشن/خاموشیِ ویژگی‌های خودکار) برای گزارشِ آمادگی.
     خروجی: list.
     فراخوانی‌ها: _row.
     """
@@ -210,7 +210,7 @@ def automation_rows() -> list:
 
 
 def catalog_rows() -> list:
-    """ردیف‌های فهرست.
+    """ردیف‌های «فهرستِ آزمون‌های خودکار» برای گزارشِ آمادگی.
     خروجی: list.
     فراخوانی‌ها: load_all، _row.
     """
@@ -243,7 +243,7 @@ def _forecast(node: ComputeNode) -> dict:
 
 
 def node_rows(node: ComputeNode) -> list:
-    """ردیف‌های گره.
+    """ردیف‌های وضعِ یک گره (آنلاین، نسخه، آزمون، ...) برای گزارشِ آمادگی.
     ورودی: node: ComputeNode؛ خروجی: list.
     مدل‌ها: SelfTestRun؛ فراخوانی‌ها: U.latest، autopilot.update_wanted، U.update_state،
     _forecast، Counter، _row.
@@ -305,7 +305,8 @@ def node_rows(node: ComputeNode) -> list:
 
 
 def report(node: ComputeNode | None = None) -> dict:
-    """گزارش.
+    """گزارشِ «آمادگیِ صبحِ مالک»: بسته‌ها، آینه، دانلودها، خودکارها، فهرستِ آزمون‌ها و (اگر گره
+    داده شد) وضعِ همان گره.
     ورودی: node: ComputeNode | None = None؛ خروجی: dict.
     مدل‌ها: ComputeNode؛ فراخوانی‌ها: U.source_dir، package_rows، mirror_rows، download_rows،
     automation_rows، catalog_rows.

@@ -49,7 +49,7 @@ class AuditTool(TestCase):
         shutil.rmtree(self.out, ignore_errors=True)
 
     def _patch(self, low_contrast=False):
-        """پچ. (داخلی)
+        """پچِ ابزارِ ممیزی با اندازه‌گیریِ ساختگی.
         ورودی: low_contrast = False؛ خروجی: tuple (3 مقدار).
         فراخوانی‌ها: fake_measure، factory.
         """
@@ -59,7 +59,7 @@ class AuditTool(TestCase):
                 mock.patch.object(runner, "SiteLock", return_value=mock.Mock()))
 
     def test_rows_files_and_contact_sheets(self):
-        """آزمون: rows files and contact sheets."""
+        """آزمون: ردیف‌ها، فایل‌ها و برگه‌های تماس."""
         p1, p2, p3 = self._patch()
         with p1, p2, p3:
             rows = styleaudit.run(self.store, ["pixel-art", "chalkboard"], ["9:16", "16:9"], self.out, plan="chagher", say=lambda *_: None)
@@ -74,7 +74,7 @@ class AuditTool(TestCase):
         self.assertIn("pixel-art", (self.out / "findings.txt").read_text(encoding="utf-8"))
 
     def test_a_style_that_cannot_be_read_is_reported_and_resume_skips_done_work(self):
-        """آزمون: a style that cannot be read is reported and resume skips done work."""
+        """آزمون: سبکِ ناخواندنی گزارش می‌شود و ازسرگیری کارِ انجام‌شده را رد می‌کند."""
         p1, p2, p3 = self._patch(low_contrast=True)
         with p1, p2, p3:
             rows = styleaudit.run(self.store, ["pixel-art"], ["9:16"], self.out, plan="store", say=lambda *_: None)
@@ -83,13 +83,13 @@ class AuditTool(TestCase):
         self.assertEqual(again, [])
 
     def test_the_render_tool_missing_is_a_clear_error(self):
-        """آزمون: the render tool missing is a clear error."""
+        """آزمون: نبودِ ابزارِ رندر خطای روشن است."""
         with mock.patch.object(qa_browser, "available", return_value=(False, "no chrome")):
             with self.assertRaises(RuntimeError):
                 styleaudit.run(self.store, ["pixel-art"], ["9:16"], self.out)
 
     def test_management_command(self):
-        """آزمون: management command."""
+        """آزمون: فرمانِ مدیریتی."""
         p1, p2, p3 = self._patch()
         buf = io.StringIO()
         with p1, p2, p3:
@@ -98,7 +98,7 @@ class AuditTool(TestCase):
         self.assertTrue((self.out / "glitch-art__9x16.json").exists())
 
     def test_every_catalog_style_gets_a_spec_in_both_aspects(self):
-        """آزمون: every catalog style gets a spec in both aspects."""
+        """آزمون: هر سبکِ کاتالوگ در هر دو نسبت مشخصات می‌گیرد."""
         for st in catalog.STYLES:
             for asp in ("9:16", "16:9"):
                 spec = styleaudit.audit_spec(self.store, st["id"], asp, plan="chagher")

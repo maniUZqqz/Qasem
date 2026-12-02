@@ -27,7 +27,7 @@ TAGS_MAX = 40
 
 
 def _error(code: str, message: str) -> Response:
-    """خطا. (داخلی)
+    """پاسخِ خطای هم‌شکل: {"error": {code, message}} با کدِ ۴۰۰.
     ورودی: code: str، message: str؛ خروجی: Response.
     برمی‌گرداند: Response ({'error': {'code': code, 'message': message}},
     status=status.HTTP_400_BAD_REQUEST)

@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 
 
 def _err(message: str, code: str = "regen", http=status.HTTP_400_BAD_REQUEST):
-    """خطا. (داخلی)
+    """پاسخِ خطای هم‌شکل: {"error": {code, message}} با کدِ HTTP (پیش‌فرض ۴۰۰).
     ورودی: message: str، code: str = «regen»، http = …؛ خروجی: Response.
     برمی‌گرداند: Response ({'error': {'code': code, 'message': message}}, status=http)
     """
@@ -46,7 +46,7 @@ def _err(message: str, code: str = "regen", http=status.HTTP_400_BAD_REQUEST):
 
 
 def _dispatch(task, *args) -> None:
-    """توزیع. (داخلی)
+    """تسکِ Celery را در صف می‌گذارد؛ اگر صف/بروکر در دسترس نبود بی‌صدا رد می‌شود تا درخواستِ کاربر نشکند.
     ورودی: task، *args.
     اثر: صف‌کردنِ تسکِ Celery: task؛ فراخوانی‌ها: task.delay، logger.warning، task.
     """
@@ -58,7 +58,7 @@ def _dispatch(task, *args) -> None:
 
 
 def version_dict(v: RegenVersion) -> dict:
-    """نسخه (دیکشنری).
+    """یک نسخهٔ بازسازی (RegenVersion) را برای API به dict تبدیل می‌کند: فایل‌ها، آمار، طرح و نشانی‌ها. (دیکشنری)
     ورودی: v: RegenVersion؛ خروجی: dict.
     فراخوانی‌ها: v.get_state_display، v.get_mode_display، services.media_url.
     """
@@ -89,7 +89,8 @@ def version_dict(v: RegenVersion) -> dict:
 
 
 def session_dict(s: RegenSession, *, versions: bool = True) -> dict:
-    """نشست (دیکشنری).
+    """نشستِ بازسازی (RegenSession) را برای API به dict تبدیل می‌کند: نسخهٔ جاری، تصویرِ نتیجه و
+    (اگر versions) همهٔ نسخه‌ها. (دیکشنری)
     ورودی: s: RegenSession، versions: bool = True؛ خروجی: dict.
     فراخوانی‌ها: services.media_url، services.max_seconds، version_dict، asm.smart_possible.
     """
@@ -173,7 +174,7 @@ class SessionView(APIView):
     permission_classes = [IsAuthenticated]
 
     def _get(self, request, store_id, pk, write=False):
-        """گرفتن. (داخلی)
+        """نشستِ بازسازیِ pk را فقط در همین فروشگاه برمی‌دارد (با دسترسیِ «محتوا»).
         ورودی: request، store_id، pk، write = False؛ خروجی: نتیجهٔ first.
         """
         store = access.get_store(request.user, store_id, access.CONTENT, write=write)
@@ -322,7 +323,7 @@ class VersionView(APIView):
     permission_classes = [IsAuthenticated]
 
     def _get(self, request, store_id, pk, write=False):
-        """گرفتن. (داخلی)
+        """نسخهٔ بازسازیِ pk را فقط اگر نشستش در همین فروشگاه باشد برمی‌دارد.
         ورودی: request، store_id، pk، write = False؛ خروجی: نتیجهٔ first.
         """
         store = access.get_store(request.user, store_id, access.CONTENT, write=write)

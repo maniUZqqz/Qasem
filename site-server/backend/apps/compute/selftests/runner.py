@@ -33,7 +33,7 @@ S = SelfTestResult.State
 
 
 def node_code_id(caps: dict) -> str:
-    """شناسهٔ کدِ گره.
+    """شناسهٔ نسخهٔ کدِ عاملِ گره از توانمندی‌های گزارش‌شده (تا ۱۶ نویسه).
     ورودی: caps: dict؛ خروجی: str.
     """
     c = caps.get("code") if isinstance(caps.get("code"), dict) else {}
@@ -41,14 +41,14 @@ def node_code_id(caps: dict) -> str:
 
 
 def active_run(node) -> SelfTestRun | None:
-    """اجرای فعال.
+    """اجرای در حالِ انجامِ آزمونِ خودکارِ گره؛ نبود ⇒ None.
     ورودی: node؛ خروجی: SelfTestRun | None.
     """
     return SelfTestRun.objects.filter(node=node, state=SelfTestRun.State.RUNNING).order_by("-created_at").first()
 
 
 def latest_run(node) -> SelfTestRun | None:
-    """اجرای آخرین.
+    """آخرین اجرای آزمونِ خودکارِ گره؛ نبود ⇒ None.
     ورودی: node؛ خروجی: SelfTestRun | None.
     """
     return SelfTestRun.objects.filter(node=node).order_by("-created_at").first()
@@ -142,7 +142,7 @@ def _with_deps(chosen: list) -> list:
 # ───────────────────────────── گام‌ها
 
 def _final(r: SelfTestResult, state: str, detail: str = "", **kw) -> None:
-    """نهایی. (داخلی)
+    """نتیجهٔ یک آزمون را با وضعِ نهایی، جزئیات (تا ۱۵۰۰ نویسه) و زمانِ پایان ذخیره می‌کند.
     ورودی: r: SelfTestResult، state: str، detail: str = «»، **kw.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: r.save.
     """
@@ -155,7 +155,7 @@ def _final(r: SelfTestResult, state: str, detail: str = "", **kw) -> None:
 
 
 def _gpu_needed(t, ctx) -> bool:
-    """موردنیازِ GPU. (داخلی)
+    """آیا این آزمون به GPU نیاز دارد؟ (gpu_required می‌تواند ثابت یا تابعِ زمینه باشد).
     ورودی: t، ctx؛ خروجی: bool.
     فراخوانی‌ها: g.
     """
@@ -167,7 +167,7 @@ def _gpu_needed(t, ctx) -> bool:
 
 
 def _enqueue(node, spec) -> ComputeJob:
-    """افزودن به صف. (داخلی)
+    """برای آزمونِ spec یک کارِ کوچکِ واقعی در صفِ گره می‌سازد (فایل‌های ورودی در پوشهٔ موقت).
     ورودی: node، spec؛ خروجی: ComputeJob.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ افزودن به صفِ پردازش (compute)؛ فراخوانی‌ها: tempfile.mkdtemp،
     SV.enqueue، shutil.rmtree، p.write_bytes.
@@ -186,7 +186,7 @@ def _enqueue(node, spec) -> ComputeJob:
 
 
 def _apply_verdict(t, r, ctx, v: Verdict, job=None) -> None:
-    """اعمالِ حکم. (داخلی)
+    """حکمِ آزمون را روی نتیجه می‌نشاند: وضعیت، دستگاه (CPU یا GPU)، هشدار و جزئیات.
     ورودی: t، r، ctx، v: Verdict، job = None.
     فراخوانی‌ها: _final، ctx.meta، _gpu_needed، QV.job_outputs.
     """
@@ -211,7 +211,7 @@ def _apply_verdict(t, r, ctx, v: Verdict, job=None) -> None:
 
 
 def _evaluate_job(t, r, ctx, job) -> None:
-    """کارِ evaluate. (داخلی)
+    """نتیجهٔ کارِ آزمون را می‌سنجد و وضعِ آزمون را (قبول/رد) تعیین می‌کند.
     ورودی: t، r، ctx، job.
     فراخوانی‌ها: _apply_verdict، t.check، _final، logger.exception، Verdict.failed، ctx.meta.
     """
@@ -230,7 +230,7 @@ def _evaluate_job(t, r, ctx, job) -> None:
 
 
 def _bootstrap_note(node, kind):
-    """راه‌اندازی اولیهٔ یادداشت. (داخلی)
+    """اگر راه‌اندازیِ اولیهٔ گره می‌گوید این نوعِ کار ممکن نیست، یادداشتِ دلیلش را می‌دهد؛ وگرنه خالی.
     ورودی: node، kind؛ خروجی: None | tuple (2 مقدار).
     """
     boot = (node.capabilities or {}).get("bootstrap") or {}
@@ -243,7 +243,7 @@ def _bootstrap_note(node, kind):
 
 
 def _step_queued(t, r, ctx, job) -> None:
-    """مرحله در صف. (داخلی)
+    """بررسیِ آزمونی که کارش هنوز در صف است: تا مهلتِ انتظار صبر می‌کند، بعد وضعش را تعیین می‌کند.
     ورودی: t، r، ctx، job.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: _bootstrap_note، SV.motion_blocked،
     scope.user_work_reason، r.save، SV.kind_unsupported، SV.cancel.
@@ -429,7 +429,7 @@ def _gate(t, r, ctx) -> bool:
 
 
 def _step_virtual(t, r, ctx) -> None:
-    """مجازیِ مرحله. (داخلی)
+    """گامِ آزمونِ «مجازی» (بدونِ کارِ جداگانه؛ از روی نتیجهٔ آزمون‌های دیگر): اجرا و ثبتِ نتیجه.
     ورودی: t، r، ctx.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: Ctx، _apply_verdict، t.virtual، r.save،
     logger.exception، Verdict.failed.
@@ -456,7 +456,8 @@ def _step_virtual(t, r, ctx) -> None:
 
 
 def _step(t, r, ctx) -> None:
-    """مرحله. (داخلی)
+    """یک گام از پیشرفتِ آزمون: آزمونِ در انتظار را شروع می‌کند و آزمونِ در جریان را ارزیابی می‌کند
+    (مجازی یا کارِ واقعی).
     ورودی: t، r، ctx.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeJob؛ فراخوانی‌ها: _step_queued، t.available،
     _hold_for_user، t.build، r.save، _step_virtual.
@@ -552,7 +553,7 @@ def advance(run: SelfTestRun) -> dict:
 
 
 def finish_run(run: SelfTestRun, node=None) -> None:
-    """پایانِ اجرا.
+    """اجرا را FINISHED می‌کند و زمانِ پایان را می‌نویسد.
     ورودی: run: SelfTestRun، node = None.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: run.save، logger.exception، requeue_after_pass.
     """
@@ -573,7 +574,7 @@ def finish_run(run: SelfTestRun, node=None) -> None:
 
 
 def advance_all() -> dict:
-    """پیش‌بردنِ all.
+    """همهٔ اجراهای در حالِ انجام را یک گام جلو می‌برد (برای beat)؛ برمی‌گرداند {runs, finished}.
     خروجی: dict.
     مدل‌ها: SelfTestRun؛ فراخوانی‌ها: logger.exception، advance.
     """
@@ -624,7 +625,7 @@ def rerun(run: SelfTestRun, key: str) -> SelfTestResult | None:
 # ───────────────────────────── گزارش برای پنل
 
 def result_json(r: SelfTestResult) -> dict:
-    """نتیجه (JSON).
+    """نتیجهٔ یک آزمون را برای API به dict تبدیل می‌کند (کلید، برچسب، گروه، وضع، جزئیات). (JSON)
     ورودی: r: SelfTestResult؛ خروجی: dict.
     فراخوانی‌ها: r.get_state_display.
     """
@@ -637,7 +638,7 @@ def result_json(r: SelfTestResult) -> dict:
 
 
 def summary_of(results) -> dict:
-    """خلاصه.
+    """شمارش‌های خلاصهٔ نتیجه‌ها: لازم، قبول، رد، ردشده... و حکمِ کلی.
     ورودی: results؛ خروجی: dict.
     """
     required = [r for r in results if not r.optional and r.state != S.SKIPPED]
@@ -651,7 +652,7 @@ def summary_of(results) -> dict:
 
 
 def run_json(run: SelfTestRun, with_results: bool = True) -> dict:
-    """اجرای JSON.
+    """یک اجرای آزمونِ خودکار را برای API به dict تبدیل می‌کند؛ with_results ⇒ نتیجه‌ها هم می‌آیند.
     ورودی: run: SelfTestRun، with_results: bool = True؛ خروجی: dict.
     فراخوانی‌ها: run.get_state_display، summary_of، result_json.
     """

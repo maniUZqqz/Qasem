@@ -75,7 +75,7 @@ class FakeNode(threading.Thread):
         self.warnings = []
 
     def run(self):
-        """اجرا.
+        """گرهٔ ساختگی را اجرا می‌کند.
         اثر: انتظار (sleep)؛ فراخوانی‌ها: agent.Site، p.start، stop_flag.is_set، agent.run_job،
         p.stop، site.post.
         """
@@ -154,7 +154,7 @@ class NodeRenderTests(LiveServerTestCase):
 
     # ------------------------------------------------------------------ helpers
     def data(self, with_title=False, **fmt):
-        """داده.
+        """دادهٔ پروژه با عنوان.
         ورودی: with_title = False، **fmt؛ خروجی: dict با کلیدهای format/tracks/export.
         """
         tracks = [{"kind": "video", "clips": [
@@ -165,7 +165,7 @@ class NodeRenderTests(LiveServerTestCase):
         return {"format": {"width": 320, "height": 240, "fps": 25, **fmt}, "tracks": tracks, "export": {"preset": "draft"}}
 
     def start_node(self, **kw):
-        """شروعِ گره.
+        """گره را شروع می‌کند.
         ورودی: **kw؛ خروجی: tuple (2 مقدار).
         اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNode؛ فراخوانی‌ها: objects.create، FakeNode،
         fake.start.
@@ -181,7 +181,7 @@ class NodeRenderTests(LiveServerTestCase):
         return node, fake
 
     def render(self, data):
-        """رندر.
+        """پروژه را رندر می‌کند.
         ورودی: data؛ خروجی: tuple (2 مقدار).
         مدل‌ها: Job، VideoProject؛ فراخوانی‌ها: client.post، r.json.
         """
@@ -195,7 +195,7 @@ class NodeRenderTests(LiveServerTestCase):
         return job, project
 
     def render_draft(self, data):
-        """رندرِ پیش‌نویس.
+        """پیش‌نویس را رندر می‌کند.
         ورودی: data؛ خروجی: tuple (2 مقدار).
         مدل‌ها: Job، VideoProject؛ فراخوانی‌ها: client.post، r.json.
         """
@@ -215,7 +215,7 @@ class NodeRenderTests(LiveServerTestCase):
         return mock.patch.multiple(placement, HEAVY_SITE_SECONDS=0.001, NODE_FIXED_SECONDS=0.0, LINK_DOWN_BPS=1e12, LINK_UP_BPS=1e12, **extra)
 
     def played(self, project):
-        """متدِ «played».
+        """خروجیِ رندرِ پروژه را برای پخش‌کردن (مسیرِ فایلِ نتیجه) برمی‌گرداند.
         ورودی: project؛ خروجی: dict با کلیدهای w/h/dur/audio.
         فراخوانی‌ها: probe.
         """
@@ -227,7 +227,7 @@ class NodeRenderTests(LiveServerTestCase):
 
     # ------------------------------------------------------------------ the happy path
     def test_the_final_export_is_made_on_the_node_and_comes_home_intact(self):
-        """آزمون: the final export is made on the node and comes home intact."""
+        """آزمون: خروجیِ نهایی روی گره ساخته می‌شود و سالم به خانه برمی‌گردد."""
         _node, fake = self.start_node()
         job, project = self.render(self.data())
         self.assertEqual(job.state, "COMPLETED", job.error)
@@ -248,7 +248,7 @@ class NodeRenderTests(LiveServerTestCase):
         self.assertEqual(rows["jobs"][0]["where"], "node:gpu-fake")
 
     def test_a_second_export_of_the_same_project_downloads_no_originals_again(self):
-        """آزمون: a second export of the same project downloads no originals again."""
+        """آزمون: خروجیِ دومِ همان پروژه اصل‌ها را دوباره دانلود نمی‌کند."""
         self.start_node()
         data = self.data()
         counted = {"bytes": 0}
@@ -257,7 +257,7 @@ class NodeRenderTests(LiveServerTestCase):
         real = transfer._iter_file
 
         def spy(path, start, end):
-            """متدِ «spy». (تودرتو)
+            """جاسوسِ خواندنِ فایل: همان خواندنِ واقعی را اجرا می‌کند و تکه‌های خوانده‌شده را ثبت می‌کند.
             ورودی: path، start، end؛ خروجی: generator.
             """
             for chunk in real(path, start, end):
@@ -274,7 +274,7 @@ class NodeRenderTests(LiveServerTestCase):
         self.assertEqual(counted["bytes"], first, "the second one used the node's cache")
 
     def test_draft_renders_stay_on_the_site(self):
-        """آزمون: draft renders stay on the site."""
+        """آزمون: پیش‌نویس‌های رندر روی سایت می‌مانند."""
         _node, fake = self.start_node()
         data = self.data()
         r = self.client.post(f"{self.base}/editor/projects/", json.dumps({"title": "p", "data": data}), content_type="application/json")
@@ -288,7 +288,7 @@ class NodeRenderTests(LiveServerTestCase):
 
     # ------------------------------------------------------------------ quick drafts (placement.py)
     def test_a_heavy_draft_whose_originals_the_node_holds_is_made_there_and_says_so(self):
-        """آزمون: a heavy draft whose originals the node holds is made there and says so."""
+        """آزمون: پیش‌نویسِ سنگین که گره اصل‌هایش را دارد آنجا ساخته می‌شود و می‌گوید."""
         _node, fake = self.start_node(cache=self.prefixes())
         with self.heavy():
             job, project = self.render_draft(self.data())
@@ -312,7 +312,7 @@ class NodeRenderTests(LiveServerTestCase):
         self.assertEqual((rows["exports"][0]["where"], rows["exports"][0]["node"], rows["exports"][0]["quality"]), ("node", "gpu-fake", "draft"))
 
     def test_a_heavy_draft_stays_on_the_site_when_the_node_would_have_to_download_the_originals_slowly(self):
-        """آزمون: a heavy draft stays on the site when the node would have to download the
+        """آزمون: پیش‌نویسِ سنگین وقتی گره باید اصل‌ها را کند دانلود کند روی سایت می‌ماند.
         originals slowly.
         """
         _node, fake = self.start_node(cache=[])                # online and ready, but holds nothing
@@ -325,14 +325,14 @@ class NodeRenderTests(LiveServerTestCase):
         self.assertGreater(job.context["placement"]["uncached_bytes"], 100_000)
 
     def test_the_same_slow_line_does_not_matter_once_the_node_holds_the_originals(self):
-        """آزمون: the same slow line does not matter once the node holds the originals."""
+        """آزمون: خطِ کندِ یکسان وقتی گره اصل‌ها را دارد اهمیتی ندارد."""
         _node, fake = self.start_node(cache=self.prefixes())
         with self.heavy(), mock.patch.object(placement, "LINK_DOWN_BPS", 10.0):
             job, project = self.render_draft(self.data())
         self.assertEqual((project.render_info["where"], len(fake.jobs)), ("node", 1))
 
     def test_an_old_agent_that_reports_no_cache_is_treated_as_holding_nothing(self):
-        """آزمون: an old agent that reports no cache is treated as holding nothing."""
+        """آزمون: عاملِ قدیمیِ بدونِ گزارشِ کَش چیزی نگه نمی‌دارد."""
         _node, fake = self.start_node()                        # no "cache" key at all
         with self.heavy(), mock.patch.object(placement, "LINK_DOWN_BPS", 10.0):
             job, project = self.render_draft(self.data())
@@ -340,14 +340,14 @@ class NodeRenderTests(LiveServerTestCase):
         self.assertEqual(job.context["placement"]["reason"], "transfer_bound")
 
     def test_small_originals_are_worth_uploading_even_when_the_node_holds_none(self):
-        """آزمون: small originals are worth uploading even when the node holds none."""
+        """آزمون: اصل‌های کوچک حتی وقتی گره ندارد ارزشِ آپلود دارند."""
         _node, fake = self.start_node(cache=[])
         with self.heavy():                                     # the line is fast: the few hundred KB of the test clips cost nothing
             job, project = self.render_draft(self.data())
         self.assertEqual((project.render_info["where"], len(fake.jobs)), ("node", 1))
 
     def test_a_busy_node_is_not_given_a_draft(self):
-        """آزمون: a busy node is not given a draft."""
+        """آزمون: گرهٔ مشغول پیش‌نویس نمی‌گیرد."""
         node, fake = self.start_node(cache=self.prefixes())
         from apps.compute.models import ComputeJob
 
@@ -358,7 +358,7 @@ class NodeRenderTests(LiveServerTestCase):
         self.assertEqual(job.context["placement"]["reason"], "busy")
 
     def test_a_draft_never_goes_to_the_node_when_the_shop_chose_the_site_only(self):
-        """آزمون: a draft never goes to the node when the shop chose the site only."""
+        """آزمون: وقتی فروشگاه «فقط سایت» انتخاب کرده پیش‌نویس هرگز به گره نمی‌رود."""
         _node, fake = self.start_node(cache=self.prefixes())
         data = self.data()
         data["export"] = {"preset": "draft", "where": "server"}
@@ -368,7 +368,7 @@ class NodeRenderTests(LiveServerTestCase):
         self.assertNotIn("placement", job.context, "not even asked")
 
     def test_no_node_online_a_heavy_draft_is_made_on_the_site_quietly(self):
-        """آزمون: no node online a heavy draft is made on the site quietly."""
+        """آزمون: بدونِ گرهٔ آنلاین پیش‌نویسِ سنگین بی‌صدا روی سایت ساخته می‌شود."""
         with self.heavy():
             job, project = self.render_draft(self.data())
         self.assertEqual(job.state, "COMPLETED", job.error)
@@ -376,7 +376,7 @@ class NodeRenderTests(LiveServerTestCase):
         self.assertEqual(job.context["placement"]["reason"], "offline")
 
     def test_a_node_that_fails_the_draft_is_replaced_by_the_site_with_a_sentence(self):
-        """آزمون: a node that fails the draft is replaced by the site with a sentence."""
+        """آزمون: گرهٔ شکست‌خورده در پیش‌نویس با یک جمله با سایت جایگزین می‌شود."""
         self.start_node(missing_filter=True, cache=self.prefixes())
         with self.heavy():
             job, project = self.render_draft(self.data())
@@ -389,13 +389,13 @@ class NodeRenderTests(LiveServerTestCase):
         self.assertEqual(job.context["where"], "server")
 
     def test_a_node_that_never_picks_the_draft_up_is_given_up_on_quickly(self):
-        """آزمون: a node that never picks the draft up is given up on quickly."""
+        """آزمون: گره‌ای که پیش‌نویس را برنمی‌دارد زود رها می‌شود."""
         ComputeNode.objects.create(name="gpu-sleepy", token="sleepy", last_seen=timezone.now(),
                                    capabilities={"ffmpeg": True, "edit": {"v": 1, "render": True, "cache": self.prefixes()}})
         stop = threading.Event()
 
         def keep_alive():
-            """متدِ «keep alive». (تودرتو)
+            """نخِ کمکی: تا پایانِ آزمون ضربانِ گره را زنده نگه می‌دارد.
             اثر: نوشتن در دیتابیس؛ انتظار (sleep)؛ مدل‌ها: ComputeNode؛ فراخوانی‌ها:
             stop.is_set.
             """
@@ -427,7 +427,7 @@ class NodeRenderTests(LiveServerTestCase):
         stop = threading.Event()
 
         def claim_and_stall():
-            """برداشتن و stall. (تودرتو)
+            """نخِ کمکی: کار را می‌گیرد و می‌ایستد (گرهٔ گیرکرده).
             اثر: نوشتن در دیتابیس؛ انتظار (sleep)؛ مدل‌ها: ComputeNode، ComputeJob؛ فراخوانی‌ها:
             stop.is_set.
             """
@@ -451,7 +451,7 @@ class NodeRenderTests(LiveServerTestCase):
         self.assertTrue(ComputeJob.objects.filter(kind="edit.render", cancel_requested=True).exists(), "the node is told to stop")
 
     def test_the_shop_can_ask_for_the_site_only(self):
-        """آزمون: the shop can ask for the site only."""
+        """آزمون: فروشگاه می‌تواند «فقط سایت» بخواهد."""
         _node, fake = self.start_node()
         data = self.data()
         data["export"] = {"preset": "draft", "where": "server"}
@@ -462,7 +462,7 @@ class NodeRenderTests(LiveServerTestCase):
 
     # ------------------------------------------------------------------ fallbacks
     def test_no_node_online_means_the_site_renders_quietly(self):
-        """آزمون: no node online means the site renders quietly."""
+        """آزمون: بدونِ گرهٔ آنلاین سایت بی‌صدا رندر می‌کند."""
         job, project = self.render(self.data())
         self.assertEqual(job.state, "COMPLETED", job.error)
         self.assertEqual((project.render_info["where"], project.render_info["fallback"]), ("server", ""))
@@ -483,7 +483,7 @@ class NodeRenderTests(LiveServerTestCase):
         self.assertFalse(project.output)
 
     def test_a_node_on_record_but_offline_makes_the_final_export_wait_not_fail(self):
-        """آزمون: a node on record but offline makes the final export wait not fail."""
+        """آزمون: گرهٔ ثبت‌شدهٔ آفلاین خروجیِ نهایی را منتظر می‌گذارد نه شکست."""
         ComputeNode.objects.create(name="gpu-off", token="off", last_seen=timezone.now() - timedelta(hours=2), capabilities={"ffmpeg": True, "edit": {"v": 1, "render": True}})
         with mock.patch("apps.compute.park.gate", return_value=True) as gate:
             job, project = self.render(self.data())
@@ -496,7 +496,7 @@ class NodeRenderTests(LiveServerTestCase):
         self.assertTrue(snaps, "the snapshot is kept: the queue wakes the same task with the same arguments when the node is back")
 
     def test_when_the_queue_cannot_park_the_job_the_render_still_does_not_run_on_the_site(self):
-        """آزمون: when the queue cannot park the job the render still does not run on the site."""
+        """آزمون: وقتی صف نمی‌تواند کار را پارک کند رندر باز هم روی سایت اجرا نمی‌شود."""
         ComputeNode.objects.create(name="gpu-off2", token="off2", last_seen=timezone.now() - timedelta(hours=2), capabilities={"ffmpeg": True, "edit": {"v": 1, "render": True}})
         job, project = self.render(self.data())          # eager test mode: park.gate declines, the node is off
         self.assertEqual(job.state, "FAILED")
@@ -504,13 +504,13 @@ class NodeRenderTests(LiveServerTestCase):
         self.assertFalse(project.output)
 
     def test_a_final_render_waits_in_the_queue_without_giving_up_and_says_so_in_persian(self):
-        """آزمون: a final render waits in the queue without giving up and says so in persian."""
+        """آزمون: رندرِ نهایی بی‌تسلیم در صف می‌ماند و به فارسی می‌گوید."""
         node = ComputeNode.objects.create(name="gpu-sleepy", token="sleepy", last_seen=timezone.now(),
                                           capabilities={"ffmpeg": True, "edit": {"v": 1, "render": True}})
         stop = threading.Event()
 
         def keep_alive():
-            """متدِ «keep alive». (تودرتو)
+            """نخِ کمکی: تا پایانِ آزمون ضربانِ گره را زنده نگه می‌دارد.
             اثر: نوشتن در دیتابیس؛ انتظار (sleep)؛ مدل‌ها: ComputeNode؛ فراخوانی‌ها:
             stop.is_set.
             """
@@ -536,12 +536,12 @@ class NodeRenderTests(LiveServerTestCase):
         self.assertTrue(ComputeJob.objects.filter(kind="edit.render", state="CANCELLED").exists(), "only the user's cancel ended it, and the node job is cancelled with it")
 
     def test_a_draft_still_gives_up_on_a_silent_node_and_uses_the_site(self):
-        """آزمون: a draft still gives up on a silent node and uses the site."""
+        """آزمون: پیش‌نویس هنوز از گرهٔ ساکت می‌گذرد و از سایت استفاده می‌کند."""
         ComputeNode.objects.create(name="gpu-sleepy2", token="sleepy2", last_seen=timezone.now(), capabilities={"ffmpeg": True, "edit": {"v": 1, "render": True}})
         stop = threading.Event()
 
         def keep_alive():
-            """متدِ «keep alive». (تودرتو)
+            """نخِ کمکی: تا پایانِ آزمون ضربانِ گره را زنده نگه می‌دارد.
             اثر: نوشتن در دیتابیس؛ انتظار (sleep)؛ مدل‌ها: ComputeNode؛ فراخوانی‌ها:
             stop.is_set.
             """
@@ -560,7 +560,7 @@ class NodeRenderTests(LiveServerTestCase):
         self.assertEqual(project.render_info["where"], "server")
 
     def test_a_node_without_the_capability_is_not_chosen(self):
-        """آزمون: a node without the capability is not chosen."""
+        """آزمون: گرهٔ بدونِ قابلیت انتخاب نمی‌شود."""
         ComputeNode.objects.create(name="gpu-old", token="old", last_seen=timezone.now(), capabilities={"ffmpeg": True, "edit": {"v": 1, "render": False, "missing": ["ass"]}})
         node, why = noderender.pick_node()
         self.assertIsNone(node)
@@ -568,7 +568,7 @@ class NodeRenderTests(LiveServerTestCase):
 
     # ------------------------------------------------------------------ titles and the encoder
     def test_persian_titles_ship_their_fonts_and_pass_the_nodes_self_test(self):
-        """آزمون: persian titles ship their fonts and pass the nodes self test."""
+        """آزمون: عنوان‌های فارسی فونت‌هایشان را می‌آورند و خودآزمونِ گره را می‌گذرانند."""
         _node, fake = self.start_node()
         job, project = self.render(self.data(with_title=True))
         self.assertEqual(job.state, "COMPLETED", job.error)
@@ -594,13 +594,13 @@ class NodeRenderTests(LiveServerTestCase):
         self.assertIn("graph", cmp.build_graph(timeline, portable=True).__dict__ or {"graph": 1})
 
     def test_a_node_that_lays_text_out_differently_is_refused_before_it_renders(self):
-        """آزمون: a node that lays text out differently is refused before it renders."""
+        """آزمون: گره‌ای که متن را متفاوت می‌چیند پیش از رندر رد می‌شود."""
         self.start_node()
         real = noderender.selftest
         test = real()
 
         def wrong():
-            """متدِ «wrong». (تودرتو)
+            """جایگزینِ سنجش: انتظارِ چیدمانِ متن را عمداً غلط می‌گوید.
             خروجی: dict.
             """
             return {**test, "expect": {**test["expect"], "count": test["expect"]["count"] * 3}}
@@ -613,7 +613,7 @@ class NodeRenderTests(LiveServerTestCase):
         self.assertFalse(project.output)
 
     def test_nvenc_that_cannot_encode_falls_back_and_says_which_encoder_made_the_file(self):
-        """آزمون: nvenc that cannot encode falls back and says which encoder made the file."""
+        """آزمون: nvenc ِ ناتوان از رمزگذاری برمی‌گردد و می‌گوید کدام رمزگذار فایل را ساخت."""
         _node, fake = self.start_node(nvenc=True)
         job, project = self.render(self.data())
         self.assertEqual(job.state, "COMPLETED", job.error)
@@ -627,7 +627,7 @@ class NodeRenderTests(LiveServerTestCase):
 
     # ------------------------------------------------------------------ cancel
     def timeline(self, data):
-        """متدِ «timeline».
+        """خطِ زمانِ پروژه را برای آزمون با editor_project می‌سازد.
         ورودی: data؛ خروجی: نتیجهٔ from_project.
         فراخوانی‌ها: editor_project.sources، tl.from_project.
         """
@@ -637,7 +637,7 @@ class NodeRenderTests(LiveServerTestCase):
             return tl.from_project(data, resolve)
 
     def test_cancelling_a_node_render_stops_the_node_and_leaves_no_file(self):
-        """آزمون: cancelling a node render stops the node and leaves no file."""
+        """آزمون: لغوِ رندرِ گره گره را می‌ایستاند و فایلی نمی‌ماند."""
         _node, fake = self.start_node()
         long_clip = make_video(Path(MEDIA) / "uploads/videos/nr_long.mp4", seconds=40, size="640x480")
         up = UploadedVideo.objects.create(store=self.store, title="بلند", video="uploads/videos/nr_long.mp4", state="READY", duration=40.0, has_audio=True)
@@ -649,14 +649,14 @@ class NodeRenderTests(LiveServerTestCase):
         seen = {"rendering": False}
 
         def progress(frac, label):
-            """پیشرفت. (تودرتو)
+            """callback ِ پیشرفت: وقتی برچسب نشان بدهد رندر روی گره است این را یادداشت می‌کند.
             ورودی: frac، label.
             """
             if "رندر روی سرورِ پردازش" in label:
                 seen["rendering"] = True
 
         def cancel():
-            """لغو. (تودرتو)
+            """تابعِ لغوِ آزمون: وقتی رندرِ گره مدتی در جریان بود لغو را اعلام می‌کند.
             خروجی: bool.
             """
             return seen["rendering"] and time.monotonic() - started > 6

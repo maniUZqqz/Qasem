@@ -34,7 +34,7 @@ def mmul(m: Matrix, n: Matrix) -> Matrix:
 
 
 def mapply(m: Matrix, x: float, y: float) -> tuple[float, float]:
-    """تابعِ «mapply».
+    """ماتریسِ آفاین را روی نقطهٔ (x, y) اعمال می‌کند.
     ورودی: m: Matrix، x: float، y: float؛ خروجی: tuple[float, float].
     """
     a, b, c, d, e, f = m
@@ -42,7 +42,7 @@ def mapply(m: Matrix, x: float, y: float) -> tuple[float, float]:
 
 
 def mtrans(tx: float, ty: float) -> Matrix:
-    """تابعِ «mtrans».
+    """ماتریسِ انتقال (tx, ty) را می‌سازد.
     ورودی: tx: float، ty: float؛ خروجی: Matrix.
     برمی‌گرداند: (1.0, 0.0, 0.0, 1.0, tx, ty)
     """
@@ -50,7 +50,7 @@ def mtrans(tx: float, ty: float) -> Matrix:
 
 
 def mscale(sx: float, sy: float | None = None) -> Matrix:
-    """مقیاسِ چندگانه.
+    """ماتریسِ مقیاس (sx، و sy اگر داده شد) را می‌سازد.
     ورودی: sx: float، sy: float | None = None؛ خروجی: Matrix.
     برمی‌گرداند: (sx, 0.0, 0.0, sx if sy is None else sy, 0.0, 0.0)
     """
@@ -58,7 +58,7 @@ def mscale(sx: float, sy: float | None = None) -> Matrix:
 
 
 def mrot(deg: float) -> Matrix:
-    """تابعِ «mrot».
+    """ماتریسِ چرخش برحسبِ درجه را می‌سازد.
     ورودی: deg: float؛ خروجی: Matrix.
     """
     r = math.radians(deg)
@@ -77,7 +77,7 @@ Cmd = tuple  # ("M", x, y) | ("L", x, y) | ("C", x1, y1, x2, y2, x, y) | ("Z",)
 
 
 def r2(v: float) -> float:
-    """تابعِ «r2».
+    """عدد را تا ۲ رقم اعشار گرد می‌کند.
     ورودی: v: float؛ خروجی: float.
     برمی‌گرداند: round (v, 2)
     """
@@ -85,7 +85,7 @@ def r2(v: float) -> float:
 
 
 def circle(cx: float, cy: float, r: float) -> list[Cmd]:
-    """دایره.
+    """دایره را به فرمانِ‌های مسیر (با ellipse) تبدیل می‌کند.
     ورودی: cx: float، cy: float، r: float؛ خروجی: list[Cmd].
     برمی‌گرداند: ellipse (cx, cy, r, r)
     """
@@ -93,7 +93,7 @@ def circle(cx: float, cy: float, r: float) -> list[Cmd]:
 
 
 def ellipse(cx: float, cy: float, rx: float, ry: float) -> list[Cmd]:
-    """تابعِ «ellipse».
+    """بیضی را به فرمانِ‌های مسیرِ برداری (کمان‌ها) تبدیل می‌کند.
     ورودی: cx: float، cy: float، rx: float، ry: float؛ خروجی: list[Cmd].
     """
     kx, ky = rx * K, ry * K
@@ -102,7 +102,7 @@ def ellipse(cx: float, cy: float, rx: float, ry: float) -> list[Cmd]:
 
 
 def rrect(x: float, y: float, w: float, h: float, r: float) -> list[Cmd]:
-    """تابعِ «rrect».
+    """مستطیلِ گوشه‌گرد را به فرمانِ‌های مسیر تبدیل می‌کند.
     ورودی: x: float، y: float، w: float، h: float، r: float؛ خروجی: list[Cmd].
     """
     r = max(0.0, min(r, w / 2, h / 2))
@@ -112,7 +112,7 @@ def rrect(x: float, y: float, w: float, h: float, r: float) -> list[Cmd]:
 
 
 def poly(pts: list[tuple[float, float]], closed: bool = True) -> list[Cmd]:
-    """چندضلعی.
+    """چندضلعی/خطِ شکسته را به فرمانِ‌های مسیر تبدیل می‌کند (closed ⇒ بسته).
     ورودی: pts: list[tuple[float, float]]، closed: bool = True؛ خروجی: list[Cmd].
     """
     if not pts:
@@ -201,7 +201,7 @@ def from_unit_path(path: dict, box: dict) -> list[Cmd]:
     m = mmul(mtrans(cx, cy), mrot(rot))
 
     def P(x, y):
-        """تابعِ «p». (تودرتو)
+        """نقطهٔ واحد (x, y) از مسیرِ یکه را با ماتریس و اندازه به صحنه می‌برد.
         ورودی: x، y؛ خروجی: نتیجهٔ mapply.
         برمی‌گرداند: mapply (m, (x - 0.5) * w, (y - 0.5) * h)
         """
@@ -254,7 +254,7 @@ class G:
     name: str = ""
 
     def add(self, *nodes):
-        """افزودن.
+        """نودهای فرزند را به گروه اضافه می‌کند و خودِ گروه را برمی‌گرداند (زنجیره‌ای).
         ورودی: *nodes؛ خروجی: مقدارِ self.
         """
         for n in nodes:
@@ -274,7 +274,7 @@ class Img:
 
 
 def _d(cmds: list) -> str:
-    """تابعِ «d». (داخلی)
+    """فرمان‌های مسیر را به رشتهٔ d ِ SVG تبدیل می‌کند.
     ورودی: cmds: list؛ خروجی: str.
     فراخوانی‌ها: r2.
     """
@@ -291,7 +291,7 @@ def _d(cmds: list) -> str:
 # ------------------------------------------------------------------ SVG
 
 def _png_b64(im: Image.Image) -> str:
-    """تابعِ «png b64». (داخلی)
+    """تصویرِ Pillow را به PNG ِ base64 تبدیل می‌کند (برای جاسازی در SVG).
     ورودی: im: Image.Image؛ خروجی: str.
     """
     buf = io.BytesIO()
@@ -300,7 +300,7 @@ def _png_b64(im: Image.Image) -> str:
 
 
 def _svg_node(n, out: list, ind: int = 1) -> None:
-    """گرهٔ SVG. (داخلی)
+    """یک نودِ گراف را به عنصرِ SVG (مسیر، گروه، تصویر) تبدیل می‌کند و به out اضافه می‌کند.
     ورودی: n، out: list، ind: int = 1.
     فراخوانی‌ها: _svg_node، _d، r2، _png_b64.
     """
@@ -346,7 +346,7 @@ def to_svg(root: G, view: tuple[float, float, float, float], *, size: tuple[int,
 # ------------------------------------------------------------------ Pillow
 
 def _rgba(hx: str | None, op: float = 1.0) -> tuple[int, int, int, int] | None:
-    """تابعِ «rgba». (داخلی)
+    """رنگِ hex و شفافیت را به (R, G, B, A) تبدیل می‌کند؛ بی‌رنگ ⇒ None.
     ورودی: hx: str | None، op: float = 1.0؛ خروجی: tuple[int, int, int, int] | None.
     """
     if not hx:
@@ -389,7 +389,7 @@ def _flatten(cmds: list, m: Matrix, tol: float = 0.35) -> list[tuple[list[tuple[
 
 
 def _walk(n, m: Matrix, op: float, out: list) -> None:
-    """پیمایش. (داخلی)
+    """گراف را به‌صورتِ بازگشتی می‌پیماید و ماتریس‌ها و شفافیت‌ها را روی هر برگ اعمال می‌کند.
     ورودی: n، m: Matrix، op: float، out: list.
     فراخوانی‌ها: mmul، _walk.
     """
@@ -404,7 +404,7 @@ def _walk(n, m: Matrix, op: float, out: list) -> None:
 
 
 def flat_items(root: G, view_m: Matrix = IDENT) -> list:
-    """مواردِ تخت.
+    """گراف را به فهرستِ تخت از مسیرها/تصاویر با ماتریسِ نهایی تبدیل می‌کند.
     ورودی: root: G، view_m: Matrix = IDENT؛ خروجی: list.
     """
     out: list = []
@@ -432,7 +432,7 @@ def bbox_of(root: G, view_m: Matrix = IDENT, *, with_stroke: bool = True) -> tup
 
 
 def _paste_img(layer: Image.Image, n: Img, m: Matrix, ss: float) -> None:
-    """چسباندنِ تصویر. (داخلی)
+    """تصویرِ لوگو را با ماتریسِ نود روی لایه می‌چسباند.
     ورودی: layer: Image.Image، n: Img، m: Matrix، ss: float.
     فراخوانی‌ها: mscale_of، ImageOps.contain، mmul، pic.transform، _safe_blit، im.convert.
     """
@@ -459,7 +459,7 @@ def _paste_img(layer: Image.Image, n: Img, m: Matrix, ss: float) -> None:
 
 
 def _safe_blit(canvas: Image.Image, layer: Image.Image, x: int, y: int) -> None:
-    """کپیِ پیکسلیِ امن. (داخلی)
+    """لایه را با برشِ ایمن (خارج از بوم ⇒ بریده) روی بوم می‌چسباند.
     ورودی: canvas: Image.Image، layer: Image.Image، x: int، y: int.
     فراخوانی‌ها: canvas.alpha_composite، layer.crop.
     """
@@ -472,7 +472,7 @@ def _safe_blit(canvas: Image.Image, layer: Image.Image, x: int, y: int) -> None:
 
 
 def _draw_path(d: ImageDraw.ImageDraw, n: P, m: Matrix, op: float, canvas: Image.Image | None = None) -> None:
-    """ترسیمِ مسیر. (داخلی)
+    """یک مسیر را با پُر و حاشیه روی بوم می‌کشد (چندضلعی‌ها و ضخامتِ حاشیه).
     ورودی: d: ImageDraw.ImageDraw، n: P، m: Matrix، op: float، canvas: Image.Image | None =
     None.
     فراخوانی‌ها: _rgba، _flatten، _stroke، d.polygon، mscale_of.
@@ -540,7 +540,7 @@ def rasterize(root: G, view_m: Matrix, size: tuple[int, int], *, ss: int = 3, re
 
 
 def _render_into(canvas: Image.Image, node, m: Matrix, op: float, ss: int) -> None:
-    """رندرِ به. (داخلی)
+    """یک نود را روی بومِ ابرنمونه‌برداری‌شده (ss) می‌کشد و شفافیتِ گروه را اعمال می‌کند.
     ورودی: canvas: Image.Image، node، m: Matrix، op: float، ss: int.
     فراخوانی‌ها: mmul، Image.new، point، sub.putalpha، canvas.alpha_composite، ImageDraw.Draw.
     """

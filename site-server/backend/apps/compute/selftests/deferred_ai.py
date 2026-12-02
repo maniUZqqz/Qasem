@@ -19,7 +19,8 @@ MAX_ATTEMPTS = 4
 
 
 def virtual(ctx):
-    """مجازی.
+    """آزمونِ مجازی: درخواستِ هوش‌مصنوعیِ صف‌دار ساخته، منتظر مانده، بعد از آمدنِ گره اجرا و تحویل
+    می‌شود؛ حکم می‌دهد.
     ورودی: ctx؛ خروجی: نتیجهٔ passed | نتیجهٔ waiting | نتیجهٔ failed.
     فراخوانی‌ها: deferred.pending_rows، deferred.recent_done_count، deferred.ai_ready،
     Verdict.failed، Verdict.passed، Verdict.waiting.

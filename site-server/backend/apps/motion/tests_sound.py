@@ -25,7 +25,7 @@ def tone(path: Path, seconds: float, freq=300, lead=0.0, tail=0.0) -> Path:
 
 
 def plan(*scenes, **kw):
-    """برنامه.
+    """طرحِ نمونه از چند صحنه.
     ورودی: *scenes، **kw؛ خروجی: نتیجهٔ normalize_spec.
     """
     s = {"style": "flat-vector", "aspect": "9:16", "platform": "reels", "scenes": list(scenes)}
@@ -36,7 +36,7 @@ def plan(*scenes, **kw):
 class Text(SimpleTestCase):
     """گروهِ آزمون‌های «متن» — 7 آزمون."""
     def test_auto_narration_uses_only_the_scenes_own_words(self):
-        """آزمون: auto narration uses only the scenes own words."""
+        """آزمون: روایتِ خودکار فقط از واژه‌های خودِ صحنه استفاده می‌کند."""
         cases = [
             ({"type": "title", "duration": 4, "kicker": "معرفی", "title": "با چغر", "subtitle": "دستیار مربی‌ها"}, ["معرفی", "با چغر", "دستیار مربی‌ها"]),
             ({"type": "checklist", "duration": 6, "title": "چه دارد", "items": ["برنامه", "خروجی"]}, ["چه دارد", "برنامه", "خروجی"]),
@@ -50,7 +50,7 @@ class Text(SimpleTestCase):
                 self.assertIn(w, t)
 
     def test_narration_texts_only_when_asked(self):
-        """آزمون: narration texts only when asked."""
+        """آزمون: متنِ روایت فقط وقتی خواسته شده."""
         p = plan({"type": "title", "duration": 4, "title": "سلام دنیا"})
         self.assertEqual(sound.narration_texts(p), [""])
         p = plan({"type": "title", "duration": 4, "title": "سلام دنیا"}, audio={"voice": {"on": True}})
@@ -59,7 +59,7 @@ class Text(SimpleTestCase):
         self.assertEqual(sound.narration_texts(p), ["متنِ گفتار"])
 
     def test_estimated_word_times_cover_the_speech_in_order(self):
-        """آزمون: estimated word times cover the speech in order."""
+        """آزمون: زمانِ واژه‌های برآوردی گفتار را به ترتیب می‌پوشاند."""
         cues = sound.estimate_cues("برنامهٔ ورزشی شما، در چند ثانیه. بسیار ساده!", 4.0)
         self.assertEqual(len(cues), 8)
         self.assertEqual([c["w"] for c in cues][:2], ["برنامهٔ", "ورزشی"])
@@ -70,7 +70,7 @@ class Text(SimpleTestCase):
         self.assertGreater(cues[3]["s"] - cues[2]["e"], 0)         # مکثِ بعد از «شما،»
 
     def test_estimate_follows_the_real_pauses_of_the_recording(self):
-        """آزمون: estimate follows the real pauses of the recording."""
+        """آزمون: برآورد از مکث‌های واقعیِ ضبط پیروی می‌کند."""
         text = "برنامهٔ ورزشی شما، در چند ثانیه. بسیار ساده!"
         # the recording has a long pause (2.0-2.6 s) where the full stop is, and no audible pause at the comma
         cues = sound.estimate_cues(text, 4.2, [(2.0, 2.6)])
@@ -86,7 +86,7 @@ class Text(SimpleTestCase):
         self.assertEqual(sound.estimate_cues(text, 4.0), sound.estimate_cues(text, 4.0, []))
 
     def test_more_pauses_than_punctuation_keeps_the_longest_and_fewer_matches_the_strongest(self):
-        """آزمون: more pauses than punctuation keeps the longest and fewer matches the strongest."""
+        """آزمون: مکثِ بیش از نشانه‌گذاری طولانی‌ترین را نگه می‌دارد و کم‌تر با قوی‌ترین جور است."""
         text = "الف ب، ج د. ه و"
         many = sound.estimate_cues(text, 6.0, [(0.5, 0.6), (2.0, 2.7), (4.0, 4.2)])
         self.assertEqual(len(many), 6)
@@ -95,21 +95,21 @@ class Text(SimpleTestCase):
         self.assertEqual([c["w"] for c in one if c["s"] >= 3.6 - 1e-6], ["ه", "و"])
 
     def test_asr_words_are_laid_on_our_spelling(self):
-        """آزمون: asr words are laid on our spelling."""
+        """آزمون: واژه‌های ASR روی املای ما می‌نشینند."""
         heard = [{"w": "برنامه", "s": 0.1, "e": 0.5}, {"w": "ورزشی", "s": 0.55, "e": 1.0}, {"w": "شما", "s": 1.1, "e": 1.4}]
         cues = sound.align_asr("برنامهٔ ورزشی شما", heard)
         self.assertEqual([c["w"] for c in cues], ["برنامهٔ", "ورزشی", "شما"])
         self.assertEqual(cues[1]["s"], 0.55)
 
     def test_word_cues_prefer_tts_then_asr_then_estimate(self):
-        """آزمون: word cues prefer tts then asr then estimate."""
+        """آزمون: cue ِ واژه TTS را بر ASR و آن را بر برآورد ترجیح می‌دهد."""
         given = [{"w": "الف", "s": 0, "e": 0.3}]
         self.assertEqual(sound.word_cues("الف", Path("x.wav"), 1.0, given=given), (given, "tts"))
         cues, src = sound.word_cues("برنامه ورزشی", Path("x.wav"), 2.0, asr=lambda p: [{"w": "برنامه", "s": 0.1, "e": 0.6}, {"w": "ورزشی", "s": 0.7, "e": 1.3}])
         self.assertEqual(src, "asr")
 
         def off(path):
-            """متدِ «off». (تودرتو)
+            """جایگزینی که خطای «گره خاموش است» می‌اندازد.
             ورودی: path.
             """
             raise RuntimeError("node is off")
@@ -122,7 +122,7 @@ class Text(SimpleTestCase):
 class Beats(SimpleTestCase):
     """گروهِ آزمون‌های «ضرب‌ها» — 4 آزمون."""
     def test_cuts_land_on_the_beats_without_cutting_speech(self):
-        """آزمون: cuts land on the beats without cutting speech."""
+        """آزمون: برش‌ها روی ضرب می‌نشینند بی‌بریدنِ گفتار."""
         p = plan({"type": "title", "duration": 3.1, "title": "الف"}, {"type": "cta", "duration": 3.2, "title": "ب"}, {"type": "cta", "duration": 3.3, "title": "ج"}, transition="cut")
         beats = [round(k * 0.5, 3) for k in range(0, 60)]              # 120 bpm
         out = sound.snap_durations(p, beats, [2.0, 2.0, 2.0])
@@ -134,18 +134,18 @@ class Beats(SimpleTestCase):
         self.assertTrue(all(abs(d - o) <= sound.BEAT_TOLERANCE + 0.25 for d, o in zip(out, [3.1, 3.2, 3.3])))
 
     def test_speech_is_never_cut_even_if_the_beat_is_earlier(self):
-        """آزمون: speech is never cut even if the beat is earlier."""
+        """آزمون: گفتار هرگز بریده نمی‌شود حتی اگر ضرب زودتر باشد."""
         p = plan({"type": "title", "duration": 3.0, "title": "الف"}, {"type": "cta", "duration": 3.0, "title": "ب"}, transition="cut")
         out = sound.snap_durations(p, [0.0, 2.0, 4.0, 6.0], [4.6, 1.0])
         self.assertGreaterEqual(out[0], 4.6)
 
     def test_no_beats_keeps_the_durations(self):
-        """آزمون: no beats keeps the durations."""
+        """آزمون: بدونِ ضرب مدت‌ها نگه داشته می‌شود."""
         p = plan({"type": "title", "duration": 3.1, "title": "الف"}, {"type": "cta", "duration": 3.2, "title": "ب"})
         self.assertEqual(sound.snap_durations(p, [], [1, 1]), [3.1, 3.2])
 
     def test_a_regular_grid_fills_gaps_between_detected_onsets(self):
-        """آزمون: a regular grid fills gaps between detected onsets."""
+        """آزمون: شبکهٔ منظم شکاف‌های بین onset ها را پُر می‌کند."""
         got = sound.regular_beats([0.0, 0.5, 1.5], 120, 4.0)
         self.assertIn(1.0, got)
         self.assertIn(3.5, got)
@@ -154,7 +154,7 @@ class Beats(SimpleTestCase):
 class Sfx(SimpleTestCase):
     """گروهِ آزمون‌های «افکت صوتی» — 2 آزمون."""
     def test_every_kind_is_synthesised_here(self):
-        """آزمون: every kind is synthesised here."""
+        """آزمون: هر نوع اینجا ساخته می‌شود."""
         import wave
 
         d = Path(tempfile.mkdtemp(prefix="nm-sfx-"))
@@ -168,7 +168,7 @@ class Sfx(SimpleTestCase):
             shutil.rmtree(d, ignore_errors=True)
 
     def test_a_whoosh_goes_on_every_transition_when_sfx_is_on(self):
-        """آزمون: a whoosh goes on every transition when sfx is on."""
+        """آزمون: وقتی sfx روشن است روی هر گذار whoosh می‌نشیند."""
         p = plan({"type": "title", "duration": 3, "title": "الف"}, {"type": "cta", "duration": 3, "title": "ب"}, {"type": "cta", "duration": 3, "title": "ج"}, audio={"sfx": True})
         ev = sound.sfx_events(p, timeline.seconds(p)["starts"])
         self.assertEqual([e[1] for e in ev], ["whoosh", "whoosh"])
@@ -179,7 +179,7 @@ class Sfx(SimpleTestCase):
 class RealPauses(SimpleTestCase):
     """گروهِ آزمون‌های «مکث‌های واقعی» — 1 آزمون."""
     def test_inner_pauses_are_found_in_a_real_recording(self):
-        """آزمون: inner pauses are found in a real recording."""
+        """آزمون: مکث‌های درونی در ضبطِ واقعی پیدا می‌شوند."""
         ff = shutil.which("ffmpeg") or "/usr/local/bin/ffmpeg"
         if not Path(ff).exists():
             self.skipTest("ffmpeg missing")
@@ -210,7 +210,7 @@ class Real(SimpleTestCase):
         shutil.rmtree(self.work, ignore_errors=True)
 
     def test_silence_around_the_speech_is_trimmed(self):
-        """آزمون: silence around the speech is trimmed."""
+        """آزمون: سکوتِ دورِ گفتار بریده می‌شود."""
         raw = tone(self.work / "raw.wav", 1.0, lead=0.6, tail=0.7)
         s, e = sound.speech_bounds(raw)
         self.assertAlmostEqual(s, 0.6, delta=0.12)
@@ -219,14 +219,14 @@ class Real(SimpleTestCase):
         self.assertAlmostEqual(sound.duration_of(clip), e - s, delta=0.1)
 
     def test_prepare_stretches_scenes_syncs_words_and_masters_at_minus_14_lufs(self):
-        """آزمون: prepare stretches scenes syncs words and masters at minus 14 lufs."""
+        """آزمون: prepare صحنه‌ها را می‌کشد، واژه‌ها را هم‌گام می‌کند و روی ۱۴- LUFS مسترینگ می‌کند."""
         p = plan({"type": "kinetic_title", "duration": 2, "text": "برنامهٔ ورزشی شما در چند ثانیه", "narration": "برنامهٔ ورزشی شما در چند ثانیه"},
                  {"type": "cta", "duration": 3, "title": "همین حالا شروع کنید", "button": "ثبت‌نام", "narration": "همین حالا شروع کنید"},
                  audio={"voice": {"on": True}, "music": {"on": True, "ref": "auto"}, "sfx": True, "beat_sync": True})
         n = {"i": 0}
 
         def synth(text, voice_id, name):
-            """ساخت. (تودرتو)
+            """سنتزِ ساختگی که شمارنده را زیاد می‌کند.
             ورودی: text، voice_id، name؛ خروجی: dict با کلیدهای path/engine/voice.
             """
             n["i"] += 1
@@ -252,14 +252,14 @@ class Real(SimpleTestCase):
         self.assertAlmostEqual(stats["seconds"], timeline.total_seconds(spec), delta=0.6)
 
     def test_music_is_ducked_under_the_voice(self):
-        """آزمون: music is ducked under the voice."""
+        """آزمون: موسیقی زیرِ صدا duck می‌شود."""
         voice = tone(self.work / "v.wav", 2.0, freq=500)
         music = tone(self.work / "m.wav", 8.0, freq=200)
         out = self.work / "mix.m4a"
         sound.build_mix(self.work, 8.0, [(str(voice), 1.0)], [], {"path": music, "level_db": -14}, out)
 
         def level_200hz(a, b):
-            """200hz سطح. (تودرتو)
+            """سطحِ ۲۰۰ هرتز در دو فایل را برای مقایسه می‌خواند.
             ورودی: a، b؛ خروجی: نتیجهٔ float.
             اثر: اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: subprocess.run.
             """
@@ -273,7 +273,7 @@ class Real(SimpleTestCase):
         self.assertGreater(level_200hz(5.0, 7.0), level_200hz(1.4, 2.6) + 3)
 
     def test_mux_puts_the_sound_under_a_silent_video(self):
-        """آزمون: mux puts the sound under a silent video."""
+        """آزمون: mux صدا را زیرِ ویدیوی بی‌صدا می‌گذارد."""
         video = self.work / "v.mp4"
         subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x126F85:s=320x568:d=3:r=30", "-pix_fmt", "yuv420p", str(video)], check=True)
         audio = self.work / "a.m4a"
@@ -284,6 +284,6 @@ class Real(SimpleTestCase):
         self.assertAlmostEqual(sound.duration_of(out), 3.0, delta=0.15)
 
     def test_an_empty_request_is_not_a_crash(self):
-        """آزمون: an empty request is not a crash."""
+        """آزمون: درخواستِ خالی خرابی نیست."""
         with self.assertRaises(sound.SoundError):
             sound.build_mix(self.work, 3.0, [], [], None, self.work / "x.m4a")

@@ -17,7 +17,7 @@ from .api import _node, node_api
 
 @node_api("GET")
 def pullable(request):
-    """قابل‌دانلود.
+    """نمای گره: فهرستِ مجازِ مدل‌های Ollama که گره اجازهٔ دانلودشان را دارد (برچسب ⇒ حجم به مگابایت).
     ورودی: request؛ خروجی: Response.
     فراخوانی‌ها: node_api، _node، Response، model_catalog.pullable.
     """

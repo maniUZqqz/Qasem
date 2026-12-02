@@ -69,13 +69,13 @@ class StubPhotoKit:
             do_GET، do_POST، do_DELETE.
             """
             def log_message(self, *a):
-                """ثبت لاگِ پیام. (تودرتو)
+                """لاگِ سرورِ HTTP ِ ساختگی را خاموش می‌کند.
                 ورودی: *a.
                 """
                 pass
 
             def _send(self, code, body, ctype="application/json"):
-                """ارسال. (داخلی، تودرتو)
+                """پاسخِ JSON با کدِ HTTP می‌فرستد (سرورِ ساختگی).
                 ورودی: code، body، ctype = «application/json».
                 فراخوانی‌ها: self.send_response، self.send_header، self.end_headers.
                 """
@@ -87,7 +87,7 @@ class StubPhotoKit:
                 self.wfile.write(body)
 
             def do_GET(self):
-                """گرفتنِ do. (تودرتو)
+                """GET ِ سرورِ ساختگیِ کیتِ عکس: /api/health و مسیرهای دیگر.
                 خروجی: نتیجهٔ _send.
                 فراخوانی‌ها: self._send.
                 """
@@ -99,7 +99,7 @@ class StubPhotoKit:
                 self._send(404, {})
 
             def do_POST(self):
-                """پستِ do. (تودرتو)
+                """POST ِ سرورِ ساختگیِ کیتِ عکس: بدنه را می‌خواند و پاسخِ از-پیش‌آماده می‌دهد.
                 خروجی: نتیجهٔ _send.
                 فراخوانی‌ها: self._send.
                 """
@@ -110,7 +110,7 @@ class StubPhotoKit:
                 self._send(200, {"seconds": 0.1})
 
             def do_DELETE(self):
-                """حذفِ do. (تودرتو)
+                """DELETE ِ سرورِ ساختگی: همیشه {ok: true}.
                 فراخوانی‌ها: self._send.
                 """
                 self._send(200, {"ok": True})
@@ -120,7 +120,7 @@ class StubPhotoKit:
         self.url = "http://127.0.0.1:%d" % self.srv.server_address[1]
 
     def stop(self):
-        """توقف.
+        """سرورِ ساختگی را می‌بندد.
         فراخوانی‌ها: srv.shutdown.
         """
         self.srv.shutdown()
@@ -186,7 +186,7 @@ class NodeToolsTests(LiveServerTestCase):
         edit_render._CAPS["state"] = None
 
     def start_node(self, caps_edit, **kw):
-        """شروعِ گره.
+        """گرهٔ ساختگی با توانمندیِ ویرایش را شروع می‌کند.
         ورودی: caps_edit، **kw؛ خروجی: مقدارِ fake.
         اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNode؛ فراخوانی‌ها: objects.create، FakeNode،
         fake.start.
@@ -199,13 +199,13 @@ class NodeToolsTests(LiveServerTestCase):
         return fake
 
     def post(self, path, body):
-        """پست.
+        """درخواستِ POST ِ JSON به مسیرِ API.
         ورودی: path، body؛ خروجی: نتیجهٔ post.
         """
         return self.client.post(self.base + path, json.dumps(body), content_type="application/json")
 
     def job_of(self, r):
-        """کار.
+        """شناسهٔ کارِ پاسخ را (پس از سنجشِ ۲۰۲) برمی‌گرداند.
         ورودی: r؛ خروجی: نتیجهٔ get.
         """
         self.assertEqual(r.status_code, 202, r.content)
@@ -215,7 +215,7 @@ class NodeToolsTests(LiveServerTestCase):
 
     # ------------------------------------------------------------------ tracking
     def test_tracking_runs_on_the_node_when_it_can_and_follows_the_patch(self):
-        """آزمون: tracking runs on the node when it can and follows the patch."""
+        """آزمون: ردیابی وقتی بتواند روی گره اجرا می‌شود و patch را دنبال می‌کند."""
         self.start_node({"v": 1, "render": True, "track": True})
         job = self.job_of(self.post("/editor/track/", {"ref": f"video:{self.up.pk}", **self.TRACK}))
         self.assertEqual(job.state, "COMPLETED", job.error)
@@ -226,7 +226,7 @@ class NodeToolsTests(LiveServerTestCase):
         self.assertGreater(r["samples"][-1]["x"] - r["samples"][0]["x"], 0.3, "the path moved right")
 
     def test_tracking_falls_back_to_the_site_when_the_node_has_no_opencv(self):
-        """آزمون: tracking falls back to the site when the node has no opencv."""
+        """آزمون: ردیابی وقتی گره opencv ندارد به سایت برمی‌گردد."""
         self.start_node({"v": 1, "render": True, "track": False})
         job = self.job_of(self.post("/editor/track/", {"ref": f"video:{self.up.pk}", **self.TRACK}))
         self.assertEqual(job.state, "COMPLETED", job.error)
@@ -234,12 +234,12 @@ class NodeToolsTests(LiveServerTestCase):
         self.assertGreaterEqual(len(job.result["samples"]), 35)
 
     def test_tracking_without_any_node_runs_on_the_site(self):
-        """آزمون: tracking without any node runs on the site."""
+        """آزمون: ردیابی بدونِ گره روی سایت اجرا می‌شود."""
         job = self.job_of(self.post("/editor/track/", {"ref": f"video:{self.up.pk}", **self.TRACK}))
         self.assertEqual((job.state, job.result["engine"]), ("COMPLETED", "server"))
 
     def test_tracking_refuses_nonsense_with_a_sentence(self):
-        """آزمون: tracking refuses nonsense with a sentence."""
+        """آزمون: ردیابی بی‌معنی را با جمله رد می‌کند."""
         self.assertEqual(self.post("/editor/track/", {"ref": f"video:{self.up.pk}", "s0": 2, "s1": 2.1, "region": self.TRACK["region"]}).status_code, 400)
         self.assertEqual(self.post("/editor/track/", {"ref": "video:9999", **self.TRACK}).status_code, 400)
         self.assertEqual(self.post("/editor/track/", {"ref": f"video:{self.up.pk}", "s0": 0, "s1": 3, "region": {"x": "a"}}).status_code, 400)
@@ -250,7 +250,7 @@ class NodeToolsTests(LiveServerTestCase):
 
     # ------------------------------------------------------------------ matte
     def test_matte_without_a_node_says_exactly_what_is_needed(self):
-        """آزمون: matte without a node says exactly what is needed."""
+        """آزمون: matte بدونِ گره دقیقاً می‌گوید چه لازم است."""
         st = self.client.get(f"{self.base}/editor/matte/status/").json()
         self.assertFalse(st["ok"])
         for word in ("photo-background", "BiRefNet", "روشن نیست", "Robust Video Matting", "onnxruntime", "GPL-3.0"):
@@ -258,7 +258,7 @@ class NodeToolsTests(LiveServerTestCase):
         self.assertEqual(self.post("/editor/mattes/", {"ref": f"video:{self.plain_up.pk}", "s0": 0, "s1": 3}).status_code, 503)
 
     def test_a_node_without_the_model_is_not_offered_the_job(self):
-        """آزمون: a node without the model is not offered the job."""
+        """آزمون: گرهٔ بدونِ مدل کار را نمی‌گیرد."""
         self.start_node({"v": 1, "render": True, "matte": False})
         st = self.client.get(f"{self.base}/editor/matte/status/").json()
         self.assertFalse(st["ok"])
@@ -266,7 +266,7 @@ class NodeToolsTests(LiveServerTestCase):
         self.assertIn("photo-background", st["message"])
 
     def test_the_status_says_which_engine_the_node_has_and_how_long_a_stretch_it_takes(self):
-        """آزمون: the status says which engine the node has and how long a stretch it takes."""
+        """آزمون: وضع می‌گوید گره کدام موتور را دارد و هر پاره چه‌قدر می‌کشد."""
         ComputeNode.objects.create(name="gpu-fake", token="fake-tok", last_seen=timezone.now(),                  # a heartbeat that stays as it is
                                    capabilities={"ffmpeg": True, "edit": {"v": 1, "render": True, "matte": True, "matte_engine": "rvm"}})
         st = self.client.get(f"{self.base}/editor/matte/status/").json()
@@ -282,7 +282,7 @@ class NodeToolsTests(LiveServerTestCase):
         self.assertEqual((st["ok"], st["engine"], st["max_seconds"]), (True, "rvm-pending", 20.0), "the first job fetches the model; until then the old limits")
 
     def test_matte_with_the_video_model_follows_24_frames_a_second_and_is_kept_with_its_engine(self):
-        """آزمون: matte with the video model follows 24 frames a second and is kept with its
+        """آزمون: matte با مدلِ ویدیو ۲۴ فریم در ثانیه را دنبال می‌کند و با موتورش نگه داشته می‌شود.
         engine.
         """
         model = rvm_model() if HAVE_ORT else None
@@ -312,7 +312,7 @@ class NodeToolsTests(LiveServerTestCase):
         self.assertAlmostEqual(float(info["format"]["duration"]), 1.0, delta=0.1)
 
     def test_matte_goes_to_the_node_is_kept_and_cuts_the_picture(self):
-        """آزمون: matte goes to the node is kept and cuts the picture."""
+        """آزمون: matte به گره می‌رود، نگه داشته می‌شود و تصویر را می‌برد."""
         mask = Path(self.node_tmp) / "mask.png"
         subprocess.run([FFMPEG, "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=160x120:d=0.1", "-vf", "drawbox=x=0:y=0:w=80:h=120:color=white:t=fill,format=gray",
                         "-frames:v", "1", str(mask)], check=True, stdin=subprocess.DEVNULL)
@@ -350,7 +350,7 @@ class NodeToolsTests(LiveServerTestCase):
             W, H = int(size["width"]), int(size["height"])      # the draft preset scales the 320x240 project up
 
             def px(fx):
-                """متدِ «px». (تودرتو)
+                """رنگِ پیکسلِ یک فریمِ ویدیو را با ffmpeg می‌خواند.
                 ورودی: fx.
                 """
                 return subprocess.run([FFMPEG, "-v", "error", "-ss", "1.0", "-i", str(out), "-vf", f"crop=1:1:{int(W * fx)}:{H // 2},format=rgb24", "-frames:v", "1", "-f", "rawvideo", "-"],

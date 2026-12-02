@@ -15,7 +15,7 @@ from . import SelfTest, Spec, Verdict, caps_ok, register
 
 
 def _available(node):
-    """در دسترس. (داخلی)
+    """آیا گره ComfyUI دارد؟ برمی‌گرداند (بله/نه، دلیل).
     ورودی: node؛ خروجی: tuple (2 مقدار).
     فراخوانی‌ها: caps_ok.
     """
@@ -29,7 +29,7 @@ def _available(node):
 
 
 def build(ctx):
-    """ساخت.
+    """مشخصاتِ کارِ ساختِ پس‌زمینهٔ هوش‌مصنوعیِ تامنیل را می‌سازد.
     ورودی: ctx؛ خروجی: None | نتیجهٔ Spec.
     فراخوانی‌ها: Spec، _thumbs.spec.
     """
@@ -42,7 +42,7 @@ def build(ctx):
 
 
 def check(ctx, job):
-    """بررسی.
+    """نتیجه را با منطقِ thumbs می‌سنجد؛ برمی‌گرداند حکم و پیام.
     ورودی: ctx، job.
     """
     ok, message = _thumbs.check(job)

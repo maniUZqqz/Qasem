@@ -29,7 +29,7 @@ ENGINE_MARKER = "nm-seigaiha"
 
 
 def _available(node):
-    """در دسترس. (داخلی)
+    """آیا گره رندرِ سبک‌های تازهٔ موشن را می‌تواند؟
     ورودی: node؛ خروجی: tuple (2 مقدار).
     """
     caps = node.capabilities or {}
@@ -67,14 +67,14 @@ def site_pack_version(manifest_path) -> str:
 
 
 def build(ctx):
-    """ساخت.
+    """مشخصاتِ کارِ رندرِ نمونه با یکی از سبک‌های تازه را می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     return Spec(KIND, dict(PAYLOAD), timeout_s=1200)
 
 
 def check(ctx, job):
-    """بررسی.
+    """رندرِ سبکِ تازه را می‌سنجد: بستهٔ موشنِ گره با سایت یکی باشد، فریم‌ها سالم؛ حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.meta، selftest.check، site_engine_has_new_kinds، site_pack_version،
     Verdict.passed، Verdict.failed.

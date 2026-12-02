@@ -37,7 +37,7 @@ def asym_logo() -> Image.Image:
 
 
 def doc_for(style: str, **kw) -> dict:
-    """سند برای.
+    """کمکیِ آزمون: سندِ نمونهٔ چغر با سبک و بازنویسی‌های داده‌شده.
     ورودی: style: str، **kw؛ خروجی: dict.
     """
     return D.normalize({**selftest.chagher_doc(style), **kw})
@@ -46,7 +46,7 @@ def doc_for(style: str, **kw) -> dict:
 class VectorPrimitiveTests(SimpleTestCase):
     """گروهِ آزمون‌های «primitive vector» — 5 آزمون."""
     def test_shapes_become_paths_and_svg_is_well_formed(self):
-        """آزمون: shapes become paths and svg is well formed."""
+        """آزمون: شکل‌ها به مسیر تبدیل می‌شوند و SVG سالم است."""
         root = V.G(kids=[V.P(V.circle(50, 50, 20), fill="#ff0000"), V.P(V.rrect(10, 10, 40, 30, 8), fill="#00ff00", stroke="#000000", sw=3),
                          V.P(V.capsule(0, 0, 80, 40, 12, 8), fill="#0000ff"), V.P(V.curve([(0, 0), (20, 30), (50, 10)]), stroke="#222222", sw=4)])
         svg = V.to_svg(root, (0, 0, 100, 100))
@@ -65,7 +65,7 @@ class VectorPrimitiveTests(SimpleTestCase):
         self.assertAlmostEqual((xs.max() - xs.min()) / 2, 40, delta=1.5)
 
     def test_group_transform_and_opacity(self):
-        """آزمون: group transform and opacity."""
+        """آزمون: تبدیلِ گروه و شفافیت."""
         root = V.G(kids=[V.G(kids=[V.P(V.rrect(0, 0, 40, 40, 0), fill="#000000")], m=V.mtrans(100, 50), op=0.5)])
         img = V.rasterize(root, V.IDENT, (200, 120), ss=2)
         px = img.getpixel((120, 70))
@@ -73,7 +73,7 @@ class VectorPrimitiveTests(SimpleTestCase):
         self.assertEqual(img.getpixel((10, 10))[3], 0)
 
     def test_unit_path_uses_the_photo_editor_convention(self):
-        """آزمون: unit path uses the photo editor convention."""
+        """آزمون: مسیرِ یکه از قراردادِ ادیتورِ عکس پیروی می‌کند."""
         path = {"closed": True, "pts": [{"x": 0, "y": 0, "hi": None, "ho": None}, {"x": 1, "y": 0, "hi": None, "ho": None}, {"x": 1, "y": 1, "hi": None, "ho": None}, {"x": 0, "y": 1, "hi": None, "ho": None}]}
         cmds = V.from_unit_path(path, {"cx": 50, "cy": 50, "w": 40, "h": 20, "rot": 0})
         pts = [(c[1], c[2]) for c in cmds if c[0] in "ML"]
@@ -81,7 +81,7 @@ class VectorPrimitiveTests(SimpleTestCase):
         self.assertIn((70.0, 60.0), pts)
 
     def test_stroke_has_no_gaps_at_joints(self):
-        """آزمون: stroke has no gaps at joints."""
+        """آزمون: خط در اتصال‌ها شکاف ندارد."""
         root = V.G(kids=[V.P(V.poly([(10, 10), (60, 60), (110, 10)], False), stroke="#000000", sw=14)])
         img = V.rasterize(root, V.IDENT, (140, 100), ss=3)
         self.assertGreater(img.getpixel((60, 60))[3], 250)
@@ -91,7 +91,7 @@ class VectorPrimitiveTests(SimpleTestCase):
 class DocTests(SimpleTestCase):
     """گروهِ آزمون‌های «سند» — 5 آزمون."""
     def test_normalize_limits_choices_colours_and_layers(self):
-        """آزمون: normalize limits choices colours and layers."""
+        """آزمون: normalize گزینه‌ها، رنگ‌ها و لایه‌ها را محدود می‌کند."""
         d = D.normalize({"style": "nope", "hair": "long", "skin": "zz", "top": "#ABC", "layers": [{"shape": "rect", "box": {"cx": 1e9, "w": -5}}, {"shape": "bad"}, "x"] + [{"shape": "ellipse"}] * 100,
                          "evil": "<script>"})
         self.assertEqual(d["style"], "flat")
@@ -106,13 +106,13 @@ class DocTests(SimpleTestCase):
         self.assertEqual(len(ids), len(set(ids)))
 
     def test_every_library_option_is_labelled_in_persian(self):
-        """آزمون: every library option is labelled in persian."""
+        """آزمون: هر گزینهٔ کتابخانه برچسبِ فارسی دارد."""
         for key, opts in D.CHOICES.items():
             for o in opts:
                 self.assertIn(o, D.CHOICE_LABELS_FA[key], (key, o))
 
     def test_library_sizes_meet_the_brief(self):
-        """آزمون: library sizes meet the brief."""
+        """آزمون: اندازه‌های کتابخانه با شرحِ کار جور است."""
         self.assertGreaterEqual(len(D.STYLES), 4)                         # تخت، چیبی، استیکر + آدمک‌چوبی
         self.assertGreaterEqual(len(D.HAIRS), 9)
         self.assertGreaterEqual(len(D.OUTFITS), 6)
@@ -121,14 +121,14 @@ class DocTests(SimpleTestCase):
         self.assertGreaterEqual(len(D.PROPS) - 1, 14)
 
     def test_to_mascot_spec_is_valid_for_the_stick_engine(self):
-        """آزمون: to mascot spec is valid for the stick engine."""
+        """آزمون: تبدیل به مشخصاتِ ماسکوت برای موتورِ آدمک‌چوبی معتبر است."""
         for hair in D.HAIRS:
             spec = MS.normalize(D.to_mascot_spec(D.normalize({"hair": hair, "eye_style": "big", "head_style": "square"})))
             self.assertIn(spec["hair"], ("none", "tuft", "spikes", "bob", "ponytail"))
             self.assertIn(spec["eye_style"], ("dots", "round", "sleepy"))
 
     def test_hash_changes_with_look_and_not_with_name(self):
-        """آزمون: hash changes with look and not with name."""
+        """آزمون: هش با ظاهر عوض می‌شود و با نام عوض نمی‌شود."""
         a = doc_for("flat")
         self.assertEqual(D.doc_hash(a), D.doc_hash({**a, "name": "یک نامِ دیگر"}))
         self.assertNotEqual(D.doc_hash(a), D.doc_hash({**a, "hair": "long"}))
@@ -146,14 +146,14 @@ class EveryStyleEveryPoseTests(SimpleTestCase):
             self.assertTrue(res["ok"], (style, res["failed"][:3]))
 
     def test_every_style_x_pose_in_the_mirrored_direction(self):
-        """آزمون: every style x pose in the mirrored direction."""
+        """آزمون: هر سبک × ژست در جهتِ آینه‌ای."""
         logo = MST.synthetic_logo()
         for style in D.STYLES:
             res = R.grid(doc_for(style), logo=logo, sizes=("ig_portrait",), flip=True)
             self.assertTrue(res["ok"], (style, res["failed"][:3]))
 
     def test_every_expression_and_every_prop_renders_in_every_vector_style(self):
-        """آزمون: every expression and every prop renders in every vector style."""
+        """آزمون: هر حالتِ چهره و هر وسیله در هر سبکِ برداری رندر می‌شود."""
         for style in ("flat", "chibi", "sticker"):
             for ex in D.EXPRESSIONS:
                 shot = stage.render_actor({"spec": doc_for(style), "pose": "stand", "expression": ex, "x": 0.5, "y": 0.96, "height": 0.9}, 200, 300)
@@ -163,11 +163,11 @@ class EveryStyleEveryPoseTests(SimpleTestCase):
                 self.assertIsNotNone(shot.bbox, (style, prop))
 
     def test_every_library_option_draws_without_error_and_changes_the_picture(self):
-        """آزمون: every library option draws without error and changes the picture."""
+        """آزمون: هر گزینهٔ کتابخانه بی‌خطا کشیده می‌شود و تصویر را عوض می‌کند."""
         base = doc_for("flat", logo="none", hat="none", hair="none", extra="none", neck="none")
 
         def pic(doc):
-            """متدِ «pic». (تودرتو)
+            """تصویرِ ژستِ سند را به آرایه تبدیل می‌کند.
             ورودی: doc؛ خروجی: نتیجهٔ asarray.
             """
             return np.asarray(stage.render_actor({"spec": doc, "pose": "stand", "expression": "happy", "x": 0.5, "y": 0.96, "height": 0.92, "shadow": False}, 220, 320).layer)
@@ -182,9 +182,9 @@ class EveryStyleEveryPoseTests(SimpleTestCase):
             self.assertGreaterEqual(seen, len(D.CHOICES[key]) - 2, key)
 
     def test_three_vector_styles_look_different_and_stick_is_the_old_engine(self):
-        """آزمون: three vector styles look different and stick is the old engine."""
+        """آزمون: سه سبکِ برداری با هم فرق دارند و آدمک‌چوبی همان موتورِ قدیمی است."""
         def pic(style):
-            """متدِ «pic». (تودرتو)
+            """تصویرِ یک سبک را به آرایه تبدیل می‌کند.
             ورودی: style؛ خروجی: نتیجهٔ asarray.
             """
             return np.asarray(stage.render_actor({"spec": R.actor_spec(doc_for(style)), "pose": "wave", "expression": "happy", "x": 0.5, "y": 0.96, "height": 0.9}, 240, 340).layer)
@@ -198,7 +198,7 @@ class EveryStyleEveryPoseTests(SimpleTestCase):
         self.assertEqual({"flat", "chibi", "sticker"}, set(stage.STYLE_RENDERERS))
 
     def test_sticker_style_has_a_white_die_cut_border(self):
-        """آزمون: sticker style has a white die cut border."""
+        """آزمون: سبکِ استیکر لبهٔ برشِ سفید دارد."""
         shot = stage.render_actor({"spec": doc_for("sticker"), "pose": "stand", "expression": "happy", "x": 0.5, "y": 0.96, "height": 0.9, "shadow": False}, 300, 420)
         a = np.asarray(shot.layer)
         edge = a[(a[..., 3] > 240)]
@@ -206,7 +206,7 @@ class EveryStyleEveryPoseTests(SimpleTestCase):
         self.assertGreater(white / len(edge), 0.03)
 
     def test_every_pose_stays_inside_the_canvas_after_inside(self):
-        """آزمون: every pose stays inside the canvas after inside."""
+        """آزمون: هر ژست داخلِ بوم می‌ماند."""
         for pz in poses.names():
             shot = compose.figure_layer({"spec": doc_for("flat"), "pose": pz, "expression": "happy", **compose.actor_defaults("ig_portrait")}, 270, 340, inside=0.02)
             x0, y0, x1, y1 = shot.bbox
@@ -218,7 +218,7 @@ class EveryStyleEveryPoseTests(SimpleTestCase):
 class LogoNeverMirroredTests(SimpleTestCase):
     """گروهِ آزمون‌های «mirrored never لوگو» — 2 آزمون."""
     def _centroids(self, flip: bool, style: str):
-        """متدِ «centroids». (داخلی)
+        """مرکزِ لکهٔ لوگو را برای حالتِ flip و سبک می‌یابد (برای سنجشِ آینه‌نشدن).
         ورودی: flip: bool، style: str؛ خروجی: tuple (2 مقدار).
         فراخوانی‌ها: asym_logo، doc_for، stage.render_actor، mean، np.asarray، np.nonzero.
         """
@@ -233,7 +233,7 @@ class LogoNeverMirroredTests(SimpleTestCase):
         return np.nonzero(red)[1].mean(), np.nonzero(blue)[1].mean()
 
     def test_the_logo_reads_the_same_way_whichever_direction_the_character_faces(self):
-        """آزمون: the logo reads the same way whichever direction the character faces."""
+        """آزمون: لوگو در هر جهتِ شخصیت یک‌جور خوانده می‌شود."""
         for style in ("flat", "chibi", "sticker"):
             rx, bx = self._centroids(False, style)
             self.assertLess(rx, bx, style)                         # قرمز (چپِ لوگو) چپِ آبی
@@ -241,7 +241,7 @@ class LogoNeverMirroredTests(SimpleTestCase):
             self.assertLess(rx2, bx2, style + " flipped")          # آینه‌شدنِ شخصیت لوگو را وارونه نکرد
 
     def test_chest_logo_appears_only_when_asked_for(self):
-        """آزمون: chest logo appears only when asked for."""
+        """آزمون: لوگوی سینه فقط وقتی خواسته شود می‌آید."""
         no = doc_for("flat", logo="none")
         shot = stage.render_actor({"spec": no, "pose": "stand", "expression": "happy", "x": 0.5, "y": 0.96, "height": 0.95, "shadow": False}, 360, 520, logo=asym_logo())
         a = np.asarray(shot.layer).astype(int)
@@ -253,7 +253,7 @@ class ManualLayerTests(SimpleTestCase):
     LAYER = {"id": "dot", "shape": "ellipse", "anchor": "world", "box": {"cx": 300, "cy": 120, "w": 60, "h": 60, "rot": 0}, "fill": "#ff00ff", "above": True}
 
     def _count(self, doc, pose="stand"):
-        """شمارش. (داخلی)
+        """تعدادِ پیکسل‌های رنگیِ رندرِ یک ژست را می‌شمارد.
         ورودی: doc، pose = «stand»؛ خروجی: نتیجهٔ sum.
         """
         shot = stage.render_actor({"spec": doc, "pose": pose, "expression": "happy", "x": 0.5, "y": 0.96, "height": 0.95, "shadow": False}, 360, 520)
@@ -261,12 +261,12 @@ class ManualLayerTests(SimpleTestCase):
         return ((a[..., 0] > 200) & (a[..., 1] < 60) & (a[..., 2] > 200) & (a[..., 3] > 200)).sum()
 
     def test_a_world_layer_is_drawn(self):
-        """آزمون: a world layer is drawn."""
+        """آزمون: لایهٔ «جهان» کشیده می‌شود."""
         self.assertEqual(self._count(doc_for("flat")), 0)
         self.assertGreater(self._count(doc_for("flat", layers=[self.LAYER])), 50)
 
     def test_a_head_layer_follows_the_pose(self):
-        """آزمون: a head layer follows the pose."""
+        """آزمون: لایهٔ سر با ژست حرکت می‌کند."""
         lay = {**self.LAYER, "anchor": "head", "box": {"cx": 0, "cy": -20, "w": 40, "h": 40, "rot": 0}}
         d = doc_for("flat", layers=[lay])
         for pz in ("stand", "run_a", "lying", "sit"):
@@ -279,13 +279,13 @@ class ManualLayerTests(SimpleTestCase):
             self.assertLess(((cx - hx) ** 2 + (cy - hy) ** 2) ** 0.5, hr * 1.6, pz)      # لایه کنارِ سر می‌ماند
 
     def test_a_path_layer_with_bezier_handles_renders(self):
-        """آزمون: a path layer with bezier handles renders."""
+        """آزمون: لایهٔ مسیر با دستگیره‌های بزیه رندر می‌شود."""
         path = {"closed": True, "pts": [{"x": 0.5, "y": 0, "hi": [-0.3, 0], "ho": [0.3, 0]}, {"x": 1, "y": 1, "hi": None, "ho": None}, {"x": 0, "y": 1, "hi": None, "ho": None}]}
         lay = {"id": "p1", "shape": "path", "anchor": "world", "box": {"cx": 300, "cy": 120, "w": 90, "h": 90, "rot": 20}, "fill": "#ff00ff", "path": path}
         self.assertGreater(self._count(doc_for("flat", layers=[lay])), 100)
 
     def test_hidden_layers_are_skipped_and_below_layers_sit_behind(self):
-        """آزمون: hidden layers are skipped and below layers sit behind."""
+        """آزمون: لایه‌های پنهان رد می‌شوند و لایه‌های پایین پشتِ بقیه‌اند."""
         hidden = {**self.LAYER, "hidden": True}
         self.assertEqual(self._count(doc_for("flat", layers=[hidden])), 0)
         covered = {**self.LAYER, "above": False, "box": {"cx": 300, "cy": 400, "w": 140, "h": 300, "rot": 0}}
@@ -295,7 +295,7 @@ class ManualLayerTests(SimpleTestCase):
 class SvgAndSheetTests(SimpleTestCase):
     """گروهِ آزمون‌های «SVG و برگه» — 5 آزمون."""
     def test_svg_for_every_vector_style_and_pose_parses(self):
-        """آزمون: svg for every vector style and pose parses."""
+        """آزمون: SVG ِ هر سبکِ برداری و ژست پارس می‌شود."""
         for style in ("flat", "chibi", "sticker"):
             for pz in ("stand", "wave", "run_a", "lying", "thumbs_up"):
                 text, info = R.svg(doc_for(style), pose=pz, expression="happy", logo=MST.synthetic_logo())
@@ -307,19 +307,19 @@ class SvgAndSheetTests(SimpleTestCase):
                 self.assertRegex(text, r'viewBox="[-\d. ]+"')
 
     def test_svg_of_the_stick_style_embeds_a_raster_and_says_so(self):
-        """آزمون: svg of the stick style embeds a raster and says so."""
+        """آزمون: SVG ِ سبکِ آدمک‌چوبی یک تصویرِ شطرنجی جاسازی می‌کند و اعلام می‌کند."""
         text, info = R.svg(doc_for("stick"), pose="wave")
         self.assertTrue(info["embedded"])
         self.assertIn("data:image/png;base64", text)
         ET.fromstring(text)
 
     def test_svg_with_a_background_is_a_filled_rect_first(self):
-        """آزمون: svg with a background is a filled rect first."""
+        """آزمون: SVG با پس‌زمینه با یک مستطیلِ پُر شروع می‌شود."""
         text, _ = R.svg(doc_for("flat"), background="#ffee00")
         self.assertRegex(text, r'<rect[^>]+fill="#ffee00"')
 
     def test_model_sheet_and_pdf(self):
-        """آزمون: model sheet and pdf."""
+        """آزمون: برگهٔ مدل و PDF."""
         d = doc_for("chibi")
         img = SH.model_sheet(d, title="مربی چغر", store_name="چغر", version=2, logo=MST.synthetic_logo(), persona={"archetype": "sage", "catchphrases": ["با چغر چغر تر شو"]})
         self.assertEqual(img.size, (SH.W, SH.H))
@@ -329,7 +329,7 @@ class SvgAndSheetTests(SimpleTestCase):
         self.assertGreater(len(re.findall(rb"/Type\s*/Page\b", pdf)), 2)
 
     def test_the_four_styles_page_and_the_poses_page_have_every_pose(self):
-        """آزمون: the four styles page and the poses page have every pose."""
+        """آزمون: صفحهٔ چهار سبک و صفحهٔ ژست‌ها همهٔ ژست‌ها را دارند."""
         pg = SH.poses_page(doc_for("flat"))
         self.assertGreaterEqual(pg.height, 160 + 5 * 300)
         self.assertEqual(SH.styles_page(doc_for("flat")).size, (SH.W, SH.H))
@@ -338,13 +338,13 @@ class SvgAndSheetTests(SimpleTestCase):
 class SelftestHookTests(SimpleTestCase):
     """گروهِ آزمون‌های «هوکِ خودآزمون» — 2 آزمون."""
     def test_run_engine_passes_for_chagher(self):
-        """آزمون: run engine passes for chagher."""
+        """آزمون: اجرای موتور برای چغر قبول می‌شود."""
         res = selftest.run_engine(sizes=("ig_portrait", "story"), pose_list=("stand", "wave", "lying"))
         self.assertTrue(res["ok"], res["failed"][:2])
         self.assertEqual(res["styles"], 4)
 
     def test_node_spec_and_image_check(self):
-        """آزمون: node spec and image check."""
+        """آزمون: مشخصاتِ کارِ گره و سنجشِ تصویر."""
         s = selftest.node_spec()
         self.assertIn("reference.png", s["files"])
         self.assertEqual(s["payload"]["width"], 512)

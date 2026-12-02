@@ -19,7 +19,7 @@ Z = bytes(1)
 
 
 def packbits(data: bytes) -> bytes:
-    """تابعِ «packbits».
+    """داده را با packbits فشرده می‌کند.
     ورودی: data: bytes؛ خروجی: bytes.
     """
     out, i, n = bytearray(), 0, len(data)
@@ -41,7 +41,7 @@ def packbits(data: bytes) -> bytes:
 
 
 def channel(plane: np.ndarray, comp: int, depth: int = 8) -> bytes:
-    """کانال.
+    """یک کانالِ PSD را با فشرده‌سازی و عمق می‌نویسد.
     ورودی: plane: np.ndarray، comp: int، depth: int = 8؛ خروجی: bytes.
     فراخوانی‌ها: struct.pack، zlib.compress، packbits.
     """
@@ -64,7 +64,7 @@ def channel(plane: np.ndarray, comp: int, depth: int = 8) -> bytes:
 
 
 def pascal(name: str) -> bytes:
-    """تابعِ «pascal».
+    """نامِ لایه را به رشتهٔ Pascal ِ latin-1 تبدیل می‌کند.
     ورودی: name: str؛ خروجی: bytes.
     """
     b = name.encode("latin-1", "replace")[:30]
@@ -73,7 +73,7 @@ def pascal(name: str) -> bytes:
 
 
 def luni(name: str) -> bytes:
-    """تابعِ «luni».
+    """بلوکِ luni (نامِ یونیکد) را می‌سازد.
     ورودی: name: str؛ خروجی: bytes.
     فراخوانی‌ها: struct.pack.
     """
@@ -84,7 +84,7 @@ def luni(name: str) -> bytes:
 
 
 def lsct(kind: int) -> bytes:
-    """تابعِ «lsct».
+    """بلوکِ lsct (نوعِ گروه) را می‌سازد.
     ورودی: kind: int؛ خروجی: bytes.
     """
     return b"8BIM" + b"lsct" + struct.pack(">I", 4) + struct.pack(">I", kind)
@@ -140,7 +140,7 @@ def mk_psd(W, H, layer_specs, *, mode=3, depth=8, comp=1, merged=None, merged_co
 
 
 def rgba_block(w, h, color):
-    """بلوکِ RGBA.
+    """بلوکِ رنگیِ RGBA w×h.
     ورودی: w، h، color؛ خروجی: مقدارِ a.
     """
     a = np.zeros((h, w, 4), np.uint8)
@@ -149,7 +149,7 @@ def rgba_block(w, h, color):
 
 
 def gradient_block(w, h):
-    """بلوکِ گرادیان.
+    """بلوکِ گرادیان RGBA w×h.
     ورودی: w، h؛ خروجی: مقدارِ a.
     فراخوانی‌ها: np.zeros، np.linspace.
     """
@@ -164,7 +164,7 @@ def gradient_block(w, h):
 class PackBitsTests(SimpleTestCase):
     """گروهِ آزمون‌های «bits بسته» — 1 آزمون."""
     def test_roundtrip_and_tolerance(self):
-        """آزمون: roundtrip and tolerance."""
+        """آزمون: رفت‌وبرگشت و تساهل."""
         rng = np.random.default_rng(5)
         for data in (b"", b"a", b"aaaaaaaaaa", bytes(rng.integers(0, 255, 600, dtype=np.uint8)), b"ab" * 100 + b"c" * 300):
             self.assertEqual(psd_read.unpackbits(packbits(data), len(data)), data)
@@ -174,7 +174,7 @@ class PackBitsTests(SimpleTestCase):
 class ReaderTests(SimpleTestCase):
     """گروهِ آزمون‌های «reader» — 5 آزمون."""
     def read_back(self, comp, depth=8):
-        """خواندنِ بازگشت.
+        """PSD را با فشرده‌سازی و عمق می‌نویسد و دوباره می‌خواند.
         ورودی: comp، depth = 8؛ خروجی: tuple (3 مقدار).
         فراخوانی‌ها: gradient_block، rgba_block، mk_psd، psd_read.read_psd_full.
         """
@@ -185,7 +185,7 @@ class ReaderTests(SimpleTestCase):
         return psd_read.read_psd_full(raw), grad, red
 
     def test_all_compressions_give_the_same_pixels(self):
-        """آزمون: all compressions give the same pixels."""
+        """آزمون: همهٔ فشرده‌سازی‌ها همان پیکسل‌ها را می‌دهند."""
         for comp in (0, 1, 2, 3):
             doc, grad, red = self.read_back(comp)
             self.assertEqual(doc.size, (64, 48), comp)
@@ -199,12 +199,12 @@ class ReaderTests(SimpleTestCase):
             self.assertEqual(doc.merged.shape, (48, 64, 3))
 
     def test_16_bit_is_reduced_to_8_bit(self):
-        """آزمون: 16 bit is reduced to 8 bit."""
+        """آزمون: ۱۶بیت به ۸بیت کاهش می‌یابد."""
         doc, grad, _red = self.read_back(0, depth=16)
         self.assertTrue(np.array_equal(doc.layers[0].rgba, grad))
 
     def test_grayscale_and_groups(self):
-        """آزمون: grayscale and groups."""
+        """آزمون: خاکستری و گروه‌ها."""
         gray = np.zeros((10, 10, 4), np.uint8)
         gray[..., 0] = 77
         gray[..., 3] = 255
@@ -220,7 +220,7 @@ class ReaderTests(SimpleTestCase):
         self.assertTrue(any("پیکسل نداشت" in n for n in doc.notes))
 
     def test_writer_output_of_this_project_is_readable(self):
-        """آزمون: writer output of this project is readable."""
+        """آزمون: خروجیِ نویسندهٔ همین پروژه خواندنی است."""
         merged = Image.new("RGB", (30, 20), (9, 9, 9))
         raw = psd.write_psd((30, 20), merged, [psd.PsdLayer("لایه", Image.new("RGBA", (10, 10), (1, 2, 3, 255)), x=3, y=2, opacity=0.8, blend="screen")])
         doc = psd_read.read_psd_full(raw)
@@ -228,7 +228,7 @@ class ReaderTests(SimpleTestCase):
         self.assertEqual(tuple(doc.merged[0, 0]), (9, 9, 9))
 
     def test_unsupported_files_get_persian_errors(self):
-        """آزمون: unsupported files get persian errors."""
+        """آزمون: فایل‌های پشتیبانی‌نشده خطای فارسی می‌گیرند."""
         for bad, frag in ((b"nope", "PSD نیست"), (mk_psd(8, 8, [], mode=4), "CMYK"), (mk_psd(8, 8, [], version=2), "PSB")):
             with self.assertRaises(psd_read.PsdReadError) as cm:
                 psd_read.read_psd_full(bad)
@@ -240,13 +240,13 @@ class ReaderTests(SimpleTestCase):
 class ImportApiTests(ApiTestBase):
     """گروهِ آزمون‌های «API درون‌ریزی» — 4 آزمون."""
     def post(self, raw, name="کار.psd"):
-        """پست.
+        """فایلِ PSD را به API ِ درون‌ریزی می‌فرستد.
         ورودی: raw، name = «کار.psd»؛ خروجی: نتیجهٔ post.
         """
         return self.api.post(f"{self.base}/psd/import/", {"file": SimpleUploadedFile(name, raw, content_type="application/octet-stream")}, format="multipart")
 
     def test_layers_become_paint_layers_in_a_new_project(self):
-        """آزمون: layers become paint layers in a new project."""
+        """آزمون: لایه‌ها در پروژهٔ تازه به لایهٔ نقاشی تبدیل می‌شوند."""
         raw = mk_psd(64, 48, [{"name": "پس‌زمینه", "rgba": gradient_block(64, 48)},
                               {"name": "قرمز", "x": 30, "y": 20, "rgba": rgba_block(12, 8, (255, 0, 0, 255)), "opacity": 0.5, "key": b"mul ", "visible": False}])
         r = self.post(raw)
@@ -271,7 +271,7 @@ class ImportApiTests(ApiTestBase):
         self.assertEqual(im.getpixel((5, 5))[3], 0, "بیرونِ لایه شفاف است")
 
     def test_large_canvas_is_scaled_and_layer_outside_the_canvas_is_clipped(self):
-        """آزمون: large canvas is scaled and layer outside the canvas is clipped."""
+        """آزمون: بومِ بزرگ کوچک می‌شود و لایهٔ بیرون از بوم بریده می‌شود."""
         raw = mk_psd(4096, 2048, [{"name": "بزرگ", "x": -100, "y": 10, "rgba": rgba_block(300, 200, (0, 255, 0, 255))}], comp=0)
         j = self.post(raw).json()
         self.assertTrue(any("کوچک شد" in n for n in j["notes"]))
@@ -282,7 +282,7 @@ class ImportApiTests(ApiTestBase):
         self.assertEqual(im.getpixel((2, 10))[:3], (0, 255, 0))
 
     def test_no_layers_falls_back_to_the_merged_image(self):
-        """آزمون: no layers falls back to the merged image."""
+        """آزمون: بدونِ لایه به تصویرِ ادغام‌شده برمی‌گردد."""
         merged = np.zeros((20, 30, 3), np.uint8)
         merged[..., 1] = 200
         j = self.post(mk_psd(30, 20, [], merged=merged)).json()
@@ -290,6 +290,6 @@ class ImportApiTests(ApiTestBase):
         self.assertTrue(any("ترکیبی" in n for n in j["notes"]))
 
     def test_bad_file_is_400_and_missing_file_too(self):
-        """آزمون: bad file is 400 and missing file too."""
+        """آزمون: فایلِ بد و فایلِ ناموجود ۴۰۰ است."""
         self.assertEqual(self.post(b"not a psd").status_code, 400)
         self.assertEqual(self.api.post(f"{self.base}/psd/import/", {}, format="multipart").status_code, 400)

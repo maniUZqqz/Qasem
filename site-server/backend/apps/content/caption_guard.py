@@ -76,7 +76,7 @@ _HOOK_STRIP = re.compile(r"[\W_]+|" + _EMOJI.pattern)
 
 
 def _fields(caption) -> list[tuple[str, str]]:
-    """فیلدها. (داخلی)
+    """فیلدهای متنیِ کپشن (عنوان، متن، هشتگ‌ها، ...) را به‌شکلِ فهرستِ (نام، متن) برای بررسی برمی‌گرداند.
     ورودی: caption؛ خروجی: list[tuple[str, str]].
     """
     return [
@@ -118,7 +118,7 @@ def check(caption, banned: list[str] | None = None, hook_counts: dict[str, int] 
     seen: set[tuple[str, str]] = set()
 
     def add(code: str, message: str, key: str = "") -> None:
-        """افزودن. (تودرتو)
+        """یک هشدار (کد، پیام) را اگر قبلاً با همین کد/کلید نیامده به فهرست اضافه می‌کند.
         ورودی: code: str، message: str، key: str = «».
         """
         if (code, key) not in seen:

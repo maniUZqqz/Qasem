@@ -48,14 +48,14 @@ class LivenessTests(TestCase):
 class ReadinessTests(TestCase):
     """گروهِ آزمون‌های «آمادگی» — 5 آزمون."""
     def test_readyz_reports_the_checks_it_ran(self):
-        """آزمون: readyz reports the checks it ran."""
+        """آزمون: readyz بررسی‌هایی را که اجرا کرده گزارش می‌کند."""
         body = self.client.get("/readyz").json()
         self.assertTrue(body["ready"])
         self.assertIn("database", body["checks"])
         self.assertIn("queue", body["checks"])
 
     def test_a_dead_database_makes_it_not_ready(self):
-        """آزمون: a dead database makes it not ready."""
+        """آزمون: دیتابیسِ مرده آن را ناآماده می‌کند."""
         with patch("apps.jobs.health._database", side_effect=RuntimeError("gone")):
             response = self.client.get("/readyz")
         self.assertEqual(response.status_code, 503)
@@ -91,7 +91,7 @@ class MetricsTests(TestCase):
         self.staff = User.objects.create_user("metrics-staff", password="x", is_staff=True)
 
     def _job(self, state, **kwargs):
-        """کار. (داخلی)
+        """کارِ نمونه با وضع.
         ورودی: state، **kwargs؛ خروجی: نتیجهٔ create.
         """
         return Job.objects.create(
@@ -105,11 +105,11 @@ class MetricsTests(TestCase):
         self.assertEqual(self.client.get("/metrics").status_code, 403)
 
     def test_an_anonymous_request_gets_nothing(self):
-        """آزمون: an anonymous request gets nothing."""
+        """آزمون: درخواستِ ناشناس چیزی نمی‌گیرد."""
         self.assertIn(self.client.get("/metrics").status_code, (401, 403))
 
     def test_a_staff_user_sees_the_numbers(self):
-        """آزمون: a staff user sees the numbers."""
+        """آزمون: کاربرِ کارکنان عددها را می‌بیند."""
         self.client.force_login(self.staff)
         self.assertEqual(self.client.get("/metrics").status_code, 200)
 
@@ -123,7 +123,7 @@ class MetricsTests(TestCase):
         self.assertEqual(jobs["waiting_for_a_person"], 1)
 
     def test_a_job_running_far_too_long_is(self):
-        """آزمون: a job running far too long is."""
+        """آزمون: کاری که خیلی طولانی اجراست علامت می‌خورد."""
         job = self._job(Job.State.PROCESSING)
         Job.objects.filter(pk=job.pk).update(
             updated_at=timezone.now() - timedelta(hours=5),
@@ -143,7 +143,7 @@ class MetricsTests(TestCase):
         self.assertFalse(day["alarming"])
 
     def test_a_bad_night_is_flagged(self):
-        """آزمون: a bad night is flagged."""
+        """آزمون: شبِ بد علامت می‌خورد."""
         for _ in range(3):
             self._job(Job.State.FAILED)
         self._job(Job.State.COMPLETED)
@@ -153,7 +153,7 @@ class MetricsTests(TestCase):
         self.assertTrue(day["alarming"])
 
     def test_it_says_how_long_someone_has_been_waiting(self):
-        """آزمون: it says how long someone has been waiting."""
+        """آزمون: می‌گوید کسی چه مدت منتظر بوده."""
         job = self._job(Job.State.WAITING_APPROVAL)
         Job.objects.filter(pk=job.pk).update(
             updated_at=timezone.now() - timedelta(hours=30),

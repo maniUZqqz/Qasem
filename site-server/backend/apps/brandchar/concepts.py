@@ -97,7 +97,7 @@ def parse_traits(description: str) -> dict:
 
 
 def _doc_for(role: str, brand: list[str], name: str, traits: dict, *, logo: bool, tweak: dict) -> dict:
-    """سند برای. (داخلی)
+    """سندِ کاملِ شخصیت را از نقش، رنگ‌های برند، نام و ویژگی‌ها می‌سازد و normalize می‌کند.
     ورودی: role: str، brand: list[str]، name: str، traits: dict، logo: bool، tweak: dict؛ خروجی:
     dict.
     فراخوانی‌ها: S.new_doc، D.normalize.
@@ -131,7 +131,8 @@ def preview_pose(doc: dict) -> str:
 
 
 def rule_options(store, description: str, brand: list[str], *, logo: bool, n: int = 4) -> list[dict]:
-    """گزینه‌های قاعده.
+    """گزینه‌های ایدهٔ شخصیت را بدونِ هوش‌مصنوعی و فقط با قاعده می‌سازد: ویژگی‌ها را از توضیح
+    می‌خواند و برای هر نقش یک سند می‌دهد.
     ورودی: store، description: str، brand: list[str]، logo: bool، n: int = 4؛ خروجی: list[dict].
     فراخوانی‌ها: parse_traits، _colour_targets، _doc_for، D.normalize.
     """
@@ -169,7 +170,7 @@ SYSTEM = ("You help a brand design a cartoon mascot from a short Persian descrip
 
 
 def _schema() -> str:
-    """ساختار. (داخلی)
+    """شمای JSON ِ مورد انتظار از مدلِ هوش‌مصنوعی را به‌صورتِ متن برمی‌گرداند.
     خروجی: str.
     """
     opts = {k: list(v) for k, v in D.CHOICES.items() if k not in ("logo",)}
@@ -178,7 +179,7 @@ def _schema() -> str:
 
 
 def build_prompt(store, description: str, brand: list[str]) -> str:
-    """ساختِ پرامپت.
+    """پرامپتِ «توصیفِ شخصیت ⇒ چند ایده» را برای مدلِ هوش‌مصنوعی می‌سازد.
     ورودی: store، description: str، brand: list[str]؛ خروجی: str.
     """
     return (f"Brand: {store.name}\nBusiness: {getattr(store, 'business_type', '')}\nBrand colours: {', '.join(brand) or 'none'}\nPersian description of the character:\n{description.strip()[:600]}\n"
@@ -186,7 +187,7 @@ def build_prompt(store, description: str, brand: list[str]) -> str:
 
 
 def _valid(d) -> tuple[bool, list[str]]:
-    """معتبر. (داخلی)
+    """پاسخِ هوش‌مصنوعی را از نظرِ ساختار می‌سنجد؛ برمی‌گرداند (معتبر؟، فهرستِ مشکل‌ها).
     ورودی: d؛ خروجی: tuple[bool, list[str]].
     """
     ok = isinstance(d, dict) and isinstance(d.get("concepts"), list) and len(d["concepts"]) >= 1
@@ -194,7 +195,7 @@ def _valid(d) -> tuple[bool, list[str]]:
 
 
 def default_ask(store, prompt: str):
-    """پرسیدنِ پیش‌فرض.
+    """پرسشِ هوش‌مصنوعی را از راهِ دروازهٔ AI (با سقفِ زمان) می‌فرستد؛ در دسترس نبودن ⇒ AIUnavailable.
     ورودی: store، prompt: str؛ خروجی: نتیجهٔ run_bounded.
     خطا: IA.AIUnavailable؛ فراخوانی‌ها: IA.AIUnavailable، gateway.text_provider،
     recorded_json_call، IA.run_bounded، models_for، translate._describe.
@@ -206,7 +207,7 @@ def default_ask(store, prompt: str):
         raise IA.AIUnavailable("زیرِ آزمون هوشِ مصنوعیِ واقعی صدا زده نمی‌شود.")
 
     def go():
-        """تابعِ «go». (تودرتو)
+        """اجرای واقعیِ فراخوانیِ مدلِ متنی با ثبتِ JSON و فهرستِ مدل‌ها؛ برمی‌گرداند (نتیجه، مدل).
         خروجی: tuple (2 مقدار).
         فراخوانی‌ها: gateway.text_provider، recorded_json_call، models_for، translate._describe.
         """

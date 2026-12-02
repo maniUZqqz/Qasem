@@ -67,7 +67,7 @@ def _timed(check):
 
 
 def _database():
-    """دیتابیس. (داخلی)
+    """سلامتِ دیتابیس: یک پرس‌وجوی سبک؛ برمی‌گرداند (ok، جزئیات).
     خروجی: tuple (2 مقدار).
     فراخوانی‌ها: connection.cursor، cursor.execute، cursor.fetchone.
     """
@@ -78,7 +78,7 @@ def _database():
 
 
 def _queue():
-    """صف. (داخلی)
+    """سلامتِ صف: آیا بروکر Celery در دسترس است و کارگر دارد؟
     خروجی: tuple (2 مقدار).
     فراخوانی‌ها: broker_reachable.
     """
@@ -99,7 +99,7 @@ def _queue():
 
 
 def _storage():
-    """ذخیره‌سازی. (داخلی)
+    """سلامتِ ذخیره‌ساز: فضای آزادِ دیسکِ رسانه.
     خروجی: tuple (2 مقدار).
     """
     from django.conf import settings
@@ -234,7 +234,7 @@ class MetricsView(APIView):
 
 
 def _longest_wait_hours(parked, now) -> float | None:
-    """ساعت‌های انتظارِ طولانی‌ترین. (داخلی)
+    """قدیمی‌ترین کارِ پارک‌شده چند ساعت منتظر مانده؛ نبود ⇒ None.
     ورودی: parked، now؛ خروجی: float | None.
     """
     oldest = parked.order_by("updated_at").first()

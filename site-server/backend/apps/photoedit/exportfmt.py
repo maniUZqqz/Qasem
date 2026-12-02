@@ -92,7 +92,7 @@ def rgb_to_cmyk(img: Image.Image) -> Image.Image:
 
 
 def _png_chunk(tag: bytes, data: bytes) -> bytes:
-    """تکهٔ PNG. (داخلی)
+    """یک تکهٔ PNG (طول، برچسب، داده، CRC) می‌سازد.
     ورودی: tag: bytes، data: bytes؛ خروجی: bytes.
     برمی‌گرداند: struct.pack ('>I', len (data)) + tag + data + struct.pack ('>I', zlib.crc32
     (tag + data) & 4294967295)
@@ -149,7 +149,7 @@ def tiff16_bytes(img: Image.Image) -> bytes:
             pos += 1
     extra = bytearray()                                     # آرایه‌های بزرگ‌تر از ۴ بایت بعد از نوارها
     def put(data: bytes) -> int:
-        """قرار دادن. (تودرتو)
+        """داده را در بافرِ TIFF ِ ۱۶بیتی در موقعیتِ فعلی می‌نویسد و موقعیت را برمی‌گرداند.
         ورودی: data: bytes؛ خروجی: int.
         """
         nonlocal pos
@@ -237,7 +237,7 @@ def _mode_save(img: Image.Image, fmt: str, quality: int, mode: str) -> bytes:
 
 
 def _flat(img: Image.Image, bg=(255, 255, 255)) -> Image.Image:
-    """تخت. (داخلی)
+    """تصویر را روی زمینهٔ تخت (پیش‌فرض سفید) می‌گذارد تا شفافیت از بین برود.
     ورودی: img: Image.Image، bg = …؛ خروجی: Image.Image.
     فراخوانی‌ها: img.convert، Image.new، out.paste، img.getchannel.
     """
@@ -314,7 +314,7 @@ _SVG_BLEND = {"multiply": "multiply", "screen": "screen", "overlay": "overlay", 
 
 
 def _num(v: float) -> str:
-    """عدد. (داخلی)
+    """عدد را با حداکثر ۲ رقم اعشار و بدونِ صفرِ اضافه به متن تبدیل می‌کند.
     ورودی: v: float؛ خروجی: str.
     """
     s = f"{v:.2f}".rstrip("0").rstrip(".")
@@ -328,7 +328,7 @@ def _svg_path_d(path: dict, x0: float, y0: float, w: float, h: float) -> str:
         return ""
 
     def P(p, key=None):
-        """تابعِ «p». (تودرتو)
+        """نقطهٔ مسیرِ SVG را با دستگیره‌ها (بزیه) به رشتهٔ d ِ مسیر می‌افزاید.
         ورودی: p، key = None؛ خروجی: tuple (2 مقدار).
         """
         dx, dy = (0.0, 0.0)

@@ -49,7 +49,8 @@ class UnsafeCode(Exception):
 
 
 def _scan(src: str, i: int, in_expr: bool) -> tuple[str, list[str], int]:
-    """پویش. (داخلی)
+    """یک تکهٔ کدِ کاربر را برای دستورهای ممنوع (eval، شبکه، ...) می‌پیماید؛ برمی‌گرداند (کدِ
+    پاک‌شده، مشکل‌ها، موقعیتِ بعدی).
     ورودی: src: str، i: int، in_expr: bool؛ خروجی: tuple[str, list[str], int].
     فراخوانی‌ها: src.find، _scan.
     """
@@ -129,7 +130,7 @@ _URL_RE = re.compile(r"""(?i)(?:https?:|wss?:|ftp:|file:)?//[a-z0-9._-]+\.[a-z]{
 
 
 def _line_of(src: str, needle_pos: int) -> int:
-    """خط. (داخلی)
+    """شمارهٔ خطِ یک موقعیت در متن.
     ورودی: src: str، needle_pos: int؛ خروجی: int.
     """
     return src.count("\n", 0, needle_pos) + 1

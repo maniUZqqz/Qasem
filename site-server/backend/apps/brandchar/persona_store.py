@@ -20,7 +20,7 @@ class PersonaError(Exception):
 
 
 def get(store) -> BrandPersona | None:
-    """گرفتن.
+    """پرسونای فروشگاه؛ نبود ⇒ None.
     ورودی: store؛ خروجی: BrandPersona | None.
     برمی‌گرداند: BrandPersona.objects.filter (store=store).first ()
     """
@@ -28,7 +28,7 @@ def get(store) -> BrandPersona | None:
 
 
 def public(row: BrandPersona | None, store=None) -> dict:
-    """عمومی.
+    """پرسونا را برای API به dict تبدیل می‌کند (دادهٔ normalize‌شده، امتیازِ تکمیل، واژه‌های لحن).
     ورودی: row: BrandPersona | None، store = None؛ خروجی: dict.
     فراخوانی‌ها: persona.normalize، persona.empty، persona.filled_score، persona.tone_words.
     """
@@ -43,7 +43,7 @@ def public(row: BrandPersona | None, store=None) -> dict:
 
 
 def _snapshot(row: BrandPersona, user, note: str = "") -> None:
-    """عکس‌برداری از وضعیت. (داخلی)
+    """نسخهٔ جاریِ پرسونا را (با یادداشت) در PersonaVersion ذخیره می‌کند و نسخه‌های قدیمیِ بیش از سقف را پاک می‌کند.
     ورودی: row: BrandPersona، user، note: str = «».
     اثر: نوشتن در دیتابیس؛ مدل‌ها: PersonaVersion؛ فراخوانی‌ها: update_or_create، delete.
     """
@@ -55,7 +55,7 @@ def _snapshot(row: BrandPersona, user, note: str = "") -> None:
 
 @transaction.atomic
 def save(store, user, data: dict, *, source: str = "manual", active: bool | None = None, note: str = "") -> BrandPersona:
-    """ذخیره.
+    """پرسونا را با دادهٔ normalize‌شده ذخیره می‌کند (منبع: دستی یا AI؛ قفل‌شده ⇒ خطا) و نسخه ثبت می‌کند.
     ورودی: store، user، data: dict، source: str = «manual»، active: bool | None = None، note:
     str = «»؛ خروجی: BrandPersona.
     اثر: نوشتن در دیتابیس؛ داخلِ تراکنش؛ خطا: PersonaError؛ فراخوانی‌ها: persona.normalize،
@@ -75,7 +75,7 @@ def save(store, user, data: dict, *, source: str = "manual", active: bool | None
 
 @transaction.atomic
 def lock(store, user, note: str = "") -> BrandPersona:
-    """قفل کردن.
+    """پرسونا را قفل (تأیید) می‌کند و نسخه‌ای از آن ثبت می‌کند؛ پرسونای خالی ⇒ PersonaError.
     ورودی: store، user، note: str = «»؛ خروجی: BrandPersona.
     اثر: نوشتن در دیتابیس؛ داخلِ تراکنش؛ خطا: PersonaError؛ فراخوانی‌ها: PersonaError، row.save،
     _snapshot.
@@ -93,7 +93,7 @@ def lock(store, user, note: str = "") -> BrandPersona:
 
 
 def unlock(store) -> BrandPersona:
-    """باز کردن قفل.
+    """قفلِ پرسونا را برمی‌دارد.
     ورودی: store؛ خروجی: BrandPersona.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: row.save.
     """
@@ -105,7 +105,7 @@ def unlock(store) -> BrandPersona:
 
 
 def set_active(store, active: bool) -> BrandPersona:
-    """تنظیمِ فعال.
+    """پرسونا را فعال/غیرفعال می‌کند؛ پرسونای ناقص ⇒ PersonaError.
     ورودی: store، active: bool؛ خروجی: BrandPersona.
     اثر: نوشتن در دیتابیس؛ خطا: PersonaError؛ فراخوانی‌ها: row.save، PersonaError.
     """
@@ -118,7 +118,7 @@ def set_active(store, active: bool) -> BrandPersona:
 
 
 def versions(store) -> list[dict]:
-    """نسخه‌ها.
+    """تاریخچهٔ نسخه‌های پرسونا.
     ورودی: store؛ خروجی: list[dict].
     """
     row = get(store)
@@ -129,7 +129,7 @@ def versions(store) -> list[dict]:
 
 @transaction.atomic
 def restore(store, user, version: int) -> BrandPersona:
-    """بازیابی.
+    """پرسونا را به نسخهٔ version برمی‌گرداند؛ قفل‌شده یا نبودِ نسخه ⇒ PersonaError.
     ورودی: store، user، version: int؛ خروجی: BrandPersona.
     اثر: نوشتن در دیتابیس؛ داخلِ تراکنش؛ خطا: PersonaError؛ فراخوانی‌ها: persona.normalize،
     row.save، PersonaError.
@@ -147,7 +147,7 @@ def restore(store, user, version: int) -> BrandPersona:
 
 
 def prompt_preview(store, kind: str = "caption") -> dict:
-    """پیش‌نمایشِ پرامپت.
+    """پیش‌نمایشِ بلوکِ پرسوناییِ تزریق‌شده به پرامپت برای یک نوع (kind).
     ورودی: store، kind: str = «caption»؛ خروجی: dict.
     """
     row = get(store)

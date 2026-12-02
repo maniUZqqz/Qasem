@@ -11,7 +11,7 @@ MOSS_ENGINES = ("moss-fa", "moss", "moss-tts")
 
 
 def wav_seconds(raw: bytes):
-    """ثانیهٔ WAV.
+    """مدتِ فایلِ WAV را برحسبِ ثانیه می‌خواند؛ خراب ⇒ None.
     ورودی: raw: bytes.
     فراخوانی‌ها: io.BytesIO، w.getnframes، w.getframerate.
     """
@@ -23,7 +23,7 @@ def wav_seconds(raw: bytes):
 
 
 def _check_wav(ctx, job, name="speech.wav", min_s=1.0):
-    """بررسیِ WAV. (داخلی)
+    """فایلِ WAV ِ خروجی را می‌سنجد (وجود، دست‌کم min_s ثانیه)؛ برمی‌گرداند (ثانیه، مشکل‌ها).
     ورودی: ctx، job، name = «speech.wav»، min_s = 1.0؛ خروجی: tuple (2 مقدار).
     فراخوانی‌ها: ctx.read_output، wav_seconds، Verdict.failed.
     """
@@ -37,21 +37,21 @@ def _check_wav(ctx, job, name="speech.wav", min_s=1.0):
 
 
 def _piper_available(node):
-    """در دسترسِ piper. (داخلی)
+    """آیا گره سرویسِ صدا (PersianAiKit.Voice) را دارد؟
     ورودی: node؛ خروجی: نتیجهٔ caps_ok.
     """
     return caps_ok(node, "voice", why="سرویسِ صدا (PersianAiKit.Voice) روی این سرور نیست")
 
 
 def build_piper(ctx):
-    """ساختِ piper.
+    """مشخصاتِ کارِ گفتارِ فارسیِ ساده با Piper را می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     return Spec("voice.tts", {"text": TEXT, "engine": "piper", "out": "speech.wav"}, timeout_s=900)
 
 
 def check_piper(ctx, job):
-    """بررسیِ piper.
+    """صدای Piper را می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: مقدارِ bad | نتیجهٔ passed.
     فراخوانی‌ها: _check_wav، Verdict.passed.
     """
@@ -62,7 +62,7 @@ def check_piper(ctx, job):
 
 
 def _moss_available(node):
-    """در دسترسِ moss. (داخلی)
+    """آیا گره مدلِ گفتارِ طبیعیِ MOSS را روی کارت دارد؟
     ورودی: node؛ خروجی: tuple (2 مقدار).
     """
     caps = node.capabilities or {}
@@ -75,14 +75,14 @@ def _moss_available(node):
 
 
 def build_moss(ctx):
-    """ساختِ moss.
+    """مشخصاتِ کارِ گفتارِ فارسیِ طبیعی با MOSS را می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     return Spec("voice.tts", {"text": TEXT, "engine": "moss-fa", "voice": "mana", "out": "speech.wav", "selftest": True}, timeout_s=1800)
 
 
 def check_moss(ctx, job):
-    """بررسیِ moss.
+    """صدای MOSS را می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: مقدارِ bad | نتیجهٔ passed.
     فراخوانی‌ها: _check_wav، Verdict.passed.
     """
@@ -93,7 +93,7 @@ def check_moss(ctx, job):
 
 
 def _is_moss(job) -> bool:
-    """آیا «moss» برقرار است؟ (داخلی)
+    """آیا کارِ از موتورِ MOSS است؟
     ورودی: job؛ خروجی: bool.
     """
     return str((job.payload or {}).get("engine") or "").lower() in MOSS_ENGINES

@@ -46,7 +46,7 @@ RESUMERS = {
 
 
 def can_resume(job: Job) -> bool:
-    """آیا امکانِ «ازسرگیری» هست؟
+    """آیا این نوعِ کار پس از پاسخِ آدمی قابلِ ازسرگیری است؟
     ورودی: job: Job؛ خروجی: bool.
     برمی‌گرداند: job.type in RESUMERS
     """

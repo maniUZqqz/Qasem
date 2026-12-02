@@ -28,7 +28,7 @@ AUTO_STATE_FA = {"pending": "آماده‌شروع", "active": "در جریان"
 
 
 def _models(node) -> dict:
-    """مدل‌ها. (داخلی)
+    """بخشِ models از توانمندی‌های گره (یا {}).
     ورودی: node؛ خروجی: dict.
     """
     m = (node.capabilities or {}).get("models")
@@ -36,7 +36,7 @@ def _models(node) -> dict:
 
 
 def _packages(node) -> dict:
-    """بسته‌ها. (داخلی)
+    """بخشِ packages ِ مدل‌های گره (یا {}).
     ورودی: node؛ خروجی: dict.
     """
     p = _models(node).get("packages")
@@ -44,7 +44,7 @@ def _packages(node) -> dict:
 
 
 def _kinds_ok(node):
-    """موفقِ نوع‌ها. (داخلی)
+    """آیا گره کارِ «node.models» را بلد است؟
     ورودی: node؛ خروجی: tuple (2 مقدار).
     """
     kinds = (node.capabilities or {}).get("kinds")
@@ -63,7 +63,7 @@ def catalog_keys() -> list[str]:
 # ───────────────────────────── ۱) عامل کاتالوگ را می‌شناسد
 
 def virtual_catalog(ctx) -> Verdict:
-    """فهرستِ مجازی.
+    """آزمونِ مجازیِ کاتالوگ: فهرستِ بسته‌های مدل کامل و هماهنگ است؛ حکم می‌دهد.
     ورودی: ctx؛ خروجی: Verdict.
     فراخوانی‌ها: _models، _packages، catalog_keys، MP.catalog، Verdict.passed، Verdict.waiting.
     """
@@ -107,14 +107,14 @@ register(SelfTest(key="model_catalog", label="دانلودِ مدل‌ها: سر
 # ───────────────────────────── ۲) یک دانلودِ واقعیِ کوچک
 
 def build_download(ctx):
-    """ساختِ دانلود.
+    """مشخصاتِ کارِ دانلودِ یک بستهٔ کوچکِ مدل را می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     return Spec("node.models", {"action": "download", "packages": [DOWNLOAD_PKG], "window": ""}, timeout_s=600, priority=20)
 
 
 def check_download(ctx, job) -> Verdict:
-    """بررسیِ دانلود.
+    """گزارشِ دانلود (models.json) را می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: Verdict.
     فراخوانی‌ها: ctx.read_json، Verdict.passed، Verdict.failed.
     """
@@ -138,7 +138,7 @@ register(SelfTest(key="model_catalog_download", label="دانلودِ مدل: " 
 # ───────────────────────────── ۳) نصبِ کاملِ آن بسته
 
 def virtual_installed(ctx) -> Verdict:
-    """installed مجازی.
+    """آزمونِ مجازی: بسته‌های نصب‌شدهٔ گره با کاتالوگ جور است؛ حکم می‌دهد.
     ورودی: ctx؛ خروجی: Verdict.
     فراخوانی‌ها: _models، Verdict.waiting، Verdict.failed، Verdict.passed، _packages.
     """
@@ -170,7 +170,7 @@ register(SelfTest(key="model_catalog_installed", label="دانلودِ مدل: �
 # ───────────────────────────── ۴) دانلودِ خودکار
 
 def virtual_auto(ctx) -> Verdict:
-    """خودکارِ مجازی.
+    """آزمونِ مجازیِ دانلودِ خودکار: تنظیمات و بسته‌های موردِ نیاز با هم سازگارند؛ حکم می‌دهد.
     ورودی: ctx؛ خروجی: Verdict.
     فراخوانی‌ها: auto_models.load، auto_models.wanted، _models، MP.catalog، _packages،
     Verdict.passed.

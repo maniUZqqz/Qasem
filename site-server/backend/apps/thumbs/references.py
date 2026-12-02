@@ -70,7 +70,7 @@ class RefError(ValueError):
 # ───────────────────────────── رنگ
 
 def _name_fa(h: float, s: float, l: float) -> str:
-    """نام (فارسی). (داخلی)
+    """نامِ فارسیِ رنگ از (رنگ‌مایه، اشباع، روشنایی).
     ورودی: h: float، s: float، l: float؛ خروجی: str.
     """
     if l < 0.12:
@@ -101,7 +101,7 @@ def _name_fa(h: float, s: float, l: float) -> str:
 
 
 def _name_en(h: float, s: float, l: float) -> str:
-    """نام (انگلیسی). (داخلی)
+    """نامِ انگلیسیِ رنگ از (رنگ‌مایه، اشباع، روشنایی).
     ورودی: h: float، s: float، l: float؛ خروجی: str.
     """
     if l < 0.12:
@@ -131,7 +131,7 @@ def _name_en(h: float, s: float, l: float) -> str:
 
 
 def _hex(rgb) -> str:
-    """هگز. (داخلی)
+    """(R, G, B) را به hex ِ ۶رقمی تبدیل می‌کند.
     ورودی: rgb؛ خروجی: str.
     برمی‌گرداند: '#%02x%02x%02x' % tuple ((int (max (0, min (255, round (c)))) for c in rgb))
     """
@@ -139,7 +139,7 @@ def _hex(rgb) -> str:
 
 
 def _hls(rgb):
-    """تابعِ «hls». (داخلی)
+    """(R, G, B) را به (رنگ‌مایه، روشنایی، اشباع) تبدیل می‌کند.
     ورودی: rgb؛ خروجی: tuple (3 مقدار).
     """
     r, g, b = (c / 255.0 for c in rgb)
@@ -148,7 +148,7 @@ def _hls(rgb):
 
 
 def _dist(a, b) -> float:
-    """فاصله. (داخلی)
+    """فاصلهٔ اقلیدسیِ دو رنگ.
     ورودی: a، b؛ خروجی: float.
     برمی‌گرداند: float (sum (((x - y) ** 2 for (x, y) in zip (a, b))) ** 0.5)
     """
@@ -158,7 +158,7 @@ def _dist(a, b) -> float:
 # ───────────────────────────── تحلیل
 
 def _palette_of(small: Image.Image) -> list[dict]:
-    """پالت رنگ. (داخلی)
+    """پالتِ ۸رنگِ تصویر را با MEDIANCUT می‌گیرد؛ برمی‌گرداند فهرستِ {رنگ، سهم}.
     ورودی: small: Image.Image؛ خروجی: list[dict].
     فراخوانی‌ها: small.quantize، q.getpalette، q.getcolors، _hls، _dist، _hex.
     """
@@ -207,7 +207,7 @@ def _pick_roles(colors: list[dict]) -> dict:
 
 
 def _mood_of(lum: float, sat: float, colors: list[dict], roles: dict) -> str:
-    """حال‌وهوا. (داخلی)
+    """حالِ‌وهوای تصویر (روشن، تیره، گرم، ...) را از روشنایی، اشباع و رنگ‌ها حدس می‌زند.
     ورودی: lum: float، sat: float، colors: list[dict]، roles: dict؛ خروجی: str.
     """
     prim = roles.get("primary")
@@ -234,7 +234,7 @@ def _mood_of(lum: float, sat: float, colors: list[dict], roles: dict) -> str:
 
 
 def _grid_means(a: np.ndarray, rows: int, cols: int) -> np.ndarray:
-    """میانگین‌های شبکه. (داخلی)
+    """میانگینِ هر خانهٔ شبکهٔ rows×cols از آرایه.
     ورودی: a: np.ndarray، rows: int، cols: int؛ خروجی: np.ndarray.
     فراخوانی‌ها: np.zeros، mean.
     """
@@ -258,7 +258,7 @@ def _saliency(rgb: np.ndarray) -> np.ndarray:
 
 
 def _layout_of(gray: np.ndarray, rgb: np.ndarray) -> dict:
-    """چیدمان. (داخلی)
+    """چیدمانِ تصویر (محلِ سوژه، متن، فضای خالی) را از شیبِ روشنایی و رنگِ شبکه‌ای تحلیل می‌کند.
     ورودی: gray: np.ndarray، rgb: np.ndarray؛ خروجی: dict.
     فراخوانی‌ها: _grid_means، g.mean، np.unravel_index، np.diff، _saliency، np.argmax.
     """
@@ -291,7 +291,7 @@ def _layout_of(gray: np.ndarray, rgb: np.ndarray) -> dict:
 
 
 def format_hint(w: int, h: int, source: str = "") -> str:
-    """قالب‌بندیِ راهنما.
+    """برچسبِ قالبِ مناسب (افقی، عمودی، ...) را از نسبتِ w/h می‌دهد.
     ورودی: w: int، h: int، source: str = «»؛ خروجی: str.
     """
     r = w / float(h or 1)
@@ -385,7 +385,7 @@ _ZONE_FA = {"top": "بالا", "bottom": "پایین", "left": "سمتِ چپ", 
 
 
 def summary_fa(a: dict) -> str:
-    """خلاصه (فارسی).
+    """خلاصهٔ فارسیِ تحلیلِ مرجع (رنگ‌های اصلی، حالِ‌وهوا، چیدمان). (فارسی)
     ورودی: a: dict؛ خروجی: str.
     """
     cols = [c for c in a["palette"] if c["share"] >= 0.06][:3] or a["palette"][:2]
@@ -425,7 +425,7 @@ def page_images(html: str, base_url: str) -> dict:
 
 
 def is_pinterest(url: str) -> bool:
-    """آیا «پینترست» برقرار است؟
+    """آیا نشانی از پینترست است؟
     ورودی: url: str؛ خروجی: bool.
     """
     host = (urlsplit(url).hostname or "").lower()
@@ -433,7 +433,7 @@ def is_pinterest(url: str) -> bool:
 
 
 def _open_image(data: bytes) -> Image.Image:
-    """باز کردنِ تصویر. (داخلی)
+    """تصویر را از بایت‌ها باز می‌کند؛ خراب ⇒ خطا.
     ورودی: data: bytes؛ خروجی: Image.Image.
     خطا: RefError؛ فراخوانی‌ها: im.load، RefError، io.BytesIO.
     """
@@ -487,7 +487,7 @@ def fetch_url(url: str, *, fetch=None) -> tuple[Image.Image, dict]:
 # ───────────────────────────── پوسترهای آزاد (ویکی‌مدیا کامنز)
 
 def _plain(html: str) -> str:
-    """ساده. (داخلی)
+    """HTML را به متنِ ساده تبدیل می‌کند (حذفِ برچسب‌ها و فاصله‌ها).
     ورودی: html: str؛ خروجی: str.
     """
     return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", html or ""))).strip()
@@ -559,7 +559,7 @@ def search_commons(query: str, *, limit: int = 12, fetch=None) -> list[dict]:
 
 
 def fetch_commons(thumb_url: str, *, fetch=None) -> Image.Image:
-    """دریافتِ مشترک.
+    """تصویرِ Wikimedia Commons را از نشانی دریافت می‌کند (فقط میزبانِ مجاز)؛ نامجاز ⇒ خطا.
     ورودی: thumb_url: str، fetch = None؛ خروجی: Image.Image.
     خطا: RefError؛ فراخوانی‌ها: _open_image، RefError، urlsplit.
     """
@@ -576,7 +576,7 @@ def fetch_commons(thumb_url: str, *, fetch=None) -> Image.Image:
 # ───────────────────────────── نگهداری (فایل، بدونِ مهاجرتِ پایگاه‌داده)
 
 def _root(store_id) -> Path:
-    """ریشه. (داخلی)
+    """پوشهٔ مرجع‌های فروشگاه (MEDIA_ROOT/thumbs/s<id>/refs).
     ورودی: store_id؛ خروجی: Path.
     برمی‌گرداند: Path (settings.MEDIA_ROOT) / 'thumbs' / f's{int (store_id)}' / 'refs'
     """
@@ -584,7 +584,7 @@ def _root(store_id) -> Path:
 
 
 def _media_rel(store_id, rid: str) -> str:
-    """نسبیِ رسانه. (داخلی)
+    """مسیرِ نسبیِ تصویرِ مرجع rid.
     ورودی: store_id، rid: str؛ خروجی: str.
     برمی‌گرداند: f'thumbs/s{int (store_id)}/refs/{rid}.jpg'
     """
@@ -592,7 +592,7 @@ def _media_rel(store_id, rid: str) -> str:
 
 
 def _valid_id(rid: str) -> bool:
-    """شناسهٔ معتبر. (داخلی)
+    """آیا شناسهٔ مرجع ۱۲ هگزِ معتبر است؟
     ورودی: rid: str؛ خروجی: bool.
     برمی‌گرداند: bool (re.fullmatch ('[0-9a-f]{12}', rid or ''))
     """
@@ -600,7 +600,7 @@ def _valid_id(rid: str) -> bool:
 
 
 def _row(store_id, rid: str, meta: dict) -> dict:
-    """ردیف. (داخلی)
+    """ردیفِ مرجع را (با نشانیِ تصویر) برای API می‌سازد.
     ورودی: store_id، rid: str، meta: dict؛ خروجی: dict.
     فراخوانی‌ها: _media_rel.
     """
@@ -633,7 +633,7 @@ def save(store_id, img: Image.Image, *, source: str, title: str = "", extra: dic
 
 
 def _now() -> str:
-    """اکنون. (داخلی)
+    """زمانِ اکنون به‌صورتِ ISO.
     خروجی: str.
     """
     from django.utils import timezone
@@ -642,7 +642,7 @@ def _now() -> str:
 
 
 def get(store_id, rid: str) -> dict | None:
-    """گرفتن.
+    """مرجعِ rid؛ شناسهٔ نامعتبر یا نبود ⇒ None.
     ورودی: store_id، rid: str؛ خروجی: dict | None.
     فراخوانی‌ها: _valid_id، _root، _row، p.read_text.
     """
@@ -658,7 +658,7 @@ def get(store_id, rid: str) -> dict | None:
 
 
 def listing(store_id) -> list[dict]:
-    """فهرست.
+    """فهرستِ مرجع‌های فروشگاه (تازه‌ترین اول).
     ورودی: store_id؛ خروجی: list[dict].
     فراخوانی‌ها: _root، root.glob، q.stat.
     """
@@ -674,7 +674,7 @@ def listing(store_id) -> list[dict]:
 
 
 def delete(store_id, rid: str) -> bool:
-    """حذف.
+    """مرجعِ rid را حذف می‌کند؛ True اگر بود.
     ورودی: store_id، rid: str؛ خروجی: bool.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: _root، _valid_id، p.unlink.
     """
@@ -691,7 +691,7 @@ def delete(store_id, rid: str) -> bool:
 
 
 def purge_store(store_id) -> None:
-    """پاک‌سازیِ کاملِ فروشگاه.
+    """همهٔ مرجع‌های فروشگاه را پاک می‌کند.
     ورودی: store_id.
     کار: shutil.rmtree (_root (store_id), ignore_errors=True)
     """
@@ -716,7 +716,7 @@ def background_prompt(a: dict) -> str:
 
 
 def _colors_patch(a: dict, mode: str) -> dict:
-    """پچِ رنگ‌ها. (داخلی)
+    """پیشنهادِ تغییرِ رنگ‌ها بر پایهٔ تحلیلِ مرجع و حالتِ mode (فقط رنگ یا کل).
     ورودی: a: dict، mode: str؛ خروجی: dict.
     """
     roles = a.get("roles") or {}

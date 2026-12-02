@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 
 
 def _err(message: str, code: str = "brandchar", http=status.HTTP_400_BAD_REQUEST, **extra):
-    """خطا. (داخلی)
+    """پاسخِ خطای هم‌شکل می‌سازد: {"error": {code, message, ...}} با کدِ HTTP داده‌شده (پیش‌فرض ۴۰۰).
     ورودی: message: str، code: str = «brandchar»، http = …، **extra؛ خروجی: Response.
     برمی‌گرداند: Response ({'error': {'code': code, 'message': message, **extra}}, status=http)
     """
@@ -44,7 +44,8 @@ def _err(message: str, code: str = "brandchar", http=status.HTTP_400_BAD_REQUEST
 
 
 def _store(request, store_id, write: bool = True):
-    """فروشگاه. (داخلی)
+    """فروشگاهِ درخواست را با بررسیِ دسترسیِ «محتوا» برمی‌دارد (write=False یعنی فقط خواندن)؛ بدونِ
+    دسترسی خطا می‌دهد.
     ورودی: request، store_id، write: bool = True؛ خروجی: نتیجهٔ get_store.
     برمی‌گرداند: access.get_store (request.user, store_id, access.CONTENT, write=write)
     """
@@ -52,7 +53,7 @@ def _store(request, store_id, write: bool = True):
 
 
 def _char(store, pk) -> BrandCharacter | None:
-    """نویسه. (داخلی)
+    """شخصیتِ برندِ شمارهٔ pk را فقط در همین فروشگاه پیدا می‌کند؛ نبود ⇒ None.
     ورودی: store، pk؛ خروجی: BrandCharacter | None.
     برمی‌گرداند: BrandCharacter.objects.filter (store=store, pk=pk).select_related
     ('store').first ()
@@ -61,7 +62,7 @@ def _char(store, pk) -> BrandCharacter | None:
 
 
 def _nf():
-    """تابعِ «nf». (داخلی)
+    """پاسخِ استانداردِ ۴۰۴ «پیدا نشد» برای نماهای این اپ.
     خروجی: نتیجهٔ _err.
     برمی‌گرداند: _err ('پیدا نشد.', 'not_found', status.HTTP_404_NOT_FOUND)
     """
@@ -69,7 +70,7 @@ def _nf():
 
 
 def _body(request) -> dict:
-    """بدن. (داخلی)
+    """بدنهٔ JSONِ درخواست را به‌شکلِ dict برمی‌گرداند (چیزِ دیگر ⇒ {}).
     ورودی: request؛ خروجی: dict.
     برمی‌گرداند: request.data if isinstance (request.data, dict) else {}
     """
@@ -87,7 +88,7 @@ def _run(fn, *args, **kw):
 
 
 def _render_response(out):
-    """رندرِ پاسخ. (داخلی)
+    """نتیجهٔ رندر (ردیف، از-کَش) را پاسخ می‌کند: از کَش ⇒ ۲۰۰، رندرِ تازه ⇒ کدِ «ایجاد شد».
     ورودی: out؛ خروجی: Response.
     """
     row, cached = out
@@ -104,7 +105,7 @@ class Base(APIView):
 class OverviewView(Base):
     """کلاسِ «نمای نمای کلی» (زیرکلاسِ Base)؛ متدهای عمومی: get."""
     def get(self, request, store_id):
-        """گرفتن.
+        """GET: نمای کلیِ شخصیتِ برندِ فروشگاه (وضعِ پرسونا، شخصیت‌ها، آمارِ کار).
         ورودی: request، store_id؛ خروجی: Response.
         برمی‌گرداند: Response (services.overview (_store (request, store_id, write=False)))
         """
@@ -114,7 +115,7 @@ class OverviewView(Base):
 class NodeView(Base):
     """کلاسِ «نمای گره» (زیرکلاسِ Base)؛ متدهای عمومی: get."""
     def get(self, request, store_id):
-        """گرفتن.
+        """GET: وضعیتِ سرورِ پردازش (گرهٔ رندرِ هوش‌مصنوعی) برای این بخش.
         ورودی: request، store_id؛ خروجی: Response.
         """
         _store(request, store_id, write=False)
@@ -126,7 +127,7 @@ class NodeView(Base):
 class PersonaView(Base):
     """کلاسِ «نمای شخصیتِ برند» (زیرکلاسِ Base)؛ متدهای عمومی: get، put."""
     def get(self, request, store_id):
-        """گرفتن.
+        """GET: پرسونای برند (لحن، ارزش‌ها) به‌همراهِ فهرستِ آرکی‌تایپ‌های قابلِ انتخاب.
         ورودی: request، store_id؛ خروجی: Response.
         فراخوانی‌ها: _store، Response، persona_store.public، _voices.
         """
@@ -138,7 +139,7 @@ class PersonaView(Base):
                          "situations": [{"key": k, "fa": v} for k, v in P.SITUATION_FA.items()], "limits": P.LIMITS, "voices": _voices(store)})
 
     def put(self, request, store_id):
-        """قرار دادن.
+        """PUT: ذخیرهٔ پرسونای برند (یک نسخهٔ تازه) از دادهٔ بدنه؛ دادهٔ نامعتبر ⇒ پاسخِ خطا.
         ورودی: request، store_id؛ خروجی: bool.
         فراخوانی‌ها: _store، _body، _run، Response، persona_store.public.
         """
@@ -173,7 +174,7 @@ def _voices(store) -> list[dict]:
 class PersonaDraftView(Base):
     """کلاسِ «نمای پیش‌نویسِ شخصیتِ برند» (زیرکلاسِ Base)؛ متدهای عمومی: post."""
     def post(self, request, store_id):
-        """پست.
+        """POST: از «شرحِ کوتاهِ» برند پیش‌نویسِ پرسونا می‌سازد (با هوش‌مصنوعی اگر use_ai).
         ورودی: request، store_id؛ خروجی: Response.
         اثر: افزودن به صفِ پردازش (compute)؛ فراخوانی‌ها: _store، _body، persona_ai.draft،
         persona_ai.public، Response، deferred.defer.
@@ -196,7 +197,7 @@ class PersonaDraftView(Base):
 class PersonaLockView(Base):
     """کلاسِ «نمای قفلِ شخصیتِ برند» (زیرکلاسِ Base)؛ متدهای عمومی: post."""
     def post(self, request, store_id):
-        """پست.
+        """POST: پرسونا را قفل می‌کند (با یادداشتِ اختیاری) تا در تولیدِ محتوا ثابت بماند.
         ورودی: request، store_id؛ خروجی: bool.
         """
         store = _store(request, store_id)
@@ -207,7 +208,7 @@ class PersonaLockView(Base):
 class PersonaUnlockView(Base):
     """کلاسِ «نمای باز کردن قفلِ شخصیتِ برند» (زیرکلاسِ Base)؛ متدهای عمومی: post."""
     def post(self, request, store_id):
-        """پست.
+        """POST: قفلِ پرسونا را برمی‌دارد.
         ورودی: request، store_id؛ خروجی: Response.
         """
         store = _store(request, store_id)
@@ -217,7 +218,7 @@ class PersonaUnlockView(Base):
 class PersonaActiveView(Base):
     """کلاسِ «نمای فعالِ شخصیتِ برند» (زیرکلاسِ Base)؛ متدهای عمومی: post."""
     def post(self, request, store_id):
-        """پست.
+        """POST: پرسونا را فعال/غیرفعال می‌کند (فیلدِ active در بدنه).
         ورودی: request، store_id؛ خروجی: bool.
         """
         store = _store(request, store_id)
@@ -228,7 +229,7 @@ class PersonaActiveView(Base):
 class PersonaVersionsView(Base):
     """کلاسِ «نمای نسخه‌های شخصیتِ برند» (زیرکلاسِ Base)؛ متدهای عمومی: get."""
     def get(self, request, store_id):
-        """گرفتن.
+        """GET: فهرستِ نسخه‌های ذخیره‌شدهٔ پرسونا.
         ورودی: request، store_id؛ خروجی: Response.
         برمی‌گرداند: Response ({'items': persona_store.versions (_store (request, store_id,
         write=False))})
@@ -239,7 +240,7 @@ class PersonaVersionsView(Base):
 class PersonaRestoreView(Base):
     """کلاسِ «نمای بازیابیِ شخصیتِ برند» (زیرکلاسِ Base)؛ متدهای عمومی: post."""
     def post(self, request, store_id):
-        """پست.
+        """POST: پرسونا را به یکی از نسخه‌های قبلی (ver) برمی‌گرداند.
         ورودی: request، store_id؛ خروجی: نتیجهٔ _err | bool.
         فراخوانی‌ها: _store، _run، Response، _err، persona_store.public، _body.
         """
@@ -255,7 +256,7 @@ class PersonaRestoreView(Base):
 class PersonaPromptView(Base):
     """کلاسِ «نمای پرامپتِ شخصیتِ برند» (زیرکلاسِ Base)؛ متدهای عمومی: get."""
     def get(self, request, store_id):
-        """گرفتن.
+        """GET: پیش‌نمایشِ متنِ پرامپتی که پرسونا برای یک نوعِ خروجی (kind؛ پیش‌فرض caption) می‌سازد.
         ورودی: request، store_id؛ خروجی: Response.
         """
         store = _store(request, store_id, write=False)
@@ -268,14 +269,14 @@ class PersonaPromptView(Base):
 class CharactersView(Base):
     """کلاسِ «نمای شخصیت‌ها» (زیرکلاسِ Base)؛ متدهای عمومی: get، post."""
     def get(self, request, store_id):
-        """گرفتن.
+        """GET: فهرستِ شخصیت‌های برندِ فروشگاه.
         ورودی: request، store_id؛ خروجی: Response.
         """
         store = _store(request, store_id, write=False)
         return Response({"items": [services.character_dict(c) for c in BrandCharacter.objects.filter(store=store)]})
 
     def post(self, request, store_id):
-        """پست.
+        """POST: شخصیتِ تازه می‌سازد (خالی، یا از روی مسکات اگر from_mascot داده شود) ⇒ ۲۰۱.
         ورودی: request، store_id؛ خروجی: نتیجهٔ _nf | bool.
         مدل‌ها: Mascot؛ فراخوانی‌ها: _store، _body، _run، Response، _nf،
         services.character_dict.
@@ -299,14 +300,14 @@ class CharactersView(Base):
 class CharacterView(Base):
     """کلاسِ «نمای شخصیت» (زیرکلاسِ Base)؛ متدهای عمومی: get، patch، delete."""
     def get(self, request, store_id, pk):
-        """گرفتن.
+        """GET: جزئیاتِ یک شخصیت؛ نبود ⇒ ۴۰۴.
         ورودی: request، store_id، pk.
         """
         c = _char(_store(request, store_id, write=False), pk)
         return Response(services.character_dict(c)) if c else _nf()
 
     def patch(self, request, store_id, pk):
-        """پچ.
+        """PATCH: ویرایشِ بخشیِ شخصیت (services.update) و برگرداندنِ شخصیتِ به‌روز.
         ورودی: request، store_id، pk؛ خروجی: نتیجهٔ _nf | bool.
         فراخوانی‌ها: _char، _run، _store، _nf، _body، Response.
         """
@@ -317,7 +318,7 @@ class CharacterView(Base):
         return err or Response(services.character_dict(out))
 
     def delete(self, request, store_id, pk):
-        """حذف.
+        """DELETE: حذفِ شخصیت ⇒ ۲۰۴.
         ورودی: request، store_id، pk؛ خروجی: نتیجهٔ _nf | Response.
         فراخوانی‌ها: _char، services.delete، Response، _store، _nf.
         """
@@ -333,7 +334,8 @@ def _action(fn, *, write: bool = True, user: bool = False, body: bool = False, r
     class V(Base):
         """کلاسِ «v» (زیرکلاسِ Base)؛ متدهای عمومی: post."""
         def post(self, request, store_id, pk):
-            """پست. (تودرتو)
+            """POST ِ مشترکِ «کنش‌های شخصیت»: شخصیت را پیدا می‌کند و تابعِ fn را (با کاربر/بدنه در
+            صورتِ نیاز) روی آن اجرا می‌کند.
             ورودی: request، store_id، pk؛ خروجی: نتیجهٔ _nf | مقدارِ err.
             فراخوانی‌ها: _char، _run، _store، _nf، response، Response.
             """
@@ -350,7 +352,7 @@ def _action(fn, *, write: bool = True, user: bool = False, body: bool = False, r
 
 
 def _char_resp(c):
-    """resp نویسه. (داخلی)
+    """شخصیت را به پاسخِ JSON تبدیل می‌کند.
     ورودی: c؛ خروجی: Response.
     برمی‌گرداند: Response (services.character_dict (c))
     """
@@ -364,7 +366,7 @@ CheckView = _action(services.run_check)
 
 
 def _cover(c, user):
-    """پوشش. (داخلی)
+    """اگر شخصیت جلد ندارد یکی برایش می‌سازد (ensure_cover) و همان شخصیت را برمی‌گرداند.
     ورودی: c، user؛ خروجی: مقدارِ c.
     """
     services.ensure_cover(c, user)
@@ -385,7 +387,7 @@ PublishMascotView = _action(lambda c: {"mascot": services.publish_mascot(c)})
 class RestoreView(Base):
     """کلاسِ «نمای بازیابی» (زیرکلاسِ Base)؛ متدهای عمومی: post."""
     def post(self, request, store_id, pk):
-        """پست.
+        """POST: شخصیت را به نسخهٔ ver برمی‌گرداند.
         ورودی: request، store_id، pk؛ خروجی: نتیجهٔ _nf | نتیجهٔ _err | bool.
         فراخوانی‌ها: _char، _run، _store، _nf، _char_resp، _err.
         """
@@ -403,7 +405,7 @@ class RestoreView(Base):
 class VersionsView(Base):
     """کلاسِ «نمای نسخه‌ها» (زیرکلاسِ Base)؛ متدهای عمومی: get."""
     def get(self, request, store_id, pk):
-        """گرفتن.
+        """GET: تاریخچهٔ نسخه‌های شخصیت.
         ورودی: request، store_id، pk.
         """
         c = _char(_store(request, store_id, write=False), pk)
@@ -413,7 +415,7 @@ class VersionsView(Base):
 class ExportView(Base):
     """کلاسِ «نمای خروجی» (زیرکلاسِ Base)؛ متدهای عمومی: post."""
     def post(self, request, store_id, pk):
-        """پست.
+        """POST: بستهٔ خروجیِ شخصیت (export pack) را می‌سازد و برمی‌گرداند.
         ورودی: request، store_id، pk؛ خروجی: نتیجهٔ _nf | مقدارِ err | مقدارِ resp.
         فراخوانی‌ها: _char، _run، HttpResponse، _store، _nf.
         """
@@ -431,7 +433,7 @@ class ExportView(Base):
 class RendersView(Base):
     """کلاسِ «نمای رندرها» (زیرکلاسِ Base)؛ متدهای عمومی: get."""
     def get(self, request, store_id, pk):
-        """گرفتن.
+        """GET: فهرستِ رندرهای یک شخصیت (با فیلترِ اختیاریِ kind).
         ورودی: request، store_id، pk؛ خروجی: نتیجهٔ _nf | Response.
         فراخوانی‌ها: _char، Response، _store، _nf، services.render_dict.
         """
@@ -450,7 +452,7 @@ class RendersView(Base):
 
 
 def _render(store, pk, rid) -> CharacterRender | None:
-    """رندر. (داخلی)
+    """رندرِ شمارهٔ rid از شخصیتِ pk را فقط در همین فروشگاه پیدا می‌کند؛ نبود ⇒ None.
     ورودی: store، pk، rid؛ خروجی: CharacterRender | None.
     """
     return CharacterRender.objects.filter(store=store, character_id=pk, pk=rid).select_related("asset", "character").first()
@@ -459,14 +461,14 @@ def _render(store, pk, rid) -> CharacterRender | None:
 class RenderItemView(Base):
     """کلاسِ «نمای موردِ رندر» (زیرکلاسِ Base)؛ متدهای عمومی: get، delete."""
     def get(self, request, store_id, pk, rid):
-        """گرفتن.
+        """GET: جزئیاتِ یک رندر؛ نبود ⇒ ۴۰۴.
         ورودی: request، store_id، pk، rid.
         """
         r = _render(_store(request, store_id, write=False), pk, rid)
         return Response(services.render_dict(r)) if r else _nf()
 
     def delete(self, request, store_id, pk, rid):
-        """حذف.
+        """DELETE: حذفِ یک رندر ⇒ ۲۰۴.
         ورودی: request، store_id، pk، rid؛ خروجی: نتیجهٔ _nf | Response.
         فراخوانی‌ها: _render، r.delete، Response، _store، _nf.
         """
@@ -480,7 +482,7 @@ class RenderItemView(Base):
 class RenderDownloadView(Base):
     """کلاسِ «نمای دانلودِ رندر» (زیرکلاسِ Base)؛ متدهای عمومی: get."""
     def get(self, request, store_id, pk, rid):
-        """گرفتن.
+        """GET: فایلِ خروجیِ رندر را برای دانلود می‌فرستد (فایلِ خودِ رندر یا دارایی‌اش).
         ورودی: request، store_id، pk، rid؛ خروجی: مقدارِ resp | Response.
         خطا: Http404؛ فراخوانی‌ها: _render، photo.abs_path، FileResponse، _store، Http404،
         services.read_file.
@@ -509,14 +511,14 @@ class RenderDownloadView(Base):
 class ConceptsView(Base):
     """کلاسِ «نمای مفهوم‌ها» (زیرکلاسِ Base)؛ متدهای عمومی: get، post."""
     def get(self, request, store_id):
-        """گرفتن.
+        """GET: فهرستِ ایده‌های شخصیت (concept) که برای این فروشگاه ساخته شده.
         ورودی: request، store_id؛ خروجی: Response.
         """
         store = _store(request, store_id, write=False)
         return Response({"items": [_concept_dict(c) for c in CharacterConcept.objects.filter(store=store)[:12]]})
 
     def post(self, request, store_id):
-        """پست.
+        """POST: از «توضیحِ» کاربر (دست‌کم ۳ حرف) چند گزینهٔ ایدهٔ شخصیت می‌سازد.
         ورودی: request، store_id؛ خروجی: نتیجهٔ _err | Response.
         اثر: نوشتن در دیتابیس؛ افزودن به صفِ پردازش (compute)؛ مدل‌ها: CharacterConcept؛
         فراخوانی‌ها: _store، _body، concepts.generate، create، _concept_dict، Response.
@@ -540,7 +542,8 @@ class ConceptsView(Base):
 
 
 def _concept_dict(row: CharacterConcept, *, store=None, previews: bool = False) -> dict:
-    """مفهوم (دیکشنری). (داخلی)
+    """یک ردیفِ ایده (CharacterConcept) را برای API به dict تبدیل می‌کند (گزینه‌ها با
+    عنوان/دلیل/ویژگی)؛ با previews=True پیش‌نمایشِ هر گزینه هم می‌آید.
     ورودی: row: CharacterConcept، store = None، previews: bool = False؛ خروجی: dict.
     فراخوانی‌ها: _concept_preview.
     """
@@ -576,7 +579,7 @@ def _concept_preview(store, doc: dict) -> str:
 class ConceptChooseView(Base):
     """کلاسِ «نمای انتخابِ مفهوم» (زیرکلاسِ Base)؛ متدهای عمومی: post."""
     def post(self, request, store_id, cid):
-        """پست.
+        """POST: یکی از گزینه‌های یک ایده را برمی‌گزیند.
         ورودی: request، store_id، cid؛ خروجی: نتیجهٔ _nf | نتیجهٔ _err | مقدارِ err | ….
         اثر: نوشتن در دیتابیس؛ مدل‌ها: CharacterConcept؛ فراخوانی‌ها: _store، _body، _run،
         row.save، services.ensure_cover، Response.
@@ -608,7 +611,7 @@ class ConceptChooseView(Base):
 class AIRenderView(Base):
     """کلاسِ «نمای رندرِ هوش مصنوعی» (زیرکلاسِ Base)؛ متدهای عمومی: post."""
     def post(self, request, store_id, pk):
-        """پست.
+        """POST: رندرِ هوش‌مصنوعیِ شخصیت را شروع می‌کند (mode، look، ...) و کارِ ساخته‌شده را برمی‌گرداند.
         ورودی: request، store_id، pk؛ خروجی: نتیجهٔ _nf | bool.
         فراخوانی‌ها: _char، _body، _run، _store، _nf، Response.
         """
@@ -624,7 +627,7 @@ class AIRenderView(Base):
 class AIJobsView(Base):
     """کلاسِ «نمای کار‌های هوش مصنوعی» (زیرکلاسِ Base)؛ متدهای عمومی: get."""
     def get(self, request, store_id, pk):
-        """گرفتن.
+        """GET: کارهای رندرِ هوش‌مصنوعیِ یک شخصیت (با تازه‌کردنِ وضعِ هر کار) به‌همراهِ وضعِ گره.
         ورودی: request، store_id، pk؛ خروجی: نتیجهٔ _nf | Response.
         مدل‌ها: CharacterAIJob؛ فراخوانی‌ها: _char، Response، _store، _nf، ai_render.refresh،
         ai_render.node_status.
@@ -641,7 +644,7 @@ class AIJobsView(Base):
 class TemplatesView(Base):
     """کلاسِ «نمای قالب‌ها» (زیرکلاسِ Base)؛ متدهای عمومی: get."""
     def get(self, request, store_id):
-        """گرفتن.
+        """GET: قالب‌های آمادهٔ خروجی برای شخصیتِ اصلیِ فروشگاه (با دادهٔ پرسونا).
         ورودی: request، store_id؛ خروجی: Response.
         فراخوانی‌ها: _store، services.primary، Response، templates.listing،
         services.persona_data.
@@ -656,7 +659,7 @@ class TemplatesView(Base):
 class TemplateRenderView(Base):
     """کلاسِ «نمای رندرِ قالب» (زیرکلاسِ Base)؛ متدهای عمومی: post."""
     def post(self, request, store_id, tid):
-        """پست.
+        """POST: یک قالب را با شخصیتِ انتخابی رندر می‌کند (شخصیتِ نیامده ⇒ شخصیتِ اصلی).
         ورودی: request، store_id، tid؛ خروجی: نتیجهٔ _err | نتیجهٔ _nf | bool.
         مدل‌ها: BrandCharacter؛ فراخوانی‌ها: _store، _body، _run، services.primary، _err، _nf.
         """
@@ -674,7 +677,7 @@ class TemplateRenderView(Base):
 class UsageView(Base):
     """کلاسِ «نمای مصرف» (زیرکلاسِ Base)؛ متدهای عمومی: get."""
     def get(self, request, store_id):
-        """گرفتن.
+        """GET: خلاصهٔ مصرفِ شخصیت در محتوا + فهرستِ استفاده‌های اخیر.
         ورودی: request، store_id؛ خروجی: Response.
         """
         store = _store(request, store_id, write=False)
@@ -682,14 +685,14 @@ class UsageView(Base):
 
 
 def _use(fn):
-    """استفاده از. (داخلی)
+    """ساختِ نمای POST برای یک «کنشِ استفاده» از شخصیت: fn را در کلاسِ V می‌پیچد و آن را برمی‌گرداند.
     ورودی: fn؛ خروجی: مقدارِ V.
     مدل‌ها: BrandCharacter؛ فراخوانی‌ها: _store، _body، _run، services.primary، _err، Response.
     """
     class V(Base):
         """کلاسِ «v» (زیرکلاسِ Base)؛ متدهای عمومی: post."""
         def post(self, request, store_id):
-            """پست. (تودرتو)
+            """POST: شخصیتِ انتخابی (یا اصلی) را به fn می‌دهد تا خروجی بسازد؛ شخصیتِ نامعتبر ⇒ خطا.
             ورودی: request، store_id؛ خروجی: نتیجهٔ _err | bool.
             مدل‌ها: BrandCharacter؛ فراخوانی‌ها: _store، _body، _run، services.primary، _err،
             Response.
@@ -715,7 +718,7 @@ UseDirectorView = _use(lambda c, u, d: usage.director_overlay(c, u))
 class UseInboxView(Base):
     """کلاسِ «نمای صندوق ورودیِ استفاده از» (زیرکلاسِ Base)؛ متدهای عمومی: get."""
     def get(self, request, store_id):
-        """گرفتن.
+        """GET: کارتِ «استفاده از شخصیت» برای صندوقِ ورودیِ یکپارچه.
         ورودی: request، store_id؛ خروجی: Response.
         فراخوانی‌ها: Response، access.get_store، usage.inbox_card، _store.
         """

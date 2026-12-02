@@ -51,7 +51,7 @@ def clean_reason(text) -> str:
 
 
 def _b64(img) -> str:
-    """تابعِ «b64». (داخلی)
+    """تصویر را به base64 ِ JPEG تبدیل می‌کند (برای فرستادن به مدلِ بینایی).
     ورودی: img؛ خروجی: str.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: img.convert، im.thumbnail، io.BytesIO، im.save،
     base64.b64encode، buf.getvalue.
@@ -80,7 +80,7 @@ def _ask(store, prompt: str, image, timeout: int) -> tuple[dict, dict]:
 # ───────────────────────────── برنامه‌ریز
 
 def _plan_prompt(brief: dict, an_public: dict, store_name: str) -> str:
-    """پرامپتِ برنامه. (داخلی)
+    """پرامپتِ «برنامه‌ریز»: از brief و تحلیلِ عکس خواسته می‌شود قالب و گام‌های طراحی را پیشنهاد کند.
     ورودی: brief: dict، an_public: dict، store_name: str؛ خروجی: str.
     فراخوانی‌ها: toolspec.prompt_catalog.
     """
@@ -155,7 +155,7 @@ def plan_with_ai(store, image, brief: dict, an_public: dict) -> tuple[dict, dict
 # ───────────────────────────── منتقد
 
 def _rubric(fmt: str) -> str:
-    """تابعِ «rubric». (داخلی)
+    """معیارِ داوریِ «منتقد» برای یک قاب (شاملِ ناحیهٔ امن).
     ورودی: fmt: str؛ خروجی: str.
     فراخوانی‌ها: grid.safe_rect.
     """
@@ -174,7 +174,7 @@ def _rubric(fmt: str) -> str:
 
 
 def _critic_prompt(brief: dict, summary: dict, fmt: str) -> str:
-    """پرامپتِ منتقد. (داخلی)
+    """پرامپتِ «منتقد»: طرحِ ساخته‌شده را با brief و معیارها بسنج و بگو کدام گام را اصلاح کنیم.
     ورودی: brief: dict، summary: dict، fmt: str؛ خروجی: str.
     فراخوانی‌ها: _rubric.
     """
@@ -195,7 +195,7 @@ def _critic_prompt(brief: dict, summary: dict, fmt: str) -> str:
 
 
 def validate_critic_reply(parsed) -> dict | None:
-    """اعتبارسنجیِ پاسخِ منتقد.
+    """پاسخِ منتقد را اعتبارسنجی می‌کند (امتیازها، گام‌های اصلاحی)؛ نامعتبر ⇒ None.
     ورودی: parsed؛ خروجی: dict | None.
     فراخوانی‌ها: smart._num، smart.clean_notes.
     """
@@ -221,7 +221,7 @@ def validate_critic_reply(parsed) -> dict | None:
 
 
 def critique_with_ai(store, image, brief: dict, summary: dict, fmt: str) -> tuple[dict, dict]:
-    """نقد با هوش مصنوعی.
+    """از مدلِ بینایی می‌پرسد طرح چقدر خوب است؛ برمی‌گرداند (پاسخِ اعتبارسنجی‌شده، فراداده).
     ورودی: store، image، brief: dict، summary: dict، fmt: str؛ خروجی: tuple[dict, dict].
     خطا: AIUnavailable؛ فراخوانی‌ها: _ask، validate_critic_reply، _critic_prompt، AIUnavailable.
     """

@@ -61,7 +61,7 @@ QUESTIONS = [
 
 
 def read_env() -> dict:
-    """خواندنِ محیط.
+    """فایلِ .env را می‌خواند و کلید=مقدارها را برمی‌گرداند؛ نبودِ فایل ⇒ {}.
     خروجی: dict.
     فراخوانی‌ها: ENV_PATH.read_text.
     """
@@ -169,7 +169,7 @@ class Command(BaseCommand):
             return False
 
     def _ask(self, current: dict) -> None:
-        """پرسیدن. (داخلی)
+        """از کاربر می‌پرسد این دستگاه کدام موتورها را اجرا می‌کند (Ollama، ComfyUI، ...).
         ورودی: current: dict.
         فراخوانی‌ها: write_env، self._show، style.MIGRATE_HEADING، style.SUCCESS، read_env،
         input.
@@ -236,7 +236,7 @@ class Command(BaseCommand):
         self._show(read_env(), reloaded=True)
 
     def _show(self, current: dict, reloaded: bool = False) -> None:
-        """نمایش. (داخلی)
+        """وضعِ تنظیمِ موتورها را چاپ می‌کند؛ reloaded ⇒ پس از بازخوانیِ تنظیم.
         ورودی: current: dict، reloaded: bool = False.
         فراخوانی‌ها: local_services_needed، style.MIGRATE_HEADING، providers.uses_own_gpu.
         """

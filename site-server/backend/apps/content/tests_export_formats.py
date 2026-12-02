@@ -27,7 +27,7 @@ TEMP_MEDIA = tempfile.mkdtemp(prefix="nm-export-formats-")
 
 
 def run_inline(job, task, *args, **kwargs):
-    """اجرای درون‌خطی.
+    """کار را همان‌جا اجرا می‌کند.
     ورودی: job، task، *args، **kwargs.
     """
     task(*args, **kwargs)
@@ -35,7 +35,7 @@ def run_inline(job, task, *args, **kwargs):
 
 
 def streams(path):
-    """جریان‌ها.
+    """جریان‌های ffprobe فایل.
     ورودی: path؛ خروجی: dict.
     """
     return {s.get("codec_type"): s for s in probe(path).get("streams", [])}
@@ -84,7 +84,7 @@ class ExportFormatTests(TestCase):
             "global_ops": [], "markers": [], "inout": None, **extra}
 
     def render(self, export=None, data=None, quality="final"):
-        """رندر.
+        """پروژه را رندر می‌کند.
         ورودی: export = None، data = None، quality = «final»؛ خروجی: tuple (3 مقدار).
         اثر: نوشتن در دیتابیس؛ مدل‌ها: VideoProject، Job؛ فراخوانی‌ها: objects.create،
         project.refresh_from_db، patch، client.post، self.project_data، r.json.
@@ -104,7 +104,7 @@ class ExportFormatTests(TestCase):
 
     # ------------------------------------------------------------ the server helper on its own
     def test_convert_makes_each_kind_from_a_finished_render(self):
-        """آزمون: convert makes each kind from a finished render."""
+        """آزمون: تبدیل هر نوع را از رندرِ تمام‌شده می‌سازد."""
         out = Path(TEMP_MEDIA) / "conv"
         out.mkdir(exist_ok=True)
         cut = out / "cut.mp4"
@@ -128,7 +128,7 @@ class ExportFormatTests(TestCase):
         self.assertEqual(streams(gif)["video"]["height"], export_module.GIF_HEIGHT)
 
     def test_a_gif_is_capped_and_the_person_is_told(self):
-        """آزمون: a gif is capped and the person is told."""
+        """آزمون: GIF سقف دارد و به شخص گفته می‌شود."""
         gif = Path(TEMP_MEDIA) / "conv" / "long.gif"
         gif.parent.mkdir(exist_ok=True)
         r = export_module.convert(self.long, gif, "gif")
@@ -138,7 +138,7 @@ class ExportFormatTests(TestCase):
         self.assertAlmostEqual(r["cut"], export_module.GIF_MAX_SECONDS, delta=0.01)
 
     def test_convert_clamps_silly_times_and_fails_with_a_persian_message_on_garbage(self):
-        """آزمون: convert clamps silly times and fails with a persian message on garbage."""
+        """آزمون: تبدیل زمان‌های بی‌معنی را گیره و آشغال را با پیامِ فارسی شکست می‌دهد."""
         out = Path(TEMP_MEDIA) / "conv"
         out.mkdir(exist_ok=True)
         far = out / "far.jpg"
@@ -151,7 +151,7 @@ class ExportFormatTests(TestCase):
             export_module.convert(junk, out / "x.gif", "gif")
 
     def test_the_project_cleaner_keeps_only_known_output_kinds(self):
-        """آزمون: the project cleaner keeps only known output kinds."""
+        """آزمون: پاک‌کنندهٔ پروژه فقط نوع‌های خروجیِ شناخته را نگه می‌دارد."""
         data = self.project_data(export={"format": "exe", "range": "weird", "frame_t": "7", "preset": "reels", "evil": 1})
         _m, _d, export, _mk, _io = tl._clean_master(data)
         self.assertNotIn("format", export)
@@ -163,7 +163,7 @@ class ExportFormatTests(TestCase):
 
     # ------------------------------------------------------------ through the real endpoint and job
     def test_a_normal_export_is_unchanged_and_becomes_the_project_output(self):
-        """آزمون: a normal export is unchanged and becomes the project output."""
+        """آزمون: خروجیِ عادی تغییری نکرده و خروجیِ پروژه می‌شود."""
         project, result, path = self.render(export={})
         self.assertTrue(path.suffix == ".mp4" and path.exists())
         self.assertTrue(project.output)
@@ -171,7 +171,7 @@ class ExportFormatTests(TestCase):
         self.assertAlmostEqual(probe_duration(path), 4.0, delta=0.4)
 
     def test_only_the_in_out_range_is_exported_without_replacing_the_project_output(self):
-        """آزمون: only the in out range is exported without replacing the project output."""
+        """آزمون: فقط بازهٔ in–out خروجی می‌شود بی‌جایگزینیِ خروجیِ پروژه."""
         data = self.project_data(inout={"in": 1.0, "out": 3.0})
         project, result, path = self.render(export={"range": "inout"}, data=data)
         self.assertEqual((result["format"], result["range"]), ("mp4", "inout"))
@@ -181,13 +181,13 @@ class ExportFormatTests(TestCase):
         self.assertEqual(project.state, VideoProject.State.DRAFT)
 
     def test_range_without_an_in_out_pair_exports_everything(self):
-        """آزمون: range without an in out pair exports everything."""
+        """آزمون: بازه بدونِ جفتِ in/out همه‌چیز را خروجی می‌دهد."""
         _p, result, path = self.render(export={"range": "inout"})
         self.assertAlmostEqual(probe_duration(path), 4.0, delta=0.4)
         self.assertEqual(result["range"], "all")
 
     def test_a_gif_of_the_range(self):
-        """آزمون: a gif of the range."""
+        """آزمون: GIF ِ بازه."""
         project, result, path = self.render(export={"format": "gif", "range": "inout"}, data=self.project_data(inout={"in": 0.5, "out": 2.0}))
         self.assertEqual(path.suffix, ".gif")
         self.assertEqual(streams(path)["video"]["codec_name"], "gif")
@@ -196,7 +196,7 @@ class ExportFormatTests(TestCase):
         self.assertFalse(project.output)
 
     def test_one_still_frame_at_the_chosen_time(self):
-        """آزمون: one still frame at the chosen time."""
+        """آزمون: یک فریمِ ثابت در زمانِ انتخابی."""
         _p, result, path = self.render(export={"format": "frame", "frame_t": 1.25})
         self.assertEqual(path.suffix, ".jpg")
         from PIL import Image
@@ -205,7 +205,7 @@ class ExportFormatTests(TestCase):
         self.assertEqual((result["format"], result["seconds"]), ("frame", 0.0))
 
     def test_sound_only(self):
-        """آزمون: sound only."""
+        """آزمون: فقط صدا."""
         _p, result, path = self.render(export={"format": "audio"})
         self.assertEqual(path.suffix, ".m4a")
         self.assertEqual(set(streams(path)), {"audio"})
@@ -213,7 +213,7 @@ class ExportFormatTests(TestCase):
         self.assertEqual(result["format"], "audio")
 
     def test_a_later_normal_export_still_becomes_the_project_output_and_old_outputs_are_listed(self):
-        """آزمون: a later normal export still becomes the project output and old outputs are
+        """آزمون: خروجیِ عادیِ بعدی هنوز خروجیِ پروژه می‌شود و خروجی‌های قدیمی فهرست می‌شوند.
         listed.
         """
         project, _r, _p = self.render(export={"format": "frame", "frame_t": 1})

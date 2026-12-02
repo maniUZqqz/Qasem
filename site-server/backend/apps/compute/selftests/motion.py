@@ -15,7 +15,7 @@ KEY = "motion_studio"
 
 
 def _available(node):
-    """در دسترس. (داخلی)
+    """آیا گره سرویسِ رندرِ موشن را دارد؟
     ورودی: node؛ خروجی: tuple (2 مقدار).
     """
     caps = node.capabilities or {}
@@ -28,7 +28,7 @@ def _available(node):
 
 
 def build(ctx):
-    """ساخت.
+    """مشخصاتِ کارِ رندرِ موشن را از ماژولِ آزمونِ موشن می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     from apps.motion import selftest
@@ -37,7 +37,7 @@ def build(ctx):
 
 
 def check(ctx, job):
-    """بررسی.
+    """خروجیِ رندرِ موشن را با ماژولِ آزمونِ موشن می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.meta، selftest.check، Verdict.passed، Verdict.failed.
     """

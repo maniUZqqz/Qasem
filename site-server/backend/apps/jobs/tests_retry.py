@@ -18,14 +18,14 @@ from .models import Job
 
 
 def _fake_task(name, fn):
-    """تسکِ ساختگی. (داخلی)
+    """تسکِ ساختگی با نام و تابع.
     ورودی: name، fn؛ خروجی: نتیجهٔ SimpleNamespace.
     """
     return SimpleNamespace(name=name, run=fn, apply_async=mock.Mock(return_value=SimpleNamespace(id="tid-1")))
 
 
 def _captions(job_id, product_id, platforms, tone="", objective="", image_id=None, video_script_id=None):
-    """زیرنویس‌ها. (داخلی)
+    """تسکِ کپشنِ ساختگی.
     ورودی: job_id، product_id، platforms، tone = «»، objective = «»، image_id = None،
     video_script_id = None.
     """
@@ -33,7 +33,7 @@ def _captions(job_id, product_id, platforms, tone="", objective="", image_id=Non
 
 
 def _embed(product_id):
-    """تابعِ «embed». (داخلی)
+    """تسکِ embedding ِ ساختگی.
     ورودی: product_id.
     """
     return None
@@ -52,7 +52,7 @@ class RecordTests(TestCase):
         retry.on_task_postrun()
 
     def test_prerun_records_task_and_current_job(self):
-        """آزمون: prerun records task and current job."""
+        """آزمون: prerun تسک و کارِ جاری را ثبت می‌کند."""
         task = _fake_task("apps.content.tasks.generate_captions_task", _captions)
         retry.on_task_prerun(task=task, args=[self.job.id, 7, ["INSTAGRAM"], "گرم", "فروش"], kwargs={})
         self.assertEqual(retry.current_job_id(), self.job.id)
@@ -65,7 +65,7 @@ class RecordTests(TestCase):
         self.assertIsNone(retry.current_job_id())
 
     def test_task_without_job_id_first_is_ignored(self):
-        """آزمون: task without job id first is ignored."""
+        """آزمون: تسکِ بدونِ شناسهٔ کار در ابتدا نادیده گرفته می‌شود."""
         task = _fake_task("apps.ai.tasks.embed_product_task", _embed)
         retry.on_task_prerun(task=task, args=[self.job.id], kwargs={})   # همان عدد، ولی product_id است
         self.assertIsNone(retry.current_job_id())
@@ -88,7 +88,7 @@ class RetryTests(TestCase):
         self.addCleanup(p2.stop)
 
     def _failed(self, **ctx):
-        """ناموفق. (داخلی)
+        """کارِ ناموفق با زمینهٔ داده‌شده.
         ورودی: **ctx؛ خروجی: مقدارِ job.
         اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: objects.create، job.refresh_from_db.
         """
@@ -99,7 +99,7 @@ class RetryTests(TestCase):
         return job
 
     def test_recorded_task_is_sent_again_on_the_same_row(self):
-        """آزمون: recorded task is sent again on the same row."""
+        """آزمون: تسکِ ثبت‌شده روی همان ردیف دوباره فرستاده می‌شود."""
         job = self._failed(product_id=7, _task={"name": "apps.content.tasks.generate_captions_task",
                                                  "args": [0, 7, ["INSTAGRAM"], "گرم"], "kwargs": {}})
         job.context["_task"]["args"][0] = job.id
@@ -122,7 +122,7 @@ class RetryTests(TestCase):
         self.assertEqual(out.state, Job.State.QUEUED)
 
     def test_builder_for_old_failed_jobs_without_a_record(self):
-        """آزمون: builder for old failed jobs without a record."""
+        """آزمون: سازنده برای کارهای قدیمیِ بدونِ ثبت."""
         job = self._failed(product_id=7, platforms=["INSTAGRAM"], image_id=3, video_script_id=None)
         name, args, kwargs = retry.plan_for(job)
         self.assertEqual(name, "apps.content.tasks.generate_captions_task")
@@ -132,7 +132,7 @@ class RetryTests(TestCase):
         self.assertEqual(job.state, Job.State.QUEUED)
 
     def test_park_placeholder_gives_the_exact_arguments(self):
-        """آزمون: park placeholder gives the exact arguments."""
+        """آزمون: جایگزینِ پارک آرگومان‌های دقیق را می‌دهد."""
         from apps.compute.models import ComputeJob
         from apps.compute.park import PARK_KIND
 
@@ -143,7 +143,7 @@ class RetryTests(TestCase):
         self.assertEqual(retry.plan_for(job)[1], [job.id, 7, ["INSTAGRAM"], "صمیمی", "معرفی"])
 
     def test_completed_or_unknown_jobs_are_refused(self):
-        """آزمون: completed or unknown jobs are refused."""
+        """آزمون: کارهای تمام‌شده یا ناشناخته رد می‌شوند."""
         done = Job.objects.create(store=self.store, type=Job.Type.CAPTION_GENERATION, state=Job.State.COMPLETED,
                                   context={"product_id": 7})
         self.assertFalse(retry.can_retry(done))
@@ -157,7 +157,7 @@ class RetryTests(TestCase):
         self.task.apply_async.assert_not_called()
 
     def test_queue_down_leaves_the_job_failed(self):
-        """آزمون: queue down leaves the job failed."""
+        """آزمون: قطعیِ صف کار را ناموفق می‌گذارد."""
         job = self._failed(product_id=7)
         with mock.patch.object(retry, "_queue_problem", return_value="صف خاموش است"):
             with self.assertRaises(retry.RetryError) as cm:
@@ -168,7 +168,7 @@ class RetryTests(TestCase):
         self.assertEqual(job.retry_count, 0)
 
     def test_dispatch_error_marks_failed_again(self):
-        """آزمون: dispatch error marks failed again."""
+        """آزمون: خطای dispatch دوباره ناموفق علامت می‌زند."""
         job = self._failed(product_id=7)
         self.task.apply_async.side_effect = RuntimeError("broker gone")
         with self.assertRaises(retry.RetryError):
@@ -178,7 +178,7 @@ class RetryTests(TestCase):
         self.assertIn("اجرای دوباره", job.error)
 
     def test_retry_many_counts(self):
-        """آزمون: retry many counts."""
+        """آزمون: تلاشِ دوبارهٔ گروهی را می‌شمارد."""
         a = self._failed(product_id=7)
         b = self._failed()                               # ورودی ندارد
         out = retry.retry_many(Job.objects.filter(pk__in=[a.pk, b.pk]))
@@ -186,7 +186,7 @@ class RetryTests(TestCase):
         self.assertEqual(out["skipped"], 1)
 
     def test_api_retry_owner_only(self):
-        """آزمون: api retry owner only."""
+        """آزمون: تلاشِ دوبارهٔ API فقط برای مالک."""
         job = self._failed(product_id=7)
         c = APIClient()
         c.force_authenticate(self.owner)

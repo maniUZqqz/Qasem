@@ -34,7 +34,7 @@ TIMEOUT_S = 900
 
 
 def spec(caps=None) -> dict:
-    """مشخصات.
+    """مشخصاتِ کارِ آزمونِ «سبک تصویر» (یک تصویرِ ۵۱۲×۵۱۲) را برای گره می‌سازد.
     ورودی: caps = None؛ خروجی: dict.
     فراخوانی‌ها: compose.compose، aibg.txt2img_choice، aibg.build_graph، aibg.node_caps،
     samples.guidance_for.
@@ -95,7 +95,7 @@ def enqueue():
 
 
 def latest():
-    """آخرین.
+    """آخرین کارِ آزمونِ «سبک تصویر»؛ نبود ⇒ None.
     خروجی: نتیجهٔ first.
     """
     from apps.compute.models import ComputeJob
@@ -111,7 +111,7 @@ _FINISHED = ("COMPLETED", "FAILED", "CANCELLED")
 
 
 def _verdict(job) -> dict | None:
-    """حکم. (داخلی)
+    """حکمِ آزمون را از کار می‌سازد (قبول/رد/در انتظار، پیام)؛ کار نبود ⇒ None.
     ورودی: job؛ خروجی: dict | None.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: check، job.save.
     """

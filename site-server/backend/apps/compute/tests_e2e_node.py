@@ -55,7 +55,7 @@ WRAPPER = textwrap.dedent('''
 
 
 def agent_version(folder: Path) -> str:
-    """نسخهٔ عامل.
+    """نسخهٔ عامل را از agent.py ِ پوشه می‌خواند.
     ورودی: folder: Path؛ خروجی: str.
     فراخوانی‌ها: read_text.
     """
@@ -138,7 +138,7 @@ class MorningWithTheRealAgent(LiveServerTestCase):
         print("\n----- timeline -----\n" + "\n".join(self.timeline))
 
     def note(self, text):
-        """یادداشت.
+        """یک سطرِ زمان‌دار به لاگِ آزمون می‌افزاید.
         ورودی: text.
         """
         line = "%5.0fs  %s" % (time.time() - self.t0, text)
@@ -146,7 +146,7 @@ class MorningWithTheRealAgent(LiveServerTestCase):
         print(line, flush=True)
 
     def start_node(self):
-        """شروعِ گره.
+        """عاملِ واقعی گره را با محیطِ سایت شروع می‌کند.
         اثر: نوشتن/حذفِ فایل یا پوشه؛ اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: write_text،
         subprocess.Popen.
         """
@@ -158,13 +158,13 @@ class MorningWithTheRealAgent(LiveServerTestCase):
                                      stdout=open(self.log_path, "w", encoding="utf-8"), stderr=subprocess.STDOUT)
 
     def fresh(self):
-        """متدِ «fresh».
+        """گره را دوباره از دیتابیس می‌خواند.
         خروجی: نتیجهٔ get.
         """
         return ComputeNode.objects.get(pk=self.node.pk)
 
     def wait(self, what, cond, timeout, every=3.0, tick=True):
-        """انتظار برای.
+        """تا برقرارِ شرط یا پایانِ مهلت صبر می‌کند.
         ورودی: what، cond، timeout، every = 3.0، tick = True؛ خروجی: مقدارِ got.
         اثر: انتظار (sleep)؛ فراخوانی‌ها: self.fail، cond، autopilot.tick، self.note.
         """
@@ -182,7 +182,7 @@ class MorningWithTheRealAgent(LiveServerTestCase):
         self.fail("timed out after %ds waiting for: %s" % (timeout, what))
 
     def test_the_whole_morning(self):
-        """آزمون: the whole morning."""
+        """آزمون: کلِ «صبحِ مالک» با عاملِ واقعی."""
         new_version = agent_version(Path(settings.BASE_DIR).parent / "processing")
         self.assertNotEqual(new_version, "2.10")
         self.start_node()
@@ -217,7 +217,7 @@ class MorningWithTheRealAgent(LiveServerTestCase):
         self.note("acceptance run #%s (%s) started" % (run.pk, run.trigger))
 
         def finished():
-            """متدِ «finished». (تودرتو)
+            """آیا اجرا تمام شده؟
             مدل‌ها: SelfTestRun.
             """
             r = SelfTestRun.objects.get(pk=run.pk)

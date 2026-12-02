@@ -16,7 +16,7 @@ from . import SelfTest, Verdict, register
 
 
 def virtual(ctx) -> Verdict:
-    """مجازی.
+    """آزمونِ مجازیِ ماسکوت: موتور را روی سایت اجرا و حکم می‌دهد.
     ورودی: ctx؛ خروجی: Verdict.
     فراخوانی‌ها: _mascot.run، Verdict.failed، Verdict.passed.
     """

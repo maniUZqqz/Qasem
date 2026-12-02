@@ -50,7 +50,7 @@ class VoiceModelsError(Exception):
 
 
 def _agent_ok(node: ComputeNode) -> bool:
-    """موفقِ عامل. (داخلی)
+    """آیا عاملِ گره «مدل‌های صدا» را پشتیبانی می‌کند؟
     ورودی: node: ComputeNode؛ خروجی: bool.
     """
     try:
@@ -62,7 +62,7 @@ def _agent_ok(node: ComputeNode) -> bool:
 # ───────────────────────────── switches
 
 def settings_of(node: ComputeNode) -> dict:
-    """تنظیمات.
+    """تنظیماتِ مدل‌های صدای گره (روشن/خاموشِ هر مدل) از desired ِ گره.
     ورودی: node: ComputeNode؛ خروجی: dict.
     برمی‌گرداند: node_audio.node_settings (node.desired)
     """
@@ -70,7 +70,7 @@ def settings_of(node: ComputeNode) -> dict:
 
 
 def set_settings(node: ComputeNode, data: dict) -> dict:
-    """تنظیمِ تنظیمات.
+    """تنظیماتِ مدل‌های صدا را در desired ِ گره ذخیره می‌کند و تنظیمِ نهایی را برمی‌گرداند.
     ورودی: node: ComputeNode، data: dict؛ خروجی: dict.
     اثر: نوشتن در دیتابیس؛ خطا: VoiceModelsError؛ فراخوانی‌ها: node.save، settings_of،
     VoiceModelsError.
@@ -94,7 +94,7 @@ def set_settings(node: ComputeNode, data: dict) -> dict:
 # ───────────────────────────── benchmark
 
 def _fa(n) -> str:
-    """فارسی. (داخلی)
+    """عدد را با رقم‌های فارسی می‌نویسد.
     ورودی: n؛ خروجی: str.
     برمی‌گرداند: str (n).translate (str.maketrans ('0123456789', '۰۱۲۳۴۵۶۷۸۹'))
     """
@@ -127,7 +127,7 @@ VERDICT_LABEL = {"light": "سبک", "medium": "متوسط", "heavy": "سنگین
 
 
 def start_test(node: ComputeNode, model: str, user=None) -> AudioBenchmark:
-    """شروعِ آزمون.
+    """آزمونِ یک مدلِ صدا (یا همهٔ مدل‌ها) را روی گره شروع می‌کند و AudioBenchmark را برمی‌گرداند.
     ورودی: node: ComputeNode، model: str، user = None؛ خروجی: AudioBenchmark.
     اثر: نوشتن در دیتابیس؛ افزودن به صفِ پردازش (compute)؛ مدل‌ها: AudioBenchmark؛ خطا:
     VoiceModelsError؛ فراخوانی‌ها: compute.enqueue، objects.create، VoiceModelsError،
@@ -147,7 +147,7 @@ def start_test(node: ComputeNode, model: str, user=None) -> AudioBenchmark:
 
 
 def sync_test(b: AudioBenchmark) -> AudioBenchmark:
-    """همگام‌سازیِ آزمون.
+    """وضعِ آزمونِ در جریان را از کارِ گره به‌روز می‌کند؛ آزمونِ تمام‌شده بی‌اثر.
     ورودی: b: AudioBenchmark؛ خروجی: AudioBenchmark.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeJob؛ فراخوانی‌ها: b.save، verdict،
     node_audio.friendly.
@@ -171,7 +171,7 @@ def sync_test(b: AudioBenchmark) -> AudioBenchmark:
 
 
 def test_json(b: AudioBenchmark, node: ComputeNode) -> dict:
-    """آزمونِ JSON.
+    """یک AudioBenchmark را برای API به dict تبدیل می‌کند (وضع، نتیجه، خطا).
     ورودی: b: AudioBenchmark، node: ComputeNode؛ خروجی: dict.
     مدل‌ها: ComputeJob؛ فراخوانی‌ها: verdict، b.get_model_display، b.get_status_display،
     job.outputs.
@@ -247,7 +247,7 @@ def waiting_download(waiting) -> dict | None:
 
 
 def card(node: ComputeNode) -> dict:
-    """کارت.
+    """کارتِ «مدل‌های صدا» یک گره را برای پنل می‌سازد: سرویس‌ها، مدل‌ها، وضعِ نصب و آخرین آزمون.
     ورودی: node: ComputeNode؛ خروجی: dict.
     مدل‌ها: ComputeJob؛ فراخوانی‌ها: settings_of، waiting_download، schedule.schedule_text،
     test_json، _agent_ok، sync_test.

@@ -39,7 +39,7 @@ def mul(m: Matrix, n: Matrix) -> Matrix:
 
 
 def translate(tx: float, ty: float) -> Matrix:
-    """ترجمه.
+    """ماتریسِ انتقالِ (tx, ty).
     ورودی: tx: float، ty: float؛ خروجی: Matrix.
     برمی‌گرداند: (1.0, 0.0, 0.0, 1.0, tx, ty)
     """
@@ -47,7 +47,7 @@ def translate(tx: float, ty: float) -> Matrix:
 
 
 def scale(sx: float, sy: float | None = None) -> Matrix:
-    """مقیاس‌دهی.
+    """ماتریسِ مقیاسِ (sx، و sy اگر داده شد).
     ورودی: sx: float، sy: float | None = None؛ خروجی: Matrix.
     برمی‌گرداند: (sx, 0.0, 0.0, sx if sy is None else sy, 0.0, 0.0)
     """
@@ -62,7 +62,7 @@ def rotate(deg: float) -> Matrix:
 
 
 def apply(m: Matrix, x: float, y: float) -> tuple[float, float]:
-    """اعمال.
+    """ماتریسِ آفاین را روی نقطهٔ (x, y) اعمال می‌کند.
     ورودی: m: Matrix، x: float، y: float؛ خروجی: tuple[float, float].
     """
     a, b, c, d, e, f = m
@@ -70,7 +70,7 @@ def apply(m: Matrix, x: float, y: float) -> tuple[float, float]:
 
 
 def invert(m: Matrix) -> Matrix:
-    """وارونه‌سازی.
+    """ماتریسِ آفاین را وارون می‌کند.
     ورودی: m: Matrix؛ خروجی: Matrix.
     خطا: ValueError؛ فراخوانی‌ها: ValueError.
     """
@@ -89,7 +89,7 @@ def pil_inverse(m: Matrix) -> tuple[float, float, float, float, float, float]:
 
 
 def bbox(m: Matrix, w: float, h: float) -> tuple[float, float, float, float]:
-    """کادر محاصره.
+    """کادرِ دربرگیرندهٔ یک تصویرِ w×h پس از اعمالِ ماتریس m.
     ورودی: m: Matrix، w: float، h: float؛ خروجی: tuple[float, float, float, float].
     """
     pts = [apply(m, x, y) for x, y in ((0, 0), (w, 0), (w, h), (0, h))]
@@ -129,7 +129,7 @@ class Rig:
     parts: dict[str, Part] = field(default_factory=dict)
 
     def validate(self) -> None:
-        """اعتبارسنجی.
+        """اسکلت را می‌سنجد: والدِ هر قطعه وجود دارد و دور (چرخه) نیست؛ خطا ⇒ ValueError.
         خطا: RigError؛ فراخوانی‌ها: RigError.
         """
         for p in self.parts.values():
@@ -146,7 +146,7 @@ class Rig:
             raise RigError("no root part")
 
     def groups(self) -> dict[str, dict[str, Part]]:
-        """گروه‌ها.
+        """قطعه‌های اسکلت را به‌تفکیکِ گروه برمی‌گرداند.
         خروجی: dict[str, dict[str, Part]].
         """
         out: dict[str, dict[str, Part]] = {}
@@ -183,7 +183,7 @@ class Rig:
         mats: dict[str, Matrix] = {}
 
         def world(name: str) -> Matrix:
-            """جهان. (تودرتو)
+            """ماتریسِ جهانیِ هر قطعه را (با ترکیبِ ماتریس‌های والدها، با کَش) حساب می‌کند.
             ورودی: name: str؛ خروجی: Matrix.
             فراخوانی‌ها: mul، world، rotate، scale.
             """

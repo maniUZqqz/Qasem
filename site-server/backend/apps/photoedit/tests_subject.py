@@ -39,7 +39,7 @@ def product_photo(w=1200, h=800, box=(700, 300, 900, 500), *, alpha=False, noise
 
 
 def run(img, params, ctx=None):
-    """اجرا.
+    """crop_format را روی تصویر با پارامتر اجرا می‌کند.
     ورودی: img، params، ctx = None؛ خروجی: نتیجهٔ op_crop_format.
     """
     p = catalog.normalize_params("crop_format", params, strict=False)
@@ -57,7 +57,7 @@ def content_box(out: Image.Image, white=200, min_count=3):
 class ParamTests(SimpleTestCase):
     """گروهِ آزمون‌های «پارامتر» — 3 آزمون."""
     def test_defaults_keep_the_old_behaviour(self):
-        """آزمون: defaults keep the old behaviour."""
+        """آزمون: پیش‌فرض‌ها رفتارِ قدیمی را نگه می‌دارند."""
         p = catalog.normalize_params("crop_format", OLD_STORE, strict=False)
         self.assertEqual((p["subject"], p["view"]), ("", []))
         spec = {x["key"]: x for x in catalog.tools()["crop_format"]["params"]}
@@ -66,7 +66,7 @@ class ParamTests(SimpleTestCase):
         self.assertEqual((spec["view"]["type"], spec["view"]["default"]), ("view", []))
 
     def test_subject_and_view_are_validated(self):
-        """آزمون: subject and view are validated."""
+        """آزمون: سوژه و نما اعتبارسنجی می‌شوند."""
         norm = lambda **kw: catalog.normalize_params("crop_format", STORE | kw, strict=False)
         self.assertEqual(norm(subject="auto")["subject"], "auto")
         self.assertEqual(norm(subject="zzz")["subject"], "")
@@ -79,7 +79,7 @@ class ParamTests(SimpleTestCase):
         self.assertEqual(norm(view=[2.123456789, 0.123456789, 0.987654321])["view"], [2.1235, 0.12346, 0.98765])
 
     def test_catalog_still_valid_for_every_other_tool(self):
-        """آزمون: catalog still valid for every other tool."""
+        """آزمون: کاتالوگ برای هر ابزارِ دیگر هنوز معتبر است."""
         self.assertEqual(catalog.normalize_params("crop_format", {})["format"], "square")
         for k in ("crop_rect", "rotate", "resize"):
             self.assertIsInstance(catalog.normalize_params(k, {}), dict)
@@ -88,7 +88,7 @@ class ParamTests(SimpleTestCase):
 class GeometryTests(SimpleTestCase):
     """گروهِ آزمون‌های «هندسه» — 3 آزمون."""
     def old_contain(self, tw, th, w, h, pad):
-        """contain قدیمی.
+        """برشِ قدیمیِ contain (برای مقایسه با رفتارِ تازه).
         ورودی: tw، th، w، h، pad؛ خروجی: tuple (2 مقدار).
         """
         scale = min(tw / w, th / h) * (1.0 - 2.0 * pad / 100.0)
@@ -96,7 +96,7 @@ class GeometryTests(SimpleTestCase):
         return (nw, nh), ((tw - nw) // 2, (th - nh) // 2)
 
     def test_saved_projects_keep_their_framing(self):
-        """آزمون: saved projects keep their framing."""
+        """آزمون: پروژه‌های ذخیره‌شده کادربندی‌شان را نگه می‌دارند."""
         for fmt, size in (("custom", 2000), ("square", 0), ("story", 0), ("landscape", 0)):
             for w, h in ((1200, 800), (800, 1200), (1000, 1000), (3000, 500)):
                 for pad in (0, 6, 25):
@@ -110,7 +110,7 @@ class GeometryTests(SimpleTestCase):
                         self.assertNotIn("view", geo)
 
     def test_auto_without_a_detection_is_the_old_geometry_and_says_so(self):
-        """آزمون: auto without a detection is the old geometry and says so."""
+        """آزمون: خودکارِ بدونِ تشخیص هندسهٔ قدیمی است و این را می‌گوید."""
         p = catalog.normalize_params("crop_format", AUTO, strict=False)
         geo = ops.crop_format_geometry(p, 1200, 800)
         self.assertTrue(geo["approx"])
@@ -122,7 +122,7 @@ class GeometryTests(SimpleTestCase):
             self.assertEqual((geo["fg"], geo["pos"]), self.old_contain(2000, 2000, 1200, 800, 6))
 
     def test_camera_math(self):
-        """آزمون: camera math."""
+        """آزمون: ریاضیِ دوربین."""
         p = catalog.normalize_params("crop_format", AUTO | {"view": [2.0, 0.25, 0.75]}, strict=False)
         geo = ops.crop_format_geometry(p, 1200, 800)
         v = geo["view"]
@@ -147,7 +147,7 @@ class GeometryTests(SimpleTestCase):
 class DetectionTests(SimpleTestCase):
     """گروهِ آزمون‌های «detection» — 4 آزمون."""
     def test_off_centre_product_box(self):
-        """آزمون: off centre product box."""
+        """آزمون: جعبهٔ محصولِ خارج از مرکز."""
         img = product_photo(box=(700, 300, 900, 500))
         e, sx, sy, alpha = ops._energy_arrays(img, False)
         self.assertFalse(alpha)
@@ -164,7 +164,7 @@ class DetectionTests(SimpleTestCase):
         self.assertTrue(4.8 <= zoom <= ops.SUBJECT_ZOOM_MAX, zoom)
 
     def test_whole_photo_when_the_product_fills_the_frame(self):
-        """آزمون: whole photo when the product fills the frame."""
+        """آزمون: وقتی محصول قاب را پر می‌کند کلِ عکس."""
         img = product_photo(box=(20, 20, 1180, 780))
         self.assertIsNone(ops.subject_view(img, 2000, 2000))
         self.assertIsNone(ops.subject_view(Image.new("RGB", (900, 600), (240, 240, 240)), 2000, 2000))   # هیچ سوژه‌ای نیست
@@ -172,7 +172,7 @@ class DetectionTests(SimpleTestCase):
         self.assertIsNone(ops.subject_view(Image.fromarray(busy, "RGB"), 2000, 2000))                     # همه‌جا لبه ⇒ کلِ عکس
 
     def test_transparent_cutout_uses_the_alpha(self):
-        """آزمون: transparent cutout uses the alpha."""
+        """آزمون: برشِ شفاف از آلفا استفاده می‌کند."""
         img = product_photo(box=(100, 120, 400, 320), alpha=True)
         e, sx, sy, alpha = ops._energy_arrays(img, False)
         self.assertTrue(alpha)
@@ -181,7 +181,7 @@ class DetectionTests(SimpleTestCase):
             self.assertLess(abs(g - want), 8)
 
     def test_zoom_is_capped_and_tiny_specks_are_noise(self):
-        """آزمون: zoom is capped and tiny specks are noise."""
+        """آزمون: بزرگ‌نمایی سقف دارد و لکه‌های ریز نویزند."""
         img = product_photo(w=2000, h=1500, box=(990, 740, 1010, 760))
         self.assertIsNone(ops.subject_view(img, 2000, 2000))                    # ۲۰ پیکسل = کمتر از ۰٫۴٪ ⇒ نویز
         view = ops.subject_view_from_box(4000, 3000, (1900, 1400, 2100, 1600), 2000, 2000)
@@ -192,7 +192,7 @@ class DetectionTests(SimpleTestCase):
 class RenderTests(SimpleTestCase):
     """گروهِ آزمون‌های «رندر» — 11 آزمون."""
     def check_centred(self, out, expect_frac=0.88, tol=30):
-        """بررسیِ centred.
+        """بررسی می‌کند محصول در خروجی وسط و با نسبتِ مورد انتظار است.
         ورودی: out، expect_frac = 0.88، tol = 30؛ خروجی: tuple (4 مقدار).
         فراخوانی‌ها: content_box.
         """
@@ -206,7 +206,7 @@ class RenderTests(SimpleTestCase):
         return x0, y0, x1, y1
 
     def test_off_centre_product_is_centred_whole_with_a_margin(self):
-        """آزمون: off centre product is centred whole with a margin."""
+        """آزمون: محصولِ خارج از مرکز کامل و با حاشیه وسط می‌آید."""
         out = run(product_photo(box=(700, 300, 900, 500)), AUTO)
         self.check_centred(out)
         # کالای دورتر هم همین
@@ -214,7 +214,7 @@ class RenderTests(SimpleTestCase):
         self.check_centred(out)
 
     def test_product_at_the_photo_edge_is_not_cut_and_the_outside_is_filled(self):
-        """آزمون: product at the photo edge is not cut and the outside is filled."""
+        """آزمون: محصولِ کنارِ عکس بریده نمی‌شود و بیرون پُر می‌شود."""
         # کالا چسبیده به لبهٔ راستِ عکس ⇒ دوربین از عکس بیرون می‌زند؛ بیرون = سفیدِ «پرکردنِ دور»
         img = product_photo(box=(1000, 300, 1190, 520))
         out = run(img, AUTO)
@@ -230,7 +230,7 @@ class RenderTests(SimpleTestCase):
         self.assertLess(abs(n1 / (n0 * scale * scale) - 1), 0.04)
 
     def test_saved_frame_without_subject_is_pixel_identical_to_before(self):
-        """آزمون: saved frame without subject is pixel identical to before."""
+        """آزمون: قابِ ذخیره‌شدهٔ بدونِ سوژه با قبل پیکسل‌به‌پیکسل یکی است."""
         img = product_photo(box=(700, 300, 900, 500))
         old = run(img, OLD_STORE)
         with mock.patch.object(ops, "subject_view", side_effect=AssertionError("نباید صدا زده شود")):
@@ -240,12 +240,12 @@ class RenderTests(SimpleTestCase):
         self.assertLess(x1 - x0, 400)                                              # همان «کالای کوچک در وسطِ قاب» ِ قدیم
 
     def test_product_filling_the_photo_equals_the_whole_photo_frame(self):
-        """آزمون: product filling the photo equals the whole photo frame."""
+        """آزمون: محصولی که عکس را پر می‌کند با قابِ کلِ عکس برابر است."""
         img = product_photo(box=(20, 20, 1180, 780))
         self.assertEqual(run(img, AUTO).tobytes(), run(img, OLD_STORE).tobytes())
 
     def test_explicit_view_replaces_detection(self):
-        """آزمون: explicit view replaces detection."""
+        """آزمون: نمای صریح تشخیص را جایگزین می‌کند."""
         img = product_photo(box=(700, 300, 900, 500))
         with mock.patch.object(ops, "subject_view", side_effect=AssertionError("view صریح است؛ تشخیص نباید اجرا شود")):
             out = run(img, AUTO | {"view": [3.0, 0.6667, 0.5]})
@@ -259,7 +259,7 @@ class RenderTests(SimpleTestCase):
         self.assertLess(abs(shift - want), 6)
 
     def test_fallback_detection_on_the_server_matches_the_browser_contract(self):
-        """آزمون: fallback detection on the server matches the browser contract."""
+        """آزمون: تشخیصِ جایگزین روی سرور با قراردادِ مرورگر جور است."""
         # بی view (کارِ بی‌مرورگر) سرور خودش همان تشخیص را می‌کند ⇒ خروجی = خروجیِ view ِ صریحِ همان تشخیص
         img = product_photo(box=(700, 300, 900, 500))
         view = ops.subject_view(img, 2000, 2000)
@@ -268,7 +268,7 @@ class RenderTests(SimpleTestCase):
         self.assertEqual(a.tobytes(), b.tobytes())
 
     def test_visible_part_equals_a_full_resize_reference(self):
-        """آزمون: visible part equals a full resize reference."""
+        """آزمون: بخشِ دیدنی با مرجعِ تغییر اندازهٔ کامل برابر است."""
         img = product_photo(w=900, h=600, box=(500, 150, 700, 350))
         p = catalog.normalize_params("crop_format", AUTO | {"view": [2.6, 0.67, 0.42]}, strict=False)
         got = ops.op_crop_format(img, p, {"notes": []})
@@ -282,7 +282,7 @@ class RenderTests(SimpleTestCase):
         self.assertLess(float(np.percentile(diff, 99.9)), 120)           # فقط لبهٔ کالا کمی فرق دارد
 
     def test_other_fills_work_with_the_camera(self):
-        """آزمون: other fills work with the camera."""
+        """آزمون: پُرهای دیگر با دوربین کار می‌کنند."""
         img = product_photo(box=(1000, 300, 1190, 520))
         for fill in ("black", "color", "blur", "transparent"):
             out = run(img, AUTO | {"fill": fill, "fill_color": "#336699"})
@@ -294,7 +294,7 @@ class RenderTests(SimpleTestCase):
         self.assertEqual(run(img, AUTO | {"fill": "color", "fill_color": "#336699"}).getpixel((1990, 5)), (0x33, 0x66, 0x99))
 
     def test_transparent_cutout_is_centred_by_its_alpha(self):
-        """آزمون: transparent cutout is centred by its alpha."""
+        """آزمون: برشِ شفاف با آلفایش وسط می‌آید."""
         out = run(product_photo(box=(100, 120, 400, 320), alpha=True), AUTO | {"fill": "transparent"})
         a = np.asarray(out)[..., 3]
         ys, xs = np.nonzero(a > 128)
@@ -302,7 +302,7 @@ class RenderTests(SimpleTestCase):
         self.assertLess(abs((ys.min() + ys.max()) / 2 - 1000), 20)
 
     def test_non_square_frames_fit_by_the_larger_ratio(self):
-        """آزمون: non square frames fit by the larger ratio."""
+        """آزمون: قاب‌های نامربع با نسبتِ بزرگ‌تر جا می‌شوند."""
         out = run(product_photo(box=(700, 300, 900, 500)), {"format": "story", "fit": "contain", "fill": "white", "padding": 6,
                                                            "subject": "auto"})
         self.assertEqual(out.size, (1080, 1920))
@@ -312,7 +312,7 @@ class RenderTests(SimpleTestCase):
         self.assertTrue(0.76 <= (x1 - x0) / 1080 <= 0.90, x1 - x0)           # عرض محدودکننده است
 
     def test_no_memory_blowup_for_tiny_products(self):
-        """آزمون: no memory blowup for tiny products."""
+        """آزمون: برای محصولاتِ ریز حافظه منفجر نمی‌شود."""
         img = product_photo(w=4000, h=3000, box=(1900, 1400, 2100, 1600))
         out = run(img, AUTO)                                                # zoom تا ۶ برابر؛ فقط بخشِ داخلِ قاب ساخته می‌شود
         self.assertEqual(out.size, (2000, 2000))
@@ -321,7 +321,7 @@ class RenderTests(SimpleTestCase):
 class FramesStageTests(SimpleTestCase):
     """گروهِ آزمون‌های «مرحلهٔ فریم‌ها» — 2 آزمون."""
     def test_server_state_geometry_matches_the_render(self):
-        """آزمون: server state geometry matches the render."""
+        """آزمون: هندسهٔ حالتِ سرور با رندر جور است."""
         state = {"tools": {"crop_format": AUTO | {"view": [2.2, 0.62, 0.48]}}}
         H, (wf, hf) = frames.frame_geometry(1200, 800, state)
         self.assertEqual((wf, hf), (2000, 2000))
@@ -334,7 +334,7 @@ class FramesStageTests(SimpleTestCase):
         self.assertLess(abs(Y / W - (y0 + y1) / 2), 3)
 
     def test_state_without_a_view_uses_the_detector_when_given(self):
-        """آزمون: state without a view uses the detector when given."""
+        """آزمون: حالتِ بدونِ نما اگر داده شود از تشخیص‌دهنده استفاده می‌کند."""
         img = product_photo(box=(700, 300, 900, 500))
         state = {"tools": {"crop_format": AUTO}}
         H0, _ = frames.frame_geometry(1200, 800, state)

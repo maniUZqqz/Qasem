@@ -75,7 +75,7 @@ class Command(BaseCommand):
     # ------------------------------------------------------------------
 
     def _report(self, rows):
-        """گزارش. (داخلی)
+        """گزارشِ بنچمارک را چاپ می‌کند: سخت‌افزار و زمان‌های اندازه‌گیری‌شده.
         ورودی: rows.
         فراخوانی‌ها: hardware.profile، style.MIGRATE_HEADING، style.SUCCESS، style.WARNING.
         """

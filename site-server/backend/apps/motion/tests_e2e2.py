@@ -30,7 +30,7 @@ OUT = os.environ.get("NM_REAL_WORLD_OUT", "")
 
 
 def ready() -> bool:
-    """آماده.
+    """آیا رندرِ واقعیِ سایت آماده است؟ (برای رد کردنِ آزمونِ واقعی).
     خروجی: bool.
     """
     return runner.site_status()["ready"] and (runner.tools_dir() / "qa.mjs").is_file()
@@ -72,7 +72,7 @@ class EveryComponent(Base):
     test_every_component_renders_in_three_aspects_and_passes_the_geometry_qa.
     """
     def test_every_component_renders_in_three_aspects_and_passes_the_geometry_qa(self):
-        """آزمون: every component renders in three aspects and passes the geometry qa."""
+        """آزمون: هر قطعه در سه نسبت رندر می‌شود و QA هندسه را می‌گذراند."""
         problems, warns, before_loop, total = [], [], [], 0
         lock = runner.SiteLock()
         lock.acquire()
@@ -111,7 +111,7 @@ class EveryComponent(Base):
 
 
 def probe_audio(path: Path) -> dict:
-    """کاوشِ صدا.
+    """مشخصاتِ صدای فایل را با ffprobe می‌خواند.
     ورودی: path: Path؛ خروجی: dict.
     """
     out = subprocess.run([FFPROBE, "-v", "error", "-show_entries", "stream=codec_type,codec_name,channels,sample_rate,duration", "-of", "json", str(path)],
@@ -120,7 +120,7 @@ def probe_audio(path: Path) -> dict:
 
 
 def loudness(path: Path) -> float:
-    """تابعِ «loudness».
+    """بلندیِ صدا (LUFS) را با ffmpeg می‌سنجد.
     ورودی: path: Path؛ خروجی: float.
     اثر: اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: subprocess.run.
     """
@@ -131,7 +131,7 @@ def loudness(path: Path) -> float:
 
 
 def run_pipeline(store, owner, spec: dict, title: str, quality: str = "540") -> MotionRender:
-    """اجرای pipeline.
+    """خط‌لولهٔ رندر را (ساخت، QA، رندر) برای مشخصات اجرا می‌کند.
     ورودی: store، owner، spec: dict، title: str، quality: str = «540»؛ خروجی: MotionRender.
     فراخوانی‌ها: services.create، pipeline.prepare_render، r.refresh_from_db، services.start،
     services.render_on_site.
@@ -152,7 +152,7 @@ class EndToEnd(Base):
     test_a_real_render_with_voice_music_and_sfx_has_synced_words_and_minus_14_lufs.
     """
     def test_a_real_render_with_voice_music_and_sfx_has_synced_words_and_minus_14_lufs(self):
-        """آزمون: a real render with voice music and sfx has synced words and minus 14 lufs."""
+        """آزمون: رندرِ واقعی با صدا، موسیقی و sfx کلمه‌های هم‌زمان و ۱۴- LUFS دارد."""
         if not Path(FFMPEG).exists():
             self.skipTest("ffmpeg missing")
         spec = specs.normalize_spec({
@@ -218,7 +218,7 @@ class RealWorld(Base):
     test_two_chagher_videos_through_the_whole_pipeline.
     """
     def test_two_chagher_videos_through_the_whole_pipeline(self):
-        """آزمون: two chagher videos through the whole pipeline."""
+        """آزمون: دو ویدیوی چغر از کلِ خط‌لوله."""
         if not OUT:
             self.skipTest("set NM_REAL_WORLD_OUT=<folder> to make the two Chagher videos")
         out = Path(OUT)
@@ -252,7 +252,7 @@ class Overlays(Base):
     test_overlays_render_on_top_of_a_scene_inside_the_platforms_safe_area.
     """
     def test_overlays_render_on_top_of_a_scene_inside_the_platforms_safe_area(self):
-        """آزمون: overlays render on top of a scene inside the platforms safe area."""
+        """آزمون: overlay ها روی صحنه داخلِ ناحیهٔ امنِ پلتفرم رندر می‌شوند."""
         spec = specs.normalize_spec({
             "style": "flat-vector", "aspect": "9:16", "fps": 30, "lang": "fa", "platform": "reels",
             "brand": {"use_brand_colors": True, "show_logo": False, "colors": ["#126F85", "#163F75"]},

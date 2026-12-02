@@ -50,7 +50,7 @@ class PhotoError(Exception):
 
 
 def media_root() -> Path:
-    """ریشهٔ رسانه.
+    """پوشهٔ MEDIA_ROOT.
     خروجی: Path.
     برمی‌گرداند: Path (settings.MEDIA_ROOT)
     """
@@ -58,7 +58,7 @@ def media_root() -> Path:
 
 
 def abs_path(rel: str) -> Path:
-    """مسیرِ مطلق.
+    """مسیرِ مطلقِ یک فایلِ نسبی به MEDIA_ROOT.
     ورودی: rel: str؛ خروجی: Path.
     برمی‌گرداند: media_root () / rel
     """
@@ -66,7 +66,7 @@ def abs_path(rel: str) -> Path:
 
 
 def media_url(rel: str | None) -> str | None:
-    """نشانیِ رسانه.
+    """نشانیِ عمومیِ فایل از مسیرِ نسبی (MEDIA_URL + مسیر)؛ خالی ⇒ None.
     ورودی: rel: str | None؛ خروجی: str | None.
     """
     if not rel:
@@ -75,7 +75,7 @@ def media_url(rel: str | None) -> str | None:
 
 
 def _field_path(field) -> Path | None:
-    """مسیرِ فیلد. (داخلی)
+    """مسیرِ فایلِ یک FileField؛ خالی یا خطا ⇒ None.
     ورودی: field؛ خروجی: Path | None.
     """
     try:
@@ -88,7 +88,7 @@ def _field_path(field) -> Path | None:
 
 
 def _link_or_copy(src: Path, dst: Path) -> None:
-    """link یا کپی. (داخلی)
+    """فایل را اول با hardlink و اگر نشد با کپی به dst می‌رساند؛ اگر dst هست دست نمی‌زند.
     ورودی: src: Path، dst: Path.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: parent.mkdir، dst.unlink، os.link،
     shutil.copyfile.
@@ -105,7 +105,7 @@ def _link_or_copy(src: Path, dst: Path) -> None:
 # ───────────────────────────── گره‌ها
 
 def node_status() -> dict:
-    """وضعیتِ گره.
+    """وضعِ گره‌های آنلاینِ «ادیتورِ عکس»: آنلاین‌بودن و نامِ گره‌ها.
     خروجی: dict.
     فراخوانی‌ها: compute.online_nodes.
     """
@@ -165,7 +165,7 @@ def _finish_asset(asset: PhotoAsset, src: Path) -> PhotoAsset:
 
 
 def add_upload(store, user, upload, title: str = "") -> PhotoAsset:
-    """افزودنِ آپلود.
+    """عکسِ آپلودی را (با پسوندِ مجاز) به‌عنوانِ دارایی در کتابخانهٔ فروشگاه ثبت می‌کند و PhotoAsset را برمی‌گرداند.
     ورودی: store، user، upload، title: str = «»؛ خروجی: PhotoAsset.
     اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: PhotoAsset؛ خطا: PhotoError؛
     فراخوانی‌ها: path.basename، objects.create، parent.mkdir، tmp.unlink، PhotoError، abs_path.
@@ -243,7 +243,7 @@ def add_ref(store, user, ref: str) -> tuple[PhotoAsset, bool]:
 
 
 def delete_asset(asset: PhotoAsset) -> None:
-    """حذفِ دارایی.
+    """دارایی را با پوشه و ویرایش‌هایش پاک می‌کند (اول ویرایش‌های فعال لغو می‌شوند).
     ورودی: asset: PhotoAsset.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: shutil.rmtree، asset.delete، cancel، abs_path.
     """
@@ -261,7 +261,7 @@ def list_sources(store, limit: int = 60) -> dict:
     imported = set(PhotoAsset.objects.filter(store=store).exclude(source_ref="").values_list("source_ref", flat=True))
 
     def usable(field) -> bool:     # فایل‌های خراب/خالیِ قدیمی (۱ بایتی) در انتخابگر نیایند
-        """قابل‌استفاده. (تودرتو)
+        """آیا فایلِ فیلد سالم است؟ (فایل‌های خراب یا ۱بایتیِ قدیمی در انتخابگر نیایند).
         ورودی: field؛ خروجی: bool.
         """
         p = _field_path(field)
@@ -321,7 +321,7 @@ def plan(asset: PhotoAsset, recipe_key: str) -> dict:
 
 
 def _next_number(asset: PhotoAsset) -> int:
-    """عددِ بعدی. (داخلی)
+    """شمارهٔ ویرایشِ بعدیِ دارایی (بیشینه + ۱).
     ورودی: asset: PhotoAsset؛ خروجی: int.
     برمی‌گرداند: (asset.edits.aggregate (m=Max ('number'))['m'] or 0) + 1
     """
@@ -384,7 +384,7 @@ def create_edits(store, user, asset_ids, recipe_key: str, operations, order: int
 
 
 def _set(edit: PhotoEdit, **fields) -> None:
-    """تنظیم. (داخلی)
+    """فیلدها را روی ویرایش می‌گذارد و همراه updated_at ذخیره می‌کند.
     ورودی: edit: PhotoEdit، **fields.
     """
     for k, v in fields.items():
@@ -393,7 +393,7 @@ def _set(edit: PhotoEdit, **fields) -> None:
 
 
 def fail(edit: PhotoEdit, message: str) -> None:
-    """شکست‌دادن.
+    """ویرایش را ناموفق ثبت می‌کند (خطا تا ۴۰۰۰ نویسه).
     ورودی: edit: PhotoEdit، message: str.
     کار: _set (edit, state=PhotoEdit.State.FAILED, error=message[:4000], message='ناموفق')
     """
@@ -548,7 +548,7 @@ def refresh(edit: PhotoEdit) -> bool:
 
 
 def _store_logo(store) -> Path | None:
-    """لوگوی فروشگاه. (داخلی)
+    """مسیرِ فایلِ لوگوی فروشگاه؛ نبود ⇒ None.
     ورودی: store؛ خروجی: Path | None.
     برمی‌گرداند: _field_path (getattr (store, 'logo', None))
     """
@@ -559,7 +559,7 @@ def server_ctx(store) -> dict:
     """زمینهٔ کارهای سرورِ سایت: لوگو / عکسِ کتابخانه (logo_path) و ماسکِ پروژه (mask_path)؛ scale را فراخواننده می‌گذارد."""
 
     def logo_path(p):
-        """مسیرِ لوگو. (تودرتو)
+        """مسیرِ لوگو برای رندرِ سایت: اگر منبع «asset» بود لوگوی فروشگاه، وگرنه None.
         ورودی: p؛ خروجی: نتیجهٔ _store_logo.
         مدل‌ها: PhotoAsset؛ فراخوانی‌ها: _store_logo، abs_path.
         """
@@ -569,7 +569,7 @@ def server_ctx(store) -> dict:
         return _store_logo(store)
 
     def mask_path(project_id, mid):
-        """مسیرِ ماسک. (تودرتو)
+        """مسیرِ فایلِ ماسکِ mid در پروژه؛ شناسهٔ نامعتبر یا نبودِ پروژه ⇒ None.
         ورودی: project_id، mid.
         مدل‌ها: PhotoProject؛ فراخوانی‌ها: abs_path.
         """
@@ -583,7 +583,7 @@ def server_ctx(store) -> dict:
         return p if p.is_file() else None
 
     def paint_path(project_id, pid):
-        """رنگ‌آمیزیِ مسیر. (تودرتو)
+        """مسیرِ لایهٔ نقاشیِ pid در پروژه؛ شناسهٔ نامعتبر یا نبودِ پروژه ⇒ None.
         ورودی: project_id، pid.
         مدل‌ها: PhotoProject؛ فراخوانی‌ها: abs_path.
         """
@@ -597,7 +597,7 @@ def server_ctx(store) -> dict:
         return p if p.is_file() else None
 
     def liquify_path(project_id):
-        """مسیرِ مایع‌سازی. (تودرتو)
+        """مسیرِ فایلِ liquify.bin ِ پروژه؛ نبودِ پروژه ⇒ None.
         ورودی: project_id.
         مدل‌ها: PhotoProject؛ فراخوانی‌ها: abs_path.
         """
@@ -727,7 +727,7 @@ def run_server_stage(edit: PhotoEdit) -> PhotoEdit:
 
 
 def cancel(edit: PhotoEdit) -> PhotoEdit:
-    """لغو.
+    """ویرایشِ فعال را لغو می‌کند و کارِ پردازشِ وابسته‌اش را هم لغو می‌کند.
     ورودی: edit: PhotoEdit؛ خروجی: PhotoEdit.
     مدل‌ها: ComputeJob؛ فراخوانی‌ها: _set، compute.cancel.
     """
@@ -744,7 +744,7 @@ def cancel(edit: PhotoEdit) -> PhotoEdit:
 
 
 def delete_edit(edit: PhotoEdit) -> None:
-    """حذفِ ویرایش.
+    """ویرایش را لغو و با پوشه‌اش پاک می‌کند.
     ورودی: edit: PhotoEdit.
     """
     cancel(edit)
@@ -772,7 +772,8 @@ def recover_stale(edit: PhotoEdit) -> bool:
 # ───────────────────────────── تحلیلِ کیت (سرورِ پردازش)
 
 def request_analysis(asset: PhotoAsset) -> PhotoAsset:
-    """تحلیلِ درخواست.
+    """تحلیلِ عکس (photo.analyze) را در صفِ سرورِ پردازش می‌گذارد و وضعِ آن را در دارایی
+    (kit_analysis) ثبت می‌کند؛ دارایی را برمی‌گرداند.
     ورودی: asset: PhotoAsset؛ خروجی: PhotoAsset.
     اثر: نوشتن در دیتابیس؛ افزودن به صفِ پردازش (compute)؛ فراخوانی‌ها: abs_path،
     compute.enqueue، asset.save، refresh_analysis.
@@ -791,7 +792,8 @@ def request_analysis(asset: PhotoAsset) -> PhotoAsset:
 
 
 def refresh_analysis(asset: PhotoAsset) -> None:
-    """تازه‌سازیِ تحلیل.
+    """وضعِ کارِ تحلیل را می‌خواند: در پایان متن، یادداشت‌ها و دستورِ خودکارِ ظاهرسازی (auto_recipe)
+    را در kit_analysis می‌نویسد، یا خطا/وضعِ انتظار را.
     ورودی: asset: PhotoAsset.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeJob؛ فراخوانی‌ها: asset.save، compute.online_nodes،
     job.outputs، read_text، compute.output_path.
@@ -869,7 +871,7 @@ def preview(asset: PhotoAsset, operations, order: int = catalog.ORDER_CURRENT) -
 # ───────────────────────────── ذخیره و استفاده
 
 def _result(edit: PhotoEdit) -> Path:
-    """نتیجه. (داخلی)
+    """مسیرِ فایلِ نتیجهٔ ویرایش؛ ویرایشِ آماده‌نشده یا بی‌نتیجه ⇒ خطا.
     ورودی: edit: PhotoEdit؛ خروجی: Path.
     خطا: PhotoError؛ فراخوانی‌ها: abs_path، PhotoError.
     """
@@ -882,7 +884,7 @@ def _result(edit: PhotoEdit) -> Path:
 
 
 def _product(store, product_id):
-    """محصول. (داخلی)
+    """محصولِ product_id را در همین فروشگاه پیدا می‌کند؛ نبود ⇒ خطای ادیتور.
     ورودی: store، product_id؛ خروجی: مقدارِ product.
     مدل‌ها: Product؛ خطا: PhotoError؛ فراخوانی‌ها: PhotoError.
     """
@@ -899,7 +901,7 @@ def _product(store, product_id):
 
 
 def save_to_product(edit: PhotoEdit, product_id, *, main: bool = False):
-    """ذخیره به محصول.
+    """نتیجهٔ ویرایش را به‌عنوانِ تصویرِ محصول ذخیره می‌کند (main=True ⇒ تصویرِ اصلی).
     ورودی: edit: PhotoEdit، product_id، main: bool = False؛ خروجی: مقدارِ image.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: _result، _product، _set، images.create، File.
     """
@@ -939,7 +941,7 @@ def use_in_content(edit: PhotoEdit, product_id):
 
 
 def save_to_library(edit: PhotoEdit, user) -> PhotoAsset:
-    """ذخیره به کتابخانه.
+    """نتیجهٔ ویرایش را به‌عنوانِ دارایی تازه در کتابخانهٔ عکسِ فروشگاه ذخیره می‌کند و آن را برمی‌گرداند.
     ورودی: edit: PhotoEdit، user؛ خروجی: PhotoAsset.
     فراخوانی‌ها: _result، add_ref، _set.
     """
@@ -965,7 +967,7 @@ def _needs_node(e: PhotoEdit, node_ops: list[dict]) -> bool:
 
 
 def edit_dict(e: PhotoEdit) -> dict:
-    """ویرایش (دیکشنری).
+    """یک ویرایش را برای API به dict تبدیل می‌کند (وضع، پیشرفت، فایل‌ها، آمار). (دیکشنری)
     ورودی: e: PhotoEdit؛ خروجی: dict.
     فراخوانی‌ها: _needs_node، e.get_state_display، catalog.steps_from_kit_recipe، media_url،
     catalog.tools.
@@ -996,7 +998,7 @@ def edit_dict(e: PhotoEdit) -> dict:
 
 
 def asset_dict(a: PhotoAsset, *, edits: bool = False) -> dict:
-    """دارایی (دیکشنری).
+    """یک دارایی را برای API به dict تبدیل می‌کند؛ edits=True ⇒ ویرایش‌هایش هم می‌آید. (دیکشنری)
     ورودی: a: PhotoAsset، edits: bool = False؛ خروجی: dict.
     فراخوانی‌ها: a.get_source_kind_display، media_url، edit_dict، abs_path.
     """
@@ -1038,7 +1040,7 @@ class ProjectConflict(PhotoError):
 
 
 def project_dir(project: PhotoProject) -> Path:
-    """پوشهٔ پروژه.
+    """پوشهٔ فایل‌های پروژهٔ عکس در MEDIA_ROOT.
     ورودی: project: PhotoProject؛ خروجی: Path.
     برمی‌گرداند: abs_path (project.dir_rel)
     """
@@ -1046,7 +1048,7 @@ def project_dir(project: PhotoProject) -> Path:
 
 
 def mask_file(project: PhotoProject, mid: str) -> Path:
-    """فایلِ ماسک.
+    """مسیرِ فایلِ ماسکِ mid در پروژه؛ شناسهٔ نامعتبر ⇒ خطا.
     ورودی: project: PhotoProject، mid: str؛ خروجی: Path.
     """
     if not layers_mod.MASK_ID_RE.match(str(mid or "")):
@@ -1055,7 +1057,7 @@ def mask_file(project: PhotoProject, mid: str) -> Path:
 
 
 def paint_file(project: PhotoProject, pid: str) -> Path:
-    """رنگ‌آمیزیِ فایل.
+    """مسیرِ لایهٔ نقاشیِ pid در پروژه؛ شناسهٔ نامعتبر ⇒ خطا.
     ورودی: project: PhotoProject، pid: str؛ خروجی: Path.
     """
     if not layers_mod.MASK_ID_RE.match(str(pid or "")):
@@ -1064,7 +1066,7 @@ def paint_file(project: PhotoProject, pid: str) -> Path:
 
 
 def liquify_file(project: PhotoProject) -> Path:
-    """فایلِ مایع‌سازی.
+    """مسیرِ فایلِ liquify.bin ِ پروژه.
     ورودی: project: PhotoProject؛ خروجی: Path.
     برمی‌گرداند: project_dir (project) / 'liquify.bin'
     """
@@ -1108,7 +1110,7 @@ def save_liquify(project: PhotoProject, raw: bytes) -> dict:
 
 
 def delete_liquify(project: PhotoProject) -> bool:
-    """حذفِ مایع‌سازی.
+    """فایلِ مایع‌سازی (liquify) پروژه را پاک می‌کند؛ True اگر بود.
     ورودی: project: PhotoProject؛ خروجی: bool.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: liquify_file، path.unlink.
     """
@@ -1181,7 +1183,7 @@ def project_dict(p: PhotoProject, *, full: bool = True, migrate: bool = True) ->
 
 
 def _clean_project_data(data, store) -> dict:
-    """پاک‌سازیِ دادهٔ پروژه. (داخلی)
+    """دادهٔ پروژه را پاک‌سازی و اعتبارسنجی می‌کند (لایه‌ها، ماسک‌ها، تنظیم‌ها) با توجه به فروشگاه؛ غیرِ dict ⇒ خطا.
     ورودی: data، store؛ خروجی: dict.
     خطا: PhotoError؛ فراخوانی‌ها: PhotoError، layers_mod.normalize_layers.
     """
@@ -1207,7 +1209,7 @@ def _clean_project_data(data, store) -> dict:
 
 
 def create_project(store, asset: PhotoAsset, title: str = "", data=None) -> PhotoProject:
-    """ایجادِ پروژه.
+    """پروژهٔ تازهٔ ادیتور (PhotoProject) برای یک دارایی می‌سازد (با دادهٔ پاک‌سازی‌شده).
     ورودی: store، asset: PhotoAsset، title: str = «»، data = None؛ خروجی: PhotoProject.
     """
     cleaned = _clean_project_data(data if data is not None else {}, store)
@@ -1215,7 +1217,7 @@ def create_project(store, asset: PhotoAsset, title: str = "", data=None) -> Phot
 
 
 def save_project(project: PhotoProject, *, data=None, title=None, rev=None) -> PhotoProject:
-    """ذخیرهٔ پروژه.
+    """پروژه را ذخیره می‌کند (داده/عنوان؛ با کنترلِ نسخهٔ rev) داخلِ تراکنش و ماسک‌های بی‌استفاده را پاک می‌کند.
     ورودی: project: PhotoProject، data = None، title = None، rev = None؛ خروجی: PhotoProject.
     اثر: نوشتن در دیتابیس؛ داخلِ تراکنش؛ مدل‌ها: PhotoProject؛ خطا: ProjectConflict؛
     فراخوانی‌ها: gc_masks، transaction.atomic، locked.save، ProjectConflict،
@@ -1256,7 +1258,7 @@ def gc_masks(project: PhotoProject, *, min_age_s: int = MASK_GC_AGE_S) -> int:
 
 
 def delete_project(project: PhotoProject) -> None:
-    """حذفِ پروژه.
+    """پروژه را با پوشه‌اش پاک می‌کند.
     ورودی: project: PhotoProject.
     """
     shutil.rmtree(project_dir(project), ignore_errors=True)
@@ -1309,7 +1311,7 @@ def save_paint(project: PhotoProject, pid: str, raw: bytes) -> tuple[Path, int, 
 # ───────────────────────────── پیش‌نمایشِ دقیق (کیت روی کپیِ کوچک)
 
 def _prune_dir(d: Path, keep: int) -> None:
-    """هرسِ پوشه. (داخلی)
+    """در پوشهٔ d فقط keep فایلِ تازه‌تر را نگه می‌دارد و بقیه را پاک می‌کند.
     ورودی: d: Path، keep: int.
     """
     files = sorted((f for f in d.iterdir() if f.is_file()), key=lambda f: f.stat().st_mtime, reverse=True)
@@ -1318,7 +1320,7 @@ def _prune_dir(d: Path, keep: int) -> None:
 
 
 def _small_copy(asset: PhotoAsset, side: int, subdir: str, stem: str) -> tuple[Path, Image.Image]:
-    """کپیِ کوچک. (داخلی)
+    """نسخهٔ کوچک (ضلعِ side) از دارایی را در زیرپوشهٔ subdir می‌سازد؛ برمی‌گرداند (مسیر، ...).
     ورودی: asset: PhotoAsset، side: int، subdir: str، stem: str؛ خروجی: tuple[Path,
     Image.Image].
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: preview_source، img.thumbnail، d.mkdir،
@@ -1337,7 +1339,7 @@ def _small_copy(asset: PhotoAsset, side: int, subdir: str, stem: str) -> tuple[P
 
 
 def _job_state(job) -> str:
-    """وضعیتِ کار. (داخلی)
+    """وضعِ ComputeJob را به واژه‌های ساده‌تر (QUEUED، RUNNING، ...) نگاشت می‌کند.
     ورودی: job؛ خروجی: str.
     """
     from apps.compute.models import ComputeJob
@@ -1387,7 +1389,7 @@ def exact_request(asset: PhotoAsset, operations, side: int = 1280) -> dict:
 
 
 def _image_output(job):
-    """خروجیِ تصویر. (داخلی)
+    """فایلِ تصویرِ خروجیِ کارِ پردازش را برمی‌گرداند؛ خروجیِ تصویری نبود ⇒ None.
     ورودی: job.
     فراخوانی‌ها: job.outputs، compute.output_path.
     """
@@ -1400,7 +1402,7 @@ def _image_output(job):
 
 
 def _job_for(store, uid, origin: str):
-    """کار برای. (داخلی)
+    """کارِ ComputeJob ِ uid را فقط اگر مالِ همین فروشگاه و همین origin باشد برمی‌گرداند؛ وگرنه None.
     ورودی: store، uid، origin: str؛ خروجی: نتیجهٔ first | None.
     مدل‌ها: ComputeJob.
     """
@@ -1413,7 +1415,7 @@ def _job_for(store, uid, origin: str):
 
 
 def exact_status(store, uid) -> dict | None:
-    """وضعیتِ دقیق.
+    """وضعِ کارِ «ویرایشِ دقیق» (photoexact) را برای پنل برمی‌گرداند؛ کار نبود ⇒ None.
     ورودی: store، uid؛ خروجی: dict | None.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: PhotoAsset؛ فراخوانی‌ها: _job_for، _job_state،
     _image_output، d.mkdir، abs_path، _link_or_copy.
@@ -1449,7 +1451,7 @@ def exact_status(store, uid) -> dict | None:
 
 
 def exact_cancel(store, uid, origin: str = "photoexact") -> bool:
-    """لغوی دقیق.
+    """کارِ «ویرایشِ دقیق» را لغو می‌کند؛ True اگر لغو شد.
     ورودی: store، uid، origin: str = «photoexact»؛ خروجی: bool.
     فراخوانی‌ها: _job_for، compute.cancel.
     """
@@ -1504,7 +1506,7 @@ def exact_finish_for_test(job, node=None, *, factor: float = 1.2):
 # ───────────────────────────── «انتخابِ سوژه»
 
 def _mask_png(mask_u8, asset: PhotoAsset, token: str) -> tuple[str, int, int]:
-    """ماسک (PNG). (داخلی)
+    """ماسکِ سوژه را به PNG در پوشهٔ subject ِ دارایی می‌نویسد؛ برمی‌گرداند (مسیر، پهنا، ارتفاع).
     ورودی: mask_u8، asset: PhotoAsset، token: str؛ خروجی: tuple[str, int, int].
     اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: d.mkdir، Image.fromarray،
     io.BytesIO، g.save، ops.save_bytes، _prune_dir.
@@ -1551,7 +1553,7 @@ def subject_grabcut(asset: PhotoAsset, rect=None) -> dict:
 
 
 def subject_request(asset: PhotoAsset, rect=None) -> dict:
-    """درخواستِ سوژه.
+    """درخواستِ «انتخابِ خودکارِ سوژه» را (با مستطیلِ اختیاری) به گرهٔ آنلاین می‌فرستد؛ برمی‌گرداند وضعِ درخواست.
     ورودی: asset: PhotoAsset، rect = None؛ خروجی: dict.
     اثر: افزودن به صفِ پردازش (compute)؛ فراخوانی‌ها: node_status، _small_copy،
     catalog.kit_payload، subject_grabcut، catalog.normalize_params، compute.enqueue.
@@ -1576,7 +1578,7 @@ def subject_request(asset: PhotoAsset, rect=None) -> dict:
 
 
 def subject_status(store, uid) -> dict | None:
-    """وضعیتِ سوژه.
+    """وضعِ کارِ انتخابِ سوژه را می‌خواند و (اگر تمام شد) ماسکِ نتیجه را آماده می‌کند؛ کار نبود ⇒ None.
     ورودی: store، uid؛ خروجی: dict | None.
     مدل‌ها: PhotoAsset؛ فراخوانی‌ها: _job_for، _job_state، _image_output، _mask_png، np.asarray،
     getchannel.
@@ -1606,7 +1608,7 @@ def subject_status(store, uid) -> dict | None:
 # ───────────────────────────── فونت‌ها
 
 def fonts_list() -> list[dict]:
-    """فونت‌ها (فهرست).
+    """فهرستِ فونت‌های قابلِ استفاده در ادیتور (از فایل‌های فونت و ثبتِ فونت‌ها). (فهرست)
     خروجی: list[dict].
     فراخوانی‌ها: textlayer.font_files، fontreg.info، fontreg.available.
     """
@@ -1623,7 +1625,7 @@ def fonts_list() -> list[dict]:
 # ───────────────────────────── پیش‌تنظیم‌ها (ذخیره، اعمال روی چند عکس)
 
 def normalize_preset_data(data) -> dict:
-    """نرمال‌سازیِ دادهٔ پیش‌تنظیم.
+    """دادهٔ پیش‌تنظیم را پاک‌سازی و اعتبارسنجی می‌کند؛ غیرِ dict ⇒ خطا.
     ورودی: data؛ خروجی: dict.
     خطا: PhotoError؛ فراخوانی‌ها: PhotoError، develop_np.normalize_adjust،
     catalog.normalize_curve، layers_mod.preset_layers، catalog.normalize_params، catalog._clamp.
@@ -1668,7 +1670,7 @@ _ACT_PORTABLE = {"text", "shape", "adjust"}
 
 
 def _act_json(v, what: str):
-    """تابعِ «act json». (داخلی)
+    """رشتهٔ JSON ِ اکشن را می‌خواند و می‌سنجد (حداکثر ۴۰ هزار نویسه)؛ نامعتبر ⇒ خطای ادیتور.
     ورودی: v، what: str؛ خروجی: نتیجهٔ loads.
     خطا: PhotoError؛ فراخوانی‌ها: PhotoError.
     """
@@ -1755,7 +1757,7 @@ _BRUSH_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
 def _brush_num(data: dict, key: str, lo: float, hi: float, default: float) -> float:
-    """عددِ قلم‌مو. (داخلی)
+    """مقدارِ عددیِ قلمو را در بازهٔ [lo, hi] نگه می‌دارد؛ نامعتبر یا NaN ⇒ default.
     ورودی: data: dict، key: str، lo: float، hi: float، default: float؛ خروجی: float.
     خطا: PhotoError؛ فراخوانی‌ها: PhotoError.
     """
@@ -1848,7 +1850,7 @@ def normalize_by_kind(kind: str, data) -> dict:
 
 
 def preset_dict(p: PhotoPreset) -> dict:
-    """پیش‌تنظیم (دیکشنری).
+    """یک پیش‌تنظیم (PhotoPreset) را برای API به dict تبدیل می‌کند. (دیکشنری)
     ورودی: p: PhotoPreset؛ خروجی: dict.
     """
     return {"id": p.pk, "name": p.name, "kind": p.kind, "data": p.data or {}, "created_at": p.created_at,
@@ -1864,7 +1866,7 @@ def preset_operations(data, node_online: bool) -> list[dict]:
     ops_: list[dict] = []
 
     def add(tool, params):
-        """افزودن. (تودرتو)
+        """یک ابزار و پارامترهایش را (بعد از normalize) به فهرستِ عملیاتِ پیش‌تنظیم اضافه می‌کند.
         ورودی: tool، params.
         کار: ops_.append ({'tool': tool, 'params': catalog.normalize_params (tool, params,
         strict=False)})
@@ -1930,7 +1932,7 @@ GENFILL_TR_WAIT = ("توضیح فارسی است و پیش از ساختن با�
 
 
 def _tr_wait_message(reason: str = "") -> str:
-    """پیامِ انتظارِ ترجمه. (داخلی)
+    """پیامِ «منتظرِ مترجم» برای پرامپتِ فارسی در GenFill؛ با علتِ انتظار در صورتِ وجود.
     ورودی: reason: str = «»؛ خروجی: str.
     برمی‌گرداند: GENFILL_TR_WAIT + (f' (علت: {reason})' if reason else '')
     """
@@ -1948,7 +1950,7 @@ def _genfill_node() -> str:
 
 
 def genfill_online() -> bool:
-    """پرکردنِ هوشمند آنلاین.
+    """آیا سرورِ پردازشِ تولیدِ تصویر (GenFill) آنلاین است؟
     خروجی: bool.
     فراخوانی‌ها: remote.comfy_nodes_online.
     """
@@ -1984,7 +1986,7 @@ def genfill_fake_caps() -> dict:
 
 
 def _genfill_seed(seed) -> int:
-    """بذرِ پرکردنِ هوشمند. (داخلی)
+    """بذرِ تصادفیِ GenFill را عددِ صحیح می‌کند؛ خالی ⇒ بذرِ تصادفی تازه.
     ورودی: seed؛ خروجی: int.
     خطا: PhotoError؛ فراخوانی‌ها: secrets.randbelow، PhotoError.
     """
@@ -2117,7 +2119,7 @@ def _genfill_kick(uid) -> None:
 
 
 def _genfill_meta_of(job) -> dict:
-    """فرادادهٔ پرکردنِ هوشمند. (داخلی)
+    """فراداده‌ٔ GenFill که در payload ِ کار ذخیره شده (x_genfill) یا {}.
     ورودی: job؛ خروجی: dict.
     برمی‌گرداند: (job.payload or {}).get ('x_genfill') or {}
     """
@@ -2240,7 +2242,7 @@ def genfill_set_english(store, uid, text) -> dict | None:
 
 
 def _genfill_error_text(raw: str) -> str:
-    """خطای پرکردنِ هوشمند (متن). (داخلی)
+    """خطای خامِ GenFill را به متنِ فارسیِ قابلِ فهم تبدیل می‌کند.
     ورودی: raw: str؛ خروجی: str.
     """
     raw = (raw or "").strip()
@@ -2261,7 +2263,7 @@ def _genfill_error_text(raw: str) -> str:
 
 
 def _genfill_dir(store, asset_id) -> Path:
-    """پوشهٔ پرکردنِ هوشمند. (داخلی)
+    """پوشهٔ فایل‌های GenFill (کنارِ دارایی یا پوشهٔ فروشگاه)؛ اگر نبود می‌سازد.
     ورودی: store، asset_id؛ خروجی: Path.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: PhotoAsset؛ فراخوانی‌ها: d.mkdir، abs_path.
     """
@@ -2272,7 +2274,7 @@ def _genfill_dir(store, asset_id) -> Path:
 
 
 def _take_lock(path: Path, stale_s: int = 120) -> bool:
-    """برداشتنِ قفل. (داخلی)
+    """قفلِ فایلیِ ساده را می‌گیرد؛ اگر قفلِ قبلی از stale_s ثانیه کهنه‌تر بود می‌شکند؛ True اگر قفل گرفته شد.
     ورودی: path: Path، stale_s: int = 120؛ خروجی: bool.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: path.unlink، _take_lock، path.stat.
     """
@@ -2327,7 +2329,7 @@ def _genfill_finalize(store, job):
     info = folder / f"{uid12}.json"
 
     def existing():
-        """موجود. (تودرتو)
+        """دارایی‌ای که قبلاً برای همین ref ساخته شده را برمی‌گرداند (اگر فایلش هست)؛ وگرنه None.
         خروجی: tuple (3 مقدار) | None.
         مدل‌ها: PhotoAsset؛ فراخوانی‌ها: info.read_text.
         """
@@ -2443,7 +2445,7 @@ def _genfill_nudge(job, tr) -> None:
 
 
 def genfill_cancel(store, uid) -> bool:
-    """لغوی پرکردنِ هوشمند.
+    """کارِ GenFill را لغو می‌کند؛ True اگر لغو شد.
     ورودی: store، uid؛ خروجی: bool.
     برمی‌گرداند: exact_cancel (store, uid, GENFILL_ORIGIN)
     """

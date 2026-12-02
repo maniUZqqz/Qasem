@@ -37,7 +37,7 @@ def products_without_analysis(store_id=STORE_ID):
 
 
 def virtual(ctx):
-    """مجازی.
+    """آزمونِ مجازی: محتوای چغر به‌خودیِ خود رها می‌شود (کارِ ComputeJob ِ مربوط را می‌سنجد).
     ورودی: ctx؛ خروجی: نتیجهٔ failed | نتیجهٔ passed | نتیجهٔ waiting.
     مدل‌ها: ComputeJob؛ فراخوانی‌ها: products_without_analysis، Verdict.failed، Verdict.passed،
     Verdict.waiting.

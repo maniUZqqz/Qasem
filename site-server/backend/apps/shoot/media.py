@@ -28,7 +28,7 @@ FF_TIMEOUT = 900
 
 
 def media_root() -> Path:
-    """ریشهٔ رسانه.
+    """پوشهٔ MEDIA_ROOT.
     خروجی: Path.
     برمی‌گرداند: Path (settings.MEDIA_ROOT)
     """
@@ -36,7 +36,7 @@ def media_root() -> Path:
 
 
 def abs_path(rel: str) -> Path:
-    """مسیرِ مطلق.
+    """مسیرِ مطلقِ فایلِ نسبی به MEDIA_ROOT.
     ورودی: rel: str؛ خروجی: Path.
     برمی‌گرداند: media_root () / rel
     """
@@ -44,7 +44,7 @@ def abs_path(rel: str) -> Path:
 
 
 def url(rel: str | None) -> str | None:
-    """نشانی.
+    """نشانیِ عمومیِ فایل؛ خالی ⇒ None.
     ورودی: rel: str | None؛ خروجی: str | None.
     """
     if not rel:
@@ -53,7 +53,7 @@ def url(rel: str | None) -> str | None:
 
 
 def dir_size(path: Path) -> int:
-    """اندازهٔ پوشه.
+    """حجمِ کلِ فایل‌های یک پوشه (بایت).
     ورودی: path: Path؛ خروجی: int.
     فراخوانی‌ها: path.rglob، p.stat.
     """
@@ -69,7 +69,7 @@ def dir_size(path: Path) -> int:
 
 
 def disk_free() -> int:
-    """دیسک آزاد.
+    """فضای آزادِ دیسکِ رسانه (بایت)؛ خطا ⇒ ۰.
     خروجی: int.
     فراخوانی‌ها: shutil.disk_usage، media_root.
     """
@@ -80,7 +80,7 @@ def disk_free() -> int:
 
 
 def _nice() -> list[str]:
-    """تابعِ «nice». (داخلی)
+    """پیشوندِ nice -n 10 برای اجرای ffmpeg با اولویتِ کم (اگر nice هست).
     خروجی: list[str].
     برمی‌گرداند: ['nice', '-n', '10'] if shutil.which ('nice') else []
     """
@@ -107,7 +107,7 @@ def run_ff(args: list, *, timeout: float = FF_TIMEOUT, probe: bool = False) -> s
 
 @functools.lru_cache(maxsize=None)
 def has_filter(name: str) -> bool:
-    """آیا «فیلتر» وجود دارد؟ (نتیجه کَش می‌شود)
+    """آیا ffmpeg فیلترِ name را دارد؟ (نتیجه کَش می‌شود)
     ورودی: name: str؛ خروجی: bool.
     اثر: اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: functools.lru_cache، subprocess.run.
     """
@@ -122,7 +122,7 @@ def has_filter(name: str) -> bool:
 
 
 def capabilities() -> dict:
-    """توانایی‌ها.
+    """توانایی‌های ffmpeg این ماشین (فیلترها، رمزگذارها) برای انتخابِ روشِ رندر.
     خروجی: dict.
     فراخوانی‌ها: has_filter.
     """

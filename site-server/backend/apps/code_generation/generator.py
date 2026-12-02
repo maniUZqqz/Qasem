@@ -71,7 +71,7 @@ def runner_files(name, settings_module='config.settings'):
 
 
 def run_readme(name):
-    """اجرای readme.
+    """متنِ README ِ اجرای پروژه را با نامِ امنِ پروژه می‌سازد.
     ورودی: name؛ خروجی: نتیجهٔ replace.
     برمی‌گرداند: RUN_README_TPL.replace ('__NAME__', _script_safe_name (name))
     """
@@ -89,7 +89,7 @@ def _q(s):
 
 
 def sha(text):
-    """تابعِ «sha».
+    """هشِ SHA1 ِ متن (برای تشخیصِ تغییرِ فایل).
     ورودی: text؛ خروجی: نتیجهٔ hexdigest.
     برمی‌گرداند: hashlib.sha1 ((text or '').encode ('utf-8')).hexdigest ()
     """
@@ -161,7 +161,7 @@ def field_code(fld):
 
 
 def model_code(mdl):
-    """کدِ مدل.
+    """کدِ پایتونِ مدل را می‌دهد: برای مدلِ دست‌نوشته (managed نیست) همان raw_code، وگرنه کدِ ساخته‌شده از فیلدها.
     ورودی: mdl؛ خروجی: نتیجهٔ rstrip | نتیجهٔ join.
     فراخوانی‌ها: field_code، _q.
     """
@@ -198,7 +198,7 @@ def model_code(mdl):
 
 
 def _admin_code(models):
-    """کدِ ادمین. (داخلی)
+    """کدِ admin.py ِ اپ را از فهرستِ مدل‌ها می‌سازد.
     ورودی: models؛ خروجی: نتیجهٔ join.
     فراخوانی‌ها: _csv.
     """
@@ -234,7 +234,7 @@ def _admin_code(models):
 
 
 def _csv(text):
-    """تابعِ «csv». (داخلی)
+    """رشتهٔ جداشده با ویرگول (فارسی یا لاتین) را به فهرستِ تمیز تبدیل می‌کند.
     ورودی: text؛ خروجی: list.
     برمی‌گرداند: [x.strip () for x in (text or '').replace ('،', ',').split (',') if x.strip ()]
     """
@@ -247,7 +247,7 @@ GENERIC = {'list': 'ListView', 'detail': 'DetailView', 'create': 'CreateView',
 
 
 def _route_names(app):
-    """نام‌های مسیر. (داخلی)
+    """نامِ مسیرهای (route) یک اپ.
     ورودی: app؛ خروجی: set.
     برمی‌گرداند: {r.name for r in app.routes.all () if r.name}
     """
@@ -255,7 +255,7 @@ def _route_names(app):
 
 
 def _success_url(view, names):
-    """نشانیِ موفقیت. (داخلی)
+    """نشانیِ موفقیتِ فرم (success_url) یک نما را می‌سازد: از نامِ مسیر اگر وجود داشت.
     ورودی: view، names؛ خروجی: str.
     فراخوانی‌ها: _q.
     """
@@ -269,7 +269,7 @@ def _success_url(view, names):
 
 
 def _view_code(view, names):
-    """کدِ نما. (داخلی)
+    """کدِ پایتونِ یک نما (view) را بر پایهٔ نوعش می‌سازد (فهرست، جزئیات، فرم، سفارشی، ...).
     ورودی: view، names؛ خروجی: bool | نتیجهٔ join.
     خطا: GenerationError؛ فراخوانی‌ها: GenerationError، _q، view.get_kind_display، _success_url،
     _csv.
@@ -313,7 +313,7 @@ def _view_code(view, names):
 
 
 def _views_module(app):
-    """ماژولِ نماها. (داخلی)
+    """ماژولِ views.py ِ اپ را از همهٔ نماهای تعریف‌شده می‌سازد.
     ورودی: app؛ خروجی: نتیجهٔ join.
     فراخوانی‌ها: _route_names، _view_code.
     """
@@ -359,7 +359,7 @@ def _views_module(app):
 
 
 def _forms_module(app):
-    """ماژولِ forms. (داخلی)
+    """ماژولِ forms.py ِ اپ را از نماهای فرم‌دار می‌سازد.
     ورودی: app؛ خروجی: نتیجهٔ join.
     فراخوانی‌ها: _q.
     """
@@ -385,7 +385,7 @@ def _forms_module(app):
 
 
 def _urls_module(app):
-    """ماژولِ نشانی‌ها. (داخلی)
+    """ماژولِ urls.py ِ اپ را از مسیرهای تعریف‌شده می‌سازد.
     ورودی: app؛ خروجی: نتیجهٔ join.
     """
     routes = list(app.routes.all())
@@ -498,7 +498,7 @@ def default_template_body(view):
 
 
 def models_module(app, with_product_extras=False):
-    """ماژولِ مدل‌ها.
+    """ماژولِ models.py ِ اپ را از مدل‌های تعریف‌شده می‌سازد؛ with_product_extras ⇒ فیلدهای اضافهٔ محصول هم می‌آید.
     ورودی: app، with_product_extras = False؛ خروجی: نتیجهٔ join.
     فراخوانی‌ها: model_code.
     """
@@ -568,7 +568,7 @@ def effective_routes(project):
 
 
 def url_names(project):
-    """نام‌های نشانی.
+    """فهرستِ مرتبِ نامِ مسیرهای مؤثرِ پروژه.
     ورودی: project؛ خروجی: نتیجهٔ sorted.
     برمی‌گرداند: sorted ({r['name'] for r in effective_routes (project) if r.get ('name')})
     """
@@ -593,7 +593,7 @@ class ProjectGenerator:
 
     # ---------------------------------------------------------
     def _target(self, rel):
-        """هدف. (داخلی)
+        """مسیرِ مطلقِ فایلِ rel را در ریشهٔ پروژه می‌سازد؛ بیرون از ریشه ⇒ خطا.
         ورودی: rel؛ خروجی: مقدارِ target.
         خطا: GenerationError؛ فراخوانی‌ها: path.normpath، GenerationError.
         """
@@ -603,7 +603,7 @@ class ProjectGenerator:
         return target
 
     def _safe_write(self, rel, body):
-        """نوشتنِ امن. (داخلی)
+        """فایل را در پروژه می‌نویسد (بعد از اطمینان از اینکه مسیر داخلِ ریشه است).
         ورودی: rel، body.
         اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: self._target، os.makedirs، path.dirname.
         """
@@ -627,7 +627,7 @@ class ProjectGenerator:
         self._safe_write(rel, body.rstrip('\n') + '\n\n\n' + CUSTOM_MARK + tail)
 
     def _write_if_changed(self, rel, body):
-        """نوشتن اگر changed. (داخلی)
+        """فایل را فقط وقتی محتوا عوض شده بنویسد (تا commit ِ اضافه نخورد).
         ورودی: rel، body؛ خروجی: bool.
         فراخوانی‌ها: self._target، self._safe_write.
         """
@@ -640,7 +640,8 @@ class ProjectGenerator:
         return True
 
     def run(self):
-        """اجرا.
+        """همهٔ پروژه را روی دیسک می‌نویسد: تنظیمات، اپ‌ها، قالب‌ها، استاتیک و متادیتا؛ فهرستِ
+        فایل‌های نوشته‌شده را برمی‌گرداند.
         اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: os.makedirs، self._manage، self._config،
         self._apps، self._templates، self._static.
         """
@@ -664,14 +665,14 @@ class ProjectGenerator:
 
     # ---------------------------------------------------------
     def _manage(self):
-        """متدِ «manage». (داخلی)
+        """manage.py ِ پروژه را می‌نویسد.
         فراخوانی‌ها: self._safe_write.
         کار: self._safe_write ('manage.py', MANAGE_TPL % {'name': self.p.name})
         """
         self._safe_write('manage.py', MANAGE_TPL % {'name': self.p.name})
 
     def settings_code(self):
-        """کدِ تنظیمات.
+        """کدِ settings.py ِ پروژه را از فهرستِ اپ‌ها می‌سازد.
         فراخوانی‌ها: extra_context_processor، genhook.settings_tail، _q.
         """
         apps = list(self.p.apps.all())
@@ -690,7 +691,7 @@ class ProjectGenerator:
         } + ('\n\n# ── تنظیماتِ دستی (از استودیو) ──\n%s\n' % custom if custom else '') + genhook.settings_tail(self.p)
 
     def _config(self):
-        """پیکربندی. (داخلی)
+        """فایل‌های پیکربندیِ پروژه (urls، wsgi، ...) را می‌نویسد.
         فراخوانی‌ها: self._safe_write، self._write_managed، genhook.menu_code،
         self.settings_code، self._views_code، _q.
         """
@@ -737,7 +738,7 @@ class ProjectGenerator:
         self._write_managed('config/views.py', self._views_code(pages))
 
     def _views_code(self, pages):
-        """کدِ نماها. (داخلی)
+        """کدِ views.py ِ پروژه را برای صفحه‌های ثابت می‌سازد.
         ورودی: pages؛ خروجی: نتیجهٔ join.
         فراخوانی‌ها: _q.
         """
@@ -784,7 +785,7 @@ class ProjectGenerator:
 
     # ---------------------------------------------------------
     def _apps(self):
-        """اپ‌ها. (داخلی)
+        """همهٔ اپ‌های تعریف‌شده را روی دیسک می‌نویسد.
         فراخوانی‌ها: self._write_app.
         """
         for app in self.p.apps.all():
@@ -795,7 +796,7 @@ class ProjectGenerator:
             self._write_app(app)
 
     def _write_app(self, app):
-        """نوشتنِ اپ. (داخلی)
+        """فایل‌های یک اپ (models، views، urls، admin، ...) را در پوشهٔ خودش می‌نویسد.
         ورودی: app.
         فراخوانی‌ها: self._safe_write، self._view_templates، self._write_managed، app_files.
         """
@@ -830,7 +831,7 @@ class ProjectGenerator:
                                  v.css or '/* CSSِ %s */\n' % v.css_name)
 
     def _sample_data_command(self):
-        """فرمانِ دادهٔ نمونه. (داخلی)
+        """فرمانِ مدیریتیِ ساختِ دادهٔ نمونه را (در اپِ catalog) می‌نویسد.
         فراخوانی‌ها: self._safe_write.
         """
         base = 'apps/catalog/management'
@@ -839,7 +840,7 @@ class ProjectGenerator:
         self._safe_write('%s/commands/load_sample_data.py' % base, LOAD_SAMPLES_TPL)
 
     def _cart_app(self):
-        """اپِ cart. (داخلی)
+        """اپِ سبدِ خرید (cart) استاندارد را می‌نویسد.
         فراخوانی‌ها: self._safe_write، self._write_managed.
         """
         b = 'apps/cart'
@@ -855,7 +856,7 @@ class ProjectGenerator:
 
     # ---------------------------------------------------------
     def _templates(self):
-        """قالب‌ها. (داخلی)
+        """قالب‌های HTML ِ مشترک (base، هدر، فوتر) را از بخش‌های ذخیره‌شده می‌نویسد.
         اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: self._safe_write، genhook.patch_base، sha، pg.save.
         """
         parts = {s.kind: s.content for s in self.p.shared_parts.all()}
@@ -897,7 +898,7 @@ class ProjectGenerator:
             self._safe_write('templates/pages/order_done.html', ORDER_DONE_TPL)
 
     def _static(self):
-        """ایستا. (داخلی)
+        """فایل‌های استاتیکِ مشترک (CSS ، JS) را از بخش‌های ذخیره‌شده می‌نویسد.
         فراخوانی‌ها: self._safe_write.
         """
         parts = {s.kind: s.content for s in self.p.shared_parts.all()}
@@ -905,7 +906,7 @@ class ProjectGenerator:
         self._safe_write('static/css/base.css', base_css)
 
     def _meta(self):
-        """فراداده. (داخلی)
+        """فایل‌های متادیتا (requirements.txt، README، .gitignore، ...) را می‌نویسد.
         فراخوانی‌ها: self._safe_write، runner_files، os.chmod، self._target.
         """
         reqs = ['Django>=4.2,<5.1', 'Pillow>=10.0'] + self.p.extra_requirement_list
@@ -961,7 +962,7 @@ class ProjectGenerator:
             pg.save(update_fields=['synced_hash'])
 
     def _patch_installed_apps(self, settings_rel, label):
-        """اپ‌های installed پچ. (داخلی)
+        """اپِ تازه را به INSTALLED_APPS ِ فایلِ تنظیماتِ موجود اضافه می‌کند (اگر نبود).
         ورودی: settings_rel، label؛ خروجی: bool.
         خطا: GenerationError؛ فراخوانی‌ها: self._target، self._safe_write، GenerationError،
         m.end، re.escape، _q.
@@ -989,7 +990,7 @@ class ProjectGenerator:
         return True
 
     def _patch_root_urls(self, urls_rel, prefix, package):
-        """نشانی‌های ریشهٔ پچ. (داخلی)
+        """مسیرِ اپِ تازه را به urls.py ِ ریشه اضافه می‌کند (اگر نبود).
         ورودی: urls_rel، prefix، package؛ خروجی: bool.
         خطا: GenerationError؛ فراخوانی‌ها: self._target، self._safe_write، GenerationError، _q،
         m.end.

@@ -10,7 +10,7 @@ from . import effects
 
 
 def block(w=200, h=160, box=(60, 50, 140, 110)):
-    """بلوک.
+    """بلوکِ مستطیلیِ آلفادار برای آزمونِ تبدیل.
     ورودی: w = 200، h = 160، box = …؛ خروجی: نتیجهٔ fromarray.
     """
     a = np.zeros((h, w, 4), np.uint8)
@@ -19,14 +19,14 @@ def block(w=200, h=160, box=(60, 50, 140, 110)):
 
 
 def alpha(im):
-    """آلفا.
+    """کانالِ آلفای تصویر به آرایهٔ float.
     ورودی: im؛ خروجی: نتیجهٔ astype.
     """
     return np.asarray(im)[..., 3].astype(np.float64)
 
 
 def centroid_x(a, rows):
-    """تابعِ «centroid x».
+    """مرکزِ افقیِ آلفا در ردیف‌های داده‌شده.
     ورودی: a، rows؛ خروجی: نتیجهٔ float.
     """
     sub = a[rows]
@@ -35,7 +35,7 @@ def centroid_x(a, rows):
 
 
 def width_at(a, y):
-    """عرض در.
+    """پهنای آلفا در ردیفِ y.
     ورودی: a، y.
     """
     xs = np.where(a[y] > 128)[0]
@@ -45,14 +45,14 @@ def width_at(a, y):
 class TransformEffectTests(SimpleTestCase):
     """گروهِ آزمون‌های «افکتِ transform» — 6 آزمون."""
     def run_fx(self, eid, **p):
-        """اجرای افکت.
+        """افکتِ eid را روی بلوکِ نمونه اجرا می‌کند.
         ورودی: eid، **p؛ خروجی: مقدارِ out.
         """
         out, _e = effects.run(eid, block(), p)
         return out
 
     def test_skew_moves_top_and_bottom_in_opposite_directions_and_keeps_alpha_clean(self):
-        """آزمون: skew moves top and bottom in opposite directions and keeps alpha clean."""
+        """آزمون: skew بالا و پایین را در دو جهتِ مخالف می‌برد و آلفا را تمیز نگه می‌دارد."""
         out = self.run_fx("skew_layer", ax=30, ay=0)
         a = alpha(out)
         top = centroid_x(a, slice(50, 62))
@@ -71,14 +71,14 @@ class TransformEffectTests(SimpleTestCase):
         self.assertGreater(abs(left - right), 20)
 
     def test_zero_skew_is_identity(self):
-        """آزمون: zero skew is identity."""
+        """آزمون: skew ِ صفر همانی است."""
         src = alpha(block())
         out = alpha(self.run_fx("skew_layer", ax=0, ay=0))
         self.assertLess(float(np.abs(out - src).max()), 40.0)          # فقط لبهٔ نیم‌پیکسل
         self.assertEqual(int(out[80, 100]), 255)
 
     def test_perspective_narrows_the_top_edge(self):
-        """آزمون: perspective narrows the top edge."""
+        """آزمون: perspective لبهٔ بالا را باریک می‌کند."""
         base_w = width_at(alpha(self.run_fx("perspective_layer", top=0, bottom=0, left=0, right=0)), 52)
         out = alpha(self.run_fx("perspective_layer", top=40, bottom=0, left=0, right=0))
         self.assertLess(width_at(out, 52), base_w * 0.8, "لبهٔ بالا باریک شد")
@@ -87,7 +87,7 @@ class TransformEffectTests(SimpleTestCase):
         self.assertGreater(width_at(wide, 52), base_w * 1.1, "مقدارِ منفی لبه را باز می‌کند")
 
     def test_perspective_side_edges_close_vertically(self):
-        """آزمون: perspective side edges close vertically."""
+        """آزمون: لبه‌های کنارِ perspective عمودی بسته می‌شوند."""
         out = alpha(self.run_fx("perspective_layer", top=0, bottom=0, left=40, right=0))
         left = float((out[:, 62:70] > 128).sum(axis=0).mean())
         right = float((out[:, 128:136] > 128).sum(axis=0).mean())
@@ -96,9 +96,9 @@ class TransformEffectTests(SimpleTestCase):
         self.assertGreater(float((wide[:, 62:70] > 128).sum(axis=0).mean()), right * 1.05, "مقدارِ منفی لبهٔ چپ را بلندتر می‌کند")
 
     def test_warp_arc_lifts_the_middle_and_bulge_grows_it(self):
-        """آزمون: warp arc lifts the middle and bulge grows it."""
+        """آزمون: warp ِ arc وسط را بالا می‌برد و bulge آن را بزرگ می‌کند."""
         def cy(a, x0, x1):
-            """متدِ «cy». (تودرتو)
+            """مرکزِ عمودیِ آلفا در بازهٔ x0..x1.
             ورودی: a، x0، x1؛ خروجی: نتیجهٔ float.
             """
             sub = a[:, x0:x1]
@@ -116,7 +116,7 @@ class TransformEffectTests(SimpleTestCase):
         self.assertGreater(h_bul, h_plain * 1.15)
 
     def test_all_three_are_registered_and_in_the_persian_group(self):
-        """آزمون: all three are registered and in the persian group."""
+        """آزمون: هر سه ثبت و در گروهِ فارسی‌اند."""
         for eid in ("skew_layer", "perspective_layer", "warp_layer"):
             e = effects.REGISTRY[eid]
             self.assertEqual(e.kind, "layer")
@@ -126,7 +126,7 @@ class TransformEffectTests(SimpleTestCase):
 class FillLayerTests(SimpleTestCase):
     """گروهِ آزمون‌های «لایهٔ پرکردن» — 3 آزمون."""
     def test_fills_cover_the_whole_canvas_and_ignore_the_input(self):
-        """آزمون: fills cover the whole canvas and ignore the input."""
+        """آزمون: پُرها کلِ بوم را می‌پوشانند و ورودی را نادیده می‌گیرند."""
         src = block()
         for eid in ("fill_solid", "fill_gradient", "fill_pattern"):
             out, e = effects.run(eid, src, {})
@@ -138,7 +138,7 @@ class FillLayerTests(SimpleTestCase):
         self.assertEqual(tuple(np.asarray(out)[10, 10, :3]), (0x33, 0x66, 0x99))
 
     def test_gradient_presets_and_directions(self):
-        """آزمون: gradient presets and directions."""
+        """آزمون: پیش‌تنظیم‌ها و جهت‌های گرادیان."""
         src = block()
         a = np.asarray(effects.run("fill_gradient", src, {"preset": "mono", "kind": "linear", "angle": 0})[0]).astype(int)
         self.assertLess(a[80, 2, 0], 20)                      # چپ سیاه
@@ -158,7 +158,7 @@ class FillLayerTests(SimpleTestCase):
             self.assertTrue(k in ("custom", "stops") or effects.GRADIENT_PRESETS[k][1][0][0] == 0.0 and effects.GRADIENT_PRESETS[k][1][-1][0] == 1.0, k)
 
     def test_pattern_has_two_levels_and_transparent_background_option(self):
-        """آزمون: pattern has two levels and transparent background option."""
+        """آزمون: الگو دو سطح دارد و گزینهٔ پس‌زمینهٔ شفاف."""
         out, _ = effects.run("fill_pattern", block(), {"pattern": "stripes", "scale": 20, "fg": "#ffffff", "bg": "#000000"})
         a = np.asarray(out)
         self.assertEqual(set(np.unique(a[..., 0])), {0, 255})

@@ -69,7 +69,7 @@ def tearDownModule():
 
 
 def make_video(path: Path, seconds=4, size="144x256", sound=True):
-    """ساختِ ویدیو.
+    """ویدیوی کوتاهِ نمونه (با صدا یا بی‌صدا) با ffmpeg.
     ورودی: path: Path، seconds = 4، size = «144x256»، sound = True.
     اثر: اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: subprocess.run.
     """
@@ -81,7 +81,7 @@ def make_video(path: Path, seconds=4, size="144x256", sound=True):
 
 
 def fake_plan(seconds=4.0):
-    """برنامهٔ ساختگی.
+    """طرحِ ساختگیِ چندزاویه.
     ورودی: seconds = 4.0؛ خروجی: dict با کلیدهای v/engine/mode/version/source/output.
     """
     return {
@@ -138,7 +138,7 @@ class Base(APITestCase):
         self.clip = self.upload(CLIP, "ویدیوی آزمون")
 
     def upload(self, path: Path, title: str) -> UploadedVideo:
-        """آپلود.
+        """ویدیوی آپلودیِ نمونه می‌سازد.
         ورودی: path: Path، title: str؛ خروجی: UploadedVideo.
         اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: UploadedVideo، mkdir،
         shutil.copyfile، up.save.
@@ -152,7 +152,7 @@ class Base(APITestCase):
         return up
 
     def url(self, tail=""):
-        """نشانی.
+        """نشانیِ API ِ چندزاویه.
         ورودی: tail = «»؛ خروجی: str.
         """
         return f"/api/v1/stores/{self.store.pk}/multiangle/{tail}"
@@ -161,7 +161,7 @@ class Base(APITestCase):
 class OptionsTests(TestCase):
     """گروهِ آزمون‌های «گزینه‌ها» — 7 آزمون."""
     def test_virtual_options_are_cleaned(self):
-        """آزمون: virtual options are cleaned."""
+        """آزمون: گزینه‌های مجازی پاک‌سازی می‌شوند."""
         o = services.clean_virtual({"angles": ["close", "wide", "evil", "wide"], "format": "xx", "pace": "turbo", "handheld": 9, "rhythm": "?", "max_upscale": 0})
         self.assertEqual(o["angles"], ["wide", "close"])                       # in the planner's order, only known ones, no repeats
         self.assertEqual((o["format"], o["pace"], o["rhythm"]), ("source", "medium", "auto"))
@@ -169,19 +169,19 @@ class OptionsTests(TestCase):
         self.assertEqual(o["max_upscale"], 1.1)
 
     def test_at_least_two_angles(self):
-        """آزمون: at least two angles."""
+        """آزمون: دست‌کم دو زاویه."""
         with self.assertRaises(services.MultiAngleError):
             services.clean_virtual({"angles": ["wide"]})
         with self.assertRaises(services.MultiAngleError):
             services.clean_virtual({"angles": ["nonsense", "x"]})
 
     def test_move_options_are_cleaned(self):
-        """آزمون: move options are cleaned."""
+        """آزمون: گزینه‌های حرکت پاک‌سازی می‌شوند."""
         o = services.clean_move({"move": "teleport", "amount": 7, "duration": 100, "format": "reel", "ease": "bounce", "relief": 0, "inpaint": 1})
         self.assertEqual((o["move"], o["amount"], o["duration"], o["format"], o["ease"], o["relief"], o["inpaint"]), ("dolly_in", 1.0, 12.0, "reel", "inout", 0.4, True))
 
     def test_presets_cover_the_core(self):
-        """آزمون: presets cover the core."""
+        """آزمون: پیش‌تنظیم‌ها هسته را می‌پوشانند."""
         p = services.presets()
         core = ma.core()
         self.assertEqual([a["key"] for a in p["angles"]], list(core.ANGLE_ORDER))
@@ -193,7 +193,7 @@ class OptionsTests(TestCase):
         self.assertTrue(set(ma.PACE_FA) >= set(core.PACE))
 
     def test_every_warning_code_has_persian_text(self):
-        """آزمون: every warning code has persian text."""
+        """آزمون: هر کدِ هشدار متنِ فارسی دارد."""
         for w in ({"code": "upscale_hard", "angle": "close", "factor": 2.4}, {"code": "upscale_soft", "angle": "medium", "factor": 1.5}, {"code": "no_subject", "mode": "motion"},
                   {"code": "no_subject", "mode": "center"}, {"code": "angle_skipped", "angle": "two_shot", "why": "one_subject"}, {"code": "no_cut_points"},
                   {"code": "too_short"}, {"code": "holes_large", "share": 0.2}, {"code": "trimmed", "seconds": 180}):
@@ -204,13 +204,13 @@ class OptionsTests(TestCase):
         self.assertEqual(ma.warnings_fa([{"code": "too_short"}, {"code": "too_short"}, "x"]), [ma.warning_text({"code": "too_short"})])
 
     def test_no_adobe_names_in_the_ui_texts(self):
-        """آزمون: no adobe names in the ui texts."""
+        """آزمون: نامِ محصولاتِ Adobe در متن‌های رابط نیست."""
         blob = " ".join(list(ma.ANGLE_FA.values()) + list(ma.MOVE_FA.values()) + list(ma.CHECK_FA.values()) + list(ma.ANGLE_HINT_FA.values()) + list(ma.MOVE_HINT_FA.values()))
         for bad in ("Adobe", "Photoshop", "Premiere", "After Effects", "فتوشاپ", "پریمیر"):
             self.assertNotIn(bad, blob)
 
     def test_the_shared_math_is_the_nodes_own_file(self):
-        """آزمون: the shared math is the nodes own file."""
+        """آزمون: ریاضیِ مشترک فایلِ خودِ گره است."""
         self.assertTrue(str(ma.core_path()).endswith("processing/multiangle_core.py"))
         self.assertTrue(ma.core_path().is_file())
         self.assertEqual(ma.core().VERSION, "1.1")
@@ -220,7 +220,7 @@ class OptionsTests(TestCase):
 class Routing(TestCase):
     """گروهِ آزمون‌های «routing» — 4 آزمون."""
     def test_capability_and_labels(self):
-        """آزمون: capability and labels."""
+        """آزمون: قابلیت و برچسب‌ها."""
         from apps.compute.models import capability_for
         from apps.compute import queue as QV
 
@@ -229,7 +229,7 @@ class Routing(TestCase):
             self.assertTrue(QV.KIND_LABELS[kind])
 
     def test_only_a_node_that_advertises_the_kind_gets_it(self):
-        """آزمون: only a node that advertises the kind gets it."""
+        """آزمون: فقط گرهٔ اعلام‌کنندهٔ نوع آن را می‌گیرد."""
         old = ComputeNode.objects.create(name="old", capabilities={"agent": "2.9", "ffmpeg": True}, last_seen=timezone.now())
         with self.assertRaises(SV.ComputeUnavailable):
             SV.enqueue_durable("multiangle.virtual", {"video": "a.mp4"}, {})                  # nobody registered that can do it
@@ -240,7 +240,7 @@ class Routing(TestCase):
         self.assertEqual(got.pk, job.pk)
 
     def test_the_job_waits_until_the_node_is_ready(self):
-        """آزمون: the job waits until the node is ready."""
+        """آزمون: کار تا آماده‌شدنِ گره منتظر می‌ماند."""
         node = ComputeNode.objects.create(name="warming", capabilities=dict(EMPTY_CAPS), last_seen=timezone.now())
         job = SV.enqueue_durable("multiangle.move", {"input": "a.png"}, {})
         self.assertIsNone(SV.claim(node))                                                     # queued, not failed
@@ -256,7 +256,7 @@ class Routing(TestCase):
         self.assertEqual(SV.claim(node).pk, job.pk)
 
     def test_the_queue_page_says_why_it_waits(self):
-        """آزمون: the queue page says why it waits."""
+        """آزمون: صفحهٔ صف می‌گوید چرا منتظر است."""
         from apps.compute import queue as QV
 
         ComputeNode.objects.create(name="warming", capabilities=dict(EMPTY_CAPS), last_seen=timezone.now())
@@ -274,14 +274,14 @@ class VirtualFlow(Base):
     ....
     """
     def post_virtual(self, **extra):
-        """مجازیِ پست.
+        """اجرای مجازی را با گزینه‌ها می‌فرستد.
         ورودی: **extra؛ خروجی: نتیجهٔ post.
         """
         return self.client.post(self.url("runs/"), {"mode": "virtual", "source": f"video:{self.clip.pk}", "angles": ["wide", "medium", "close", "two_shot"], "format": "reel",
                                                     "pace": "fast", **extra}, format="json")
 
     def test_overview_lists_sources_presets_and_status(self):
-        """آزمون: overview lists sources presets and status."""
+        """آزمون: نما منبع‌ها، پیش‌تنظیم‌ها و وضع را فهرست می‌کند."""
         r = self.client.get(self.url())
         self.assertEqual(r.status_code, 200)
         self.assertIn(f"video:{self.clip.pk}", [v["ref"] for v in r.data["sources"]["videos"]])
@@ -291,7 +291,7 @@ class VirtualFlow(Base):
         self.assertEqual(r.data["status"]["nodes"][0]["name"], "gpu-1")
 
     def test_a_run_is_queued_with_a_clean_payload(self):
-        """آزمون: a run is queued with a clean payload."""
+        """آزمون: اجرا با payload تمیز صف می‌شود."""
         r = self.post_virtual(handheld=7, pace="hyper")
         self.assertEqual(r.status_code, 201, r.data)
         run = MultiAngleRun.objects.get(pk=r.data["run"]["id"])
@@ -306,7 +306,7 @@ class VirtualFlow(Base):
         self.assertEqual(p["max_seconds"], 180.0)
 
     def test_the_source_must_be_the_stores_own(self):
-        """آزمون: the source must be the stores own."""
+        """آزمون: منبع باید مالِ خودِ فروشگاه باشد."""
         other = User.objects.create_user("other", password="x")
         other_store = Store.objects.create(owner=other, name="دیگری")
         theirs = UploadedVideo.objects.create(store=other_store, title="x", state="READY")
@@ -317,14 +317,14 @@ class VirtualFlow(Base):
         self.assertEqual(r.status_code, 400)
 
     def test_another_user_cannot_see_the_page(self):
-        """آزمون: another user cannot see the page."""
+        """آزمون: کاربرِ دیگر نمی‌تواند صفحه را ببیند."""
         stranger = User.objects.create_user("stranger", password="x")
         self.client.force_authenticate(stranger)
         self.assertIn(self.client.get(self.url()).status_code, (403, 404))
         self.assertIn(self.client.post(self.url("runs/"), {"mode": "virtual", "source": "video:1"}, format="json").status_code, (403, 404))
 
     def test_no_registered_node_is_a_clear_error_and_no_run_is_left(self):
-        """آزمون: no registered node is a clear error and no run is left."""
+        """آزمون: نبودِ گرهٔ ثبت‌شده خطای روشن است و اجرایی نمی‌ماند."""
         ComputeNode.objects.all().delete()
         r = self.post_virtual()
         self.assertEqual(r.status_code, 503)
@@ -332,7 +332,7 @@ class VirtualFlow(Base):
         self.assertRegex(r.data["error"]["message"], r"[؀-ۿ]")
 
     def test_the_whole_flow_node_to_editor(self):
-        """آزمون: the whole flow node to editor."""
+        """آزمون: کلِ جریان از گره تا ویرایشگر."""
         r = self.post_virtual()
         run_id = r.data["run"]["id"]
         # while nobody has taken it, the page shows the queue text
@@ -401,7 +401,7 @@ class VirtualFlow(Base):
         self.assertFalse((MEDIA / "generated" / "multiangle" / f"run{run_id}").exists())
 
     def test_a_corrupt_file_from_the_node_fails_the_run_cleanly(self):
-        """آزمون: a corrupt file from the node fails the run cleanly."""
+        """آزمون: فایلِ خرابِ گره اجرا را تمیز شکست می‌دهد."""
         r = self.post_virtual()
         run_id = r.data["run"]["id"]
         job = SV.claim(self.node)
@@ -418,7 +418,7 @@ class VirtualFlow(Base):
         self.assertEqual(UploadedVideo.objects.filter(facts__source="multiangle").count(), 0)
 
     def test_a_missing_plan_fails_the_run(self):
-        """آزمون: a missing plan fails the run."""
+        """آزمون: نبودِ طرح اجرا را شکست می‌دهد."""
         r = self.post_virtual()
         run_id = r.data["run"]["id"]
         job = SV.claim(self.node)
@@ -428,7 +428,7 @@ class VirtualFlow(Base):
         self.assertIn("plan.json", r.data["run"]["error"])
 
     def test_a_node_error_becomes_a_persian_message(self):
-        """آزمون: a node error becomes a persian message."""
+        """آزمون: خطای گره به پیامِ فارسی تبدیل می‌شود."""
         run_id = self.post_virtual().data["run"]["id"]
         job = SV.claim(self.node)
         SV.finish(job, self.node, False, error="the video cannot be opened: x.mp4 [no_video]", meta={"retryable": False})
@@ -439,7 +439,7 @@ class VirtualFlow(Base):
         self.assertIn("حافظه", services.error_fa("x [memory]"))
 
     def test_cancel(self):
-        """آزمون: cancel."""
+        """آزمون: لغو."""
         run_id = self.post_virtual().data["run"]["id"]
         SV.claim(self.node)
         r = self.client.post(self.url(f"runs/{run_id}/cancel/"))
@@ -448,20 +448,20 @@ class VirtualFlow(Base):
         self.assertTrue(job.cancel_requested or job.state == "CANCELLED")
 
     def test_the_editor_needs_a_finished_run(self):
-        """آزمون: the editor needs a finished run."""
+        """آزمون: ویرایشگر اجرای تمام‌شده می‌خواهد."""
         run_id = self.post_virtual().data["run"]["id"]
         r = self.client.post(self.url(f"runs/{run_id}/editor/"))
         self.assertEqual(r.status_code, 400)
 
     def test_old_runs_are_pruned(self):
-        """آزمون: old runs are pruned."""
+        """آزمون: اجراهای قدیمی هرس می‌شوند."""
         for _ in range(services.MAX_RUNS + 3):
             MultiAngleRun.objects.create(store=self.store, state="READY", title="old")
         self.post_virtual()
         self.assertLessEqual(MultiAngleRun.objects.filter(store=self.store).count(), services.MAX_RUNS + 1)
 
     def test_the_transcript_travels_as_sentences(self):
-        """آزمون: the transcript travels as sentences."""
+        """آزمون: رونوشت به‌صورتِ جمله‌ها می‌رود."""
         self.clip.transcript = [{"start": 0.0, "end": 2.0, "text": "a"}, {"start": 2.5, "end": 4.0, "text": "b"}, {"start": "x", "end": 1}]
         self.clip.save()
         run_id = self.post_virtual().data["run"]["id"]
@@ -474,7 +474,7 @@ class MoveFlow(Base):
     test_a_move_from_a_photo_is_accepted، test_a_virtual_run_needs_a_video.
     """
     def test_a_move_from_a_video_end_to_end(self):
-        """آزمون: a move from a video end to end."""
+        """آزمون: حرکت از ویدیو سرتاسری."""
         r = self.client.post(self.url("runs/"), {"mode": "move25d", "source": f"video:{self.clip.pk}", "move": "orbit_left", "amount": 0.7, "duration": 3, "format": "reel"}, format="json")
         self.assertEqual(r.status_code, 201, r.data)
         run_id = r.data["run"]["id"]
@@ -502,7 +502,7 @@ class MoveFlow(Base):
         self.assertEqual(self.client.post(self.url(f"runs/{run_id}/editor/")).status_code, 400)         # a move has no multicam
 
     def test_a_move_from_a_photo_is_accepted(self):
-        """آزمون: a move from a photo is accepted."""
+        """آزمون: حرکت از عکس پذیرفته می‌شود."""
         from apps.photoedit.models import PhotoAsset
 
         rel = "photoedit/test_pic.jpg"
@@ -520,7 +520,7 @@ class MoveFlow(Base):
         self.assertFalse(MultiAngleRun.objects.get(pk=r.data["run"]["id"]).params["video"])
 
     def test_a_virtual_run_needs_a_video(self):
-        """آزمون: a virtual run needs a video."""
+        """آزمون: اجرای مجازی ویدیو می‌خواهد."""
         from apps.photoedit.models import PhotoAsset
 
         rel = "photoedit/test_pic2.jpg"
@@ -538,7 +538,7 @@ class WhileTheNodeIsOld(Base):
     caps = OLD_CAPS
 
     def test_a_virtual_run_is_queued_for_an_old_node(self):
-        """آزمون: a virtual run is queued for an old node."""
+        """آزمون: اجرای مجازی برای گرهٔ قدیمی صف می‌شود."""
         r = self.client.post(self.url("runs/"), {"mode": "virtual", "source": f"video:{self.clip.pk}", "angles": ["wide", "medium", "close"]}, format="json")
         self.assertEqual(r.status_code, 201, r.data)
         run = MultiAngleRun.objects.get(pk=r.data["run"]["id"])
@@ -551,7 +551,7 @@ class WhileTheNodeIsOld(Base):
         self.assertIsNone(SV.claim(self.node))                                              # the old agent is never offered the kind
 
     def test_a_2_5d_move_from_a_video_and_from_a_photo_is_queued_too(self):
-        """آزمون: a 2 5d move from a video and from a photo is queued too."""
+        """آزمون: حرکتِ دوبعدی از ویدیو و از عکس هم صف می‌شود."""
         from apps.photoedit.models import PhotoAsset
 
         r = self.client.post(self.url("runs/"), {"mode": "move25d", "source": f"video:{self.clip.pk}", "move": "truck_right"}, format="json")
@@ -566,7 +566,7 @@ class WhileTheNodeIsOld(Base):
         self.assertEqual(ComputeJob.objects.filter(kind="multiangle.move", state="QUEUED").count(), 2)
 
     def test_the_queued_job_runs_once_the_node_has_updated_and_is_ready(self):
-        """آزمون: the queued job runs once the node has updated and is ready."""
+        """آزمون: کارِ صف‌دار وقتی گره به‌روز و آماده شود اجرا می‌شود."""
         r = self.client.post(self.url("runs/"), {"mode": "virtual", "source": f"video:{self.clip.pk}", "angles": ["wide", "close"]}, format="json")
         self.assertEqual(r.status_code, 201, r.data)
         run_id = r.data["run"]["id"]
@@ -578,7 +578,7 @@ class WhileTheNodeIsOld(Base):
         self.assertEqual(run["state"], "READY", run)
 
     def test_the_page_and_the_queue_say_the_node_will_update_itself(self):
-        """آزمون: the page and the queue say the node will update itself."""
+        """آزمون: صفحه و صف می‌گویند گره خودش به‌روز می‌شود."""
         from apps.compute import queue as QV
 
         self.client.post(self.url("runs/"), {"mode": "virtual", "source": f"video:{self.clip.pk}", "angles": ["wide", "close"]}, format="json")
@@ -593,7 +593,7 @@ class WhileTheNodeIsOld(Base):
         self.assertEqual(ov["runs"][0]["message"], services.UPDATE_OFFLINE_AUTO)
 
     def test_nothing_registered_is_still_a_clear_503_and_leaves_no_run(self):
-        """آزمون: nothing registered is still a clear 503 and leaves no run."""
+        """آزمون: نبودِ گرهٔ ثبت‌شده هنوز ۵۰۳ِ روشن است و اجرایی نمی‌ماند."""
         ComputeNode.objects.all().delete()
         r = self.client.post(self.url("runs/"), {"mode": "move25d", "source": f"video:{self.clip.pk}", "move": "dolly_in"}, format="json")
         self.assertEqual((r.status_code, r.data["error"]["code"]), (503, "no_node"))
@@ -603,7 +603,7 @@ class WhileTheNodeIsOld(Base):
 class Pickers(Base):
     """کلاسِ «pickers» (زیرکلاسِ Base)؛ متدهای عمومی: test_pictures_carry_their_real_size_not_zero."""
     def test_pictures_carry_their_real_size_not_zero(self):
-        """آزمون: pictures carry their real size not zero."""
+        """آزمون: تصویرها اندازهٔ واقعی دارند نه صفر."""
         from apps.photoedit.models import PhotoAsset
 
         rel = "photoedit/test_pic_size.jpg"
@@ -622,19 +622,19 @@ class Pickers(Base):
 class EditorProject(TestCase):
     """گروهِ آزمون‌های «پروژهٔ ویرایشگر» — 5 آزمون."""
     def angles(self, offsets=(0, 0, 0)):
-        """زاویه‌ها.
+        """زاویه‌های نمونه با offset ها.
         ورودی: offsets = …؛ خروجی: list.
         """
         return [{"ref": f"video:{i + 1}", "label": f"cam{i}", "duration": 10.0, "has_audio": True, "offset": o} for i, o in enumerate(offsets)]
 
     def resolve(self, ref):
-        """تعیین.
+        """حلِ مرجعِ ساختگی.
         ورودی: ref؛ خروجی: dict با کلیدهای path/kind/has_audio/duration/width/height.
         """
         return {"path": str(CLIP), "kind": "video", "has_audio": True, "duration": 10.0, "width": 320, "height": 192}
 
     def test_the_project_is_valid_for_the_servers_own_parser(self):
-        """آزمون: the project is valid for the servers own parser."""
+        """آزمون: پروژه برای پارسرِ خودِ سرور معتبر است."""
         data = ma.build_project(self.angles(), [{"t": 0, "angle": 0}, {"t": 3.0, "angle": 2}, {"t": 6.5, "angle": 1}], 10.0, 1080, 1920, 30)
         line = tl.from_project(data, self.resolve)
         line.validate()
@@ -642,7 +642,7 @@ class EditorProject(TestCase):
         self.assertEqual(data["format"]["preset"], "reel")
 
     def test_cuts_are_normalised(self):
-        """آزمون: cuts are normalised."""
+        """آزمون: برش‌ها نرمال می‌شوند."""
         data = ma.build_project(self.angles(), [{"t": 3.0, "angle": 1}, {"t": 3.01, "angle": 2}, {"t": 5.0, "angle": 2}, {"t": 6.0, "angle": 0}, {"t": 99, "angle": 0}, {"t": 7, "angle": 9}],
                                 10.0, 1920, 1080, 25)
         seq = next(iter(data["sequences"].values()))
@@ -655,7 +655,7 @@ class EditorProject(TestCase):
         self.assertEqual(data["format"]["preset"], "wide")
 
     def test_real_cameras_keep_their_offsets(self):
-        """آزمون: real cameras keep their offsets."""
+        """آزمون: دوربین‌های واقعی offset هایشان را نگه می‌دارند."""
         data = ma.build_project(self.angles((0, 2.0)), [{"t": 0, "angle": 0}, {"t": 5.0, "angle": 1}], 12.0, 1920, 1080, 30)
         seq = next(iter(data["sequences"].values()))
         self.assertEqual([a["offset"] for a in seq["multicam"]["angles"]], [0, 2.0])
@@ -664,7 +664,7 @@ class EditorProject(TestCase):
         tl.from_project(data, self.resolve).validate()
 
     def test_a_silent_audio_angle_means_no_audio_track_clip(self):
-        """آزمون: a silent audio angle means no audio track clip."""
+        """آزمون: زاویهٔ صوتیِ ساکت یعنی کلیپِ ترکِ صدا نیست."""
         a = self.angles()
         for x in a:
             x["has_audio"] = False
@@ -674,7 +674,7 @@ class EditorProject(TestCase):
         self.assertEqual(seq["tracks"][1]["clips"], [])
 
     def test_two_angles_at_least(self):
-        """آزمون: two angles at least."""
+        """آزمون: دست‌کم دو زاویه."""
         with self.assertRaises(ValueError):
             ma.build_project(self.angles()[:1], [], 5.0, 1080, 1920, 30)
 
@@ -684,7 +684,7 @@ class RealCameras(Base):
     """Two REAL recordings of one event, started 1 s apart: lined up by sound, auto-switched, as an editor project (no node involved)."""
 
     def make_pair(self):
-        """ساختِ pair.
+        """جفت ویدیوی هم‌گام برای آزمونِ دوربین‌های واقعی.
         خروجی: مقدارِ out.
         اثر: اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: random.default_rng، np.concatenate، np.cumsum،
         subprocess.run، np.arange، rng.uniform.
@@ -722,7 +722,7 @@ class RealCameras(Base):
         return out
 
     def test_two_real_cameras_are_synced_and_cut(self):
-        """آزمون: two real cameras are synced and cut."""
+        """آزمون: دو دوربینِ واقعی هم‌گام و بریده می‌شوند."""
         a, b = self.make_pair()
         r = self.client.post(self.url("real/"), {"sources": [f"video:{a.pk}", f"video:{b.pk}"], "pace": "fast"}, format="json")
         self.assertEqual(r.status_code, 201, r.data)
@@ -735,7 +735,7 @@ class RealCameras(Base):
         self.assertTrue(editor_project.check(self.store, project.data)["ok"])
 
     def test_unrelated_sound_is_refused(self):
-        """آزمون: unrelated sound is refused."""
+        """آزمون: صدای نامربوط رد می‌شود."""
         a = self.upload(CLIP, "یک")
         other = TMP / "noise.mp4"
         subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=160x96:rate=25:duration=6", "-f", "lavfi", "-i", "anoisesrc=d=6:c=pink:a=0.3", "-c:v", "libx264",
@@ -746,7 +746,7 @@ class RealCameras(Base):
         self.assertEqual(VideoProject.objects.count(), 0)
 
     def test_needs_two_to_four_videos_with_sound(self):
-        """آزمون: needs two to four videos with sound."""
+        """آزمون: دو تا چهار ویدیوی صدادار لازم است."""
         a = self.upload(CLIP, "یک")
         self.assertEqual(self.client.post(self.url("real/"), {"sources": [f"video:{a.pk}"]}, format="json").status_code, 400)
         self.assertEqual(self.client.post(self.url("real/"), {"sources": "x"}, format="json").status_code, 400)
@@ -758,13 +758,13 @@ class Preparation(TestCase):
     """The node installs itself; the site only asks when the node is not already doing it, and tests it once it is ready."""
 
     def node(self, caps, name="gpu-1", online=True):
-        """گره.
+        """گرهٔ ساختگی با توانمندی‌ها.
         ورودی: caps، name = «gpu-1»، online = True؛ خروجی: نتیجهٔ create.
         """
         return ComputeNode.objects.create(name=name, capabilities=dict(caps), last_seen=timezone.now() if online else timezone.now() - timedelta(hours=2))
 
     def test_status_explains_each_situation(self):
-        """آزمون: status explains each situation."""
+        """آزمون: وضع هر موقعیت را توضیح می‌دهد."""
         s = services.status()
         self.assertFalse(s["online"])
         self.assertIn("START.bat", s["message"])
@@ -788,7 +788,7 @@ class Preparation(TestCase):
         self.assertTrue(s["nodes"][0]["runtime"]["gpu"])
 
     def test_an_old_node_that_is_off_says_it_updates_itself_when_switched_on(self):
-        """آزمون: an old node that is off says it updates itself when switched on."""
+        """آزمون: گرهٔ قدیمیِ خاموش می‌گوید با روشن‌شدن خودش به‌روز می‌شود."""
         self.node(OLD_CAPS, "old", online=False)
         s = services.status()
         self.assertFalse(s["online"])
@@ -798,7 +798,7 @@ class Preparation(TestCase):
         self.assertIn("خودش به‌روز می‌شود", s["message"])
 
     def test_with_auto_update_off_the_owner_is_told_what_to_run_and_that_jobs_wait(self):
-        """آزمون: with auto update off the owner is told what to run and that jobs wait."""
+        """آزمون: با خاموشیِ به‌روزرسانیِ خودکار به مالک گفته می‌شود چه اجرا کند و کارها منتظرند."""
         from apps.compute.models import ComputeSettings
 
         cfg = ComputeSettings.get()
@@ -813,12 +813,12 @@ class Preparation(TestCase):
         self.assertEqual(services.status()["message"], services.UPDATE_TEXT)
 
     def test_an_old_node_that_is_on_says_the_update_is_automatic(self):
-        """آزمون: an old node that is on says the update is automatic."""
+        """آزمون: گرهٔ قدیمیِ روشن می‌گوید به‌روزرسانی خودکار است."""
         self.node(OLD_CAPS, "old")
         self.assertEqual(services.status()["message"], services.UPDATE_ONLINE_AUTO)
 
     def test_an_agent_without_the_update_command_is_told_to_start_it_again(self):
-        """آزمون: an agent without the update command is told to start it again."""
+        """آزمون: به عاملِ بدونِ دستورِ به‌روزرسانی گفته می‌شود دوباره شروع کند."""
         self.node({"agent": "2.2", "ffmpeg": True}, "ancient")
         s = services.status()
         self.assertEqual(s["message"], services.UPDATE_NO_COMMAND)
@@ -826,14 +826,14 @@ class Preparation(TestCase):
         self.assertIn("START.bat", s["message"])
 
     def test_an_offline_node_says_so(self):
-        """آزمون: an offline node says so."""
+        """آزمون: گرهٔ آفلاین این را می‌گوید."""
         self.node(READY_CAPS, "off", online=False)
         s = services.status()
         self.assertFalse(s["online"])
         self.assertIn("خاموش", s["message"])
 
     def test_install_is_requested_once_with_the_right_packages(self):
-        """آزمون: install is requested once with the right packages."""
+        """آزمون: نصب یک بار با بسته‌های درست درخواست می‌شود."""
         node = self.node(EMPTY_CAPS)
         self.assertEqual(services.prepare_node(node), "requested: multiangle-runtime, multiangle-detect, multiangle-depth")
         job = ComputeJob.objects.get(kind="node.models")
@@ -844,7 +844,7 @@ class Preparation(TestCase):
         self.assertEqual(ComputeJob.objects.filter(kind="node.models").count(), 1)
 
     def test_only_what_is_missing_is_requested(self):
-        """آزمون: only what is missing is requested."""
+        """آزمون: فقط آنچه کم است درخواست می‌شود."""
         caps = dict(READY_CAPS)
         caps["multiangle_ready"] = {"virtual": True, "move": False, "selftest": False}
         caps["multiangle_models"] = {**READY_CAPS["multiangle_models"], "depth": {"state": "missing", "size_mb": 95}}
@@ -852,14 +852,14 @@ class Preparation(TestCase):
         self.assertEqual(services.prepare_node(node), "requested: multiangle-depth")
 
     def test_a_node_that_is_already_downloading_is_left_alone(self):
-        """آزمون: a node that is already downloading is left alone."""
+        """آزمون: گره‌ای که همین حالا دانلود می‌کند رها می‌شود."""
         caps = dict(EMPTY_CAPS)
         caps["models"] = {"running": True}
         self.assertEqual(services.prepare_node(self.node(caps)), "installing")
         self.assertFalse(ComputeJob.objects.filter(kind="node.models").exists())
 
     def test_autocheck_prepares_then_tests_each_node_once(self):
-        """آزمون: autocheck prepares then tests each node once."""
+        """آزمون: autocheck آماده می‌کند و بعد هر گره را یک بار می‌آزماید."""
         node = self.node(EMPTY_CAPS)
         out = services.autocheck()
         self.assertTrue(out["gpu-1"].startswith("requested"))
@@ -875,7 +875,7 @@ class Preparation(TestCase):
         self.assertEqual(MultiAngleRun.objects.filter(mode="selftest").count(), 1)
 
     def _finish_selftest(self, node, ok):
-        """پایانِ خودآزمون. (داخلی)
+        """آزمونِ خودکارِ گره را با حکمِ قبول/رد تمام می‌کند.
         ورودی: node، ok.
         اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: SV.claim، write_text، SV.finish،
         SV.output_path.
@@ -886,7 +886,7 @@ class Preparation(TestCase):
         SV.finish(job, node, True, meta={"primary": "selftest.json", "ok": ok})
 
     def test_a_passing_self_test_is_recorded_and_not_repeated(self):
-        """آزمون: a passing self test is recorded and not repeated."""
+        """آزمون: آزمونِ قبولِ ثبت می‌شود و تکرار نمی‌شود."""
         node = self.node(READY_CAPS)
         services.autocheck()
         self._finish_selftest(node, True)
@@ -901,7 +901,7 @@ class Preparation(TestCase):
         self.assertEqual(summary["checks"][0]["label"], ma.CHECK_FA["runtime"])
 
     def test_a_failing_self_test_is_shown_and_retried_after_hours_or_on_a_new_version(self):
-        """آزمون: a failing self test is shown and retried after hours or on a new version."""
+        """آزمون: آزمونِ ناموفق نشان داده می‌شود و بعد از ساعت‌ها یا با نسخهٔ تازه دوباره امتحان می‌شود."""
         node = self.node(READY_CAPS)
         services.autocheck()
         self._finish_selftest(node, False)
@@ -922,7 +922,7 @@ class Preparation(TestCase):
         self.assertTrue(services.autocheck()["gpu-1"].startswith("selftest"))
 
     def test_the_page_can_ask_for_the_install_and_staff_can_run_the_test(self):
-        """آزمون: the page can ask for the install and staff can run the test."""
+        """آزمون: صفحه می‌تواند نصب را بخواهد و کارکنان آزمون را اجرا کنند."""
         user = User.objects.create_user("owner2", password="x", is_staff=False)
         store = Store.objects.create(owner=user, name="s")
         self.client_user = user
@@ -942,7 +942,7 @@ class Preparation(TestCase):
         self.assertEqual(c2.post(f"/api/v1/stores/{store2.pk}/multiangle/selftest/").status_code, 201)
 
     def test_the_beat_task_is_registered(self):
-        """آزمون: the beat task is registered."""
+        """آزمون: تسکِ beat ثبت است."""
         from django.conf import settings
 
         self.assertEqual(settings.CELERY_BEAT_SCHEDULE["multiangle-autocheck"]["task"], "apps.multiangle.tasks.autocheck")

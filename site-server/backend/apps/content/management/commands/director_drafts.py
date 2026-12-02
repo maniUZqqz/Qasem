@@ -28,7 +28,7 @@ from services.editing.director import projectops as ops
 
 
 def du(path: Path) -> int:
-    """تابعِ «du».
+    """حجمِ پوشه (جمعِ اندازهٔ فایل‌ها) به بایت.
     ورودی: path: Path؛ خروجی: int.
     فراخوانی‌ها: os.walk، path.getsize.
     """
@@ -43,7 +43,7 @@ def du(path: Path) -> int:
 
 
 def untouched_director_projects():
-    """پروژه‌های کارگردانِ دست‌نخورده.
+    """پروژه‌های «کارگردان» که کاربر هنوز دست نزده (برای پاک‌سازیِ پیش‌نویس‌ها).
     خروجی: مقدارِ out.
     مدل‌ها: VideoProject؛ فراخوانی‌ها: drafts_mod.editing_root.
     """

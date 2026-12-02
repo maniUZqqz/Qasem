@@ -38,7 +38,7 @@ def models_caps():
 
 
 def mk_node(name="gpu-p", **caps):
-    """گرهٔ mk.
+    """گرهٔ ساختگی با توانمندی‌ها می‌سازد.
     ورودی: name = «gpu-p»، **caps؛ خروجی: نتیجهٔ create.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNode؛ فراخوانی‌ها: objects.create.
     """
@@ -69,7 +69,7 @@ class _Base(TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def job(self, kind="ollama.generate", priority=100, **kw):
-        """کار.
+        """یک کار با نوع و اولویت می‌سازد.
         ورودی: kind = «ollama.generate»، priority = 100، **kw؛ خروجی: نتیجهٔ enqueue.
         """
         return SV.enqueue(kind, kw.pop("payload", {"n": kw.get("n", 0), "k": kind}), dedupe=False, require_online=False, priority=priority,
@@ -90,7 +90,7 @@ class _Base(TestCase):
 class SchedulerTests(_Base):
     """گروهِ آزمون‌های «scheduler» — 9 آزمون."""
     def test_classes(self):
-        """آزمون: classes."""
+        """آزمون: ردّه‌ها."""
         wan = self.job("comfy.profile", payload={"profile": "wan22-480p-short"})
         flux = self.job("comfy.profile", payload={"profile": "flux-product-fast"})
         text = self.job("ollama.generate")
@@ -105,13 +105,13 @@ class SchedulerTests(_Base):
         self.assertEqual(sched.job_class(slow_text, self.node), "long")
 
     def test_learned_average_beats_the_default(self):
-        """آزمون: learned average beats the default."""
+        """آزمون: میانگینِ یادگرفته از پیش‌فرض بهتر است."""
         self.node.stats = {"ollama.generate": {"seconds": 400.0, "n": 5}}
         self.node.save()
         self.assertEqual(sched.job_class(self.job("ollama.generate"), self.node), "medium")
 
     def test_a_long_job_does_not_block_thirty_short_ones(self):
-        """آزمون: a long job does not block thirty short ones."""
+        """آزمون: یک کارِ بلند جلوی سی کارِ کوتاه را نمی‌گیرد."""
         wan = self.job("comfy.profile", payload={"profile": "wan22-480p-short"})            # queued FIRST
         shorts = [self.job("ollama.generate", payload={"i": i}) for i in range(30)]
         got = []
@@ -123,7 +123,7 @@ class SchedulerTests(_Base):
         self.assertEqual([j.pk for j in got], [s.pk for s in shorts[:5]])                    # oldest short first
 
     def test_after_a_burst_of_shorts_the_long_job_gets_its_turn(self):
-        """آزمون: after a burst of shorts the long job gets its turn."""
+        """آزمون: بعد از پشت‌سرهمِ کوتاه‌ها کارِ بلند نوبتِ خودش را می‌گیرد."""
         ComputeSettings.objects.update_or_create(pk=1, defaults={"short_burst": 3})
         wan = self.job("comfy.profile", payload={"profile": "wan22-480p-short"})
         for i in range(10):
@@ -135,7 +135,7 @@ class SchedulerTests(_Base):
         self.assertEqual(wan.state, "CLAIMED")
 
     def test_a_long_job_waiting_over_two_hours_goes_first(self):
-        """آزمون: a long job waiting over two hours goes first."""
+        """آزمون: کارِ بلندی که بیش از دو ساعت منتظر مانده اول می‌رود."""
         wan = self.job("comfy.profile", payload={"profile": "wan22-480p-short"})
         ComputeJob.objects.filter(pk=wan.pk).update(queued_at=timezone.now() - timedelta(hours=3))
         for i in range(3):
@@ -143,13 +143,13 @@ class SchedulerTests(_Base):
         self.assertEqual(SV.claim(self.node).pk, wan.pk)
 
     def test_lower_priority_number_always_wins(self):
-        """آزمون: lower priority number always wins."""
+        """آزمون: عددِ اولویتِ کوچک‌تر همیشه می‌برد."""
         self.job("comfy.profile", priority=10, payload={"profile": "wan22-480p-short"})
         self.job("ollama.generate", priority=50)
         self.assertEqual(SV.claim(self.node).kind, "comfy.profile")
 
     def test_downloads_run_only_when_nothing_else_waits(self):
-        """آزمون: downloads run only when nothing else waits."""
+        """آزمون: دانلودها فقط وقتی چیزِ دیگری منتظر نیست اجرا می‌شوند."""
         pull = self.job("ollama.pull", payload={"tag": "qwen3:8b"})
         text = self.job("ollama.generate")
         self.assertEqual(SV.claim(self.node).pk, text.pk)
@@ -158,7 +158,7 @@ class SchedulerTests(_Base):
         self.assertEqual(SV.claim(self.node).pk, pull.pk)
 
     def test_engine_stickiness_avoids_needless_model_swaps(self):
-        """آزمون: engine stickiness avoids needless model swaps."""
+        """آزمون: چسبندگیِ موتور از جابه‌جاییِ بی‌جایِ مدل جلوگیری می‌کند."""
         NodeAuto.objects.update_or_create(node=self.node, defaults={"last_engine": "ollama"})
         a = self.job("echo", payload={"i": 1})
         b = self.job("ollama.generate", payload={"i": 2})
@@ -168,7 +168,7 @@ class SchedulerTests(_Base):
         self.assertEqual(order[:2], [b.pk, c.pk])
 
     def test_progress_by_kind(self):
-        """آزمون: progress by kind."""
+        """آزمون: پیشرفت به‌تفکیکِ نوع."""
         q = self.job("ollama.generate")
         done = self.job("echo")
         self.finish_ok(done)
@@ -183,7 +183,7 @@ class SchedulerTests(_Base):
 class LaneAndKindTests(_Base):
     """گروهِ آزمون‌های «لاین و نوع» — 5 آزمون."""
     def test_the_light_lane_gets_only_gpu_neutral_kinds(self):
-        """آزمون: the light lane gets only gpu neutral kinds."""
+        """آزمون: راهروی سبک فقط نوع‌های بی‌نیاز به GPU را می‌گیرد."""
         self.job("comfy.profile", payload={"profile": "wan22-480p-short"})
         self.job("ollama.generate")
         self.assertIsNone(SV.claim(self.node, lane="light"))
@@ -191,7 +191,7 @@ class LaneAndKindTests(_Base):
         self.assertEqual(SV.claim(self.node, lane="light").pk, echo.pk)
 
     def test_an_agent_without_the_kind_list_gets_only_the_kinds_it_always_had(self):
-        """آزمون: an agent without the kind list gets only the kinds it always had."""
+        """آزمون: عاملِ بدونِ فهرستِ نوع فقط نوع‌های همیشگی را می‌گیرد."""
         old = mk_node("old-agent", agent="2.10", kinds=None)
         old.capabilities.pop("kinds")
         old.save()
@@ -204,7 +204,7 @@ class LaneAndKindTests(_Base):
         self.assertEqual(new_kind.state, "QUEUED")                 # waits in the durable queue, never fails
 
     def test_an_agent_with_the_list_gets_new_kinds_and_not_unknown_ones(self):
-        """آزمون: an agent with the list gets new kinds and not unknown ones."""
+        """آزمون: عاملِ دارای فهرست نوع‌های تازه را می‌گیرد و ناشناخته‌ها را نه."""
         known = self.job("selftest.gpu", node=self.node.name)
         unknown = self.job("motion.render", node=self.node.name)
         self.assertEqual(SV.claim(self.node).pk, known.pk)
@@ -216,7 +216,7 @@ class LaneAndKindTests(_Base):
         self.assertTrue(SV.kind_unsupported(self.node, unknown) is False)
 
     def test_http_relay_kinds_follow_the_agents_relay_list(self):
-        """آزمون: http relay kinds follow the agents relay list."""
+        """آزمون: نوع‌های رلهٔ HTTP از فهرستِ رلهٔ عامل پیروی می‌کنند."""
         j = self.job("voice.http", payload={"method": "GET", "path": "/x"})
         self.node.capabilities["http_relays"] = ["voice"]
         self.node.save()
@@ -225,7 +225,7 @@ class LaneAndKindTests(_Base):
         self.assertTrue(SV.kind_unsupported(self.node, j))
 
     def test_a_kind_whose_feature_is_still_installing_waits(self):
-        """آزمون: a kind whose feature is still installing waits."""
+        """آزمون: نوعی که ویژگی‌اش هنوز نصب می‌شود منتظر می‌ماند."""
         j = self.job("asr.transcribe", node=self.node.name)
         self.node.capabilities["bootstrap"] = {"blocked_kinds": {"asr.transcribe": "asr-gpu: installing"}, "features": {}}
         self.node.save()
@@ -238,7 +238,7 @@ class LaneAndKindTests(_Base):
 class OrphanAdoptionTests(_Base):
     """گروهِ آزمون‌های «adoption یتیم» — 4 آزمون."""
     def api(self, node):
-        """متدِ «api».
+        """APIClient ِ گره را با توکنش می‌سازد.
         ورودی: node؛ خروجی: مقدارِ c.
         """
         c = APIClient()
@@ -255,7 +255,7 @@ class OrphanAdoptionTests(_Base):
         return job
 
     def test_a_result_finished_during_a_dead_line_is_accepted_when_the_same_node_returns(self):
-        """آزمون: a result finished during a dead line is accepted when the same node returns."""
+        """آزمون: نتیجه‌ای که در قطعِ خط تمام شده وقتی همان گره برگردد پذیرفته می‌شود."""
         job = self.job("ollama.generate")
         claimed = SV.claim(self.node)
         self.assertEqual(claimed.pk, job.pk)
@@ -271,7 +271,7 @@ class OrphanAdoptionTests(_Base):
         self.assertEqual(job.result["meta"]["device"], "cuda")
 
     def test_progress_after_the_line_returns_keeps_the_job_alive_instead_of_aborting_it(self):
-        """آزمون: progress after the line returns keeps the job alive instead of aborting it."""
+        """آزمون: پیشرفت پس از بازگشتِ خط کار را زنده نگه می‌دارد نه رها."""
         job = self.job("ollama.generate")
         SV.claim(self.node)
         self.lose_the_node(job)
@@ -281,7 +281,7 @@ class OrphanAdoptionTests(_Base):
         self.assertEqual((job.state, job.node_id), ("RUNNING", self.node.pk))
 
     def test_another_node_cannot_take_over_and_a_claimed_job_is_not_stolen(self):
-        """آزمون: another node cannot take over and a claimed job is not stolen."""
+        """آزمون: گرهٔ دیگر نمی‌تواند کار را بگیرد و کارِ گرفته‌شده دزدیده نمی‌شود."""
         job = self.job("ollama.generate")
         SV.claim(self.node)
         other = mk_node("other")
@@ -294,7 +294,7 @@ class OrphanAdoptionTests(_Base):
         self.assertEqual(r.status_code, 403)
 
     def test_a_cancelled_job_is_not_revived(self):
-        """آزمون: a cancelled job is not revived."""
+        """آزمون: کارِ لغوشده زنده نمی‌شود."""
         job = self.job("ollama.generate")
         SV.claim(self.node)
         self.lose_the_node(job)
@@ -306,14 +306,14 @@ class OrphanAdoptionTests(_Base):
 class AutopilotTests(_Base):
     """گروهِ آزمون‌های «خلبان خودکار» — 16 آزمون."""
     def old_node(self, **kw):
-        """گرهٔ قدیمی.
+        """گرهٔ قدیمیِ ساختگی.
         ورودی: **kw؛ خروجی: مقدارِ n.
         """
         n = mk_node("old", agent="2.10", code={"version": "2.10", "id": "aaaaaaaaaaaaaaaa"}, **kw)
         return n
 
     def test_new_package_and_an_idle_node_get_the_update_command_by_themselves(self):
-        """آزمون: new package and an idle node get the update command by themselves."""
+        """آزمون: بسته‌ی تازه و گرهٔ بی‌کار خودشان دستورِ به‌روزرسانی می‌گیرند."""
         n = self.old_node()
         self.assertTrue(autopilot.update_wanted(n)[0])
         sent = autopilot.send_update(n)
@@ -323,7 +323,7 @@ class AutopilotTests(_Base):
         self.assertIsNone(autopilot.send_update(n))               # not twice in a row
 
     def test_the_setting_turns_it_off(self):
-        """آزمون: the setting turns it off."""
+        """آزمون: تنظیم آن را خاموش می‌کند."""
         n = self.old_node()
         ComputeSettings.objects.update_or_create(pk=1, defaults={"auto_update": False})
         self.assertFalse(autopilot.update_wanted(n)[0])
@@ -331,11 +331,11 @@ class AutopilotTests(_Base):
         self.assertFalse(autopilot.should_withhold(n))
 
     def test_up_to_date_node_is_left_alone(self):
-        """آزمون: up to date node is left alone."""
+        """آزمون: گرهٔ به‌روز دست‌نخورده می‌ماند."""
         self.assertFalse(autopilot.update_wanted(self.node)[0])
 
     def test_no_new_job_is_given_to_an_out_of_date_node_until_it_updated(self):
-        """آزمون: no new job is given to an out of date node until it updated."""
+        """آزمون: به گرهٔ قدیمی تا به‌روزشدن کارِ تازه داده نمی‌شود."""
         n = self.old_node()
         j = self.job("echo", node="old")
         self.assertIsNone(SV.claim(n))                            # withheld
@@ -347,7 +347,7 @@ class AutopilotTests(_Base):
         self.assertEqual(SV.claim(n).pk, j.pk)
 
     def test_a_busy_node_finishes_its_job_first(self):
-        """آزمون: a busy node finishes its job first."""
+        """آزمون: گرهٔ مشغول اول کارش را تمام می‌کند."""
         n = self.old_node()
         running = self.job("ollama.generate", node="old")
         ComputeJob.objects.filter(pk=running.pk).update(state="RUNNING", node=n, claimed_at=timezone.now())
@@ -359,7 +359,7 @@ class AutopilotTests(_Base):
         self.assertEqual(C.state(n)["last"]["action"], "update")
 
     def test_a_node_that_cannot_be_updated_is_not_starved_forever(self):
-        """آزمون: a node that cannot be updated is not starved forever."""
+        """آزمون: گره‌ای که به‌روز نمی‌شود برای همیشه گرسنه نمی‌ماند."""
         n = self.old_node()
         j = self.job("echo", node="old")
         auto = NodeAuto.of(n)
@@ -369,14 +369,14 @@ class AutopilotTests(_Base):
         self.assertEqual(SV.claim(n).pk, j.pk)
 
     def test_a_node_that_does_not_know_the_update_command_still_gets_work(self):
-        """آزمون: a node that does not know the update command still gets work."""
+        """آزمون: گره‌ای که دستورِ به‌روزرسانی را نمی‌شناسد هنوز کار می‌گیرد."""
         n = self.old_node()
         n.capabilities["commands"] = ["status"]
         n.save()
         self.assertFalse(autopilot.update_wanted(n)[0])
 
     def test_new_agent_version_starts_one_acceptance_run(self):
-        """آزمون: new agent version starts one acceptance run."""
+        """آزمون: نسخهٔ تازهٔ عامل یک اجرای پذیرش شروع می‌کند."""
         self.node.capabilities["agent"] = "2.12"
         self.node.save()
         with mock.patch.object(runner, "start_run") as sr:
@@ -408,7 +408,7 @@ class AutopilotTests(_Base):
         self.assertEqual((runs[0].agent_version, runs[0].trigger, runs[0].state), ("2.11", "version", "RUNNING"))
 
     def test_a_run_made_for_the_old_version_is_replaced_when_the_new_version_arrives(self):
-        """آزمون: a run made for the old version is replaced when the new version arrives."""
+        """آزمون: اجرای ساخته‌شده برای نسخهٔ قدیم با رسیدنِ نسخهٔ تازه جایگزین می‌شود."""
         ComputeSettings.objects.update_or_create(pk=1, defaults={"auto_update": False})
         n = self.old_node()
         autopilot.on_heartbeat(n)                                   # the site is not allowed to update it: a run for 2.10 starts
@@ -429,7 +429,7 @@ class AutopilotTests(_Base):
         self.assertEqual(SelfTestRun.objects.filter(node=n, state="RUNNING").count(), 1)
 
     def test_the_manual_button_also_replaces_a_run_of_a_version_that_is_gone(self):
-        """آزمون: the manual button also replaces a run of a version that is gone."""
+        """آزمون: دکمهٔ دستی اجرای نسخه‌ای را که دیگر نیست هم جایگزین می‌کند."""
         ComputeSettings.objects.update_or_create(pk=1, defaults={"auto_update": False})
         n = self.old_node()
         old = runner.start_run(n, "manual")
@@ -460,7 +460,7 @@ class AutopilotTests(_Base):
         self.assertEqual(runs.last().agent_version, "2.12")
 
     def test_the_nightly_run_waits_for_a_pending_update_and_keeps_its_day(self):
-        """آزمون: the nightly run waits for a pending update and keeps its day."""
+        """آزمون: اجرای شبانه منتظرِ به‌روزرسانیِ در انتظار می‌ماند و روزش را نگه می‌دارد."""
         n = self.old_node()
         today = "2026-11-13"
         due = lambda node, cfg, now=None: today if node.pk == n.pk else ""        # noqa: E731
@@ -476,14 +476,14 @@ class AutopilotTests(_Base):
         self.assertEqual(NodeAuto.of(n).last_nightly, today)
 
     def test_the_setting_turns_the_version_trigger_off(self):
-        """آزمون: the setting turns the version trigger off."""
+        """آزمون: تنظیم راه‌اندازیِ نسخه را خاموش می‌کند."""
         ComputeSettings.objects.update_or_create(pk=1, defaults={"auto_selftest": False})
         with mock.patch.object(runner, "start_run") as sr:
             autopilot.on_heartbeat(self.node)
         sr.assert_not_called()
 
     def test_nightly_run_once_per_tehran_day_at_the_set_time(self):
-        """آزمون: nightly run once per tehran day at the set time."""
+        """آزمون: اجرای شبانه در هر روزِ تهران یک بار در ساعتِ تنظیم‌شده است."""
         cfg = ComputeSettings.get()
         cfg.nightly_time = "03:30"
         cfg.save()
@@ -500,7 +500,7 @@ class AutopilotTests(_Base):
         self.assertEqual(sr.call_args[0][1], "nightly")
 
     def test_maintenance_task_runs_the_autopilot(self):
-        """آزمون: maintenance task runs the autopilot."""
+        """آزمون: تسکِ نگه‌داری خودکارها را اجرا می‌کند."""
         from .tasks import maintenance
 
         with mock.patch.object(autopilot, "tick", return_value={"updates": 0}) as t:
@@ -549,7 +549,7 @@ class SelfTestRunTests(_Base):
             n.save()
 
     def drive(self, run, handler, rounds=8):
-        """متدِ «drive».
+        """اجرا را با کنترل‌کننده چند دور پیش می‌برد.
         ورودی: run، handler، rounds = 8؛ خروجی: مقدارِ run.
         فراخوانی‌ها: run.refresh_from_db، runner.advance، self.run_jobs، self.answer_command.
         """
@@ -568,7 +568,7 @@ class SelfTestRunTests(_Base):
 
     @staticmethod
     def good(job):
-        """متدِ «good». (static)
+        """کنترل‌کنندهٔ سالم برای هر نوعِ کار. (static)
         ورودی: job؛ خروجی: tuple (2 مقدار).
         اثر: نوشتن در دیتابیس؛ خطا: AssertionError؛ فراخوانی‌ها: AssertionError، resize،
         io.BytesIO، noisy.save، Image.new، m.save.
@@ -675,7 +675,7 @@ class SelfTestRunTests(_Base):
         raise AssertionError("unexpected kind " + k)
 
     def test_a_good_node_passes_everything_and_the_report_says_so(self):
-        """آزمون: a good node passes everything and the report says so."""
+        """آزمون: گرهٔ سالم همه‌چیز را قبول می‌شود و گزارش همین را می‌گوید."""
         run = runner.start_run(self.node, "manual", by="staff")
         keys = {r.key for r in run.results.all()}
         self.assertTrue({"echo", "gpu", "ffmpeg_nvenc", "ollama_text", "ollama_vision", "comfy_flux", "matting", "tts_piper", "tts_moss",
@@ -699,15 +699,15 @@ class SelfTestRunTests(_Base):
         self.assertTrue(all(ComputeJob.objects.get(uid=u).node_wanted == "gpu-p" for u in ids))
 
     def test_one_run_at_a_time_per_node(self):
-        """آزمون: one run at a time per node."""
+        """آزمون: در هر گره هر بار یک اجرا."""
         a = runner.start_run(self.node, "manual")
         b = runner.start_run(self.node, "nightly")
         self.assertEqual(a.pk, b.pk)
 
     def test_a_gpu_test_that_ran_on_the_cpu_fails_with_the_reason(self):
-        """آزمون: a gpu test that ran on the cpu fails with the reason."""
+        """آزمون: آزمونِ GPU که روی CPU اجرا شد با دلیل شکست می‌خورد."""
         def handler(job):
-            """متدِ «handler». (تودرتو)
+            """کنترل‌کننده‌ای که آزمونِ GPU را روی CPU اجرا می‌کند.
             ورودی: job؛ خروجی: tuple (2 مقدار).
             فراخوانی‌ها: self.good.
             """
@@ -724,9 +724,9 @@ class SelfTestRunTests(_Base):
         self.assertFalse(runner.run_json(run)["summary"]["ok"])
 
     def test_mixed_device_passes_with_a_warning(self):
-        """آزمون: mixed device passes with a warning."""
+        """آزمون: دستگاهِ مخلوط با هشدار قبول می‌شود."""
         def handler(job):
-            """متدِ «handler». (تودرتو)
+            """کنترل‌کننده‌ای که دستگاهِ مخلوط می‌دهد.
             ورودی: job؛ خروجی: tuple (2 مقدار).
             فراخوانی‌ها: self.good.
             """
@@ -740,7 +740,7 @@ class SelfTestRunTests(_Base):
         self.assertIn("پردازنده", r.warning)
 
     def test_what_the_node_cannot_do_is_skipped_not_failed(self):
-        """آزمون: what the node cannot do is skipped not failed."""
+        """آزمون: آنچه گره نمی‌تواند رد می‌شود نه شکست."""
         self.node.capabilities.update(comfyui=False, startable={}, photo_matting=False, audio={"moss": False, "sfx": False, "music": False},
                                       ollama_models=[], edit={"render": False, "why": "ffmpeg not found"})
         self.node.save()
@@ -752,9 +752,9 @@ class SelfTestRunTests(_Base):
         self.assertEqual(rows["gpu"].state, "PASSED")
 
     def test_a_failed_prerequisite_skips_what_depends_on_it(self):
-        """آزمون: a failed prerequisite skips what depends on it."""
+        """آزمون: پیش‌نیازِ ناموفق وابسته‌ها را رد می‌کند."""
         def handler(job):
-            """متدِ «handler». (تودرتو)
+            """کنترل‌کننده‌ای که پیش‌نیاز (voice.tts piper) را شکست می‌دهد.
             ورودی: job؛ خروجی: tuple (2 مقدار) | نتیجهٔ good.
             """
             if job.kind == "voice.tts" and job.payload.get("engine") == "piper":
@@ -768,7 +768,7 @@ class SelfTestRunTests(_Base):
         self.assertEqual(rows["asr_gpu"].state, "SKIPPED")
 
     def test_a_failed_job_shows_its_error(self):
-        """آزمون: a failed job shows its error."""
+        """آزمون: کارِ ناموفق خطایش را نشان می‌دهد."""
         run = runner.start_run(self.node, "manual")
         runner.advance(run)
         r = run.results.get(key="gpu")
@@ -781,9 +781,9 @@ class SelfTestRunTests(_Base):
         self.assertIn("nvidia-smi crashed", r.detail)
 
     def test_bad_gpu_report_names_the_problem(self):
-        """آزمون: bad gpu report names the problem."""
+        """آزمون: گزارشِ بدِ GPU مشکل را نام می‌برد."""
         def handler(job):
-            """متدِ «handler». (تودرتو)
+            """کنترل‌کننده‌ای که گزارشِ بدِ GPU می‌دهد.
             ورودی: job؛ خروجی: tuple (2 مقدار) | نتیجهٔ good.
             فراخوانی‌ها: self.good.
             """
@@ -800,9 +800,9 @@ class SelfTestRunTests(_Base):
         self.assertIn("NVENC", r.detail)
 
     def test_missing_nvenc_is_a_visible_failure(self):
-        """آزمون: missing nvenc is a visible failure."""
+        """آزمون: نبودِ nvenc شکستِ دیدنی است."""
         def handler(job):
-            """متدِ «handler». (تودرتو)
+            """کنترل‌کننده‌ای که NVENC را ناموجود گزارش می‌کند.
             ورودی: job؛ خروجی: tuple (2 مقدار) | نتیجهٔ good.
             """
             if job.kind == "selftest.ffmpeg":
@@ -814,7 +814,7 @@ class SelfTestRunTests(_Base):
         self.assertIn("no capable devices", r.detail)
 
     def test_install_in_progress_waits_then_failed_install_is_reported_with_the_tail(self):
-        """آزمون: install in progress waits then failed install is reported with the tail."""
+        """آزمون: نصبِ در جریان منتظر می‌ماند و نصبِ ناموفق با دنبالهٔ لاگ گزارش می‌شود."""
         self.node.capabilities["bootstrap"] = {
             "summary": {"installing": 1}, "blocked_kinds": {"asr.transcribe": "asr-gpu: installing"},
             "features": {"asr-gpu": {"title": "تشخیص گفتار روی کارت", "state": "installing", "items": [{"id": "pip", "state": "installing"}]}}}
@@ -842,7 +842,7 @@ class SelfTestRunTests(_Base):
         self.assertEqual(job.state, "CANCELLED")
 
     def test_an_old_agent_gets_a_clear_message_for_new_kinds(self):
-        """آزمون: an old agent gets a clear message for new kinds."""
+        """آزمون: عاملِ قدیمی برای نوع‌های تازه پیامِ روشن می‌گیرد."""
         self.node.capabilities.pop("kinds")
         self.node.capabilities["agent"] = "2.10"
         self.node.save()
@@ -874,7 +874,7 @@ class SelfTestRunTests(_Base):
         self.assertIn("راه نینداخت", b.detail)
 
     def test_an_empty_install_list_is_a_failure_not_a_pass(self):
-        """آزمون: an empty install list is a failure not a pass."""
+        """آزمون: فهرستِ نصبِ خالی شکست است نه قبول."""
         self.node.capabilities["bootstrap"] = {"summary": {}, "blocked_kinds": {}, "features": {}, "errors": ["x.json: broken"]}
         self.node.save()
         run = runner.start_run(self.node, "manual")
@@ -884,7 +884,7 @@ class SelfTestRunTests(_Base):
         self.assertIn("requirements.d", b.detail)
 
     def test_a_freshly_started_agent_with_everything_ready_still_gets_a_moment(self):
-        """آزمون: a freshly started agent with everything ready still gets a moment."""
+        """آزمون: عاملِ تازه‌راه‌افتادهٔ آماده هم لحظه‌ای مهلت می‌گیرد."""
         self.node.capabilities["started_at"] = int(time.time()) - 20
         self.node.save()
         run = runner.start_run(self.node, "manual")
@@ -902,7 +902,7 @@ class SelfTestRunTests(_Base):
         self.assertTrue(gpu_row.job_uid)
 
     def test_tests_that_rely_on_an_install_wait_for_it_instead_of_running_or_skipping(self):
-        """آزمون: tests that rely on an install wait for it instead of running or skipping."""
+        """آزمون: آزمون‌هایی که به نصب تکیه دارند منتظرش می‌مانند نه اجرا یا رد."""
         feats = self.node.capabilities["bootstrap"]["features"]
         feats["gpu-runtime"]["state"] = "installing"
         feats["ffmpeg-nvenc"] = {"title": "ffmpeg با NVENC", "state": "installing", "items": []}
@@ -926,7 +926,8 @@ class SelfTestRunTests(_Base):
             self.assertTrue(r.job_uid, key)
 
     def test_tests_an_agent_predates_wait_while_the_update_is_coming_and_fail_clearly_when_it_is_not(self):
-        """آزمون: tests an agent predates wait while the update is coming and fail clearly when it
+        """آزمون: آزمون‌هایی که عامل از آن‌ها عقب است تا آمدنِ به‌روزرسانی منتظر می‌مانند و وگرنه
+        روشن شکست می‌خورند.
         is not.
         """
         self.node.capabilities.update(agent="2.10", code={"version": "2.10", "id": "aaaaaaaaaaaaaaaa"})
@@ -947,7 +948,7 @@ class SelfTestRunTests(_Base):
             self.assertIn("«به‌روزرسانی» را بزنید", r.detail, key)
 
     def test_a_job_the_agent_does_not_know_waits_while_an_update_is_coming(self):
-        """آزمون: a job the agent does not know waits while an update is coming."""
+        """آزمون: کاری که عامل نمی‌شناسد تا آمدنِ به‌روزرسانی منتظر می‌ماند."""
         kinds = [k for k in self.node.capabilities["kinds"] if k != "selftest.ffmpeg"]
         self.node.capabilities.update(kinds=kinds, code={"version": "2.11", "id": "aaaaaaaaaaaaaaaa"})        # a different build: update is due
         self.node.save()
@@ -970,7 +971,7 @@ class SelfTestRunTests(_Base):
         self.assertIn("«به‌روزرسانی» را بزنید", r.detail)
 
     def test_the_run_is_aborted_when_the_node_stays_off(self):
-        """آزمون: the run is aborted when the node stays off."""
+        """آزمون: اگر گره خاموش بماند اجرا لغو می‌شود."""
         run = runner.start_run(self.node, "manual")
         ComputeNode.objects.filter(pk=self.node.pk).update(last_seen=timezone.now() - timedelta(hours=2))
         runner.advance(run)
@@ -979,9 +980,9 @@ class SelfTestRunTests(_Base):
         self.assertTrue(all(r.final for r in run.results.all()))
 
     def test_rerun_one_test_resets_it_and_the_ones_that_were_skipped_because_of_it(self):
-        """آزمون: rerun one test resets it and the ones that were skipped because of it."""
+        """آزمون: اجرای دوبارهٔ یک آزمون آن و آزمون‌های ردشده به‌خاطرش را بازنشانی می‌کند."""
         def broken(job):
-            """متدِ «broken». (تودرتو)
+            """کنترل‌کننده‌ای که فقط یک آزمون را می‌شکند.
             ورودی: job؛ خروجی: tuple (2 مقدار) | نتیجهٔ good.
             """
             if job.kind == "voice.tts" and job.payload.get("engine") == "piper":
@@ -997,14 +998,14 @@ class SelfTestRunTests(_Base):
         self.assertEqual(run.state, "FINISHED", {r.key: (r.state, (r.detail or "")[:80]) for r in run.results.all() if not r.final})
 
     def test_deep_run_includes_the_long_tests(self):
-        """آزمون: deep run includes the long tests."""
+        """آزمون: اجرای عمیق آزمون‌های بلند را هم دارد."""
         run = runner.start_run(self.node, "deep", deep=True)
         keys = {r.key for r in run.results.all()}
         self.assertTrue({"comfy_wan", "music"} <= keys)
         self.assertTrue(all(REGISTRY[k].optional for k in ("comfy_wan", "music")))
 
     def test_the_update_flow_after_an_update_records_before_and_after(self):
-        """آزمون: the update flow after an update records before and after."""
+        """آزمون: جریانِ به‌روزرسانی قبل و بعد را ثبت می‌کند."""
         n = self.node
         n.capabilities.update(agent="2.11", code={"version": "2.11", "id": "bbbbbbbbbbbbbbbbbbbb"})
         n.save()
@@ -1017,7 +1018,7 @@ class SelfTestRunTests(_Base):
         self.assertIn("به‌روزرسانی", v.detail)
 
     def test_the_update_flow_by_a_manual_run_sends_the_command_and_waits_for_the_agent_to_return(self):
-        """آزمون: the update flow by a manual run sends the command and waits for the agent to
+        """آزمون: جریانِ به‌روزرسانی در اجرای دستی دستور را می‌فرستد و منتظرِ بازگشتِ عامل می‌ماند.
         return.
         """
         n = self.node
@@ -1043,7 +1044,7 @@ class SelfTestRunTests(_Base):
         self.assertEqual(v.extra["after"]["agent"], "2.11")
 
     def test_the_update_flow_fails_when_the_agent_never_comes_back(self):
-        """آزمون: the update flow fails when the agent never comes back."""
+        """آزمون: جریانِ به‌روزرسانی وقتی عامل برنگردد شکست می‌خورد."""
         n = self.node
         run = SelfTestRun.objects.create(node=n, trigger="manual")
         r = SelfTestResult.objects.create(run=run, key="update_flow", label="x", state="PENDING")
@@ -1059,7 +1060,7 @@ class SelfTestRunTests(_Base):
 class RequeueTests(_Base):
     """گروهِ آزمون‌های «بازگرداندن به صفِ» — 5 آزمون."""
     def failed_job(self, kind, payload, error, state="FAILED", **kw):
-        """کارِ ناموفق.
+        """کارِ ناموفق با خطا و payload می‌سازد.
         ورودی: kind، payload، error، state = «FAILED»، **kw؛ خروجی: مقدارِ j.
         اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeJob؛ فراخوانی‌ها: self.job، j.refresh_from_db.
         """
@@ -1069,7 +1070,7 @@ class RequeueTests(_Base):
         return j
 
     def test_node_reasons_versus_real_errors(self):
-        """آزمون: node reasons versus real errors."""
+        """آزمون: دلیل‌های گره در برابرِ خطاهای واقعی."""
         a = self.failed_job("voice.tts", {"engine": "moss-fa"}, "JobError: MOSS-TTS is not installed on this node")
         b = self.failed_job("voice.tts", {"engine": "moss-fa"}, "RuntimeError: text is empty")
         c = self.failed_job("comfy.graph", {"g": 1}, "", state="CANCELLED")
@@ -1082,7 +1083,7 @@ class RequeueTests(_Base):
         self.assertTrue(requeue_mod.node_reason(e))
 
     def test_a_graph_comfyui_rejected_as_invalid_is_a_real_error_but_a_missing_model_file_is_a_node_reason(self):
-        """آزمون: a graph comfyui rejected as invalid is a real error but a missing model file is a
+        """آزمون: گرافی که ComfyUI نامعتبر خواند خطای واقعی است ولی نبودِ فایلِ مدل دلیلِ گره است.
         node reason.
         """
         invalid = self.failed_job("comfy.graph", {"g": 1}, 'RuntimeError: ComfyUI rejected the graph (HTTP 400): {"error": {"type": "prompt_no_outputs", '
@@ -1106,7 +1107,7 @@ class RequeueTests(_Base):
         self.assertEqual(got, {no_model.pk, real_shape.pk, down.pk, slow.pk})
 
     def test_a_passed_moss_test_brings_the_failed_voice_overs_back_once_or_twice_only(self):
-        """آزمون: a passed moss test brings the failed voice overs back once or twice only."""
+        """آزمون: آزمونِ قبولِ MOSS صداگذاری‌های ناموفق را فقط یکی دو بار برمی‌گرداند."""
         voices = [self.failed_job("voice.tts", {"engine": "moss-fa", "text": "t%d" % i, "out": "speech.wav"}, "JobError: MOSS-TTS is not installed")
                   for i in range(7)]
         piper = self.failed_job("voice.tts", {"engine": "piper", "text": "p"}, "JobError: voice service is not running")
@@ -1131,7 +1132,7 @@ class RequeueTests(_Base):
         self.assertEqual(requeue_mod.requeue_after_pass(run, test)["retried"], 0)
 
     def test_finishing_a_run_requeues_after_each_passed_test_when_the_setting_is_on(self):
-        """آزمون: finishing a run requeues after each passed test when the setting is on."""
+        """آزمون: پایانِ اجرا بعد از هر آزمونِ قبول (اگر تنظیم روشن باشد) صف را دوباره می‌سازد."""
         load_all()
         j = self.failed_job("comfy.profile", {"profile": "flux-product-fast", "prompt": "a"}, "ComfyUI is not running on this node")
         run = SelfTestRun.objects.create(node=self.node, trigger="manual")
@@ -1149,7 +1150,7 @@ class RequeueTests(_Base):
         self.assertEqual(run2.requeued["comfy_flux"]["retried"], 1)
 
     def test_selftest_jobs_themselves_are_never_requeued(self):
-        """آزمون: selftest jobs themselves are never requeued."""
+        """آزمون: کارهای خودآزمون هرگز دوباره صف نمی‌شوند."""
         j = self.failed_job("echo", {"a": 1}, "site unreachable", origin="selftest")
         self.assertEqual(requeue_mod.candidates(("echo",)), [])
         del j
@@ -1158,7 +1159,7 @@ class RequeueTests(_Base):
 class DocsLoaderTests(_Base):
     """گروهِ آزمون‌های «loader سند‌ها» — 1 آزمون."""
     def test_blocks_in_docs_become_selftests(self):
-        """آزمون: blocks in docs become selftests."""
+        """آزمون: بلوک‌های docs آزمونِ خودکار می‌شوند."""
         d = Path(tempfile.mkdtemp(prefix="nm-selftest-docs-"))
         try:
             (d / "motion.md").write_text("""# motion
@@ -1211,7 +1212,7 @@ class ApiTests(_Base):
         self.c.force_authenticate(self.staff)
 
     def test_only_staff(self):
-        """آزمون: only staff."""
+        """آزمون: فقط کارکنان."""
         p = APIClient()
         p.force_authenticate(self.plain)
         for method, url in (("get", "/api/v1/compute/selftests/"), ("post", "/api/v1/compute/selftests/run/"), ("get", "/api/v1/compute/progress/"),
@@ -1219,7 +1220,7 @@ class ApiTests(_Base):
             self.assertEqual(getattr(p, method)(url).status_code, 403, url)
 
     def test_overview_catalog_settings_progress_and_node_blocks(self):
-        """آزمون: overview catalog settings progress and node blocks."""
+        """آزمون: بلوک‌های نما، کاتالوگ، تنظیمات، پیشرفت و گره."""
         r = self.c.get("/api/v1/compute/selftests/").json()
         keys = [t["key"] for t in r["catalog"]]
         self.assertIn("gpu", keys)
@@ -1232,7 +1233,7 @@ class ApiTests(_Base):
         self.assertIn("percent", r["progress"])
 
     def test_start_run_rerun_and_detail(self):
-        """آزمون: start run rerun and detail."""
+        """آزمون: شروع، اجرای دوباره و جزئیات."""
         r = self.c.post("/api/v1/compute/selftests/run/", {"node": self.node.pk}, format="json")
         self.assertEqual(r.status_code, 202, r.content)
         body = r.json()
@@ -1251,12 +1252,12 @@ class ApiTests(_Base):
         self.assertEqual(len(h["runs"]), 1)
 
     def test_start_needs_an_online_node(self):
-        """آزمون: start needs an online node."""
+        """آزمون: شروع گرهٔ آنلاین می‌خواهد."""
         ComputeNode.objects.filter(pk=self.node.pk).update(last_seen=timezone.now() - timedelta(hours=1))
         self.assertEqual(self.c.post("/api/v1/compute/selftests/run/", {"node": self.node.pk}, format="json").status_code, 409)
 
     def test_settings_roundtrip(self):
-        """آزمون: settings roundtrip."""
+        """آزمون: رفت‌وبرگشتِ تنظیمات."""
         r = self.c.post("/api/v1/compute/settings/", {"auto_update": False, "nightly_time": "04:15", "short_burst": 5, "requeue_after_pass": False},
                         format="json").json()
         self.assertEqual((r["auto_update"], r["nightly_time"], r["short_burst"], r["requeue_after_pass"]), (False, "04:15", 5, False))
@@ -1266,7 +1267,7 @@ class ApiTests(_Base):
         self.assertEqual(again["auto_update"], False)
 
     def test_bootstrap_retry_is_a_node_command_and_needs_a_new_agent(self):
-        """آزمون: bootstrap retry is a node command and needs a new agent."""
+        """آزمون: تلاشِ دوبارهٔ راه‌اندازی یک فرمانِ گره است و عاملِ تازه می‌خواهد."""
         r = self.c.post("/api/v1/compute/nodes/%d/bootstrap/" % self.node.pk)
         self.assertEqual(r.status_code, 202, r.content)
         self.assertEqual(C.state(self.node)["last"]["action"], "bootstrap")
@@ -1276,7 +1277,7 @@ class ApiTests(_Base):
         self.assertEqual(self.c.post("/api/v1/compute/nodes/%d/bootstrap/" % old.pk).status_code, 409)
 
     def test_autostart_switch_reaches_the_node_with_the_next_heartbeat(self):
-        """آزمون: autostart switch reaches the node with the next heartbeat."""
+        """آزمون: سوییچِ شروعِ خودکار با ضربانِ بعدی به گره می‌رسد."""
         self.assertEqual(self.c.post("/api/v1/compute/nodes/%d/autostart/" % self.node.pk, {"enabled": False}, format="json").json(),
                          {"autostart_wanted": False})
         nc = APIClient()
@@ -1288,7 +1289,7 @@ class ApiTests(_Base):
         self.assertIn("gpu_info", node)
 
     def test_claim_with_a_lane_and_the_device_in_the_queue_rows(self):
-        """آزمون: claim with a lane and the device in the queue rows."""
+        """آزمون: گرفتنِ کار با lane و دستگاه در ردیف‌های صف."""
         nc = APIClient()
         nc.credentials(HTTP_AUTHORIZATION="Node " + self.node.token)
         echo = self.job("echo")
@@ -1304,7 +1305,7 @@ class ApiTests(_Base):
         self.assertEqual(row["gpu"]["util_max"], 3)
 
     def test_heartbeat_with_a_new_version_starts_a_run_by_itself(self):
-        """آزمون: heartbeat with a new version starts a run by itself."""
+        """آزمون: ضربان با نسخهٔ تازه خودش اجرایی شروع می‌کند."""
         nc = APIClient()
         nc.credentials(HTTP_AUTHORIZATION="Node " + self.node.token)
         caps = dict(self.node.capabilities, agent="2.12")
@@ -1315,14 +1316,14 @@ class ApiTests(_Base):
         self.assertEqual(SelfTestRun.objects.filter(node=self.node).count(), 1)
 
     def test_progress_endpoint(self):
-        """آزمون: progress endpoint."""
+        """آزمون: نقطهٔ پایانیِ پیشرفت."""
         self.job("ollama.generate")
         r = self.c.get("/api/v1/compute/progress/").json()
         self.assertEqual(r["kinds"]["ollama.generate"]["queued"], 1)
         self.assertTrue(r["kinds"]["ollama.generate"]["label"])
 
     def test_the_job_package_can_be_resumed_with_a_range_request(self):
-        """آزمون: the job package can be resumed with a range request."""
+        """آزمون: بستهٔ کار با درخواستِ Range ازسرگرفته می‌شود."""
         nc = APIClient()
         nc.credentials(HTTP_AUTHORIZATION="Node " + self.node.token)
         job = self.job("echo")
@@ -1344,7 +1345,7 @@ class ReportDevicesTests(_Base):
     """گزارش: هر کارِ تمام‌شده روی کارت بود یا پردازنده؛ افتادن روی پردازنده با علت."""
 
     def done(self, kind, meta, n=0):
-        """انجام‌شده.
+        """کارِ تمام‌شده با فراداده (دستگاه) می‌سازد.
         ورودی: kind، meta، n = 0؛ خروجی: مقدارِ j.
         """
         j = self.job(kind=kind, payload={"n": n, "k": kind})
@@ -1352,7 +1353,7 @@ class ReportDevicesTests(_Base):
         return j
 
     def test_the_devices_are_counted_per_kind_and_a_cpu_fallback_is_listed_with_its_reason(self):
-        """آزمون: the devices are counted per kind and a cpu fallback is listed with its reason."""
+        """آزمون: دستگاه‌ها به‌تفکیکِ نوع شمرده می‌شوند و جایگزینیِ CPU با دلیلش فهرست می‌شود."""
         from . import views_report
 
         self.done("ollama.generate", {"device": "cuda"}, 1)
@@ -1371,7 +1372,7 @@ class ReportDevicesTests(_Base):
         self.assertFalse(out["truncated"])
 
     def test_the_report_api_carries_the_devices_section(self):
-        """آزمون: the report api carries the devices section."""
+        """آزمون: API ِ گزارش بخشِ دستگاه‌ها را دارد."""
         User = get_user_model()
         staff = User.objects.create_user("staff-r", password="x", is_staff=True)
         c = APIClient()
@@ -1381,7 +1382,7 @@ class ReportDevicesTests(_Base):
         self.assertEqual(body["devices"]["by_device"], {"cuda": 1})
 
     def test_the_queue_row_and_detail_show_the_device_the_job_used(self):
-        """آزمون: the queue row and detail show the device the job used."""
+        """آزمون: ردیفِ صف و جزئیات دستگاهِ به‌کاررفته را نشان می‌دهند."""
         from . import queue as QV
 
         j = self.done("ollama.generate", {"device": "cpu", "device_note": "همه‌ی لایه‌ها روی CPU", "device_warning": "باید روی کارت می‌بود",
@@ -1406,7 +1407,7 @@ class SiteContentSelfTests(_Base):
         load_all()
 
     def verdict(self, started_ago_s=0):
-        """حکم.
+        """حکمِ آزمونِ محتوای سایت را می‌گیرد.
         ورودی: started_ago_s = 0؛ خروجی: نتیجهٔ virtual.
         اثر: نوشتن در دیتابیس؛ مدل‌ها: SelfTestRun، SelfTestResult؛ فراخوانی‌ها: objects.create،
         virtual، Ctx.
@@ -1419,7 +1420,7 @@ class SiteContentSelfTests(_Base):
         return virtual(Ctx(self.node, run, {}, result=res))
 
     def park(self):
-        """پارک‌کردن.
+        """یک جایگزینِ پارک می‌سازد.
         خروجی: نتیجهٔ create.
         """
         from .park import PARK_KIND
@@ -1427,7 +1428,7 @@ class SiteContentSelfTests(_Base):
         return ComputeJob.objects.create(kind=PARK_KIND, payload={"task": "x"}, origin="park", store=self.store, state=ComputeJob.State.QUEUED)
 
     def test_registered_and_optional(self):
-        """آزمون: registered and optional."""
+        """آزمون: ثبت‌شده و اختیاری."""
         self.assertIn("chagher_content", REGISTRY)
         self.assertTrue(REGISTRY["chagher_content"].optional)
         from django.apps import apps as django_apps
@@ -1435,7 +1436,7 @@ class SiteContentSelfTests(_Base):
         self.assertEqual("thumbs_bg" in REGISTRY, django_apps.is_installed("apps.thumbs"))
 
     def test_multiangle_is_skipped_on_a_node_that_does_not_know_it_and_judged_on_its_checks_otherwise(self):
-        """آزمون: multiangle is skipped on a node that does not know it and judged on its checks
+        """آزمون: چندزاویه روی گرهٔ ناآشنا رد می‌شود و وگرنه بر پایهٔ بررسی‌هایش قضاوت می‌شود.
         otherwise.
         """
         self.assertIn("multiangle", REGISTRY)
@@ -1458,11 +1459,11 @@ class SiteContentSelfTests(_Base):
         self.assertIn("models", v.detail)
 
     def test_nothing_parked_passes(self):
-        """آزمون: nothing parked passes."""
+        """آزمون: چیزِ پارک‌شده‌ای نباشد قبول است."""
         self.assertTrue(self.verdict().ok)
 
     def test_parked_jobs_are_waited_for_then_reported(self):
-        """آزمون: parked jobs are waited for then reported."""
+        """آزمون: کارهای پارک‌شده منتظر می‌مانند و سپس گزارش می‌شوند."""
         self.park()
         v = self.verdict(started_ago_s=60)
         self.assertTrue(v.wait and not v.ok)
@@ -1472,7 +1473,7 @@ class SiteContentSelfTests(_Base):
         self.assertIn("منتظرِ گره", v.detail)
 
     def test_the_moss_dtype_error_must_not_come_back(self):
-        """آزمون: the moss dtype error must not come back."""
+        """آزمون: خطای dtype ِ MOSS نباید برگردد."""
         ComputeJob.objects.create(kind="voice.tts", payload={}, origin="x", store=self.store, state=ComputeJob.State.FAILED,
                                   error="RuntimeError: expected mat1 and mat2 to have the same dtype", finished_at=timezone.now())
         v = self.verdict()

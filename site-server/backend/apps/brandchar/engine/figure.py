@@ -114,7 +114,7 @@ class _B:
         self.st, self.ink = st, ink
 
     def sh(self, cmds, fill, *, ow: float | None = None, stroke: str | None = None, op: float = 1.0) -> V.P:
-        """اسکریپت شل.
+        """یک مسیرِ سایه‌دار با پرکردن، حاشیه و سایه می‌سازد.
         ورودی: cmds، fill، ow: float | None = None، stroke: str | None = None، op: float = 1.0؛
         خروجی: V.P.
         فراخوانی‌ها: V.P، shade.
@@ -126,7 +126,7 @@ class _B:
         return V.P(cmds, fill=fill, stroke=col, sw=w, op=op, join="round")
 
     def line(self, pts, colour, w, *, cap="round", closed=False) -> V.P:
-        """خط.
+        """یک خطِ ضخیم از نقطه‌ها با رنگ، ضخامت و سرِ گرد می‌سازد.
         ورودی: pts، colour، w، cap = «round»، closed = False؛ خروجی: V.P.
         برمی‌گرداند: V.P (V.poly (pts, closed), stroke=colour, sw=w, cap=cap, join='round')
         """
@@ -139,14 +139,14 @@ SHOULDER_K = 0.78            # محورِ شانه = این کسر از نیم�
 
 
 def _rig(st: St, hip_y: float, shoulder_dx: float = 4.0) -> g.Rig:
-    """اسکلت. (داخلی)
+    """اسکلتِ شخصیت (Rig) را از وضعیتِ بدن می‌سازد: قطعه‌ها و والدینشان؛ و اعتبارسنجی می‌کند.
     ورودی: st: St، hip_y: float، shoulder_dx: float = 4.0؛ خروجی: g.Rig.
     فراخوانی‌ها: g.Rig، part، rig.validate، g.Part.
     """
     rig = g.Rig(size=DESIGN, anchor=(CX, GROUND))
 
     def part(name, pos, parent, z):
-        """بخش. (تودرتو)
+        """یک قطعهٔ اسکلت را با نام، جایگاه، والد و لایهٔ z تعریف می‌کند.
         ورودی: name، pos، parent، z.
         """
         rig.parts[name] = g.Part(name=name, image=None, pivot=(0.0, 0.0), pos=pos, z=z, parent=parent)
@@ -177,7 +177,7 @@ VECTOR_POSES: dict[str, dict[str, dict]] = {
 
 
 def _pose_tuples(pose: str, k: float, style: str = "flat") -> dict:
-    """چندتایی‌های ژست. (داخلی)
+    """مقدارهای ژست (زاویهٔ مفصل‌ها) را برای ضریبِ k و سبکِ کشیدن می‌دهد.
     ورودی: pose: str، k: float، style: str = «flat»؛ خروجی: dict.
     فراخوانی‌ها: stage.pose_tuples.
     """
@@ -344,7 +344,7 @@ def _head_nodes(B: _B, d: dict, st: St, expression: str, rx: float, ry: float, b
 
 
 def _hat(B: _B, d: dict, st: St, rx: float, ry: float, front: list, back: list) -> None:
-    """تابعِ «hat». (داخلی)
+    """کلاه/سرپوشِ شخصیت را می‌کشد (عقب و جلو) روی سر.
     ورودی: B: _B، d: dict، st: St، rx: float، ry: float، front: list، back: list.
     فراخوانی‌ها: B.sh، V.P، V.curve، V.rounded_poly، shade، V.circle.
     """
@@ -460,14 +460,14 @@ def _limb(B: _B, pts: list, widths: list, cols: list, outline: str | None, st: S
 
 
 def _seg(a: tuple, b: tuple, t0: float, t1: float) -> tuple[tuple, tuple]:
-    """تابعِ «seg». (داخلی)
+    """پاره‌خطی بینِ دو نقطه را از نسبتِ t0 تا t1 برش می‌دهد.
     ورودی: a: tuple، b: tuple، t0: float، t1: float؛ خروجی: tuple[tuple, tuple].
     """
     return (a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0), (a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1)
 
 
 def _arm_nodes(B: _B, d: dict, st: St, bk: tuple, sh: tuple, el: tuple, wr: tuple, far: bool, show_thumb: bool, thumb_dir: tuple) -> list:
-    """آماده‌کردنِ گره‌ها. (داخلی)
+    """گره‌های دست (بازو، ساعد، مچ، کف دست) را می‌سازد و رنگ و سایه می‌زند.
     ورودی: B: _B، d: dict، st: St، bk: tuple، sh: tuple، el: tuple، wr: tuple، …؛ خروجی: list.
     فراخوانی‌ها: shade، V.P، B.sh، V.poly، V.circle، _seg.
     """
@@ -504,7 +504,7 @@ def _arm_nodes(B: _B, d: dict, st: St, bk: tuple, sh: tuple, el: tuple, wr: tupl
 
 
 def _leg_nodes(B: _B, d: dict, st: St, bk: tuple, hp: tuple, kn: tuple, an: tuple, far: bool, shin_m: V.Matrix, ground: list) -> list:
-    """گره‌های leg. (داخلی)
+    """گره‌های پا (ران، ساق، مچ، کفش) را می‌سازد و رنگ و سایه می‌زند.
     ورودی: B: _B، d: dict، st: St، bk: tuple، hp: tuple، kn: tuple، an: tuple، …؛ خروجی: list.
     فراخوانی‌ها: V.G، math.hypot، shade، V.P، V.poly، B.sh.
     """
@@ -549,7 +549,7 @@ def _leg_nodes(B: _B, d: dict, st: St, bk: tuple, hp: tuple, kn: tuple, an: tupl
 # ------------------------------------------------------------------ ساخت
 
 def _hex_gray(v: float) -> str:
-    """خاکستریِ هگز. (داخلی)
+    """عددِ روشنایی (۰ تا ۱) را به رنگِ خاکستریِ hex تبدیل می‌کند.
     ورودی: v: float؛ خروجی: str.
     """
     c = max(0, min(255, int(v)))
@@ -558,7 +558,8 @@ def _hex_gray(v: float) -> str:
 
 def build(doc: dict, pose: str = "stand", expression: str = "neutral", *, flip: bool = False, prop: str | None = None, logo: Image.Image | None = None,
           style: str | None = None, with_layers: bool = True) -> Built:
-    """ساخت.
+    """شخصیت را با ژست و حالتِ چهره می‌سازد و گرافِ برداری (Built) را برمی‌گرداند: اسکلت، لباس، سر،
+    دست و پا، وسیله و لوگو.
     ورودی: doc: dict، pose: str = «stand»، expression: str = «neutral»، flip: bool = False،
     prop: str | None = None، logo: Image.Image | None = None، style: str | None = None، …؛
     خروجی: Built.
@@ -587,7 +588,7 @@ def build(doc: dict, pose: str = "stand", expression: str = "neutral", *, flip: 
     ground: list = []
 
     def at(name: str, x: float = 0.0, y: float = 0.0) -> tuple[float, float]:
-        """در. (تودرتو)
+        """مختصاتِ نقطه‌ای نسبت به قطعهٔ name را به مختصاتِ صحنه می‌برد.
         ورودی: name: str، x: float = 0.0، y: float = 0.0؛ خروجی: tuple[float, float].
         برمی‌گرداند: g.apply (mats[name], x, y)
         """
@@ -695,7 +696,7 @@ def build(doc: dict, pose: str = "stand", expression: str = "neutral", *, flip: 
 
 
 def _barbell(B: _B, d: dict, st: St, left: tuple, right: tuple) -> V.G:
-    """هالتر. (داخلی)
+    """دمبلِ ورزشی را بینِ دو دست می‌کشد.
     ورودی: B: _B، d: dict، st: St، left: tuple، right: tuple؛ خروجی: V.G.
     فراخوانی‌ها: V.G، math.hypot، V.P، V.poly، B.sh، V.rounded_poly.
     """
@@ -721,7 +722,7 @@ def _barbell(B: _B, d: dict, st: St, left: tuple, right: tuple) -> V.G:
 def _halo(root: V.G, border: float, colour: str = "#ffffff") -> V.G:
     """حاشیهٔ سفیدِ استیکر: همهٔ شکل‌ها با خطِ سفیدِ پهن (و پُرِ سفید) زیرِ شخصیت."""
     def clone(n):
-        """کلون‌کردن. (تودرتو)
+        """یک نود (مسیر یا گروه) را کپی می‌کند (برای سایه/حاشیه).
         ورودی: n؛ خروجی: نتیجهٔ P | نتیجهٔ G | None.
         فراخوانی‌ها: V.P، V.G، V.rrect، clone.
         """
@@ -773,7 +774,7 @@ VIEW_BOX = (0.0, 0.0, float(DESIGN[0]), float(DESIGN[1]))
 
 
 def to_svg(built: Built, *, view: tuple | None = None, size: tuple[int, int] | None = None, background: str | None = None, title: str = "", flip: bool = False) -> str:
-    """به SVG.
+    """شخصیتِ ساخته‌شده را به متنِ SVG تبدیل می‌کند (با نما و اندازهٔ دلخواه).
     ورودی: built: Built، view: tuple | None = None، size: tuple[int, int] | None = None،
     background: str | None = None، title: str = «»، flip: bool = False؛ خروجی: str.
     فراخوانی‌ها: V.to_svg، V.G.
@@ -785,7 +786,7 @@ def to_svg(built: Built, *, view: tuple | None = None, size: tuple[int, int] | N
 
 
 def figure_bbox(built: Built, flip: bool = False) -> tuple[float, float, float, float] | None:
-    """کادر محاصرهٔ شکل.
+    """کادرِ دربرگیرندهٔ شکلِ شخصیت (x0, y0, x1, y1)؛ خالی ⇒ None.
     ورودی: built: Built، flip: bool = False؛ خروجی: tuple[float, float, float, float] | None.
     """
     m = (-1.0, 0.0, 0.0, 1.0, float(DESIGN[0]), 0.0) if flip else V.IDENT

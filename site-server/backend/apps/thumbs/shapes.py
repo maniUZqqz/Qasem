@@ -18,7 +18,7 @@ from . import primitives as P
 
 
 def _bezier(p0, p1, p2, n=48):
-    """تابعِ «bezier». (داخلی)
+    """نقاطِ منحنیِ بزیهٔ درجه‌دو (p0, p1, p2) با n قطعه.
     ورودی: p0، p1، p2، n = 48؛ خروجی: مقدارِ pts.
     """
     pts = []
@@ -82,7 +82,7 @@ def burst(radius: float, fill: str, outline: str | None = None, ow: float = 0.0,
 
 def circle(radius: float, fill: str | None = None, ring: str | None = None, ring_w: float = 0.0, shadow: bool = False,
            alpha: float = 1.0) -> Image.Image:
-    """دایره.
+    """دایره (پُر، حلقه و سایه) را به‌صورتِ تصویرِ شفاف می‌کشد.
     ورودی: radius: float، fill: str | None = None، ring: str | None = None، ring_w: float = 0.0،
     shadow: bool = False، alpha: float = 1.0؛ خروجی: Image.Image.
     فراخوانی‌ها: P.aa_mask، Image.new، Image.alpha_composite، P.dilate، d.ellipse،
@@ -110,7 +110,7 @@ def ring(radius: float, width: float, color: str, alpha: float = 1.0, dash: bool
     S = 2 * r + 2 * pad
 
     def fn(d, k):
-        """تابع. (تودرتو)
+        """حلقهٔ خط‌چین یا ممتد را می‌کشد.
         ورودی: d، k.
         فراخوانی‌ها: d.ellipse، d.arc.
         """
@@ -137,7 +137,7 @@ def brush_stripe(w: float, h: float, color: str, slant: float = 0.18, rough: flo
 
 
 def tape(w: float, h: float, color: str = "#f6e7a6", rot: float = -6.0, alpha: float = 0.85) -> Image.Image:
-    """تابعِ «tape».
+    """نوارِ چسبِ مورب (tape) را با رنگ، چرخش و شفافیت می‌سازد.
     ورودی: w: float، h: float، color: str = «#f6e7a6»، rot: float = -6.0، alpha: float = 0.85؛
     خروجی: Image.Image.
     فراخوانی‌ها: P.polygon_mask، P.solid، img.rotate.
@@ -171,7 +171,7 @@ def checklist(w: float, h: float, fg: str, bg: str, accent: str, rows: int = 4) 
 
 
 def _at(layer: Image.Image, size, xy) -> Image.Image:
-    """در. (داخلی)
+    """لایه را در بومِ size می‌گذارد.
     ورودی: layer: Image.Image، size، xy؛ خروجی: Image.Image.
     """
     out = Image.new("RGBA", size, (0, 0, 0, 0))
@@ -234,7 +234,7 @@ def chevrons(w: float, h: float, color: str, n: int = 3, thick: float = 0.18, al
     W, H = int(w), int(h)
 
     def fn(d, k):
-        """تابع. (تودرتو)
+        """n شورونِ پشتِ هم را می‌کشد.
         ورودی: d، k.
         فراخوانی‌ها: d.polygon.
         """
@@ -248,7 +248,7 @@ def chevrons(w: float, h: float, color: str, n: int = 3, thick: float = 0.18, al
 
 
 def lightning(w: float, h: float, fill: str = "#ffe600", outline: str = "#0b1020", ow: float = 4.0) -> Image.Image:
-    """تابعِ «lightning».
+    """نمادِ رعد (lightning) را با رنگ و حاشیه می‌کشد.
     ورودی: w: float، h: float، fill: str = «#ffe600»، outline: str = «#0b1020»، ow: float = 4.0؛
     خروجی: Image.Image.
     فراخوانی‌ها: P.stylized، P.polygon_mask.
@@ -261,7 +261,7 @@ def lightning(w: float, h: float, fill: str = "#ffe600", outline: str = "#0b1020
 
 
 def film_grain_overlay(size: tuple[int, int], amount: float = 0.04, seed: int = 2) -> Image.Image:
-    """رویهٔ دانهٔ film.
+    """لایهٔ دانهٔ فیلم (grain) با مقدار و seed.
     ورودی: size: tuple[int, int]، amount: float = 0.04، seed: int = 2؛ خروجی: Image.Image.
     فراخوانی‌ها: random.default_rng، Image.merge، rng.normal، np.clip، Image.new،
     Image.fromarray.
@@ -283,7 +283,7 @@ def quote_mark(size: float, color: str, closing: bool = True, alpha: float = 1.0
     pad = 4
 
     def one(d, k, ox):
-        """یک. (تودرتو)
+        """یک علامتِ نقل‌قولِ تزئینی را در جابه‌جاییِ ox می‌کشد.
         ورودی: d، k، ox.
         فراخوانی‌ها: d.ellipse، _bezier، d.polygon.
         یادداشتِ کد: دایره + دُمِ خمیده (کاما). closing: دایره بالا و دُم به پایین‌چپ؛ opening:
@@ -298,7 +298,7 @@ def quote_mark(size: float, color: str, closing: bool = True, alpha: float = 1.0
         d.polygon([(x * k, y * k) for x, y in outer + inner], fill=255)
 
     def fn(d, k):
-        """تابع. (تودرتو)
+        """علامت‌های نقل‌قولِ جفتی را با فاصلهٔ pad می‌کشد.
         ورودی: d، k.
         """
         one(d, k, pad)

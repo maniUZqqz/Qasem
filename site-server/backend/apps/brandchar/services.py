@@ -63,7 +63,7 @@ store_logo = MS.store_logo
 
 
 def effective_brand(c: BrandCharacter) -> list[str]:
-    """برندِ مؤثر.
+    """رنگ‌هایِ برندِ مؤثرِ شخصیت: رنگ‌های خودِ شخصیت (تا ۴ تا)، وگرنه رنگ‌های برندِ فروشگاه.
     ورودی: c: BrandCharacter؛ خروجی: list[str].
     برمی‌گرداند: B.clean_colours (c.brand_colours)[:4] or brand_colours (c.store)
     """
@@ -71,7 +71,7 @@ def effective_brand(c: BrandCharacter) -> list[str]:
 
 
 def persona_data(store) -> dict | None:
-    """دادهٔ شخصیتِ برند.
+    """دادهٔ پرسونای برندِ فروشگاه (بعد از normalize)؛ پرسونا نبود ⇒ None.
     ورودی: store؛ خروجی: dict | None.
     """
     row = BrandPersona.objects.filter(store=store).first()
@@ -94,7 +94,7 @@ def new_doc(role: str, colours: list[str], name: str, *, style: str = "flat", lo
 
 
 def _clean_name(name, default: str) -> str:
-    """پاک‌سازیِ نام. (داخلی)
+    """نام را تمیز می‌کند: فاصله‌ها یکی، حداکثر ۸۰ نویسه؛ خالی ⇒ default.
     ورودی: name، default: str؛ خروجی: str.
     برمی‌گرداند: ' '.join (str (name or '').split ())[:80] or default
     """
@@ -102,7 +102,8 @@ def _clean_name(name, default: str) -> str:
 
 
 def _snapshot(c: BrandCharacter, user, note: str = "") -> None:
-    """عکس‌برداری از وضعیت. (داخلی)
+    """نسخهٔ جاریِ شخصیت را در CharacterVersion ذخیره می‌کند (با یادداشت) و نسخه‌های قدیمیِ بیش از
+    سقف را پاک می‌کند.
     ورودی: c: BrandCharacter، user، note: str = «».
     اثر: نوشتن در دیتابیس؛ مدل‌ها: CharacterVersion؛ فراخوانی‌ها: update_or_create، delete.
     """
@@ -115,7 +116,7 @@ def _snapshot(c: BrandCharacter, user, note: str = "") -> None:
 @transaction.atomic
 def create(store, user, *, role: str = B.DEFAULT_ROLE, name: str = "", style: str = "flat", use_logo: bool = True, brand: list | None = None,
            doc: dict | None = None, concept: dict | None = None) -> BrandCharacter:
-    """ایجاد.
+    """شخصیتِ تازه برای فروشگاه می‌سازد (نقش، نام، سبک، رنگ‌ها)؛ بیش از MAX_CHARACTERS ⇒ خطا.
     ورودی: store، user، role: str = B.DEFAULT_ROLE، name: str = «»، style: str = «flat»،
     use_logo: bool = True، brand: list | None = None، …؛ خروجی: BrandCharacter.
     اثر: نوشتن در دیتابیس؛ داخلِ تراکنش؛ مدل‌ها: BrandCharacter؛ خطا: CharError؛ فراخوانی‌ها:
@@ -176,7 +177,7 @@ def update(c: BrandCharacter, data: dict) -> BrandCharacter:
 
 
 def lock(c: BrandCharacter, user=None, note: str = "") -> BrandCharacter:
-    """قفل کردن.
+    """شخصیت را قفل می‌کند تا ویرایش و بازگردانی نشود (یک نسخه هم ثبت می‌شود)؛ از قبل قفل بود ⇒ همان.
     ورودی: c: BrandCharacter، user = None، note: str = «»؛ خروجی: BrandCharacter.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: c.save، _snapshot.
     """
@@ -189,7 +190,7 @@ def lock(c: BrandCharacter, user=None, note: str = "") -> BrandCharacter:
 
 
 def unlock(c: BrandCharacter) -> BrandCharacter:
-    """باز کردن قفل.
+    """قفلِ شخصیت را برمی‌دارد.
     ورودی: c: BrandCharacter؛ خروجی: BrandCharacter.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: c.save.
     """
@@ -200,14 +201,14 @@ def unlock(c: BrandCharacter) -> BrandCharacter:
 
 
 def versions(c: BrandCharacter) -> list[dict]:
-    """نسخه‌ها.
+    """تاریخچهٔ نسخه‌های شخصیت (شماره، یادداشت، زمان، سبک) به‌شکلِ فهرستِ dict.
     ورودی: c: BrandCharacter؛ خروجی: list[dict].
     """
     return [{"version": v.version, "note": v.note, "created_at": v.created_at, "style": (v.doc or {}).get("style", "")} for v in c.versions.all()]
 
 
 def restore(c: BrandCharacter, version: int) -> BrandCharacter:
-    """بازیابی.
+    """شخصیت را به نسخهٔ version برمی‌گرداند؛ شخصیتِ قفل‌شده یا نسخهٔ ناموجود ⇒ خطا.
     ورودی: c: BrandCharacter، version: int؛ خروجی: BrandCharacter.
     اثر: نوشتن در دیتابیس؛ خطا: CharError؛ فراخوانی‌ها: D.normalize، c.save، CharError.
     """
@@ -224,7 +225,7 @@ def restore(c: BrandCharacter, version: int) -> BrandCharacter:
 
 @transaction.atomic
 def set_primary(c: BrandCharacter) -> BrandCharacter:
-    """تنظیمِ اصلی.
+    """شخصیت را «اصلیِ فروشگاه» می‌کند و از بقیه برمی‌دارد.
     ورودی: c: BrandCharacter؛ خروجی: BrandCharacter.
     اثر: نوشتن در دیتابیس؛ داخلِ تراکنش؛ مدل‌ها: BrandCharacter؛ فراخوانی‌ها: c.save.
     """
@@ -235,7 +236,7 @@ def set_primary(c: BrandCharacter) -> BrandCharacter:
 
 
 def primary(store) -> BrandCharacter | None:
-    """اصلی.
+    """شخصیتِ اصلیِ فروشگاه (یا تازه‌ترین اگر اصلی نیست)؛ نبود ⇒ None.
     ورودی: store؛ خروجی: BrandCharacter | None.
     برمی‌گرداند: BrandCharacter.objects.filter (store=store).order_by ('-is_primary',
     '-updated_at').first ()
@@ -245,7 +246,7 @@ def primary(store) -> BrandCharacter | None:
 
 @transaction.atomic
 def delete(c: BrandCharacter) -> None:
-    """حذف.
+    """شخصیت را حذف می‌کند؛ اگر اصلی بود شخصیتِ دیگری را جایگزین می‌کند.
     ورودی: c: BrandCharacter.
     اثر: نوشتن در دیتابیس؛ داخلِ تراکنش؛ مدل‌ها: BrandCharacter؛ فراخوانی‌ها: c.delete،
     nxt.save.
@@ -279,7 +280,7 @@ def publish_mascot(c: BrandCharacter) -> int:
 # ───────────────────────────── گزینه‌های ساخت
 
 def _opts_owner(c: BrandCharacter):
-    """مالکِ گزینه‌ها. (داخلی)
+    """شیءِ ساده‌ای با فقط role = نقشِ شخصیت، برای توابعِ گزینه‌ها که «صاحبِ گزینه» می‌خواهند.
     ورودی: c: BrandCharacter؛ خروجی: نتیجهٔ SimpleNamespace.
     برمی‌گرداند: types.SimpleNamespace (role=c.role)
     """
@@ -287,7 +288,7 @@ def _opts_owner(c: BrandCharacter):
 
 
 def clean_options(d: dict, c: BrandCharacter | None = None) -> dict:
-    """پاک‌سازیِ گزینه‌ها.
+    """گزینه‌های رندر را پاک‌سازی و اعتبارسنجی می‌کند (با درنظرگرفتنِ نقشِ شخصیت)؛ نامعتبر ⇒ خطا.
     ورودی: d: dict، c: BrandCharacter | None = None؛ خروجی: dict.
     خطا: CharError؛ فراخوانی‌ها: MS.clean_options، CharError، _opts_owner.
     """
@@ -298,7 +299,7 @@ def clean_options(d: dict, c: BrandCharacter | None = None) -> dict:
 
 
 def check_claims(opts: dict) -> None:
-    """بررسیِ ادعاها.
+    """بررسیِ «ادعاها»ی متنِ گزینه‌ها را به MS.check_claims می‌سپارد؛ تخلف ⇒ خطا.
     ورودی: opts: dict.
     کار: MS.check_claims (opts)
     """
@@ -308,7 +309,7 @@ def check_claims(opts: dict) -> None:
 # ───────────────────────────── پیش‌نمایش
 
 def _work_doc(c: BrandCharacter, d: dict | None) -> dict:
-    """سندِ کار. (داخلی)
+    """سندِ کاریِ شخصیت برای رندر: سندِ ذخیره‌شده (یا doc ِ ورودی) بعد از normalize.
     ورودی: c: BrandCharacter، d: dict | None؛ خروجی: dict.
     فراخوانی‌ها: D.normalize، store_logo.
     """
@@ -357,7 +358,7 @@ def figure_svg(c: BrandCharacter, d: dict) -> dict:
 # ───────────────────────────── رندر و ثبت
 
 def _logo_key(logo: Image.Image | None) -> str:
-    """کلیدِ لوگو. (داخلی)
+    """اثرِ انگشتِ لوگو (SHA1 از نسخهٔ ۱۶×۱۶) برای کلیدِ کَش؛ بدونِ لوگو ⇒ رشتهٔ ثابت.
     ورودی: logo: Image.Image | None؛ خروجی: str.
     """
     if logo is None:
@@ -366,7 +367,7 @@ def _logo_key(logo: Image.Image | None) -> str:
 
 
 def _key(c: BrandCharacter, kind: str, payload: dict, colours: list[str], logo: Image.Image | None, doc: dict | None = None) -> str:
-    """کلید. (داخلی)
+    """کلیدِ کَشِ رندر: SHA-256 از نوع، پارامترها، هشِ سند، نسخه، رنگ‌ها و لوگو.
     ورودی: c: BrandCharacter، kind: str، payload: dict، colours: list[str]، logo: Image.Image |
     None، doc: dict | None = None؛ خروجی: str.
     """
@@ -376,7 +377,7 @@ def _key(c: BrandCharacter, kind: str, payload: dict, colours: list[str], logo: 
 
 
 def _png(img: Image.Image) -> bytes:
-    """تابعِ «png». (داخلی)
+    """تصویرِ Pillow را به بایت‌های PNG تبدیل می‌کند.
     ورودی: img: Image.Image؛ خروجی: bytes.
     """
     buf = io.BytesIO()
@@ -385,7 +386,7 @@ def _png(img: Image.Image) -> bytes:
 
 
 def _hit(c: BrandCharacter, key: str) -> CharacterRender | None:
-    """برخورد. (داخلی)
+    """رندرِ کَش‌شدهٔ همین کلید را برمی‌گرداند؛ نبود یا فایلش پاک‌شده ⇒ None.
     ورودی: c: BrandCharacter، key: str؛ خروجی: CharacterRender | None.
     مدل‌ها: CharacterRender؛ فراخوانی‌ها: r.delete، photo.abs_path.
     """
@@ -401,7 +402,7 @@ def _hit(c: BrandCharacter, key: str) -> CharacterRender | None:
 
 
 def _write_file(c: BrandCharacter, key: str, ext: str, data: bytes) -> str:
-    """نوشتنِ فایل. (داخلی)
+    """بایت‌ها را در MEDIA_ROOT/brandchar/s<فروشگاه>/c<شخصیت>/<key>.<ext> می‌نویسد و مسیرِ نسبی را برمی‌گرداند.
     ورودی: c: BrandCharacter، key: str، ext: str، data: bytes؛ خروجی: str.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: parent.mkdir، path.write_bytes.
     """
@@ -413,7 +414,7 @@ def _write_file(c: BrandCharacter, key: str, ext: str, data: bytes) -> str:
 
 
 def _prune(c: BrandCharacter) -> None:
-    """هرس. (داخلی)
+    """رندرهای قدیمیِ شخصیت را (بیش از سقف) پاک می‌کند.
     ورودی: c: BrandCharacter.
     """
     old = list(CharacterRender.objects.filter(character=c).order_by("-pk").values_list("pk", flat=True)[MAX_RENDERS:])
@@ -423,7 +424,8 @@ def _prune(c: BrandCharacter) -> None:
 
 def _register(c: BrandCharacter, user, kind: str, key: str, png: bytes | None, title: str, size: tuple[int, int], params: dict, qa_res: dict | None, *, doc: dict | None = None,
               file: tuple[str, bytes] | None = None) -> CharacterRender:
-    """ثبت. (داخلی)
+    """خروجیِ رندر را ثبت می‌کند: فایل را می‌نویسد، (برای PNG) دارایی در ادیتورِ عکس می‌سازد و ردیفِ
+    CharacterRender را ذخیره می‌کند.
     ورودی: c: BrandCharacter، user، kind: str، key: str، png: bytes | None، title: str، size:
     tuple[int, int]، …؛ خروجی: CharacterRender.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: CharacterRender، PhotoAsset؛ فراخوانی‌ها: update_or_create،
@@ -466,7 +468,7 @@ def render_shot(c: BrandCharacter, user, d: dict) -> tuple[CharacterRender, bool
 
 
 def sticker_payload(d: dict) -> dict:
-    """بارِ درخواستِ استیکر.
+    """ورودیِ استیکر را پاک‌سازی می‌کند (پوز و متن)؛ پوزِ ناشناخته ⇒ thumbs_up.
     ورودی: d: dict؛ خروجی: dict.
     خطا: CharError؛ فراخوانی‌ها: CharError.
     """
@@ -501,7 +503,7 @@ def render_sticker(c: BrandCharacter, user, d: dict) -> tuple[CharacterRender, b
 
 
 def render_sheet(c: BrandCharacter, user) -> tuple[CharacterRender, bool]:
-    """رندرِ برگه.
+    """«برگهٔ شخصیت» (model sheet) را رندر می‌کند (با کَش)؛ برمی‌گرداند (ردیفِ رندر، از-کَش).
     ورودی: c: BrandCharacter، user؛ خروجی: tuple[CharacterRender, bool].
     فراخوانی‌ها: _work_doc، effective_brand، persona_data، _key، _hit، store_logo.
     """
@@ -519,7 +521,7 @@ def render_sheet(c: BrandCharacter, user) -> tuple[CharacterRender, bool]:
 
 
 def render_pdf(c: BrandCharacter, user) -> tuple[CharacterRender, bool]:
-    """رندرِ PDF.
+    """برگهٔ شخصیت را به‌صورتِ PDF رندر می‌کند (با کَش)؛ برمی‌گرداند (ردیفِ رندر، از-کَش).
     ورودی: c: BrandCharacter، user؛ خروجی: tuple[CharacterRender, bool].
     فراخوانی‌ها: _work_doc، effective_brand، persona_data، _key، _hit، store_logo.
     """
@@ -537,7 +539,7 @@ def render_pdf(c: BrandCharacter, user) -> tuple[CharacterRender, bool]:
 
 
 def render_svg(c: BrandCharacter, user, d: dict) -> tuple[CharacterRender, bool]:
-    """رندرِ SVG.
+    """شخصیت را با پوزِ درخواستی به SVG ِ برداری رندر می‌کند (با کَش)؛ برمی‌گرداند (ردیفِ رندر، از-کَش).
     ورودی: c: BrandCharacter، user، d: dict؛ خروجی: tuple[CharacterRender, bool].
     فراخوانی‌ها: _work_doc، effective_brand، _key، _hit، store_logo، R.svg.
     """
@@ -561,7 +563,7 @@ def render_svg(c: BrandCharacter, user, d: dict) -> tuple[CharacterRender, bool]
 
 
 def read_file(r: CharacterRender) -> bytes | None:
-    """خواندنِ فایل.
+    """بایت‌های فایلِ رندر را از MEDIA_ROOT می‌خواند؛ نبود ⇒ None.
     ورودی: r: CharacterRender؛ خروجی: bytes | None.
     فراخوانی‌ها: p.read_bytes.
     """
@@ -626,7 +628,7 @@ def run_check(c: BrandCharacter, *, flip_too: bool = True) -> dict:
 # ───────────────────────────── کاربرد
 
 def log_use(store, character, surface: str, ref: str = "", meta: dict | None = None, user=None) -> None:
-    """ثبت لاگِ استفاده از.
+    """یک «استفاده از شخصیت» (سطح، مرجع، فراداده) را ثبت می‌کند؛ هرگز خطا نمی‌دهد.
     ورودی: store، character، surface: str، ref: str = «»، meta: dict | None = None، user = None.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: UsageEvent؛ فراخوانی‌ها: objects.create.
     """
@@ -639,7 +641,7 @@ def log_use(store, character, surface: str, ref: str = "", meta: dict | None = N
 # ───────────────────────────── نمایش
 
 def asset_row(a: PhotoAsset | None) -> dict | None:
-    """ردیفِ دارایی.
+    """دارایی را برای پاسخ به dict تبدیل می‌کند (MS.asset_row).
     ورودی: a: PhotoAsset | None؛ خروجی: dict | None.
     برمی‌گرداند: MS.asset_row (a)
     """
@@ -647,7 +649,7 @@ def asset_row(a: PhotoAsset | None) -> dict | None:
 
 
 def render_dict(r: CharacterRender, *, cached: bool | None = None) -> dict:
-    """رندرِ دیکشنری.
+    """یک رندر را برای API به dict تبدیل می‌کند (نوع، نشانیِ تصویر و دانلود، cached).
     ورودی: r: CharacterRender، cached: bool | None = None؛ خروجی: dict.
     فراخوانی‌ها: r.get_kind_display، asset_row، photo.media_url.
     """
@@ -663,7 +665,7 @@ def render_dict(r: CharacterRender, *, cached: bool | None = None) -> dict:
 
 
 def character_dict(c: BrandCharacter, *, with_cover: bool = True) -> dict:
-    """شخصیت (دیکشنری).
+    """شخصیت را برای API به dict تبدیل می‌کند (سند، نقش، سبک، رنگ‌ها، جلد). (دیکشنری)
     ورودی: c: BrandCharacter، with_cover: bool = True؛ خروجی: dict.
     فراخوانی‌ها: D.normalize، D.palette، cover_row، photo.media_url.
     """
@@ -710,7 +712,7 @@ def ensure_cover(c: BrandCharacter, user) -> CharacterRender | None:
 
 
 def options_public() -> dict:
-    """گزینه‌ها عمومی.
+    """گزینه‌های قابلِ انتخابِ رندر را برای پنل می‌سازد (انتخاب‌ها و کلیدهای بولی با برچسبِ فارسی).
     خروجی: dict.
     فراخوانی‌ها: MS.options_public.
     """
@@ -730,7 +732,7 @@ def options_public() -> dict:
 
 
 def overview(store) -> dict:
-    """نمای کلی.
+    """نمای کلیِ شخصیتِ برندِ یک فروشگاه: شخصیت‌ها + پرسونا + آمارِ استفاده.
     ورودی: store؛ خروجی: dict.
     مدل‌ها: BrandCharacter؛ فراخوانی‌ها: persona_store.public، character_dict، B.roles_public،
     options_public، copy_guard.suggested_lines، usage.summary.

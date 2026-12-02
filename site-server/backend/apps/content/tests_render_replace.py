@@ -26,7 +26,7 @@ TEMP_MEDIA = tempfile.mkdtemp(prefix="nm-render-replace-")
 
 
 def run_inline(job, task, *args, **kwargs):
-    """اجرای درون‌خطی.
+    """کار را همان‌جا و هم‌زمان اجرا می‌کند (به‌جای صف).
     ورودی: job، task، *args، **kwargs.
     """
     task(*args, **kwargs)
@@ -34,7 +34,7 @@ def run_inline(job, task, *args, **kwargs):
 
 
 def media(i, ref, at, end, **extra):
-    """رسانه.
+    """یک کلیپِ رسانهٔ نمونه با مرجع و زمان.
     ورودی: i، ref، at، end، **extra؛ خروجی: dict.
     """
     return {"id": f"c{i}", "type": "media", "ref": ref, "label": "x", "kind": "video", "at": at, "start": 0, "end": end, "src": 4, "opacity": 1, "x": 0, "y": 0, "width": 1,
@@ -68,7 +68,7 @@ class RenderReplaceTests(TestCase):
         self.up = UploadedVideo.objects.create(store=self.store, title="منبع", video="uploads/videos/rr_src.mp4", state="READY", duration=4.0, has_audio=True)
 
     def data(self, **extra):
-        """داده.
+        """دادهٔ پروژهٔ نمونه.
         ورودی: **extra؛ خروجی: dict.
         فراخوانی‌ها: media.
         """
@@ -79,7 +79,7 @@ class RenderReplaceTests(TestCase):
             "global_ops": [], "markers": [], **extra}
 
     def go(self, data, export):
-        """متدِ «go».
+        """«رندر و جایگزینی» را اجرا می‌کند.
         ورودی: data، export؛ خروجی: tuple (2 مقدار).
         اثر: نوشتن در دیتابیس؛ مدل‌ها: VideoProject، Job؛ فراخوانی‌ها: objects.create،
         project.refresh_from_db، patch، client.post، r.json.
@@ -93,7 +93,7 @@ class RenderReplaceTests(TestCase):
         return project, job
 
     def test_only_the_marked_range_is_rendered_and_becomes_a_media_file(self):
-        """آزمون: only the marked range is rendered and becomes a media file."""
+        """آزمون: فقط بازهٔ علامت‌خورده رندر می‌شود و فایلِ رسانه می‌شود."""
         project, job = self.go(self.data(inout={"in": 1.0, "out": 3.0}), {"replace": True})
         self.assertEqual(job.state, Job.State.COMPLETED, job.error)
         ref = job.result["replace_ref"]
@@ -109,7 +109,7 @@ class RenderReplaceTests(TestCase):
         self.assertEqual(project.render_info["replaced"][str(job.id)]["ref"], ref)
 
     def test_the_file_is_not_a_normal_export_and_the_project_output_is_untouched(self):
-        """آزمون: the file is not a normal export and the project output is untouched."""
+        """آزمون: فایل خروجیِ عادی نیست و خروجیِ پروژه دست‌نخورده است."""
         project, job = self.go(self.data(inout={"in": 0.5, "out": 2.5}), {"replace": True})
         self.assertEqual(job.state, Job.State.COMPLETED, job.error)
         self.assertFalse(project.output)
@@ -117,14 +117,14 @@ class RenderReplaceTests(TestCase):
         self.assertEqual(project.state, VideoProject.State.DRAFT)
 
     def test_whole_video_tools_are_skipped_for_a_replacement(self):
-        """آزمون: whole video tools are skipped for a replacement."""
+        """آزمون: ابزارهای کلِ ویدیو برای جایگزینی رد می‌شوند."""
         data = self.data(inout={"in": 0.0, "out": 2.0}, global_ops=[{"tool": "brightness", "params": {"value": 10}}])
         with patch("apps.content.tasks_editing.agent.plan", side_effect=AssertionError("program tools must not run")):
             _, job = self.go(data, {"replace": True})
         self.assertEqual(job.state, Job.State.COMPLETED, job.error)
 
     def test_the_new_file_is_a_valid_clip_source_for_the_same_shop(self):
-        """آزمون: the new file is a valid clip source for the same shop."""
+        """آزمون: فایلِ تازه منبعِ کلیپِ معتبر برای همان فروشگاه است."""
         _, job = self.go(self.data(inout={"in": 1.0, "out": 2.5}), {"replace": True})
         ref = job.result["replace_ref"]
         info = editor_project.describe(self.store, ref)
@@ -135,7 +135,7 @@ class RenderReplaceTests(TestCase):
             editor_project.describe(other, ref)
 
     def test_a_replace_without_a_range_fails_with_a_clear_reason_and_nothing_is_created(self):
-        """آزمون: a replace without a range fails with a clear reason and nothing is created."""
+        """آزمون: جایگزینی بدونِ بازه با دلیلِ روشن شکست می‌خورد و چیزی نمی‌سازد."""
         before = UploadedVideo.objects.count()
         _, job = self.go(self.data(), {"replace": True})
         self.assertEqual(UploadedVideo.objects.count(), before)
@@ -144,7 +144,7 @@ class RenderReplaceTests(TestCase):
             self.assertNotIn("replace_ref", job.result)
 
     def test_the_renders_list_tells_the_panel_which_file_each_replacement_made(self):
-        """آزمون: the renders list tells the panel which file each replacement made."""
+        """آزمون: فهرستِ رندرها به پنل می‌گوید هر جایگزینی چه فایلی ساخت."""
         project, job = self.go(self.data(inout={"in": 1.0, "out": 3.0}), {"replace": True})
         r = self.client.get(f"{self.base}/editor/projects/{project.pk}/renders/")
         self.assertEqual(r.status_code, 200)
@@ -154,6 +154,6 @@ class RenderReplaceTests(TestCase):
         self.assertEqual(body["exports"], [])
 
     def test_replace_flag_is_a_strict_boolean(self):
-        """آزمون: replace flag is a strict boolean."""
+        """آزمون: پرچمِ جایگزینی بولیِ سخت است."""
         t = tl.from_project({**self.data(inout={"in": 1, "out": 2}), "export": {"replace": "yes"}}, lambda ref: {"path": str(self.src), "kind": "video", "has_audio": True, "duration": 4.0, "width": 240, "height": 426})
         self.assertIs(t.export["replace"], False)

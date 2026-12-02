@@ -26,7 +26,7 @@ INK = (31, 36, 48, 255)
 
 
 def _fa(v) -> str:
-    """فارسی. (داخلی)
+    """عددها را با رقم‌های فارسی می‌نویسد.
     ورودی: v؛ خروجی: str.
     برمی‌گرداند: str (v).translate (str.maketrans ('0123456789', '۰۱۲۳۴۵۶۷۸۹'))
     """
@@ -34,7 +34,7 @@ def _fa(v) -> str:
 
 
 def _rgb(hx: str) -> tuple[int, int, int]:
-    """تابعِ «rgb». (داخلی)
+    """رنگِ hex را به (R, G, B) تبدیل می‌کند.
     ورودی: hx: str؛ خروجی: tuple[int, int, int].
     """
     h = hx.lstrip("#")
@@ -43,7 +43,7 @@ def _rgb(hx: str) -> tuple[int, int, int]:
 
 def _cell(doc: dict, size: tuple[int, int], *, pose: str = "stand", expression: str = "neutral", flip: bool = False, zoom_head: bool = False,
           logo: Image.Image | None = None, prop: str | None = "none", style: str | None = None) -> Image.Image:
-    """سلول. (داخلی)
+    """یک خانهٔ برگهٔ مدل را می‌کشد: شخصیت با ژست و حالتِ مشخص در اندازهٔ size.
     ورودی: doc: dict، size: tuple[int, int]، pose: str = «stand»، expression: str = «neutral»،
     flip: bool = False، zoom_head: bool = False، logo: Image.Image | None = None، …؛ خروجی:
     Image.Image.
@@ -74,7 +74,7 @@ def _cell(doc: dict, size: tuple[int, int], *, pose: str = "stand", expression: 
 
 def model_sheet(doc: dict, *, title: str = "", store_name: str = "", version: int | None = None, logo: Image.Image | None = None, persona: dict | None = None,
                 brand: list[str] | None = None) -> Image.Image:
-    """برگهٔ مدل.
+    """برگهٔ مدلِ شخصیت (هویت، نمای اصلی و آینه‌ای، کلیدِ رنگ، حالت‌های چهره و ژست‌ها) را به‌صورتِ تصویر می‌سازد.
     ورودی: doc: dict، title: str = «»، store_name: str = «»، version: int | None = None، logo:
     Image.Image | None = None، persona: dict | None = None، brand: list[str] | None = None؛
     خروجی: Image.Image.
@@ -91,7 +91,7 @@ def model_sheet(doc: dict, *, title: str = "", store_name: str = "", version: in
         text.draw_text(sheet, store_name, (W // 2, 36), 36, fill="#c8cedc", anchor="ma", max_w=500)
 
     def label(x, y, txt, px=30, anchor="ma", fill="#3c404c", weight=800):
-        """برچسب. (تودرتو)
+        """یک برچسبِ متنی را در مختصاتِ داده‌شده روی برگه می‌کشد.
         ورودی: x، y، txt، px = 30، anchor = «ma»، fill = «#3c404c»، weight = 800.
         کار: text.draw_text (sheet, txt, (x, y), px, fill=fill, anchor=anchor, max_w=700,
         weight=weight)

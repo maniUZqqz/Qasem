@@ -53,7 +53,7 @@ class RefError(tl.TimelineError):
 
 
 def parse_ref(ref: str) -> tuple[str, int]:
-    """تجزیهٔ مرجع.
+    """مرجعِ «kind:pk» را به (نوع، شناسه) می‌شکند.
     ورودی: ref: str؛ خروجی: tuple[str, int].
     خطا: RefError؛ فراخوانی‌ها: RefError.
     """
@@ -97,7 +97,7 @@ def _probe(path: Path) -> dict:
 
 
 def _field_path(field) -> Path | None:
-    """مسیرِ فیلد. (داخلی)
+    """مسیرِ فایلِ یک FileField؛ خالی یا خطا ⇒ None.
     ورودی: field؛ خروجی: Path | None.
     """
     try:
@@ -110,7 +110,7 @@ def _field_path(field) -> Path | None:
 
 
 def proxy_path(kind: str, pk: int) -> Path:
-    """مسیرِ پراکسی.
+    """مسیرِ فایلِ پروکسی (نسخهٔ سبکِ ویدیو) برای یک منبع.
     ورودی: kind: str، pk: int؛ خروجی: Path.
     خطا: RefError؛ فراخوانی‌ها: RefError.
     """
@@ -122,7 +122,7 @@ def proxy_path(kind: str, pk: int) -> Path:
 
 
 def _rel_url(path: Path) -> str:
-    """نشانیِ نسبی. (داخلی)
+    """نشانیِ عمومیِ مسیرِ داخلِ MEDIA_ROOT.
     ورودی: path: Path؛ خروجی: str.
     برمی‌گرداند: settings.MEDIA_URL.rstrip ('/') + '/' + media.media_rel (path)
     """
@@ -240,7 +240,7 @@ def describe(store, ref: str) -> dict:
 
 
 def public(item: dict) -> dict:
-    """عمومی.
+    """آیتمِ منبع را برای پاسخ آماده می‌کند: کلیدِ داخلیِ path را برمی‌دارد.
     ورودی: item: dict؛ خروجی: dict.
     برمی‌گرداند: {k: v for (k, v) in item.items () if k != 'path'}
     """
@@ -256,7 +256,7 @@ def bin_items(store, limit: int = 40) -> dict:
     from .models import UploadedVideo, VideoScript
 
     def safe(ref):
-        """امن. (تودرتو)
+        """توصیفِ یک مرجع را با گرفتنِ خطا می‌دهد؛ خطا ⇒ None.
         ورودی: ref؛ خروجی: نتیجهٔ public | None.
         فراخوانی‌ها: public، describe.
         """
@@ -293,7 +293,7 @@ def sources(store):
     cache: dict[str, dict] = {}
 
     def resolve(ref: str) -> dict:
-        """تعیین. (تودرتو)
+        """مرجع را (با کَشِ محلی) به توصیفش تبدیل می‌کند.
         ورودی: ref: str؛ خروجی: dict.
         فراخوانی‌ها: locate، stack.enter_context، _probe، media.reading.
         """
@@ -325,7 +325,7 @@ def sources(store):
 def check(store, data: dict) -> dict:
     """Would this project render? Same rules as the renderer, without touching a frame."""
     def resolve(ref):
-        """تعیین. (تودرتو)
+        """مرجعِ ویدیو را توصیف می‌کند (describe) تا بررسیِ مدیا استفاده کند.
         ورودی: ref؛ خروجی: dict با کلیدهای path/kind/has_audio/duration/width/height.
         فراخوانی‌ها: describe.
         """
@@ -350,7 +350,7 @@ _SRT_TIME = re.compile(r"(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.
 
 
 def parse_srt(text: str) -> list[dict]:
-    """تجزیهٔ زیرنویس SRT.
+    """زیرنویسِ SRT را به فهرستِ {start, end, text} تبدیل می‌کند.
     ورودی: text: str؛ خروجی: list[dict].
     فراخوانی‌ها: m.groups، strip_bidi.
     """

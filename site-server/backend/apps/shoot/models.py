@@ -58,7 +58,7 @@ class ShootSession(TimeStampedModel):
 
     @property
     def dir_rel(self) -> str:
-        """ویژگیِ محاسبه‌شده (property): نسبیِ پوشه.
+        """ویژگیِ محاسبه‌شده (property): پوشهٔ نسبیِ فایل‌های جلسهٔ فیلم‌برداری (shoot/s<pk>).
         خروجی: str.
         برمی‌گرداند: f'shoot/s{self.pk}'
         """

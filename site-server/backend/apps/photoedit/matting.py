@@ -32,7 +32,7 @@ _sess_path: str | None = None
 
 
 def model_path() -> Path | None:
-    """مسیرِ مدل.
+    """مسیرِ مدلِ ONNX ِ حذفِ پس‌زمینه روی این ماشین؛ نبود ⇒ None.
     خروجی: Path | None.
     فراخوانی‌ها: stat.
     """
@@ -45,7 +45,7 @@ def model_path() -> Path | None:
 
 
 def available() -> bool:
-    """در دسترس.
+    """آیا مدلِ ONNX برای حذفِ پس‌زمینه در دسترس است؟
     خروجی: bool.
     فراخوانی‌ها: model_path.
     """
@@ -59,7 +59,7 @@ def available() -> bool:
 
 
 def _session():
-    """نشست. (داخلی)
+    """نشستِ ONNX را (با کَش) برای مدلِ پیدا‌شده می‌سازد.
     خروجی: None | مقدارِ _sess.
     فراخوانی‌ها: model_path، ort.SessionOptions، ort.InferenceSession.
     """

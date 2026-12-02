@@ -56,7 +56,7 @@ OUTPUTS = {"WanFirstLastFrameToVideo": 3, "WanFunInpaintToVideo": 3, "LoadImage"
 
 
 def _agent_module():
-    """ماژولِ عامل. (داخلی)
+    """ماژولِ agent.py ِ پردازش را برای آزمون بار می‌کند.
     خروجی: مقدارِ mod.
     خطا: SkipTest؛ فراخوانی‌ها: SkipTest، spec_from_file_location، module_from_spec،
     loader.exec_module.
@@ -88,13 +88,13 @@ class FakeComfy:
             do_POST.
             """
             def log_message(self, *a):
-                """ثبت لاگِ پیام. (تودرتو)
+                """لاگِ سرورِ ساختگی را خاموش می‌کند.
                 ورودی: *a.
                 """
                 pass
 
             def _send(self, code, body, ctype="application/json"):
-                """ارسال. (داخلی، تودرتو)
+                """پاسخِ JSON ِ ساختگی را می‌فرستد.
                 ورودی: code، body، ctype = «application/json».
                 فراخوانی‌ها: self.send_response، self.send_header، self.end_headers.
                 """
@@ -106,7 +106,7 @@ class FakeComfy:
                 self.wfile.write(data)
 
             def do_GET(self):
-                """گرفتنِ do. (تودرتو)
+                """GET ِ ComfyUIِ ساختگی.
                 خروجی: نتیجهٔ _send.
                 فراخوانی‌ها: urlparse، self._send، parse_qs.
                 """
@@ -121,7 +121,7 @@ class FakeComfy:
                 return self._send(200, {})
 
             def do_POST(self):
-                """پستِ do. (تودرتو)
+                """POST ِ ComfyUIِ ساختگی (آپلود و prompt).
                 خروجی: نتیجهٔ _send.
                 فراخوانی‌ها: self._send، fake.validate، fake.execute، uuid.uuid4.
                 """
@@ -151,7 +151,7 @@ class FakeComfy:
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     def validate(self, graph) -> list:
-        """اعتبارسنجی.
+        """گراف را اعتبارسنجی می‌کند و خطاها را برمی‌گرداند.
         ورودی: graph؛ خروجی: list.
         """
         errs = []
@@ -177,7 +177,7 @@ class FakeComfy:
         return errs
 
     def _first_image(self, graph, ref):
-        """تصویرِ اول. (داخلی)
+        """اولین تصویرِ مرجعِ یک node ِ گراف.
         ورودی: graph، ref؛ خروجی: None | نتیجهٔ asarray.
         فراخوانی‌ها: np.asarray، convert، io.BytesIO.
         """
@@ -190,7 +190,7 @@ class FakeComfy:
         return np.asarray(Image.open(io.BytesIO(self.uploads[node["inputs"]["image"]])).convert("RGB"), np.float32)
 
     def execute(self, graph) -> dict:
-        """متدِ «execute».
+        """گراف را اجرا و خروجی‌ها را برمی‌گرداند.
         ورودی: graph؛ خروجی: dict.
         اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: self._first_image، resize، io.BytesIO، img.save،
         buf.getvalue، np.full.
@@ -225,7 +225,7 @@ class FakeComfy:
         return {"status": {"status_str": "success", "completed": True, "messages": []}, "outputs": outputs}
 
     def close(self):
-        """بستن.
+        """سرورِ ComfyUIِ ساختگی را می‌بندد.
         فراخوانی‌ها: server.shutdown.
         """
         self.server.shutdown()
@@ -250,34 +250,34 @@ class FakeJob:
         self.reports = []
 
     def out(self, name):
-        """خروج.
+        """مسیرِ فایلِ خروجیِ کار را (با ساختنِ پوشه) برمی‌گرداند.
         ورودی: name؛ خروجی: نتیجهٔ join.
         """
         os.makedirs(self.outputs, exist_ok=True)
         return os.path.join(self.outputs, os.path.basename(name))
 
     def input_path(self, name):
-        """مسیرِ ورودی.
+        """مسیرِ فایلِ ورودیِ کار را برمی‌گرداند.
         ورودی: name.
         """
         p = os.path.join(self.inputs, os.path.basename(name))
         return p if os.path.isfile(p) else None
 
     def input_bytes(self, name):
-        """ورودی (بایت).
+        """بایت‌های فایلِ ورودیِ کار را می‌خواند. (بایت)
         ورودی: name؛ خروجی: نتیجهٔ read.
         """
         return open(self.input_path(name), "rb").read()
 
     def progress(self, fraction, message=""):
-        """پیشرفت.
+        """پیشرفتِ کار (کسر و پیام) را ثبت می‌کند.
         ورودی: fraction، message = «».
         """
         self.reports.append((fraction, message))
 
 
 def _info(n=600, fps=30.0, w=1280, h=720):
-    """اطلاعات. (داخلی)
+    """اطلاعاتِ ویدیوی ساختگیِ ۶۰۰ فریمی.
     ورودی: n = 600، fps = 30.0، w = 1280، h = 720؛ خروجی: dict با کلیدهای
     n_frames/fps/fps_num/fps_den/width/height.
     """
@@ -302,7 +302,7 @@ class AgentWithFakeComfyTests(SimpleTestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def _run(self, plan, context_names):
-        """اجرا. (داخلی)
+        """عامل را با ComfyUIِ ساختگی روی طرح و نامِ زمینه‌ها اجرا می‌کند.
         ورودی: plan، context_names؛ خروجی: tuple (2 مقدار).
         اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: planmod.build_graph،
         FakeJob، agent.h_comfy_graph، stitch.gen_index_files، shutil.rmtree، save.
@@ -332,14 +332,14 @@ class AgentWithFakeComfyTests(SimpleTestCase):
         return meta, names
 
     def test_single_flf_chunk(self):
-        """آزمون: single flf chunk."""
+        """آزمون: یک تکهٔ flf."""
         plan = planmod.make_plan(_info(), 200, 259)
         meta, names = self._run(plan, ["nmregen_t_s0.png", "nmregen_t_e0.png"])
         self.assertEqual(meta["engine"], "comfyui")
         self.assertEqual(len(names), plan["chunks"][0]["length"])
 
     def test_chained_chunks_with_motion_context(self):
-        """آزمون: chained chunks with motion context."""
+        """آزمون: تکه‌های زنجیره‌ای با بافتِ حرکت."""
         plan = planmod.make_plan(_info(), 100, 459, context=5)       # ۱۲ ثانیه ⇐ چند تکه
         self.assertGreater(len(plan["chunks"]), 1)
         names = [f"nmregen_t_s{i}.png" for i in range(5)] + [f"nmregen_t_e{i}.png" for i in range(5)]
@@ -347,6 +347,6 @@ class AgentWithFakeComfyTests(SimpleTestCase):
         self.assertEqual(len(out), sum(c["length"] for c in plan["chunks"]))
 
     def test_fun_inp_engine(self):
-        """آزمون: fun inp engine."""
+        """آزمون: موتورِ fun inp."""
         plan = planmod.make_plan(_info(), 0, 40, engine="fun_inp_13b")   # از اولِ ویدیو: فقط فریمِ انتها
         self._run(plan, ["nmregen_t_e0.png"])

@@ -39,7 +39,7 @@ class ComputeNodeAdmin(admin.ModelAdmin):
 
     @admin.display(description="وضعیت")
     def online_badge(self, obj):
-        """نشانِ آنلاین.
+        """نشانِ رنگیِ وضعِ گره در فهرستِ ادمین: غیرفعال، آنلاین یا آفلاین.
         ورودی: obj؛ خروجی: نتیجهٔ format_html.
         فراخوانی‌ها: admin.display، format_html.
         """
@@ -51,7 +51,7 @@ class ComputeNodeAdmin(admin.ModelAdmin):
 
     @admin.display(description="توانایی‌ها")
     def capability_list(self, obj):
-        """توانایی (فهرست).
+        """توانمندی‌های فعالِ گره را (به‌جز کلیدهای فنی) به‌شکلِ فهرستِ خوانا نشان می‌دهد. (فهرست)
         ورودی: obj.
         فراخوانی‌ها: admin.display.
         """
@@ -63,7 +63,8 @@ class ComputeNodeAdmin(admin.ModelAdmin):
 
     @admin.action(description="توکنِ تازه بساز (سرور باید با فایلِ راه‌اندازیِ جدید اجرا شود)")
     def rotate_token(self, request, queryset):
-        """چرخاندنِ توکن.
+        """اکشنِ ادمین: توکنِ گره‌های انتخاب‌شده را عوض می‌کند (توکنِ قبلی از کار می‌افتد) و
+        تعدادشان را اعلام می‌کند.
         ورودی: request، queryset.
         اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: admin.action، self.message_user، new_token،
         node.save.
@@ -75,7 +76,7 @@ class ComputeNodeAdmin(admin.ModelAdmin):
 
     @admin.action(description="فعال کن")
     def enable_nodes(self, request, queryset):
-        """فعال‌سازیِ گره‌ها.
+        """اکشنِ ادمین: گره‌های انتخاب‌شده را فعال می‌کند.
         ورودی: request، queryset.
         کار: queryset.update (enabled=True)
         """
@@ -83,7 +84,7 @@ class ComputeNodeAdmin(admin.ModelAdmin):
 
     @admin.action(description="غیرفعال کن (دیگر کار نمی‌گیرد)")
     def disable_nodes(self, request, queryset):
-        """غیرفعال‌سازیِ گره‌ها.
+        """اکشنِ ادمین: گره‌های انتخاب‌شده را غیرفعال می‌کند (دیگر کار نمی‌گیرند).
         ورودی: request، queryset.
         کار: queryset.update (enabled=False)
         """
@@ -117,7 +118,7 @@ class ComputeJobAdmin(admin.ModelAdmin):
 
     @admin.display(description="کار", ordering="uid")
     def short_uid(self, obj):
-        """شناسهٔ یکتای کوتاه.
+        """ستونِ فهرست: ۸ نویسهٔ اولِ شناسهٔ یکتای کار.
         ورودی: obj.
         برمی‌گرداند: str (obj.uid)[:8]
         """
@@ -125,7 +126,7 @@ class ComputeJobAdmin(admin.ModelAdmin):
 
     @admin.display(description="پیشرفت", ordering="progress")
     def progress_pct(self, obj):
-        """درصدِ پیشرفت.
+        """ستونِ فهرست: پیشرفتِ کار به درصد.
         ورودی: obj؛ خروجی: str.
         برمی‌گرداند: f'{int (obj.progress * 100)}٪'
         """
@@ -133,7 +134,7 @@ class ComputeJobAdmin(admin.ModelAdmin):
 
     @admin.action(description="لغو کن")
     def cancel_jobs(self, request, queryset):
-        """لغوی کار‌ها.
+        """اکشنِ ادمین: کارهای انتخاب‌شده را لغو می‌کند و تعدادِ لغوشده را اعلام می‌کند.
         ورودی: request، queryset.
         فراخوانی‌ها: admin.action، self.message_user، services.cancel.
         """
@@ -146,7 +147,7 @@ class ComputeJobAdmin(admin.ModelAdmin):
 
     @admin.action(description="دوباره در صف بگذار (برای کارِ ناموفق)")
     def requeue_jobs(self, request, queryset):
-        """بازگرداندن به صفِ کار‌ها.
+        """اکشنِ ادمین: کارهای ناموفق/لغوشدهٔ انتخاب‌شده را دوباره در صف می‌گذارد.
         ورودی: request، queryset.
         اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: admin.action، self.message_user، job.save.
         """
@@ -165,7 +166,7 @@ class ComputeJobAdmin(admin.ModelAdmin):
         self.message_user(request, f"{n} کار دوباره در صف رفت.", messages.SUCCESS)
 
     def has_add_permission(self, request):
-        """آیا «دسترسیِ افزودن» وجود دارد؟
+        """افزودنِ دستیِ کار در ادمین ممنوع است (کارها از پنل/برنامه ساخته می‌شوند).
         ورودی: request؛ خروجی: bool.
         برمی‌گرداند: False
         """
@@ -186,14 +187,14 @@ class ComputeNodeLogAdmin(admin.ModelAdmin):
 
     @admin.display(description="پیام")
     def short_message(self, obj):
-        """پیامِ کوتاه.
+        """ستونِ فهرست: ۱۴۰ نویسهٔ اولِ پیامِ لاگ.
         ورودی: obj.
         برمی‌گرداند: obj.message[:140]
         """
         return obj.message[:140]
 
     def has_add_permission(self, request):
-        """آیا «دسترسیِ افزودن» وجود دارد؟
+        """افزودنِ دستیِ لاگ در ادمین ممنوع است (لاگ را گره می‌فرستد).
         ورودی: request؛ خروجی: bool.
         برمی‌گرداند: False
         """
@@ -210,14 +211,14 @@ class ComputeSettingsAdmin(admin.ModelAdmin):
     list_display = ("__str__", "image_video_node", "updated_at")
 
     def has_add_permission(self, request):
-        """آیا «دسترسیِ افزودن» وجود دارد؟
+        """فقط یک ردیفِ تنظیماتِ صف مجاز است؛ افزودن فقط وقتی هنوز ردیفی نیست.
         ورودی: request.
         برمی‌گرداند: not ComputeSettings.objects.exists ()
         """
         return not ComputeSettings.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
-        """آیا «دسترسیِ حذف» وجود دارد؟
+        """حذفِ تنظیماتِ صف در ادمین ممنوع است.
         ورودی: request، obj = None؛ خروجی: bool.
         برمی‌گرداند: False
         """

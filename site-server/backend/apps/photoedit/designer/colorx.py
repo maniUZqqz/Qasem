@@ -22,7 +22,7 @@ WCAG_LARGE = 3.0        # متنِ درشت (≥ ۱۸٫۶۷px پررنگ یا �
 
 
 def is_hex(v) -> bool:
-    """آیا «هگز» برقرار است؟
+    """آیا مقدار یک رنگِ hex معتبر است؟
     ورودی: v؛ خروجی: bool.
     برمی‌گرداند: isinstance (v, str) and bool (_HEX.match (v))
     """
@@ -30,7 +30,7 @@ def is_hex(v) -> bool:
 
 
 def hex_to_rgb(h: str) -> tuple[int, int, int]:
-    """هگز به RGB.
+    """رنگِ hex را به (R, G, B) تبدیل می‌کند.
     ورودی: h: str؛ خروجی: tuple[int, int, int].
     """
     h = h.lstrip("#")
@@ -38,7 +38,7 @@ def hex_to_rgb(h: str) -> tuple[int, int, int]:
 
 
 def rgb_to_hex(rgb) -> str:
-    """RGB به هگز.
+    """(R, G, B) را به hex ِ ۶رقمی تبدیل می‌کند.
     ورودی: rgb؛ خروجی: str.
     """
     r, g, b = (max(0, min(255, int(round(float(v))))) for v in rgb)
@@ -46,7 +46,7 @@ def rgb_to_hex(rgb) -> str:
 
 
 def _lin(c):
-    """تابعِ «lin». (داخلی)
+    """مقدارِ کانال‌ها را به خطی (برای محاسبهٔ روشنایی) تبدیل می‌کند.
     ورودی: c؛ خروجی: نتیجهٔ where.
     """
     c = np.asarray(c, dtype=np.float64) / 255.0
@@ -92,7 +92,7 @@ def region_contrast(text_rgb, pixels, pct: float = 10.0) -> float:
 
 
 def mix(a: str, b: str, t: float) -> str:
-    """میکس.
+    """ترکیبِ خطیِ دو رنگِ hex با نسبتِ t.
     ورودی: a: str، b: str، t: float؛ خروجی: str.
     """
     ra, rb = hex_to_rgb(a), hex_to_rgb(b)
@@ -100,7 +100,7 @@ def mix(a: str, b: str, t: float) -> str:
 
 
 def to_hsl(h: str) -> tuple[float, float, float]:
-    """به HSL.
+    """رنگِ hex را به (رنگ‌مایه، اشباع، روشنایی) تبدیل می‌کند.
     ورودی: h: str؛ خروجی: tuple[float, float, float].
     """
     r, g, b = (v / 255.0 for v in hex_to_rgb(h))
@@ -109,7 +109,7 @@ def to_hsl(h: str) -> tuple[float, float, float]:
 
 
 def from_hsl(h: float, s: float, l: float) -> str:
-    """از HSL.
+    """از (رنگ‌مایه، اشباع، روشنایی) رنگِ hex می‌سازد.
     ورودی: h: float، s: float، l: float؛ خروجی: str.
     """
     r, g, b = colorsys.hls_to_rgb((h % 360.0) / 360.0, max(0.0, min(1.0, l)), max(0.0, min(1.0, s)))
@@ -117,7 +117,7 @@ def from_hsl(h: float, s: float, l: float) -> str:
 
 
 def with_lightness(h: str, l: float, s: float | None = None) -> str:
-    """با lightness.
+    """روشنایی رنگ را روی l (و اشباع را روی s اگر داده شد) می‌گذارد.
     ورودی: h: str، l: float، s: float | None = None؛ خروجی: str.
     """
     hh, ss, _ = to_hsl(h)
@@ -141,7 +141,7 @@ _NAMES = [  # (فام، نام) — برای توضیحِ پالت به فارس
 
 
 def name_fa(h: str) -> str:
-    """نام (فارسی).
+    """نامِ فارسیِ تقریبیِ رنگ (قرمز، آبی، ...) از روی رنگ‌مایه و روشنایی. (فارسی)
     ورودی: h: str؛ خروجی: str.
     فراخوانی‌ها: to_hsl.
     """

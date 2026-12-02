@@ -29,7 +29,7 @@ HARDWARE = "RTX 3060 · 8cpu · Linux"
 
 
 def _row(**kwargs):
-    """ردیف. (داخلی)
+    """ردیفِ اندازه‌گیریِ نمونه.
     ورودی: **kwargs؛ خروجی: نتیجهٔ create.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: RenderMetric؛ فراخوانی‌ها: objects.create.
     """
@@ -58,12 +58,12 @@ class RecordingTests(TestCase):
         self.assertAlmostEqual(row.minutes_per_unit, 3.0, places=2)
 
     def test_the_slow_run_is_recorded_as_what_it_was(self):
-        """آزمون: the slow run is recorded as what it was."""
+        """آزمون: اجرای کند همان‌گونه که بود ثبت می‌شود."""
         row = _row(duration_s=2700.0)  # the remembered 45-minute run
         self.assertAlmostEqual(row.minutes_per_unit, 9.0, places=2)
 
     def test_the_context_manager_times_the_body(self):
-        """آزمون: the context manager times the body."""
+        """آزمون: مدیرِ زمینه بدنه را زمان می‌گیرد."""
         with metrics.measured(
             RenderMetric.Kind.IMAGE, "flux_txt2img@v1", job=self.job, store=self.store,
         ):
@@ -85,7 +85,7 @@ class RecordingTests(TestCase):
         self.assertEqual(row.error_kind, "ValueError")
 
     def test_the_real_exception_is_not_swallowed(self):
-        """آزمون: the real exception is not swallowed."""
+        """آزمون: استثنای واقعی بلعیده نمی‌شود."""
         with self.assertRaises(RuntimeError):
             with metrics.measured(RenderMetric.Kind.IMAGE, "x"):
                 raise RuntimeError("boom")
@@ -123,7 +123,7 @@ class SummaryTests(TestCase):
         self.assertEqual(summary["minutes_per_unit_max"], 9.0)
 
     def test_failures_raise_the_effective_cost(self):
-        """آزمون: failures raise the effective cost."""
+        """آزمون: شکست‌ها هزینهٔ مؤثر را بالا می‌برند."""
         _row(duration_s=900.0)                    # 3 min/s, ok
         _row(duration_s=900.0)                    # 3 min/s, ok
         _row(duration_s=900.0, succeeded=False)   # wasted
@@ -146,7 +146,7 @@ class SummaryTests(TestCase):
         self.assertEqual({r["hardware"] for r in summary}, {HARDWARE, "RTX 4090 · 16cpu · Linux"})
 
     def test_engines_are_reported_separately(self):
-        """آزمون: engines are reported separately."""
+        """آزمون: موتورها جدا گزارش می‌شوند."""
         _row()
         _row(kind=RenderMetric.Kind.IMAGE, engine="flux_txt2img@v1", duration_s=60, output_units=1)
 
@@ -154,21 +154,21 @@ class SummaryTests(TestCase):
         self.assertEqual(len(summary), 2)
 
     def test_nothing_measured_reports_nothing(self):
-        """آزمون: nothing measured reports nothing."""
+        """آزمون: چیزی اندازه‌گیری نشده یعنی گزارشی نیست."""
         self.assertEqual(metrics.summarise(), [])
 
 
 class BenchmarkCommandTests(TestCase):
     """گروهِ آزمون‌های «فرمانِ محک» — 5 آزمون."""
     def test_with_no_data_it_says_so_instead_of_printing_zeros(self):
-        """آزمون: with no data it says so instead of printing zeros."""
+        """آزمون: بدونِ داده می‌گوید نه اینکه صفر چاپ کند."""
         out = StringIO()
         call_command("benchmark", stdout=out)
         text = out.getvalue()
         self.assertIn("هیچ اندازه‌گیری", text)
 
     def test_the_report_shows_the_measured_spread(self):
-        """آزمون: the report shows the measured spread."""
+        """آزمون: گزارش پراکندگیِ اندازه‌گیری‌شده را نشان می‌دهد."""
         _row(duration_s=900.0)
         _row(duration_s=2700.0)
 
@@ -181,7 +181,7 @@ class BenchmarkCommandTests(TestCase):
         self.assertIn("9.0", text)
 
     def test_the_json_block_is_ready_to_paste_into_data_json(self):
-        """آزمون: the json block is ready to paste into data json."""
+        """آزمون: بلوکِ JSON آمادهٔ چسباندن در data.json است."""
         _row(duration_s=900.0)
         _row(duration_s=2700.0)
 
@@ -210,7 +210,7 @@ class BenchmarkCommandTests(TestCase):
         self.assertAlmostEqual(block["video_gpu_min_per_second_effective"], 6.0, places=1)
 
     def test_filtering_by_kind_works(self):
-        """آزمون: filtering by kind works."""
+        """آزمون: فیلتر بر پایهٔ نوع کار می‌کند."""
         _row()
         _row(kind=RenderMetric.Kind.IMAGE, engine="flux_txt2img@v1")
 
@@ -237,7 +237,7 @@ class HardwareProfileTests(TestCase):
         self.assertIn("no-gpu", profile["fingerprint"])
 
     def test_a_gpu_is_parsed_into_real_numbers(self):
-        """آزمون: a gpu is parsed into real numbers."""
+        """آزمون: GPU به عددهای واقعی پارس می‌شود."""
         from services import hardware
 
         row = "NVIDIA GeForce RTX 3060, 12288, 2048, 61, 45"
@@ -249,7 +249,7 @@ class HardwareProfileTests(TestCase):
         self.assertEqual(cards[0]["vram_free_mb"], 10240)
 
     def test_a_malformed_line_is_skipped_not_crashed_on(self):
-        """آزمون: a malformed line is skipped not crashed on."""
+        """آزمون: خطِ خراب رد می‌شود نه خطا."""
         from services import hardware
 
         with patch.object(hardware, "_nvidia_smi", return_value=["garbage"]):

@@ -45,7 +45,7 @@ MAX_QUEUED_PER_PROJECT = 3
 
 
 def _err(code, message, http=status.HTTP_400_BAD_REQUEST):
-    """خطا. (داخلی)
+    """پاسخِ خطای هم‌شکل: {"error": {code, message}} با کدِ HTTP (پیش‌فرض ۴۰۰).
     ورودی: code، message، http = …؛ خروجی: Response.
     برمی‌گرداند: Response ({'error': {'code': code, 'message': message}}, status=http)
     """
@@ -62,7 +62,7 @@ def snapshot_path(project: VideoProject, name: str, data: dict) -> str:
 
 
 def _data_from(request, project: VideoProject) -> dict:
-    """داده از. (داخلی)
+    """دادهٔ پروژهٔ ویرایشگر: اگر بدنه data ِ دارای tracks داد همان را می‌گیرد، وگرنه data ِ ذخیره‌شدهٔ پروژه.
     ورودی: request، project: VideoProject؛ خروجی: dict.
     خطا: tl.TimelineError؛ فراخوانی‌ها: tl.TimelineError.
     """

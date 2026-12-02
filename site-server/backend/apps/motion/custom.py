@@ -53,7 +53,7 @@ class StyleError(ValueError):
 # ───────────────────────────────────────────── fonts (the licensed set that the engine ships)
 
 def _src_dir() -> Path:
-    """پوشهٔ منبع. (داخلی)
+    """پوشهٔ src ِ بستهٔ Remotion در مخزن.
     خروجی: Path.
     برمی‌گرداند: Path (__file__).resolve ().parents[3] / 'motion' / 'remotion' / 'src'
     """
@@ -83,7 +83,7 @@ def fonts() -> dict:
 
 
 def font_options() -> list:
-    """گزینه‌های فونت.
+    """فهرستِ فونت‌های قابلِ انتخاب برای «سبکِ تازه» (کلید، خانواده، مجوز).
     خروجی: list.
     """
     return [{"key": k, "family": v["family"], "license": v["license"], "fa": v["fa"], "weights": v["weights"]} for k, v in sorted(fonts().items(), key=lambda kv: kv[1]["family"].lower())]
@@ -116,7 +116,7 @@ _ENUM_NAMES = {"mode", "floor", "blend"}
 
 
 def _tname(v) -> str:
-    """نامِ ابزار. (داخلی)
+    """نامِ گذارِ (transition) را از ورودی می‌خواند و به رشتهٔ استاندارد می‌رساند.
     ورودی: v؛ خروجی: str.
     """
     if isinstance(v, bool):
@@ -298,7 +298,7 @@ PERSONALITIES = [
 # ───────────────────────────────────────────── colours
 
 def hexn(v) -> str | None:
-    """تابعِ «hexn».
+    """رنگِ hex معتبر را (به‌صورتِ ۶رقمی) برمی‌گرداند؛ نامعتبر ⇒ None.
     ورودی: v؛ خروجی: str | None.
     """
     if isinstance(v, str) and HEX_RE.match(v.strip()):
@@ -308,7 +308,7 @@ def hexn(v) -> str | None:
 
 
 def _rgb(h: str) -> tuple:
-    """تابعِ «rgb». (داخلی)
+    """رنگِ hex را به (R, G, B) تبدیل می‌کند.
     ورودی: h: str؛ خروجی: tuple.
     """
     h = h.lstrip("#")
@@ -316,7 +316,7 @@ def _rgb(h: str) -> tuple:
 
 
 def _lin(v: float) -> float:
-    """تابعِ «lin». (داخلی)
+    """یک کانال را به مقدارِ خطی (برای روشنایی) تبدیل می‌کند.
     ورودی: v: float؛ خروجی: float.
     """
     v /= 255.0
@@ -324,7 +324,7 @@ def _lin(v: float) -> float:
 
 
 def lum(h: str) -> float:
-    """روشنایی.
+    """روشنایی (luminance) رنگِ hex.
     ورودی: h: str؛ خروجی: float.
     """
     r, g, b = _rgb(h)
@@ -332,7 +332,7 @@ def lum(h: str) -> float:
 
 
 def ratio(a: str, b: str) -> float:
-    """نسبت.
+    """نسبتِ کنتراستِ دو رنگ (WCAG).
     ورودی: a: str، b: str؛ خروجی: float.
     """
     la, lb = lum(a), lum(b)
@@ -340,7 +340,7 @@ def ratio(a: str, b: str) -> float:
 
 
 def _to_hex(r, g, b) -> str:
-    """به هگز. (داخلی)
+    """(r, g, b) را به hex ِ ۶رقمی تبدیل می‌کند (با گیره‌کردن).
     ورودی: r، g، b؛ خروجی: str.
     برمی‌گرداند: '#%02x%02x%02x' % (max (0, min (255, round (r))), max (0, min (255, round
     (g))), max (0, min (255, round (b))))
@@ -349,7 +349,7 @@ def _to_hex(r, g, b) -> str:
 
 
 def mix(a: str, b: str, t: float) -> str:
-    """میکس.
+    """ترکیبِ خطیِ دو رنگِ hex با نسبتِ t.
     ورودی: a: str، b: str، t: float؛ خروجی: str.
     """
     ra, rb = _rgb(a), _rgb(b)
@@ -369,7 +369,7 @@ def push_contrast(fg: str, bg: str, need: float) -> str:
 
 
 def hsl_hex(h: float, s: float, l: float) -> str:  # noqa: E741
-    """HSL (هگز).
+    """از (رنگ‌مایه، اشباع، روشنایی) رنگِ hex می‌سازد. (هگز)
     ورودی: h: float، s: float، l: float؛ خروجی: str.
     """
     r, g, b = colorsys.hls_to_rgb(h % 1.0, max(0, min(1, l)), max(0, min(1, s)))
@@ -377,7 +377,7 @@ def hsl_hex(h: float, s: float, l: float) -> str:  # noqa: E741
 
 
 def to_hsl(hx: str) -> tuple:
-    """به HSL.
+    """رنگِ hex را به (رنگ‌مایه، اشباع، روشنایی) تبدیل می‌کند.
     ورودی: hx: str؛ خروجی: tuple.
     """
     r, g, b = (x / 255 for x in _rgb(hx))
@@ -422,7 +422,7 @@ OUTLINED_TEXT_MIN = 3.0
 
 
 def text_role(style: dict) -> str:
-    """نقشِ متن.
+    """نقشِ رنگِ متنِ سبک: «ink» (تیره) یا «paper» (روشن) یا ...
     ورودی: style: dict؛ خروجی: str.
     """
     c = (style.get("text") or {}).get("color")
@@ -465,7 +465,7 @@ def fix_palette(style: dict) -> dict:
     role_t = text_role(style)
 
     def hard_ok(p: dict) -> bool:
-        """موفقِ سخت. (تودرتو)
+        """آیا کنتراستِ پالت به حدِ لازم رسیده؟ (برای متنِ دارای حاشیه حدِ کم‌تر).
         ورودی: p: dict؛ خروجی: bool.
         """
         need = OUTLINED_TEXT_MIN if (fx in SELF_OUTLINED_FX and role_t == "ink") else (None if fx in SELF_OUTLINED_FX else 4.5)
@@ -487,7 +487,7 @@ def fix_palette(style: dict) -> dict:
 # ───────────────────────────────────────────── validation
 
 def _clean_text(v, n: int) -> str:
-    """پاک‌سازیِ متن. (داخلی)
+    """متن را تمیز می‌کند (نویسه‌های کنترلی حذف) و تا n نویسه می‌برد.
     ورودی: v، n: int؛ خروجی: str.
     """
     s = str(v or "").replace("\r", "").replace("\x00", "")
@@ -496,7 +496,8 @@ def _clean_text(v, n: int) -> str:
 
 
 def _num(v, lo: float, hi: float, default=None, *, integer=False, notes=None, what=""):
-    """عدد. (داخلی)
+    """عدد را در بازهٔ [lo, hi] می‌گیرد (اختیاری: صحیح)؛ خارج از بازه را کنار می‌زند و یادداشتِ
+    فارسی در notes می‌گذارد.
     ورودی: v، lo: float، hi: float، default = None، integer = False، notes = None، what = «»؛
     خروجی: مقدارِ default.
     """
@@ -513,7 +514,7 @@ def _num(v, lo: float, hi: float, default=None, *, integer=False, notes=None, wh
 
 
 def _color(v, *, allow_rgba=True):
-    """رنگ. (داخلی)
+    """رنگ را از ورودی تمیز می‌کند (hex یا rgba)؛ نامعتبر ⇒ None.
     ورودی: v، allow_rgba = True؛ خروجی: مقدارِ t | مقدارِ h | نتیجهٔ sub | ….
     فراخوانی‌ها: hexn.
     """
@@ -530,7 +531,7 @@ def _color(v, *, allow_rgba=True):
 
 
 def _clean_params(params: dict, spec: dict, where: str, notes: list) -> dict:
-    """پاک‌سازیِ پارامترها. (داخلی)
+    """پارامترهای یک بخش (kind) را با شمای spec پاک‌سازی می‌کند و تغییرها را در notes می‌نویسد.
     ورودی: params: dict، spec: dict، where: str، notes: list؛ خروجی: dict.
     فراخوانی‌ها: _num، _color، re.fullmatch.
     """
@@ -582,7 +583,7 @@ def _clean_params(params: dict, spec: dict, where: str, notes: list) -> dict:
 
 
 def _clean_kind(item, section: str, kinds, where: str, notes: list, kind_key="kind"):
-    """پاک‌سازیِ نوع. (داخلی)
+    """یک «نوع» (افکت، پس‌زمینه، ...) را از ورودی پاک‌سازی می‌کند؛ ناشناخته ⇒ یادداشت و حذف.
     ورودی: item، section: str، kinds، where: str، notes: list، kind_key = «kind»؛ خروجی: مقدارِ
     out.
     خطا: StyleError؛ فراخوانی‌ها: StyleError، _clean_params، schema.
@@ -642,7 +643,8 @@ def sanitize(raw: dict, *, notes: list | None = None, strict_contrast: bool = Fa
     fin = raw.get("font") if isinstance(raw.get("font"), dict) else {}
 
     def pick(key, need_fa=False, optional=False):
-        """انتخاب. (تودرتو)
+        """مقدارِ key را از ورودیِ پاک‌سازی‌شده برمی‌دارد؛ لازم‌بودن یا اختیاری‌بودنِ متنِ فارسی را
+        رعایت می‌کند.
         ورودی: key، need_fa = False، optional = False؛ خروجی: None | مقدارِ v.
         """
         v = fin.get(key)
@@ -760,7 +762,7 @@ def canonical(style: dict) -> str:
 
 
 def style_hash(style: dict) -> str:
-    """هشِ سبک.
+    """هشِ کوتاهِ (SHA-256) سبک از شکلِ استاندارد (canonical) آن — برای کَش و تشخیصِ تغییر.
     ورودی: style: dict؛ خروجی: str.
     برمی‌گرداند: hashlib.sha256 (canonical (style).encode ('utf-8')).hexdigest ()[:24]
     """
@@ -776,7 +778,7 @@ _TRANSLIT = str.maketrans({"ا": "a", "آ": "a", "ب": "b", "پ": "p", "ت": "t"
 
 
 def _slugify(text: str, fallback: str = "style") -> str:
-    """ساختِ شناسهٔ متنی. (داخلی)
+    """از نامِ سبک یک شناسهٔ ASCII (slug) می‌سازد (با نویسه‌گردانیِ فارسی)؛ خالی ⇒ fallback.
     ورودی: text: str، fallback: str = «style»؛ خروجی: str.
     """
     s = (text or "").translate(_TRANSLIT).lower()
@@ -807,7 +809,7 @@ def parse_id(style_id: str):
 
 
 def usable_by(style_id: str, store_id: int) -> bool:
-    """قابل‌استفاده با.
+    """آیا فروشگاهِ store_id مجاز به استفاده از این سبک است؟ (سبکِ همگانی یا سبکِ خودِ فروشگاه).
     ورودی: style_id: str، store_id: int؛ خروجی: bool.
     """
     p = parse_id(style_id)
@@ -877,7 +879,7 @@ def lookup(style_id: str) -> dict | None:
 # ───────────────────────────────────────────── export / import
 
 def export_json(style: dict) -> dict:
-    """خروجی گرفتن ازِ JSON.
+    """سبک را برای خروجی/اشتراک به dict تبدیل می‌کند (بدونِ شناسه و دامنه).
     ورودی: style: dict؛ خروجی: dict.
     """
     d = {k: v for k, v in style.items() if k not in ("id", "scope", "store_id", "thumb_url", "custom", "qa", "created_at", "updated_at", "group_label", "fits")}

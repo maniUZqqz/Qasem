@@ -42,7 +42,7 @@ class LiquifyError(ValueError):
 
 
 def _check_header(head: bytes, size: int) -> tuple[int, int]:
-    """بررسیِ هدر. (داخلی)
+    """سرایندِ فایلِ مایع‌سازی را می‌سنجد؛ برمی‌گرداند (gw, gh)؛ نامعتبر یا بزرگ ⇒ خطا.
     ورودی: head: bytes، size: int؛ خروجی: tuple[int, int].
     خطا: LiquifyError؛ فراخوانی‌ها: struct.unpack، LiquifyError.
     """
@@ -91,7 +91,7 @@ def encode(field: np.ndarray) -> bytes:
 
 
 def load_field(path) -> np.ndarray:
-    """بارگذاریِ فیلد.
+    """فیلدِ جابه‌جایی را از فایل می‌خواند.
     ورودی: path؛ خروجی: np.ndarray.
     برمی‌گرداند: decode (Path (path).read_bytes ())
     """
@@ -99,7 +99,7 @@ def load_field(path) -> np.ndarray:
 
 
 def save_field(path, field: np.ndarray) -> None:
-    """ذخیرهٔ فیلد.
+    """فیلدِ جابه‌جایی را در فایل ذخیره می‌کند.
     ورودی: path، field: np.ndarray.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: parent.mkdir، tmp.write_bytes.
     """
@@ -112,7 +112,7 @@ def save_field(path, field: np.ndarray) -> None:
 
 
 def zeros(gw: int, gh: int) -> np.ndarray:
-    """تابعِ «zeros».
+    """فیلدِ جابه‌جاییِ صفر (بدونِ تغییر) با اندازهٔ شبکه.
     ورودی: gw: int، gh: int؛ خروجی: np.ndarray.
     برمی‌گرداند: np.zeros ((gh, gw, 2), np.float32)
     """
@@ -120,7 +120,7 @@ def zeros(gw: int, gh: int) -> np.ndarray:
 
 
 def is_identity(field: np.ndarray) -> bool:
-    """آیا «identity» برقرار است؟
+    """آیا فیلد همان همانی است (هیچ جابه‌جایی)؟
     ورودی: field: np.ndarray؛ خروجی: bool.
     برمی‌گرداند: not np.any (field)
     """
@@ -149,7 +149,7 @@ def upsample_rows(field: np.ndarray, W: int, H: int, y0: int, y1: int) -> np.nda
 
 
 def upsample(field: np.ndarray, W: int, H: int) -> np.ndarray:
-    """بزرگ‌نمایی.
+    """فیلد را به اندازهٔ تصویر W×H بزرگ می‌کند.
     ورودی: field: np.ndarray، W: int، H: int؛ خروجی: np.ndarray.
     برمی‌گرداند: upsample_rows (field, W, H, 0, H)
     """
@@ -195,7 +195,7 @@ def apply(img, field: np.ndarray, quality: str = "fast"):
 # ───────────────────────────── قلم‌های ساده روی میدانِ float (آزمون / بازپخشِ سرور)
 
 def _falloff(d: np.ndarray, radius: float) -> np.ndarray:
-    """تابعِ «falloff». (داخلی)
+    """ضریبِ افتِ قلمو بر پایهٔ فاصله و شعاع.
     ورودی: d: np.ndarray، radius: float؛ خروجی: np.ndarray.
     """
     t = np.clip(d / max(1e-9, radius), 0.0, 1.0)
@@ -203,7 +203,7 @@ def _falloff(d: np.ndarray, radius: float) -> np.ndarray:
 
 
 def _grid_xy(field: np.ndarray):
-    """مختصاتِ شبکه. (داخلی)
+    """مختصاتِ شبکهٔ فیلد (x، y).
     ورودی: field: np.ndarray؛ خروجی: tuple (2 مقدار).
     فراخوانی‌ها: np.arange.
     """

@@ -40,7 +40,7 @@ def text_rect(layer: dict, W: int, H: int) -> list[float]:
 
 
 def _is_large(layer: dict) -> bool:
-    """آیا «large» برقرار است؟ (داخلی)
+    """آیا متن «بزرگ» حساب می‌شود؟ (اندازه یا وزنِ زیاد؛ حدِ کنتراستِ WCAG سهل‌تر است).
     ورودی: layer: dict؛ خروجی: bool.
     برمی‌گرداند: layer['size'] >= LARGE_SIZE or (layer['weight'] >= 700 and layer['size'] >=
     LARGE_BOLD)
@@ -49,7 +49,7 @@ def _is_large(layer: dict) -> bool:
 
 
 def _threshold(layer: dict) -> float:
-    """تابعِ «threshold». (داخلی)
+    """حدِ کنتراستِ لازم برای لایهٔ متن (بزرگ یا معمولی).
     ورودی: layer: dict؛ خروجی: float.
     برمی‌گرداند: colorx.WCAG_LARGE if _is_large (layer) else colorx.WCAG_NORMAL
     """
@@ -87,7 +87,7 @@ def _bg_render(asset, build, exclude_ids=None):
 
 
 def _pixels(bg: np.ndarray, rect) -> np.ndarray:
-    """پیکسل‌ها. (داخلی)
+    """پیکسل‌های ناحیهٔ پس‌زمینه را به آرایهٔ n×3 تبدیل می‌کند.
     ورودی: bg: np.ndarray، rect؛ خروجی: np.ndarray.
     """
     h, w = bg.shape[:2]
@@ -109,7 +109,7 @@ def _effective_pixels(layer: dict, px: np.ndarray) -> np.ndarray:
 
 
 def contrast_of(layer: dict, bg: np.ndarray, W: int, H: int) -> float:
-    """کنتراست.
+    """کنتراستِ واقعیِ لایهٔ متن روی پس‌زمینهٔ زیرش.
     ورودی: layer: dict، bg: np.ndarray، W: int، H: int؛ خروجی: float.
     """
     rect = text_rect(layer, W, H)
@@ -118,7 +118,7 @@ def contrast_of(layer: dict, bg: np.ndarray, W: int, H: int) -> float:
 
 
 def _plate_color_for(text_hex: str) -> str:
-    """رنگِ پلاک برای. (داخلی)
+    """رنگِ زمینهٔ تیره/روشن که زیرِ متنِ text_hex کنتراستِ بهتری دارد.
     ورودی: text_hex: str؛ خروجی: str.
     برمی‌گرداند: '#0b0f1a' if colorx.luminance (colorx.hex_to_rgb (text_hex)) > 0.45 else
     '#ffffff'
@@ -196,7 +196,7 @@ def check(asset, build: dict, bg: np.ndarray | None = None) -> dict:
 # ───────────────────────────── اصلاح
 
 def _set_plate(l: dict, text_color: str) -> None:
-    """تنظیمِ پلاک. (داخلی)
+    """زیرِ متن یک صفحهٔ نیمه‌شفاف می‌گذارد تا کنتراست درست شود.
     ورودی: l: dict، text_color: str.
     """
     l["box"] = {"color": _plate_color_for(text_color), "opacity": 0.86, "pad": 0.34, "radius": 0.22}
@@ -224,7 +224,7 @@ def _apply_plate(build: dict, layer: dict, text_color: str) -> None:
 
 
 def fix_contrast(asset, build: dict, layer: dict, bg: np.ndarray) -> str | None:
-    """اصلاحِ کنتراست.
+    """کنتراستِ ضعیفِ متن را اصلاح می‌کند (رنگِ متن، یا صفحهٔ زیرین)؛ برمی‌گرداند توضیحِ اصلاح یا None.
     ورودی: asset، build: dict، layer: dict، bg: np.ndarray؛ خروجی: str | None.
     فراخوانی‌ها: _threshold، _set_plate، contrast_of، _apply_plate، _bg_render.
     """
@@ -270,7 +270,7 @@ def fix_contrast(asset, build: dict, layer: dict, bg: np.ndarray) -> str | None:
 
 
 def _move_into(rect, safe) -> tuple[float, float]:
-    """جابه‌جاییِ به. (داخلی)
+    """جابه‌جاییِ لازم (dx, dy) برای آوردنِ مستطیل داخلِ ناحیهٔ امن.
     ورودی: rect، safe؛ خروجی: tuple[float, float].
     """
     dx = dy = 0.0

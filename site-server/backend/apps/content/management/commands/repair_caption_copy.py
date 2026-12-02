@@ -113,7 +113,7 @@ _GLUED_WORD = re.compile(r"چغرتر")
 
 
 def sha(value) -> str:
-    """تابعِ «sha».
+    """هشِ کوتاهِ (SHA1، ۱۲ نویسه) یک مقدار برای مقایسهٔ قبل و بعد.
     ورودی: value؛ خروجی: str.
     """
     text = json.dumps(list(value), ensure_ascii=False) if isinstance(value, (list, tuple)) else (value or "")
@@ -133,7 +133,8 @@ def mechanical(text: str) -> str:
 
 
 def mechanical_tags(tags):
-    """برچسب‌های مکانیکی.
+    """برچسب‌های هشتگِ کپشن را اصلاح می‌کند: فقط برچسبِ «چسبیده» بازسازی می‌شود؛ مقدارِ غیرِ رشته
+    دست‌نخورده می‌ماند.
     ورودی: tags؛ خروجی: مقدارِ out.
     فراخوانی‌ها: hashtag_tools.repair، hashtag_tools.clean.
     """

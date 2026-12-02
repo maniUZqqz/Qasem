@@ -50,7 +50,7 @@ class StyleDef:
     tips: list[str] = field(default_factory=list)
 
     def public(self) -> dict:
-        """عمومی.
+        """سبک را برای API به dict تبدیل می‌کند.
         خروجی: dict.
         """
         return {"key": self.key, "title": self.title, "short": self.short, "pattern": self.pattern, "mood": self.mood,
@@ -62,7 +62,7 @@ class StyleDef:
 # ───────────────────────────── ابزارهای مشترک
 
 def _title_style(c: Ctx, **kw) -> TextStyle:
-    """سبکِ عنوان. (داخلی)
+    """سبکِ متنِ تیتر با رنگ‌های پالت.
     ورودی: c: Ctx، **kw؛ خروجی: TextStyle.
     فراخوانی‌ها: TextStyle.
     """
@@ -74,7 +74,7 @@ def _title_style(c: Ctx, **kw) -> TextStyle:
 
 
 def _sub_style(c: Ctx, **kw) -> TextStyle:
-    """سبکِ sub. (داخلی)
+    """سبکِ متنِ زیرتیتر با رنگ‌های پالت.
     ورودی: c: Ctx، **kw؛ خروجی: TextStyle.
     فراخوانی‌ها: TextStyle.
     """
@@ -86,7 +86,7 @@ def _sub_style(c: Ctx, **kw) -> TextStyle:
 
 
 def _text_align(c: Ctx) -> str:
-    """ترازبندیِ متن. (داخلی)
+    """ترازِ متن: «right» برای قابِ افقی، وگرنه «center».
     ورودی: c: Ctx؛ خروجی: str.
     برمی‌گرداند: 'right' if c.orient == 'wide' else 'center'
     """
@@ -135,7 +135,7 @@ def _fallback_hero(c: Ctx, rect, accent: str | None = None, alt: str | None = No
 
 
 def _kicker(c: Ctx, rect, *, bg: str | None = None, fg: str | None = None, align: str = "right", px: float = 0.036, slant: float = 0.0):
-    """تابعِ «kicker». (داخلی)
+    """«کیکر» (برچسبِ کوچکِ بالای تیتر) را می‌سازد و می‌گذارد.
     ورودی: c: Ctx، rect، bg: str | None = None، fg: str | None = None، align: str = «right»، px:
     float = 0.036، slant: float = 0.0؛ خروجی: None | نتیجهٔ add.
     فراخوانی‌ها: typo.label، typo.plain.
@@ -153,7 +153,7 @@ def _kicker(c: Ctx, rect, *, bg: str | None = None, fg: str | None = None, align
 
 
 def _price_burst(c: Ctx, center, radius: float, fill: str, fg: str | None = None, outline: str | None = None, rot: float = -10):
-    """انفجارِ قیمت. (داخلی)
+    """انفجارِ قیمت/تخفیف را با شعاع و رنگ می‌کشد.
     ورودی: c: Ctx، center، radius: float، fill: str، fg: str | None = None، outline: str | None
     = None، rot: float = -10؛ خروجی: None | نتیجهٔ text.
     فراخوانی‌ها: c.fit_badge، c.center_add، TextStyle، c.text، typo.plain، S.burst.
@@ -172,7 +172,7 @@ def _price_burst(c: Ctx, center, radius: float, fill: str, fg: str | None = None
 # ───────────────────────────── ۱. چهرهٔ بزرگ + متنِ درشت
 
 def face_text(c: Ctx) -> None:
-    """چهره (متن).
+    """سبکِ «چهره + متن»: چهره در یک طرف و تیترِ درشت در طرفِ دیگر. (متن)
     ورودی: c: Ctx.
     فراخوانی‌ها: c.zones، c.bg_wants_photo، c.subject_rgba، c.stack، _text_align، _price_burst.
     """
@@ -217,7 +217,7 @@ def face_text(c: Ctx) -> None:
 # ───────────────────────────── ۲. قبل / بعد
 
 def split_ba(c: Ctx) -> None:
-    """تقسیمِ ba.
+    """سبکِ «قبل و بعد»: دو نیمهٔ مقایسه.
     ورودی: c: Ctx.
     فراخوانی‌ها: c.subject_rgba، P.gradient، P.aa_mask، P.stylized، c.center_add، S.chevrons.
     """
@@ -318,7 +318,7 @@ def split_ba(c: Ctx) -> None:
 
 
 def _flip_v(mask: Image.Image) -> Image.Image:
-    """تابعِ «flip v». (داخلی)
+    """ماسک را به‌صورتِ عمودی وارونه می‌کند.
     ورودی: mask: Image.Image؛ خروجی: Image.Image.
     برمی‌گرداند: mask.transpose (Image.Transpose.FLIP_TOP_BOTTOM)
     """
@@ -326,7 +326,7 @@ def _flip_v(mask: Image.Image) -> Image.Image:
 
 
 def _desaturate(img: Image.Image) -> Image.Image:
-    """تابعِ «desaturate». (داخلی)
+    """تصویر را بی‌رنگ می‌کند (آلفا حفظ می‌شود).
     ورودی: img: Image.Image؛ خروجی: Image.Image.
     فراخوانی‌ها: P.adjust، g.convert، img.getchannel، img.convert، out.putalpha.
     """
@@ -341,7 +341,7 @@ def _desaturate(img: Image.Image) -> Image.Image:
 # ───────────────────────────── ۳. عدد / لیست
 
 def number_list(c: Ctx) -> None:
-    """عدد (فهرست).
+    """سبکِ «فهرستِ عددی»: عددِ بزرگ و تیتر. (فهرست)
     ورودی: c: Ctx.
     فراخوانی‌ها: c.zones، c.bg_wants_photo، P.polygon_mask، c.texture، c.subject_rgba، c.stack.
     """
@@ -387,7 +387,7 @@ def number_list(c: Ctx) -> None:
 
 
 def _lead_number(title: str) -> str:
-    """عددِ lead. (داخلی)
+    """عددِ ابتدایِ عنوان را برمی‌دارد؛ نبود ⇒ رشتهٔ خالی.
     ورودی: title: str؛ خروجی: str.
     """
     import re
@@ -397,7 +397,7 @@ def _lead_number(title: str) -> str:
 
 
 def _strip_number(title: str, num: str) -> str:
-    """حذفِ حاشیه ازِ عدد. (داخلی)
+    """عددِ ابتدایی را از عنوان حذف می‌کند.
     ورودی: title: str، num: str؛ خروجی: str.
     فراخوانی‌ها: typo.clean، typo.plain، re.escape.
     """
@@ -414,7 +414,7 @@ def _strip_number(title: str, num: str) -> str:
 # ───────────────────────────── ۴. سؤال / کنجکاوی
 
 def question_hook(c: Ctx) -> None:
-    """هوکِ question.
+    """سبکِ «سؤال قلاب‌دار»: تیترِ پرسشی با علامتِ بزرگ.
     ورودی: c: Ctx.
     فراخوانی‌ها: c.zones، c.bg_wants_photo، TextStyle، c.text، c.subject_rgba، c.stack.
     """
@@ -465,7 +465,7 @@ def question_hook(c: Ctx) -> None:
 # ───────────────────────────── ۵. مینیمالِ لوکس
 
 def minimal_luxury(c: Ctx) -> None:
-    """تابعِ «minimal luxury».
+    """سبکِ «لوکسِ مینیمال».
     ورودی: c: Ctx.
     فراخوانی‌ها: c.bg_wants_photo، c.u، P.aa_mask، c.subject_rgba، c.stack، c.finish.
     """
@@ -522,7 +522,7 @@ def minimal_luxury(c: Ctx) -> None:
 # ───────────────────────────── ۶. پوسترِ سینمایی
 
 def cinema_poster(c: Ctx) -> None:
-    """پوسترِ cinema.
+    """سبکِ «پوسترِ سینمایی».
     ورودی: c: Ctx.
     فراخوانی‌ها: c.bg_wants_photo، c.subject_rgba، P.edge_ramp، c.stack، c.finish، c.bg_photo.
     """
@@ -584,7 +584,7 @@ def cinema_poster(c: Ctx) -> None:
 # ───────────────────────────── ۷. کلاژِ پینترستی
 
 def pinterest_collage(c: Ctx) -> None:
-    """collage پینترست.
+    """سبکِ «کلاژِ پینترستی».
     ورودی: c: Ctx.
     فراخوانی‌ها: pm.build، c.texture، c.stack، c.has، c.finish، P.gradient.
     """
@@ -643,7 +643,7 @@ def pinterest_collage(c: Ctx) -> None:
 
 
 def _grid(area, cols: int, rows: int, gap: float):
-    """شبکه. (داخلی)
+    """سلول‌های شبکه‌ای (ستون×ردیف با فاصله) را در ناحیهٔ area می‌سازد.
     ورودی: area، cols: int، rows: int، gap: float؛ خروجی: مقدارِ out.
     """
     w = (area[2] - area[0] - gap * (cols - 1)) / cols
@@ -658,7 +658,7 @@ def _grid(area, cols: int, rows: int, gap: float):
 
 
 def _inset(r, d):
-    """تابعِ «inset». (داخلی)
+    """مستطیل را از چهار طرف به اندازهٔ d کوچک می‌کند.
     ورودی: r، d؛ خروجی: tuple (4 مقدار).
     برمی‌گرداند: (r[0] + d, r[1] + d, r[2] - d, r[3] - d)
     """
@@ -666,7 +666,7 @@ def _inset(r, d):
 
 
 def _flatten_cut(img: Image.Image, bg: str) -> Image.Image:
-    """برشِ تخت‌سازی. (داخلی)
+    """برشِ شفاف را روی زمینهٔ bg تخت می‌کند.
     ورودی: img: Image.Image، bg: str؛ خروجی: Image.Image.
     """
     base = Image.new("RGB", img.size, P.rgb(bg))
@@ -677,7 +677,7 @@ def _flatten_cut(img: Image.Image, bg: str) -> Image.Image:
 # ───────────────────────────── ۸. قهرمانِ محصول
 
 def product_hero(c: Ctx) -> None:
-    """قهرمانِ محصول.
+    """سبکِ «قهرمانِ محصول»: محصول بزرگ و تیتر.
     ورودی: c: Ctx.
     فراخوانی‌ها: c.bg_wants_photo، c.center_add، c.subject_rgba، c.stack، _text_align، c.has.
     """
@@ -746,7 +746,7 @@ def product_hero(c: Ctx) -> None:
 # ───────────────────────────── ۹. استیکرِ حاشیه‌دار
 
 def sticker_outline(c: Ctx) -> None:
-    """outline استیکر.
+    """سبکِ «برچسبِ استیکری»: خطِ دورِ سفید دور سوژه.
     ورودی: c: Ctx.
     فراخوانی‌ها: c.zones، P.lerp_hex، c.bg_wants_photo، c.subject_rgba، c.stack، _text_align.
     """
@@ -790,7 +790,7 @@ def sticker_outline(c: Ctx) -> None:
 # ───────────────────────────── ۱۰. نئون
 
 def neon(c: Ctx) -> None:
-    """تابعِ «neon».
+    """سبکِ «نئون».
     ورودی: c: Ctx.
     فراخوانی‌ها: c.zones، c.bg_wants_photo، Image.new، _D.Draw، P.rgba، point.
     """
@@ -853,7 +853,7 @@ def neon(c: Ctx) -> None:
 # ───────────────────────────── ۱۱. تیترِ خبری
 
 def news_bold(c: Ctx) -> None:
-    """bold جدید‌ها.
+    """سبکِ «خبریِ پررنگ».
     ورودی: c: Ctx.
     فراخوانی‌ها: c.bg_wants_photo، c.subject_rgba، P.polygon_mask، c.stack، typo.label،
     c.finish.
@@ -907,7 +907,7 @@ def news_bold(c: Ctx) -> None:
 # ───────────────────────────── ۱۲. رویارویی
 
 def versus(c: Ctx) -> None:
-    """در برابر.
+    """سبکِ «مقایسه (versus)»: دو سوژه رو در رو.
     ورودی: c: Ctx.
     فراخوانی‌ها: c.subject_rgba، P.gradient، P.polygon_mask، right.convert، base.paste،
     c.texture.

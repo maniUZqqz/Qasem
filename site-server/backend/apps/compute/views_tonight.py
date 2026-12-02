@@ -46,7 +46,7 @@ def tonight_retry(request):
 
 
 def _allowed(request, uid) -> bool:
-    """مجاز. (داخلی)
+    """آیا این کاربر به کارِ صف‌دارِ uid دسترسی دارد؟ (صاحبِ درخواست یا کارکنان).
     ورودی: request، uid؛ خروجی: bool.
     فراخوانی‌ها: deferred.owner_of، access.get_store.
     """

@@ -34,7 +34,7 @@ CENTER_TOL = 0.2
 
 
 def _gray_small(img: Image.Image, side: int = 256) -> np.ndarray:
-    """خاکستری کوچک. (داخلی)
+    """تصویر را به خاکستریِ کوچک (ضلعِ side) تبدیل می‌کند.
     ورودی: img: Image.Image، side: int = 256؛ خروجی: np.ndarray.
     """
     t = img.convert("RGB")
@@ -84,7 +84,7 @@ def peak_sharpness(g: np.ndarray, grid: int = 8) -> float:
 
 
 def photo_metrics(img: Image.Image) -> dict:
-    """سنجه‌های عکس.
+    """سنجه‌های یک عکسِ برداشت (تاری، نور، کادر) را حساب می‌کند.
     ورودی: img: Image.Image؛ خروجی: dict.
     فراخوانی‌ها: ops.measure، ops._small_gray، subject_box، peak_sharpness.
     """
@@ -100,7 +100,7 @@ def photo_metrics(img: Image.Image) -> dict:
 
 
 def _problem(code: str, message: str, weight: float) -> dict:
-    """مشکل. (داخلی)
+    """یک مشکلِ برداشت (کد، پیام، وزن) می‌سازد.
     ورودی: code: str، message: str، weight: float؛ خروجی: dict.
     برمی‌گرداند: {'code': code, 'message': message, 'weight': weight}
     """
@@ -217,7 +217,7 @@ def vision_check(store, img: Image.Image, *, product_name: str, shot: dict) -> d
 
 
 def merge_vision(result: dict, vision: dict | None) -> dict:
-    """ادغامِ بینایی.
+    """نتیجهٔ بینایی را با نتیجهٔ سنجه‌ها ادغام می‌کند (مشکل‌های تازه، امتیاز).
     ورودی: result: dict، vision: dict | None؛ خروجی: dict.
     فراخوانی‌ها: _problem.
     """
@@ -238,7 +238,7 @@ def merge_vision(result: dict, vision: dict | None) -> dict:
 
 
 def summary(result: dict) -> str:
-    """خلاصه.
+    """خلاصهٔ فارسیِ وارسی: «همه‌چیز خوب است» یا فهرستِ مشکل‌ها.
     ورودی: result: dict؛ خروجی: str.
     """
     if result["ok"] and not result["problems"]:
@@ -251,7 +251,7 @@ def summary(result: dict) -> str:
 # ───────────────────────────── ویدیو
 
 def _frame_sharpness(path: Path) -> float:
-    """وضوحِ فریم. (داخلی)
+    """تیزیِ یک فریمِ ویدیو (peak sharpness) از فایلِ تصویر.
     ورودی: path: Path؛ خروجی: float.
     برمی‌گرداند: peak_sharpness (np.asarray (Image.open (path).convert ('L'), dtype=np.float32),
     grid=6)
@@ -260,7 +260,7 @@ def _frame_sharpness(path: Path) -> float:
 
 
 def video_metrics(path, work_dir) -> dict:
-    """سنجه‌های ویدیو.
+    """سنجه‌های ویدیو (مدت، تیزی، لرزش، نور) را با ابزارِ QC حساب می‌کند.
     ورودی: path، work_dir؛ خروجی: dict.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: probe_video، qc.sample_frames، img.load،
     f.unlink، qc._luma، _frame_sharpness.
@@ -296,7 +296,7 @@ def video_metrics(path, work_dir) -> dict:
 
 
 def judge_video(metrics: dict, check: dict | None = None) -> dict:
-    """داوریِ ویدیو.
+    """با سنجه‌ها و حدهای check حکمِ ویدیو (قبول یا مشکل‌ها) را می‌دهد.
     ورودی: metrics: dict، check: dict | None = None؛ خروجی: dict.
     فراخوانی‌ها: _problem، _fa.
     """
@@ -324,7 +324,7 @@ def judge_video(metrics: dict, check: dict | None = None) -> dict:
 
 
 def _fa(value) -> str:
-    """فارسی. (داخلی)
+    """عدد را با رقم‌های فارسی (از plan.fa_num) می‌نویسد.
     ورودی: value؛ خروجی: str.
     """
     from .plan import fa_num
@@ -333,7 +333,7 @@ def _fa(value) -> str:
 
 
 def clean_problems(problems: list[dict]) -> list[dict]:
-    """پاک‌سازیِ مشکلات.
+    """مشکل‌ها را به (کد، پیام) خلاصه می‌کند.
     ورودی: problems: list[dict]؛ خروجی: list[dict].
     برمی‌گرداند: [{'code': p['code'], 'message': p['message']} for p in problems]
     """
@@ -341,7 +341,7 @@ def clean_problems(problems: list[dict]) -> list[dict]:
 
 
 def is_finite(x) -> bool:
-    """آیا «finite» برقرار است؟
+    """آیا x عددِ متناهی است؟
     ورودی: x؛ خروجی: bool.
     فراخوانی‌ها: math.isfinite.
     """

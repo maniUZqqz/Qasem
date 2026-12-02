@@ -68,7 +68,7 @@ class LibraryView(APIView):
 
 @require_GET
 def component_thumb(request, cid: str):
-    """بندانگشتیِ مؤلفه.
+    """GET: تصویرِ پیش‌نمایشِ یک قطعهٔ کتابخانهٔ موشن (JPEG)؛ قطعهٔ ناشناخته یا بدونِ تصویر ⇒ ۴۰۴.
     ورودی: request، cid: str؛ خروجی: مقدارِ resp.
     خطا: Http404؛ فراخوانی‌ها: FileResponse.
     """
@@ -156,7 +156,7 @@ class PlanView(APIView):
     permission_classes = [IsAuthenticated]
 
     def _plan(self, request, store_id, pk, write):
-        """برنامه. (داخلی)
+        """طرحِ صحنهٔ موشنِ pk را فقط در همین فروشگاه برمی‌دارد؛ برمی‌گرداند (فروشگاه، طرح یا None).
         ورودی: request، store_id، pk، write؛ خروجی: tuple (2 مقدار).
         """
         store = _store(request, store_id, write=write)

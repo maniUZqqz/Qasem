@@ -44,7 +44,7 @@ from .models import Job, Project, Worker
 def panel_view(methods):
     """نمای پنل: احراز هویتِ پیش‌فرضِ DRF (JWT، سشن، توکن) + فقط کارکنان (is_staff)."""
     def deco(fn):
-        """تزئین. (تودرتو)
+        """پیچندهٔ panel_view: نما را فقط برای مدیر (IsAdminUser) با متدهای داده‌شده در دسترس می‌کند.
         ورودی: fn؛ خروجی: نتیجهٔ ?.
         برمی‌گرداند: api_view (methods)(permission_classes ([permissions.IsAdminUser])(fn))
         """
@@ -55,7 +55,7 @@ def panel_view(methods):
 # ───────────────────────── نمایش
 
 def job_json(j, light=False):
-    """کار (JSON).
+    """یک کارِ up3d را برای API به dict تبدیل می‌کند (نوع، وضعیت، پیشرفت، زمان‌ها)؛ light=True ⇒ نسخهٔ سبک. (JSON)
     ورودی: j، light = False؛ خروجی: مقدارِ d.
     فراخوانی‌ها: j.get_kind_display، j.get_state_display، SV.waiting_info، SV.file_url.
     """
@@ -80,7 +80,7 @@ def job_json(j, light=False):
 
 
 def project_json(p, full=True):
-    """پروژه (JSON).
+    """یک پروژهٔ up3d را برای API به dict تبدیل می‌کند: مشخصات، نسخهٔ جاری و آخرین ویدیو؛ full=False ⇒ سبک. (JSON)
     ورودی: p، full = True؛ خروجی: مقدارِ d.
     فراخوانی‌ها: p.latest_video، SV.file_url، job_json.
     """
@@ -103,7 +103,7 @@ def project_json(p, full=True):
 
 @panel_view(['GET', 'POST'])
 def projects(request):
-    """پروژه‌ها.
+    """GET: فهرستِ پروژه‌ها؛ POST: پروژهٔ تازه از روی brief (حالتِ ai یا دستی) می‌سازد و کارِ اولش را صف می‌کند.
     ورودی: request؛ خروجی: Response.
     مدل‌ها: Project؛ فراخوانی‌ها: panel_view، SV.create_project، Response، project_json،
     job_json.
@@ -119,7 +119,7 @@ def projects(request):
 
 @panel_view(['GET', 'DELETE'])
 def project_detail(request, pk):
-    """جزئیاتِ پروژه.
+    """جزئیات، ویرایش یا حذفِ یک پروژه (بر پایهٔ متدِ HTTP).
     ورودی: request، pk؛ خروجی: Response.
     فراخوانی‌ها: panel_view، get_object_or_404، Response، SV.delete_project، project_json.
     """
@@ -132,7 +132,7 @@ def project_detail(request, pk):
 
 @panel_view(['POST'])
 def project_plan(request, pk):
-    """برنامهٔ پروژه.
+    """POST: کارِ «طرح‌ریزی» (plan) را برای پروژه می‌سازد؛ brief اگر داده شود در پروژه ذخیره می‌شود ⇒ ۲۰۱.
     ورودی: request، pk؛ خروجی: Response.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: panel_view، get_object_or_404،
     objects.create، Response، p.save، job_json.
@@ -150,7 +150,8 @@ def project_plan(request, pk):
 
 @panel_view(['GET', 'PUT', 'POST'])
 def project_scene(request, pk):
-    """صحنهٔ پروژه.
+    """GET: سندِ صحنه (نسخهٔ جاری یا ?version) با گزارشش؛ بدنه‌دار: سندِ ویرایش‌شده را نسخهٔ تازه
+    می‌کند (repair اختیاری).
     ورودی: request، pk؛ خروجی: Response.
     خطا: exceptions.ValidationError؛ فراخوانی‌ها: panel_view، get_object_or_404، SV.new_version،
     Response، exceptions.ValidationError.
@@ -174,7 +175,7 @@ def project_scene(request, pk):
 
 @panel_view(['POST'])
 def project_edit(request, pk):
-    """ویرایشِ پروژه.
+    """POST: دستورِ ویرایشِ متنی (instruction) را روی صحنهٔ پروژه اعمال می‌کند؛ دستورِ خالی ⇒ خطا.
     ورودی: request، pk؛ خروجی: Response.
     خطا: exceptions.ValidationError؛ فراخوانی‌ها: panel_view، get_object_or_404، Response،
     exceptions.ValidationError، SV.ai_edit.
@@ -192,7 +193,8 @@ def project_edit(request, pk):
 
 
 def _job_request(request, pk, kind, default_profile):
-    """درخواستِ کار. (داخلی)
+    """هستهٔ مشترکِ درخواستِ کار برای پروژه: پارامترهای مجاز (قالب، تعداد، کیفیت...) را می‌گیرد و
+    کارِ kind را با پروفایلِ default_profile می‌سازد.
     ورودی: request، pk، kind، default_profile؛ خروجی: Response.
     فراخوانی‌ها: get_object_or_404، Response، SV.request_job، job_json.
     """
@@ -209,7 +211,7 @@ def _job_request(request, pk, kind, default_profile):
 
 @panel_view(['POST'])
 def project_preview(request, pk):
-    """پیش‌نمایشِ پروژه.
+    """POST: کارِ پیش‌نمایشِ رندرِ پروژه را می‌سازد (پروفایلِ preview).
     ورودی: request، pk؛ خروجی: نتیجهٔ _job_request.
     برمی‌گرداند: _job_request (request, pk, 'render', 'preview')
     """
@@ -218,7 +220,7 @@ def project_preview(request, pk):
 
 @panel_view(['POST'])
 def project_render(request, pk):
-    """رندرِ پروژه.
+    """POST: کارِ رندرِ نهایی با کیفیتِ بالا را می‌سازد (پروفایلِ high).
     ورودی: request، pk؛ خروجی: نتیجهٔ _job_request.
     برمی‌گرداند: _job_request (request, pk, 'render', 'high')
     """
@@ -227,7 +229,7 @@ def project_render(request, pk):
 
 @panel_view(['POST'])
 def project_export(request, pk):
-    """خروجیِ پروژه.
+    """POST: کارِ خروجی (export) با پروفایلِ «animatic» را می‌سازد.
     ورودی: request، pk؛ خروجی: نتیجهٔ _job_request.
     برمی‌گرداند: _job_request (request, pk, 'export', 'animatic')
     """
@@ -236,7 +238,7 @@ def project_export(request, pk):
 
 @panel_view(['POST'])
 def project_contact(request, pk):
-    """تماسِ پروژه.
+    """POST: کارِ نوعِ contact (برگهٔ تماسِ فریم‌ها) را با پروفایلِ پیش‌نمایش می‌سازد.
     ورودی: request، pk؛ خروجی: نتیجهٔ _job_request.
     برمی‌گرداند: _job_request (request, pk, 'contact', 'preview')
     """
@@ -245,7 +247,7 @@ def project_contact(request, pk):
 
 @panel_view(['GET'])
 def project_result(request, pk):
-    """نتیجهٔ پروژه.
+    """GET: آخرین ویدیوی ساخته‌شدهٔ پروژه را می‌دهد؛ ویدیویی نبود ⇒ ۴۰۴.
     ورودی: request، pk؛ خروجی: Response.
     فراخوانی‌ها: panel_view، get_object_or_404، p.latest_video، Response،
     request.build_absolute_uri، SV.file_url.
@@ -261,7 +263,7 @@ def project_result(request, pk):
 
 @panel_view(['POST'])
 def scenes(request):
-    """صحنه‌ها.
+    """POST: سندِ صحنهٔ آماده را (از API) پروژهٔ تازه با نسخهٔ اول می‌کند (با تعمیرِ خودکار) ⇒ ۲۰۱.
     ورودی: request؛ خروجی: Response.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: Project؛ خطا: exceptions.ValidationError؛ فراخوانی‌ها:
     panel_view، objects.create، SV.new_version، Response، exceptions.ValidationError.
@@ -277,7 +279,7 @@ def scenes(request):
 
 @panel_view(['POST'])
 def validate_doc(request):
-    """اعتبارسنجیِ سند.
+    """POST: سندِ صحنه را اعتبارسنجی می‌کند (و با repair اگر بشود تعمیر می‌کند) و گزارشِ خطا/هشدارها را می‌دهد.
     ورودی: request؛ خروجی: Response.
     فراخوانی‌ها: panel_view، Response، repair، to_dict، SV.reg، rep.to_dict.
     """
@@ -290,7 +292,7 @@ def validate_doc(request):
 
 @panel_view(['GET'])
 def job_detail(request, pk):
-    """جزئیاتِ کار.
+    """GET: وضعیتِ یک کار.
     ورودی: request، pk؛ خروجی: Response.
     برمی‌گرداند: Response (job_json (get_object_or_404 (Job, pk=pk)))
     """
@@ -299,7 +301,7 @@ def job_detail(request, pk):
 
 @panel_view(['POST'])
 def job_cancel(request, pk):
-    """لغوی کار.
+    """POST: کارِ در جریان را لغو می‌کند و وضعِ تازه‌اش را می‌دهد.
     ورودی: request، pk؛ خروجی: Response.
     """
     j = get_object_or_404(Job, pk=pk)
@@ -328,7 +330,7 @@ def job_allow_cpu(request, pk):
 
 @panel_view(['GET'])
 def jobs_list(request):
-    """کار‌ها (فهرست).
+    """GET: فهرستِ تازه‌ترین کارها (تا ۶۰ تا)؛ با ?active فقط کارهای فعال. (فهرست)
     ورودی: request؛ خروجی: Response.
     مدل‌ها: Job؛ فراخوانی‌ها: panel_view، Response، job_json.
     """
@@ -340,7 +342,7 @@ def jobs_list(request):
 
 @panel_view(['GET'])
 def assets(request):
-    """دارایی‌ها.
+    """GET: دارایی‌های ثبت‌شده (کاراکتر، محیط، پرسه...) با فیلترِ اختیاریِ kind.
     ورودی: request؛ خروجی: Response.
     """
     kind = request.query_params.get('kind')
@@ -349,7 +351,8 @@ def assets(request):
 
 @panel_view(['GET'])
 def estimate(request):
-    """تخمین.
+    """GET: برآوردِ زمانِ ساخت برای یک پروفایل (و کیفیتِ دستی)؛ اگر GPU نیست برآوردِ CPU و وضعِ
+    گره‌های GPU را هم می‌دهد.
     ورودی: request؛ خروجی: Response.
     مدل‌ها: Project؛ فراخوانی‌ها: panel_view، Response، SV.clean_quality، SV.frames_of،
     SV.estimate، SV.gpu_nodes.
@@ -384,7 +387,7 @@ def asset_preview(request, kind, asset_id):
 
 @panel_view(['GET'])
 def asset_preview_file(request, kind, asset_id):
-    """فایلِ پیش‌نمایشِ دارایی.
+    """GET: فایلِ پیش‌نمایشِ یک دارایی را می‌فرستد؛ نبود ⇒ ۴۰۴.
     ورودی: request، kind، asset_id؛ خروجی: مقدارِ resp.
     خطا: Http404؛ فراخوانی‌ها: panel_view، SV.preview_file، FileResponse.
     """
@@ -424,7 +427,8 @@ class WorkerAuth(authentication.BaseAuthentication):
     authenticate.
     """
     def authenticate(self, request):
-        """احراز هویت.
+        """احرازِ هویتِ کارگرِ سه‌بعدی: سرآیندِ «Authorization: Worker <token>» را با Worker ِ فعال
+        می‌سنجد؛ نبودِ سرآیند ⇒ None، توکنِ غلط ⇒ ۴۰۱.
         ورودی: request؛ خروجی: None | tuple (2 مقدار).
         اثر: نوشتن در دیتابیس؛ مدل‌ها: Worker، ComputeNode؛ فراخوانی‌ها: w.save،
         AuthenticationFailed، AnonymousUser، objects.get_or_create.
@@ -451,7 +455,7 @@ class WorkerAuth(authentication.BaseAuthentication):
 
 
 def _worker(request):
-    """ورکر. (داخلی)
+    """کارگرِ احرازشدهٔ درخواست (request.auth)؛ اگر کارگر نبود خطای دسترسی می‌دهد.
     ورودی: request.
     """
     if not isinstance(request.auth, Worker):
@@ -467,7 +471,7 @@ worker_api = lambda fn: api_view(['GET', 'POST'])(authentication_classes([Worker
 
 @worker_api
 def w_heartbeat(request):
-    """ضربانِ w.
+    """نمای کارگرِ سه‌بعدی: «زنده‌ام» — ضربانِ کارگر را ثبت می‌کند و {ok, name} برمی‌گرداند.
     ورودی: request؛ خروجی: Response.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: _worker، Response، w.save.
     """
@@ -480,7 +484,8 @@ def w_heartbeat(request):
 
 @worker_api
 def w_claim(request):
-    """برداشتنِ w.
+    """نمای کارگر: «کارِ بعدی را بده» — یک کارِ منتظر (مناسبِ توانایی‌های کارگر) را به همین کارگر
+    می‌سپارد؛ کاری نبود ⇒ پاسخِ خالی.
     ورودی: request؛ خروجی: Response.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: _worker، Response، w.save، SV.claim.
     """
@@ -499,7 +504,7 @@ def w_claim(request):
 
 
 def _wjob(request, pk):
-    """تابعِ «wjob». (داخلی)
+    """کارِ pk را برای کارگرِ فعلی برمی‌گرداند؛ کارِ مالِ کارگرِ دیگر ⇒ خطای دسترسی.
     ورودی: request، pk؛ خروجی: tuple (2 مقدار).
     خطا: exceptions.PermissionDenied؛ فراخوانی‌ها: _worker، get_object_or_404،
     exceptions.PermissionDenied.
@@ -513,7 +518,7 @@ def _wjob(request, pk):
 
 @worker_api
 def w_package(request, pk):
-    """بستهٔ w.
+    """نمای کارگر: بستهٔ ورودیِ کار (zip) را برای دانلود می‌فرستد.
     ورودی: request، pk؛ خروجی: Response.
     """
     w, j = _wjob(request, pk)
@@ -522,7 +527,7 @@ def w_package(request, pk):
 
 @worker_api
 def w_progress(request, pk):
-    """پیشرفتِ w.
+    """نمای کارگر: گزارشِ پیشرفتِ کار را می‌گیرد و به SV.worker_progress می‌سپارد.
     ورودی: request، pk؛ خروجی: Response.
     """
     w, j = _wjob(request, pk)
@@ -531,7 +536,7 @@ def w_progress(request, pk):
 
 @worker_api
 def w_upload(request, pk):
-    """آپلودِ w.
+    """نمای کارگر: فایل‌های خروجیِ کار را ذخیره می‌کند.
     ورودی: request، pk؛ خروجی: Response.
     """
     w, j = _wjob(request, pk)
@@ -541,7 +546,7 @@ def w_upload(request, pk):
 
 @worker_api
 def w_finish(request, pk):
-    """پایانِ w.
+    """نمای کارگر: پایانِ کار (ok/error) را ثبت می‌کند؛ بارِ دوم بی‌اثر است و already=True می‌گیرد.
     ورودی: request، pk؛ خروجی: Response.
     """
     w, j = _wjob(request, pk)

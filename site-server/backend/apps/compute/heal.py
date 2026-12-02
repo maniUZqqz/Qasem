@@ -31,7 +31,7 @@ FAIL_WINDOW = timedelta(hours=12)
 
 
 def _live_states():
-    """آمار‌های زنده. (داخلی)
+    """وضع‌های Jobِ «زنده» (در صف/در حال اجرا) برای شمارش.
     خروجی: tuple (4 مقدار).
     """
     from apps.jobs.models import Job
@@ -72,7 +72,7 @@ def orphaned_products(limit: int = 20) -> list:
 
 
 def live_count() -> int:
-    """تعدادِ زنده.
+    """تعدادِ Jobهای زنده (QUEUED/RUNNING) فروشگاه‌ها.
     خروجی: int.
     """
     from apps.jobs.models import Job
@@ -106,7 +106,7 @@ def requeue_analysis(limit: int = 1) -> int:
 
 
 def tick() -> dict:
-    """یک نوبتِ.
+    """یک دورِ «خودترمیمی» پس از روشن‌شدنِ گره: کارهای معلق را دوباره راه می‌اندازد؛ برمی‌گرداند شمارش‌ها.
     خروجی: dict.
     فراخوانی‌ها: requeue_analysis، logger.exception.
     """

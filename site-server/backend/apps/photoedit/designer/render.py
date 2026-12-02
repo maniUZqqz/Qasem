@@ -24,7 +24,7 @@ PREVIEW_SIDE = 1280
 
 
 def default_state() -> dict:
-    """وضعیتِ پیش‌فرض.
+    """حالتِ پیش‌فرضِ ادیتور (نسخهٔ قالب، بدونِ چرخش و برش و لایه).
     خروجی: dict.
     """
     return {"fv": 2, "turn": 0, "straighten": 0, "flipH": False, "flipV": False, "crop": dict(FULL), "adjust": {}, "curve": {},
@@ -34,7 +34,7 @@ def default_state() -> dict:
 
 
 def _is_full(c) -> bool:
-    """آیا «کامل» برقرار است؟ (داخلی)
+    """آیا کادرِ برش کلِ تصویر است؟
     ورودی: c؛ خروجی: bool.
     برمی‌گرداند: c['x'] <= 0.0005 and c['y'] <= 0.0005 and (c['w'] >= 0.9995) and (c['h'] >=
     0.9995)
@@ -43,7 +43,7 @@ def _is_full(c) -> bool:
 
 
 def has_overlays(state: dict) -> bool:
-    """آیا «رویه‌ها» وجود دارد؟
+    """آیا حالت لایهٔ رویِ تصویر (متن، شکل، ...) دارد؟
     ورودی: state: dict؛ خروجی: bool.
     """
     ls = state.get("layers") or []
@@ -57,7 +57,7 @@ def state_ops(state: dict, project_id: int = 0, part: str = "all") -> list[dict]
     out: list[dict] = []
 
     def add(tool, params):
-        """افزودن. (تودرتو)
+        """یک عملیاتِ (ابزار + پارامتر) به فهرستِ عملیات می‌افزاید.
         ورودی: tool، params.
         کار: out.append ({'tool': tool, 'params': params})
         """
@@ -93,7 +93,7 @@ def state_ops(state: dict, project_id: int = 0, part: str = "all") -> list[dict]
 
 
 def normalized(state: dict, project_id: int = 0, part: str = "all", store=None) -> list[dict]:
-    """تابعِ «normalized».
+    """حالتِ ادیتور را به فهرستِ عملیاتِ normalize‌شده برای بخشِ part (همه یا فقط سایت/گره) تبدیل می‌کند.
     ورودی: state: dict، project_id: int = 0، part: str = «all»، store = None؛ خروجی: list[dict].
     فراخوانی‌ها: catalog.normalize_operations، state_ops، layers_mod.normalize_layers.
     """
@@ -106,7 +106,7 @@ def normalized(state: dict, project_id: int = 0, part: str = "all", store=None) 
 
 
 def source_image(asset) -> Image.Image:
-    """تصویرِ منبع.
+    """تصویرِ منبعِ دارایی را (با پیش‌نمایش) برمی‌گرداند.
     ورودی: asset؛ خروجی: Image.Image.
     """
     img = services.preview_source(asset)
@@ -115,7 +115,7 @@ def source_image(asset) -> Image.Image:
 
 
 def _ctx(asset, img: Image.Image) -> dict:
-    """زمینه. (داخلی)
+    """زمینهٔ اجرای ابزارها (مسیر لوگو، ماسک و ...) را برای دارایی می‌سازد.
     ورودی: asset، img: Image.Image؛ خروجی: dict.
     """
     ctx = services.server_ctx(asset.store)
@@ -156,7 +156,7 @@ def render_state(asset, state: dict, frame: Image.Image | None = None) -> tuple[
 
 
 def to_jpeg(img: Image.Image, quality: int = 86, max_side: int = PREVIEW_SIDE) -> bytes:
-    """به JPEG.
+    """تصویر را به بایت‌های JPEG با کیفیتِ quality و حداکثرِ ضلعِ max_side تبدیل می‌کند.
     ورودی: img: Image.Image، quality: int = 86، max_side: int = PREVIEW_SIDE؛ خروجی: bytes.
     برمی‌گرداند: ops.jpeg_bytes (img, max_side, quality)
     """
@@ -164,7 +164,7 @@ def to_jpeg(img: Image.Image, quality: int = 86, max_side: int = PREVIEW_SIDE) -
 
 
 def to_png_bytes(img: Image.Image) -> bytes:
-    """به PNG (بایت).
+    """تصویر را به بایت‌های PNG تبدیل می‌کند. (بایت)
     ورودی: img: Image.Image؛ خروجی: bytes.
     """
     buf = io.BytesIO()

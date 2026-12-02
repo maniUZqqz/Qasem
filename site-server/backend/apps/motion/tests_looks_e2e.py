@@ -46,14 +46,14 @@ CTA = {"type": "cta", "duration": 4, "title": "با چغر چغر تر شو", "b
 
 
 def ready() -> bool:
-    """آماده.
+    """آیا رندرِ واقعیِ سایت آماده است؟
     خروجی: bool.
     """
     return runner.site_status()["ready"] and (runner.tools_dir() / "qa.mjs").is_file()
 
 
 def plan(style: str, aspect: str) -> dict:
-    """برنامه.
+    """طرحِ نمونه برای یک سبک و نسبت.
     ورودی: style: str، aspect: str؛ خروجی: dict.
     """
     return specs.normalize_spec({"style": style, "aspect": aspect, "fps": 30, "lang": "fa", "platform": "reels" if aspect == "9:16" else "",
@@ -82,7 +82,7 @@ class NewStylesRender(TestCase):
         shutil.rmtree(self.work, ignore_errors=True)
 
     def test_every_new_style_renders_in_three_aspects_and_the_style_itself_passes_qa(self):
-        """آزمون: every new style renders in three aspects and the style itself passes qa."""
+        """آزمون: هر سبکِ تازه در سه نسبت رندر می‌شود و خودِ سبک QA را می‌گذراند."""
         ids = ONLY or (list(catalog_looks.IDS) if MODE == "all" else list(SAMPLE))
         errors, warns, shots_total, per_style, findings = [], [], 0, {}, []
         lock = runner.SiteLock()

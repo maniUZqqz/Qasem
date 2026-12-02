@@ -20,7 +20,7 @@ from .ollama import _configured, _text_available, pick_text
 
 
 def build_ai(ctx):
-    """ساختِ هوش مصنوعی.
+    """مشخصاتِ کارِ متنِ Ollama را برای «استودیوی طراحی» با مدلِ مناسب می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     model = pick_text(ctx.installed_ollama(), _configured("text"))
@@ -29,7 +29,7 @@ def build_ai(ctx):
 
 
 def check_ai(ctx, job):
-    """بررسیِ هوش مصنوعی.
+    """پاسخِ Ollama را (JSON معتبر و فارسی) می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed.
     فراخوانی‌ها: ctx.read_json، ctx.meta، _ds.node_check، Verdict.failed، Verdict.passed.
     """
@@ -56,7 +56,7 @@ def _video_available(node):
 
 
 def build_video(ctx):
-    """ساختِ ویدیو.
+    """مشخصاتِ کارِ ساختِ ویدیوی اسلاید را می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     s = _ds.video_spec()
@@ -64,7 +64,7 @@ def build_video(ctx):
 
 
 def check_video(ctx, job):
-    """بررسیِ ویدیو.
+    """اطلاعاتِ ویدیوی خروجی (مدت، اندازه) را می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.read_json، _ds.video_check، Verdict.passed، Verdict.failed.
     """
@@ -78,7 +78,7 @@ def check_video(ctx, job):
 
 
 def virtual(ctx):
-    """مجازی.
+    """آزمونِ مجازیِ بدونِ گرهِ استودیوی طراحی (run_offline) را اجرا و حکم می‌دهد.
     ورودی: ctx؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: _ds.run_offline، Verdict.passed، Verdict.failed.
     """

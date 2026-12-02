@@ -28,7 +28,7 @@ ON = {"node": True, "local": False, "ok": True, "waiting": False, "message": ""}
 class CaptionStatusTests(SimpleTestCase):
     """گروهِ آزمون‌های «وضعیتِ زیرنویس» — 6 آزمون."""
     def test_registered_but_off_means_waiting_not_impossible(self):
-        """آزمون: registered but off means waiting not impossible."""
+        """آزمون: ثبت‌شده ولی خاموش یعنی منتظر نه ناممکن."""
         with patch("apps.compute.services.online_nodes", return_value=[]), patch("apps.compute.services.known_nodes", return_value=[object()]), \
                 patch.object(captions, "_local_ready", return_value=False):
             st = captions.status()
@@ -38,7 +38,7 @@ class CaptionStatusTests(SimpleTestCase):
         self.assertTrue(st["message"].startswith("در صف"))
 
     def test_no_server_on_record_stays_the_old_offline_message(self):
-        """آزمون: no server on record stays the old offline message."""
+        """آزمون: نبودِ سرور در سابقه همان پیامِ آفلاینِ قدیمی است."""
         with patch("apps.compute.services.online_nodes", return_value=[]), patch("apps.compute.services.known_nodes", return_value=[]), \
                 patch.object(captions, "_local_ready", return_value=False):
             st = captions.status()
@@ -46,14 +46,14 @@ class CaptionStatusTests(SimpleTestCase):
         self.assertEqual(st["message"], captions.OFFLINE_MESSAGE)
 
     def test_online_or_local_is_simply_ok(self):
-        """آزمون: online or local is simply ok."""
+        """آزمون: آنلاین یا محلی ساده است."""
         with patch("apps.compute.services.online_nodes", return_value=[object()]), patch.object(captions, "_local_ready", return_value=False):
             st = captions.status()
         self.assertTrue(st["ok"])
         self.assertFalse(st["waiting"])
 
     def test_the_waiting_error_carries_the_park_flag(self):
-        """آزمون: the waiting error carries the park flag."""
+        """آزمون: خطای انتظار پرچمِ park دارد."""
         exc = captions.waiting_error()
         self.assertEqual(exc.node_waiting, "voice")
         from apps.compute import park
@@ -61,7 +61,7 @@ class CaptionStatusTests(SimpleTestCase):
         self.assertEqual(park._flag_of(exc), "voice")
 
     def test_transcribe_with_a_registered_off_server_raises_the_waiting_error(self):
-        """آزمون: transcribe with a registered off server raises the waiting error."""
+        """آزمون: رونویسی با سرورِ ثبت‌شدهٔ خاموش خطای انتظار می‌دهد."""
         with patch("apps.compute.services.online_nodes", return_value=[]), patch("apps.compute.services.known_nodes", return_value=[object()]), \
                 patch.object(captions, "_local_ready", return_value=False):
             with self.assertRaises(captions.CaptionsUnavailable) as cm:
@@ -69,7 +69,7 @@ class CaptionStatusTests(SimpleTestCase):
         self.assertEqual(cm.exception.node_waiting, "voice")
 
     def test_transcribe_when_the_queue_parks_the_job_raises_the_waiting_error(self):
-        """آزمون: transcribe when the queue parks the job raises the waiting error."""
+        """آزمون: رونویسی وقتی صف کار را پارک می‌کند خطای انتظار می‌دهد."""
         from apps.compute import services as compute
 
         with patch("apps.compute.services.online_nodes", return_value=[object()]), patch("apps.compute.services.enqueue", return_value=object()), \
@@ -82,7 +82,7 @@ class CaptionStatusTests(SimpleTestCase):
 
 
 def run_inline(job, task, *args, **kwargs):
-    """اجرای درون‌خطی.
+    """کار را همان‌جا و هم‌زمان اجرا می‌کند (به‌جای صف).
     ورودی: job، task، *args، **kwargs.
     """
     task(*args, **kwargs)
@@ -98,7 +98,7 @@ class CaptionsApiTests(TestCase):
         self.client.force_login(self.owner)
 
     def test_the_view_queues_instead_of_503_when_the_server_is_only_off(self):
-        """آزمون: the view queues instead of 503 when the server is only off."""
+        """آزمون: نما به‌جای ۵۰۳ صف می‌کند وقتی سرور فقط خاموش است."""
         from .models import UploadedVideo
 
         up = UploadedVideo.objects.create(store=self.store, title="v", video="uploads/videos/x.mp4", state="READY", duration=10.0, has_audio=True)
@@ -114,7 +114,7 @@ class CaptionsApiTests(TestCase):
         self.assertNotEqual(job.state, Job.State.FAILED, "a parked job is not a failed job")
 
     def test_with_no_server_on_record_it_is_still_503(self):
-        """آزمون: with no server on record it is still 503."""
+        """آزمون: بدونِ سرور در سابقه هنوز ۵۰۳ است."""
         from .models import UploadedVideo
 
         up = UploadedVideo.objects.create(store=self.store, title="v", video="uploads/videos/x.mp4", state="READY", duration=10.0, has_audio=True)
@@ -125,11 +125,11 @@ class CaptionsApiTests(TestCase):
         self.assertEqual(r.status_code, 503)
 
     def test_translation_parks_when_the_ai_has_no_path_but_a_node_is_on_record(self):
-        """آزمون: translation parks when the ai has no path but a node is on record."""
+        """آزمون: ترجمه وقتی هوش‌مصنوعی راه ندارد ولی گره در سابقه هست پارک می‌شود."""
         parked = {}
 
         def fake_park(job, exc):
-            """پارکِ ساختگی. (تودرتو)
+            """جایگزینِ پارک که استثنا را ثبت می‌کند.
             ورودی: job، exc؛ خروجی: bool.
             """
             parked["exc"] = exc
@@ -155,7 +155,7 @@ class DirectorFillTests(TestCase):
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه کارگردان")
 
     def variant(self, ok=False, message=captions.WAITING_TEXT, tool="add_captions", draft_id=7, on=True):
-        """گونه.
+        """یک نسخهٔ کارگردان (وضع، ابزار، پیام) برای آزمون می‌سازد.
         ورودی: ok = False، message = captions.WAITING_TEXT، tool = «add_captions»، draft_id = 7،
         on = True؛ خروجی: dict با کلیدهای key/draft_id/plan.
         """
@@ -164,7 +164,7 @@ class DirectorFillTests(TestCase):
             {"id": "s2", "tool": tool, "ok": ok, "message": message, "on": on, "params": {"clip": "all", "style": "pop"}, "why": "x", "title": "t"}]}
 
     def test_only_steps_that_failed_because_the_server_is_off_are_queued(self):
-        """آزمون: only steps that failed because the server is off are queued."""
+        """آزمون: فقط گام‌هایی که به‌خاطر خاموشیِ سرور شکست خوردند صف می‌شوند."""
         got = tasks_director.node_pending([self.variant()])
         self.assertEqual(len(got), 1)
         self.assertEqual(got[0]["draft"], 7)
@@ -178,7 +178,7 @@ class DirectorFillTests(TestCase):
         self.assertEqual(len(tasks_director.node_pending([self.variant(tool="add_voiceover", message="در صف — منتظرِ روشن شدنِ سرورِ پردازش: گویندگی")])), 1)
 
     def draft(self):
-        """پیش‌نویس.
+        """پیش‌نویسِ کارگردان با یک کلیپ می‌سازد.
         خروجی: نتیجهٔ create.
         فراخوانی‌ها: with_clip، drafts_mod.create، ops.project_length.
         """
@@ -188,7 +188,7 @@ class DirectorFillTests(TestCase):
         return drafts_mod.create(self.store, run="r1", job_id=None, key="a", title="پیش‌نویس", data=p, score=70, length=ops.project_length(p))
 
     def fill_job(self, draft):
-        """کارِ پرکردن.
+        """کارِ «پُرکردن» پیش‌نویس را می‌سازد.
         ورودی: draft؛ خروجی: tuple (2 مقدار).
         """
         job = Job.objects.create(store=self.store, type=Job.Type.VIDEO_EDIT, context={"what": "director_fill"})
@@ -196,7 +196,7 @@ class DirectorFillTests(TestCase):
         return job, {"items": items}
 
     def test_when_the_server_is_back_the_captions_are_added_to_the_unopened_draft_and_the_plan_says_so(self):
-        """آزمون: when the server is back the captions are added to the unopened draft and the plan
+        """آزمون: وقتی سرور برگردد زیرنویس به پیش‌نویسِ بازنشده افزوده می‌شود و طرح می‌گوید.
         says so.
         """
         d = self.draft()
@@ -215,7 +215,7 @@ class DirectorFillTests(TestCase):
         self.assertGreaterEqual(job.result["filled"], 1)
 
     def test_while_the_server_is_off_the_job_parks_and_the_draft_is_untouched(self):
-        """آزمون: while the server is off the job parks and the draft is untouched."""
+        """آزمون: تا خاموشیِ سرور کار پارک می‌شود و پیش‌نویس دست‌نخورده است."""
         d = self.draft()
         before = json.dumps(d.data, sort_keys=True)
         job, payload = self.fill_job(d)
@@ -227,7 +227,7 @@ class DirectorFillTests(TestCase):
         self.assertEqual(json.dumps(d.data, sort_keys=True), before)
 
     def test_an_opened_draft_is_never_touched(self):
-        """آزمون: an opened draft is never touched."""
+        """آزمون: پیش‌نویسِ باز هرگز لمس نمی‌شود."""
         from django.utils import timezone
 
         d = self.draft()
@@ -241,7 +241,7 @@ class DirectorFillTests(TestCase):
         self.assertEqual(json.dumps(d.data, sort_keys=True), before)
 
     def test_if_a_step_still_cannot_run_the_draft_is_kept_and_the_gap_is_reported(self):
-        """آزمون: if a step still cannot run the draft is kept and the gap is reported."""
+        """آزمون: اگر گامی هنوز نتواند اجرا شود پیش‌نویس نگه داشته و شکاف گزارش می‌شود."""
         d = self.draft()
         job, payload = self.fill_job(d)
         with patch("apps.compute.park.gate", return_value=False), patch.object(tasks_director, "store_ctx", return_value=fake_ctx(words=lambda ref, a, b: [])):
@@ -251,7 +251,7 @@ class DirectorFillTests(TestCase):
         self.assertEqual(job.result["filled"], 0)
 
     def test_the_vision_critique_waits_for_a_model_and_then_lands_on_the_draft(self):
-        """آزمون: the vision critique waits for a model and then lands on the draft."""
+        """آزمون: نقدِ بینایی منتظرِ مدل می‌ماند و بعد روی پیش‌نویس می‌نشیند."""
         d = self.draft()
         job = Job.objects.create(store=self.store, type=Job.Type.VIDEO_EDIT, context={"what": "director_vision"})
         body = {"draft": d.pk, "request": "ویدیو بساز", "brief": {"platform": "reels"}}
@@ -268,7 +268,7 @@ class DirectorFillTests(TestCase):
         self.assertEqual(d.data["director"]["critique"]["score"], 70, "the rest of the critique is kept")
 
     def test_a_failed_vision_review_completes_quietly_with_the_reason(self):
-        """آزمون: a failed vision review completes quietly with the reason."""
+        """آزمون: بازبینیِ بینایی ناموفق بی‌صدا با دلیل تمام می‌شود."""
         d = self.draft()
         job = Job.objects.create(store=self.store, type=Job.Type.VIDEO_EDIT, context={"what": "director_vision"})
         with patch("apps.compute.park.gate", return_value=False), patch.object(tasks_director, "preview_reviewer", return_value=lambda project: ["Zm9v"]), \
@@ -297,7 +297,7 @@ class DirectorTaskQueuesFillTests(SimpleTestCase):
             """کلاسِ «objects ساختگی»؛ متدهای عمومی: create."""
             @staticmethod
             def create(**kw):
-                """ایجاد. (تودرتو، static)
+                """ساختنِ کارِ ساختگی. (static)
                 ورودی: **kw؛ خروجی: نتیجهٔ FakeJob.
                 """
                 return FakeJob(**kw)
@@ -317,7 +317,7 @@ class DirectorTaskQueuesFillTests(SimpleTestCase):
         self.assertTrue(any("سرورِ پردازش" in x for x in final["degraded"]))
 
     def test_without_pending_steps_and_without_ai_nothing_is_queued(self):
-        """آزمون: without pending steps and without ai nothing is queued."""
+        """آزمون: بدونِ گام در انتظار و بدونِ هوش‌مصنوعی چیزی صف نمی‌شود."""
         result = {"primary": "a", "brief": {}, "variants": [{"key": "a", "draft_id": 5, "critique": {}, "plan": [{"id": "s1", "tool": "add_clip", "ok": True, "on": True, "message": ""}]}]}
         with patch.object(tasks_director, "dispatch_job") as d:
             tasks_director._queue_fill(type("J", (), {"id": 1})(), object(), {"asr": True, "options": {"use_ai": False}}, result, {"degraded": []})

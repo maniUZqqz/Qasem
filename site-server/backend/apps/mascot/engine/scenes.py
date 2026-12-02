@@ -50,7 +50,7 @@ DEFAULT_BACKGROUND = "brand"
 
 
 def keys() -> list[str]:
-    """کلیدها.
+    """کلیدِ همهٔ پس‌زمینه‌ها.
     خروجی: list[str].
     برمی‌گرداند: list (BACKGROUNDS)
     """
@@ -58,7 +58,7 @@ def keys() -> list[str]:
 
 
 def marketing_keys() -> list[str]:
-    """کلیدهای مارکتینگ.
+    """کلیدِ پس‌زمینه‌های گروهِ «بازاریابی».
     خروجی: list[str].
     برمی‌گرداند: [k for (k, v) in BACKGROUNDS.items () if v['group'] == 'marketing']
     """
@@ -66,7 +66,7 @@ def marketing_keys() -> list[str]:
 
 
 def pick(text: str, default: str = DEFAULT_BACKGROUND) -> str:
-    """انتخاب.
+    """از متن (کلمه‌های کلیدی) پس‌زمینهٔ مناسب را برمی‌گزیند؛ نبود ⇒ default.
     ورودی: text: str، default: str = DEFAULT_BACKGROUND؛ خروجی: str.
     """
     low = (text or "").lower()
@@ -79,7 +79,7 @@ def pick(text: str, default: str = DEFAULT_BACKGROUND) -> str:
 
 
 def _hex(h: str) -> tuple[int, int, int]:
-    """هگز. (داخلی)
+    """رنگِ hex را به (R, G, B) تبدیل می‌کند.
     ورودی: h: str؛ خروجی: tuple[int, int, int].
     """
     h = (h or "").lstrip("#")
@@ -90,7 +90,7 @@ def _hex(h: str) -> tuple[int, int, int]:
 
 
 def _mix(a: tuple, b: tuple, t: float) -> tuple[int, int, int]:
-    """میکس. (داخلی)
+    """ترکیبِ خطیِ دو رنگ با نسبتِ t.
     ورودی: a: tuple، b: tuple، t: float؛ خروجی: tuple[int, int, int].
     برمی‌گرداند: tuple ((int (round (a[i] + (b[i] - a[i]) * t)) for i in range (3)))
     """
@@ -98,7 +98,7 @@ def _mix(a: tuple, b: tuple, t: float) -> tuple[int, int, int]:
 
 
 def _darker(c: tuple, t: float = 0.25) -> tuple[int, int, int]:
-    """تابعِ «darker». (داخلی)
+    """رنگ را تیره‌تر می‌کند (به سمتِ سیاه به اندازهٔ t).
     ورودی: c: tuple، t: float = 0.25؛ خروجی: tuple[int, int, int].
     برمی‌گرداند: _mix (c, (0, 0, 0), t)
     """
@@ -106,7 +106,7 @@ def _darker(c: tuple, t: float = 0.25) -> tuple[int, int, int]:
 
 
 def _lighter(c: tuple, t: float = 0.6) -> tuple[int, int, int]:
-    """تابعِ «lighter». (داخلی)
+    """رنگ را روشن‌تر می‌کند (به سمتِ سفید به اندازهٔ t).
     ورودی: c: tuple، t: float = 0.6؛ خروجی: tuple[int, int, int].
     برمی‌گرداند: _mix (c, (255, 255, 255), t)
     """
@@ -114,7 +114,7 @@ def _lighter(c: tuple, t: float = 0.6) -> tuple[int, int, int]:
 
 
 def _grad(w: int, h: int, top: tuple, bottom: tuple) -> Image.Image:
-    """تابعِ «grad». (داخلی)
+    """یک بومِ گرادیانِ عمودی (w×h) از رنگِ بالا به رنگِ پایین می‌سازد.
     ورودی: w: int، h: int، top: tuple، bottom: tuple؛ خروجی: Image.Image.
     برمی‌گرداند: ImageOps.colorize (Image.linear_gradient ('L').resize ((w, h)), top,
     bottom).convert ('RGB')
@@ -123,7 +123,7 @@ def _grad(w: int, h: int, top: tuple, bottom: tuple) -> Image.Image:
 
 
 def _rect(d, box, fill, outline=None, width=0):
-    """مستطیل. (داخلی)
+    """مستطیلِ پُر یا خط‌دار را روی بومِ صحنه می‌کشد.
     ورودی: d، box، fill، outline = None، width = 0.
     کار: d.rectangle (box, fill=fill, outline=outline, width=width)
     """
@@ -131,7 +131,7 @@ def _rect(d, box, fill, outline=None, width=0):
 
 
 def _bars(d, x0, y0, x1, y1, n, col=(70, 78, 96), width=14):
-    """نوارها. (داخلی)
+    """n میلهٔ عمودیِ موازی (میله‌های قفسه/نرده) را بینِ دو نقطه می‌کشد.
     ورودی: d، x0، y0، x1، y1، n، col = …، ….
     فراخوانی‌ها: d.rectangle.
     """
@@ -143,7 +143,7 @@ def _bars(d, x0, y0, x1, y1, n, col=(70, 78, 96), width=14):
 
 
 def _stars(d, w, h, n=34, until=0.5):
-    """تابعِ «stars». (داخلی)
+    """n ستارهٔ پراکنده را روی بخشِ بالای آسمان (تا نسبتِ until) می‌کشد.
     ورودی: d، w، h، n = 34، until = 0.5.
     فراخوانی‌ها: d.ellipse.
     """
@@ -155,7 +155,7 @@ def _stars(d, w, h, n=34, until=0.5):
 
 
 def _floor(d, w, h, y, col):
-    """کف. (داخلی)
+    """کفِ صحنه را از ارتفاعِ y تا پایین با رنگِ col پر می‌کند.
     ورودی: d، w، h، y، col.
     کار: d.rectangle ([0, y, w, h], fill=col)
     """
@@ -163,7 +163,7 @@ def _floor(d, w, h, y, col):
 
 
 def _draw_story(key: str, w: int, h: int) -> Image.Image:
-    """ترسیمِ استوری. (داخلی)
+    """پس‌زمینهٔ «استوری» (کلیدِ key) را در اندازهٔ w×h می‌کشد؛ کلیدِ ناشناخته ⇒ ساده.
     ورودی: key: str، w: int، h: int؛ خروجی: Image.Image.
     فراخوانی‌ها: _grad، Image.new، ImageDraw.Draw، _floor، d.rectangle، _rect.
     """
@@ -336,7 +336,7 @@ def _draw_story(key: str, w: int, h: int) -> Image.Image:
 # ------------------------------------------------------------------ صحنه‌های بازاریابیِ NM (۲ برابر کشیده و کوچک می‌شوند تا لبه‌ها نرم باشند)
 
 def _draw_marketing(key: str, w: int, h: int, brand: tuple[str, str]) -> Image.Image:
-    """ترسیمِ مارکتینگ. (داخلی)
+    """پس‌زمینهٔ «بازاریابی» (پیشخوان، سالن، ...) را با رنگ‌های برند در اندازهٔ w×h می‌کشد.
     ورودی: key: str، w: int، h: int، brand: tuple[str, str]؛ خروجی: Image.Image.
     فراخوانی‌ها: Y، convert، _hex، _grad، ImageDraw.Draw، d.ellipse.
     """
@@ -345,14 +345,14 @@ def _draw_marketing(key: str, w: int, h: int, brand: tuple[str, str]) -> Image.I
     u = max(2, int(round(min(W, H) / 330)))               # واحدِ ضخامتِ خط
 
     def X(f: float) -> int:
-        """تابعِ «x». (تودرتو)
+        """نسبتِ افقی f (۰ تا ۱) را به پیکسلِ بومِ دوبرابر تبدیل می‌کند.
         ورودی: f: float؛ خروجی: int.
         برمی‌گرداند: int (f * W)
         """
         return int(f * W)
 
     def Y(f: float) -> int:
-        """تابعِ «y». (تودرتو)
+        """نسبتِ عمودی f (۰ تا ۱) را به پیکسلِ بومِ دوبرابر تبدیل می‌کند.
         ورودی: f: float؛ خروجی: int.
         برمی‌گرداند: int (f * H)
         """
@@ -491,7 +491,7 @@ def draw(key: str, w: int = 1080, h: int = 1350, brand: tuple[str, str] | list[s
 
 
 def solid(color: str, w: int, h: int) -> Image.Image:
-    """تک‌رنگ.
+    """پس‌زمینهٔ تک‌رنگ w×h.
     ورودی: color: str، w: int، h: int؛ خروجی: Image.Image.
     برمی‌گرداند: Image.new ('RGB', (w, h), _hex (color))
     """

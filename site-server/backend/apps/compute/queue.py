@@ -67,7 +67,7 @@ CONSUMER_ORIGINS = ("audio_studio", "photoedit", "regen")
 
 
 def kind_label(kind: str) -> str:
-    """برچسبِ نوع.
+    """برچسبِ فارسیِ نوعِ کار (از KIND_LABELS یا بر پایهٔ پیشوندِ نوع).
     ورودی: kind: str؛ خروجی: str.
     """
     if kind in KIND_LABELS:
@@ -79,7 +79,7 @@ _FA = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 
 
 def fa(n) -> str:
-    """فارسی.
+    """عدد را با رقم‌های فارسی می‌نویسد.
     ورودی: n؛ خروجی: str.
     برمی‌گرداند: str (n).translate (_FA)
     """
@@ -100,7 +100,7 @@ def _clock(dt) -> str:
 
 
 def human_duration(seconds) -> str:
-    """مدتِ قابل‌خواندن.
+    """ثانیه را به متنِ فارسیِ خوانا (ثانیه، دقیقه، ساعت، روز) تبدیل می‌کند.
     ورودی: seconds؛ خروجی: str.
     فراخوانی‌ها: fa.
     """
@@ -119,7 +119,7 @@ def human_duration(seconds) -> str:
 
 
 def capability_of(job: ComputeJob) -> str:
-    """توانایی.
+    """قابلیتی که گره باید داشته باشد تا این کار را بگیرد (برای کارِ «جایگزین» همان نوعِ اصلی).
     ورودی: job: ComputeJob؛ خروجی: str.
     """
     if job.kind == PARK_KIND:
@@ -176,7 +176,7 @@ def _wait_reason(j: ComputeJob, now, nodes: list, pos: int) -> tuple[str, str]:
     cap = capability_of(j)
 
     def can_serve(n):
-        """آیا امکانِ «ارائه‌ی» هست؟ (تودرتو)
+        """آیا گرهٔ n آنلاین و فعال است و این نوعِ کار را می‌پذیرد؟
         ورودی: n؛ خروجی: bool | نتیجهٔ node_takes.
         فراخوانی‌ها: node_takes، n.has.
         """
@@ -213,7 +213,7 @@ def _wait_reason(j: ComputeJob, now, nodes: list, pos: int) -> tuple[str, str]:
 
 
 def status_text(j: ComputeJob, reason_text: str) -> str:
-    """وضعیت (متن).
+    """متنِ فارسیِ وضعِ کار برای پنل (منتظر، در حال اجرا، انجام‌شده، ...) با دلیلِ انتظار. (متن)
     ورودی: j: ComputeJob، reason_text: str؛ خروجی: str.
     فراخوانی‌ها: fa.
     """
@@ -232,7 +232,7 @@ def status_text(j: ComputeJob, reason_text: str) -> str:
 
 
 def title_of(j: ComputeJob) -> str:
-    """عنوان.
+    """عنوانِ خوانای کار برای پنل از روی نوع و payload (مثلاً نامِ مدلِ در حالِ دانلود).
     ورودی: j: ComputeJob؛ خروجی: str.
     فراخوانی‌ها: kind_label.
     """
@@ -248,7 +248,7 @@ def title_of(j: ComputeJob) -> str:
 
 
 def can_cancel(j: ComputeJob) -> bool:
-    """آیا امکانِ «لغو» هست؟
+    """آیا کار هنوز قابلِ لغو است؟ (پایان‌نیافته و درخواستِ لغوِ قبلی ندارد).
     ورودی: j: ComputeJob؛ خروجی: bool.
     برمی‌گرداند: not j.final and (not (j.state in (S.CLAIMED, S.RUNNING) and
     j.cancel_requested))
@@ -311,7 +311,7 @@ def inputs_gone(j: ComputeJob) -> bool:
 
 
 def can_retry(j: ComputeJob, owners: dict | None = None) -> bool:
-    """آیا امکانِ «تلاش دوباره برای» هست؟
+    """آیا کار را می‌شود دوباره امتحان کرد؟ (retry_mode خالی نباشد).
     ورودی: j: ComputeJob، owners: dict | None = None؛ خروجی: bool.
     برمی‌گرداند: bool (retry_mode (j, owners))
     """
@@ -319,7 +319,7 @@ def can_retry(j: ComputeJob, owners: dict | None = None) -> bool:
 
 
 def _owner_label(owner) -> str:
-    """برچسبِ مالک. (داخلی)
+    """برچسبِ فارسیِ صاحبِ کار (اپی که کار را ثبت کرده).
     ورودی: owner؛ خروجی: str.
     فراخوانی‌ها: owner.get_type_display.
     """
@@ -330,7 +330,7 @@ def _owner_label(owner) -> str:
 
 
 def retry_hint(j: ComputeJob, mode: str, owners: dict | None = None) -> str:
-    """تلاش دوباره برایِ راهنما.
+    """متنِ راهنمای «تلاشِ دوباره» برای حالت‌های owner، consumer و requeue.
     ورودی: j: ComputeJob، mode: str، owners: dict | None = None؛ خروجی: str.
     فراخوانی‌ها: inputs_gone، owners_of، _owner_label.
     """
@@ -356,7 +356,7 @@ _MEDIA = {"image": (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"), "video": 
 
 
 def _media_of(name: str, given: str = "") -> str:
-    """رسانه. (داخلی)
+    """نوعِ رسانه (تصویر، ویدیو، صدا، ...) را از نام یا پسوندِ فایل حدس می‌زند.
     ورودی: name: str، given: str = «»؛ خروجی: str.
     """
     if given in _MEDIA:
@@ -414,7 +414,7 @@ def device_of(j: ComputeJob) -> dict:
 
 
 def job_row(j: ComputeJob, now, nodes: list, positions: dict, owners: dict | None = None) -> dict:
-    """ردیفِ کار.
+    """یک ComputeJob را برای فهرستِ صف به dict تبدیل می‌کند: وضعِ فارسی، جایگاه، دلیلِ انتظار، لغو و تلاشِ دوباره.
     ورودی: j: ComputeJob، now، nodes: list، positions: dict، owners: dict | None = None؛ خروجی:
     dict.
     فراخوانی‌ها: retry_mode، _wait_reason، kind_label، title_of، j.get_state_display،
@@ -457,7 +457,7 @@ def job_row(j: ComputeJob, now, nodes: list, positions: dict, owners: dict | Non
 
 
 def _nodes():
-    """گره‌ها. (داخلی)
+    """همهٔ گره‌های پردازش.
     خروجی: نتیجهٔ list.
     برمی‌گرداند: list (ComputeNode.objects.all ())
     """
@@ -478,7 +478,7 @@ def counts() -> dict:
 
 def listing(state: str = "all", kind: str = "", q: str = "", limit: int = 100, offset: int = 0, category: str = "",
             since=None, until=None) -> dict:
-    """فهرست.
+    """فهرستِ صفحه‌بندی‌شدهٔ کارهای صف با فیلترِ وضعیت، نوع و جست‌وجو؛ هر ردیف job_row است.
     ورودی: state: str = «all»، kind: str = «»، q: str = «»، limit: int = 100، offset: int = 0،
     category: str = «»، since = None، …؛ خروجی: dict.
     مدل‌ها: ComputeJob؛ فراخوانی‌ها: _nodes، _positions، owners_of، re.fullmatch، counts،
@@ -532,7 +532,7 @@ def listing(state: str = "all", kind: str = "", q: str = "", limit: int = 100, o
 
 
 def one(job: ComputeJob) -> dict:
-    """یک.
+    """جزئیاتِ کاملِ یک کار برای پنل (job_row با جایگاه در صفِ کل).
     ورودی: job: ComputeJob؛ خروجی: dict.
     مدل‌ها: ComputeJob؛ فراخوانی‌ها: _nodes، job_row، _positions.
     """
@@ -543,7 +543,7 @@ def one(job: ComputeJob) -> dict:
 
 
 def summary() -> dict:
-    """خلاصه.
+    """خلاصهٔ صف: شمارِ منتظر، در حال اجرا و انجام‌شده، و وضعِ گره‌های فعال.
     خروجی: dict.
     مدل‌ها: ComputeJob؛ فراخوانی‌ها: _nodes، SV.demand_excluded_q، human_duration،
     SV.system_origin_q، SV.background_origin_q، fa.
@@ -584,7 +584,7 @@ RETRY_NOTICE = "کار دوباره در صف گذاشته شد."
 
 
 def _requeue(job: ComputeJob) -> None:
-    """بازگرداندن به صفِ. (داخلی)
+    """کار را دوباره QUEUED می‌کند و ردِ اجرای قبلی (گره، خطا، زمان‌ها) را پاک می‌کند.
     ورودی: job: ComputeJob.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeJob؛ فراخوانی‌ها: SV.online_nodes، capability_of.
     """
@@ -686,7 +686,7 @@ def retry_many(state: str = "FAILED", kind: str = "", limit: int = 200) -> dict:
 # ───────────────────────────── کارهای فروشگاه (apps.jobs) که ناموفق/لغو شده‌اند — بخشی از همین صفحه
 
 def store_job_row(job) -> dict:
-    """ردیفِ کارِ فروشگاه.
+    """یک کارِ فروشگاه (Job) را برای فهرستِ «ناموفق/لغو» به dict تبدیل می‌کند، با راهِ تلاشِ دوباره.
     ورودی: job؛ خروجی: dict.
     فراخوانی‌ها: job.get_type_display، job.get_state_display، JR.can_retry.
     """
@@ -702,7 +702,7 @@ def store_job_row(job) -> dict:
 
 
 def store_jobs(state: str = "bad", days: int = 7, limit: int = 50) -> dict:
-    """کار‌های فروشگاه.
+    """کارهای فروشگاهِ ناموفق یا لغوشده در days روزِ اخیر (حداکثر limit) برای صفحهٔ «پردازشِ دوباره».
     ورودی: state: str = «bad»، days: int = 7، limit: int = 50؛ خروجی: dict.
     مدل‌ها: Job؛ فراخوانی‌ها: _td، store_job_row.
     """

@@ -49,7 +49,7 @@ THUMBS_DIR = Path(__file__).resolve().parent / "thumbs"
 
 
 def _err(message: str, code: str = "motion", http=status.HTTP_400_BAD_REQUEST, **extra):
-    """خطا. (داخلی)
+    """پاسخِ خطای هم‌شکل: {"error": {code, message, ...}} با کدِ HTTP (پیش‌فرض ۴۰۰).
     ورودی: message: str، code: str = «motion»، http = …، **extra؛ خروجی: Response.
     برمی‌گرداند: Response ({'error': {'code': code, 'message': message, **extra}}, status=http)
     """
@@ -57,7 +57,7 @@ def _err(message: str, code: str = "motion", http=status.HTTP_400_BAD_REQUEST, *
 
 
 def _store(request, store_id, write=True):
-    """فروشگاه. (داخلی)
+    """فروشگاهِ درخواست را با بررسیِ دسترسیِ «محتوا» برمی‌دارد (write=False یعنی فقط خواندن).
     ورودی: request، store_id، write = True؛ خروجی: نتیجهٔ get_store.
     برمی‌گرداند: access.get_store (request.user, store_id, access.CONTENT, write=write)
     """
@@ -84,7 +84,7 @@ class StylesView(APIView):
 
 @require_GET
 def style_thumb(request, style_id: str):
-    """بندانگشتیِ سبک.
+    """GET: تصویرِ نمونهٔ یک سبکِ موشن (JPEG از پوشهٔ THUMBS_DIR)؛ سبکِ ناشناخته یا بدونِ تصویر ⇒ ۴۰۴.
     ورودی: request، style_id: str؛ خروجی: مقدارِ resp.
     خطا: Http404؛ فراخوانی‌ها: FileResponse.
     """
@@ -113,7 +113,7 @@ PLAYER_CSP = ("default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 
 @xframe_options_sameorigin
 @require_GET
 def player_page(request):
-    """صفحهٔ پخش‌کننده.
+    """GET: صفحهٔ HTML ِ پخش‌کنندهٔ موشن (با نسخهٔ بسته در آدرسِ اسکریپت) و سرآیندِ CSP ِ سخت‌گیرانه.
     ورودی: request؛ خروجی: مقدارِ resp.
     فراخوانی‌ها: HttpResponse، runner.bundle_version.
     """
@@ -125,7 +125,7 @@ def player_page(request):
 
 
 def _player_js_path() -> Path:
-    """مسیرِ JS پخش‌کننده. (داخلی)
+    """مسیرِ فایلِ player.js ِ ساخته‌شده در پوشهٔ دادهٔ موشن.
     خروجی: Path.
     برمی‌گرداند: runner.data_dir () / 'player' / 'player.js'
     """
@@ -134,7 +134,7 @@ def _player_js_path() -> Path:
 
 @require_GET
 def player_js(request):
-    """JS پخش‌کننده.
+    """GET: فایلِ player.js ِ پخش‌کننده را می‌فرستد؛ هنوز ساخته نشده ⇒ ۴۰۴.
     ورودی: request؛ خروجی: Response | مقدارِ resp.
     فراخوانی‌ها: _player_js_path، FileResponse، HttpResponse.
     """
@@ -148,7 +148,7 @@ def player_js(request):
 
 @require_GET
 def player_font(request, name: str):
-    """فونتِ پخش‌کننده.
+    """GET: فونتِ پخش‌کننده (woff2/ttf) را از بسته یا مخزنِ موشن می‌فرستد؛ نامِ نامعتبر یا نبود ⇒ ۴۰۴.
     ورودی: request، name: str؛ خروجی: مقدارِ resp.
     خطا: Http404؛ فراخوانی‌ها: re.fullmatch، FileResponse، runner.bundle_dir،
     runner.repo_motion_dir.
@@ -459,7 +459,7 @@ class RenderView(APIView):
     permission_classes = [IsAuthenticated]
 
     def _get(self, request, store_id, pk, write):
-        """گرفتن. (داخلی)
+        """رندرِ موشنِ pk را فقط در همین فروشگاه برمی‌دارد؛ برمی‌گرداند (فروشگاه، رندر یا None).
         ورودی: request، store_id، pk، write؛ خروجی: tuple (2 مقدار).
         """
         store = _store(request, store_id, write=write)

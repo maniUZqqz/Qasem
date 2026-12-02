@@ -25,7 +25,7 @@ SLOW_WAIT_S = 8 * 3600
 
 
 def virtual(ctx):
-    """مجازی.
+    """آزمونِ مجازی: کارهای GPU ِ برنامهٔ بازاریابی (runner) بدونِ گره در صف می‌نشینند و اجرا می‌شوند؛ حکم می‌دهد.
     ورودی: ctx؛ خروجی: نتیجهٔ passed | نتیجهٔ failed | نتیجهٔ waiting.
     مدل‌ها: MarketingPlan، PlanItem؛ فراخوانی‌ها: Verdict.passed، runner.tick، Verdict.failed،
     Verdict.waiting.

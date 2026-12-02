@@ -40,14 +40,14 @@ class AiSettingsAdmin(admin.ModelAdmin):
                  ('صدا (TTS)', {'fields': ('tts_enabled', 'tts_model', 'tts_base_url', 'tts_api_key')}))
 
     def has_add_permission(self, request):
-        """آیا «دسترسیِ افزودن» وجود دارد؟
+        """فقط یک ردیفِ تنظیماتِ هوش‌مصنوعی مجاز است؛ افزودن فقط وقتی هنوز ردیفی نیست.
         ورودی: request.
         برمی‌گرداند: not AiSettings.objects.exists ()
         """
         return not AiSettings.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
-        """آیا «دسترسیِ حذف» وجود دارد؟
+        """حذفِ تنظیماتِ هوش‌مصنوعی در ادمین ممنوع است.
         ورودی: request، obj = None؛ خروجی: bool.
         برمی‌گرداند: False
         """
@@ -55,7 +55,7 @@ class AiSettingsAdmin(admin.ModelAdmin):
 
     @admin.action(description='آزمونِ اتصال (متن + صدا)')
     def test_connection(self, request, queryset):
-        """آزمونِ connection.
+        """اکشنِ ادمین: اتصال به سرویسِ LLM و TTS و ثبتِ دارایی‌ها را آزمایش می‌کند و نتیجه را پیام می‌دهد.
         ورودی: request، queryset.
         فراخوانی‌ها: admin.action، director._chat، self.message_user، tts.synthesize، s.llm،
         default.
@@ -128,14 +128,14 @@ class JobAdmin(admin.ModelAdmin):
 
     @admin.display(description='پیشرفت', ordering='progress')
     def progress_pct(self, obj):
-        """درصدِ پیشرفت.
+        """ستونِ فهرست: پیشرفتِ کار به درصد.
         ورودی: obj.
         برمی‌گرداند: '%d٪' % int ((obj.progress or 0) * 100)
         """
         return '%d٪' % int((obj.progress or 0) * 100)
 
     def has_add_permission(self, request):
-        """آیا «دسترسیِ افزودن» وجود دارد؟
+        """افزودنِ دستیِ کار در ادمین ممنوع است.
         ورودی: request؛ خروجی: bool.
         برمی‌گرداند: False
         """
@@ -157,7 +157,7 @@ class WorkerAdmin(admin.ModelAdmin):
 
     @admin.display(description='وضعیت')
     def online_badge(self, obj):
-        """نشانِ آنلاین.
+        """نشانِ رنگیِ وضعِ کارگر در فهرستِ ادمین: غیرفعال، آنلاین یا آفلاین.
         ورودی: obj؛ خروجی: نتیجهٔ format_html.
         فراخوانی‌ها: admin.display، format_html.
         """
@@ -168,7 +168,7 @@ class WorkerAdmin(admin.ModelAdmin):
 
     @admin.display(description='سخت‌افزار')
     def gpu_text(self, obj):
-        """GPU (متن).
+        """متنِ GPU ِ کارگر (از توانمندی‌ها) برای فهرستِ ادمین. (متن)
         ورودی: obj.
         فراخوانی‌ها: admin.display.
         """

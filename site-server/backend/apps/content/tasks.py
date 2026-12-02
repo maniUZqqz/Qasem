@@ -174,7 +174,7 @@ def _guard_warnings(captions, store) -> dict:
 def generate_captions_task(
     self, job_id, product_id, platforms, tone="", objective="", image_id=None, video_script_id=None
 ):
-    """تسکِ Celery: تولیدِ تسکِ زیرنویس‌ها.
+    """تسکِ Celery: کپشن‌های محصول را با هوش‌مصنوعی می‌سازد (خروجی اعتبارسنجی می‌شود) و نتیجه را در Job ثبت می‌کند.
     ورودی: job_id، product_id، platforms، tone = «»، objective = «»، image_id = None،
     video_script_id = None؛ خروجی: dict با کلیدهای caption_ids/warnings | dict با کلیدهای error.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: Job، Caption، ProductIntelligence، Product؛ فراخوانی‌ها:
@@ -209,7 +209,7 @@ def generate_captions_task(
         budget = _caption_attempt_budget(provider, reasoning_models)
 
         def _validate(parsed):
-            """اعتبارسنجی. (داخلی، تودرتو)
+            """خروجیِ هوش‌مصنوعی را برای کپشن‌ها اعتبارسنجی می‌کند و شمارندهٔ تلاش را یکی زیاد می‌کند.
             ورودی: parsed؛ خروجی: نتیجهٔ validate_captions.
             فراخوانی‌ها: validate_captions.
             """
@@ -279,7 +279,7 @@ def generate_captions_task(
 
 @shared_task(bind=True)
 def generate_video_script_task(self, job_id, product_id, total_duration=30, objective="", language="fa"):
-    """تسکِ Celery: تولیدِ تسکِ اسکریپتِ ویدیو.
+    """تسکِ Celery: فیلم‌نامهٔ ویدیو را برای محصول (مدت، هدف، ...) با هوش‌مصنوعی می‌سازد و در Job ثبت می‌کند.
     ورودی: job_id، product_id، total_duration = 30، objective = «»، language = «fa»؛ خروجی: dict
     با کلیدهای script_id | dict با کلیدهای error.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: Job، VideoScript، VideoScene، ProductIntelligence، Product؛

@@ -42,7 +42,7 @@ MAX_TEST_CHARS = 400
 
 
 def _error(code: str, message: str, http=status.HTTP_400_BAD_REQUEST) -> Response:
-    """خطا. (داخلی)
+    """پاسخِ خطای هم‌شکل: {"error": {code, message}} با کدِ HTTP (پیش‌فرض ۴۰۰).
     ورودی: code: str، message: str، http = …؛ خروجی: Response.
     برمی‌گرداند: Response ({'error': {'code': code, 'message': message}}, status=http)
     """
@@ -50,7 +50,7 @@ def _error(code: str, message: str, http=status.HTTP_400_BAD_REQUEST) -> Respons
 
 
 def _voice(request, store_id, pk, *, write: bool):
-    """صدا. (داخلی)
+    """فروشگاه (با دسترسیِ «محتوا») و صدای کلون‌شدهٔ pk آن را برمی‌گرداند؛ نبود ⇒ ۴۰۴.
     ورودی: request، store_id، pk، write: bool؛ خروجی: tuple (2 مقدار).
     فراخوانی‌ها: access.get_store، get_object_or_404.
     """
@@ -61,7 +61,7 @@ def _voice(request, store_id, pk, *, write: bool):
 
 
 def _client_ip(request):
-    """IP کلاینت. (داخلی)
+    """نشانیِ IP ِ کلاینت: اولین مقدارِ X-Forwarded-For، وگرنه REMOTE_ADDR، وگرنه None.
     ورودی: request؛ خروجی: bool.
     """
     forwarded = (request.META.get("HTTP_X_FORWARDED_FOR") or "").split(",")[0].strip()
@@ -69,7 +69,7 @@ def _client_ip(request):
 
 
 def _wav(path) -> FileResponse:
-    """تابعِ «wav». (داخلی)
+    """فایلِ WAV را به‌شکلِ پاسخِ دانلود می‌فرستد (Cache-Control: private, no-store)؛ فایلِ نبود ⇒ ۴۰۴.
     ورودی: path؛ خروجی: FileResponse.
     خطا: Http404؛ فراخوانی‌ها: FileResponse، Http404.
     """
@@ -372,7 +372,7 @@ class ClonedVoiceTestView(APIView):
 
 
 def _test_job(voice, uid):
-    """آزمونِ کار. (داخلی)
+    """کارِ «آزمونِ صدا»ی uid را برمی‌گرداند و مطمئن می‌شود مالِ همین صدا (nm_voice) است؛ وگرنه ۴۰۴.
     ورودی: voice، uid؛ خروجی: مقدارِ job.
     مدل‌ها: ComputeJob؛ خطا: Http404؛ فراخوانی‌ها: get_object_or_404.
     """

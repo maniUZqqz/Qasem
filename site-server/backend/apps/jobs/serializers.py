@@ -51,14 +51,14 @@ class JobSerializer(serializers.ModelSerializer):
         ]
 
     def get_state_label(self, obj) -> str:
-        """گرفتنِ برچسبِ وضعیت.
+        """فیلدِ state_label: برچسبِ فارسیِ وضعِ کار.
         ورودی: obj؛ خروجی: str.
         برمی‌گرداند: machine.label (obj.state)
         """
         return machine.label(obj.state)
 
     def get_can_retry(self, obj) -> bool:
-        """گرفتنِ تلاشِ دوبارهٔ can.
+        """فیلدِ can_retry: آیا این کار را می‌شود دوباره پردازش کرد؟ (retry.why_not خالی باشد).
         ورودی: obj؛ خروجی: bool.
         فراخوانی‌ها: retry.can_retry.
         """

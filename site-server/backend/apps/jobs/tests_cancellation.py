@@ -46,7 +46,7 @@ class CancellationTests(TestCase):
         )
 
     def test_committed_credit_comes_back(self):
-        """آزمون: committed credit comes back."""
+        """آزمون: اعتبارِ ثبت‌شده برمی‌گردد."""
         row = billing.reserve(self.store, Usage.Metric.VIDEO_SECONDS, 5, job=self.job)
         billing.commit(row)
 
@@ -68,7 +68,7 @@ class CancellationTests(TestCase):
         self.assertEqual(outcome["refunded"], 0)
 
     def test_the_allowance_is_really_free_again(self):
-        """آزمون: the allowance is really free again."""
+        """آزمون: سهمیه واقعاً دوباره آزاد می‌شود."""
         row = billing.reserve(self.store, Usage.Metric.VIDEO_SECONDS, 40, job=self.job)
         billing.commit(row)
         cancellation.cancel(self.job)
@@ -77,7 +77,7 @@ class CancellationTests(TestCase):
         self.assertEqual(used, 0)
 
     def test_the_decision_is_written_to_the_billing_history(self):
-        """آزمون: the decision is written to the billing history."""
+        """آزمون: تصمیم در تاریخچهٔ صورت‌حساب نوشته می‌شود."""
         row = billing.reserve(self.store, Usage.Metric.VIDEO_SECONDS, 5, job=self.job)
         billing.commit(row)
         cancellation.cancel(self.job, actor=self.owner)
@@ -101,7 +101,7 @@ class CancellationTests(TestCase):
         )
 
     def test_a_finished_job_is_left_alone(self):
-        """آزمون: a finished job is left alone."""
+        """آزمون: کارِ تمام‌شده دست‌نخورده می‌ماند."""
         self.job.state = Job.State.COMPLETED
         self.job.save()
         outcome = cancellation.cancel(self.job)
@@ -109,7 +109,7 @@ class CancellationTests(TestCase):
         self.assertEqual(outcome["state"], Job.State.COMPLETED)
 
     def test_the_worker_is_asked_to_stop(self):
-        """آزمون: the worker is asked to stop."""
+        """آزمون: از کارگر خواسته می‌شود بایستد."""
         cancellation.cancel(self.job)
         self.job.refresh_from_db()
         self.assertTrue(self.job.cancel_requested)
@@ -138,14 +138,14 @@ class CancellationTests(TestCase):
         self.assertEqual(done.status, VideoSegment.Status.DONE)
 
     def test_the_message_says_what_happened_to_the_credit(self):
-        """آزمون: the message says what happened to the credit."""
+        """آزمون: پیام می‌گوید بر سرِ اعتبار چه آمد."""
         row = billing.reserve(self.store, Usage.Metric.VIDEO_SECONDS, 5, job=self.job)
         billing.commit(row)
         outcome = cancellation.cancel(self.job)
         self.assertIn("اعتبار", outcome["message"])
 
     def test_a_job_that_spent_nothing_says_so(self):
-        """آزمون: a job that spent nothing says so."""
+        """آزمون: کاری که چیزی خرج نکرده این را می‌گوید."""
         outcome = cancellation.cancel(self.job)
         self.assertIn("مصرف نشده", outcome["message"])
 
@@ -163,7 +163,7 @@ class CancelAPITests(TestCase):
         self.client.force_login(self.owner)
 
     def test_cancel_reports_the_cleanup(self):
-        """آزمون: cancel reports the cleanup."""
+        """آزمون: لغو پاک‌سازی را گزارش می‌کند."""
         response = self.client.post(f"/api/v1/jobs/{self.job.pk}/cancel/")
         self.assertEqual(response.status_code, 200)
         body = response.json()
@@ -171,7 +171,7 @@ class CancelAPITests(TestCase):
         self.assertIn("cancellation", body)
 
     def test_another_users_job_is_invisible(self):
-        """آزمون: another users job is invisible."""
+        """آزمون: کارِ کاربرِ دیگر دیده نمی‌شود."""
         stranger = User.objects.create_user("cancel-stranger", password="x")
         self.client.force_login(stranger)
         self.assertEqual(

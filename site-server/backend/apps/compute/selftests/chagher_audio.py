@@ -20,7 +20,7 @@ RECENT_DAYS = 45
 
 
 def virtual(ctx):
-    """مجازی.
+    """آزمونِ مجازی: دارایی‌های صوتیِ چغر خودشان ساخته می‌شوند (ساختنِ در صف و بدونِ گره).
     ورودی: ctx؛ خروجی: نتیجهٔ passed | نتیجهٔ failed.
     مدل‌ها: AudioAsset؛ فراخوانی‌ها: Verdict.passed، Verdict.failed، Verdict.waiting.
     """

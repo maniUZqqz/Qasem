@@ -63,7 +63,7 @@ class Thumbnail(TimeStampedModel):
 
     @property
     def dir_rel(self) -> str:
-        """ویژگیِ محاسبه‌شده (property): نسبیِ پوشه.
+        """ویژگیِ محاسبه‌شده (property): پوشهٔ نسبیِ فایل‌های تامنیل (thumbs/s<فروشگاه>/t<pk>).
         خروجی: str.
         برمی‌گرداند: f'thumbs/s{self.store_id}/t{self.pk}'
         """

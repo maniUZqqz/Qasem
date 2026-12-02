@@ -23,7 +23,7 @@ CUTOUT_RECIPES = ("product_ad", "story", "catalog_white", "price_tag")
 
 
 def _s(tool: str, sid: str, title: str, why: str = "", **params) -> dict:
-    """تابعِ «s». (داخلی)
+    """یک گامِ دستور (ابزار، شناسه، عنوان، دلیل، پارامترها) می‌سازد.
     ورودی: tool: str، sid: str، title: str، why: str = «»، **params؛ خروجی: dict.
     برمی‌گرداند: {'id': sid, 'tool': tool, 'title': title, 'why': why, 'on': True, 'params':
     params}
@@ -39,7 +39,7 @@ _QUOTE = re.compile(r"[«\"“]([^»\"”]{2,60})[»\"”]")
 
 
 def _clean_title(t: str | None) -> str:
-    """پاک‌سازیِ عنوان. (داخلی)
+    """عنوان را تمیز می‌کند (فاصله‌ها، نویسه‌های اضافه).
     ورودی: t: str | None؛ خروجی: str.
     فراخوانی‌ها: re.fullmatch.
     """
@@ -79,7 +79,7 @@ def parse_prompt(prompt: str) -> dict:
 
 
 def infer_recipe(prompt: str) -> str | None:
-    """دستورِ ساختِ infer.
+    """از دستورِ کاربر الگوی مناسب را حدس می‌زند؛ نبود ⇒ None.
     ورودی: prompt: str؛ خروجی: str | None.
     """
     p = str(prompt or "")
@@ -145,7 +145,7 @@ def _fmt_defaults(fmt: str, bottom_row: bool = True) -> dict:
 
 
 def _headline_fonts(variation: int) -> tuple[str, int]:
-    """فونت‌های headline. (داخلی)
+    """فونتِ تیتر (نام، وزن) را برای نسخهٔ variation برمی‌گزیند.
     ورودی: variation: int؛ خروجی: tuple[str, int].
     برمی‌گرداند: (('estedad', 800), ('lalezar', 400), ('vazirmatn', 800))[variation % 3]
     """
@@ -153,7 +153,7 @@ def _headline_fonts(variation: int) -> tuple[str, int]:
 
 
 def _title_role(text: str) -> str:
-    """نقشِ عنوان. (داخلی)
+    """نقشِ تیتر: «hero» برای متنِ کوتاه (تا ۱۴ نویسه)، وگرنه «title».
     ورودی: text: str؛ خروجی: str.
     برمی‌گرداند: 'hero' if len (text) <= 14 else 'title'
     """
@@ -162,7 +162,7 @@ def _title_role(text: str) -> str:
 
 def _text_steps(cp: dict, cls: str, *, variation: int, slot: str, with_cta: bool = True, align: str = "center", v: str = "start",
                 role: str | None = None, ids=("h", "s")) -> list[dict]:
-    """مراحلِ متن. (داخلی)
+    """گام‌های متنِ طرح (تیتر، زیرتیتر، دعوت‌به‌اقدام) را بر پایهٔ اسلات و نسخه می‌سازد.
     ورودی: cp: dict، variation: int، slot: str، with_cta: bool = True، align: str = «center»، v:
     str = «start»، role: str | None = None، …؛ خروجی: list[dict].
     فراخوانی‌ها: _headline_fonts، _s، _title_role.
@@ -179,14 +179,14 @@ def _text_steps(cp: dict, cls: str, *, variation: int, slot: str, with_cta: bool
 
 
 def _grade(an, mood, scope="auto", pop=1.0, **extra) -> dict:
-    """تصحیح رنگ. (داخلی)
+    """گامِ «نور و رنگ» خودکار (با حالِ‌وهوا و دامنه).
     ورودی: an، mood، scope = «auto»، pop = 1.0، **extra؛ خروجی: dict.
     """
     return _s("grade", "g", "نور و رنگ", "تنظیمِ خودکارِ نور و رنگ از روی اندازه‌گیریِ همین عکس", adjust=auto_grade(an, mood, pop=pop), scope=scope, **extra)
 
 
 def product_ad(b: dict) -> dict:
-    """تبلیغِ محصول.
+    """الگوی «تبلیغِ محصول» را به گام‌های طراحی تبدیل می‌کند.
     ورودی: b: dict؛ خروجی: dict.
     فراخوانی‌ها: grid.class_of، _fmt_defaults، _text_steps، _s، _grade.
     """
@@ -230,7 +230,7 @@ def product_ad(b: dict) -> dict:
 
 
 def story(b: dict) -> dict:
-    """استوری.
+    """الگوی «استوری» (قابِ استوری).
     ورودی: b: dict؛ خروجی: dict.
     فراخوانی‌ها: product_ad.
     """
@@ -242,7 +242,7 @@ def story(b: dict) -> dict:
 
 
 def catalog_white(b: dict) -> dict:
-    """سفیدِ فهرست.
+    """الگوی «کاتالوگِ سفید» (محصول روی زمینهٔ سفید).
     ورودی: b: dict؛ خروجی: dict.
     فراخوانی‌ها: _s، _grade.
     """
@@ -264,7 +264,7 @@ def catalog_white(b: dict) -> dict:
 
 
 def sale_banner(b: dict) -> dict:
-    """تابعِ «sale banner».
+    """الگوی «بنرِ حراج».
     ورودی: b: dict؛ خروجی: dict.
     فراخوانی‌ها: grid.class_of، _headline_fonts، _s، _grade، typo.fa_digits.
     """
@@ -299,7 +299,7 @@ def sale_banner(b: dict) -> dict:
 
 
 def new_arrival(b: dict) -> dict:
-    """arrival جدید.
+    """الگوی «تازه‌ها» (new arrival).
     ورودی: b: dict؛ خروجی: dict.
     فراخوانی‌ها: grid.class_of، _headline_fonts، _s، _grade، _title_role.
     """
@@ -324,7 +324,7 @@ def new_arrival(b: dict) -> dict:
 
 
 def price_tag(b: dict) -> dict:
-    """برچسبِ قیمت.
+    """الگوی «برچسبِ قیمت».
     ورودی: b: dict؛ خروجی: dict.
     فراخوانی‌ها: grid.class_of، _s، _grade، _headline_fonts، typo.fa_digits.
     """
@@ -354,7 +354,7 @@ def price_tag(b: dict) -> dict:
 
 
 def before_after(b: dict) -> dict:
-    """پیش از پس از.
+    """الگوی «قبل و بعد».
     ورودی: b: dict؛ خروجی: dict.
     فراخوانی‌ها: _s، _grade.
     """
@@ -369,7 +369,7 @@ def before_after(b: dict) -> dict:
 
 
 def caption(b: dict) -> dict:
-    """زیرنویس.
+    """الگوی «کپشن‌دار» (متنِ زیرِ عکس).
     ورودی: b: dict؛ خروجی: dict.
     فراخوانی‌ها: _s، _grade، _headline_fonts، _text_steps، grid.class_of.
     """
@@ -405,7 +405,7 @@ RECIPES = {
 
 
 def ui_list() -> list[dict]:
-    """رابط (فهرست).
+    """فهرستِ الگوها برای پنل (کلید، عنوان، راهنما، قالب‌ها). (فهرست)
     خروجی: list[dict].
     """
     return [{"key": k, "title": v["title"], "help": v["help"], "format": v["format"], "fields": v["fields"]} for k, v in RECIPES.items()]

@@ -108,7 +108,7 @@ class Translation:
     cached: bool = False
 
     def as_dict(self) -> dict:
-        """به‌عنوان دیکشنری.
+        """ترجمه را به dict ِ JSON (فارسی، انگلیسی، منبع، ...) تبدیل می‌کند.
         خروجی: dict.
         """
         return {"fa": self.fa, "en": self.en, "source": self.source, "via": self.via, "model": self.model,
@@ -125,7 +125,7 @@ def normalize(text) -> str:
 
 
 def for_model(text: str) -> str:
-    """برای مدل.
+    """متنِ فارسی را برای مدل آماده می‌کند: یکدست‌سازی و ارقامِ لاتین.
     ورودی: text: str؛ خروجی: str.
     برمی‌گرداند: normalize (text).translate (_DIGITS)
     """
@@ -188,7 +188,7 @@ def check_output(out, src) -> tuple[bool, str]:
 
 
 def _words(text) -> set:
-    """کلمه‌ها. (داخلی)
+    """مجموعهٔ واژه‌های متنِ فارسی (بعد از یکدست‌سازی).
     ورودی: text؛ خروجی: set.
     """
     return set(normalize(text).replace("‌", " ").split())
@@ -197,7 +197,7 @@ def _words(text) -> set:
 # ───────────────────────────── کَش (فایل؛ وب و celery هر دو می‌بینند)
 
 def cache_root():
-    """ریشهٔ کش."""
+    """پوشهٔ کَشِ ترجمه‌ها."""
     from django.conf import settings
 
     base = getattr(settings, "NM_DATA_DIR", None) or Path(settings.MEDIA_ROOT).parent
@@ -205,7 +205,7 @@ def cache_root():
 
 
 def _dir(store) -> Path:
-    """پوشه. (داخلی)
+    """پوشهٔ کَشِ یک فروشگاه (s<pk>)؛ می‌سازد.
     ورودی: store؛ خروجی: Path.
     """
     d = cache_root() / f"s{getattr(store, 'pk', store) or 0}"
@@ -214,7 +214,7 @@ def _dir(store) -> Path:
 
 
 def _read(path: Path):
-    """خواندن. (داخلی)
+    """فایلِ JSON کَش را می‌خواند؛ خراب ⇒ None.
     ورودی: path: Path.
     فراخوانی‌ها: path.read_text.
     """
@@ -226,7 +226,7 @@ def _read(path: Path):
 
 
 def _write(path: Path, data: dict) -> None:
-    """نوشتن. (داخلی)
+    """فایلِ JSON کَش را (اول .tmp سپس جایگزینی) می‌نویسد.
     ورودی: path: Path، data: dict.
     """
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
@@ -235,7 +235,7 @@ def _write(path: Path, data: dict) -> None:
 
 
 def cache_get(store, text) -> Translation | None:
-    """گرفتنِ کش.
+    """ترجمهٔ کَش‌شدهٔ متن؛ نبود ⇒ None.
     ورودی: store، text؛ خروجی: Translation | None.
     فراخوانی‌ها: _read، Translation، _dir، valid_english، normalize، key_for.
     """
@@ -247,7 +247,7 @@ def cache_get(store, text) -> Translation | None:
 
 
 def cache_put(store, text, tr: Translation) -> None:
-    """قرار دادنِ کش.
+    """ترجمه را در کَش می‌گذارد؛ خطا ⇒ نادیده.
     ورودی: store، text، tr: Translation.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: _dir، _write، old.unlink، logger.info، normalize،
     d.glob.
@@ -270,7 +270,7 @@ def remember_user(store, text, en) -> None:
 
 
 def state_get(store, text) -> dict | None:
-    """گرفتنِ وضعیت.
+    """وضعِ ترجمهٔ در جریانِ متن؛ نبود ⇒ None.
     ورودی: store، text؛ خروجی: dict | None.
     برمی‌گرداند: _read (_dir (store) / f'state-{key_for (text)}.json')
     """
@@ -278,7 +278,7 @@ def state_get(store, text) -> dict | None:
 
 
 def state_put(store, text, data: dict) -> None:
-    """قرار دادنِ وضعیت.
+    """وضعِ ترجمه را می‌نویسد؛ خطا ⇒ نادیده.
     ورودی: store، text، data: dict.
     فراخوانی‌ها: _write، _dir، key_for.
     """
@@ -289,7 +289,7 @@ def state_put(store, text, data: dict) -> None:
 
 
 def state_clear(store, text) -> None:
-    """پاک کردنِ وضعیت.
+    """وضعِ ترجمه را پاک می‌کند.
     ورودی: store، text.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: unlink، _dir، key_for.
     """
@@ -327,7 +327,7 @@ def explain(exc: Exception) -> str:
 
 
 def _describe(provider) -> dict:
-    """توصیف. (داخلی)
+    """مشخصاتِ مترجم (نام، مدل) را از تأمین‌کننده می‌خواند؛ بدونِ متدِ describe ⇒ {}.
     ورودی: provider؛ خروجی: dict.
     فراخوانی‌ها: fn.
     """
@@ -342,7 +342,7 @@ def _describe(provider) -> dict:
 
 
 def _ask(provider, src: str, retry: bool) -> str:
-    """پرسیدن. (داخلی)
+    """از مترجم می‌خواهد متنِ فارسی را به انگلیسیِ کوتاه و تحت‌اللفظی برگرداند (با یادآوریِ retry).
     ورودی: provider، src: str، retry: bool؛ خروجی: str.
     """
     prompt = f"Persian: {for_model(src)}\nEnglish:" + (RETRY_HINT if retry else "")
@@ -396,7 +396,7 @@ def translate(text, *, store=None, provider=None, use_cache: bool = True) -> Tra
 # ───────────────────────────── پیش‌نمایشِ بی‌انتظار (پنل)
 
 def _preview_dict(fa: str, state: str, **extra) -> dict:
-    """پیش‌نمایش (دیکشنری). (داخلی)
+    """پیش‌نمایشِ وضعِ ترجمه (فارسی، وضع، و آیا لازم است) را می‌سازد.
     ورودی: fa: str، state: str، **extra؛ خروجی: dict.
     برمی‌گرداند: {'fa': fa, **extra, 'state': state, 'needed': state != 'none'}
     """

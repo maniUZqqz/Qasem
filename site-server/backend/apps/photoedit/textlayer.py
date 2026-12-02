@@ -97,7 +97,7 @@ def font_files() -> dict[int, str]:
 
 
 def font_path(weight: int) -> str:
-    """مسیرِ فونت.
+    """مسیرِ فایلِ فونتِ وزنِ weight؛ نبود ⇒ نزدیک‌ترین وزن.
     ورودی: weight: int؛ خروجی: str.
     خطا: tov.OverlayError؛ فراخوانی‌ها: font_files، tov.OverlayError.
     """
@@ -121,7 +121,7 @@ def font_path_for(key, weight: int) -> str:
 
 @lru_cache(maxsize=64)
 def _font(path: str, size: float):
-    """فونت. (داخلی، نتیجه کَش می‌شود)
+    """فونتِ Pillow با اندازهٔ size (حداقل ۴). (نتیجه کَش می‌شود)
     ورودی: path: str، size: float؛ خروجی: نتیجهٔ truetype.
     برمی‌گرداند: ImageFont.truetype (path, max (4.0, size))
     """
@@ -129,7 +129,7 @@ def _font(path: str, size: float):
 
 
 def is_rtl_text(text: str) -> bool:
-    """آیا «راست‌به‌چپ متن» برقرار است؟
+    """آیا متن راست‌به‌چپ (فارسی/عربی) است؟
     ورودی: text: str؛ خروجی: bool.
     فراخوانی‌ها: unicodedata.bidirectional.
     """
@@ -143,7 +143,7 @@ def is_rtl_text(text: str) -> bool:
 
 
 def _kw(rtl: bool) -> dict:
-    """تابعِ «kw». (داخلی)
+    """آرگومان‌های کشیدنِ متن (جهت و زبان) برای Pillow در حالتِ raqm یا بدونِ آن.
     ورودی: rtl: bool؛ خروجی: dict.
     """
     if HAS_RAQM:
@@ -152,7 +152,7 @@ def _kw(rtl: bool) -> dict:
 
 
 def _shape(text: str, rtl: bool) -> str:
-    """شکل. (داخلی)
+    """متن را برای رسمِ درست (شکل‌دهی، bidi) آماده می‌کند وقتی raqm نیست.
     ورودی: text: str، rtl: bool؛ خروجی: str.
     فراخوانی‌ها: tov.shape_rtl.
     """
@@ -164,7 +164,7 @@ def _shape(text: str, rtl: bool) -> str:
 
 
 def _len(draw: ImageDraw.ImageDraw, text: str, font, rtl: bool) -> float:
-    """طول. (داخلی)
+    """پهنای متن (پیکسل) در شرایطِ rtl.
     ورودی: draw: ImageDraw.ImageDraw، text: str، font، rtl: bool؛ خروجی: float.
     """
     if not text:
@@ -194,7 +194,7 @@ def wrap_lines(draw, text: str, font, max_w: float) -> list[str]:
 
 
 def _hex(c: str, alpha: int = 255) -> tuple[int, int, int, int]:
-    """هگز. (داخلی)
+    """رنگِ hex را به (R, G, B, A) تبدیل می‌کند.
     ورودی: c: str، alpha: int = 255؛ خروجی: tuple[int, int, int, int].
     """
     c = c.lstrip("#")

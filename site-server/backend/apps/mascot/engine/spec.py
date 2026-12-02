@@ -72,7 +72,7 @@ def fa_word(key: str) -> str:
 
 
 def _hex(v: Any, default: str) -> str:
-    """هگز. (داخلی)
+    """رنگِ hex را تمیز می‌کند (حروف کوچک)؛ نامعتبر ⇒ default.
     ورودی: v: Any، default: str؛ خروجی: str.
     """
     s = str(v or "").strip().lower()
@@ -109,7 +109,7 @@ def normalize(data: dict | None, *, name: str = "") -> dict:
 
 
 def hex_rgba(h: str, a: int = 255) -> tuple[int, int, int, int]:
-    """RGBA هگز.
+    """رنگِ hex را به (R, G, B, A) تبدیل می‌کند.
     ورودی: h: str، a: int = 255؛ خروجی: tuple[int, int, int, int].
     """
     h = h.lstrip("#")
@@ -144,7 +144,7 @@ def palette(spec: dict) -> list[dict]:
 
 
 def _a(word: str) -> str:
-    """تابعِ «a». (داخلی)
+    """حرفِ اضافهٔ انگلیسیِ «a» یا «an» را برای واژه می‌دهد.
     ورودی: word: str؛ خروجی: str.
     برمی‌گرداند: 'an' if word[:1].lower () in 'aeiou' else 'a'
     """
@@ -171,7 +171,7 @@ def anchor_text(spec: dict) -> str:
 
 
 def spec_hash(spec: dict) -> str:
-    """هشِ مشخصات.
+    """هشِ پایدارِ مشخصاتِ ماسکوت (پس از normalize) برای کلیدِ کَش.
     ورودی: spec: dict؛ خروجی: str.
     """
     s = normalize(spec)

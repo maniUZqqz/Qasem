@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 
 
 def _err(message: str, code: str = "shoot", http=status.HTTP_400_BAD_REQUEST, **extra):
-    """خطا. (داخلی)
+    """پاسخِ خطای هم‌شکل: {"error": {code, message, ...}} با کدِ HTTP (پیش‌فرض ۴۰۰).
     ورودی: message: str، code: str = «shoot»، http = …، **extra؛ خروجی: Response.
     برمی‌گرداند: Response ({'error': {'code': code, 'message': message}, **extra}, status=http)
     """
@@ -48,7 +48,7 @@ def _err(message: str, code: str = "shoot", http=status.HTTP_400_BAD_REQUEST, **
 
 
 def _shoot_err(exc: services.ShootError):
-    """خطای فیلم‌برداری. (داخلی)
+    """خطای ShootError را به پاسخِ خطای همین اپ (پیام، کد، وضعیتِ HTTP و فیلدهای اضافه) تبدیل می‌کند.
     ورودی: exc: services.ShootError؛ خروجی: نتیجهٔ _err.
     برمی‌گرداند: _err (str (exc), exc.code, exc.status, **exc.extra)
     """
@@ -56,7 +56,8 @@ def _shoot_err(exc: services.ShootError):
 
 
 def _dispatch(task, *args) -> None:
-    """توزیع. (داخلی)
+    """تسک را اجرا می‌کند اگر Celery/بروکر در دسترس است؛ وگرنه کاری نمی‌کند (حالتِ eager برای آزمون
+    خودش اجرا می‌شود).
     ورودی: task، *args.
     اثر: صف‌کردنِ تسکِ Celery: task؛ فراخوانی‌ها: task، broker_reachable، eager_mode،
     task.delay، logger.warning.
@@ -73,7 +74,7 @@ def _dispatch(task, *args) -> None:
 
 
 def _perm(purpose: str) -> str:
-    """تابعِ «perm». (داخلی)
+    """دسترسیِ لازم برای یک نوعِ جلسه: «عکس‌برداری» ⇒ دسترسیِ محصولات، بقیه ⇒ دسترسیِ محتوا.
     ورودی: purpose: str؛ خروجی: str.
     برمی‌گرداند: access.PRODUCTS if purpose == ShootSession.Purpose.PHOTOS else access.CONTENT
     """
@@ -81,7 +82,7 @@ def _perm(purpose: str) -> str:
 
 
 def _session(request, store_id, pk, *, write: bool):
-    """نشست. (داخلی)
+    """جلسهٔ فیلم‌برداریِ pk را در فروشگاه (با دسترسیِ مناسبِ نوعش) برمی‌گرداند؛ برمی‌گرداند (جلسه، پاسخِ خطا).
     ورودی: request، store_id، pk، write: bool؛ خروجی: tuple (2 مقدار).
     مدل‌ها: ShootSession؛ فراخوانی‌ها: access.get_store، access.can، _err، _perm.
     """
@@ -95,7 +96,7 @@ def _session(request, store_id, pk, *, write: bool):
 
 
 def _bool(v, default=False) -> bool:
-    """بولی. (داخلی)
+    """مقدارِ ورودی را بولی می‌کند: None ⇒ default؛ بولِ واقعی همان؛ رشته‌های «1/true/yes/on» ⇒ True.
     ورودی: v، default = False؛ خروجی: bool.
     """
     if v is None:
@@ -106,7 +107,8 @@ def _bool(v, default=False) -> bool:
 
 
 def _texts(raw) -> dict:
-    """متن‌ها. (داخلی)
+    """متن‌های پوستر (title، price، old_price، cta) را از ورودی برمی‌دارد و هر کدام را به سقفِ
+    نویسهٔ خودش کوتاه می‌کند.
     ورودی: raw؛ خروجی: dict.
     """
     raw = raw if isinstance(raw, dict) else {}
@@ -334,7 +336,8 @@ class TakeView(APIView):
     parser_classes = [JSONParser]
 
     def _take(self, request, store_id, pk, tid):
-        """برداشتن. (داخلی)
+        """گرفتنِ یک «تیک» (take) از جلسه: برمی‌گرداند (جلسه، تیک، پاسخِ خطا)؛ بدونِ دسترسیِ
+        نوشتن/نبودِ تیک ⇒ خطا.
         ورودی: request، store_id، pk، tid؛ خروجی: tuple (2 مقدار).
         فراخوانی‌ها: _session، _err.
         """
@@ -454,7 +457,7 @@ class OutputView(APIView):
     parser_classes = [JSONParser]
 
     def _output(self, request, store_id, pk, oid):
-        """خروجی. (داخلی)
+        """گرفتنِ یک خروجی از جلسه: برمی‌گرداند (جلسه، خروجی، پاسخِ خطا)؛ بدونِ دسترسیِ نوشتن/نبودِ خروجی ⇒ خطا.
         ورودی: request، store_id، pk، oid؛ خروجی: tuple (2 مقدار).
         فراخوانی‌ها: _session، _err.
         """

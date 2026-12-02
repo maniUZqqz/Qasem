@@ -47,7 +47,7 @@ def check_text(text: str) -> list[dict]:
 
 
 def message_fa(found: list[dict]) -> str:
-    """پیام (فارسی).
+    """پیامِ فارسیِ «ادعاهای ممنوعِ پیدا‌شده» با نامِ هر ادعا. (فارسی)
     ورودی: found: list[dict]؛ خروجی: str.
     """
     labels = "، ".join(f"«{f['label_fa']}»" for f in found)

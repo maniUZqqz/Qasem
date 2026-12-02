@@ -85,7 +85,7 @@ class LayerError(catalog.CatalogError):
 # ───────────────────────────── وارسی
 
 def _num(v, lo, hi, default):
-    """عدد. (داخلی)
+    """عدد را در بازهٔ [lo, hi] می‌گیرد؛ ناخوانا ⇒ default.
     ورودی: v، lo، hi، default؛ خروجی: مقدارِ default | نتیجهٔ max.
     """
     try:
@@ -98,7 +98,7 @@ def _num(v, lo, hi, default):
 
 
 def _r(x, n=5):
-    """تابعِ «r». (داخلی)
+    """عدد را تا n رقم گرد می‌کند.
     ورودی: x، n = 5؛ خروجی: نتیجهٔ round.
     برمی‌گرداند: round (float (x), n)
     """
@@ -106,7 +106,7 @@ def _r(x, n=5):
 
 
 def _color(v, default="#ffffff"):
-    """رنگ. (داخلی)
+    """رنگِ hex را معتبر می‌کند؛ نامعتبر ⇒ default.
     ورودی: v، default = «#ffffff».
     برمی‌گرداند: v.lower () if isinstance (v, str) and _HEX.match (v) else default
     """
@@ -114,7 +114,7 @@ def _color(v, default="#ffffff"):
 
 
 def _bool(v, default=False):
-    """بولی. (داخلی)
+    """مقدار را بولی می‌کند؛ None ⇒ default.
     ورودی: v، default = False؛ خروجی: مقدارِ default | bool.
     """
     if v is None:
@@ -123,7 +123,7 @@ def _bool(v, default=False):
 
 
 def _xy(v, default=(0.5, 0.5), lo=-3.0, hi=4.0):
-    """مختصات. (داخلی)
+    """جفتِ (x, y) را در بازهٔ [lo, hi] می‌گیرد؛ نامعتبر ⇒ default.
     ورودی: v، default = …، lo = -3.0، hi = 4.0؛ خروجی: list.
     """
     if isinstance(v, (list, tuple)) and len(v) >= 2:
@@ -132,7 +132,7 @@ def _xy(v, default=(0.5, 0.5), lo=-3.0, hi=4.0):
 
 
 def normalize_mask(m) -> dict | None:
-    """نرمال‌سازیِ ماسک.
+    """ماسکِ لایه را پاک‌سازی می‌کند (نوع: گرادیان، شعاعی، نقاشی، ...)؛ بی‌ماسک ⇒ None.
     ورودی: m؛ خروجی: dict | None.
     خطا: LayerError؛ فراخوانی‌ها: _bool، LayerError، _xy، _r، _num.
     """
@@ -157,7 +157,7 @@ def normalize_mask(m) -> dict | None:
 
 
 def _stroke_spec(v, max_w):
-    """مشخصاتِ خط دور. (داخلی)
+    """مشخصاتِ قلم (استروک) را با سقفِ ضخامت پاک‌سازی می‌کند.
     ورودی: v، max_w؛ خروجی: None | dict با کلیدهای w/color.
     فراخوانی‌ها: _num، _r، _color.
     """
@@ -170,7 +170,7 @@ def _stroke_spec(v, max_w):
 
 
 def _norm_text(src: dict, out: dict) -> None:
-    """نرمال‌سازیِ متن. (داخلی)
+    """فیلدهای متنِ لایه را پاک‌سازی می‌کند (متن تا ۵۰۰ نویسه، فونت، ...).
     ورودی: src: dict، out: dict.
     فراخوانی‌ها: _r، _color، _stroke_spec، _bool، fontreg.known، _num.
     """
@@ -241,7 +241,7 @@ def _norm_fx(v) -> dict | None:
 
 
 def _handle(v):
-    """پردازش. (داخلی)
+    """دستگیرهٔ بزیه (x, y) را از ورودی می‌خواند.
     ورودی: v.
     فراخوانی‌ها: _r، _num.
     """
@@ -267,7 +267,7 @@ def _norm_path(v) -> dict:
 
 
 def _norm_redeye(src: dict, out: dict) -> None:
-    """نرمال‌سازیِ چشم‌قرمز. (داخلی)
+    """فیلدهای «رفعِ قرمزیِ چشم» لایه را پاک‌سازی می‌کند (چشم‌ها، شدت).
     ورودی: src: dict، out: dict.
     خطا: LayerError؛ فراخوانی‌ها: _r، LayerError، _num.
     """
@@ -281,7 +281,7 @@ def _norm_redeye(src: dict, out: dict) -> None:
 
 
 def _norm_shape(src: dict, out: dict) -> None:
-    """نرمال‌سازیِ شکل. (داخلی)
+    """فیلدهای لایهٔ شکل (rect، ellipse، ...) را پاک‌سازی می‌کند.
     ورودی: src: dict، out: dict.
     فراخوانی‌ها: _r، _stroke_spec، _num، _norm_path، _color.
     """
@@ -308,7 +308,7 @@ def _norm_shape(src: dict, out: dict) -> None:
 
 
 def _norm_retouch(src: dict, out: dict) -> None:
-    """نرمال‌سازیِ روتوش. (داخلی)
+    """فیلدهای «روتوش» (قلم‌های ترمیم) را پاک‌سازی می‌کند و تعدادِ قلم‌ها را محدود می‌کند.
     ورودی: src: dict، out: dict.
     خطا: LayerError؛ فراخوانی‌ها: LayerError، _r، _num.
     """
@@ -520,7 +520,7 @@ def preset_layers(layers) -> list[dict]:
 # ───────────────────────────── ماسک‌ها
 
 def _smooth(t):
-    """تابعِ «smooth». (داخلی)
+    """تابعِ smoothstep روی t (۰ تا ۱).
     ورودی: t.
     """
     t = np.clip(t, 0.0, 1.0)
@@ -576,7 +576,7 @@ def _mask_region(spec, ctx, state, x0, y0, x1, y1, W, H) -> np.ndarray | None:
 # ───────────────────────────── جابه‌جایی (affine) و رندرِ لایه‌ها
 
 def _tile_to_np(img: Image.Image) -> np.ndarray:
-    """کاشی به np. (داخلی)
+    """تصویر را به آرایهٔ RGBA ِ uint8 تبدیل می‌کند.
     ورودی: img: Image.Image؛ خروجی: np.ndarray.
     برمی‌گرداند: np.asarray (img.convert ('RGBA'), dtype=np.uint8)
     """
@@ -614,7 +614,7 @@ def place(src: Image.Image, pivot, kx, ky, cx, cy, rot, flip_h, flip_v, W, H):
 
 
 def _load_image_layer(layer, ctx, state):
-    """بارگذاریِ لایهٔ تصویر. (داخلی)
+    """تصویرِ لایهٔ تصویری (از دارایی یا مسیر) را بار می‌کند.
     ورودی: layer، ctx، state.
     فراخوانی‌ها: convert، pim.convert، ops.load.
     """
@@ -648,7 +648,7 @@ def _load_image_layer(layer, ctx, state):
 
 
 def _render_image(layer, ctx, state, W, H):
-    """رندرِ تصویر. (داخلی)
+    """لایهٔ تصویر را روی بوم W×H رندر می‌کند (محل، مقیاس، چرخش، افکت).
     ورودی: layer، ctx، state، W، H؛ خروجی: None | tuple (3 مقدار) | نتیجهٔ place.
     فراخوانی‌ها: _load_image_layer، fxmod.active، place، fxmod.margin، img.resize، _tile_to_np.
     """
@@ -685,7 +685,7 @@ def _render_image(layer, ctx, state, W, H):
 
 
 def _gradient_rgb(size, c0, c1, angle):
-    """RGB گرادیان. (داخلی)
+    """تصویرِ گرادیانِ دو رنگ با زاویه.
     ورودی: size، c0، c1، angle؛ خروجی: نتیجهٔ astype.
     فراخوانی‌ها: math.radians، np.array، np.clip، np.arange.
     """
@@ -702,7 +702,7 @@ def _gradient_rgb(size, c0, c1, angle):
 
 
 def _render_shape(layer, ctx, W, H):
-    """رندرِ شکل. (داخلی)
+    """لایهٔ شکل را روی بوم رندر می‌کند.
     ورودی: layer، ctx، W، H؛ خروجی: None | نتیجهٔ _render_path | نتیجهٔ _finish_tile.
     فراخوانی‌ها: Image.new، _paint_shape، _finish_tile، _render_path، ImageDraw.Draw،
     stroke_mask.reduce.
@@ -812,7 +812,7 @@ def _render_path(layer, ctx, W, H, wpx, hpx, sw_px, pad, tw, th):
 
 
 def _render_text(layer, ctx, W, H):
-    """رندرِ متن. (داخلی)
+    """لایهٔ متن را با textlayer رندر می‌کند.
     ورودی: layer، ctx، W، H؛ خروجی: None | tuple (3 مقدار) | نتیجهٔ place.
     فراخوانی‌ها: textlayer.render_text، _bake_fx، place، textlayer.tile_pattern، fxmod.active،
     pat.crop.
@@ -836,7 +836,7 @@ def _render_text(layer, ctx, W, H):
 # ───────────────────────────── ترکیب روی بوم
 
 def _strips(y0, y1, w):
-    """نوارها. (داخلی)
+    """ناحیهٔ y0..y1 را به نوارهای افقی (STRIP_PIXELS) می‌شکند.
     ورودی: y0، y1، w؛ خروجی: generator.
     """
     step = max(1, STRIP_PIXELS // max(1, w))
@@ -853,7 +853,7 @@ class _Shape:
         self.arr, self.x0, self.y0 = arr, x0, y0
 
     def region(self, x0, y0, x1, y1) -> np.ndarray:
-        """ناحیه.
+        """ناحیهٔ x0..x1 × y0..y1 از ماسکِ شکل را به‌صورتِ آرایهٔ float می‌دهد.
         ورودی: x0، y0، x1، y1؛ خروجی: np.ndarray.
         فراخوانی‌ها: np.zeros، np.float32.
         """
@@ -867,7 +867,7 @@ class _Shape:
 
 
 def _shape_of(tile, x0, y0, mask_spec, clip, ctx, state, W, H) -> _Shape:
-    """شکل. (داخلی)
+    """ماسکِ نهاییِ یک تایل (ماسکِ لایه + برش) را می‌سازد.
     ورودی: tile، x0، y0، mask_spec، clip، ctx، state، …؛ خروجی: _Shape.
     فراخوانی‌ها: np.empty، _strips، _Shape، _mask_region، np.float32، clip.region.
     """
@@ -885,7 +885,7 @@ def _shape_of(tile, x0, y0, mask_spec, clip, ctx, state, W, H) -> _Shape:
 
 
 def _composite_tile(acc, tile, x0, y0, mode, opacity, mask_spec, ctx, state, W, H, first, clip=None):
-    """ترکیبِ کاشی. (داخلی)
+    """تایلِ لایه را با حالتِ ترکیب، شفافیت و ماسک روی تجمعی (acc) می‌چسباند.
     ورودی: acc، tile، x0، y0، mode، opacity، mask_spec، ….
     فراخوانی‌ها: _strips، _mask_region، blendmod.composite، np.float32، clip.region، np.clip.
     """
@@ -927,7 +927,7 @@ def _lerp_region(acc, out_f, x0, y0, opacity, mask_spec, ctx, state, W, H):
 
 
 def _radial_bbox(spec, W, H):
-    """کادر محاصرهٔ شعاعی. (داخلی)
+    """کادرِ دربرگیرندهٔ ماسکِ شعاعی؛ ماسکِ غیرِ شعاعی/وارونه ⇒ None.
     ورودی: spec، W، H؛ خروجی: None | tuple (4 مقدار).
     """
     if not spec or spec["type"] != "radial" or spec.get("invert"):
@@ -972,7 +972,7 @@ def _apply_adjust(acc, layer, ctx, state, W, H, box=None):
 
 
 def _polyline_dist(pts, x0, y0, w, h, r):
-    """فاصلهٔ polyline. (داخلی)
+    """فاصلهٔ هر پیکسل از چندخط (برای ضخامتِ قلم).
     ورودی: pts، x0، y0، w، h، r؛ خروجی: مقدارِ dist.
     فراخوانی‌ها: np.full، np.minimum، np.hypot، np.clip، np.arange.
     """
@@ -1001,7 +1001,7 @@ def _polyline_dist(pts, x0, y0, w, h, r):
 
 
 def _shift_idx(lo, hi, shift, size):
-    """اندیسِ shift. (داخلی)
+    """بازهٔ اندیس را با جابه‌جایی shift و برشِ داخلِ [0, size) می‌دهد.
     ورودی: lo، hi، shift، size؛ خروجی: نتیجهٔ clip.
     برمی‌گرداند: np.clip (np.arange (lo, hi) + shift, 0, size - 1)
     """
@@ -1009,7 +1009,7 @@ def _shift_idx(lo, hi, shift, size):
 
 
 def _apply_retouch(acc, layer, ctx, state, W, H):
-    """اعمالِ روتوش. (داخلی)
+    """قلم‌های روتوش (ترمیم/کلون) لایه را روی تجمعی اعمال می‌کند.
     ورودی: acc، layer، ctx، state، W، H.
     فراخوانی‌ها: np.ones، _mask_region، cv2.GaussianBlur، _polyline_dist، np.float32، np.clip.
     """
@@ -1082,7 +1082,7 @@ def _apply_redeye(acc, layer, ctx, state, W, H):
 
 
 def _union(a, b):
-    """اجتماع. (داخلی)
+    """اجتماعِ دو کادر (یا یکی اگر دیگری None).
     ورودی: a، b؛ خروجی: مقدارِ b | tuple (4 مقدار).
     """
     if a is None:

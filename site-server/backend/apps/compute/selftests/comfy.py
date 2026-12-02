@@ -8,7 +8,7 @@ VIDEO_PROFILES = ("wan22-480p-short", "wan22-480p-long")
 
 
 def _has_profile(node, names):
-    """آیا «پروفایل» وجود دارد؟ (داخلی)
+    """آیا گره یکی از پروفایل‌های names را در ComfyUI دارد؟ (نام یا None).
     ورودی: node، names؛ خروجی: نتیجهٔ next.
     """
     prof = (node.capabilities or {}).get("comfy_profiles")
@@ -18,12 +18,12 @@ def _has_profile(node, names):
 
 
 def _available(names):
-    """در دسترس. (داخلی)
+    """سازندهٔ شرطِ «در دسترس بودن» برای پروفایل‌های names.
     ورودی: names؛ خروجی: مقدارِ fn.
     فراخوانی‌ها: caps_ok، _has_profile.
     """
     def fn(node):
-        """تابع. (تودرتو)
+        """آیا گره ComfyUI و پروفایلِ لازم را دارد؟ برمی‌گرداند (بله/نه، دلیل).
         ورودی: node؛ خروجی: tuple (2 مقدار).
         فراخوانی‌ها: caps_ok، _has_profile.
         """
@@ -37,7 +37,7 @@ def _available(names):
 
 
 def build_image(ctx):
-    """ساختِ تصویر.
+    """مشخصاتِ کارِ ساختِ یک تصویرِ کوچکِ FLUX را از پروفایلِ نصب‌شده می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     فراخوانی‌ها: _has_profile، Spec.
     """
@@ -48,7 +48,7 @@ def build_image(ctx):
 
 
 def check_image(ctx, job):
-    """بررسیِ تصویر.
+    """تصویرِ خروجیِ ComfyUI را (اندازه و سالم‌بودن) می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.read_output، Verdict.passed، Verdict.failed، convert، job.outputs،
     ImageStat.Stat.
@@ -72,7 +72,7 @@ def check_image(ctx, job):
 
 
 def build_video(ctx):
-    """ساختِ ویدیو.
+    """مشخصاتِ کارِ ساختِ ویدیوی کوتاه (آزمونِ عمیق) را از پروفایلِ نصب‌شده می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     فراخوانی‌ها: _has_profile، Spec، png.
     """
@@ -83,7 +83,7 @@ def build_video(ctx):
 
 
 def check_video(ctx, job):
-    """بررسیِ ویدیو.
+    """ویدیوی خروجی را (وجود و اندازه) می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: Verdict.passed، Verdict.failed، job.outputs.
     """

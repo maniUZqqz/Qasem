@@ -18,7 +18,7 @@ CONTENT = {"title": "*۷* اشتباهِ ورزشکارهای تازه‌کار"
 
 
 def spec(style, fmt, **over):
-    """مشخصات.
+    """مشخصاتِ تامنیل را برای سبک و قالب با بازنویسی‌ها می‌سازد.
     ورودی: style، fmt، **over؛ خروجی: نتیجهٔ clean_spec.
     """
     raw = {"format": fmt, "style": style, "content": dict(CONTENT)}
@@ -27,7 +27,7 @@ def spec(style, fmt, **over):
 
 
 def inputs(subject=True, second=True, bg=False, logo=False):
-    """ورودی‌ها.
+    """ورودی‌های رندر (رنگ‌های برند، سوژهٔ اول و دوم، پس‌زمینه، لوگو) را می‌سازد.
     ورودی: subject = True، second = True، bg = False، logo = False؛ خروجی: مقدارِ inp.
     فراخوانی‌ها: R.Inputs، fixtures.scene، Image.new، fixtures.person.
     """
@@ -44,14 +44,14 @@ def inputs(subject=True, second=True, bg=False, logo=False):
 
 
 def stddev(img):
-    """تابعِ «stddev».
+    """انحراف معیارِ روشناییِ تصویر (برای سنجشِ تخت‌نبودن).
     ورودی: img؛ خروجی: نتیجهٔ float.
     """
     return float(np.asarray(img.convert("L"), dtype=np.float32).std())
 
 
 def overlap_frac(box, rect):
-    """frac هم‌پوشانی.
+    """نسبتِ مساحتِ هم‌پوشانیِ یک جعبه با مستطیل.
     ورودی: box، rect.
     """
     ix = max(0, min(box[2], rect[2]) - max(box[0], rect[0]))
@@ -64,11 +64,11 @@ class MatrixTests(SimpleTestCase):
     """هر سبک روی هر قالب: اندازهٔ دقیق، خالی نبودن، رسمِ واقعیِ متنِ فارسی، رعایتِ ناحیهٔ پرهیز."""
 
     def test_raqm_is_available(self):
-        """آزمون: raqm is available."""
+        """آزمون: raqm در دسترس است."""
         self.assertTrue(typo.HAS_RAQM, "libraqm باید باشد تا حروفِ فارسی بچسبند")
 
     def test_every_style_on_every_format(self):
-        """آزمون: every style on every format."""
+        """آزمون: هر سبک روی هر قالب."""
         inp = inputs()
         for style in STYLES:
             for fmt in F.FORMATS:
@@ -105,7 +105,7 @@ class MatrixTests(SimpleTestCase):
                     self.assertGreater(float((diff > 40).mean()), 0.04, "جای متن فرقی نکرد")
 
     def test_title_respects_platform_avoid_zones(self):
-        """آزمون: title respects platform avoid zones."""
+        """آزمون: عنوان ناحیه‌های «دوری» پلتفرم را رعایت می‌کند."""
         inp = inputs()
         for style in STYLES:
             for fmt, f in F.FORMATS.items():
@@ -121,7 +121,7 @@ class MatrixTests(SimpleTestCase):
                             self.assertLess(overlap_frac(t["bbox"], a), 0.12, (t["name"], t["bbox"], a))
 
     def test_all_text_stays_inside_safe_rect_for_title(self):
-        """آزمون: all text stays inside safe rect for title."""
+        """آزمون: همهٔ متن‌ها داخلِ مستطیلِ امن می‌مانند."""
         inp = inputs()
         for style in STYLES:
             for fmt, f in F.FORMATS.items():
@@ -141,7 +141,7 @@ class MatrixTests(SimpleTestCase):
 class VariantsOfInputTests(SimpleTestCase):
     """گروهِ آزمون‌های «گونه‌ها ورودی» — 11 آزمون."""
     def test_no_images_at_all_is_never_empty(self):
-        """آزمون: no images at all is never empty."""
+        """آزمون: بدونِ هیچ تصویر هرگز خالی نیست."""
         inp = R.Inputs(brand_colors=[])
         for style in STYLES:
             with self.subTest(style=style):
@@ -150,7 +150,7 @@ class VariantsOfInputTests(SimpleTestCase):
                 self.assertTrue(any(t["name"].startswith("عنوان") for t in res.texts))
 
     def test_photo_subject_instead_of_cutout(self):
-        """آزمون: photo subject instead of cutout."""
+        """آزمون: سوژهٔ عکس به‌جای برش."""
         inp = R.Inputs(subject=fixtures.scene(), subject_is_cutout=False, subject2=fixtures.scene(seed=2), subject2_is_cutout=False)
         for style in STYLES:
             with self.subTest(style=style):
@@ -158,7 +158,7 @@ class VariantsOfInputTests(SimpleTestCase):
                 self.assertGreater(stddev(res.image), 18)
 
     def test_photo_background_and_logo(self):
-        """آزمون: photo background and logo."""
+        """آزمون: پس‌زمینهٔ عکس و لوگو."""
         inp = inputs(bg=True, logo=True)
         for style in STYLES:
             with self.subTest(style=style):
@@ -168,12 +168,12 @@ class VariantsOfInputTests(SimpleTestCase):
                 self.assertGreater(stddev(res.image), 18)
 
     def test_photo_background_without_image_falls_back(self):
-        """آزمون: photo background without image falls back."""
+        """آزمون: پس‌زمینهٔ عکس بدونِ تصویر به جایگزین برمی‌گردد."""
         res = R.render(spec("neon", "youtube", background={"kind": "photo"}), inputs(), scale=SCALE)
         self.assertGreater(stddev(res.image), 18)
 
     def test_long_text_and_english_mixed(self):
-        """آزمون: long text and english mixed."""
+        """آزمون: متنِ بلند و انگلیسیِ مخلوط."""
         long_title = "این یک عنوانِ بسیار بسیار بلند است که باید خودش را در جعبه جا بدهد بدونِ بیرون‌زدن از بوم و بدونِ همپوشانی"
         for style in STYLES:
             with self.subTest(style=style):
@@ -186,7 +186,7 @@ class VariantsOfInputTests(SimpleTestCase):
         self.assertTrue(res.texts)
 
     def test_scale_changes_size_not_layout(self):
-        """آزمون: scale changes size not layout."""
+        """آزمون: مقیاس اندازه را عوض می‌کند نه چیدمان."""
         sp = spec("face_text", "youtube")
         a = R.render(sp, inputs(), scale=0.3)
         b = R.render(sp, inputs(), scale=0.6)
@@ -200,13 +200,13 @@ class VariantsOfInputTests(SimpleTestCase):
         self.assertAlmostEqual(ca[1], cb[1], delta=0.03)
 
     def test_layers_kept_for_layered_export(self):
-        """آزمون: layers kept for layered export."""
+        """آزمون: لایه‌ها برای خروجیِ لایه‌دار نگه داشته می‌شوند."""
         res = R.render(spec("face_text", "youtube"), inputs(), scale=SCALE, keep_layers=True)
         self.assertGreaterEqual(len(res.kept), 5)
         self.assertEqual(len(res.kept), len(res.layers))
 
     def test_arrow_accent_is_a_layer_and_can_be_turned_off(self):
-        """آزمون: arrow accent is a layer and can be turned off."""
+        """آزمون: تأکیدِ فلش یک لایه است و خاموش‌شدنی."""
         for style in ("face_text", "question_hook", "sticker_outline"):
             for fmt in ("youtube", "ig_portrait", "story"):
                 with self.subTest(style=style, format=fmt):
@@ -221,20 +221,20 @@ class VariantsOfInputTests(SimpleTestCase):
         self.assertNotIn("فلشِ اشاره", [layer["name"] for layer in res.layers])
 
     def test_guides_draw_safe_rect(self):
-        """آزمون: guides draw safe rect."""
+        """آزمون: راهنماها مستطیلِ امن را می‌کشند."""
         plain = R.render(spec("face_text", "story"), inputs(), scale=SCALE)
         guided = R.render(spec("face_text", "story", guides=True), inputs(), scale=SCALE)
         self.assertNotEqual(plain.image.tobytes(), guided.image.tobytes())
 
     def test_determinism(self):
-        """آزمون: determinism."""
+        """آزمون: قطعی‌بودن."""
         sp = spec("sticker_outline", "story", seed=5)
         a = R.render(sp, inputs(), scale=SCALE).image.tobytes()
         b = R.render(sp, inputs(), scale=SCALE).image.tobytes()
         self.assertEqual(a, b)
 
     def test_ab_variations_differ(self):
-        """آزمون: ab variations differ."""
+        """آزمون: تنوع‌های A/B فرق دارند."""
         base = spec("face_text", "youtube")
         other = spec("face_text", "youtube", colors={"variation": 1})
         a = R.render(base, inputs(), scale=SCALE).image
@@ -245,7 +245,7 @@ class VariantsOfInputTests(SimpleTestCase):
 class SpecTests(SimpleTestCase):
     """گروهِ آزمون‌های «مشخصات» — 3 آزمون."""
     def test_clean_spec_rejects_unknown_and_trims(self):
-        """آزمون: clean spec rejects unknown and trims."""
+        """آزمون: clean spec ناشناخته‌ها را رد و رشته را می‌برد."""
         with self.assertRaises(R.SpecError):
             R.clean_spec({"format": "nope", "style": "neon"}, STYLES)
         with self.assertRaises(R.SpecError):
@@ -262,7 +262,7 @@ class SpecTests(SimpleTestCase):
         self.assertEqual(sp["font"], typo.AUTO_FONT)
 
     def test_formats_have_documented_sizes(self):
-        """آزمون: formats have documented sizes."""
+        """آزمون: قالب‌ها اندازهٔ مستند دارند."""
         self.assertEqual(F.get("youtube").size, (1280, 720))
         self.assertEqual(F.get("ig_portrait").size, (1080, 1350))
         self.assertEqual(F.get("ig_square").size, (1080, 1080))
@@ -275,7 +275,7 @@ class SpecTests(SimpleTestCase):
             self.assertTrue(f.margin[0] > 0)
 
     def test_every_style_declares_formats_and_fields(self):
-        """آزمون: every style declares formats and fields."""
+        """آزمون: هر سبک قالب‌ها و فیلدهایش را اعلام می‌کند."""
         for k, s in STYLES.items():
             self.assertTrue(any(a == "title" for a, _ in s.fields), k)
             self.assertTrue(set(s.formats) <= set(F.FORMATS), k)
@@ -288,7 +288,7 @@ class SpecTests(SimpleTestCase):
 class TypoTests(SimpleTestCase):
     """گروهِ آزمون‌های «typo» — 3 آزمون."""
     def test_persian_digits_and_markup(self):
-        """آزمون: persian digits and markup."""
+        """آزمون: ارقامِ فارسی و نشانه‌گذاری."""
         self.assertEqual(typo.to_fa_digits("۷ روش و 12 نکته، 1,250,000 تومان"), "۷ روش و ۱۲ نکته، ۱٬۲۵۰٬۰۰۰ تومان")
         self.assertEqual(typo.to_fa_digits("iPhone 16"), "iPhone 16")
         self.assertEqual(typo.plain("الف *ب* ج|د"), "الف ب ج د")
@@ -298,7 +298,7 @@ class TypoTests(SimpleTestCase):
         self.assertEqual([w for w, h in groups[0] if h], ["ب", "ج"])
 
     def test_text_fits_box(self):
-        """آزمون: text fits box."""
+        """آزمون: متن در جعبه جا می‌شود."""
         st = typo.TextStyle(font_key="lalezar", weight=400, stroke_w=0.08, stroke="#000000")
         blk = typo.render_text("این یک عنوانِ نسبتاً بلند برای آزمونِ جاگیری است", 500, 260, st, max_lines=3, min_px=12, max_px=200)
         self.assertIsNotNone(blk)
@@ -321,7 +321,7 @@ class TypoTests(SimpleTestCase):
 class PaletteTests(SimpleTestCase):
     """گروهِ آزمون‌های «پالت رنگ» — 2 آزمون."""
     def test_brand_colors_drive_palette_and_contrast(self):
-        """آزمون: brand colors drive palette and contrast."""
+        """آزمون: رنگ‌های برند پالت و کنتراست را می‌رانند."""
         for mood in palette.MOODS:
             p = palette.build(mood, ["#126F85", "#163F75"])
             self.assertGreaterEqual(palette.colorx.contrast(p.text, p.bg1), 3.0, mood)
@@ -330,7 +330,7 @@ class PaletteTests(SimpleTestCase):
         self.assertNotEqual((a.bg1, a.bg2), (b.bg1, b.bg2))
 
     def test_store_colors_shapes(self):
-        """آزمون: store colors shapes."""
+        """آزمون: رنگ‌ها و شکل‌های فروشگاه."""
         self.assertEqual(palette.brand_colors_of({"primary": "#112233", "secondary": "#445566"}), ["#112233", "#445566"])
         self.assertEqual(palette.brand_colors_of(["#abcdef", "bad"]), ["#abcdef"])
         self.assertEqual(palette.brand_colors_of({}, ["#123456"]), ["#123456"])
@@ -349,7 +349,7 @@ class BriefCoverageTests(SimpleTestCase):
     STYLES_EXTRA = ("news_bold", "versus", "magazine_cover", "retro_poster", "quote_card")
 
     def test_all_asked_formats_exist_with_exact_sizes(self):
-        """آزمون: all asked formats exist with exact sizes."""
+        """آزمون: همهٔ قالب‌های خواسته‌شده با اندازهٔ دقیق هستند."""
         for key, size in self.FORMATS.items():
             with self.subTest(format=key):
                 self.assertEqual(F.get(key).size, size)
@@ -357,7 +357,7 @@ class BriefCoverageTests(SimpleTestCase):
         self.assertEqual(w * 3, h * 2, "پوسترِ فیلم باید ۲:۳ باشد")
 
     def test_all_asked_styles_exist(self):
-        """آزمون: all asked styles exist."""
+        """آزمون: همهٔ سبک‌های خواسته‌شده هستند."""
         for key in list(self.STYLES_ASKED) + list(self.STYLES_EXTRA):
             with self.subTest(style=key):
                 self.assertIn(key, STYLES)
@@ -379,7 +379,7 @@ class BriefCoverageTests(SimpleTestCase):
         self.assertTrue(any("لوگو" in layer["name"] for layer in res.layers))
 
     def test_new_styles_draw_persian_text_in_every_format(self):
-        """آزمون: new styles draw persian text in every format."""
+        """آزمون: سبک‌های تازه متنِ فارسی را در هر قالب می‌کشند."""
         inp = inputs()
         for style in ("magazine_cover", "retro_poster", "quote_card"):
             for fmt in F.FORMATS:

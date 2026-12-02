@@ -34,19 +34,16 @@
 - `views.py` — نماهای HTTP/API اپِ «jobs» (DRF): JobDetailView، JobListView، JobCancelView، JobRetryView. مسیرها در urls.py به این نماها وصل می‌شوند.
 - `views_approval.py` — نیمهٔ انسانیِ تولیدِ تدریجی: تأیید، رد، بازتولید و تغییرِ حالتِ یک کار.
 
-**پوشهٔ `management/`**
-
-
 **پوشهٔ `management/commands/`**
 
-- `aimode.py` — python manage.py aimode — چه چیزی را لانچر باید بالا بیاورد (حالتِ هوش مصنوعیِ این ماشین).
-- `aisetup.py` — python manage.py aisetup — یک بار می‌پرسد این ماشین کدام موتورها را اجرا می‌کند و تنظیمات را می‌نویسد.
-- `benchmark.py` — python manage.py benchmark — گزارشِ فازِ ۰٫۵ از روی ردیف‌های اندازه‌گیری‌شده.
-- `checkmodels.py` — python manage.py checkmodels — آیا مدل‌هایی که پروژه می‌خواهد واقعاً نصب‌اند؟
+- `aimode.py` — حالتِ هوش‌مصنوعیِ این ماشین را چاپ می‌کند: لانچر چه چیزهایی را باید بالا بیاورد.
+- `aisetup.py` — یک بار می‌پرسد این ماشین کدام موتورها (Ollama، ComfyUI، ...) را اجرا می‌کند و تنظیم را در .env می‌نویسد.
+- `benchmark.py` — گزارشِ فازِ ۰٫۵ (سخت‌افزار و زمان‌های اندازه‌گیری‌شده) از روی ردیف‌های بنچمارک.
+- `checkmodels.py` — بررسی می‌کند مدل‌هایی که پروژه می‌خواهد با همین نام‌ها روی همین ماشین نصب‌اند (Ollama و ComfyUI).
 - `doctor.py` — چرا کار نمی‌کند؟ — یک گزارش از همه‌چیزِ این سیستم، در یک اجرا.
-- `schemadoc.py` — `python manage.py schemadoc` — نقشه‌ی واقعی دیتابیس را از خود مدل‌ها می‌نویسد.
-- `selftest.py` — python manage.py selftest — همهٔ قابلیت‌های هوش مصنوعی را سرتاسری و بدونِ مدل اجرا می‌کند.
-- `whisperbench.py` — python manage.py whisperbench — کدام مدلِ Whisper برای این ماشین مناسب است؟ (اندازه بگیر، حدس نزن).
+- `schemadoc.py` — نقشهٔ واقعیِ دیتابیس را از خودِ مدل‌ها می‌نویسد.
+- `selftest.py` — همهٔ قابلیت‌های هوش‌مصنوعی را سرتاسری و بدونِ مدل اجرا می‌کند (با سرورِ ساختگی).
+- `whisperbench.py` — اندازه می‌گیرد کدام مدلِ Whisper برای این ماشین مناسب است (حدس نمی‌زند).
 
 ## مدل‌های دیتابیس
 
@@ -68,14 +65,14 @@
 
 ## فرمان‌های مدیریتی
 
-- `python manage.py aimode` — `python manage.py aimode` — what the launcher needs to start.
-- `python manage.py aisetup` — `python manage.py aisetup` — ask once which engines this machine runs.
-- `python manage.py benchmark` — `manage.py benchmark` — the phase 0.5 report, from measured rows.
-- `python manage.py checkmodels` — `python manage.py checkmodels` — do the models this project asks for actually exist on THIS machine, under exactly these names?
+- `python manage.py aimode` — حالتِ هوش‌مصنوعیِ این ماشین را چاپ می‌کند: لانچر چه چیزهایی را باید بالا بیاورد.
+- `python manage.py aisetup` — یک بار می‌پرسد این ماشین کدام موتورها (Ollama، ComfyUI، ...) را اجرا می‌کند و تنظیم را در .env می‌نویسد.
+- `python manage.py benchmark` — گزارشِ فازِ ۰٫۵ (سخت‌افزار و زمان‌های اندازه‌گیری‌شده) از روی ردیف‌های بنچمارک.
+- `python manage.py checkmodels` — بررسی می‌کند مدل‌هایی که پروژه می‌خواهد با همین نام‌ها روی همین ماشین نصب‌اند (Ollama و ComfyUI).
 - `python manage.py doctor` — چرا کار نمی‌کند؟ — یک گزارش از همه‌چیزِ این سیستم، در یک اجرا.
-- `python manage.py schemadoc` — `python manage.py schemadoc` — نقشه‌ی واقعی دیتابیس را از خود مدل‌ها می‌نویسد.
-- `python manage.py selftest` — `python manage.py selftest` — run every AI feature end to end without the models.
-- `python manage.py whisperbench` — Which Whisper model should this machine use? Measure it, do not guess.
+- `python manage.py schemadoc` — نقشهٔ واقعیِ دیتابیس را از خودِ مدل‌ها می‌نویسد.
+- `python manage.py selftest` — همهٔ قابلیت‌های هوش‌مصنوعی را سرتاسری و بدونِ مدل اجرا می‌کند (با سرورِ ساختگی).
+- `python manage.py whisperbench` — اندازه می‌گیرد کدام مدلِ Whisper برای این ماشین مناسب است (حدس نمی‌زند).
 
 ## آزمون‌ها
 
@@ -97,5 +94,5 @@ flock -w 3600 /root/nm-heavy.lock ../venv/bin/python -X utf8 manage.py test apps
 ## نکته‌های ایمنی
 
 - هر فایلِ پایتون با یک docstring/کامنتِ سرفایل شروع می‌شود و هر کلاس/تابع توضیحِ خودش را دارد؛ پیش از تغییر همان‌ها را بخوانید و پس از تغییرِ رفتار، توضیح را هم درست کنید.
-- «نقشهٔ فایل» در سرِ هر فایل خودکار ساخته شده (اجزا، وابستگی‌ها، چه کسی صدایش می‌زند)؛ با تغییرِ ساختار به‌روزش کنید.
+- بیشترِ فایل‌ها (نه همه) در سرِ خود یک «نقشهٔ فایل» دارند (اجزا و وابستگی‌ها؛ و «توسط» وقتی فایلِ دیگری آن را import می‌کند)؛ فایل‌هایی که اجزا/وابستگیِ خاصی ندارند (کوچک، مایگریشن، آزمونِ ساده) نقشه ندارند. با تغییرِ ساختار نقشه را به‌روز کنید.
 - ابزارِ اثباتِ «فقط کامنت عوض شده»: `tools/check_comments_only.py`.

@@ -38,7 +38,7 @@ STICKER_COLORS = ("accent", "accent2", "accent3")
 
 
 def S(n: int, **kw) -> dict:
-    """تابعِ «s».
+    """توصیفِ فیلدِ «متن» با سقفِ n نویسه.
     ورودی: n: int، **kw؛ خروجی: dict.
     برمی‌گرداند: {'kind': 'str', 'max': n, **kw}
     """
@@ -46,7 +46,7 @@ def S(n: int, **kw) -> dict:
 
 
 def N(lo: float, hi: float, **kw) -> dict:
-    """تابعِ «n».
+    """توصیفِ فیلدِ «عددِ اعشاری» در بازهٔ [lo, hi].
     ورودی: lo: float، hi: float، **kw؛ خروجی: dict.
     برمی‌گرداند: {'kind': 'num', 'min': lo, 'max': hi, **kw}
     """
@@ -54,7 +54,7 @@ def N(lo: float, hi: float, **kw) -> dict:
 
 
 def I(lo: int, hi: int, **kw) -> dict:  # noqa: E743
-    """تابعِ «i».
+    """توصیفِ فیلدِ «عددِ صحیح» در بازهٔ [lo, hi].
     ورودی: lo: int، hi: int، **kw؛ خروجی: dict.
     برمی‌گرداند: {'kind': 'int', 'min': lo, 'max': hi, **kw}
     """
@@ -66,7 +66,7 @@ REF = {"kind": "ref"}
 
 
 def E(*choices, **kw) -> dict:
-    """تابعِ «e».
+    """توصیفِ فیلدِ «انتخابی» از میانِ گزینه‌ها.
     ورودی: *choices، **kw؛ خروجی: dict.
     برمی‌گرداند: {'kind': 'enum', 'choices': tuple (choices), **kw}
     """
@@ -74,7 +74,7 @@ def E(*choices, **kw) -> dict:
 
 
 def L(n: int, item: int = 100) -> dict:
-    """تابعِ «l».
+    """توصیفِ فیلدِ «فهرستِ متن» با حداکثرِ n مورد و طولِ هر مورد.
     ورودی: n: int، item: int = 100؛ خروجی: dict.
     برمی‌گرداند: {'kind': 'strs', 'max_items': n, 'item_max': item}
     """
@@ -82,7 +82,7 @@ def L(n: int, item: int = 100) -> dict:
 
 
 def O(n: int, **fields) -> dict:  # noqa: E743
-    """تابعِ «o».
+    """توصیفِ فیلدِ «فهرستِ شیء» با حداکثرِ n مورد و فیلدهای هر شیء.
     ورودی: n: int، **fields؛ خروجی: dict.
     برمی‌گرداند: {'kind': 'objs', 'max_items': n, 'fields': fields}
     """
@@ -90,7 +90,7 @@ def O(n: int, **fields) -> dict:  # noqa: E743
 
 
 def _c(id, label, group, fields, sample, *, need=(), read=(), overlay=False, use="", about="", dur=(3, 5, 9), items=None):
-    """تابعِ «c». (داخلی)
+    """یک قطعهٔ آماده را با شناسه، برچسب، گروه، فیلدها و نمونه می‌سازد.
     ورودی: id، label، group، fields، sample، need = …، read = …، …؛ خروجی: dict با کلیدهای
     id/label/group/fields/sample/need.
     """
@@ -102,7 +102,7 @@ COMPONENTS: dict = {}
 
 
 def _add(*a, **k):
-    """افزودن. (داخلی)
+    """قطعه را می‌سازد و در COMPONENTS ثبت می‌کند.
     ورودی: *a، **k.
     """
     c = _c(*a, **k)
@@ -239,7 +239,7 @@ ITEM_MAX = 120
 
 
 def get(cid: str):
-    """گرفتن.
+    """قطعهٔ cid؛ نبود ⇒ None.
     ورودی: cid: str؛ خروجی: نتیجهٔ get.
     برمی‌گرداند: COMPONENTS.get (cid)
     """
@@ -247,7 +247,7 @@ def get(cid: str):
 
 
 def fa_name(cid: str) -> str:
-    """نامِ فارسی.
+    """نامِ فارسیِ قطعه؛ نبود ⇒ خودِ شناسه.
     ورودی: cid: str؛ خروجی: str.
     """
     c = COMPONENTS.get(cid)
@@ -278,7 +278,7 @@ def field_doc(spec: dict) -> str:
 
 
 def _public_fields(fields: dict) -> dict:
-    """فیلدهای عمومی. (داخلی)
+    """توصیفِ فیلدهای یک قطعه را برای API آماده می‌کند.
     ورودی: fields: dict؛ خروجی: dict.
     فراخوانی‌ها: _public_fields.
     """

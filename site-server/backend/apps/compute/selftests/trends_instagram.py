@@ -17,7 +17,7 @@ from . import SelfTest, Spec, Verdict, register
 
 
 def _capable(node):
-    """توانا. (داخلی)
+    """آیا گره آباگرام (خواننده‌یِ اینستاگرام) را دارد؟
     ورودی: node؛ خروجی: tuple (2 مقدار).
     """
     caps = node.capabilities or {}
@@ -27,7 +27,7 @@ def _capable(node):
 
 
 def _ready(node):
-    """آماده. (داخلی)
+    """آیا گره برای آزمونِ آباگرام آماده است؟ برمی‌گرداند (بله/نه، دلیل).
     ورودی: node؛ خروجی: tuple (2 مقدار).
     فراخوانی‌ها: _capable.
     """
@@ -41,14 +41,14 @@ def _ready(node):
 
 
 def _build_health(ctx):
-    """ساختِ health. (داخلی)
+    """مشخصاتِ کارِ «سلامتِ» آباگرام را می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     return Spec(T.HEALTH["kind"], dict(T.HEALTH["payload"]), timeout_s=T.HEALTH["timeout_s"])
 
 
 def _check_health(ctx, job):
-    """بررسیِ health. (داخلی)
+    """نتیجهٔ سلامتِ آباگرام را ارزیابی و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ passed | نتیجهٔ waiting | نتیجهٔ failed.
     فراخوانی‌ها: T.evaluate، Verdict.failed، ctx.meta، Verdict.passed، Verdict.waiting.
     """
@@ -62,14 +62,14 @@ def _check_health(ctx, job):
 
 
 def _build_scrape(ctx):
-    """ساختِ scrape. (داخلی)
+    """مشخصاتِ کارِ «خزشِ» آباگرام را می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     return Spec(T.SCRAPE["kind"], dict(T.SCRAPE["payload"]), timeout_s=T.SCRAPE["timeout_s"])
 
 
 def _check_scrape(ctx, job):
-    """بررسیِ scrape. (داخلی)
+    """نتیجهٔ خزشِ آباگرام را ارزیابی و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ passed | نتیجهٔ skipped | نتیجهٔ failed.
     فراخوانی‌ها: T.evaluate، Verdict.failed، ctx.meta، Verdict.passed، Verdict.skipped.
     """

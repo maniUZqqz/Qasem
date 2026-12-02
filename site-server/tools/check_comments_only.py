@@ -54,7 +54,10 @@ def _strip_docstrings(tree):
 
 
 def check_py(old, new):
-    """دو متنِ پایتون را با ast.dump پس از حذفِ docstring ها مقایسه می‌کند؛ (ok, پیام) برمی‌گرداند."""
+    """دو متنِ پایتون را با ast.dump پس از حذفِ docstring ها مقایسه می‌کند؛ (ok, پیام) برمی‌گرداند.
+    اگر فایل با BOM ِ UTF-8 (U+FEFF) شروع شود (مثلاً photoedit/tests_designer.py) آن را کنار می‌گذارد؛ خودِ پایتون هم BOM را می‌پذیرد."""
+    old = old[1:] if old.startswith("\ufeff") else old
+    new = new[1:] if new.startswith("\ufeff") else new
     try:
         a = ast.dump(_strip_docstrings(ast.parse(old)))
     except SyntaxError as e:

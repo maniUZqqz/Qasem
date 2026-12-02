@@ -15,7 +15,7 @@ from .models import ComputeJob, ComputeNode
 
 
 def _job(**kw):
-    """کار. (داخلی)
+    """کارِ نمونه می‌سازد.
     ورودی: **kw؛ خروجی: نتیجهٔ create.
     """
     base = dict(kind="ollama.generate", payload={"model": "qwen3:8b", "prompt": "یک کپشن برای چغر بنویس"}, state="QUEUED")
@@ -26,7 +26,7 @@ def _job(**kw):
 class CancelReasonTests(TestCase):
     """گروهِ آزمون‌های «دلیلِ لغو» — 3 آزمون."""
     def test_a_cancel_keeps_its_reason(self):
-        """آزمون: a cancel keeps its reason."""
+        """آزمون: لغو دلیلش را نگه می‌دارد."""
         j = _job()
         SV.cancel(j, "مهلتِ اجرا تمام شد: سرورِ پردازش در ۴۲۰ ثانیه کار را تمام نکرد.")
         j.refresh_from_db()
@@ -36,7 +36,7 @@ class CancelReasonTests(TestCase):
         self.assertEqual(QV.status_text(j, ""), "لغو شد — " + j.message)
 
     def test_without_a_reason_it_is_the_old_text(self):
-        """آزمون: without a reason it is the old text."""
+        """آزمون: بدونِ دلیل همان متنِ قدیمی است."""
         j = _job()
         SV.cancel(j)
         j.refresh_from_db()
@@ -44,7 +44,7 @@ class CancelReasonTests(TestCase):
         self.assertEqual(QV.status_text(j, ""), "لغو شد")
 
     def test_a_running_job_on_a_live_node_keeps_the_reason_until_the_node_stops(self):
-        """آزمون: a running job on a live node keeps the reason until the node stops."""
+        """آزمون: کارِ در حال اجرا روی گرهٔ زنده تا ایستادنِ گره دلیل را نگه می‌دارد."""
         node = ComputeNode.objects.create(name="gpu-r", last_seen=timezone.now(), capabilities={"ollama": True})
         j = _job(state="RUNNING", node=node, claimed_at=timezone.now())
         SV.cancel(j, "کاربر از «صفِ پردازش» لغو کرد (admin).")
@@ -56,7 +56,7 @@ class CancelReasonTests(TestCase):
 class SearchAndDetailTests(TestCase):
     """گروهِ آزمون‌های «جست‌وجو و جزئیات» — 3 آزمون."""
     def test_find_a_job_by_the_id_the_node_log_prints(self):
-        """آزمون: find a job by the id the node log prints."""
+        """آزمون: کار را با شناسه‌ای که لاگِ گره چاپ می‌کند پیدا می‌کند."""
         j = _job()
         _job(payload={"prompt": "دیگری"})
         rows = QV.listing(q=str(j.uid)[:8])["jobs"]
@@ -65,7 +65,7 @@ class SearchAndDetailTests(TestCase):
         self.assertIn(str(j.uid), [r["uid"] for r in rows])
 
     def test_the_row_has_the_id_the_input_and_the_outputs(self):
-        """آزمون: the row has the id the input and the outputs."""
+        """آزمون: ردیف شناسه، ورودی و خروجی‌ها را دارد."""
         j = _job(state="COMPLETED", result={"outputs": [
             {"name": "ollama.json", "path": "out/ollama.json", "size": 812, "media": ""},
             {"name": "frame 1.png", "path": "out/frame 1.png", "size": 20480},
@@ -79,7 +79,7 @@ class SearchAndDetailTests(TestCase):
         self.assertEqual(row["outputs"][1]["url"], "/api/v1/compute/jobs/%s/outputs/frame%%201.png" % j.uid)
 
     def test_chat_style_input(self):
-        """آزمون: chat style input."""
+        """آزمون: ورودیِ سبکِ چت."""
         j = _job(payload={"model": "qwen3-vl:30b", "messages": [{"role": "system", "content": "s"},
                                                                  {"role": "user", "content": "این عکس را تحلیل کن"}]})
         self.assertEqual(QV.job_input(j)["text"], "این عکس را تحلیل کن")
@@ -88,7 +88,7 @@ class SearchAndDetailTests(TestCase):
 class WakeAndRoundsTests(TestCase):
     """گروهِ آزمون‌های «بیدار کردن و دور‌ها» — 2 آزمون."""
     def test_free_slots_of_an_online_single_slot_server(self):
-        """آزمون: free slots of an online single slot server."""
+        """آزمون: جایگاه‌های آزادِ سرورِ تک‌جایگاهیِ آنلاین."""
         ComputeNode.objects.create(name="gpu-1", last_seen=timezone.now(), capabilities={"ollama": True, "slots": 1})
         self.assertEqual(park._free_slots("ollama", {}), 1)
         _job()                                               # one already waiting for the server
@@ -98,7 +98,7 @@ class WakeAndRoundsTests(TestCase):
 
     @override_settings(CELERY_TASK_ALWAYS_EAGER=False)
     def test_a_job_gives_up_after_too_many_busy_rounds(self):
-        """آزمون: a job gives up after too many busy rounds."""
+        """آزمون: کار بعد از دورهای مشغولیِ زیاد تسلیم می‌شود."""
         node = ComputeNode.objects.create(name="gpu-2", last_seen=timezone.now(), capabilities={"ollama": True})
         created = timezone.now()
         fake = types.SimpleNamespace(pk=7, created_at=created, store=None, cancel_pending=lambda: False,
@@ -119,7 +119,7 @@ class WakeAndRoundsTests(TestCase):
 class SingleSlotWakeTests(TestCase):
     """گروهِ آزمون‌های «بیدار کردنِ اسلاتِ single» — 1 آزمون."""
     def test_a_single_slot_server_gets_one_waiting_job_at_a_time(self):
-        """آزمون: a single slot server gets one waiting job at a time."""
+        """آزمون: سرورِ تک‌جایگاهی هر بار یک کارِ منتظر می‌گیرد."""
         from django.contrib.auth import get_user_model
         from apps.jobs.models import Job
         from apps.stores.models import Store

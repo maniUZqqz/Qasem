@@ -66,7 +66,7 @@ PAL_KEYS = ("bg", "bg2", "ink", "paper", "accent", "accent2", "accent3", "muted"
 
 
 def _pal(s: str) -> dict:
-    """پالت. (داخلی)
+    """رشتهٔ پالت (فاصله‌جدا: زمینه، متن، تأکید، ...) را به dict تبدیل می‌کند.
     ورودی: s: str؛ خروجی: dict.
     """
     parts = s.split()
@@ -76,7 +76,7 @@ def _pal(s: str) -> dict:
 
 def S(id, fa, en, group, pal, font, bg, text, *, shape=None, decor=None, tex=None, motion=None, trans=("fade", 16), fx=None,
       bg2=None, inspired=None, about="", tags=(), fits=""):
-    """تابعِ «s».
+    """یک سبکِ کاتالوگ را با شناسه، نام‌ها، گروه، پالت، فونت، پس‌زمینه و متن می‌سازد.
     ورودی: id، fa، en، group، pal، font، bg، …؛ خروجی: مقدارِ row.
     فراخوانی‌ها: _pal.
     """
@@ -839,7 +839,7 @@ STYLES.extend(_looks.rows(S))
 
 
 def _validate_unique():
-    """اعتبارسنجیِ یکتا. (داخلی)"""
+    """می‌سنجد شناسهٔ سبک‌ها یکتاست؛ تکراری ⇒ خطا."""
     ids = [s["id"] for s in STYLES]
     assert len(ids) == len(set(ids)), "duplicate style id"
 
@@ -848,7 +848,7 @@ _validate_unique()
 
 
 def styles() -> list[dict]:
-    """سبک‌ها.
+    """فهرستِ همهٔ سبک‌های کاتالوگ.
     خروجی: list[dict].
     برمی‌گرداند: STYLES
     """
@@ -856,7 +856,7 @@ def styles() -> list[dict]:
 
 
 def get(style_id: str) -> dict | None:
-    """گرفتن.
+    """سبکِ style_id را برمی‌گرداند؛ نبود ⇒ None.
     ورودی: style_id: str؛ خروجی: dict | None.
     فراخوانی‌ها: custom.lookup.
     """
@@ -877,7 +877,7 @@ def public_list() -> list[dict]:
 
 
 def export_json() -> dict:
-    """خروجی گرفتن ازِ JSON.
+    """کاتالوگ را برای بستهٔ Remotion به dict ِ JSON تبدیل می‌کند (سبک‌ها، گروه‌ها، نوعِ صحنه‌ها).
     خروجی: dict.
     برمی‌گرداند: {'styles': STYLES, 'groups': GROUPS, 'scene_types': list (SCENE_TYPES)}
     """
@@ -885,7 +885,7 @@ def export_json() -> dict:
 
 
 def write_generated(path: str | Path) -> Path:
-    """نوشتنِ تولیدشده.
+    """کاتالوگ را در فایلِ path می‌نویسد (برای ساختِ بسته).
     ورودی: path: str | Path؛ خروجی: Path.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: parent.mkdir، p.write_text، export_json.
     """

@@ -18,7 +18,7 @@ MAX_WORSE = 0.15            # «پس» از «پیش» بیشتر از این ب
 
 
 def _kinds_ok(node):
-    """موفقِ نوع‌ها. (داخلی)
+    """آیا گره کارِ صدا (voice.tts) را بلد است؟
     ورودی: node؛ خروجی: tuple (2 مقدار) | نتیجهٔ caps_ok.
     فراخوانی‌ها: caps_ok.
     """
@@ -31,7 +31,7 @@ def _kinds_ok(node):
 
 
 def _items(engine="piper"):
-    """موارد. (داخلی)
+    """جمله‌های ثابتِ آزمونِ تلفظ را (برای موتورِ مشخص) می‌خواند: (ردیف‌ها، متن‌ها).
     ورودی: engine = «piper»؛ خروجی: tuple (2 مقدار).
     فراخوانی‌ها: evalrun.build_items.
     """
@@ -44,7 +44,7 @@ def _items(engine="piper"):
 
 
 def build(ctx):
-    """ساخت.
+    """مشخصاتِ کارِ ساختنِ صدای جمله‌ها را با Piper می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     rows, items = _items()
@@ -52,7 +52,7 @@ def build(ctx):
 
 
 def check(ctx, job):
-    """بررسی.
+    """کیفیتِ تلفظ را قبل و بعد از لایهٔ تلفظ می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.read_json، quality.corpus_wer، Verdict.passed، Verdict.failed،
     evalrun.ensure_full_runs.
@@ -99,7 +99,7 @@ ASR_SENTENCE = SENTENCE_IDS[0]
 
 
 def _kinds_ok_asr(node):
-    """تبدیل گفتار به متنِ موفقِ نوع‌ها. (داخلی)
+    """آیا گره تشخیصِ گفتار (asr) را برای ارزیابیِ تلفظ دارد؟
     ورودی: node؛ خروجی: tuple (2 مقدار).
     """
     kinds = (node.capabilities or {}).get("kinds")
@@ -109,7 +109,7 @@ def _kinds_ok_asr(node):
 
 
 def build_asr(ctx):
-    """ساختِ تبدیل گفتار به متن.
+    """مشخصاتِ کارِ تشخیصِ گفتار برای ارزیابیِ تلفظ را (از صدای ساخته‌شده) می‌سازد.
     ورودی: ctx؛ خروجی: None | نتیجهٔ Spec.
     فراخوانی‌ها: Spec، pron_svc.site_piper_voice، tempfile.TemporaryDirectory،
     tts.PiperProvider، read_bytes، provider.synthesize.
@@ -135,7 +135,7 @@ def build_asr(ctx):
 
 
 def check_asr(ctx, job):
-    """بررسیِ تبدیل گفتار به متن.
+    """رونوشتِ تشخیصِ گفتار را با جمله‌ها می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.read_json، quality.corpus_wer، Verdict.passed، Verdict.failed.
     """

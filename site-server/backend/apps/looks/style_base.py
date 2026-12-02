@@ -50,7 +50,7 @@ SUIT = {"i": "image", "v": "video", "c": "character"}
 
 
 def suit(code: str) -> list[str]:
-    """تابعِ «suit».
+    """کدِ فشردهٔ «مناسب برای» را به فهرستِ برچسب‌های فارسی تبدیل می‌کند.
     ورودی: code: str؛ خروجی: list[str].
     برمی‌گرداند: [SUIT[c] for c in code if c in SUIT]
     """
@@ -58,7 +58,7 @@ def suit(code: str) -> list[str]:
 
 
 def gen(preset: str = "flux", **over) -> dict:
-    """تولید.
+    """تنظیماتِ تولیدِ تصویر (مدل، گام، guidance، ...) از روی یک پیش‌تنظیم (flux یا ...) با بازنویسی‌ها.
     ورودی: preset: str = «flux»، **over؛ خروجی: dict.
     برمی‌گرداند: {**GEN_FIELDS, **GEN_PRESETS[preset], **over}
     """

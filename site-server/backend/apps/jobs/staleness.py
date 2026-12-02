@@ -68,7 +68,7 @@ HUMAN_STATES = [Job.State.PREVIEW, Job.State.WAITING_APPROVAL]
 
 
 def _int_env(name: str, default: int) -> int:
-    """محیطِ عدد صحیح. (داخلی)
+    """عددِ صحیحِ متغیرِ محیطی name؛ ناموجود یا نامعتبر ⇒ default.
     ورودی: name: str، default: int؛ خروجی: int.
     فراخوانی‌ها: os.getenv.
     """

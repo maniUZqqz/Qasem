@@ -134,7 +134,7 @@ def short_topic(topic: str, max_words: int = 4) -> str:
 
 
 def mark_key(phrase: str) -> str:
-    """علامت‌گذاریِ کلید.
+    """کلیدِ یکتای عبارت برای تشخیصِ تکرار.
     ورودی: phrase: str؛ خروجی: str.
     برمی‌گرداند: phrases.mark_key (phrase)
     """
@@ -218,7 +218,7 @@ def reason_from_exception(exc, fallback_text: str = "", limit: int = 240) -> str
 
 
 def fa_digits(value) -> str:
-    """رقم‌های فارسی.
+    """ارقام را به فارسی تبدیل می‌کند.
     ورودی: value؛ خروجی: str.
     برمی‌گرداند: str (value).translate (str.maketrans ('0123456789', '۰۱۲۳۴۵۶۷۸۹'))
     """
@@ -242,7 +242,7 @@ def split_versus(topic: str) -> tuple[str, str] | None:
 
 
 def _rot(seed: str, n: int) -> int:
-    """چرخش. (داخلی)
+    """عددِ چرخشیِ پایدار از seed و n (بر پایهٔ SHA-256).
     ورودی: seed: str، n: int؛ خروجی: int.
     برمی‌گرداند: int (hashlib.sha256 (seed.encode ('utf-8')).hexdigest (), 16) % max (1, n)
     """
@@ -250,7 +250,7 @@ def _rot(seed: str, n: int) -> int:
 
 
 def preferred_styles(fmt: str) -> tuple[str, ...]:
-    """سبک‌های preferred.
+    """سبک‌های ترجیحیِ یک قالب/پلتفرم (به‌ترتیبِ اولویت).
     ورودی: fmt: str؛ خروجی: tuple[str, ...].
     برمی‌گرداند: PLATFORM_STYLES.get (fmt) or PLATFORM_STYLES['youtube']
     """
@@ -258,7 +258,7 @@ def preferred_styles(fmt: str) -> tuple[str, ...]:
 
 
 def bg_prompt(style: str, mood: str = "", colors_en: str = "") -> str:
-    """پرامپتِ پس‌زمینه.
+    """پرامپتِ پس‌زمینهٔ هوش‌مصنوعی را برای سبک، حالِ‌وهوا و رنگ‌های انگلیسی می‌سازد.
     ورودی: style: str، mood: str = «»، colors_en: str = «»؛ خروجی: str.
     """
     base = BG_PROMPTS.get(style) or BG_PROMPTS["face_text"]
@@ -329,7 +329,7 @@ def rule_ideas(topic: str, *, fmt: str = "youtube", count: int = 6, product: dic
         forms.append(f)
 
     def rank(f: Formula):
-        """رتبه‌بندی. (تودرتو)
+        """رتبهٔ یک فرمولِ قلاب بر پایهٔ تطبیق با سبک‌های ترجیحی.
         ورودی: f: Formula؛ خروجی: tuple (2 مقدار).
         """
         pos = [pref.index(s) for s in f.styles if s in pref]
@@ -359,7 +359,7 @@ def rule_ideas(topic: str, *, fmt: str = "youtube", count: int = 6, product: dic
 
 
 def _idea(f: Formula, style: str, *, tp, n_txt: str, other: str, left: str, aud: str, prod: dict, store_name: str) -> dict:
-    """ایده. (داخلی)
+    """یک ایدهٔ کامل (عنوان، زیرعنوان، مفهومِ تصویری) از یک فرمولِ قلاب و سبک می‌سازد.
     ورودی: f: Formula، style: str، tp، n_txt: str، other: str، left: str، aud: str، …؛ خروجی:
     dict.
     فراخوانی‌ها: phrases.clip، phrases.tail_phrase، bg_prompt، _frame_words، mark_key،

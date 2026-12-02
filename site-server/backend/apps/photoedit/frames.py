@@ -40,7 +40,7 @@ class Unconvertible(Exception):
 # ───────────────────────────── ماتریس‌ها
 
 def _T(tx: float, ty: float) -> np.ndarray:
-    """تابعِ «t». (داخلی)
+    """ماتریسِ انتقالِ همگن (۳×۳).
     ورودی: tx: float، ty: float؛ خروجی: np.ndarray.
     برمی‌گرداند: np.array ([[1.0, 0.0, tx], [0.0, 1.0, ty], [0.0, 0.0, 1.0]])
     """
@@ -48,7 +48,7 @@ def _T(tx: float, ty: float) -> np.ndarray:
 
 
 def _S(sx: float, sy: float) -> np.ndarray:
-    """تابعِ «s». (داخلی)
+    """ماتریسِ مقیاسِ همگن (۳×۳).
     ورودی: sx: float، sy: float؛ خروجی: np.ndarray.
     برمی‌گرداند: np.array ([[sx, 0.0, 0.0], [0.0, sy, 0.0], [0.0, 0.0, 1.0]])
     """
@@ -56,7 +56,7 @@ def _S(sx: float, sy: float) -> np.ndarray:
 
 
 def _apply(H: np.ndarray, x: float, y: float) -> tuple[float, float]:
-    """اعمال. (داخلی)
+    """ماتریسِ همگن H را روی نقطهٔ (x, y) اعمال می‌کند (با تقسیم بر w).
     ورودی: H: np.ndarray، x: float، y: float؛ خروجی: tuple[float, float].
     خطا: Unconvertible؛ فراخوانی‌ها: Unconvertible.
     """
@@ -90,7 +90,7 @@ def _homography(src, dst) -> np.ndarray:
 
 
 def _f(v, default: float = 0.0) -> float:
-    """تابعِ «f». (داخلی)
+    """مقدار را float می‌کند؛ بولی یا نامعتبر ⇒ default.
     ورودی: v، default: float = 0.0؛ خروجی: float.
     فراخوانی‌ها: math.isfinite.
     """
@@ -106,7 +106,7 @@ def _f(v, default: float = 0.0) -> float:
 # ───────────────────────────── پارامترهای مرحله‌های هندسه (همان که سرور می‌گیرد)
 
 def _persp_params(state: dict) -> dict | None:
-    """پارامترهای persp. (داخلی)
+    """پارامترهای پرسپکتیوِ حالتِ ادیتور؛ بدونِ پرسپکتیو ⇒ None.
     ورودی: state: dict؛ خروجی: dict | None.
     فراخوانی‌ها: catalog.normalize_params.
     """
@@ -124,7 +124,7 @@ def _persp_params(state: dict) -> dict | None:
 
 
 def _rotate_params(state: dict) -> dict | None:
-    """چرخاندنِ پارامترها. (داخلی)
+    """پارامترهای چرخشِ حالت (turn و straighten)؛ بدونِ چرخش ⇒ None.
     ورودی: state: dict؛ خروجی: dict | None.
     فراخوانی‌ها: catalog.normalize_params، _f.
     """
@@ -147,7 +147,7 @@ def _crop_params(state: dict) -> dict | None:
         return None
 
     def r(v):
-        """تابعِ «r». (تودرتو)
+        """نسبتِ برش را به درصد با یک رقم اعشار گرد می‌کند.
         ورودی: v.
         برمی‌گرداند: math.floor (v * 1000 + 0.5) / 10
         """
@@ -157,7 +157,7 @@ def _crop_params(state: dict) -> dict | None:
 
 
 def _social_params(state: dict) -> dict | None:
-    """پارامترهای اجتماعی. (داخلی)
+    """پارامترهای قابِ شبکه‌های اجتماعی از ابزارهای حالت؛ بدونِ آن ⇒ None.
     ورودی: state: dict؛ خروجی: dict | None.
     """
     tools = state.get("tools")
@@ -177,7 +177,7 @@ def geometry_stage(asset_w: int, asset_h: int, state: dict) -> tuple[np.ndarray,
         src = [(x * w, y * h) for x, y in pts]
 
         def dist(a, b):
-            """فاصله. (تودرتو)
+            """فاصلهٔ پیکسلیِ دو نقطهٔ نسبی.
             ورودی: a، b؛ خروجی: نتیجهٔ hypot.
             برمی‌گرداند: math.hypot ((a[0] - b[0]) * w, (a[1] - b[1]) * h)
             """
@@ -290,14 +290,14 @@ class _Map:
         self.H, self.w, self.h, self.wf, self.hf = H, float(w), float(h), float(wf), float(hf)
 
     def pt(self, fx: float, fy: float) -> tuple[float, float]:
-        """متدِ «pt».
+        """نقطهٔ نسبیِ (fx, fy) را به مختصاتِ بومِ نهایی می‌برد.
         ورودی: fx: float، fy: float؛ خروجی: tuple[float, float].
         """
         X, Y = _apply(self.H, fx * self.w, fy * self.h)
         return X / self.wf, Y / self.hf
 
     def local(self, fx: float, fy: float) -> _Local:
-        """محلی.
+        """مشتقِ محلیِ نگاشت (چرخش و مقیاس) را در نقطهٔ نسبیِ (fx, fy) می‌دهد.
         ورودی: fx: float، fy: float؛ خروجی: _Local.
         خطا: Unconvertible؛ فراخوانی‌ها: _jac، _Local، Unconvertible، math.degrees.
         """
@@ -310,7 +310,7 @@ class _Map:
 
 
 def _wrap(a: float) -> float:
-    """بسته‌بندی. (داخلی)
+    """زاویه را به بازهٔ (−۱۸۰، ۱۸۰] می‌برد.
     ورودی: a: float؛ خروجی: float.
     برمی‌گرداند: round ((a + 180.0) % 360.0 - 180.0, 3)
     """
@@ -323,7 +323,7 @@ def _new_rot(rot: float, loc: _Local) -> float:
 
 
 def _r5(v: float) -> float:
-    """تابعِ «r5». (داخلی)
+    """عدد را تا ۵ رقم گرد می‌کند.
     ورودی: v: float؛ خروجی: float.
     برمی‌گرداند: round (float (v), 5)
     """
@@ -331,7 +331,7 @@ def _r5(v: float) -> float:
 
 
 def _xy(v, default):
-    """مختصات. (داخلی)
+    """جفتِ (x, y) را از ورودی می‌خواند؛ نامعتبر ⇒ default.
     ورودی: v، default؛ خروجی: tuple (2 مقدار) | مقدارِ default.
     """
     if isinstance(v, (list, tuple)) and len(v) >= 2:
@@ -340,7 +340,7 @@ def _xy(v, default):
 
 
 def _scale_keys(d, keys, k) -> None:
-    """مقیاس‌دهیِ کلیدها. (داخلی)
+    """کلیدهای عددی را در یک dict با ضریبِ k مقیاس می‌دهد (درجا).
     ورودی: d، keys، k.
     فراخوانی‌ها: _r5، _f.
     """
@@ -360,7 +360,7 @@ def _scale_fx(fx, k) -> None:
 
 
 def _map_mask(m, mp: _Map, paint_ids: set) -> dict | None:
-    """ماسکِ نگاشت. (داخلی)
+    """ماسکِ لایه را با نگاشتِ جدید به مختصاتِ بومِ نهایی می‌برد (نقاشی‌ها paint_ids).
     ورودی: m، mp: _Map، paint_ids: set؛ خروجی: dict | None.
     فراخوانی‌ها: _xy، _r5، mp.local، mp.pt، _f.
     """
@@ -389,7 +389,7 @@ def _map_mask(m, mp: _Map, paint_ids: set) -> dict | None:
 
 
 def _map_layer(layer: dict, mp: _Map, paint_ids: set) -> dict:
-    """لایهٔ نگاشت. (داخلی)
+    """یک لایه را با نگاشتِ مختصات به بومِ نهایی می‌برد (کپیِ عمیق).
     ورودی: layer: dict، mp: _Map، paint_ids: set؛ خروجی: dict.
     فراخوانی‌ها: copy.deepcopy، _map_mask، mp.local، mp.pt، _new_rot، _scale_fx.
     """
@@ -461,7 +461,7 @@ def _map_layer(layer: dict, mp: _Map, paint_ids: set) -> dict:
 # ───────────────────────────── ماسک‌های رنگ‌آمیزی
 
 def v1_mask_path(project_dir: Path, mid: str) -> Path:
-    """مسیرِ ماسکِ v1.
+    """مسیرِ فایلِ ماسکِ نسخهٔ ۱ پروژه.
     ورودی: project_dir: Path، mid: str؛ خروجی: Path.
     برمی‌گرداند: Path (project_dir) / f'v1-mask-{mid}.png'
     """
@@ -482,7 +482,7 @@ def _warp_mask(src: Path, H: np.ndarray, w: int, h: int, wf: int, hf: int) -> np
     mw, mh = max(1, int(round(wf * k))), max(1, int(round(hf * k)))
 
     def matrix(sw_, sh_):
-        """تابعِ «matrix». (تودرتو)
+        """ماتریسِ نگاشتِ ماسک از اندازهٔ قدیم به قابِ جدید را می‌سازد.
         ورودی: sw_، sh_.
         برمی‌گرداند: _T (-0.5, -0.5) @ _S (mw / wf, mh / hf) @ H @ _S (w / sw_, h / sh_) @ _T
         (0.5, 0.5)
@@ -501,7 +501,7 @@ def _warp_mask(src: Path, H: np.ndarray, w: int, h: int, wf: int, hf: int) -> np
 
 
 def _png_bytes(arr: np.ndarray) -> bytes:
-    """PNG (بایت). (داخلی)
+    """آرایه را به بایت‌های PNG تبدیل می‌کند.
     ورودی: arr: np.ndarray؛ خروجی: bytes.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: io.BytesIO، save، buf.getvalue، Image.fromarray.
     """
@@ -583,7 +583,7 @@ def _fix_smart_window(data: dict, asset_path, notes: list) -> bool:
 # ───────────────────────────── کوچ
 
 def _fv(data) -> int:
-    """تابعِ «fv». (داخلی)
+    """نسخهٔ قالبِ حالت (fv) را می‌خواند؛ نامعتبر ⇒ ۱.
     ورودی: data؛ خروجی: int.
     """
     try:
@@ -593,7 +593,7 @@ def _fv(data) -> int:
 
 
 def _report(**kw) -> dict:
-    """گزارش. (داخلی)
+    """گزارشِ کوچِ پروژه را می‌سازد (already، changed، stamped، ...).
     ورودی: **kw؛ خروجی: dict.
     """
     return {"already": False, "changed": False, "stamped": False, "trivial": False, "notes": [], "layers": 0,
@@ -686,7 +686,7 @@ def migrate_v1_to_v2(data, asset_w: int, asset_h: int, project_dir, asset_path=N
 
 
 def _rollback(project_dir, written) -> None:
-    """تابعِ «rollback». (داخلی)
+    """در شکست، فایل‌های نوشته‌شدهٔ کوچ را برمی‌گرداند (rollback).
     ورودی: project_dir، written.
     فراخوانی‌ها: restore_v1_masks.
     """

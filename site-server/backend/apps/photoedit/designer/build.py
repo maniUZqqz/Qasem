@@ -66,7 +66,7 @@ class Ctx:
 # ───────────────────────────── ابزارها
 
 def _base_layer() -> dict:
-    """لایهٔ پایه. (داخلی)
+    """لایهٔ پایه (عکسِ اصلی) در حالتِ ادیتور.
     خروجی: dict.
     """
     return {"id": "base", "type": "base", "name": "عکس", "visible": True, "locked": False, "opacity": 1, "blend": "normal",
@@ -74,7 +74,7 @@ def _base_layer() -> dict:
 
 
 def _common(lid: str, name: str, typ: str, opacity: float = 1.0) -> dict:
-    """تابعِ «common». (داخلی)
+    """فیلدهای مشترکِ همهٔ لایه‌ها (شناسه، نام، نوع، دیدنی، شفافیت، ...).
     ورودی: lid: str، name: str، typ: str، opacity: float = 1.0؛ خروجی: dict.
     """
     return {"id": lid, "type": typ, "name": name[:60], "visible": True, "locked": False, "opacity": round(opacity, 4),
@@ -82,7 +82,7 @@ def _common(lid: str, name: str, typ: str, opacity: float = 1.0) -> dict:
 
 
 def _add(c: Ctx, z: int, layer: dict, **meta) -> dict:
-    """افزودن. (داخلی)
+    """لایه را با ترتیبِ z به حالتِ ساخت می‌افزاید و شمارندهٔ لایه‌ها را جلو می‌برد.
     ورودی: c: Ctx، z: int، layer: dict، **meta؛ خروجی: dict.
     """
     c.seq += 1
@@ -101,7 +101,7 @@ def rc(c: Ctx, token: str, fallback: str = "#ffffff") -> str:
 
 
 def _skip(c: Ctx, st: dict, why: str, need: str | None = None) -> None:
-    """پرش از. (داخلی)
+    """گامی را «انجام‌نشده» در گزارش ثبت می‌کند (با دلیل و نیازِ احتمالی).
     ورودی: c: Ctx، st: dict، why: str، need: str | None = None.
     """
     c.report[st["id"]] = {"ok": False, "note": why}
@@ -110,14 +110,14 @@ def _skip(c: Ctx, st: dict, why: str, need: str | None = None) -> None:
 
 
 def _done(c: Ctx, st: dict, note: str = "", **resolved) -> None:
-    """انجام‌شده. (داخلی)
+    """گامی را «انجام‌شده» در گزارش ثبت می‌کند (با یادداشت و مقدارهای نهایی).
     ورودی: c: Ctx، st: dict، note: str = «»، **resolved.
     """
     c.report[st["id"]] = {"ok": True, "note": note, "resolved": resolved}
 
 
 def _rect_layer(lid, name, cx, cy, w, h, *, fill=None, opacity=1.0, radius=0.0, shape="rect", stroke=None) -> dict:
-    """لایهٔ مستطیل. (داخلی)
+    """لایهٔ شکلِ مستطیلی (مرکز، اندازه، پُر، شفافیت) می‌سازد.
     ورودی: lid، name، cx، cy، w، h، fill = None، …؛ خروجی: dict.
     فراخوانی‌ها: _common.
     """
@@ -132,7 +132,7 @@ def _rect_layer(lid, name, cx, cy, w, h, *, fill=None, opacity=1.0, radius=0.0, 
 
 
 def _solid(color: str, opacity: float = 1.0) -> dict:
-    """تک‌رنگ. (داخلی)
+    """توصیفِ یک پُرِ تک‌رنگ با شفافیت.
     ورودی: color: str، opacity: float = 1.0؛ خروجی: dict.
     برمی‌گرداند: {'type': 'solid', 'color': color, 'opacity': round (opacity, 4)}
     """
@@ -142,7 +142,7 @@ def _solid(color: str, opacity: float = 1.0) -> dict:
 # ───────────────────────────── cutout
 
 def _frame_sig(plan: dict) -> str:
-    """امضای فریم. (داخلی)
+    """امضای کوتاهِ قاب‌های طرح (برای تشخیصِ تغییرِ قاب).
     ورودی: plan: dict؛ خروجی: str.
     فراخوانی‌ها: hexdigest، hashlib.md5.
     """
@@ -153,7 +153,7 @@ def _frame_sig(plan: dict) -> str:
 
 
 def _cut_sidecar(asset: PhotoAsset):
-    """sidecar برش. (داخلی)
+    """مسیرِ فایلِ cut.json (کنارِ دارایی) که برشِ محصول را نگه می‌دارد.
     ورودی: asset: PhotoAsset.
     برمی‌گرداند: services.abs_path (asset.dir_rel) / 'cut.json'
     """
@@ -191,7 +191,7 @@ def make_cutout(c: Ctx) -> dict:
 
 
 def h_cutout(c: Ctx, st: dict) -> None:
-    """برش‌خوردهٔ h.
+    """گامِ «برشِ محصول»: محصول را از زمینه جدا می‌کند و لایهٔ آن را می‌سازد (در نبودِ ماسک گام رد می‌شود).
     ورودی: c: Ctx، st: dict.
     فراخوانی‌ها: grid.safe_rect، _common، _add، _done، make_cutout، _skip.
     """
@@ -232,7 +232,7 @@ def h_cutout(c: Ctx, st: dict) -> None:
 
 
 def h_backdrop(c: Ctx, st: dict) -> None:
-    """تابعِ «h backdrop».
+    """گامِ «پس‌زمینه»: زمینهٔ جدید (رنگ، گرادیان، تصویر) را زیرِ محصول می‌گذارد.
     ورودی: c: Ctx، st: dict.
     فراخوانی‌ها: _rect_layer، _add، _done، rc، _solid، colorx.mix.
     """
@@ -259,7 +259,7 @@ def h_backdrop(c: Ctx, st: dict) -> None:
 
 
 def h_shadow(c: Ctx, st: dict) -> None:
-    """سایهٔ h.
+    """گامِ «سایه»: سایهٔ نرمِ زیرِ محصولِ بریده را می‌سازد (بدونِ محصول رد می‌شود).
     ورودی: c: Ctx، st: dict.
     فراخوانی‌ها: _done، _skip، _rect_layer، _add، _solid.
     """
@@ -284,7 +284,7 @@ def h_shadow(c: Ctx, st: dict) -> None:
 
 
 def _adjust_layer(lid, name, adjust: dict, mask=None) -> dict:
-    """لایهٔ تنظیم. (داخلی)
+    """لایهٔ «تنظیم» (adjustment) با مقدارهای دلخواه می‌سازد.
     ورودی: lid، name، adjust: dict، mask = None؛ خروجی: dict.
     فراخوانی‌ها: _common، develop_np.normalize_adjust.
     """
@@ -295,7 +295,7 @@ def _adjust_layer(lid, name, adjust: dict, mask=None) -> dict:
 
 
 def h_local_adjust(c: Ctx, st: dict) -> None:
-    """تنظیمِ محلیِ h.
+    """گامِ «تنظیمِ موضعی»: روشنایی/رنگِ بخشی از تصویر را تغییر می‌دهد.
     ورودی: c: Ctx، st: dict.
     فراخوانی‌ها: _add، _done، _adjust_layer.
     """
@@ -317,7 +317,7 @@ def h_local_adjust(c: Ctx, st: dict) -> None:
 
 
 def h_scrim(c: Ctx, st: dict) -> None:
-    """لایهٔ تیرهٔ h.
+    """گامِ «scrim»: لایهٔ نیمه‌شفافِ تیره برای خوانایی متن می‌گذارد.
     ورودی: c: Ctx، st: dict.
     فراخوانی‌ها: rc، _rect_layer، _add، _done، _solid، _slot_rect.
     """
@@ -349,7 +349,7 @@ def _slot_rect(c: Ctx, name: str, prefer=None) -> tuple[str, tuple]:
 
 
 def h_shape(c: Ctx, st: dict) -> None:
-    """شکلِ h.
+    """گامِ «شکل»: یک شکلِ هندسی (کادر، خط، ...) می‌گذارد.
     ورودی: c: Ctx، st: dict.
     فراخوانی‌ها: _slot_rect، rc، _add، _done، _rect_layer، _solid.
     """
@@ -374,7 +374,7 @@ def h_shape(c: Ctx, st: dict) -> None:
 
 
 def _text_layer(lid: str, text: str, size: float, *, font: str, weight: int, color: str, align: str, lh: float = 1.3) -> dict:
-    """لایهٔ متن. (داخلی)
+    """لایهٔ متن را با فونت، وزن، رنگ، تراز و اندازه می‌سازد.
     ورودی: lid: str، text: str، size: float، font: str، weight: int، color: str، align: str، …؛
     خروجی: dict.
     فراخوانی‌ها: _common.
@@ -408,7 +408,7 @@ def _auto_text_color(c: Ctx, rect) -> str:
 
 
 def h_text(c: Ctx, st: dict) -> None:
-    """h (متن).
+    """گامِ «متن»: متن را در جایگاهِ طرح می‌گذارد و اگر لازم باشد کوچک و تنظیم می‌کند. (متن)
     ورودی: c: Ctx، st: dict.
     فراخوانی‌ها: _slot_rect، typo.role_size، _font_for، _text_layer، typo.fit_text،
     typo.measure.
@@ -510,7 +510,7 @@ def h_text(c: Ctx, st: dict) -> None:
 
 
 def h_badge(c: Ctx, st: dict) -> None:
-    """نشانِ h.
+    """گامِ «نشان»: برچسبِ تخفیف/جدید (badge) می‌گذارد.
     ورودی: c: Ctx، st: dict.
     فراخوانی‌ها: _slot_rect، rc، _font_for، _add، _text_layer، typo.fit_text.
     """
@@ -601,7 +601,7 @@ def h_compare(c: Ctx, st: dict) -> None:
 
 
 def h_logo(c: Ctx, st: dict) -> None:
-    """لوگوی h.
+    """گامِ «لوگو»: لوگوی برند را در گوشهٔ مناسب می‌گذارد (بدونِ لوگو رد می‌شود).
     ورودی: c: Ctx، st: dict.
     فراخوانی‌ها: grid.safe_rect، _common، _add، _done، _skip.
     """
@@ -626,7 +626,7 @@ def h_logo(c: Ctx, st: dict) -> None:
 
 
 def h_image(c: Ctx, st: dict) -> None:
-    """تصویرِ h.
+    """گامِ «تصویر»: یک تصویرِ اضافه (نشان، آیکن) می‌گذارد.
     ورودی: c: Ctx، st: dict.
     مدل‌ها: PhotoAsset؛ فراخوانی‌ها: _slot_rect، _common، _add، _done، _skip.
     """
@@ -665,7 +665,7 @@ def h_grade(c: Ctx, st: dict) -> None:
 
 
 def grade_values(p: dict) -> tuple[dict, dict]:
-    """تصحیح رنگِ مقدارها.
+    """مقدارهای «نور و رنگ» را به دو دسته (adjust و منحنی) تبدیل می‌کند.
     ورودی: p: dict؛ خروجی: tuple[dict, dict].
     فراخوانی‌ها: develop_np.normalize_adjust، catalog.normalize_curve، catalog.kit_presets.
     """
@@ -689,7 +689,7 @@ HANDLERS = {"cutout": h_cutout, "backdrop": h_backdrop, "shadow": h_shadow, "loc
 # ───────────────────────────── ساختِ حالت
 
 def _store_brand(store) -> list[str]:
-    """برندِ فروشگاه. (داخلی)
+    """رنگ‌های برندِ فروشگاه (hex)؛ نبود ⇒ [].
     ورودی: store؛ خروجی: list[str].
     فراخوانی‌ها: colorx.is_hex.
     """
@@ -702,7 +702,7 @@ def _store_brand(store) -> list[str]:
 
 
 def _logo_aspect(store, kit: dict | None = None) -> float | None:
-    """نسبت تصویرِ لوگو. (داخلی)
+    """نسبتِ پهنا به ارتفاعِ لوگوی برند؛ نبود یا خطا ⇒ None.
     ورودی: store، kit: dict | None = None؛ خروجی: float | None.
     فراخوانی‌ها: brand_mod.logo_asset، services.abs_path، services._store_logo.
     """

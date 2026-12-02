@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 
 
 def _work_dir(upload: UploadedVideo) -> Path:
-    """پوشهٔ کار. (داخلی)
+    """پوشهٔ کارِ تحلیل/ویرایشِ یک ویدیوی آپلودی (generated/editing/upload_<pk>)؛ می‌سازد.
     ورودی: upload: UploadedVideo؛ خروجی: Path.
     """
     path = Path(settings.MEDIA_ROOT) / "generated" / "editing" / f"upload_{upload.pk}"
@@ -47,7 +47,7 @@ def _work_dir(upload: UploadedVideo) -> Path:
 
 
 def _media_rel(path: Path) -> str:
-    """نسبیِ رسانه. (داخلی)
+    """مسیرِ نسبیِ فایل به MEDIA_ROOT.
     ورودی: path: Path؛ خروجی: str.
     برمی‌گرداند: media.media_rel (path)
     """
@@ -65,7 +65,7 @@ COMPARABLE = (
 
 
 def _comparable(facts: dict) -> dict:
-    """قابل‌مقایسه. (داخلی)
+    """فقط کلیدهای قابلِ مقایسهٔ مشخصاتِ ویدیو (COMPARABLE) را برای سنجشِ تغییر برمی‌دارد.
     ورودی: facts: dict؛ خروجی: dict.
     برمی‌گرداند: {k: facts[k] for k in COMPARABLE if facts and facts.get (k) is not None}
     """
@@ -358,14 +358,14 @@ def build_subtitles_task(self, job_id, script_id):
         }
 
         def clip_for(scene):
-            """کلیپ برای. (تودرتو)
+            """فایلِ صوتیِ صحنه (scene_<index>.m4a)؛ نبود ⇒ None.
             ورودی: scene.
             """
             clip = audio_dir / f"scene_{scene.index}.m4a"
             return clip if clip.exists() else None
 
         def duration_for(scene):
-            """مدت برای. (تودرتو)
+            """مدتِ صحنه از روی بخشِ ساخته‌شدهٔ ویدیوی همان صحنه (بخشِ نساخته ⇒ None).
             ورودی: scene؛ خروجی: نتیجهٔ probe_duration.
             فراخوانی‌ها: media.reading، probe_duration.
             """
@@ -563,7 +563,7 @@ class _Cancelled(Exception):
 
 
 def _editing_root() -> Path:
-    """ریشهٔ ویرایش. (داخلی)
+    """پوشهٔ MEDIA_ROOT/generated/editing؛ اگر نبود می‌سازد.
     خروجی: Path.
     """
     path = Path(settings.MEDIA_ROOT) / "generated" / "editing"
@@ -572,7 +572,7 @@ def _editing_root() -> Path:
 
 
 def _cancelled(job_id) -> bool:
-    """لغوشده. (داخلی)
+    """آیا کاربر کارِ job_id را لغو کرده؟
     ورودی: job_id؛ خروجی: bool.
     برمی‌گرداند: Job.objects.filter (pk=job_id, state=Job.State.CANCELLED).exists ()
     """
@@ -614,7 +614,7 @@ def _percent(job: Job, lo: int, hi: int, label: str):
     state = {"t": 0.0, "p": -1}
 
     def report(fraction: float) -> None:
-        """گزارش. (تودرتو)
+        """پیشرفت (۰ تا ۱) را به درصدِ بازهٔ [lo, hi] می‌برد و با فاصلهٔ زمانی در Job ذخیره می‌کند.
         ورودی: fraction: float.
         فراخوانی‌ها: job.mark_progress.
         """
@@ -634,7 +634,7 @@ def _percent_labelled(job: Job, lo: int, hi: int):
     state = {"t": 0.0, "p": -1, "label": ""}
 
     def report(fraction: float, label: str) -> None:
-        """گزارش. (تودرتو)
+        """پیشرفت (۰ تا ۱) و برچسب را به درصدِ بازهٔ [lo, hi] می‌برد و با فاصلهٔ زمانی در Job ذخیره می‌کند.
         ورودی: fraction: float، label: str.
         فراخوانی‌ها: job.mark_progress.
         """
@@ -671,7 +671,7 @@ def _final_node_error(exc: Exception) -> Exception:
 
 
 def _set_where(job: Job, where: str) -> None:
-    """تنظیمِ کجا. (داخلی)
+    """جایِ کنونیِ کار (where) را در context ِ Job می‌نویسد.
     ورودی: job: Job، where: str.
     """
     job.context = {**(job.context or {}), "where": where}
@@ -688,7 +688,7 @@ def _note_placement(job: Job, decision) -> None:
 
 
 def _snapshot_data(project: VideoProject, snapshot: str) -> dict:
-    """عکس‌برداری از وضعیتِ داده. (داخلی)
+    """دادهٔ پروژه را از snapshot (یا حالتِ جاری) می‌خواند.
     ورودی: project: VideoProject، snapshot: str؛ خروجی: dict.
     فراخوانی‌ها: snap.read_text.
     """
@@ -1172,7 +1172,7 @@ def _wait_node(job: Job, cjob, lo: int, hi: int, label: str, timeout_s: int):
     from apps.compute import services as compute
 
     def tick(j):
-        """یک نوبتِ. (تودرتو)
+        """پیشرفتِ کارِ گره را با برچسب روی Job می‌نویسد؛ اگر کاربر لغو کرد کار را رها می‌کند.
         ورودی: j.
         """
         if _cancelled(job.id):
@@ -1264,7 +1264,7 @@ def matte_engine(node) -> str:
 
 
 def matte_status() -> dict:
-    """وضعیتِ ماسکِ مات.
+    """وضعِ قابلیتِ «حذفِ پس‌زمینه» (matte) روی گره‌ها برای پنل.
     خروجی: dict.
     فراخوانی‌ها: _node_with، matte_engine، compute.online_nodes.
     """

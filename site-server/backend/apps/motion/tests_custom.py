@@ -29,7 +29,7 @@ NODE = "/usr/local/bin/node"
 
 
 def blank(**kw):
-    """خالی.
+    """سبکِ خالیِ نمونه با بازنویسی‌ها.
     ورودی: **kw؛ خروجی: مقدارِ d.
     """
     d = custom.blank_style()
@@ -54,7 +54,7 @@ class Registry(SimpleTestCase):
             sigs[key] = sid
         # two styles must differ in at least FOUR of the visual systems (colours alone never make a style)
         def systems(s):
-            """سیستم‌ها. (تودرتو)
+            """سیستم‌های رنگ/متنِ یک سبک برای مقایسه.
             ورودی: s؛ خروجی: dict با کلیدهای bg/text/font/enter/spring/trans.
             """
             return {"bg": json.dumps(s["bg"], sort_keys=True), "text": s["text"]["fx"], "font": (s["font"]["latin"], s["font"]["fa"]), "enter": s["motion"]["enter"],
@@ -72,13 +72,13 @@ class Registry(SimpleTestCase):
         self.assertEqual(weak, [], "styles that differ in fewer than 4 of 9 visual systems")
 
     def test_at_least_ninety_six_styles_and_all_groups_labelled(self):
-        """آزمون: at least ninety six styles and all groups labelled."""
+        """آزمون: دست‌کم نود و شش سبک و همهٔ گروه‌ها برچسب دارند."""
         self.assertGreaterEqual(len(catalog.STYLES), 96)
         for s in catalog.STYLES:
             self.assertIn(s["group"], catalog.GROUPS)
 
     def test_schema_covers_every_kind_the_engine_knows(self):
-        """آزمون: schema covers every kind the engine knows."""
+        """آزمون: شما هر نوعی را که موتور می‌شناسد می‌پوشاند."""
         sch = custom.schema()
         for sec, kinds in (("bg", catalog.BG_KINDS), ("decor", catalog.DECOR_KINDS), ("tex", catalog.TEX_KINDS), ("text", catalog.TEXT_FX)):
             self.assertEqual(sorted(set(kinds) - set(sch[sec])), [], sec)
@@ -90,7 +90,7 @@ class Registry(SimpleTestCase):
             self.assertIn(k, custom.KIND_LABELS["trans"])
 
     def test_catalog_get_knows_custom_ids_only_through_the_hook(self):
-        """آزمون: catalog get knows custom ids only through the hook."""
+        """آزمون: get کاتالوگ شناسهٔ سفارشی را فقط از راهِ قلاب می‌شناسد."""
         self.assertIsNone(catalog.get("u1-nothing"))
         sid = "u7-draft"
         with custom.draft(sid, {"id": sid, "name_fa": "x"}):
@@ -127,12 +127,12 @@ class Validation(SimpleTestCase):
         self.assertEqual(lost, [])
 
     def test_every_builtin_style_passes_the_palette_guard(self):
-        """آزمون: every builtin style passes the palette guard."""
+        """آزمون: هر سبکِ داخلی از نگهبانِ پالت می‌گذرد."""
         bad = [(s["id"], custom.contrast_report(custom.sanitize(s))["errors"]) for s in catalog.STYLES]
         self.assertEqual([b for b in bad if b[1]], [])
 
     def test_unknown_kinds_and_parameters_are_refused_or_dropped(self):
-        """آزمون: unknown kinds and parameters are refused or dropped."""
+        """آزمون: نوع‌ها و پارامترهای ناشناخته رد یا حذف می‌شوند."""
         with self.assertRaises(custom.StyleError):
             custom.sanitize(blank(bg={"kind": "evil-bg"}))
         with self.assertRaises(custom.StyleError):
@@ -146,7 +146,7 @@ class Validation(SimpleTestCase):
         self.assertTrue(any("script" in n for n in notes))
 
     def test_numbers_are_clamped_and_bad_colours_replaced(self):
-        """آزمون: numbers are clamped and bad colours replaced."""
+        """آزمون: عددها گیره می‌شوند و رنگ‌های بد جایگزین."""
         out = custom.sanitize(blank(palette={**blank()["palette"], "accent": "javascript:alert(1)", "bg": "#GGGGGG"},
                                     motion={"enter": "pop", "spring": [9999, -5, 99], "stagger": 500, "stepFps": 1000, "wobble": 80, "cam": {"zoom": 9, "pan": [999, -999]}},
                                     trans={"kind": "fade", "frames": 4000}, font={**blank()["font"], "track": 9, "lh": 0, "weight": 5000}))
@@ -163,7 +163,7 @@ class Validation(SimpleTestCase):
         self.assertLessEqual(out["font"]["weight"], 900)
 
     def test_fonts_come_only_from_the_licensed_set_and_persian_needs_arabic_glyphs(self):
-        """آزمون: fonts come only from the licensed set and persian needs arabic glyphs."""
+        """آزمون: فونت‌ها فقط از مجموعهٔ مجوزدار می‌آیند و فارسی گلیفِ عربی می‌خواهد."""
         notes: list = []
         out = custom.sanitize(blank(font={**blank()["font"], "latin": "Comic Sans", "fa": "press-start-2p", "body_fa": "inter"}), notes=notes)
         self.assertEqual(out["font"]["latin"], "vazirmatn")
@@ -176,13 +176,13 @@ class Validation(SimpleTestCase):
         self.assertTrue(any(o["fa"] for o in opts) and any(not o["fa"] for o in opts))
 
     def test_css_filter_injection_is_refused(self):
-        """آزمون: css filter injection is refused."""
+        """آزمون: تزریقِ فیلترِ CSS رد می‌شود."""
         for bad in ("url(javascript:alert(1))", "blur(2px) url(http://evil)", "contrast(1) ; background:red", "drop-shadow(0 0 9px red)"):
             self.assertNotIn("grade", custom.sanitize(blank(fx={"grade": bad}))["fx"], bad)
         self.assertEqual(custom.sanitize(blank(fx={"grade": "contrast(1.08) saturate(1.1)"}))["fx"]["grade"], "contrast(1.08) saturate(1.1)")
 
     def test_name_is_required_and_text_is_cleaned(self):
-        """آزمون: name is required and text is cleaned."""
+        """آزمون: نام لازم است و متن تمیز می‌شود."""
         with self.assertRaises(custom.StyleError):
             custom.sanitize(blank(name_fa=" "))
         out = custom.sanitize(blank(name_fa="سبک‮ِ من\x00" * 30, about="<script>x</script>" * 40))
@@ -191,14 +191,14 @@ class Validation(SimpleTestCase):
         self.assertLessEqual(len(out["about"]), 240)
 
     def test_group_and_counts_are_limited(self):
-        """آزمون: group and counts are limited."""
+        """آزمون: گروه و شمارها محدودند."""
         out = custom.sanitize(blank(tex=[{"kind": "grain"}] * 9, decor=[{"kind": "sparkles"}] * 12, group="hacked"))
         self.assertLessEqual(len(out["tex"]), custom.MAX_TEX)
         self.assertLessEqual(len(out["decor"]), custom.MAX_DECOR)
         self.assertEqual(out["group"], custom.CUSTOM_GROUP)
 
     def test_export_import_round_trip_and_future_versions_refused(self):
-        """آزمون: export import round trip and future versions refused."""
+        """آزمون: رفت‌وبرگشتِ خروجی/ورودی و نسخه‌های آینده رد می‌شوند."""
         st = custom.sanitize(blank(name_fa="سبکِ آزمون"))
         payload = custom.export_json({**st, "id": "u1-x", "scope": "store"})
         self.assertEqual(payload["nm_motion_style"], 1)
@@ -213,7 +213,7 @@ class Validation(SimpleTestCase):
             custom.import_json([1, 2])
 
     def test_ids_are_unique_and_scoped(self):
-        """آزمون: ids are unique and scoped."""
+        """آزمون: شناسه‌ها یکتا و دارای دامنه‌اند."""
         sid = custom.make_id(12, "Neon Gym", "نئونِ باشگاه", set())
         self.assertEqual(sid, "u12-neon-gym")
         self.assertEqual(custom.make_id(12, "Neon Gym", "x", {sid}), "u12-neon-gym-2")
@@ -233,7 +233,7 @@ class Validation(SimpleTestCase):
 class ContrastGuard(SimpleTestCase):
     """گروهِ آزمون‌های «نگهبانِ کنتراست» — 4 آزمون."""
     def test_unreadable_palette_is_blocked_and_the_fix_passes(self):
-        """آزمون: unreadable palette is blocked and the fix passes."""
+        """آزمون: پالتِ ناخوانا بسته می‌شود و اصلاح قبول می‌شود."""
         pal = {**blank()["palette"], "bg": "#202020", "ink": "#2a2a2a", "bg2": "#303030"}
         st = custom.sanitize(blank(palette=pal))
         rep = custom.contrast_report(st)
@@ -245,7 +245,7 @@ class ContrastGuard(SimpleTestCase):
         self.assertRegex(fixed["ink"], r"^#[0-9a-f]{6}$")
 
     def test_exact_thresholds(self):
-        """آزمون: exact thresholds."""
+        """آزمون: آستانه‌های دقیق."""
         st = custom.sanitize(blank())
         self.assertTrue(custom.contrast_report(st)["ok"])
         a = {**st, "palette": {**st["palette"], "bg": "#ffffff", "ink": "#767676"}}                    # 4.54: just above 4.5
@@ -257,12 +257,12 @@ class ContrastGuard(SimpleTestCase):
         self.assertTrue(rep["ok"] and rep["warnings"])                                                    # a faint secondary colour only warns
 
     def test_outlined_effects_are_judged_on_pixels_not_on_the_palette(self):
-        """آزمون: outlined effects are judged on pixels not on the palette."""
+        """آزمون: افکت‌های دارای حاشیه با پیکسل سنجیده می‌شوند نه پالت."""
         st = custom.sanitize(blank(text={"fx": "outline-hard", "color": "paper"}, palette={**blank()["palette"], "bg": "#f7faff", "paper": "#ffffff"}))
         self.assertTrue(custom.contrast_report(st)["ok"])                                                 # white text with its own dark outline on a light bg: the QA looks at pixels
 
     def test_palette_from_brand_colours_is_readable_in_both_modes(self):
-        """آزمون: palette from brand colours is readable in both modes."""
+        """آزمون: پالت از رنگ‌های برند در هر دو حالت خوانا است."""
         for dark in (False, True, None):
             for cols in (["#126F85", "#163F75"], ["#ff3ea5"], ["#fff200", "#ffffff", "#000000"], []):
                 p = custom.palette_from_colors(cols, dark)
@@ -279,7 +279,7 @@ class ContrastGuard(SimpleTestCase):
 class Describe(SimpleTestCase):
     """گروهِ آزمون‌های «توصیف» — 4 آزمون."""
     def test_rules_cover_keywords_colours_and_energy(self):
-        """آزمون: rules cover keywords colours and energy."""
+        """آزمون: قاعده‌ها کلیدواژه، رنگ و انرژی را می‌پوشانند."""
         cases = [
             ("پیکسلی و بازی‌گونه با رنگِ سبز", "pixel-art"),
             ("تیره و سینمایی با رنگِ طلایی و حرکتِ آرام", "cineview"),
@@ -301,23 +301,23 @@ class Describe(SimpleTestCase):
         self.assertEqual(custom_ai.rules_style("a" * 5, base_id="pixel-art")["bg"]["kind"], "bands")           # an explicit base wins
 
     def test_the_draft_is_always_a_valid_style(self):
-        """آزمون: the draft is always a valid style."""
+        """آزمون: پیش‌نویس همیشه سبکِ معتبر است."""
         for text in ("چیزی", "سبکِ ورزشیِ پرانرژی قرمز و مشکی", "like a dreamy watercolor in blue", "x" * 600, "<b>سبک</b> ورزشی"):
             st = custom_ai.rules_style(text)
             self.assertEqual(custom.canonical(custom.sanitize(st)), custom.canonical(st))
 
     def test_model_answer_is_validated_and_repaired(self):
-        """آزمون: model answer is validated and repaired."""
+        """آزمون: پاسخِ مدل اعتبارسنجی و اصلاح می‌شود."""
         class Prov:
             """کلاسِ «prov»؛ متدهای عمومی: availability، generate."""
             def availability(self):
-                """دسترس‌پذیری. (تودرتو)
+                """تأمین‌کنندهٔ ساختگی: در دسترس.
                 خروجی: tuple (2 مقدار).
                 """
                 return True, ""
 
             def generate(self, prompt, **kw):
-                """تولید. (تودرتو)
+                """تأمین‌کنندهٔ ساختگی: JSON ِ سبک.
                 ورودی: prompt، **kw؛ خروجی: نتیجهٔ dumps.
                 """
                 return json.dumps({"name_fa": "سبکِ طلایی", "palette": {"bg": "#101010", "bg2": "#1b1b1b", "ink": "#222222", "paper": "#eeeeee", "accent": "#d4a017", "accent2": "#aa7700",
@@ -333,7 +333,7 @@ class Describe(SimpleTestCase):
         self.assertEqual(st["font"]["latin"], "cinzel")
 
     def test_ai_down_falls_back_to_rules_with_a_clear_message(self):
-        """آزمون: ai down falls back to rules with a clear message."""
+        """آزمون: خاموشیِ هوش‌مصنوعی با پیامِ روشن به قاعده‌ها برمی‌گردد."""
         with mock.patch.object(ai, "get_provider", side_effect=RuntimeError("HTTP 402")):
             res = custom_ai.describe(None, "پیکسلی و بازی")
         self.assertEqual(res["source"], "rules")
@@ -348,7 +348,7 @@ class Describe(SimpleTestCase):
 class EngineStyleDef(SimpleTestCase):
     """گروهِ آزمون‌های «تعریفِ سبکِ موتور» — 3 آزمون."""
     def run_ts(self, body: str) -> str:
-        """اجرای ts.
+        """کدِ TS را با sucrase اجرا می‌کند و خروجی را برمی‌گرداند.
         ورودی: body: str؛ خروجی: str.
         اثر: اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: read_text، subprocess.run، self.skipTest.
         """
@@ -369,7 +369,7 @@ const {{ sanitizeStyleDef, resolveStyle, ENGINE_FEATURES }} = m.exports;
         return p.stdout.strip()
 
     def test_engine_reads_a_style_def_and_refuses_junk(self):
-        """آزمون: engine reads a style def and refuses junk."""
+        """آزمون: موتور تعریفِ سبک را می‌خواند و آشغال را رد می‌کند."""
         st = custom.render_def({**custom.sanitize(blank()), "id": "u1-t"})
         out = self.run_ts(f"""
 const good = sanitizeStyleDef({json.dumps(st)});
@@ -389,7 +389,7 @@ console.log(JSON.stringify({{ok: !!good, id: good && good.id, motionEase: good &
         self.assertEqual(d["feats"], ["style_def"])
 
     def test_spring_names_mirror_the_engine_presets(self):
-        """آزمون: spring names mirror the engine presets."""
+        """آزمون: نامِ spring ها با پیش‌تنظیم‌های موتور یکی است."""
         txt = (SRC / "presets.ts").read_text(encoding="utf-8")
         block = txt[txt.index("export const SPRINGS"):txt.index("export const easeOf")]
         eng = {m.group(1): [float(x) for x in m.group(2).split(",")] for m in re.finditer(r'"?([a-z-]+)"?:\s*\[([\d.,\s]+)\]', block)}
@@ -398,7 +398,7 @@ console.log(JSON.stringify({{ok: !!good, id: good && good.id, motionEase: good &
             self.assertEqual([float(x) for x in views_custom.SPRING_VALUES[k]], v, k)
 
     def test_style_level_ease_is_wired_in_the_engine(self):
-        """آزمون: style level ease is wired in the engine."""
+        """آزمون: easeِ سطحِ سبک در موتور وصل است."""
         ctx = (SRC / "ctx.tsx").read_text(encoding="utf-8")
         self.assertIn("base.style.motion.ease", ctx)
         tpl = (SRC / "Template.tsx").read_text(encoding="utf-8")
@@ -429,7 +429,7 @@ class ApiBase(TestCase):
         shutil.rmtree(self.media, ignore_errors=True)
 
     def doc(self, **kw):
-        """سند.
+        """سندِ سبکِ نمونه.
         ورودی: **kw؛ خروجی: مقدارِ d.
         """
         d = custom.sanitize(blank(name_fa="سبکِ آزمون", name_en="Test Style"))
@@ -444,7 +444,7 @@ class ApiBase(TestCase):
         return chk
 
     def save(self, doc, **extra):
-        """ذخیره.
+        """سبک را بعد از بررسیِ قبول ذخیره می‌کند.
         ورودی: doc، **extra؛ خروجی: نتیجهٔ post.
         """
         self.passing_check(doc)
@@ -456,13 +456,13 @@ def fake_measure(overflow=False, low_contrast=False):
     from PIL import Image
 
     def factory(store, workdir, media_dir, prefix):
-        """تابعِ «factory». (تودرتو)
+        """جایگزینِ سازندهٔ اندازه‌گیری.
         ورودی: store، workdir، media_dir، prefix؛ خروجی: مقدارِ measure.
         اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: qa.key_frames، Image.new،
         media_dir.mkdir، img.save، qa_rel.
         """
         def measure(spec):
-            """اندازه‌گیری. (تودرتو)
+            """اندازه‌گیریِ ساختگی روی طرح.
             ورودی: spec؛ خروجی: مقدارِ shots.
             اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: qa.key_frames،
             Image.new، media_dir.mkdir، img.save، qa_rel.
@@ -489,7 +489,7 @@ def fake_measure(overflow=False, low_contrast=False):
 
 
 def qa_rel(p: Path) -> str:
-    """نسبیِ کنترل کیفیت.
+    """مسیرِ نسبیِ فایلِ QA.
     ورودی: p: Path؛ خروجی: str.
     """
     from django.conf import settings
@@ -510,7 +510,7 @@ class Api(ApiBase):
     test_check_endpoint_runs_in_the_background_and_reports ....
     """
     def test_schema_endpoint_serves_the_whole_editor(self):
-        """آزمون: schema endpoint serves the whole editor."""
+        """آزمون: نقطهٔ پایانیِ شما کلِ ویرایشگر را سرو می‌کند."""
         d = self.api.get("/api/v1/motion/style-schema/").json()
         self.assertEqual(d["roles"], list(catalog.PAL_KEYS))
         self.assertEqual({k["id"] for k in d["bg"]}, set(catalog.BG_KINDS))
@@ -526,7 +526,7 @@ class Api(ApiBase):
         self.assertEqual(APIClient().get("/api/v1/motion/style-schema/").status_code in (401, 403), True)
 
     def test_validate_returns_contrast_and_a_fix(self):
-        """آزمون: validate returns contrast and a fix."""
+        """آزمون: validate کنتراست و اصلاح برمی‌گرداند."""
         bad = self.doc(palette={**blank()["palette"], "bg": "#202020", "ink": "#262626"})
         r = self.api.post(f"{self.base}/custom-styles/validate/", {"style": bad}, format="json").json()
         self.assertFalse(r["contrast"]["ok"])
@@ -537,7 +537,7 @@ class Api(ApiBase):
         self.assertEqual(self.api.post(f"{self.base}/custom-styles/validate/", {}, format="json").status_code, 400)
 
     def test_describe_endpoint_works_without_ai(self):
-        """آزمون: describe endpoint works without ai."""
+        """آزمون: نقطهٔ describe بدونِ هوش‌مصنوعی کار می‌کند."""
         with mock.patch.object(ai, "get_provider", side_effect=RuntimeError("HTTP 402 out of credit")):
             r = self.api.post(f"{self.base}/custom-styles/describe/", {"text": "پیکسلی و بازی با رنگِ سبز"}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
@@ -547,13 +547,13 @@ class Api(ApiBase):
         self.assertEqual(self.api.post(f"{self.base}/custom-styles/describe/", {"text": "x"}, format="json").status_code, 400)
 
     def test_palette_from_the_store_brand(self):
-        """آزمون: palette from the store brand."""
+        """آزمون: پالت از برندِ فروشگاه."""
         d = self.api.post(f"{self.base}/custom-styles/palette/", {}, format="json").json()
         self.assertEqual(d["from"], ["#126F85", "#163F75"])
         self.assertTrue(custom.contrast_report(custom.sanitize(blank(palette=d["palette"])))["ok"])
 
     def test_saving_needs_a_passing_quality_check_for_exactly_this_style(self):
-        """آزمون: saving needs a passing quality check for exactly this style."""
+        """آزمون: ذخیره بررسیِ کیفیتِ قبولِ دقیقاً همین سبک را می‌خواهد."""
         doc = self.doc()
         r = self.api.post(f"{self.base}/custom-styles/", {"style": doc}, format="json")
         self.assertEqual(r.status_code, 409)
@@ -568,7 +568,7 @@ class Api(ApiBase):
         self.assertEqual(self.api.post(f"{self.base}/custom-styles/", {"style": changed}, format="json").status_code, 409)
 
     def test_a_style_that_fails_the_check_cannot_be_saved(self):
-        """آزمون: a style that fails the check cannot be saved."""
+        """آزمون: سبکی که بررسی را رد شود ذخیره نمی‌شود."""
         doc = self.doc(name_fa="سبکِ خراب")
         chk = stylecheck.start(self.store, self.owner, doc)
         stylecheck.run(chk.pk, measure_factory=fake_measure(overflow=True))
@@ -586,7 +586,7 @@ class Api(ApiBase):
         self.assertTrue(any(e["code"] == "low_contrast" for e in chk2.report["errors"]))
 
     def test_palette_failure_fails_the_check_before_any_render(self):
-        """آزمون: palette failure fails the check before any render."""
+        """آزمون: شکستِ پالت پیش از هر رندر بررسی را شکست می‌دهد."""
         bad = custom.sanitize(self.doc(palette={**blank()["palette"], "bg": "#202020", "ink": "#262626"}))
         chk = stylecheck.start(self.store, self.owner, bad)
         calls = []
@@ -599,7 +599,7 @@ class Api(ApiBase):
         self.assertEqual(r.status_code, 400)
 
     def test_check_endpoint_runs_in_the_background_and_reports(self):
-        """آزمون: check endpoint runs in the background and reports."""
+        """آزمون: نقطهٔ بررسی در پس‌زمینه اجرا و گزارش می‌دهد."""
         with mock.patch("apps.motion.qa_browser.available", return_value=(False, "بدونِ مرورگر در آزمون")):
             r = self.api.post(f"{self.base}/custom-styles/check/", {"style": self.doc()}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
@@ -612,7 +612,7 @@ class Api(ApiBase):
         self.assertEqual(self.api.get(f"/api/v1/stores/{self.other.pk}/motion/custom-styles/check/{c['id']}/").status_code in (403, 404), True)
 
     def test_list_get_update_delete_and_isolation(self):
-        """آزمون: list get update delete and isolation."""
+        """آزمون: فهرست، دریافت، به‌روزرسانی، حذف و جداسازی."""
         doc = self.doc()
         sid = self.save(doc).json()["style"]
         listing = self.api.get(f"{self.base}/custom-styles/").json()
@@ -636,7 +636,7 @@ class Api(ApiBase):
         self.assertEqual(MotionCustomStyle.objects.count(), 0)
 
     def test_global_styles_need_an_admin_and_everybody_sees_them(self):
-        """آزمون: global styles need an admin and everybody sees them."""
+        """آزمون: سبک‌های سراسری مدیر می‌خواهند و همه می‌بینند."""
         doc = self.doc(name_fa="همگانی", name_en="Shared Look")
         self.passing_check(doc)
         self.assertEqual(self.api.post(f"{self.base}/custom-styles/", {"style": doc, "scope": "global"}, format="json").status_code, 403)
@@ -658,7 +658,7 @@ class Api(ApiBase):
         self.assertEqual(oc.delete(f"/api/v1/stores/{self.other.pk}/motion/custom-styles/{gpk}/").status_code, 403)       # only an admin removes a shared style
 
     def test_limits(self):
-        """آزمون: limits."""
+        """آزمون: سقف‌ها."""
         with mock.patch.object(custom, "MAX_PER_STORE", 2):
             for i in range(2):
                 d = self.doc(name_fa=f"سبک {i}", name_en=f"Limit {i}")
@@ -667,7 +667,7 @@ class Api(ApiBase):
             self.assertEqual(self.save(d).status_code, 409)
 
     def test_export_import_endpoints(self):
-        """آزمون: export import endpoints."""
+        """آزمون: نقطه‌های پایانیِ خروجی/ورودی."""
         sid = self.save(self.doc()).json()["style"]
         exp = self.api.get(f"{self.base}/custom-styles/{sid['pk']}/export/").json()
         self.assertEqual(exp["nm_motion_style"], 1)
@@ -682,7 +682,7 @@ class Api(ApiBase):
         self.assertEqual(r.json()["style"]["font"]["latin"], "vazirmatn")
 
     def test_custom_style_is_usable_in_plans_previews_and_render_jobs(self):
-        """آزمون: custom style is usable in plans previews and render jobs."""
+        """آزمون: سبکِ سفارشی در طرح، پیش‌نمایش و کارهای رندر قابلِ استفاده است."""
         sid = self.save(self.doc()).json()["style"]["id"]
         self.assertIsNotNone(catalog.get(sid))
         spec = specs.normalize_spec({"style": sid, "aspect": "9:16", "scenes": [{"type": "title", "duration": 3, "title": "چغر"}]})
@@ -707,7 +707,7 @@ class Api(ApiBase):
         self.assertIn(rr.status_code, (200, 201, 202), rr.content)
 
     def test_a_style_of_another_store_cannot_be_used(self):
-        """آزمون: a style of another store cannot be used."""
+        """آزمون: سبکِ فروشگاهِ دیگر قابلِ استفاده نیست."""
         sid = self.save(self.doc()).json()["style"]["id"]
         oc = APIClient()
         oc.force_authenticate(self.other_owner)
@@ -721,7 +721,7 @@ class Api(ApiBase):
             services.attach_style(self.other, dict(spec))
 
     def test_a_deleted_style_gives_a_clear_message(self):
-        """آزمون: a deleted style gives a clear message."""
+        """آزمون: سبکِ حذف‌شده پیامِ روشن می‌دهد."""
         row = self.save(self.doc()).json()["style"]
         spec = {"style": row["id"], "aspect": "9:16", "scenes": [{"type": "title", "duration": 3, "title": "x"}]}
         MotionCustomStyle.objects.filter(pk=row["pk"]).delete()
@@ -729,7 +729,7 @@ class Api(ApiBase):
             specs.normalize_spec(spec)
 
     def test_catalog_endpoint_is_unchanged_and_custom_rows_carry_their_tokens(self):
-        """آزمون: catalog endpoint is unchanged and custom rows carry their tokens."""
+        """آزمون: نقطهٔ کاتالوگ تغییری نکرده و ردیف‌های سفارشی توکن‌هایشان را دارند."""
         d = self.api.get("/api/v1/motion/styles/").json()
         self.assertGreaterEqual(len(d["styles"]), 96)
         row = self.save(self.doc()).json()["style"]
@@ -745,7 +745,7 @@ class StyleCheckUnits(ApiBase):
     test_thumbnail_is_kept_and_served_for_a_passing_style.
     """
     def test_sample_text_is_the_stores_own(self):
-        """آزمون: sample text is the stores own."""
+        """آزمون: متنِ نمونه مالِ خودِ فروشگاه است."""
         sc = stylecheck.sample_scenes(self.store)
         self.assertEqual(sc[0]["title"], "چغر")
         self.assertIn("دستیار هوش مصنوعی", sc[0]["subtitle"])
@@ -753,7 +753,7 @@ class StyleCheckUnits(ApiBase):
         self.assertGreater(len(sc[3]["text"]), 100)                              # one deliberately long text: the auto-fit is part of the check
 
     def test_check_is_cached_per_content_hash(self):
-        """آزمون: check is cached per content hash."""
+        """آزمون: بررسی بر پایهٔ هشِ محتوا کَش می‌شود."""
         doc = custom.sanitize(self.doc())
         a = self.passing_check(doc)
         self.assertEqual(a.state, "pass")
@@ -766,11 +766,11 @@ class StyleCheckUnits(ApiBase):
         self.assertEqual(stylecheck.start(self.store, self.owner, recolour).state, "running")
 
     def test_infrastructure_failure_is_an_error_never_a_pass(self):
-        """آزمون: infrastructure failure is an error never a pass."""
+        """آزمون: خرابیِ زیرساخت خطاست نه قبولی."""
         chk = stylecheck.start(self.store, self.owner, custom.sanitize(self.doc()))
 
         def boom(*a):
-            """متدِ «boom». (تودرتو)
+            """جایگزینی که خطای «مرورگر مرد» می‌اندازد.
             ورودی: *a.
             """
             raise RuntimeError("browser died")
@@ -781,7 +781,7 @@ class StyleCheckUnits(ApiBase):
         self.assertIsNone(stylecheck.passed(self.store, custom.sanitize(self.doc())))
 
     def test_thumbnail_is_kept_and_served_for_a_passing_style(self):
-        """آزمون: thumbnail is kept and served for a passing style."""
+        """آزمون: تامنیل برای سبکِ قبول نگه داشته و سرو می‌شود."""
         doc = custom.sanitize(self.doc())
         chk = self.passing_check(doc)
         self.assertTrue(chk.thumb)
@@ -807,7 +807,7 @@ class RealRender(ApiBase):
             self.skipTest("the render bundle was built before style_def support (manage.py motion_build --only shell)")
 
     def test_a_custom_style_really_renders_and_passes_the_real_check(self):
-        """آزمون: a custom style really renders and passes the real check."""
+        """آزمون: سبکِ سفارشی واقعاً رندر می‌شود و بررسیِ واقعی را می‌گذراند."""
         doc = custom.sanitize(blank(name_fa="سبکِ واقعی", name_en="Real Look", palette={"bg": "#10131f", "bg2": "#1a2036", "ink": "#f4f6fb", "paper": "#e9eef7", "accent": "#ffb703", "accent2": "#4cc9f0",
                                                                                    "accent3": "#f72585", "muted": "#a9b4cc"},
                                     bg={"kind": "radial", "from": "bg2", "to": "bg", "at": "50% 40%"}, text={"fx": "softglow", "glow": "accent"},
@@ -846,7 +846,7 @@ class RealRender(ApiBase):
 class NodeContract(TestCase):
     """گروهِ آزمون‌های «contract گره» — 6 آزمون."""
     def test_engine_features_in_python_and_typescript_agree(self):
-        """آزمون: engine features in python and typescript agree."""
+        """آزمون: ویژگی‌های موتور در پایتون و تایپ‌اسکریپت یکی‌اند."""
         from . import buildlib
 
         ts = (SRC / "style-def.ts").read_text(encoding="utf-8")
@@ -855,14 +855,14 @@ class NodeContract(TestCase):
         self.assertEqual(tuple(x.strip().strip('"') for x in m.group(1).split(",") if x.strip()), buildlib.ENGINE_FEATURES)
 
     def test_the_pack_gets_a_features_file_and_the_manifest_names_them(self):
-        """آزمون: the pack gets a features file and the manifest names them."""
+        """آزمون: بسته فایلِ ویژگی‌ها را می‌گیرد و manifest نامشان را می‌برد."""
         src = (Path(__file__).parent / "buildlib.py").read_text(encoding="utf-8")
         self.assertIn('z.writestr("FEATURES"', src)
         self.assertIn('"features": list(ENGINE_FEATURES)', src)
         self.assertIn("ENGINE_FEATURES", src[src.index("def source_hash"):src.index("def downloads_dir")])      # a feature change makes a new pack version
 
     def test_selftest_doc_matches_the_module_and_passes_the_node_validator(self):
-        """آزمون: selftest doc matches the module and passes the node validator."""
+        """آزمون: سندِ خودآزمون با ماژول جور است و اعتبارسنجِ گره را می‌گذراند."""
         import sys
 
         from apps.compute.selftests import motion_styles
@@ -891,7 +891,7 @@ class NodeContract(TestCase):
             self.assertEqual(motion_jobs.validate_payload(b["payload"])["composition"], "Template")
 
     def test_selftest_reads_the_pixel_of_a_rendered_video(self):
-        """آزمون: selftest reads the pixel of a rendered video."""
+        """آزمون: خودآزمون پیکسلِ ویدیوی رندرشده را می‌خواند."""
         from apps.compute.selftests import motion_styles
 
         ff = shutil.which("ffmpeg") or "/usr/local/bin/ffmpeg"
@@ -908,7 +908,7 @@ class NodeContract(TestCase):
         self.assertFalse(motion_styles._near(None, (1, 2, 3)))
 
     def test_site_engine_marker_is_detected_in_a_bundle(self):
-        """آزمون: site engine marker is detected in a bundle."""
+        """آزمون: نشانِ موتورِ سایت در bundle پیدا می‌شود."""
         from apps.compute.selftests import motion_styles
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -919,7 +919,7 @@ class NodeContract(TestCase):
             self.assertTrue(motion_styles.site_engine_has_style_def(tmp))
 
     def test_node_status_tells_whether_the_nodes_pack_draws_custom_styles(self):
-        """آزمون: node status tells whether the nodes pack draws custom styles."""
+        """آزمون: وضعِ گره می‌گوید بستهٔ گره سبک‌های سفارشی را می‌کشد یا نه."""
         from django.utils import timezone
 
         from apps.compute.models import ComputeNode
@@ -939,7 +939,7 @@ class EngineBrand(SimpleTestCase):
     """motion/remotion/src/brand.ts: the brand's colours on top of a style (the sun of «synthwave» must not turn pale blue because a brand colour is pale)."""
 
     def run_ts(self, body: str) -> str:
-        """اجرای ts.
+        """کدِ TS را با sucrase اجرا می‌کند و خروجی را برمی‌گرداند.
         ورودی: body: str؛ خروجی: str.
         اثر: اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: subprocess.run، self.skipTest، read_text.
         """
@@ -968,7 +968,7 @@ const {{ contrast, lum, fixDigits }} = load("util");
         return p.stdout.strip()
 
     def test_a_pale_or_black_brand_colour_is_no_accent_and_the_accent_text_stays_readable(self):
-        """آزمون: a pale or black brand colour is no accent and the accent text stays readable."""
+        """آزمون: رنگِ برندِ کم‌رنگ یا سیاه تأکید نیست و متنِ تأکید خوانا می‌ماند."""
         st = catalog.get("synthwave")["palette"]
         out = json.loads(self.run_ts(f"""
 const pal = {json.dumps(st)};
@@ -1042,7 +1042,7 @@ console.log(JSON.stringify({
         self.assertEqual(out["keep"], "PS2 ۱۲")
 
     def test_fit_keeps_the_hue_and_stops_as_soon_as_it_reads(self):
-        """آزمون: fit keeps the hue and stops as soon as it reads."""
+        """آزمون: تنظیم رنگ‌مایه را نگه می‌دارد و به‌محضِ خوانا شدن می‌ایستد."""
         out = json.loads(self.run_ts("""
 const bg = "#101828";
 const r1 = fitOn("#126F85", bg, 3.6);

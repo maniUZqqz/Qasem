@@ -8,7 +8,7 @@ KIND = "multiangle.selftest"
 
 
 def _available(node):
-    """در دسترس. (داخلی)
+    """آیا گره کارِ «چندزاویه» را بلد است؟
     ورودی: node؛ خروجی: tuple (2 مقدار).
     """
     kinds = (node.capabilities or {}).get("kinds")
@@ -18,14 +18,14 @@ def _available(node):
 
 
 def build(ctx):
-    """ساخت.
+    """مشخصاتِ کارِ آزمونِ چندزاویه (selftest) را می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     return Spec(KIND, {"selftest": True}, timeout_s=1500)
 
 
 def check(ctx, job):
-    """بررسی.
+    """گزارشِ selftest.json ِ چندزاویه را می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.read_json، Verdict.failed، Verdict.passed.
     """

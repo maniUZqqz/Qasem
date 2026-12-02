@@ -20,7 +20,7 @@ User = get_user_model()
 
 
 def base(**kw):
-    """پایه.
+    """طرحِ پایهٔ نمونه با بازنویسی‌ها.
     ورودی: **kw؛ خروجی: مقدارِ s.
     """
     s = {"style": "flat-vector", "aspect": "9:16", "scenes": [
@@ -34,7 +34,7 @@ def base(**kw):
 class SchemaV2(SimpleTestCase):
     """گروهِ آزمون‌های «2 v ساختار» — 9 آزمون."""
     def test_version_is_two_and_v1_plans_upgrade_unchanged(self):
-        """آزمون: version is two and v1 plans upgrade unchanged."""
+        """آزمون: نسخه دو است و طرح‌های v1 بدونِ تغییر ارتقا می‌یابند."""
         v1 = {"version": 1, "style": "flat-vector", "aspect": "9:16", "scenes": [{"type": "title", "duration": 3, "title": "سلام"}]}
         out = specs.upgrade(v1)
         self.assertEqual(out["version"], 2)
@@ -43,7 +43,7 @@ class SchemaV2(SimpleTestCase):
             specs.normalize_spec({**v1, "version": 3})
 
     def test_scene_level_tokens_are_validated(self):
-        """آزمون: scene level tokens are validated."""
+        """آزمون: توکن‌های سطحِ صحنه اعتبارسنجی می‌شوند."""
         sc = {"type": "title", "duration": 4, "title": "سلام", "enter": "slam", "exit": "fade", "ease": "out-soft", "spring": "bouncy", "emphasis": ["سلام", " "],
               "camera": {"move": "push-in", "amount": 5}, "transition": "iris", "tokens": {"accent": "#E63946", "text": "bad", "font_scale": 9, "align": "start"},
               "narration": "سلام به شما", "cues": [{"w": "سلام", "s": 0.2, "e": 0.6}, {"w": "x", "s": 3, "e": 1}], "sfx": [{"at": 1, "kind": "pop"}, {"at": 1, "kind": "evil"}]}
@@ -58,7 +58,7 @@ class SchemaV2(SimpleTestCase):
         self.assertTrue(any("text" in n for n in notes))
 
     def test_unknown_names_are_dropped_with_a_persian_note(self):
-        """آزمون: unknown names are dropped with a persian note."""
+        """آزمون: نام‌های ناشناخته با یادداشتِ فارسی حذف می‌شوند."""
         notes: list = []
         out = specs.normalize_spec(base(scenes=[{"type": "title", "duration": 3, "title": "a", "ease": "nope", "transition": "evil", "enter": "x"}]), notes=notes)
         sc = out["scenes"][0]
@@ -67,7 +67,7 @@ class SchemaV2(SimpleTestCase):
         self.assertGreaterEqual(len(notes), 3)
 
     def test_overlays_only_for_overlay_components(self):
-        """آزمون: overlays only for overlay components."""
+        """آزمون: overlay فقط برای قطعه‌های overlay."""
         sc = {"type": "title", "duration": 5, "title": "سلام", "overlays": [{"type": "lower_third", "name": "مربی", "at": 1, "anchor": "lower"}, {"type": "sticker", "text": "جدید", "kind": "burst"}]}
         out = specs.normalize_spec(base(scenes=[sc]))["scenes"][0]
         self.assertEqual([o["type"] for o in out["overlays"]], ["lower_third", "sticker"])
@@ -78,7 +78,7 @@ class SchemaV2(SimpleTestCase):
             specs.normalize_spec(base(scenes=[{**sc, "overlays": [{"type": "lower_third"}]}]))        # «name» ندارد
 
     def test_platform_fills_the_safe_zone_and_audio_is_cleaned(self):
-        """آزمون: platform fills the safe zone and audio is cleaned."""
+        """آزمون: پلتفرم ناحیهٔ امن را پر می‌کند و صدا پاک می‌شود."""
         out = specs.normalize_spec(base(platform="reels", captions={"on": True, "position": "center"},
                                         audio={"voice": {"on": True, "voice_id": "piper:mana", "speed": 5}, "music": {"on": True, "ref": "evil", "level_db": -2}, "sfx": 1, "beat_sync": 0}))
         self.assertEqual(out["safe"]["bottom"], 0.22)
@@ -89,20 +89,20 @@ class SchemaV2(SimpleTestCase):
         self.assertNotIn("platform", specs.normalize_spec(base(platform="nope")))
 
     def test_every_component_is_a_valid_scene_type_in_every_aspect(self):
-        """آزمون: every component is a valid scene type in every aspect."""
+        """آزمون: هر قطعه در هر نسبت نوعِ صحنهٔ معتبر است."""
         for a in specs.ASPECTS:
             for cid, c in components.COMPONENTS.items():
                 specs.normalize_spec({"style": "flat-vector", "aspect": a, "scenes": [dict(c["sample"])]})
 
     def test_missing_needed_content_is_refused_in_persian(self):
-        """آزمون: missing needed content is refused in persian."""
+        """آزمون: محتوای لازمِ کم‌بود به فارسی رد می‌شود."""
         for bad in ({"type": "bar_chart", "duration": 5}, {"type": "steps", "duration": 5, "title": "x"}, {"type": "price_card", "duration": 5}):
             with self.assertRaises(specs.SpecError) as cm:
                 specs.normalize_spec(base(scenes=[bad]))
             self.assertIn("ندارد", str(cm.exception))
 
     def test_objects_accept_plain_strings_and_cap_lists(self):
-        """آزمون: objects accept plain strings and cap lists."""
+        """آزمون: شیءها رشتهٔ ساده می‌پذیرند و فهرست‌ها سقف دارند."""
         out = specs.normalize_scene({"type": "steps", "duration": 6, "title": "t", "steps": ["الف", "ب", "ج", "د", "ه", "و", "ز"]}, 0)
         self.assertEqual(len(out["steps"]), 5)
         self.assertEqual(out["steps"][0], {"title": "الف"})
@@ -110,7 +110,7 @@ class SchemaV2(SimpleTestCase):
         self.assertEqual(out["bars"][0]["value"], 40.0)
 
     def test_json_schema_for_the_model_is_valid(self):
-        """آزمون: json schema for the model is valid."""
+        """آزمون: JSON schema برای مدل معتبر است."""
         from . import promptkit
 
         sch = promptkit.json_schema(["title", "bar_chart", "cta"])
@@ -126,7 +126,7 @@ class History(TestCase):
         self.store = Store.objects.create(owner=self.owner, name="چغر")
 
     def test_create_commit_undo_redo(self):
-        """آزمون: create commit undo redo."""
+        """آزمون: ساخت، commit، واگرد، ازنو."""
         plan = plans.create(self.store, self.owner, base())
         self.assertEqual((plan.cursor, MotionPlanRev.objects.filter(plan=plan).count()), (1, 1))
         plan, summary = plans.apply_ops(plan, [{"op": "set", "path": "scenes/0/duration", "value": 5}], label="مدت")
@@ -145,7 +145,7 @@ class History(TestCase):
             plans.step(plan, -1)
 
     def test_editing_after_undo_drops_the_forward_branch(self):
-        """آزمون: editing after undo drops the forward branch."""
+        """آزمون: ویرایش بعد از واگرد شاخهٔ پیش‌رو را می‌اندازد."""
         plan = plans.create(self.store, self.owner, base())
         plan, _ = plans.apply_ops(plan, [{"op": "set", "path": "scenes/0/duration", "value": 5}])
         plan, _ = plans.apply_ops(plan, [{"op": "set", "path": "scenes/0/duration", "value": 6}])
@@ -155,14 +155,14 @@ class History(TestCase):
         self.assertEqual([r["n"] for r in plans.history(plan)], [1, 2, 3])
 
     def test_a_noop_does_not_make_a_revision(self):
-        """آزمون: a noop does not make a revision."""
+        """آزمون: noop نسخه نمی‌سازد."""
         plan = plans.create(self.store, self.owner, base())
         same = plans.commit(plan, plan.spec)
         self.assertEqual(MotionPlanRev.objects.filter(plan=plan).count(), 1)
         self.assertEqual(same.cursor, 1)
 
     def test_user_typing_is_coalesced_but_other_sources_are_not(self):
-        """آزمون: user typing is coalesced but other sources are not."""
+        """آزمون: تایپ‌کردنِ کاربر ادغام می‌شود ولی منبع‌های دیگر نه."""
         plan = plans.create(self.store, self.owner, base())
         plan = plans.commit(plan, {**plan.spec, "intensity": 1.1}, source="user")
         n = MotionPlanRev.objects.filter(plan=plan).count()
@@ -174,14 +174,14 @@ class History(TestCase):
         self.assertEqual(MotionPlanRev.objects.filter(plan=plan).count(), n + 1)
 
     def test_history_is_capped(self):
-        """آزمون: history is capped."""
+        """آزمون: تاریخچه سقف دارد."""
         plan = plans.create(self.store, self.owner, base())
         for i in range(plans.MAX_REVS + 8):
             plan, _ = plans.apply_ops(plan, [{"op": "set", "path": "scenes/0/duration", "value": 3 + (i % 20) / 4}])
         self.assertLessEqual(MotionPlanRev.objects.filter(plan=plan).count(), plans.MAX_REVS)
 
     def test_a_bad_patch_changes_nothing(self):
-        """آزمون: a bad patch changes nothing."""
+        """آزمون: patchِ بد چیزی را عوض نمی‌کند."""
         plan = plans.create(self.store, self.owner, base())
         before = plan.spec
         for bad in ([{"op": "set", "path": "scenes/9/duration", "value": 5}], [{"op": "evil"}], [{"op": "remove_scene", "index": 7}], []):
@@ -212,7 +212,7 @@ class PlanApi(TestCase):
         shutil.rmtree(self.media, ignore_errors=True)
 
     def make(self):
-        """ساخت.
+        """یک طرحِ زنده از راهِ API می‌سازد.
         فراخوانی‌ها: api.post، r.json، base.
         """
         r = self.api.post(f"{self.b}/plans/", {"spec": base(), "title": "تیزر"}, format="json")
@@ -220,7 +220,7 @@ class PlanApi(TestCase):
         return r.json()["plan"]
 
     def test_library_endpoint(self):
-        """آزمون: library endpoint."""
+        """آزمون: نقطهٔ کتابخانه."""
         r = self.api.get("/api/v1/motion/library/")
         self.assertEqual(r.status_code, 200)
         d = r.json()
@@ -230,7 +230,7 @@ class PlanApi(TestCase):
         self.assertIn("promo", {t["id"] for t in d["templates"]})
 
     def test_crud_patch_undo_redo(self):
-        """آزمون: crud patch undo redo."""
+        """آزمون: CRUD، patch، واگرد، ازنو."""
         plan = self.make()
         pid = plan["id"]
         self.assertEqual(plan["rev"], 1)
@@ -252,7 +252,7 @@ class PlanApi(TestCase):
         self.assertEqual(self.api.delete(f"{self.b}/plans/{pid}/").status_code, 204)
 
     def test_other_users_cannot_touch_it(self):
-        """آزمون: other users cannot touch it."""
+        """آزمون: کاربرانِ دیگر نمی‌توانند به آن دست بزنند."""
         plan = self.make()
         o = APIClient()
         o.force_authenticate(self.other)
@@ -260,7 +260,7 @@ class PlanApi(TestCase):
         self.assertIn(o.post(f"{self.b}/plans/{plan['id']}/undo/", {}, format="json").status_code, (403, 404))
 
     def test_chat_edit_uses_rules_when_ai_is_out(self):
-        """آزمون: chat edit uses rules when ai is out."""
+        """آزمون: ویرایشِ چت وقتی هوش‌مصنوعی نیست از قاعده‌ها استفاده می‌کند."""
         plan = self.make()
         r = self.api.post(f"{self.b}/plans/{plan['id']}/chat/", {"text": "تیتر بزرگ‌تر شود"}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
@@ -274,13 +274,13 @@ class PlanApi(TestCase):
         self.assertIn("نفهمیدم", r.json()["say"])
 
     def test_chat_edit_uses_the_model_patch_when_it_is_valid(self):
-        """آزمون: chat edit uses the model patch when it is valid."""
+        """آزمون: ویرایشِ چت وقتی patch مدل معتبر است از آن استفاده می‌کند."""
         plan = self.make()
 
         class Fake:
             """کلاسِ «ساختگی»؛ متدهای عمومی: generate."""
             def generate(self, prompt, **kw):
-                """تولید. (تودرتو)
+                """تأمین‌کنندهٔ ساختگی: schema را می‌سنجد و patch ِ معتبر می‌دهد.
                 ورودی: prompt، **kw؛ خروجی: str.
                 """
                 assert kw.get("json_schema"), "the patch schema must be passed"
@@ -293,13 +293,13 @@ class PlanApi(TestCase):
         self.assertEqual(d["plan"]["spec"]["scenes"][0]["tokens"]["font_scale"], 1.25)
 
     def test_chat_edit_falls_back_when_the_model_patch_is_invalid(self):
-        """آزمون: chat edit falls back when the model patch is invalid."""
+        """آزمون: ویرایشِ چت وقتی patch مدل نامعتبر است به قاعده‌ها برمی‌گردد."""
         plan = self.make()
 
         class Bad:
             """کلاسِ «بد»؛ متدهای عمومی: generate."""
             def generate(self, prompt, **kw):
-                """تولید. (تودرتو)
+                """تأمین‌کنندهٔ ساختگی: patch ِ نامعتبر می‌دهد.
                 ورودی: prompt، **kw؛ خروجی: str.
                 """
                 return '{"say": "x", "ops": [{"op": "set", "path": "scenes/9/zzz", "value": 1}]}'
@@ -310,7 +310,7 @@ class PlanApi(TestCase):
         self.assertTrue(r.json()["applied"])
 
     def test_render_from_the_plan_links_the_render_to_it(self):
-        """آزمون: render from the plan links the render to it."""
+        """آزمون: رندر از طرح رندر را به آن وصل می‌کند."""
         plan = self.make()
         with mock.patch("apps.motion.tasks.dispatch") as disp:
             r = self.api.post(f"{self.b}/plans/{plan['id']}/render/", {"quality": "540", "target": "site"}, format="json")
@@ -323,7 +323,7 @@ class PlanApi(TestCase):
         disp.assert_called_once()
 
     def test_qa_action_runs_and_saves_the_report_and_a_revision(self):
-        """آزمون: qa action runs and saves the report and a revision."""
+        """آزمون: کنشِ QA اجرا می‌شود و گزارش و نسخه را ذخیره می‌کند."""
         plan = self.make()
         bad = {**base(), "scenes": [{"type": "list", "duration": 1.2, "title": "فهرستِ پُرکلمه", "items": ["یک جملهٔ نسبتاً بلند برای خواندن", "یک جملهٔ بلندتر برای خواندنِ بیشتر", "سومی هم کمی بلند"]}]}
         self.api.put(f"{self.b}/plans/{plan['id']}/", {"spec": bad}, format="json")
@@ -336,7 +336,7 @@ class PlanApi(TestCase):
         self.assertEqual(got["history"][-1]["source"], "qa")
 
     def test_prompt_and_rules_routes_keep_working(self):
-        """آزمون: prompt and rules routes keep working."""
+        """آزمون: مسیرهای پرامپت و قاعده‌ها هنوز کار می‌کنند."""
         r = self.api.post(f"{self.b}/ai/", {"idea": "معرفیِ چغر. سه مزیت. دعوت به ثبت‌نام", "style": "flat-vector", "aspect": "9:16"}, format="json")
         self.assertEqual(r.status_code, 200)
         d = r.json()

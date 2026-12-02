@@ -36,7 +36,7 @@ class AssetError(ValueError):
 
 
 def media_root() -> Path:
-    """ریشهٔ رسانه.
+    """پوشهٔ MEDIA_ROOT.
     خروجی: Path.
     برمی‌گرداند: Path (settings.MEDIA_ROOT)
     """
@@ -44,7 +44,7 @@ def media_root() -> Path:
 
 
 def media_url(rel: str) -> str:
-    """نشانیِ رسانه.
+    """نشانیِ عمومیِ فایل از مسیرِ نسبی.
     ورودی: rel: str؛ خروجی: str.
     برمی‌گرداند: settings.MEDIA_URL.rstrip ('/') + '/' + str (rel).lstrip ('/')
     """
@@ -52,7 +52,7 @@ def media_url(rel: str) -> str:
 
 
 def _open(data: bytes):
-    """باز کردن. (داخلی)
+    """تصویر را با Pillow باز و اعتبارسنجی می‌کند؛ خراب ⇒ خطا.
     ورودی: data: bytes؛ خروجی: مقدارِ im.
     خطا: AssetError؛ فراخوانی‌ها: im.load، io.BytesIO، AssetError.
     """
@@ -96,7 +96,7 @@ def shrink(data: bytes) -> tuple[bytes, str, int, int, bool]:
 
 
 def add_upload(store, file_obj, title: str = "") -> MotionAsset:
-    """افزودنِ آپلود.
+    """تصویرِ آپلودی را (لوگو، عکس محصول، اسکرین‌شات) اعتبارسنجی و ذخیره و MotionAsset را برمی‌گرداند.
     ورودی: store، file_obj، title: str = «»؛ خروجی: MotionAsset.
     اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: MotionAsset؛ خطا: AssetError؛
     فراخوانی‌ها: shrink، hexdigest، parent.mkdir، path.write_bytes، objects.create، AssetError.
@@ -121,7 +121,7 @@ def add_upload(store, file_obj, title: str = "") -> MotionAsset:
 
 
 def asset_dict(a: MotionAsset) -> dict:
-    """دارایی (دیکشنری).
+    """یک دارایی را برای API به dict تبدیل می‌کند (شناسه، ref، عنوان، نشانی). (دیکشنری)
     ورودی: a: MotionAsset؛ خروجی: dict.
     """
     return {"id": a.pk, "ref": f"upload:{a.pk}", "title": a.title, "url": media_url(a.path), "width": a.width, "height": a.height, "alpha": a.has_alpha}
@@ -131,7 +131,7 @@ _PATH_OK = re.compile(r"^[\w./\-؀-ۿ ]+$")
 
 
 def _safe_media_path(rel: str) -> Path | None:
-    """مسیرِ رسانهٔ امن. (داخلی)
+    """مسیرِ مطلقِ فایلِ نسبی را فقط اگر داخلِ MEDIA_ROOT باشد برمی‌گرداند؛ وگرنه None.
     ورودی: rel: str؛ خروجی: Path | None.
     فراخوانی‌ها: media_root.
     """
@@ -147,7 +147,7 @@ def _safe_media_path(rel: str) -> Path | None:
 
 
 def _field_path(field) -> Path | None:
-    """مسیرِ فیلد. (داخلی)
+    """مسیرِ فایلِ یک FileField؛ خالی یا خطا ⇒ None.
     ورودی: field؛ خروجی: Path | None.
     فراخوانی‌ها: _safe_media_path.
     """
@@ -208,7 +208,7 @@ def load(store, ref: str) -> tuple[bytes, str]:
 
 
 def data_uri(store, ref: str) -> str:
-    """نشانیِ داده.
+    """تصویرِ مرجعِ ref را به data URI (برای جاسازی در رندر) تبدیل می‌کند.
     ورودی: store، ref: str؛ خروجی: str.
     """
     out, ext = load(store, ref)

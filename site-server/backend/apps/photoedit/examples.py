@@ -72,7 +72,7 @@ def design_examples(store, products=None) -> list[str]:
 
 
 def for_store(store) -> dict:
-    """برای فروشگاه.
+    """مثال‌های آمادهٔ «طراح خودکار» را از روی فروشگاه می‌سازد.
     ورودی: store؛ خروجی: dict.
     برمی‌گرداند: {'design': design_examples (store)}
     """

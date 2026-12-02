@@ -7,7 +7,7 @@ PREFERENCE = ("u2netp", "isnet", "birefnet-lite")
 
 
 def _installed_model(node) -> str:
-    """مدلِ installed. (داخلی)
+    """نامِ مدلِ حذفِ پس‌زمینهٔ نصب‌شده روی گره (اولین)؛ نبود ⇒ رشتهٔ خالی.
     ورودی: node؛ خروجی: str.
     """
     models = (node.capabilities or {}).get("matting_models") or {}
@@ -18,14 +18,14 @@ def _installed_model(node) -> str:
 
 
 def _runtime_gpu(node) -> bool:
-    """GPU زمان اجرا. (داخلی)
+    """آیا اجرایِ حذفِ پس‌زمینه روی GPU است؟
     ورودی: node؛ خروجی: bool.
     """
     return bool(((node.capabilities or {}).get("matting_runtime") or {}).get("gpu"))
 
 
 def _available(node):
-    """در دسترس. (داخلی)
+    """آیا گره سرویسِ حذفِ پس‌زمینه را دارد؟
     ورودی: node؛ خروجی: tuple (2 مقدار).
     فراخوانی‌ها: _installed_model.
     """
@@ -40,7 +40,7 @@ def _available(node):
 
 
 def build(ctx):
-    """ساخت.
+    """مشخصاتِ کارِ «photo.matting» را با مدلِ نصب‌شده و تصویرِ آزمون می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     return Spec("photo.matting", {"image": "selftest.png", "model": _installed_model(ctx.node), "feather": 0, "keep_size": True},
@@ -48,7 +48,7 @@ def build(ctx):
 
 
 def check(ctx, job):
-    """بررسی.
+    """ماسک و برشِ خروجی را می‌سنجد (ابعاد، آلفا) و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.meta، Verdict.passed، ctx.read_output، Verdict.failed، convert،
     mask.getpixel.

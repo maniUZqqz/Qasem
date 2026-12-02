@@ -29,7 +29,7 @@ BY_ID = {t["id"]: t for t in TEMPLATES}
 
 
 def _clean(text: str) -> str:
-    """پاک‌سازی. (داخلی)
+    """متنِ قالب را تمیز می‌کند (فاصله‌ها و نویسه‌های اضافه).
     ورودی: text: str؛ خروجی: str.
     """
     t = " ".join(str(text or "").split())
@@ -37,7 +37,7 @@ def _clean(text: str) -> str:
 
 
 def persona_line(persona: dict | None, situation: str | None, default: str) -> str:
-    """خطِ شخصیتِ برند.
+    """جملهٔ حباب/کپشن را از پرسونا (برای موقعیتِ داده‌شده) برمی‌دارد؛ نبود ⇒ default.
     ورودی: persona: dict | None، situation: str | None، default: str؛ خروجی: str.
     فراخوانی‌ها: _clean.
     """
@@ -53,7 +53,7 @@ def persona_line(persona: dict | None, situation: str | None, default: str) -> s
 
 
 def defaults(tid: str, persona: dict | None) -> dict:
-    """پیش‌فرض‌ها.
+    """گزینه‌های پیش‌فرضِ قالبِ tid را (با متنِ پرسونا) می‌سازد.
     ورودی: tid: str، persona: dict | None؛ خروجی: dict.
     فراخوانی‌ها: persona_line، _clean.
     """
@@ -68,7 +68,7 @@ def defaults(tid: str, persona: dict | None) -> dict:
 
 
 def listing(c: BrandCharacter, persona: dict | None) -> list[dict]:
-    """فهرست.
+    """فهرستِ قالب‌ها را برای شخصیت و پرسونا با گزینه‌های پیش‌فرض می‌دهد.
     ورودی: c: BrandCharacter، persona: dict | None؛ خروجی: list[dict].
     فراخوانی‌ها: defaults.
     """
@@ -84,7 +84,7 @@ def listing(c: BrandCharacter, persona: dict | None) -> list[dict]:
 
 
 def options_for(c: BrandCharacter, tid: str, persona: dict | None, over: dict | None = None) -> dict:
-    """گزینه‌ها برای.
+    """گزینه‌های نهاییِ یک قالب: پیش‌فرض‌ها + بازنویسی‌های کاربر؛ قالبِ ناشناخته ⇒ KeyError.
     ورودی: c: BrandCharacter، tid: str، persona: dict | None، over: dict | None = None؛ خروجی:
     dict.
     خطا: KeyError؛ فراخوانی‌ها: defaults، KeyError.
@@ -110,7 +110,7 @@ def options_for(c: BrandCharacter, tid: str, persona: dict | None, over: dict | 
 
 
 def render(c: BrandCharacter, user, tid: str, over: dict | None = None) -> tuple[CharacterRender, bool]:
-    """رندر.
+    """یک قالب را با شخصیت رندر و ثبت می‌کند؛ برمی‌گرداند (ردیفِ رندر، از-کَش).
     ورودی: c: BrandCharacter، user، tid: str، over: dict | None = None؛ خروجی:
     tuple[CharacterRender, bool].
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: S.persona_data، options_for، S.render_shot، S.log_use،

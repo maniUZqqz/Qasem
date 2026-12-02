@@ -40,7 +40,7 @@ MAX_STILLS = 4
 
 
 def _even(x: float) -> int:
-    """تابعِ «even». (داخلی)
+    """عدد را به نزدیک‌ترین زوج می‌گرداند (برای رمزگذار).
     ورودی: x: float؛ خروجی: int.
     برمی‌گرداند: int (round (x / 2)) * 2
     """
@@ -61,7 +61,7 @@ def fit_graph(src_w: int, src_h: int, W: int, H: int, inp: str, out: str) -> str
 
 
 def grade_filter(brightness) -> str:
-    """تصحیح رنگِ فیلتر.
+    """فیلترِ ffmpeg برای اصلاحِ نور بر پایهٔ روشناییِ برداشت؛ خطا ⇒ رشتهٔ خالی.
     ورودی: brightness؛ خروجی: str.
     """
     try:
@@ -73,7 +73,7 @@ def grade_filter(brightness) -> str:
 
 
 def caption_png(text: str, W: int, H: int, path: Path, *, style: str = "lower") -> Path | None:
-    """زیرنویس (PNG).
+    """کپشنِ نما را به PNG (شفاف، متنِ فارسی) می‌نویسد؛ متنِ خالی ⇒ None. (PNG)
     ورودی: text: str، W: int، H: int، path: Path، style: str = «lower»؛ خروجی: Path | None.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: Image.new، ImageDraw.Draw، poster._font، poster._wrap،
     poster._line_h، d.rounded_rectangle.
@@ -102,7 +102,7 @@ def caption_png(text: str, W: int, H: int, path: Path, *, style: str = "lower") 
 
 
 def _caption_tail(dur: float) -> str:
-    """دنبالهٔ زیرنویس. (داخلی)
+    """عبارتِ fade ِ پایانیِ کپشن بر پایهٔ مدتِ نما.
     ورودی: dur: float؛ خروجی: str.
     """
     out_at = max(0.5, dur - 0.65)
@@ -111,7 +111,7 @@ def _caption_tail(dur: float) -> str:
 
 
 def _encode_args(out: Path) -> list:
-    """کدگذاریِ آرگومان‌ها. (داخلی)
+    """آرگومان‌های رمزگذاریِ ثابتِ ویدیو (بی‌صدا، FPS، libx264، ...) به‌همراهِ مسیرِ خروجی.
     ورودی: out: Path؛ خروجی: list.
     برمی‌گرداند: ['-an', '-r', str (FPS), '-c:v', 'libx264', '-preset', 'veryfast', '-crf',
     '18', '-pix_fmt', 'yuv420p', out]
@@ -121,7 +121,7 @@ def _encode_args(out: Path) -> list:
 
 def segment_video(take: ShootTake, start: float, dur: float, W: int, H: int, work: Path, idx: int,
                   caption: Path | None, stabilize: bool) -> Path:
-    """ویدیوی قطعه.
+    """یک تکهٔ ویدیو را از برداشت می‌بُرد، به اندازهٔ W×H درمی‌آورد، کپشن می‌چسباند و می‌نویسد.
     ورودی: take: ShootTake، start: float، dur: float، W: int، H: int، work: Path، idx: int، …؛
     خروجی: Path.
     فراخوانی‌ها: media.abs_path، grade_filter، media.run_ff، fit_graph، _caption_tail،
@@ -151,7 +151,7 @@ def segment_video(take: ShootTake, start: float, dur: float, W: int, H: int, wor
 
 def segment_still(image_path: Path, dur: float, W: int, H: int, work: Path, idx: int, caption: Path | None,
                   *, zoom: bool = True) -> Path:
-    """ثابتِ قطعه.
+    """از یک عکس نمای ثابتِ ویدیویی (با حرکتِ ملایم و کپشن) برای مدتِ dur می‌سازد.
     ورودی: image_path: Path، dur: float، W: int، H: int، work: Path، idx: int، caption: Path |
     None، …؛ خروجی: Path.
     فراخوانی‌ها: media.run_ff، fit_graph، _even، _caption_tail، _encode_args.
@@ -177,7 +177,7 @@ def segment_still(image_path: Path, dur: float, W: int, H: int, work: Path, idx:
 
 
 def join(segments: list[tuple[Path, float]], out: Path, transition: str) -> float:
-    """پیوستن.
+    """نماها را با گذارِ داده‌شده پشتِ هم می‌چسباند و مدتِ کل را برمی‌گرداند.
     ورودی: segments: list[tuple[Path, float]]، out: Path، transition: str؛ خروجی: float.
     فراخوانی‌ها: media.run_ff، media.has_filter.
     """
@@ -209,7 +209,7 @@ def join(segments: list[tuple[Path, float]], out: Path, transition: str) -> floa
 
 
 def add_audio(silent: Path, out: Path, total: float, voice_mp3: Path | None) -> Path:
-    """افزودنِ صدا.
+    """صدا (گوینده یا سکوت) را به ویدیوی بی‌صدا اضافه می‌کند.
     ورودی: silent: Path، out: Path، total: float، voice_mp3: Path | None؛ خروجی: Path.
     فراخوانی‌ها: media.run_ff.
     """
@@ -226,7 +226,7 @@ def add_audio(silent: Path, out: Path, total: float, voice_mp3: Path | None) -> 
 
 
 def _trim_window(take_dur: float, want: float) -> tuple[float, float]:
-    """کوتاه‌سازیِ بازه. (داخلی)
+    """پنجرهٔ برش (شروع، مدت) را برای برداشتی به درازای take_dur و مدتِ دلخواه تعیین می‌کند.
     ورودی: take_dur: float، want: float؛ خروجی: tuple[float, float].
     """
     if take_dur <= 0:
@@ -238,7 +238,7 @@ def _trim_window(take_dur: float, want: float) -> tuple[float, float]:
 
 
 def music_path(store, asset_id) -> tuple[Path | None, str]:
-    """مسیرِ موسیقی.
+    """مسیرِ فایلِ موسیقیِ دارایی در کتابخانهٔ صدا؛ برمی‌گرداند (مسیر، یادداشت).
     ورودی: store، asset_id؛ خروجی: tuple[Path | None, str].
     مدل‌ها: AudioAsset؛ فراخوانی‌ها: studio.asset_path.
     """
@@ -254,7 +254,7 @@ def music_path(store, asset_id) -> tuple[Path | None, str]:
 
 
 def render_video(output: ShootOutput, user=None, progress=lambda f, m: None) -> dict:
-    """رندرِ ویدیو.
+    """ویدیوی تبلیغاتی را از برداشت‌های جلسه می‌سازد (نماها، گذار، صدا، موسیقی) و نتیجه را برمی‌گرداند.
     ورودی: output: ShootOutput، user = None، progress = …؛ خروجی: dict.
     اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ خطا: ValueError؛ فراخوانی‌ها:
     media.abs_path، work.mkdir، media.capabilities، progress، poster.compose، card.save.
@@ -415,7 +415,7 @@ def render_video(output: ShootOutput, user=None, progress=lambda f, m: None) -> 
 
 
 def render_poster(output: ShootOutput, user=None, progress=lambda f, m: None) -> dict:
-    """رندرِ پوستر.
+    """پوستر را از برداشتِ برگزیده می‌سازد و فایل و تامنیلش را ذخیره می‌کند.
     ورودی: output: ShootOutput، user = None، progress = …؛ خروجی: dict.
     اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ خطا: ValueError؛ فراخوانی‌ها: progress،
     convert، poster.compose، media.abs_path، parent.mkdir، img.save.

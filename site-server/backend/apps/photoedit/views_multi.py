@@ -29,7 +29,7 @@ from .views import _asset, _err, _not_found
 
 
 def _int(v, default: int) -> int:
-    """عدد صحیح. (داخلی)
+    """مقدار را عددِ صحیح می‌کند؛ ناخوانا ⇒ default.
     ورودی: v، default: int؛ خروجی: int.
     """
     try:
@@ -146,7 +146,7 @@ class ActionRunView(APIView):
 # ───────────────────────────── ابزارهای رنگ و انتخابِ خودکار (colortools)
 
 def _float(v, default: float) -> float:
-    """تابعِ «float». (داخلی)
+    """مقدار را عددِ اعشاری می‌کند؛ ناخوانا ⇒ default.
     ورودی: v، default: float؛ خروجی: float.
     """
     try:
@@ -181,7 +181,7 @@ class SelectAutoView(APIView):
 
 
 def _full_source(asset):
-    """منبعِ کامل. (داخلی)
+    """تصویرِ منبعِ دارایی را با ops.load باز می‌کند و تا ۴۰۹۶×۴۰۹۶ کوچک می‌کند؛ خطای بازکردن ⇒ PhotoError.
     ورودی: asset؛ خروجی: مقدارِ img.
     خطا: services.PhotoError؛ فراخوانی‌ها: img.thumbnail، ops.load، services.abs_path،
     services.PhotoError.

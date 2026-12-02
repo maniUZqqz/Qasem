@@ -43,14 +43,14 @@ class PsdLayer:
 
 
 def _pad4(b: bytes) -> bytes:
-    """تابعِ «pad4». (داخلی)
+    """بایت‌ها را تا مضربِ ۴ با صفر پر می‌کند.
     ورودی: b: bytes؛ خروجی: bytes.
     """
     return b + b"\0" * ((-len(b)) % 4)
 
 
 def _pascal(name: str) -> bytes:
-    """تابعِ «pascal». (داخلی)
+    """نامِ لایه را به رشتهٔ Pascal ِ ASCII (≤۲۵۵) تبدیل می‌کند.
     ورودی: name: str؛ خروجی: bytes.
     """
     raw = name.encode("ascii", "replace")[:255]
@@ -59,7 +59,7 @@ def _pascal(name: str) -> bytes:
 
 
 def _luni(name: str) -> bytes:
-    """تابعِ «luni». (داخلی)
+    """نامِ یونیکدِ لایه (UTF-16-BE) را برای بلوکِ «luni» می‌سازد.
     ورودی: name: str؛ خروجی: bytes.
     فراخوانی‌ها: _pad4، struct.pack.
     """
@@ -70,7 +70,7 @@ def _luni(name: str) -> bytes:
 
 
 def _planes(img: Image.Image) -> list[bytes]:
-    """برنامه‌ها. (داخلی)
+    """کانال‌های RGBA ِ تصویر را به چهار صفحهٔ بایت (R, G, B, A) تبدیل می‌کند.
     ورودی: img: Image.Image؛ خروجی: list[bytes].
     """
     a = np.asarray(img.convert("RGBA"))

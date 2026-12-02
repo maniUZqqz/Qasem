@@ -64,7 +64,7 @@ class Prepared:
 
     @property
     def crop_size(self) -> tuple[int, int]:
-        """ویژگیِ محاسبه‌شده (property): برشِ اندازه.
+        """ویژگیِ محاسبه‌شده (property): اندازهٔ برشِ آماده‌شده (پهنا، ارتفاع).
         خروجی: tuple[int, int].
         برمی‌گرداند: (self.rect[2] - self.rect[0], self.rect[3] - self.rect[1])
         """
@@ -89,7 +89,7 @@ class PasteResult:
 # ───────────────────────────── خواندنِ ورودی‌ها
 
 def _open(raw: bytes, what: str) -> Image.Image:
-    """باز کردن. (داخلی)
+    """بایت‌های تصویر را باز می‌کند؛ خالی یا خراب ⇒ خطا با نامِ what.
     ورودی: raw: bytes، what: str؛ خروجی: Image.Image.
     خطا: InpaintError؛ فراخوانی‌ها: InpaintError، im.load، io.BytesIO.
     """
@@ -130,7 +130,7 @@ def mask_array(im: Image.Image) -> np.ndarray:
 
 
 def load_mask(raw: bytes, size: tuple[int, int]) -> np.ndarray:
-    """بارگذاریِ ماسک.
+    """ماسک را از بایت‌ها می‌خواند و به اندازهٔ size در می‌آورد (آرایهٔ دودویی).
     ورودی: raw: bytes، size: tuple[int, int]؛ خروجی: np.ndarray.
     خطا: InpaintError؛ فراخوانی‌ها: _open، mask_array، im.resize، InpaintError.
     """
@@ -143,7 +143,7 @@ def load_mask(raw: bytes, size: tuple[int, int]) -> np.ndarray:
 
 
 def mask_bbox(binary: np.ndarray) -> tuple[int, int, int, int]:
-    """کادر محاصرهٔ ماسک.
+    """کادرِ دربرگیرندهٔ نقاطِ روشنِ ماسک (x0, y0, x1, y1).
     ورودی: binary: np.ndarray؛ خروجی: tuple[int, int, int, int].
     خطا: InpaintError؛ فراخوانی‌ها: np.nonzero، InpaintError.
     """
@@ -173,7 +173,7 @@ def _grow_span(lo: int, hi: int, want: int, limit: int) -> tuple[int, int]:
 
 
 def _align_span(lo: int, hi: int, limit: int) -> tuple[int, int]:
-    """بازهٔ ترازبندی. (داخلی)
+    """بازهٔ [lo, hi] را با حدِ limit به‌گونه‌ای تراز می‌کند که از کادر بیرون نزند.
     ورودی: lo: int، hi: int، limit: int؛ خروجی: tuple[int, int].
     فراخوانی‌ها: _grow_span.
     """
@@ -185,7 +185,7 @@ def _align_span(lo: int, hi: int, limit: int) -> tuple[int, int]:
 
 
 def _round_align(v: float) -> int:
-    """گرد کردنِ ترازبندی. (داخلی)
+    """عدد را به نزدیک‌ترین مضربِ ALIGN می‌گرداند (حداقل MIN_SIDE).
     ورودی: v: float؛ خروجی: int.
     برمی‌گرداند: max (MIN_SIDE, int (round (v / ALIGN)) * ALIGN)
     """
@@ -214,7 +214,7 @@ def plan_crop(canvas: tuple[int, int], bbox: tuple[int, int, int, int]):
 
 
 def default_feather(crop_size: tuple[int, int]) -> float:
-    """feather پیش‌فرض.
+    """نرمیِ لبه (feather) پیش‌فرض بر پایهٔ اندازهٔ برش (۲ تا ۱۲ پیکسل).
     ورودی: crop_size: tuple[int, int]؛ خروجی: float.
     برمی‌گرداند: float (min (12.0, max (2.0, 0.008 * max (crop_size))))
     """
@@ -222,7 +222,7 @@ def default_feather(crop_size: tuple[int, int]) -> float:
 
 
 def _png(im: Image.Image) -> bytes:
-    """تابعِ «png». (داخلی)
+    """تصویر را به بایت‌های PNG تبدیل می‌کند.
     ورودی: im: Image.Image؛ خروجی: bytes.
     """
     buf = io.BytesIO()
@@ -271,7 +271,7 @@ def placement_for(bbox: tuple[int, int, int, int], canvas: tuple[int, int]) -> d
 
 
 def _size_of(orig_crop) -> tuple[int, int]:
-    """اندازه. (داخلی)
+    """اندازهٔ (پهنا، ارتفاع) برشِ اصلی را از تصویر یا تاپل درمی‌آورد.
     ورودی: orig_crop؛ خروجی: tuple[int, int].
     """
     if hasattr(orig_crop, "size") and not isinstance(orig_crop, (tuple, list)):

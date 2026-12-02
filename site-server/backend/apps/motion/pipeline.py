@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 
 def audio_root() -> Path:
-    """ریشهٔ صدا.
+    """پوشهٔ ماندگارِ صدای رندرها (data/…/audio)؛ اگر نبود می‌سازد.
     خروجی: Path.
     """
     d = runner.data_dir() / "audio"
@@ -35,7 +35,7 @@ def audio_root() -> Path:
 
 
 def mix_path(render: MotionRender) -> Path | None:
-    """مسیرِ میکس.
+    """مسیرِ فایلِ صدای میکس‌شدهٔ رندر؛ بدونِ صدا ⇒ None.
     ورودی: render: MotionRender؛ خروجی: Path | None.
     فراخوانی‌ها: runner.data_dir.
     """
@@ -58,7 +58,7 @@ def run_qa(store, spec: dict, *, tag: str, max_total: float, geometry: bool = Tr
     cur = {"n": 1, "rounds": 3}
 
     def relay(ev: dict) -> None:
-        """عبوردادن. (تودرتو)
+        """رویدادِ پیشرفتِ حلقهٔ QA را به وضعِ رندر (دور، مرحله، پیام) تبدیل و ذخیره می‌کند.
         ورودی: ev: dict.
         """
         cur.update(n=ev.get("n", cur["n"]), rounds=ev.get("rounds", cur["rounds"]))
@@ -66,7 +66,7 @@ def run_qa(store, spec: dict, *, tag: str, max_total: float, geometry: bool = Tr
             on_progress(ev)
 
     def frames_progress(d: dict) -> None:
-        """پیشرفتِ فریم‌ها. (تودرتو)
+        """پیشرفتِ گرفتنِ فریم‌ها را به رویدادِ QA تبدیل می‌کند.
         ورودی: d: dict.
         فراخوانی‌ها: on_progress، qa.fa.
         """
@@ -97,7 +97,7 @@ def run_qa(store, spec: dict, *, tag: str, max_total: float, geometry: bool = Tr
 
 
 def slim_report(report: dict) -> dict:
-    """گزارشِ سبک‌شده.
+    """گزارشِ QA را برای ذخیره سبک می‌کند (کلیدِ spec حذف).
     ورودی: report: dict؛ خروجی: dict.
     فراخوانی‌ها: qa.summary_fa.
     """
@@ -108,7 +108,7 @@ def slim_report(report: dict) -> dict:
 
 
 def _set(render: MotionRender, state: str, message: str, **fields) -> None:
-    """تنظیم. (داخلی)
+    """وضع و پیامِ رندر (تا ۳۰۰ نویسه) و فیلدهای اضافه را ذخیره می‌کند.
     ورودی: render: MotionRender، state: str، message: str، **fields.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: render.save.
     """
@@ -134,7 +134,7 @@ def prepare_render(render: MotionRender, *, synth=None, asr=None, geometry: bool
     _set(render, MotionRender.State.PREPARING, "کنترلِ کیفیتِ طرح…")
 
     def cancelled() -> bool:
-        """لغوشده. (تودرتو)
+        """آیا کاربر رندر را لغو کرده؟
         خروجی: bool.
         برمی‌گرداند: MotionRender.objects.filter (pk=render.pk,
         state=MotionRender.State.CANCELLED).exists ()

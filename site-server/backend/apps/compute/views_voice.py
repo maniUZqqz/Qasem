@@ -20,7 +20,7 @@ from .models import ComputeNode
 
 
 def _err(exc):
-    """خطا. (داخلی)
+    """پاسخِ خطا از روی استثنا: متنِ خطا + کدِ HTTP همان استثنا (پیش‌فرض ۴۰۰).
     ورودی: exc؛ خروجی: Response.
     برمی‌گرداند: Response ({'error': str (exc)}, status=getattr (exc, 'status', 400))
     """

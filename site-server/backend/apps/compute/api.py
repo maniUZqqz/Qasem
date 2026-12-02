@@ -47,7 +47,8 @@ class NodeAuth(authentication.BaseAuthentication):
     keyword = "Node"
 
     def authenticate(self, request):
-        """احراز هویت.
+        """احرازِ هویتِ گره: سرآیندِ «Authorization: Node <token>» را با ComputeNode ِ فعال می‌سنجد؛
+        نبودِ سرآیند ⇒ None، توکنِ غلط ⇒ ۴۰۱.
         ورودی: request؛ خروجی: None | tuple (2 مقدار).
         مدل‌ها: ComputeNode؛ فراخوانی‌ها: AuthenticationFailed، AnonymousUser، call_with_retry،
         logger.warning، is_lock_error.
@@ -70,7 +71,7 @@ class NodeAuth(authentication.BaseAuthentication):
         return (AnonymousUser(), node)
 
     def authenticate_header(self, request):
-        """احراز هویتِ هدر.
+        """مقدارِ WWW-Authenticate را «Node» می‌دهد تا توکنِ غلط ۴۰۱ بگیرد نه ۴۰۳.
         ورودی: request؛ خروجی: str.
         برمی‌گرداند: 'Node'
         """
@@ -78,7 +79,7 @@ class NodeAuth(authentication.BaseAuthentication):
 
 
 def _node(request) -> ComputeNode:
-    """گره. (داخلی)
+    """گرهٔ احرازشدهٔ درخواست (request.auth)؛ اگر گره نبود خطای دسترسی می‌دهد.
     ورودی: request؛ خروجی: ComputeNode.
     """
     if not isinstance(request.auth, ComputeNode):
@@ -87,20 +88,21 @@ def _node(request) -> ComputeNode:
 
 
 def node_api(*methods):
-    """API گره.
+    """دکوراتورِ نماهای پروتکلِ گره: متدهای مجاز + احرازِ NodeAuth + محافظِ «دیتابیس قفل است» را روی نما می‌گذارد.
     ورودی: *methods؛ خروجی: مقدارِ deco.
     فراخوانی‌ها: functools.wraps، api_view، fn، authentication_classes، logger.warning،
     Response.
     """
     def deco(fn):
-        """تزئین. (تودرتو)
+        """پیچندهٔ node_api: نما را با api_view و NodeAuth و محافظِ قفلِ دیتابیس می‌سازد.
         ورودی: fn؛ خروجی: نتیجهٔ ?.
         فراخوانی‌ها: functools.wraps، api_view، fn، authentication_classes، logger.warning،
         Response.
         """
         @functools.wraps(fn)
         def guarded(request, *a, **kw):
-            """محافظت‌شده. (تودرتو)
+            """اجرای نمای گره؛ اگر SQLite بعد از همهٔ تکرارها قفل بود به‌جای خطای ۵۰۰ پاسخِ ۵۰۳ +
+            Retry-After می‌دهد تا عامل دوباره بفرستد.
             ورودی: request، *a، **kw؛ خروجی: نتیجهٔ fn | Response.
             فراخوانی‌ها: functools.wraps، fn، logger.warning، Response، is_lock_error.
             """
@@ -119,7 +121,7 @@ def node_api(*methods):
 
 
 def job_json(j: ComputeJob, with_payload=False) -> dict:
-    """کار (JSON).
+    """ComputeJob را برای پاسخِ API به dict تبدیل می‌کند؛ با with_payload=True ورودیِ کار هم می‌آید. (JSON)
     ورودی: j: ComputeJob، with_payload = False؛ خروجی: dict.
     فراخوانی‌ها: j.get_state_display، SV.output_url، j.outputs.
     """
@@ -141,7 +143,8 @@ def job_json(j: ComputeJob, with_payload=False) -> dict:
 
 
 def node_json(n: ComputeNode, with_token=False) -> dict:
-    """گره (JSON).
+    """ComputeNode را برای API به dict تبدیل می‌کند (وضعِ آنلاین، توانمندی‌ها، وضعِ به‌روزرسانیِ
+    عامل)؛ توکن فقط با with_token. (JSON)
     ورودی: n: ComputeNode، with_token = False؛ خروجی: dict.
     مدل‌ها: ComputeNodeLog؛ فراخوانی‌ها: update_state.
     """
@@ -258,7 +261,7 @@ def _store_caps(node, incoming: dict) -> None:
 
 @node_api("POST")
 def heartbeat(request):
-    """ضربان.
+    """نمای گره: «ضربانِ زنده‌بودن» — نوبتِ اتصال و نمونهٔ منابع را ثبت می‌کند و وضعِ گره را برمی‌گرداند.
     ورودی: request؛ خروجی: Response.
     فراخوانی‌ها: node_api، _node، report_stats.record_heartbeat، _control،
     _remember_site_errors، Response.
@@ -299,7 +302,8 @@ def _remember_site_errors(node, errors: list) -> None:
 
 @node_api("POST")
 def claim(request):
-    """برداشتن.
+    """نمای گره: «کارِ بعدی را بده» — یک ComputeJob ِ منتظر (مناسبِ توانمندی‌ها و lane ِ گره) را به
+    همین گره می‌سپارد؛ کاری نبود ⇒ پاسخِ خالی.
     ورودی: request؛ خروجی: Response.
     فراخوانی‌ها: node_api، _node، report_stats.record_heartbeat، SV.claim، _control، Response.
     """
@@ -319,7 +323,8 @@ def claim(request):
 
 
 def _job_of(request, uid, adopt=True) -> tuple[ComputeNode, ComputeJob]:
-    """کار. (داخلی)
+    """کارِ uid را برای گرهٔ فعلی برمی‌گرداند؛ کارِ نیمه‌رهاشده را (adopt=True) دوباره به همین گره
+    می‌سپارد، کارِ گرهٔ دیگر ⇒ خطای دسترسی.
     ورودی: request، uid، adopt = True؛ خروجی: tuple[ComputeNode, ComputeJob].
     خطا: exceptions.PermissionDenied؛ فراخوانی‌ها: _node، get_object_or_404، SV.adopt_orphan،
     job.refresh_from_db، exceptions.PermissionDenied.
@@ -348,7 +353,7 @@ def _byte_range(header: str):
 
 @node_api("GET")
 def package(request, uid):
-    """بسته.
+    """نمای گره: بستهٔ ورودیِ کار را (با پشتیبانی از سرآیندِ Range برای ادامهٔ دانلود) استریم می‌کند.
     ورودی: request، uid؛ خروجی: Response | مقدارِ resp.
     فراخوانی‌ها: node_api، _job_of، SV.package، _byte_range، StreamingHttpResponse، path.stat.
     """
@@ -364,7 +369,7 @@ def package(request, uid):
         return resp
 
     def body():
-        """بدن. (تودرتو)
+        """مولدِ بایت‌های فایلِ بسته برای پاسخِ استریم.
         خروجی: generator.
         فراخوانی‌ها: fh.seek.
         """
@@ -386,7 +391,7 @@ def package(request, uid):
 
 @node_api("POST")
 def progress(request, uid):
-    """پیشرفت.
+    """نمای گره: گزارشِ پیشرفتِ کار را می‌گیرد و به SV.progress می‌سپارد.
     ورودی: request، uid؛ خروجی: Response.
     """
     node, job = _job_of(request, uid)
@@ -395,7 +400,7 @@ def progress(request, uid):
 
 @node_api("POST")
 def upload(request, uid):
-    """آپلود.
+    """نمای گره: فایل‌های خروجیِ کار را ذخیره می‌کند و ضربانِ کار را به‌روز می‌کند.
     ورودی: request، uid؛ خروجی: Response.
     فراخوانی‌ها: node_api، _job_of، call_with_retry، Response، SV.save_output.
     """
@@ -408,7 +413,7 @@ def upload(request, uid):
 
 @node_api("POST")
 def finish(request, uid):
-    """پایان.
+    """نمای گره: پایانِ کار — نتیجهٔ موفق/ناموفق (ok، error) را ثبت می‌کند و ComputeJob را می‌بندد.
     ورودی: request، uid؛ خروجی: Response.
     فراخوانی‌ها: node_api، _job_of، SV.finish، Response، model_pull.pull_completed،
     ig_dispatch.on_job_finished.
@@ -653,7 +658,7 @@ def enroll(request):
 
 
 def _queue_settings_json(cfg) -> dict:
-    """تنظیماتِ صف (JSON). (داخلی)
+    """تنظیماتِ صفِ پردازش (بیشینهٔ انتظار، حالتِ دانلود، ...) را برای API به dict تبدیل می‌کند.
     ورودی: cfg؛ خروجی: dict.
     """
     return {"max_wait_hours": cfg.max_wait_hours, "download_mode": cfg.download_mode,
@@ -760,7 +765,7 @@ def node_desired(request, pk):
 # ───────────────────────────── صفِ پردازش (پنل، فقط کارکنان)
 
 def _int(value, default, lo, hi):
-    """عدد صحیح. (داخلی)
+    """مقدار را عددِ صحیح می‌کند و در بازهٔ [lo, hi] نگه می‌دارد؛ ناخوانا ⇒ default.
     ورودی: value، default، lo، hi؛ خروجی: نتیجهٔ max | مقدارِ default.
     """
     try:

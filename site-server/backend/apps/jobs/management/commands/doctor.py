@@ -35,7 +35,7 @@ MARK = {OK: "[ OK ]", WARN: "[WARN]", BAD: "[BAD ]", INFO: "[ .. ]"}
 
 
 def _port_open(host: str, port: int, timeout: float = 0.8) -> bool:
-    """باز کردنِ پورت. (داخلی)
+    """آیا پورتِ host:port در مهلتِ timeout باز است؟
     ورودی: host: str، port: int، timeout: float = 0.8؛ خروجی: bool.
     فراخوانی‌ها: socket.create_connection.
     """
@@ -112,7 +112,7 @@ class Command(BaseCommand):
     # ------------------------------------------------------------ helpers
 
     def add(self, state: str, title: str, detail: str = ""):
-        """افزودن.
+        """یک سطر (وضع، عنوان، جزئیات) به گزارشِ doctor اضافه می‌کند (در حالتِ quiet سطرهای OK نمی‌آیند).
         ورودی: state: str، title: str، detail: str = «».
         """
         if self.quiet and state == OK:
@@ -122,7 +122,7 @@ class Command(BaseCommand):
     # ------------------------------------------------------------ checks
 
     def services(self):
-        """سرویس‌ها.
+        """بررسیِ پشتهٔ بک‌اند و پنل: آیا پاسخ می‌دهند؟
         فراخوانی‌ها: os.getenv، _get.
         یادداشتِ کد: روی سرورِ مستقرشده همه پشتِ nginx هستند؛ نشانی‌ها از .env می‌آیند
         (DOCTOR_*)، پیش‌فرض همان چیدمانِ توسعه
@@ -144,7 +144,7 @@ class Command(BaseCommand):
                          f"{url} — {body}. با start.bat بالا بیاورید.")
 
     def queue(self):
-        """صف.
+        """بررسیِ صف: بروکرِ Celery در دسترس است؟ کارگر آنلاین است؟ حالتِ eager؟
         فراخوانی‌ها: urlparse، _port_open، workers_online، eager_mode، broker_reachable.
         """
         from apps.jobs.services import broker_reachable, eager_mode, workers_online
@@ -169,7 +169,7 @@ class Command(BaseCommand):
                  f" · Redis: {'بله' if broker_reachable(force=True) else 'خیر'}")
 
     def database(self):
-        """دیتابیس.
+        """بررسیِ دیتابیس: اتصال و مایگریشن‌های اجرانشده.
         فراخوانی‌ها: MigrationExecutor، executor.migration_plan، leaf_nodes.
         """
         from django.db import connection
@@ -290,7 +290,7 @@ class Command(BaseCommand):
             self.add(OK, "ویرایش‌های جنگو ادمین بلافاصله روی سایت می‌نشینند", site)
 
     def ai_engines(self):
-        """موتورهای هوش مصنوعی.
+        """بررسیِ موتورهای هوش‌مصنوعی (Ollama، ComfyUI، ...) از روی تنظیمات.
         فراخوانی‌ها: urlparse، _get، _port_open.
         """
         conf = settings.UPMARKET_AI
@@ -329,7 +329,7 @@ class Command(BaseCommand):
         self.add(INFO, "حالت هوش مصنوعی", str(mode))
 
     def media_tools(self):
-        """ابزارهای رسانه.
+        """بررسیِ ابزارهای رسانه (ffmpeg و ...) روی همین دستگاه.
         اثر: اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: missing، subprocess.run، AudioSetup،
         shutil.which.
         """

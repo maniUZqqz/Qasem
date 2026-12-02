@@ -51,7 +51,7 @@ MODE_ALIASES = {"three_d": "3d", "threed": "3d", "3-d": "3d", "3d_look": "3d", "
 
 
 def normalize_mode(mode: str) -> str:
-    """نرمال‌سازیِ حالت.
+    """حالتِ رندرِ هوش‌مصنوعی را به کلیدِ مجازِ MODES می‌رساند؛ ناشناخته ⇒ AIRenderError.
     ورودی: mode: str؛ خروجی: str.
     خطا: AIRenderError؛ فراخوانی‌ها: AIRenderError.
     """
@@ -63,7 +63,7 @@ def normalize_mode(mode: str) -> str:
 
 
 def modes_public() -> list[dict]:
-    """حالت‌ها عمومی.
+    """فهرستِ حالت‌های رندرِ هوش‌مصنوعی برای پنل (کلید، نامِ فارسی، نیاز به «سبک»).
     خروجی: list[dict].
     برمی‌گرداند: [{'key': k, 'fa': v['fa'], 'needs_look': k == 'look'} for (k, v) in MODES.items
     ()]
@@ -110,7 +110,7 @@ def anchor_en(doc: dict) -> str:
 
 
 def build_prompt(doc: dict, mode: str, *, look: str = "", extra: str = "", store=None) -> dict:
-    """ساختِ پرامپت.
+    """پرامپتِ رندرِ هوش‌مصنوعی را از سندِ شخصیت، حالت، سبک و توضیحِ اضافه می‌سازد؛ نامعتبر ⇒ AIRenderError.
     ورودی: doc: dict، mode: str، look: str = «»، extra: str = «»، store = None؛ خروجی: dict.
     خطا: AIRenderError؛ فراخوانی‌ها: looks_compose.compose، AIRenderError، anchor_en.
     """
@@ -192,7 +192,7 @@ def start(c: BrandCharacter, user, *, mode: str = "illustrated", look: str = "",
 # ───────────────────────────── پایانِ کار
 
 def _job_of(row: CharacterAIJob) -> ComputeJob | None:
-    """کار. (داخلی)
+    """ComputeJob ِ ردیفِ کارِ هوش‌مصنوعی را با compute_uid می‌گیرد؛ نبود ⇒ None.
     ورودی: row: CharacterAIJob؛ خروجی: ComputeJob | None.
     برمی‌گرداند: ComputeJob.objects.filter (uid=row.compute_uid).first () if row.compute_uid
     else None
@@ -282,7 +282,8 @@ def refresh(row: CharacterAIJob, user=None) -> CharacterAIJob:
 
 
 def _finalize(row: CharacterAIJob, job: ComputeJob) -> CharacterAIJob:
-    """نهایی‌سازی. (داخلی)
+    """نتیجهٔ کارِ تمام‌شدهٔ گره را می‌خواند، تصویر را با سندِ شخصیت می‌سنجد و رندرِ نهایی را ثبت
+    می‌کند؛ خطا ⇒ AIRenderError.
     ورودی: row: CharacterAIJob، job: ComputeJob؛ خروجی: CharacterAIJob.
     اثر: نوشتن در دیتابیس؛ خطا: AIRenderError؛ فراخوانی‌ها: C.output_path، img.load،
     img.convert، D.normalize، R.sticker، key_background.
@@ -319,7 +320,7 @@ def _finalize(row: CharacterAIJob, job: ComputeJob) -> CharacterAIJob:
 
 
 def job_dict(row: CharacterAIJob) -> dict:
-    """کار (دیکشنری).
+    """ردیفِ کارِ رندرِ هوش‌مصنوعی را برای API به dict تبدیل می‌کند. (دیکشنری)
     ورودی: row: CharacterAIJob؛ خروجی: dict.
     """
     return {"id": row.pk, "character": row.character_id, "mode": row.mode, "mode_fa": MODES.get(row.mode, {}).get("fa", row.mode), "look": row.look, "look_fa": (row.params or {}).get("look_fa", ""),
@@ -328,7 +329,7 @@ def job_dict(row: CharacterAIJob) -> dict:
 
 
 def photo_asset(a: PhotoAsset | None) -> dict | None:
-    """داراییِ عکس.
+    """دارایی را برای API به dict تبدیل می‌کند؛ None ⇒ None.
     ورودی: a: PhotoAsset | None؛ خروجی: dict | None.
     """
     if a is None:

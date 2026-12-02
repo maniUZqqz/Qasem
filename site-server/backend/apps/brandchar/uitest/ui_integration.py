@@ -13,7 +13,7 @@ report = []
 
 
 def check(name, ok, detail=""):
-    """بررسی.
+    """یک بررسیِ خودآزمونِ یکپارچگی را ثبت می‌کند (نام، قبول؟، جزئیات).
     ورودی: name، ok، detail = «».
     """
     report.append((name, bool(ok), detail))

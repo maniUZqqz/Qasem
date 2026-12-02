@@ -101,7 +101,7 @@ def is_system_origin(origin) -> bool:
 
 
 def system_origin_q() -> Q:
-    """q مبدأِ سیستم.
+    """شرطِ Q برای کارهایی که خودِ سیستم می‌سازد (origin با پیشوند یا پسوندِ سیستمی).
     خروجی: Q.
     برمی‌گرداند: Q (origin__startswith=SYSTEM_ORIGIN_PREFIX) | Q (origin__endswith='-' +
     SYSTEM_ORIGIN_PREFIX)
@@ -115,7 +115,7 @@ def is_background_origin(origin, store_id=None) -> bool:
 
 
 def background_origin_q() -> Q:
-    """q مبدأِ پس‌زمینه.
+    """شرطِ Q برای کارهای پس‌زمینه (origin در BACKGROUND_ORIGINS و بدونِ فروشگاه).
     خروجی: Q.
     برمی‌گرداند: Q (origin__in=BACKGROUND_ORIGINS, store__isnull=True)
     """
@@ -166,7 +166,7 @@ def output_url(job: ComputeJob, name: str) -> str:
 
 
 def _file_hash(path) -> str:
-    """هشِ فایل. (داخلی)
+    """SHA-256 ِ فایل را تکه‌تکه حساب می‌کند.
     ورودی: path؛ خروجی: str.
     فراخوانی‌ها: hashlib.sha256، h.hexdigest.
     """
@@ -225,7 +225,7 @@ def parse_window(window: str):
 
 
 def tehran_now(now=None):
-    """اکنونِ تهران.
+    """«ساعتِ دیواریِ» تهران: زمانِ now (پیش‌فرض اکنون) به‌اضافهٔ TEHRAN_OFFSET.
     ورودی: now = None.
     """
     now = now or timezone.now()
@@ -278,7 +278,7 @@ def next_clock_time(hhmm: str, now=None):
 
 @retry_on_lock
 def _insert(job: ComputeJob) -> None:
-    """درج. (داخلی)
+    """نقطهٔ واحدِ درجِ کارِ تازه در دیتابیس.
     ورودی: job: ComputeJob.
     کار: job.save ()
     """
@@ -287,7 +287,7 @@ def _insert(job: ComputeJob) -> None:
 
 @retry_on_lock
 def _save(job: ComputeJob, update_fields=None) -> None:
-    """ذخیره. (داخلی)
+    """نقطهٔ واحدِ ذخیرهٔ کار (با update_fields اختیاری).
     ورودی: job: ComputeJob، update_fields = None.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: job.save.
     """
@@ -299,7 +299,7 @@ def _save(job: ComputeJob, update_fields=None) -> None:
 
 @retry_on_lock
 def _claim_row(pk, node: ComputeNode, now) -> int:
-    """برداشتنِ ردیف. (داخلی)
+    """به‌صورتِ اتمی کارِ QUEUED را برای گره برمی‌دارد (UPDATE شرطی)؛ تعدادِ ردیفِ تغییرکرده را می‌دهد (۱ = گرفتی).
     ورودی: pk، node: ComputeNode، now؛ خروجی: int.
     """
     return ComputeJob.objects.filter(pk=pk, state=ComputeJob.State.QUEUED, node__isnull=True).update(
@@ -309,7 +309,7 @@ def _claim_row(pk, node: ComputeNode, now) -> int:
 
 @retry_on_lock
 def _mark_waited(job: ComputeJob, now) -> None:
-    """علامت‌گذاریِ انتظارکشیده. (داخلی)
+    """مدتِ انتظارِ کار در صف را حساب می‌کند و در waited_s ذخیره می‌کند.
     ورودی: job: ComputeJob، now.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeJob؛ فراخوانی‌ها: job.refresh_from_db.
     """
@@ -321,7 +321,7 @@ def _mark_waited(job: ComputeJob, now) -> None:
 
 @retry_on_lock
 def _bump_jobs_done(node: ComputeNode) -> None:
-    """افزایشِ کار‌ها انجام‌شده. (داخلی)
+    """شمارندهٔ کارهای انجام‌شدهٔ گره را اتمی یکی زیاد می‌کند.
     ورودی: node: ComputeNode.
     کار: ComputeNode.objects.filter (pk=node.pk).update (jobs_done=F ('jobs_done') + 1)
     """
@@ -1001,7 +1001,7 @@ def default_ttl_s(job) -> int:
 
 
 def _ttl_text(seconds: int) -> str:
-    """عمر مفید (متن). (داخلی)
+    """مدتِ ماندگاری را به متنِ فارسیِ «N ساعت / N روز» با رقمِ فارسی تبدیل می‌کند.
     ورودی: seconds: int؛ خروجی: str.
     """
     seconds = int(seconds)

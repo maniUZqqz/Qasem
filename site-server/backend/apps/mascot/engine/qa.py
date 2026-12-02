@@ -27,7 +27,7 @@ ANALYSE_SIDE = 480            # بعد از بریدن تا کادرِ شخصی�
 
 
 def _rgb(hx: str) -> tuple[int, int, int]:
-    """تابعِ «rgb». (داخلی)
+    """رنگِ hex را به (R, G, B) تبدیل می‌کند.
     ورودی: hx: str؛ خروجی: tuple[int, int, int].
     """
     h = hx.lstrip("#")

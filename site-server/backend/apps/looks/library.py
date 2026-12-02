@@ -21,7 +21,7 @@ API_PREFIX = "/api/v1/looks"
 
 
 def _sorted_styles() -> dict[str, dict]:
-    """سبک‌های sorted. (داخلی)
+    """همهٔ سبک‌های داخلی را با برازندگی normalize و مرتب می‌کند و به dict می‌دهد.
     خروجی: dict[str, dict].
     فراخوانی‌ها: schema.normalize_style، fit.with_fit.
     """
@@ -37,7 +37,7 @@ THEMES: dict[str, dict] = {k: schema.normalize_theme(v) for k, v in BUILTIN_THEM
 
 
 def style(key: str) -> dict | None:
-    """سبک.
+    """سبکِ key؛ نبود ⇒ None.
     ورودی: key: str؛ خروجی: dict | None.
     برمی‌گرداند: STYLES.get (str (key or ''))
     """
@@ -45,7 +45,7 @@ def style(key: str) -> dict | None:
 
 
 def theme(key: str) -> dict | None:
-    """تم.
+    """تمِ key؛ نبود ⇒ None.
     ورودی: key: str؛ خروجی: dict | None.
     برمی‌گرداند: THEMES.get (str (key or ''))
     """
@@ -71,7 +71,7 @@ def join(*parts: str) -> str:
 # ───────────────────────────── ردیف‌های عمومی برای API
 
 def entry(key: str, *, detail: bool = False, sample_urls: dict[str, str] | None = None) -> dict:
-    """ورودی.
+    """یک سبک را برای API به dict تبدیل می‌کند؛ detail=True ⇒ همهٔ جزئیات، و sample_urls ⇒ نشانیِ تصویرِ نمونه.
     ورودی: key: str، detail: bool = False، sample_urls: dict[str, str] | None = None؛ خروجی:
     dict.
     فراخوانی‌ها: terms_for، known_as، fit.scene_fragments.
@@ -98,7 +98,7 @@ def entry(key: str, *, detail: bool = False, sample_urls: dict[str, str] | None 
 
 
 def list_entries(sample_urls: dict[str, str] | None = None) -> list[dict]:
-    """فهرستِ ورودی‌ها.
+    """فهرستِ همهٔ سبک‌ها برای API.
     ورودی: sample_urls: dict[str, str] | None = None؛ خروجی: list[dict].
     برمی‌گرداند: [entry (k, sample_urls=sample_urls) for k in STYLES]
     """
@@ -106,7 +106,7 @@ def list_entries(sample_urls: dict[str, str] | None = None) -> list[dict]:
 
 
 def theme_entry(key: str) -> dict:
-    """ورودیِ تم.
+    """یک تم را برای API به dict تبدیل می‌کند.
     ورودی: key: str؛ خروجی: dict.
     """
     t = THEMES[key]
@@ -115,7 +115,7 @@ def theme_entry(key: str) -> dict:
 
 
 def list_themes() -> list[dict]:
-    """فهرستِ تم‌ها.
+    """فهرستِ همهٔ تم‌ها برای API.
     خروجی: list[dict].
     برمی‌گرداند: [theme_entry (k) for k in THEMES]
     """
@@ -123,7 +123,7 @@ def list_themes() -> list[dict]:
 
 
 def groups() -> list[dict]:
-    """گروه‌ها.
+    """گروه‌های سبک‌ها با شمارِ هر گروه.
     خروجی: list[dict].
     """
     counts: dict[str, int] = {}
@@ -133,7 +133,7 @@ def groups() -> list[dict]:
 
 
 def realism_levels() -> list[dict]:
-    """سطح‌های realism.
+    """سطح‌های واقع‌گرایی با شمارِ هر سطح.
     خروجی: list[dict].
     """
     counts: dict[str, int] = {}
@@ -143,7 +143,7 @@ def realism_levels() -> list[dict]:
 
 
 def ad_fits() -> list[dict]:
-    """fits تبلیغ.
+    """«تبلیغ‌های مناسب» با شمارِ سبک‌های هر کدام.
     خروجی: list[dict].
     """
     return [{"key": k, "fa": v["fa"], "count": sum(1 for s in STYLES.values() if k in s["ad_fit"])} for k, v in schema.AD_FITS.items()]
@@ -178,7 +178,7 @@ def matches(row: dict, q: str) -> bool:
 
 def filter_entries(rows: list[dict], *, q: str = "", group: str = "", realism: str = "", ad_fit: str = "", suitability: str = "",
                    family: str = "", product_safe: bool | None = None) -> list[dict]:
-    """فیلترِ ورودی‌ها.
+    """فهرستِ سبک‌ها را با جست‌وجو و فیلترِ گروه، واقع‌گرایی و تبلیغ فیلتر می‌کند.
     ورودی: rows: list[dict]، q: str = «»، group: str = «»، realism: str = «»، ad_fit: str = «»،
     suitability: str = «»، family: str = «»، …؛ خروجی: list[dict].
     فراخوانی‌ها: matches.

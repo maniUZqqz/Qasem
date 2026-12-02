@@ -51,7 +51,7 @@ EXACT_CAPABILITY_FOR_KIND = {
 
 
 def capability_for(kind: str) -> str:
-    """توانایی برای.
+    """قابلیتِ لازم برای نوعِ کار (مثلاً photo، video): اول جدولِ دقیقِ نوع‌ها، وگرنه از روی پیشوندِ نوع.
     ورودی: kind: str؛ خروجی: str.
     """
     kind = kind or ""
@@ -61,7 +61,7 @@ def capability_for(kind: str) -> str:
 
 
 def new_token() -> str:
-    """توکنِ جدید.
+    """توکنِ تصادفیِ امنِ جدید (۳۶ بایت، URL-safe) برای گره.
     خروجی: str.
     برمی‌گرداند: secrets.token_urlsafe (36)
     """
@@ -101,7 +101,7 @@ class ComputeNode(TimeStampedModel):
 
     @property
     def online(self) -> bool:
-        """ویژگیِ محاسبه‌شده (property): آنلاین.
+        """ویژگیِ محاسبه‌شده (property): آیا گره آنلاین است؟ (آخرین ضربان تازه‌تر از مهلتِ آنلاین‌بودن).
         خروجی: bool.
         برمی‌گرداند: bool (self.last_seen and (timezone.now () - self.last_seen).total_seconds
         () < 90)
@@ -123,14 +123,14 @@ class ComputeNode(TimeStampedModel):
         return self.enabled and self.has(capability_for(kind))
 
     def can_start(self, capability: str) -> bool:
-        """آیا امکانِ «شروع» هست؟
+        """آیا گره می‌تواند قابلیتِ capability را (در صورتِ خاموش‌بودنِ دستگاه) خودش روشن کند؟ (از startable).
         ورودی: capability: str؛ خروجی: bool.
         برمی‌گرداند: bool (((self.capabilities or {}).get ('startable') or {}).get (capability))
         """
         return bool(((self.capabilities or {}).get("startable") or {}).get(capability))
 
     def can_run(self, kind: str) -> bool:
-        """آیا امکانِ «اجرا» هست؟
+        """آیا گره فعال است و قابلیتِ لازمِ نوعِ کار را دارد؟
         ورودی: kind: str؛ خروجی: bool.
         برمی‌گرداند: self.enabled and self.has (capability_for (kind))
         """
@@ -217,7 +217,7 @@ class ComputeJob(TimeStampedModel):
 
     @property
     def final(self) -> bool:
-        """ویژگیِ محاسبه‌شده (property): نهایی.
+        """ویژگیِ محاسبه‌شده (property): آیا کار به وضعِ نهایی رسیده؟ (state در FINAL)
         خروجی: bool.
         برمی‌گرداند: self.state in self.FINAL
         """
@@ -225,14 +225,14 @@ class ComputeJob(TimeStampedModel):
 
     @property
     def dir_rel(self) -> str:
-        """ویژگیِ محاسبه‌شده (property): نسبیِ پوشه.
+        """ویژگیِ محاسبه‌شده (property): پوشهٔ نسبیِ فایل‌های کار در MEDIA_ROOT (compute/jobs/<uid>).
         خروجی: str.
         برمی‌گرداند: f'compute/jobs/{self.uid}'
         """
         return f"compute/jobs/{self.uid}"
 
     def outputs(self) -> list:
-        """خروجی‌ها.
+        """فهرستِ خروجی‌های ثبت‌شدهٔ کار (result.outputs).
         خروجی: list.
         برمی‌گرداند: list ((self.result or {}).get ('outputs') or [])
         """
@@ -240,7 +240,7 @@ class ComputeJob(TimeStampedModel):
 
     @property
     def required_capability(self) -> str:
-        """ویژگیِ محاسبه‌شده (property): تواناییِ الزامی.
+        """ویژگیِ محاسبه‌شده (property): قابلیتی که گره باید داشته باشد تا این کار را بگیرد.
         خروجی: str.
         برمی‌گرداند: capability_for (self.kind)
         """
@@ -306,7 +306,7 @@ class ComputeSettings(models.Model):
 
     @classmethod
     def get(cls):
-        """گرفتن. (classmethod)
+        """تنظیماتِ سراسریِ صف (ردیفِ تکِ pk=1)؛ اگر نبود می‌سازد. (classmethod)
         خروجی: مقدارِ obj.
         """
         obj, _ = cls.objects.get_or_create(pk=1)

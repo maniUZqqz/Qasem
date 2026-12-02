@@ -3,14 +3,14 @@ from . import SelfTest, Spec, Verdict, register
 
 
 def build(ctx):
-    """ساخت.
+    """مشخصاتِ کارِ رمزگذاریِ سخت‌افزاری (selftest.ffmpeg) را می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     return Spec("selftest.ffmpeg", {}, timeout_s=300)
 
 
 def check(ctx, job):
-    """بررسی.
+    """گزارشِ ffmpeg.json (NVENC و رمزگشایی) را می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.read_json، ctx.meta، Verdict.passed، Verdict.failed.
     """

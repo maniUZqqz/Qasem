@@ -65,7 +65,7 @@ def persona_row(store):
 
 
 def _pct(v: int) -> str:
-    """درصد. (داخلی)
+    """عددِ درصد را به متن (عددِ صحیح) تبدیل می‌کند.
     ورودی: v: int؛ خروجی: str.
     برمی‌گرداند: str (int (v))
     """
@@ -111,7 +111,7 @@ SAFETY = "Do not invent prices, statistics, result promises or customer reviews.
 
 
 def block_from_data(data: dict, kind: str = "generic", max_chars: int = MAX_CHARS) -> str:
-    """بلوک از داده.
+    """از دادهٔ پرسونا بلوکِ متنیِ «به نامِ برند بنویس» را برای نوعِ تولیدکننده (kind) می‌سازد (حداکثر max_chars).
     ورودی: data: dict، kind: str = «generic»، max_chars: int = MAX_CHARS؛ خروجی: str.
     فراخوانی‌ها: P.normalize، sections، render.
     """
@@ -120,7 +120,7 @@ def block_from_data(data: dict, kind: str = "generic", max_chars: int = MAX_CHAR
     keep = [k for k, _ in secs]
 
     def render() -> str:
-        """رندر. (تودرتو)
+        """بلوکِ متنی را از بخش‌های پرسونا کنار هم می‌چیند.
         خروجی: str.
         """
         return "\n".join(["", *[t for k, t in secs if k in keep], SAFETY]).strip()
@@ -138,7 +138,7 @@ def block_from_data(data: dict, kind: str = "generic", max_chars: int = MAX_CHAR
 
 
 def block(store, kind: str = "generic", max_chars: int = MAX_CHARS) -> str:
-    """بلوک.
+    """بلوکِ پرسوناِ برندِ فروشگاه را (برای تزریق در پرامپت) می‌دهد؛ پرسونای غیرفعال یا خالی ⇒ رشتهٔ خالی.
     ورودی: store، kind: str = «generic»، max_chars: int = MAX_CHARS؛ خروجی: str.
     فراخوانی‌ها: persona_row، block_from_data.
     """

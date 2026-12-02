@@ -48,7 +48,7 @@ VIDEO_NODES = ("VHS_VideoCombine", "SaveVideo", "CreateVideo", "WanImageToVideo"
 
 
 def engine_of(kind: str) -> str:
-    """موتور.
+    """«موتورِ» نوعِ کار (پیشوندِ نوع مثل photo یا video).
     ورودی: kind: str؛ خروجی: str.
     """
     fam = (kind or "").split(".", 1)[0]
@@ -57,7 +57,7 @@ def engine_of(kind: str) -> str:
 
 
 def est_seconds(job, node=None) -> float:
-    """ثانیهٔ تخمین.
+    """برآوردِ زمانِ اجرای کار (ثانیه) از آمارِ همان نوعِ کار روی گره یا مقدارِ پیش‌فرض.
     ورودی: job، node = None؛ خروجی: float.
     """
     stats = ((node.stats if node is not None else None) or {}).get(job.kind) or {}
@@ -81,7 +81,7 @@ def est_seconds(job, node=None) -> float:
 
 
 def job_class(job, node=None) -> str:
-    """کلاسِ کار.
+    """رده‌یِ کار برای نوبت‌دهی: دانلود، کوتاه یا بلند.
     ورودی: job، node = None؛ خروجی: str.
     فراخوانی‌ها: est_seconds.
     """
@@ -98,7 +98,7 @@ def job_class(job, node=None) -> str:
 
 
 def burst_of(settings_obj=None) -> int:
-    """انفجار.
+    """تعدادِ کارهای کوتاهِ پیاپی که پیش از یک کارِ بلند مجازند (burst) از تنظیمات.
     ورودی: settings_obj = None؛ خروجی: int.
     """
     try:
@@ -123,7 +123,7 @@ def order(node, candidates, auto, node_busy: bool = False, burst: int = DEFAULT_
 
 
 def _since(job, now):
-    """از. (داخلی)
+    """زمانی که کار منتظر مانده را (queued_at یا created_at) برمی‌گرداند.
     ورودی: job، now؛ خروجی: bool.
     برمی‌گرداند: job.queued_at or job.created_at or now
     """
@@ -131,7 +131,7 @@ def _since(job, now):
 
 
 def _order_band(node, band, auto, node_busy, burst, now):
-    """نوارِ ترتیب. (داخلی)
+    """کارهای یک نوار (band) را به ترتیبِ عادلانه برای گره می‌چیند: کوتاه‌ها دیر نکنند و بلندها گرسنه نمانند.
     ورودی: node، band، auto، node_busy، burst، now.
     فراخوانی‌ها: job_class، engine_of، _since.
     """
@@ -200,7 +200,7 @@ def after_claim(auto, job, node=None) -> None:
 
 
 def light_only(candidates):
-    """فقطِ نور.
+    """فقط کارهای سبک (LIGHT_KINDS) را نگه می‌دارد.
     ورودی: candidates؛ خروجی: list.
     برمی‌گرداند: [j for j in candidates if j.kind in LIGHT_KINDS]
     """
@@ -218,7 +218,7 @@ def progress_by_kind(now=None, hours: int = 24) -> dict:
     rows: dict = {}
 
     def bump(kind, key, n):
-        """افزایشِ. (تودرتو)
+        """شمارنده‌ی کارها به تفکیکِ نوع و وضع را یکی زیاد می‌کند.
         ورودی: kind، key، n.
         """
         r = rows.setdefault(kind, {"queued": 0, "running": 0, "done": 0, "failed": 0, "cancelled": 0})

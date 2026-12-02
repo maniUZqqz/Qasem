@@ -16,7 +16,7 @@ from . import SelfTest, Verdict, register
 
 
 def virtual(ctx) -> Verdict:
-    """مجازی.
+    """آزمونِ مجازیِ «تصویر به کد»: موتور روی CPU ِ سایت اجرا و حکم می‌دهد.
     ورودی: ctx؛ خروجی: Verdict.
     فراخوانی‌ها: _i2c.run_engine، Verdict.failed، Verdict.passed.
     """

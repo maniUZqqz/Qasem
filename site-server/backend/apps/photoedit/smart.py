@@ -52,7 +52,7 @@ NODE_LABEL = "لوکال (سرورِ پردازش)"
 # ───────────────────────────── انتخابِ مسیر
 
 def _first_for_vision() -> str:
-    """اول برای بینایی. (داخلی)
+    """نامِ مدلِ بینایی پیش‌فرض (از اولویتِ سرویسِ AI).
     خروجی: str.
     فراخوانی‌ها: first_for، priority.config.
     """
@@ -65,7 +65,7 @@ def _first_for_vision() -> str:
 
 
 def _node_online() -> bool:
-    """گره آنلاین. (داخلی)
+    """آیا گرهٔ ویرایشگرِ عکس آنلاین است؟
     خروجی: bool.
     فراخوانی‌ها: services.node_status.
     """
@@ -121,7 +121,7 @@ def _vision(store):
 
 
 def _candidate_models() -> list[str]:
-    """مدل‌های نامزد. (داخلی)
+    """مدل‌های بینایی قابلِ استفاده (به‌ترتیبِ اولویت).
     خروجی: list[str].
     """
     from services.ai.router import TASK_VISION, models_for
@@ -184,7 +184,7 @@ def _why(exc: Exception) -> str:
 # ───────────────────────────── ساختِ پرسش
 
 def _fa(x) -> str:
-    """فارسی. (داخلی)
+    """عدد/متن را به رشته تبدیل می‌کند.
     ورودی: x؛ خروجی: str.
     برمی‌گرداند: str (x)
     """
@@ -227,7 +227,7 @@ _MEASURES = (("p50", "نورِ میانه"), ("p5", "تیره‌ترین"), ("p9
 
 
 def _measures_text(asset) -> str:
-    """measures (متن). (داخلی)
+    """یادداشتِ «اندازه‌گیری‌های عکس» (facts) را برای پرامپت به متن تبدیل می‌کند.
     ورودی: asset؛ خروجی: str.
     """
     facts = asset.facts or {}
@@ -245,7 +245,7 @@ def _measures_text(asset) -> str:
 
 
 def build_prompt(asset, goal: str, base: dict | None = None) -> str:
-    """ساختِ پرامپت.
+    """پرامپتِ «ویرایشِ هوشمندِ عکس با دستور» را از دارایی و هدفِ کاربر و دستورِ پایه می‌سازد.
     ورودی: asset، goal: str، base: dict | None = None؛ خروجی: str.
     فراخوانی‌ها: _measures_text، _catalogue_text.
     """
@@ -307,7 +307,7 @@ def clean_adjust(obj) -> dict:
 
 
 def _noop(tool: str, p: dict) -> bool:
-    """تابعِ «noop». (داخلی)
+    """آیا گامِ پیشنهادی (tool, p) هیچ تغییری نمی‌دهد؟
     ورودی: tool: str، p: dict؛ خروجی: bool.
     """
     if tool in ("auto_tone", "look"):
@@ -346,7 +346,7 @@ def clean_ops(raw) -> list[dict]:
 
 
 def clean_notes(v) -> str:
-    """پاک‌سازیِ یادداشت‌ها.
+    """یادداشت‌های مدل را به یک متنِ تمیز تبدیل می‌کند (فهرست ⇒ چندخطی).
     ورودی: v؛ خروجی: str.
     """
     if isinstance(v, (list, tuple)):
@@ -394,7 +394,7 @@ def fallback_result(asset, reason: str, goal: str = "") -> dict:
 # ───────────────────────────── اجرا
 
 def _image_b64(asset) -> str:
-    """تصویر (Base64). (داخلی)
+    """تصویرِ دارایی را به base64 ِ JPEG برای مدلِ بینایی درمی‌آورد.
     ورودی: asset؛ خروجی: str.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: services.preview_source، img.thumbnail، io.BytesIO،
     save، img.convert، base64.b64encode.

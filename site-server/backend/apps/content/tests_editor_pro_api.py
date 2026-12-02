@@ -59,7 +59,7 @@ class ProWorkspaceApiTests(TestCase):
         self.mute = UploadedVideo.objects.create(store=self.store, title="بی‌صدا", video="uploads/videos/pro_silent.mp4", state="READY", duration=3.0, has_audio=False)
 
     def call(self, method, url, body=None):
-        """تماس.
+        """درخواستِ HTTP با متدِ داده‌شده.
         ورودی: method، url، body = None؛ خروجی: نتیجهٔ fn.
         فراخوانی‌ها: fn.
         """
@@ -69,7 +69,7 @@ class ProWorkspaceApiTests(TestCase):
         return fn(self.base + url, json.dumps(body), content_type="application/json")
 
     def data(self, **extra):
-        """داده.
+        """دادهٔ پروژهٔ نمونه.
         ورودی: **extra؛ خروجی: dict.
         """
         return {"format": {"width": 320, "height": 240, "fps": 25}, "tracks": [
@@ -80,7 +80,7 @@ class ProWorkspaceApiTests(TestCase):
         ], **extra}
 
     def project(self, **extra):
-        """پروژه.
+        """پروژهٔ نمونه می‌سازد.
         ورودی: **extra.
         """
         r = self.call("post", "/editor/projects/", {"title": "پرو", "data": self.data(**extra)})
@@ -89,7 +89,7 @@ class ProWorkspaceApiTests(TestCase):
 
     # ------------------------------------------------------------ catalogue
     def test_catalogue_lists_everything_the_panel_draws_its_choosers_from(self):
-        """آزمون: catalogue lists everything the panel draws its choosers from."""
+        """آزمون: کاتالوگ هر چیزی را که پنل انتخابگرهایش را از آن می‌کشد فهرست می‌کند."""
         c = self.call("get", "/editor/catalogue/").json()
         self.assertGreaterEqual(len(c["color"]["looks"]), 12)
         self.assertTrue({"sliders", "wheels", "curves", "hsl", "looks"} <= set(c["color"]))
@@ -108,7 +108,7 @@ class ProWorkspaceApiTests(TestCase):
 
     # ------------------------------------------------------------ analysis
     def test_waveform_filmstrip_beats_and_speech_are_served_from_a_cache(self):
-        """آزمون: waveform filmstrip beats and speech are served from a cache."""
+        """آزمون: موج، نوارِ فریم، ضرب‌ها و گفتار از کَش سرو می‌شوند."""
         ref = f"video:{self.up.pk}"
         wave = self.call("get", f"/editor/analysis/?ref={ref}&kind=waveform").json()
         self.assertTrue(wave["peaks"] and max(wave["peaks"]) > 0.1)
@@ -129,7 +129,7 @@ class ProWorkspaceApiTests(TestCase):
 
     # ------------------------------------------------------------ exact preview
     def test_the_exact_range_preview_is_a_short_low_resolution_render_of_the_real_graph(self):
-        """آزمون: the exact range preview is a short low resolution render of the real graph."""
+        """آزمون: پیش‌نمایشِ بازهٔ دقیق یک رندرِ کوتاهِ کم‌کیفیتِ گرافِ واقعی است."""
         pid = self.project()
         r = self.call("post", f"/editor/projects/{pid}/preview/", {"t0": 1.0, "t1": 3.0, "height": 240, "data": self.data()})
         self.assertEqual(r.status_code, 202, r.content)
@@ -148,7 +148,7 @@ class ProWorkspaceApiTests(TestCase):
 
     # ------------------------------------------------------------ export + queue
     def test_export_with_a_preset_keeps_a_file_per_export_and_lists_the_queue(self):
-        """آزمون: export with a preset keeps a file per export and lists the queue."""
+        """آزمون: خروجی با پیش‌تنظیم برای هر خروجی یک فایل نگه می‌دارد و صف را فهرست می‌کند."""
         pid = self.project(export={"codec": "h265", "height": 240, "fps": 24, "quality": "small", "audio_kbps": 96})
         r = self.call("post", f"/editor/projects/{pid}/render/", {"quality": "final"})
         self.assertEqual(r.status_code, 202, r.content)
@@ -174,7 +174,7 @@ class ProWorkspaceApiTests(TestCase):
         self.assertEqual(listing["jobs"][0]["preset"], "draft")
 
     def test_export_keeps_only_the_newest_files(self):
-        """آزمون: export keeps only the newest files."""
+        """آزمون: خروجی فقط جدیدترین فایل‌ها را نگه می‌دارد."""
         pid = self.project()
         for _ in range(tasks_editing.KEEP_EXPORTS + 1):
             self.assertEqual(Job.objects.get(pk=self.call("post", f"/editor/projects/{pid}/render/", {"quality": "draft"}).json()["job_id"]).state, "COMPLETED")
@@ -182,7 +182,7 @@ class ProWorkspaceApiTests(TestCase):
         self.assertEqual(len(files), tasks_editing.KEEP_EXPORTS)
 
     def test_editing_goes_on_while_a_render_is_marked_running_and_the_queue_is_bounded(self):
-        """آزمون: editing goes on while a render is marked running and the queue is bounded."""
+        """آزمون: ویرایش ادامه دارد وقتی رندر «در حال اجرا» علامت خورده و صف محدود است."""
         pid = self.project()
         VideoProject.objects.filter(pk=pid).update(state="RENDERING")
         self.assertEqual(self.call("put", f"/editor/projects/{pid}/", {"title": "تازه"}).status_code, 200, "no longer blocked by a render")
@@ -193,7 +193,7 @@ class ProWorkspaceApiTests(TestCase):
         self.assertIn("لغو", r.json()["error"]["message"])
 
     def test_a_render_waiting_for_the_slot_can_be_cancelled(self):
-        """آزمون: a render waiting for the slot can be cancelled."""
+        """آزمون: رندرِ منتظرِ جایگاه را می‌شود لغو کرد."""
         pid = self.project()
         job = Job.objects.create(store=self.store, type=Job.Type.VIDEO_EDIT, state=Job.State.CANCELLED, context={"what": "project", "project_id": pid})
         lock = open(tasks_editing._editing_root() / tasks_editing.RENDER_LOCK, "a+")
@@ -207,7 +207,7 @@ class ProWorkspaceApiTests(TestCase):
         self.assertEqual(VideoProject.objects.get(pk=pid).state, "DRAFT", "a cancelled render leaves the project editable")
 
     def test_a_bad_project_is_refused_before_any_job_is_made(self):
-        """آزمون: a bad project is refused before any job is made."""
+        """آزمون: پروژهٔ بد پیش از ساختنِ کار رد می‌شود."""
         pid = self.project()
         bad = self.data()
         bad["tracks"][0]["clips"][0]["ref"] = "video:424242"
@@ -217,7 +217,7 @@ class ProWorkspaceApiTests(TestCase):
 
     # ------------------------------------------------------------ captions
     def test_captions_say_so_plainly_when_no_node_is_online(self):
-        """آزمون: captions say so plainly when no node is online."""
+        """آزمون: زیرنویس وقتی گره‌ای آنلاین نیست روشن می‌گوید."""
         with patch("services.editing.captions.status", return_value={"node": False, "local": False, "ok": False, "message": captions.OFFLINE_MESSAGE}):
             r = self.call("post", "/editor/captions/", {"ref": f"video:{self.up.pk}", "start": 0, "end": 3, "at": 0})
         self.assertEqual(r.status_code, 503)
@@ -228,7 +228,7 @@ class ProWorkspaceApiTests(TestCase):
         self.assertEqual(self.call("get", "/editor/captions/status/").status_code, 200)
 
     def test_captions_from_a_fake_node_become_timed_caption_clips_with_word_timing(self):
-        """آزمون: captions from a fake node become timed caption clips with word timing."""
+        """آزمون: زیرنویس از گرهٔ ساختگی به کلیپ‌های زمان‌دار با زمانِ کلمه تبدیل می‌شود."""
         heard = {"words": [{"w": "قهوهٔ", "s": 0.1, "e": 0.6}, {"w": "تازه", "s": 0.7, "e": 1.1}, {"w": "برای", "s": 1.2, "e": 1.6}, {"w": "شما", "s": 1.7, "e": 2.2}],
                  "text": "قهوهٔ تازه برای شما", "engine": "node"}
         with patch("services.editing.captions.status", return_value={"node": True, "local": False, "ok": True, "message": ""}), \
@@ -246,7 +246,7 @@ class ProWorkspaceApiTests(TestCase):
         self.assertEqual(job.result["engine"], "node")
 
     def test_a_node_that_fails_or_hears_nothing_gives_a_persian_error_not_a_stuck_job(self):
-        """آزمون: a node that fails or hears nothing gives a persian error not a stuck job."""
+        """آزمون: گره‌ای که شکست می‌خورد یا چیزی نمی‌شنود خطای فارسی می‌دهد نه کارِ گیرکرده."""
         with patch("services.editing.captions.status", return_value={"node": True, "local": False, "ok": True, "message": ""}), \
                 patch("services.editing.captions.transcribe_wav", return_value={"words": [], "text": "", "engine": "node"}):
             r = self.call("post", "/editor/captions/", {"ref": f"video:{self.up.pk}", "start": 0, "end": 3, "at": 0})

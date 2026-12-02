@@ -43,7 +43,7 @@ MAX_ANSWERS = 200
 
 
 def _err(code, message, http=status.HTTP_400_BAD_REQUEST):
-    """خطا. (داخلی)
+    """پاسخِ خطا به شکلِ {code, message} با کدِ HTTP (پیش‌فرض ۴۰۰).
     ورودی: code، message، http = …؛ خروجی: Response.
     برمی‌گرداند: Response ({'code': code, 'message': message}, status=http)
     """

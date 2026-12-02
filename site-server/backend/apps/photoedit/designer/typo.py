@@ -35,7 +35,7 @@ def role_size(role: str, scale: float = 1.0) -> float:
 
 
 def fa_digits(s: str) -> str:
-    """رقم‌های فارسی.
+    """ارقام را به فارسی تبدیل می‌کند.
     ورودی: s: str؛ خروجی: str.
     برمی‌گرداند: str (s).translate (_TO_FA)
     """
@@ -43,7 +43,7 @@ def fa_digits(s: str) -> str:
 
 
 def en_digits(s: str) -> str:
-    """رقم‌های انگلیسی.
+    """ارقام فارسی را به لاتین تبدیل می‌کند.
     ورودی: s: str؛ خروجی: str.
     برمی‌گرداند: str (s).translate (_TO_EN)
     """
@@ -90,7 +90,7 @@ def shorten(text: str, max_chars: int) -> tuple[str, bool]:
 
 
 def measure(layer: dict, canvas_w: int) -> dict:
-    """اندازه‌گیری.
+    """اندازه‌گیریِ بلوکِ متنِ لایه روی بومی با پهنای canvas_w (چیدمانِ textlayer).
     ورودی: layer: dict، canvas_w: int؛ خروجی: dict.
     برمی‌گرداند: textlayer.layout (layer, canvas_w)
     """

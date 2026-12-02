@@ -25,23 +25,23 @@ class ReadmeFa(SimpleTestCase):
         self.text = README.read_text(encoding="utf-8")
 
     def test_every_style_is_in_the_table(self):
-        """آزمون: every style is in the table."""
+        """آزمون: هر سبک در جدول است."""
         missing = [s["id"] for s in catalog.STYLES if f"`{s['id']}`" not in self.text]
         self.assertEqual(missing, [], "run: python motion/tools/gen_style_table.py --update docs/motion/README-fa.md")
 
     def test_the_explanation_covers_what_the_owner_asked(self):
-        """آزمون: the explanation covers what the owner asked."""
+        """آزمون: توضیح آنچه مالک خواسته را می‌پوشاند."""
         for topic in ("کلیدفریم", "منحنی‌های شتاب", "۱۲ اصلِ انیمیشن", "لایه‌ها", "ماسک", "تایپوگرافی", "ریتم", "گذارها", "دوربینِ مجازی",
                       "سامانهٔ سبک", "useCurrentFrame", "interpolate", "spring", "Sequence", "پیکسل‌به‌پیکسل"):
             self.assertIn(topic, self.text, topic)
 
     def test_the_twelve_principles_are_listed(self):
-        """آزمون: the twelve principles are listed."""
+        """آزمون: دوازده اصل فهرست شده‌اند."""
         rows = re.findall(r"^\| (?:۱|۲|۳|۴|۵|۶|۷|۸|۹|۱۰|۱۱|۱۲) \| \*\*", self.text, re.M)
         self.assertEqual(len(rows), 12)
 
     def test_licences_are_recorded(self):
-        """آزمون: licences are recorded."""
+        """آزمون: مجوزها ثبت شده‌اند."""
         for word in ("Remotion", "SIL Open Font License", "Chrome headless shell", "MIT"):
             self.assertIn(word, self.text)
 
@@ -49,7 +49,7 @@ class ReadmeFa(SimpleTestCase):
 class SelftestBlock(SimpleTestCase):
     """گروهِ آزمون‌های «بلوکِ خودآزمون» — 3 آزمون."""
     def blocks(self):
-        """بلوک‌ها.
+        """بلوک‌های سندِ خودآزمون را می‌خواند؛ نبودِ سند ⇒ آزمون رد می‌شود.
         خروجی: list.
         """
         if not SELFTEST_DOC.is_file():
@@ -57,7 +57,7 @@ class SelftestBlock(SimpleTestCase):
         return [json.loads(raw) for raw in re.findall(r"```json\s*\n(.*?)\n```", SELFTEST_DOC.read_text(encoding="utf-8"), re.S)]
 
     def test_block_is_valid_for_the_node_self_test_loader(self):
-        """آزمون: block is valid for the node self test loader."""
+        """آزمون: بلوک برای بارگذارِ خودآزمونِ گره معتبر است."""
         blocks = self.blocks()
         self.assertEqual(len(blocks), 1)
         b = blocks[0]
@@ -68,7 +68,7 @@ class SelftestBlock(SimpleTestCase):
         self.assertIn("device", b["check"]["json_has"])
 
     def test_payload_is_a_valid_spec_and_matches_the_python_selftest(self):
-        """آزمون: payload is a valid spec and matches the python selftest."""
+        """آزمون: payload مشخصاتِ معتبر است و با خودآزمونِ پایتون یکی است."""
         b = self.blocks()[0]
         spec = specs.normalize_spec(b["payload"]["props"]["spec"])
         self.assertEqual(spec["scenes"][0]["type"], "title")
@@ -78,7 +78,7 @@ class SelftestBlock(SimpleTestCase):
             self.assertEqual(b["payload"][k], selftest.PAYLOAD[k])
 
     def test_payload_passes_the_node_validator(self):
-        """آزمون: payload passes the node validator."""
+        """آزمون: payload اعتبارسنجِ گره را می‌گذراند."""
         import sys
 
         proc = str(ROOT / "processing")
@@ -97,7 +97,7 @@ class SelftestBlock(SimpleTestCase):
 class BrowserLookup(SimpleTestCase):
     """گروهِ آزمون‌های «جست‌وجویِ مرورگر» — 1 آزمون."""
     def test_the_browser_downloaded_by_motion_build_is_found(self):
-        """آزمون: the browser downloaded by motion build is found."""
+        """آزمون: مرورگرِ دانلودشده توسطِ motion build پیدا می‌شود."""
         with tempfile.TemporaryDirectory() as tmp:
             exe = Path(tmp) / "motion" / "browser" / "linux64" / "chrome-headless-shell-linux64" / "chrome-headless-shell"
             exe.parent.mkdir(parents=True)

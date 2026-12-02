@@ -19,7 +19,7 @@ NODE = Path(settings.BASE_DIR).parent / "processing" / "engine" / "up3d_engine"
 
 
 def src(path: Path) -> str:
-    """منبع.
+    """متنِ منبعِ فایل.
     ورودی: path: Path؛ خروجی: str.
     """
     return path.read_text(encoding="utf-8")
@@ -28,7 +28,7 @@ def src(path: Path) -> str:
 class CameraFloorContractTests(SimpleTestCase):
     """گروهِ آزمون‌های «contract کفِ camera» — 3 آزمون."""
     def test_the_camera_height_is_clamped_to_the_floor_plus_a_clearance(self):
-        """آزمون: the camera height is clamped to the floor plus a clearance."""
+        """آزمون: ارتفاع دوربین به کف به‌اضافهٔ فاصله گیره می‌شود."""
         text = src(ENGINE / "camera.py")
         self.assertRegex(text, r"CAM_FLOOR_CLEARANCE\s*=\s*0\.0\d+")
         self.assertIn("floor_min = float(getattr(ctx, 'floor_z', 0.0) or 0.0) + CAM_FLOOR_CLEARANCE", text)
@@ -38,14 +38,14 @@ class CameraFloorContractTests(SimpleTestCase):
         self.assertLess(clamp, text.index("locs.append(pos[:])"))
 
     def test_the_floor_of_the_environment_reaches_the_camera(self):
-        """آزمون: the floor of the environment reaches the camera."""
+        """آزمون: کفِ محیط به دوربین می‌رسد."""
         main = src(ENGINE / "main.py")
         self.assertRegex(main, r"ctx\.floor_z\s*=\s*float\(\(environments\.build\(ctx\) or \{\}\)\.get\('floor_z'\) or 0\.0\)")
         envs = src(ENGINE / "environments.py")
         self.assertGreaterEqual(len(re.findall(r"return \{'floor_z': 0\.0", envs)), 5)       # every environment reports its floor
 
     def test_the_clearance_is_a_few_centimetres_not_a_metre(self):
-        """آزمون: the clearance is a few centimetres not a metre."""
+        """آزمون: فاصله چند سانتی‌متر است نه یک متر."""
         m = re.search(r"CAM_FLOOR_CLEARANCE\s*=\s*(0\.\d+)", src(ENGINE / "camera.py"))
         self.assertTrue(0.02 <= float(m.group(1)) <= 0.12, m.group(1))                  # below the platform top (0.06 m) is fine, a metre is not
 
@@ -64,7 +64,7 @@ class DeleteProjectFilesTests(TestCase):
     """Deleting a 3D project also removes the folders of its jobs (review of 2026-11-13: 29 folders / ~33 MB stayed behind)."""
 
     def test_the_job_folders_go_with_the_project(self):
-        """آزمون: the job folders go with the project."""
+        """آزمون: پوشه‌های کار با پروژه می‌روند."""
         import os
         import shutil
         import tempfile

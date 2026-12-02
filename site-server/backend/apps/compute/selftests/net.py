@@ -3,7 +3,7 @@ from . import BOOT_MIN_AGENT, SelfTest, Verdict, register
 
 
 def virtual(ctx):
-    """مجازی.
+    """آزمونِ مجازیِ «قطعِ اینترنت»: نتیجه‌های در انتظارِ ارسال گره (outbox) را از توانمندی‌ها می‌سنجد و حکم می‌دهد.
     ورودی: ctx؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: Verdict.passed، Verdict.failed.
     """

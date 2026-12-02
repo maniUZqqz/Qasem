@@ -15,7 +15,7 @@ from PIL import Image
 
 
 def typo():
-    """تابعِ «typo».
+    """ماژولِ typo ِ تامنیل‌ساز را (با import تنبل) برمی‌گرداند.
     خروجی: مقدارِ _typo.
     """
     from apps.thumbs import typo as _typo
@@ -24,7 +24,7 @@ def typo():
 
 
 def _blit(canvas: Image.Image, layer: Image.Image, x: int, y: int) -> None:
-    """کپیِ پیکسلی. (داخلی)
+    """لایه را در (x, y) روی بوم می‌چسباند (با برشِ بیرون از بوم).
     ورودی: canvas: Image.Image، layer: Image.Image، x: int، y: int.
     فراخوانی‌ها: canvas.alpha_composite، layer.crop.
     """

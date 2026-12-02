@@ -24,7 +24,8 @@ logger = logging.getLogger(__name__)
 
 @shared_task(bind=True)
 def mix_sound_task(self, job_id, script_id, duck=True):
-    """تسکِ Celery: تسکِ صدای میکس.
+    """تسکِ Celery: صدای پس‌زمینه (موسیقی و بسترِ محیطی) را زیرِ صدای گوینده (duck) روی ویدیوی
+    نهاییِ فیلم‌نامه می‌میکسد.
     ورودی: job_id، script_id، duck = True؛ خروجی: مقدارِ result | dict با کلیدهای error.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: Job، VideoScript؛ خطا: RuntimeError؛ فراخوانی‌ها:
     shared_task، job.mark_running، media.store، script.save، job.mark_progress،

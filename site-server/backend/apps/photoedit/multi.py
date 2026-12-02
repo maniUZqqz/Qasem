@@ -43,7 +43,7 @@ class MultiError(services.PhotoError):
 
 
 def _assets(store, ids, lo: int, hi: int, what: str) -> list[PhotoAsset]:
-    """دارایی‌ها. (داخلی)
+    """دارایی‌های فروشگاه را از شناسه‌ها برمی‌دارد؛ تعدادِ خارج از [lo, hi] ⇒ خطا با نامِ what.
     ورودی: store، ids، lo: int، hi: int، what: str؛ خروجی: list[PhotoAsset].
     مدل‌ها: PhotoAsset؛ خطا: MultiError؛ فراخوانی‌ها: MultiError.
     """
@@ -62,7 +62,7 @@ def _assets(store, ids, lo: int, hi: int, what: str) -> list[PhotoAsset]:
 
 
 def _small(asset: PhotoAsset, side: int) -> Image.Image:
-    """کوچک. (داخلی)
+    """نسخهٔ کوچک (ضلعِ side) از دارایی.
     ورودی: asset: PhotoAsset، side: int؛ خروجی: Image.Image.
     """
     img = services.preview_source(asset)
@@ -71,7 +71,7 @@ def _small(asset: PhotoAsset, side: int) -> Image.Image:
 
 
 def _flat(img: Image.Image, bg=(255, 255, 255)) -> Image.Image:
-    """تخت. (داخلی)
+    """تصویر را روی زمینهٔ تخت (پیش‌فرض سفید) می‌گذارد.
     ورودی: img: Image.Image، bg = …؛ خروجی: Image.Image.
     فراخوانی‌ها: img.convert، Image.new، out.paste، img.getchannel.
     """
@@ -83,7 +83,7 @@ def _flat(img: Image.Image, bg=(255, 255, 255)) -> Image.Image:
 
 
 def _store_image(store, user, img: Image.Image, title: str, fmt: str = "jpeg", quality: int = 92) -> PhotoAsset:
-    """تصویرِ فروشگاه. (داخلی)
+    """تصویرِ ساخته‌شده را به‌عنوانِ دارایی تازه در کتابخانه ذخیره می‌کند.
     ورودی: store، user، img: Image.Image، title: str، fmt: str = «jpeg»، quality: int = 92؛
     خروجی: PhotoAsset.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: io.BytesIO، buf.getvalue، services.add_upload، img.save،
@@ -101,7 +101,7 @@ def _store_image(store, user, img: Image.Image, title: str, fmt: str = "jpeg", q
 
 
 def _hex(c: str, default=(255, 255, 255)) -> tuple[int, int, int]:
-    """هگز. (داخلی)
+    """رنگِ hex را به (R, G, B) تبدیل می‌کند؛ نامعتبر ⇒ سفید.
     ورودی: c: str، default = …؛ خروجی: tuple[int, int, int].
     """
     return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) if isinstance(c, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", c) else default
@@ -124,7 +124,7 @@ def _label_tile(text: str, cell: int, color=(55, 65, 81)) -> Image.Image | None:
 
 
 def contact_sheet(store, user, ids, cols: int = 5, cell: int = 300, labels: bool = True, bg: str = "#ffffff") -> PhotoAsset:
-    """برگهٔ تماس.
+    """«شیتِ تماس»: کوچکِ چند عکس را در شبکه‌ای با ستون‌ها و برچسب کنار هم می‌گذارد و دارایی تازه می‌سازد.
     ورودی: store، user، ids، cols: int = 5، cell: int = 300، labels: bool = True، bg: str =
     «#ffffff»؛ خروجی: PhotoAsset.
     خطا: MultiError؛ فراخوانی‌ها: _assets، Image.new، _store_image، MultiError، _hex،
@@ -165,7 +165,7 @@ def contact_sheet(store, user, ids, cols: int = 5, cell: int = 300, labels: bool
 # ───────────────────────────── HDR (ادغامِ نوردهی) و پانوراما
 
 def _bgr(img: Image.Image) -> np.ndarray:
-    """تابعِ «bgr». (داخلی)
+    """تصویر را به آرایهٔ BGR (برای OpenCV) تبدیل می‌کند.
     ورودی: img: Image.Image؛ خروجی: np.ndarray.
     برمی‌گرداند: cv2.cvtColor (np.asarray (_flat (img)), cv2.COLOR_RGB2BGR)
     """
@@ -228,7 +228,7 @@ def _crop_black(a: np.ndarray) -> np.ndarray:
 
 
 def panorama(store, user, ids) -> PhotoAsset:
-    """تابعِ «panorama».
+    """چند عکس را به پانوراما می‌دوزد و دارایی تازه می‌سازد (دست‌کم ۲ عکس).
     ورودی: store، user، ids؛ خروجی: PhotoAsset.
     خطا: MultiError؛ فراخوانی‌ها: _assets، _crop_black، Image.fromarray، _store_image، _bgr،
     cv2.Stitcher_create.
@@ -253,7 +253,7 @@ PROC_FORMATS = {"jpeg": ("jpg", "JPEG"), "png": ("png", "PNG"), "webp": ("webp",
 
 
 def _fit(img: Image.Image, w: int, h: int, how: str, no_upscale: bool) -> Image.Image:
-    """جاسازی. (داخلی)
+    """تصویر را با روشِ how (cover، contain، ...) در کادرِ w×h جا می‌دهد.
     ورودی: img: Image.Image، w: int، h: int، how: str، no_upscale: bool؛ خروجی: Image.Image.
     فراخوانی‌ها: img.resize، r.crop.
     """
@@ -337,7 +337,7 @@ _NO_PATCH = {"id", "type", "src", "parent", "path"}
 
 
 def _nid() -> str:
-    """تابعِ «nid». (داخلی)
+    """شناسهٔ تصادفیِ کوتاه («a» + ۹ هگز).
     خروجی: str.
     برمی‌گرداند: 'a' + uuid.uuid4 ().hex[:9]
     """
@@ -379,7 +379,7 @@ def apply_ops(state: dict, ops_: list[dict], added: dict) -> dict:
 
 
 def action_state(data: dict) -> dict:
-    """وضعیتِ کنش.
+    """حالتِ ادیتور را از ورودیِ اکشنِ چندعکسی می‌سازد.
     ورودی: data: dict؛ خروجی: dict.
     فراخوانی‌ها: render.default_state، apply_ops.
     """

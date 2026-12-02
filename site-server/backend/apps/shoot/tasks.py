@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 @shared_task(ignore_result=True, soft_time_limit=300)
 def analyze_task(session_id: int) -> None:
-    """تسکِ Celery: تحلیلِ تسک.
+    """تسکِ Celery: طرحِ جلسهٔ فیلم‌برداری را با تحلیلِ محصول می‌سازد (services.run_analysis).
     ورودی: session_id: int.
     مدل‌ها: ShootSession؛ فراخوانی‌ها: shared_task، services.run_analysis.
     """
@@ -30,7 +30,7 @@ def analyze_task(session_id: int) -> None:
 
 @shared_task(ignore_result=True, soft_time_limit=900)
 def voice_task(session_id: int) -> None:
-    """تسکِ Celery: تسکِ صدا.
+    """تسکِ Celery: کارِ «صدا»ی جلسهٔ فیلم‌برداری (shoot.voice) را اجرا می‌کند.
     ورودی: session_id: int.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: ShootSession؛ فراخوانی‌ها: shared_task، voice.build_cues،
     logger.exception.
@@ -49,7 +49,7 @@ def voice_task(session_id: int) -> None:
 
 
 def _run_output(output_id: int, user_id, kind: str) -> None:
-    """اجرای خروجی. (داخلی)
+    """خروجیِ جلسه (ویدیو یا پوستر) را رندر می‌کند و وضع و پیشرفتش را در ShootOutput می‌نویسد.
     ورودی: output_id: int، user_id، kind: str.
     مدل‌ها: ShootOutput؛ فراخوانی‌ها: services.set_output، fn، logger.exception، get_user_model.
     """
@@ -65,7 +65,7 @@ def _run_output(output_id: int, user_id, kind: str) -> None:
     services.set_output(output, state=ShootOutput.State.RUNNING, progress=0.02, message="شروع شد")
 
     def progress(frac: float, message: str) -> None:
-        """پیشرفت. (تودرتو)
+        """پیشرفتِ رندر (۰ تا ۰٫۹۹) و پیام را در خروجی ذخیره می‌کند.
         ورودی: frac: float، message: str.
         کار: services.set_output (output, progress=round (min (0.99, max (0.0, frac)), 3),
         message=message[:300])
@@ -85,7 +85,7 @@ def _run_output(output_id: int, user_id, kind: str) -> None:
 
 @shared_task(ignore_result=True, soft_time_limit=1800)
 def render_video_task(output_id: int, user_id=None) -> None:
-    """تسکِ Celery: رندرِ تسکِ ویدیو.
+    """تسکِ Celery: خروجیِ ویدیوییِ جلسه را رندر می‌کند.
     ورودی: output_id: int، user_id = None.
     کار: _run_output (output_id, user_id, ShootOutput.Kind.VIDEO)
     """
@@ -94,7 +94,7 @@ def render_video_task(output_id: int, user_id=None) -> None:
 
 @shared_task(ignore_result=True, soft_time_limit=600)
 def render_poster_task(output_id: int, user_id=None) -> None:
-    """تسکِ Celery: رندرِ تسکِ پوستر.
+    """تسکِ Celery: خروجیِ پوسترِ جلسه را رندر می‌کند.
     ورودی: output_id: int، user_id = None.
     کار: _run_output (output_id, user_id, ShootOutput.Kind.POSTER)
     """

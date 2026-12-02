@@ -27,7 +27,7 @@ BRAND = {"product_name": "چغر", "brand": "چغر", "tagline": "با چغر چ
 
 
 def _available(node):
-    """در دسترس. (داخلی)
+    """آیا گره رندرِ سه‌بعدی (Blender) را بلد است؟
     ورودی: node؛ خروجی: tuple (2 مقدار).
     """
     kinds = (node.capabilities or {}).get("kinds")
@@ -54,7 +54,7 @@ def stage_doc(reg):
 
 
 def phone_doc(reg):
-    """سندِ phone.
+    """سندِ صحنهٔ «گوشی» را برای آزمون می‌سازد.
     ورودی: reg؛ خروجی: مقدارِ doc.
     فراخوانی‌ها: templates.build.
     """
@@ -91,7 +91,7 @@ def _package(doc_fn, profile_overrides):
 
 
 def build_stage(ctx):
-    """ساختِ مرحله.
+    """مشخصاتِ کارِ رندرِ صحنهٔ آزمونِ استیج را (رزولوشنِ کم) می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     pkg = _package(stage_doc, {"resolution": 480, "samples": 24})
@@ -100,7 +100,7 @@ def build_stage(ctx):
 
 
 def build_phone(ctx):
-    """ساختِ phone.
+    """مشخصاتِ کارِ رندرِ صحنهٔ گوشی را می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     pkg = _package(phone_doc, {"resolution": 540, "samples": 24, "frame_step": 3})
@@ -130,7 +130,7 @@ def _image_ok(raw):
 
 
 def check_stage(ctx, job):
-    """بررسیِ مرحله.
+    """خروجیِ رندرِ استیج را می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: _device_check، Verdict.passed، Verdict.failed، ctx.read_output، _image_ok،
     job.outputs.
@@ -155,7 +155,7 @@ def check_stage(ctx, job):
 
 
 def check_phone(ctx, job):
-    """بررسیِ phone.
+    """خروجی‌های رندرِ گوشی را می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: _device_check، Verdict.passed، Verdict.failed، ctx.read_output، job.outputs،
     ctx.meta.

@@ -15,7 +15,7 @@ from . import services as U
 class SilentFallbackTests(TestCase):
     """گروهِ آزمون‌های «جایگزینِ silent» — 3 آزمون."""
     def _job(self, params):
-        """کار. (داخلی)
+        """کارِ رندر با کاربرِ ساختگی و پارامترهای داده‌شده می‌سازد.
         ورودی: params؛ خروجی: نتیجهٔ request_job.
         مدل‌ها: User؛ فراخوانی‌ها: objects.create_user، U.create_project، U.process_plan،
         U.request_job.
@@ -27,25 +27,25 @@ class SilentFallbackTests(TestCase):
 
     @staticmethod
     def _info():
-        """اطلاعات. (داخلی، static)
+        """اطلاعاتِ ساختگیِ رندر (فریم‌ها، گام، رزولوشن). (static)
         خروجی: dict با کلیدهای frames/frame_step/resolution.
         """
         return {"frames": 12, "frame_step": 1, "resolution": (640, 360)}
 
     def test_a_voice_service_error_without_the_flag_still_fails_as_before(self):
-        """آزمون: a voice service error without the flag still fails as before."""
+        """آزمون: خطای سرویسِ صدا بدونِ پرچم مثلِ قبل شکست می‌خورد."""
         job = self._job({})
         with mock.patch.object(U.pipeline, "prepare", side_effect=TTSError("Error code: 402 - Payment Required")):
             with self.assertRaises(TTSError):
                 U.process_prepare(job)
 
     def test_with_the_flag_the_render_continues_silently_and_says_so(self):
-        """آزمون: with the flag the render continues silently and says so."""
+        """آزمون: با پرچم رندر بی‌صدا ادامه می‌دهد و می‌گوید."""
         job = self._job({"silent_fallback": True})
         calls = []
 
         def prepare(doc, job_dir, profile, tts_settings=None, **kw):
-            """آماده‌سازی. (تودرتو)
+            """جایگزینِ آماده‌سازی که خطای سرویسِ صدا می‌اندازد یا بی‌صدا ادامه می‌دهد.
             ورودی: doc، job_dir، profile، tts_settings = None، **kw؛ خروجی: نتیجهٔ _info.
             خطا: TTSError؛ فراخوانی‌ها: self._info، TTSError.
             """
@@ -65,7 +65,7 @@ class SilentFallbackTests(TestCase):
         self.assertNotEqual(job.state, "FAILED")
 
     def test_another_kind_of_error_is_never_swallowed_by_the_flag(self):
-        """آزمون: another kind of error is never swallowed by the flag."""
+        """آزمون: خطای نوعِ دیگر هرگز با پرچم بلعیده نمی‌شود."""
         job = self._job({"silent_fallback": True})
         with mock.patch.object(U.pipeline, "prepare", side_effect=RuntimeError("blender missing")):
             with self.assertRaises(RuntimeError):

@@ -122,7 +122,7 @@ _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
 def slug(text: str, fallback: str = "preset") -> str:
-    """شناسهٔ متنی.
+    """متن را به کلیدِ ASCII (slug) تبدیل می‌کند؛ خالی ⇒ fallback.
     ورودی: text: str، fallback: str = «preset»؛ خروجی: str.
     """
     s = _KEY.sub("_", (text or "").lower().strip()).strip("_")
@@ -130,7 +130,7 @@ def slug(text: str, fallback: str = "preset") -> str:
 
 
 def _str(v: Any, default: str = "") -> str:
-    """رشته. (داخلی)
+    """مقدار را متنِ تمیز می‌کند؛ None ⇒ default.
     ورودی: v: Any، default: str = «»؛ خروجی: str.
     برمی‌گرداند: default if v is None else str (v).strip ()
     """
@@ -138,7 +138,7 @@ def _str(v: Any, default: str = "") -> str:
 
 
 def _str_list(v: Any, limit: int = 40) -> list[str]:
-    """رشته (فهرست). (داخلی)
+    """مقدار را به فهرستِ متن‌های تمیز (حداکثر limit) تبدیل می‌کند؛ رشته ⇒ جداشده با ویرگول.
     ورودی: v: Any، limit: int = 40؛ خروجی: list[str].
     """
     if isinstance(v, str):
@@ -147,7 +147,7 @@ def _str_list(v: Any, limit: int = 40) -> list[str]:
 
 
 def _palette(v: Any) -> list[str]:
-    """پالت رنگ. (داخلی)
+    """پالتِ رنگ را به فهرستِ hex ِ معتبر تبدیل می‌کند.
     ورودی: v: Any؛ خروجی: list[str].
     """
     out = []
@@ -195,7 +195,7 @@ def normalize_style(data: dict | None) -> dict:
 
 
 def _model(v: Any) -> str:
-    """مدل. (داخلی)
+    """نامِ مدلِ تولیدِ تصویر را (با نام‌های مستعار) به نامِ استاندارد می‌رساند.
     ورودی: v: Any؛ خروجی: str.
     """
     v = MODEL_ALIASES.get(str(v or ""), str(v or ""))
@@ -223,7 +223,7 @@ def normalize_gen(v: Any) -> dict:
 
 
 def normalize_theme(data: dict | None) -> dict:
-    """نرمال‌سازیِ تم.
+    """داده‌های یک تم را به شکلِ استاندارد درمی‌آورد (نام‌ها، پالت، حس، تایپوگرافی).
     ورودی: data: dict | None؛ خروجی: dict.
     فراخوانی‌ها: _palette، _str_list، _str.
     """

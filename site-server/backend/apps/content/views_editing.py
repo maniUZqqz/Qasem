@@ -60,21 +60,21 @@ class UploadedVideoSerializer(serializers.ModelSerializer):
         ]
 
     def get_findings(self, obj) -> list:
-        """گرفتنِ یافته‌ها.
+        """فیلدِ findings: مشکل‌های آشکارِ ویدیو از روی facts (analysis.obvious_problems).
         ورودی: obj؛ خروجی: list.
         برمی‌گرداند: analysis.obvious_problems (obj.facts or {})
         """
         return analysis.obvious_problems(obj.facts or {})
 
     def get_video_url(self, obj) -> str | None:
-        """گرفتنِ نشانیِ ویدیو.
+        """نشانیِ ویدیوی اصلی؛ بدونِ فایل ⇒ None.
         ورودی: obj؛ خروجی: str | None.
         برمی‌گرداند: obj.video.url if obj.video else None
         """
         return obj.video.url if obj.video else None
 
     def get_edited_url(self, obj) -> str | None:
-        """گرفتنِ نشانیِ ویرایش‌شده.
+        """نشانیِ ویدیوی ویرایش‌شده؛ بدونِ فایل ⇒ None.
         ورودی: obj؛ خروجی: str | None.
         برمی‌گرداند: obj.edited.url if obj.edited else None
         """

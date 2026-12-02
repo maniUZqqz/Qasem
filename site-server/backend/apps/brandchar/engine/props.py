@@ -17,7 +17,7 @@ WOOD = "#b0763c"
 
 
 def _p(cmds, fill=None, stroke=None, sw=0.0, op=1.0, cap="round"):
-    """تابعِ «p». (داخلی)
+    """مسیرِ برداریِ وسیله را با پُر/خط/شفافیت می‌سازد.
     ورودی: cmds، fill = None، stroke = None، sw = 0.0، op = 1.0، cap = «round»؛ خروجی: نتیجهٔ P.
     برمی‌گرداند: V.P (cmds, fill=fill, stroke=stroke, sw=sw, op=op, cap=cap)
     """
@@ -29,7 +29,7 @@ def draw(kind: str, colour: str, ink: str, k: float = 1.0, *, ow: float = 0.0) -
     ou = ink if ow > 0 else None
 
     def sh(cmds, fill, w=None):
-        """اسکریپت شل. (تودرتو)
+        """مسیرِ سایه‌دارِ وسیله با رنگِ حاشیهٔ ou را می‌سازد.
         ورودی: cmds، fill، w = None؛ خروجی: نتیجهٔ _p.
         برمی‌گرداند: _p (cmds, fill=fill, stroke=ou, sw=(ow if w is None else w) if ou else 0.0)
         """

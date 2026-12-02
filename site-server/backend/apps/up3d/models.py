@@ -49,7 +49,8 @@ class AiSettings(models.Model):
 
     @classmethod
     def get(cls):
-        """گرفتن. (classmethod)
+        """تنظیماتِ هوش‌مصنوعیِ up3d (ردیفِ تک)؛ اگر نبود می‌سازد (و کلیدِ API را از محیط پر
+        می‌کند). (classmethod)
         خروجی: مقدارِ obj.
         اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: objects.get_or_create.
         """
@@ -64,7 +65,7 @@ class AiSettings(models.Model):
         return obj
 
     def llm(self):
-        """مدل زبانی.
+        """تنظیماتِ اتصال به مدلِ زبانی (نشانی، کلید، مدل، ...) به‌شکلِ dict.
         خروجی: dict با کلیدهای base_url/api_key/model/temperature.
         برمی‌گرداند: {'base_url': self.base_url, 'api_key': self.api_key, 'model': self.model,
         'temperature': self.temperature}
@@ -102,7 +103,7 @@ class AiSettings(models.Model):
             return plain
 
     def tts(self):
-        """گفتار.
+        """تنظیماتِ اتصال به تبدیلِ متن به گفتار؛ خاموش ⇒ None.
         خروجی: dict با کلیدهای api_key | dict با کلیدهای base_url/api_key/model.
         """
         if not self.tts_enabled:
@@ -134,7 +135,7 @@ class Project(models.Model):
         return self.title
 
     def latest_video(self):
-        """ویدیوی آخرین.
+        """آخرین ویدیوی رندرشدهٔ پروژه (کارِ render ِ تمام‌شده)؛ نبود ⇒ None.
         خروجی: نتیجهٔ first.
         برمی‌گرداند: self.jobs.filter (kind='render', state='COMPLETED').order_by
         ('-finished').first ()
@@ -167,7 +168,7 @@ class SceneVersion(models.Model):
 
 
 def _token():
-    """توکن. (داخلی)
+    """توکنِ تصادفیِ امنِ جدید (۳۲ بایت، URL-safe) برای کارگر.
     خروجی: نتیجهٔ token_urlsafe.
     برمی‌گرداند: secrets.token_urlsafe (32)
     """
@@ -198,7 +199,7 @@ class Worker(models.Model):
 
     @property
     def online(self):
-        """ویژگیِ محاسبه‌شده (property): آنلاین.
+        """ویژگیِ محاسبه‌شده (property): آیا کارگر آنلاین است؟ (آخرین ضربان تازه‌تر از مهلت).
         خروجی: نتیجهٔ bool.
         برمی‌گرداند: bool (self.last_seen and (timezone.now () - self.last_seen).total_seconds
         () < 90)
@@ -207,14 +208,14 @@ class Worker(models.Model):
 
     @property
     def has_gpu(self):
-        """ویژگیِ محاسبه‌شده (property): آیا «GPU» وجود دارد؟.
+        """ویژگیِ محاسبه‌شده (property): آیا کارگر GPU دارد؟ (از توانمندی‌ها)
         خروجی: نتیجهٔ bool.
         برمی‌گرداند: bool ((self.capabilities or {}).get ('gpu'))
         """
         return bool((self.capabilities or {}).get('gpu'))
 
     def accepts(self, profile_asset):
-        """متدِ «accepts».
+        """آیا این کارگر پروفایلِ رندرِ داده‌شده را می‌پذیرد؟ (فهرستِ پروفایل‌ها و GPU).
         ورودی: profile_asset؛ خروجی: bool.
         """
         if self.profiles:
@@ -266,20 +267,20 @@ class Job(models.Model):
 
     @property
     def final(self):
-        """ویژگیِ محاسبه‌شده (property): نهایی.
+        """ویژگیِ محاسبه‌شده (property): آیا کار به وضعِ نهایی رسیده؟ (state در FINAL)
         خروجی: bool.
         برمی‌گرداند: self.state in FINAL
         """
         return self.state in FINAL
 
     def dir_rel(self):
-        """نسبیِ پوشه.
+        """پوشهٔ نسبیِ فایل‌های کار (jobs/<uid>).
         برمی‌گرداند: 'jobs/%s' % self.uid
         """
         return 'jobs/%s' % self.uid
 
     def add_log(self, line, save=True):
-        """افزودنِ ثبت لاگ.
+        """یک خط با مهرِ ساعت به لاگِ کار اضافه می‌کند (و با save=True ذخیره می‌کند).
         ورودی: line، save = True.
         اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: self.save، timezone.localtime.
         """
@@ -290,7 +291,7 @@ class Job(models.Model):
             self.save(update_fields=['log'])
 
     def set_state(self, state, message='', owner=None):
-        """تنظیمِ وضعیت.
+        """وضعِ کار را عوض می‌کند (با پیام و مالکِ اختیاری) و تغییر را در لاگِ کار می‌نویسد.
         ورودی: state، message = «»، owner = None.
         اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: self.save، self.add_log.
         """

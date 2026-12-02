@@ -58,7 +58,7 @@ _IN_RUN = contextvars.ContextVar("nm_deferred_run", default=False)
 
 
 def in_deferred_run() -> bool:
-    """در اجرای به‌تعویق‌افتاده.
+    """آیا کدِ جاری داخلِ اجرای یک «درخواستِ صف‌دارِ هوش‌مصنوعی» است؟
     خروجی: bool.
     برمی‌گرداند: bool (_IN_RUN.get ())
     """
@@ -74,14 +74,14 @@ class StillDown(Exception):
 # ───────────────────────────── ویژگی‌ها (فهرستِ سفید)
 
 def _used_ai_flag(result) -> bool:
-    """پرچمِ هوش مصنوعیِ استفاده‌شده. (داخلی)
+    """آیا نتیجه می‌گوید هوش‌مصنوعی به‌کار رفته (ai_used=True)؟
     ورودی: result؛ خروجی: bool.
     """
     return bool(isinstance(result, dict) and (result.get("ai_used") is True or (result.get("ai") or {}).get("used") is True))
 
 
 def _used_via(result) -> bool:
-    """استفاده‌شده از طریقِ. (داخلی)
+    """آیا نتیجه با via ِ ai یا mixed آمده است؟
     ورودی: result؛ خروجی: bool.
     برمی‌گرداند: bool (isinstance (result, dict) and result.get ('via') in ('ai', 'mixed'))
     """
@@ -89,7 +89,7 @@ def _used_via(result) -> bool:
 
 
 def _used_source_ai(result) -> bool:
-    """هوش مصنوعیِ منبعِ استفاده‌شده. (داخلی)
+    """آیا نتیجه source=ai دارد؟
     ورودی: result؛ خروجی: bool.
     برمی‌گرداند: bool (isinstance (result, dict) and result.get ('source') == 'ai')
     """
@@ -97,7 +97,7 @@ def _used_source_ai(result) -> bool:
 
 
 def _always(_result) -> bool:
-    """همیشه. (داخلی)
+    """همیشه True — برای ویژگی‌هایی که هر نتیجه را «هوش‌مصنوعی‌استفاده‌شده» می‌شمارند.
     ورودی: _result؛ خروجی: bool.
     برمی‌گرداند: True
     """
@@ -136,7 +136,7 @@ FEATURES: dict[str, dict] = {
 
 
 def _resolve(path: str):
-    """تعیین. (داخلی)
+    """مسیرِ «ماژول:نام» را import می‌کند و همان شیء را برمی‌گرداند.
     ورودی: path: str؛ خروجی: نتیجهٔ getattr.
     """
     mod, _, name = path.partition(":")
@@ -146,7 +146,7 @@ def _resolve(path: str):
 # ───────────────────────────── فایلِ نتیجه
 
 def _dir() -> Path:
-    """پوشه. (داخلی)
+    """پوشهٔ ماندگارِ درخواست‌های صف‌دار (NM_DATA_DIR/ai-deferred)؛ اگر نبود می‌سازد.
     خروجی: Path.
     """
     p = Path(settings.NM_DATA_DIR) / "ai-deferred"
@@ -155,7 +155,7 @@ def _dir() -> Path:
 
 
 def _file(uid) -> Path:
-    """فایل. (داخلی)
+    """مسیرِ فایلِ JSON ِ درخواستِ uid؛ uid ِ نامعتبر ⇒ خطا.
     ورودی: uid؛ خروجی: Path.
     خطا: ValueError؛ فراخوانی‌ها: isalnum، ValueError، _dir.
     """
@@ -166,7 +166,7 @@ def _file(uid) -> Path:
 
 
 def _write(uid, doc: dict) -> None:
-    """نوشتن. (داخلی)
+    """سندِ وضعِ درخواست را در فایلِ JSON می‌نویسد (اول .tmp، بعد جایگزینی).
     ورودی: uid، doc: dict.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: _file، tmp.write_text.
     """
@@ -177,7 +177,7 @@ def _write(uid, doc: dict) -> None:
 
 
 def _read(uid) -> dict | None:
-    """خواندن. (داخلی)
+    """سندِ JSON ِ درخواست را می‌خواند؛ نبود یا خراب ⇒ None.
     ورودی: uid؛ خروجی: dict | None.
     فراخوانی‌ها: read_text، _file.
     """
@@ -253,7 +253,7 @@ def _worth_queueing() -> bool:
 # ───────────────────────────── صف
 
 def _key(feature, store_id, params) -> str:
-    """کلید. (داخلی)
+    """کلیدِ یکتای درخواست (SHA1 ِ ۲۰ نویسه) از روی ویژگی، فروشگاه و پارامترها — برای جلوگیری از ثبتِ تکراری.
     ورودی: feature، store_id، params؛ خروجی: str.
     فراخوانی‌ها: hexdigest، hashlib.sha1.
     """
@@ -264,14 +264,14 @@ def _key(feature, store_id, params) -> str:
 
 
 def pending_rows():
-    """ردیف‌های در انتظار.
+    """ردیف‌های «جایگزین» (ComputeJob از نوعِ PARK_KIND) که منتظرِ روشن‌شدنِ سرورِ پردازش‌اند.
     خروجی: list.
     """
     return [ph for ph in ComputeJob.objects.filter(kind=PARK_KIND, state=ComputeJob.State.QUEUED) if (ph.payload or {}).get("deferred")]
 
 
 def pending_count() -> int:
-    """تعدادِ در انتظار.
+    """تعدادِ درخواست‌های صف‌داری که هنوز منتظرند.
     خروجی: int.
     برمی‌گرداند: len (pending_rows ())
     """
@@ -279,7 +279,7 @@ def pending_count() -> int:
 
 
 def recent_done_count(hours: int = 48) -> int:
-    """تعدادِ انجام‌شدهٔ اخیر.
+    """تعدادِ درخواست‌های صف‌دارِ تمام‌شده در hours ساعتِ اخیر (پیش‌فرض ۴۸) از روی فایل‌های نتیجه.
     ورودی: hours: int = 48؛ خروجی: int.
     فراخوانی‌ها: glob، _dir، p.stat، _read.
     """
@@ -336,7 +336,7 @@ def defer(feature: str, store, params: dict, *, user=None, reason: str = "") -> 
 
 
 def _public(ph) -> dict:
-    """عمومی. (داخلی)
+    """ردیفِ جایگزینِ یک درخواست را برای پنل به dict تبدیل می‌کند (شناسه، ویژگی، برچسب، وضع).
     ورودی: ph؛ خروجی: dict.
     """
     d = (ph.payload or {}).get("deferred") or {}
@@ -347,7 +347,7 @@ def _public(ph) -> dict:
 
 
 def _row(uid):
-    """ردیف. (داخلی)
+    """ردیفِ جایگزینِ درخواستِ uid را برمی‌گرداند؛ نبود ⇒ None.
     ورودی: uid؛ خروجی: نتیجهٔ first.
     برمی‌گرداند: ComputeJob.objects.filter (uid=uid, kind=PARK_KIND).first ()
     """
@@ -420,7 +420,7 @@ def _on_end(ph, state: str, message: str = "") -> None:
 
 
 def cancel(uid) -> bool:
-    """لغو.
+    """درخواستِ صف‌دار را لغو می‌کند (فقط اگر هنوز QUEUED و قابلِ لغو باشد)؛ True/False.
     ورودی: uid؛ خروجی: bool.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: _row، ph.save، on_cancelled.
     """
@@ -448,7 +448,7 @@ def on_cancelled(ph) -> None:
 # ───────────────────────────── اجرا
 
 def _finish(ph, feature, state, **extra) -> None:
-    """پایان. (داخلی)
+    """درخواست را با وضعِ نهایی (انجام یا خطا) می‌بندد و سندِ نتیجه را می‌نویسد.
     ورودی: ph، feature، state، **extra.
     فراخوانی‌ها: _write، call_with_retry، _on_end.
     """
@@ -462,7 +462,7 @@ def _finish(ph, feature, state, **extra) -> None:
 
 
 def _requeue(ph, why: str) -> None:
-    """بازگرداندن به صفِ. (داخلی)
+    """درخواست را با شمارندهٔ تلاشِ بیشتر دوباره در صف می‌گذارد (مثلاً چون گره هنوز آماده نبود).
     ورودی: ph، why: str.
     فراخوانی‌ها: call_with_retry.
     """
@@ -561,7 +561,7 @@ def wake(now=None, limit: int = WAKE_PER_MINUTE) -> int:
 
 
 def _sweep_files() -> None:
-    """جاروکردنِ فایل‌ها. (داخلی)
+    """فایل‌های نتیجهٔ قدیمی‌تر از RESULT_KEEP_S را پاک می‌کند.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: glob، _dir، p.unlink، p.stat.
     """
     cutoff = time.time() - RESULT_KEEP_S

@@ -27,7 +27,7 @@ def _venv_bin(root, name):
 
 
 def python_for(project):
-    """python برای.
+    """مسیرِ پایتونِ venv ِ اختصاصیِ پروژه (در نبودِ venv، پایتونِ خودِ سایت).
     ورودی: project.
     """
     py = _venv_bin(str(project.path), 'python')
@@ -35,7 +35,7 @@ def python_for(project):
 
 
 def has_own_env(project):
-    """آیا «محیطِ خودی» وجود دارد؟
+    """آیا پروژه venv ِ اختصاصیِ خودش را دارد؟
     ورودی: project؛ خروجی: نتیجهٔ exists.
     برمی‌گرداند: os.path.exists (_venv_bin (str (project.path), 'python'))
     """
@@ -43,7 +43,7 @@ def has_own_env(project):
 
 
 def status(project):
-    """وضعیت.
+    """وضعِ نصبِ وابستگی‌های پروژه (فایلِ وضعیت) را می‌خواند؛ خطا ⇒ مقدارِ پیش‌فرض.
     ورودی: project؛ خروجی: نتیجهٔ strip | str.
     """
     try:
@@ -54,7 +54,7 @@ def status(project):
 
 
 def log_tail(project, n=6000):
-    """ثبت لاگِ دنباله.
+    """آخرین n نویسهٔ لاگِ نصبِ وابستگی‌ها؛ نبودِ لاگ ⇒ رشتهٔ خالی.
     ورودی: project، n = 6000؛ خروجی: str.
     """
     try:
@@ -65,7 +65,7 @@ def log_tail(project, n=6000):
 
 
 def _set(project, value):
-    """تنظیم. (داخلی)
+    """وضعِ نصب را در فایلِ وضعیتِ پروژه می‌نویسد.
     ورودی: project، value.
     """
     with open(os.path.join(str(project.path), STATUS), 'w', encoding='utf-8') as fh:
@@ -80,13 +80,13 @@ def install(project, sync=False):
     _set(project, 'running')
 
     def job():
-        """کار. (تودرتو)
+        """کارِ نصبِ وابستگی‌ها در نخِ پس‌زمینه: venv می‌سازد و بسته‌ها را نصب می‌کند و لاگ را می‌نویسد.
         اثر: نوشتن/حذفِ فایل یا پوشه؛ اجرای برنامهٔ بیرونی (pip، python)؛ فراخوانی‌ها:
         log.flush، subprocess.run، run، _set، _venv_bin.
         """
         with open(os.path.join(root, LOG), 'w', encoding='utf-8') as log:
             def run(cmd, timeout):
-                """اجرا. (تودرتو)
+                """یک فرمان را با مهلت اجرا می‌کند و خروجی‌اش را در لاگِ نصب می‌نویسد.
                 ورودی: cmd، timeout؛ خروجی: bool.
                 اثر: اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: log.flush، subprocess.run.
                 """

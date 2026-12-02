@@ -51,7 +51,7 @@ class CommandError(Exception):
 
 
 def _safe(name: str) -> str:
-    """امن. (داخلی)
+    """نامِ گره را برای نامِ فایل امن می‌کند (نویسه‌های غیرمجاز ⇒ «_»، حداکثر ۶۰).
     ورودی: name: str؛ خروجی: str.
     برمی‌گرداند: re.sub ('[^A-Za-z0-9._-]', '_', name or '')[:60] or 'node'
     """
@@ -59,7 +59,7 @@ def _safe(name: str) -> str:
 
 
 def _path(node: ComputeNode):
-    """مسیر. (داخلی)
+    """مسیرِ فایلِ دستورهای گره در پوشهٔ node-commands.
     ورودی: node: ComputeNode.
     """
     d = SV.data_root() / "node-commands"
@@ -68,7 +68,7 @@ def _path(node: ComputeNode):
 
 
 def _read(node: ComputeNode) -> dict:
-    """خواندن. (داخلی)
+    """فایلِ دستورهای گره را می‌خواند؛ نبود یا خراب ⇒ {}.
     ورودی: node: ComputeNode؛ خروجی: dict.
     فراخوانی‌ها: read_text، _path.
     """
@@ -79,7 +79,7 @@ def _read(node: ComputeNode) -> dict:
 
 
 def _write(node: ComputeNode, data: dict) -> None:
-    """نوشتن. (داخلی)
+    """دستورهای گره را در فایلِ JSON می‌نویسد.
     ورودی: node: ComputeNode، data: dict.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: _path، tempfile.mkstemp، os.fdopen، json.dump.
     """
@@ -91,7 +91,7 @@ def _write(node: ComputeNode, data: dict) -> None:
 
 
 def _age(iso) -> float:
-    """سن. (داخلی)
+    """چند ثانیه از زمانِ ISO گذشته؛ نامعتبر ⇒ بی‌نهایت.
     ورودی: iso؛ خروجی: float.
     """
     t = parse_datetime(iso) if iso else None
@@ -99,7 +99,7 @@ def _age(iso) -> float:
 
 
 def _agent_tuple(node: ComputeNode) -> tuple:
-    """عامل (چندتایی). (داخلی)
+    """نسخهٔ عاملِ گره را به تاپلِ عددی تبدیل می‌کند (برای مقایسه).
     ورودی: node: ComputeNode؛ خروجی: tuple.
     """
     try:
@@ -109,7 +109,7 @@ def _agent_tuple(node: ComputeNode) -> tuple:
 
 
 def supported(node: ComputeNode) -> bool:
-    """پشتیبانی‌شده.
+    """آیا عاملِ گره «دستورها» را می‌شناسد؟ (نسخهٔ کافی).
     ورودی: node: ComputeNode؛ خروجی: bool.
     """
     caps = node.capabilities or {}
@@ -138,7 +138,7 @@ def _settle(node: ComputeNode, data: dict) -> dict:
 
 
 def state(node: ComputeNode) -> dict:
-    """وضعیت.
+    """وضعِ دستورهای گره (آخرین دستور، گذشتن مهلت، نتیجه) را برمی‌گرداند.
     ورودی: node: ComputeNode؛ خروجی: dict.
     فراخوانی‌ها: _settle، _read، supported.
     """
@@ -153,7 +153,7 @@ def state(node: ComputeNode) -> dict:
 
 
 def request(node: ComputeNode, action: str, by: str = "") -> dict:
-    """درخواست.
+    """یک دستور (ACTIONS) برای گره ثبت می‌کند؛ دستورِ ناشناخته ⇒ خطا.
     ورودی: node: ComputeNode، action: str، by: str = «»؛ خروجی: dict.
     خطا: CommandError؛ فراخوانی‌ها: _settle، _write، CommandError، supported، _read، uuid.uuid4.
     """
@@ -190,7 +190,7 @@ def pending_for(node: ComputeNode) -> dict | None:
 
 
 def report(node: ComputeNode, cid: str, st: str, ok=None, output: str = "") -> bool:
-    """گزارش.
+    """گره گزارش می‌کند دستورِ cid چه شد (st، خروجی)؛ True اگر دستور شناخته شد.
     ورودی: node: ComputeNode، cid: str، st: str، ok = None، output: str = «»؛ خروجی: bool.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNodeLog؛ فراخوانی‌ها: _read، _write، objects.create.
     """

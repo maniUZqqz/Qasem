@@ -12,7 +12,8 @@ from .schema import normalize_theme
 
 
 def _th(key, names, descs, pal, light, mood, frag, neg, typo, tags) -> tuple[str, dict]:
-    """تابعِ «th». (داخلی)
+    """یک تمِ رنگیِ داخلی را (نام‌ها، پالت، روشن/تاریک، حس، تایپوگرافی) می‌سازد و normalize می‌کند؛
+    برمی‌گرداند (کلید، تم).
     ورودی: key، names، descs، pal، light، mood، frag، …؛ خروجی: tuple[str, dict].
     """
     return key, normalize_theme({"name_fa": names[0], "name_en": names[1], "description_fa": descs[0], "description_en": descs[1], "palette": pal,
@@ -20,7 +21,7 @@ def _th(key, names, descs, pal, light, mood, frag, neg, typo, tags) -> tuple[str
 
 
 def _ty(weight="bold", case="normal", anim="fade", color="#FFFFFF", outline="#000000", pos="bottom", box=0.0, size=64) -> dict:
-    """تابعِ «ty». (داخلی)
+    """تنظیماتِ تایپوگرافیِ یک تم (وزن، حالتِ حروف، انیمیشن، رنگ) را به‌شکلِ dict می‌دهد.
     ورودی: weight = «bold»، case = «normal»، anim = «fade»، color = «#FFFFFF»، outline =
     «#000000»، pos = «bottom»، box = 0.0، …؛ خروجی: dict.
     """

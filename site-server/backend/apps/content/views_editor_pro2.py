@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 
 
 def _err(code, message, http=status.HTTP_400_BAD_REQUEST):
-    """خطا. (داخلی)
+    """پاسخِ خطای هم‌شکل: {"error": {code, message}} با کدِ HTTP (پیش‌فرض ۴۰۰).
     ورودی: code، message، http = …؛ خروجی: Response.
     برمی‌گرداند: Response ({'error': {'code': code, 'message': message}}, status=http)
     """
@@ -48,7 +48,7 @@ def _err(code, message, http=status.HTTP_400_BAD_REQUEST):
 
 
 def _num(value, name):
-    """عدد. (داخلی)
+    """مقدارِ name را عددِ متناهی (کم‌تر از 1e7) می‌کند؛ NaN یا بزرگ‌تر یا نانوشتنی ⇒ خطای اعتبارسنجی.
     ورودی: value، name؛ خروجی: مقدارِ x.
     خطا: tl.TimelineError؛ فراخوانی‌ها: tl.TimelineError.
     """

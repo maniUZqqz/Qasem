@@ -14,7 +14,8 @@ from .style_base import NEG, NEG_BASE as _NEG_BASE, VNEG  # noqa: E402,F401 - sh
 
 
 def _st(key, realism, family, anim, fps, names, descs, pos, vid, pal, light, mood, tech, sample, theme, tags, neg=None, vneg=None) -> tuple[str, dict]:
-    """ساختار. (داخلی)
+    """یک سبکِ داخلی را با ویژگی‌ها (واقع‌گرایی، خانواده، انیمیشن، fps، نام‌ها، توضیح‌ها، پرامپت‌ها،
+    ...) می‌سازد و normalize می‌کند؛ برمی‌گرداند (کلید، سبک).
     ورودی: key، realism، family، anim، fps، names، descs، …؛ خروجی: tuple[str, dict].
     فراخوانی‌ها: normalize_style.
     """

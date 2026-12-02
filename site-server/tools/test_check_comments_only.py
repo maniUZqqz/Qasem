@@ -40,6 +40,14 @@ class PythonCases(unittest.TestCase):
         rc, out = run_case("a.py", "def f(a):\n    return a\n", "def f(a):\n    return a + 1\n")
         self.assertEqual(rc, 1, out)
 
+    def test_utf8_bom_file_docstring_only_is_ok(self):
+        """فایلِ پایتون با BOM ِ UTF-8 در ابتدا (مثلِ photoedit/tests_designer.py): فقط docstring ⇒ OK؛ تغییرِ کد ⇒ FAIL."""
+        bom = "\ufeff"
+        rc, out = run_case("a.py", bom + "def f(a):\n    return a\n", bom + '"""m"""\n\ndef f(a):\n    """d"""\n    return a\n')
+        self.assertEqual(rc, 0, out)
+        rc, out = run_case("a.py", bom + "def f(a):\n    return a\n", bom + "def f(a):\n    return a + 1\n")
+        self.assertEqual(rc, 1, out)
+
     def test_string_statement_not_first_is_code(self):
         rc, out = run_case("a.py", "x = 1\n", "x = 1\n'a note'\n")
         self.assertEqual(rc, 1, out)

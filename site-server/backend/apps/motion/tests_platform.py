@@ -25,7 +25,7 @@ KINDS = ["echo", "selftest.gpu", "ollama.generate", "edit.render", "motion.rende
 
 
 def mk_node(name="gpu-motion", **caps):
-    """گرهٔ mk.
+    """گرهٔ ساختگیِ موشن با توانمندی‌ها می‌سازد.
     ورودی: name = «gpu-motion»، **caps؛ خروجی: نتیجهٔ create.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNode؛ فراخوانی‌ها: objects.create.
     """
@@ -38,7 +38,7 @@ def mk_node(name="gpu-motion", **caps):
 class SelfTestRegistration(TestCase):
     """گروهِ آزمون‌های «registration self» — 3 آزمون."""
     def test_the_code_module_registers_motion_studio_and_the_docs_block_does_not_double_it(self):
-        """آزمون: the code module registers motion studio and the docs block does not double it."""
+        """آزمون: ماژولِ کد استودیوی موشن را ثبت می‌کند و بلوکِ docs دوبل نمی‌کند."""
         reg = load_all()
         self.assertIn("motion_studio", reg)
         t = reg["motion_studio"]
@@ -48,7 +48,7 @@ class SelfTestRegistration(TestCase):
         self.assertEqual([k for k in reg if k.startswith("motion")], ["motion_studio"])
 
     def test_available_only_for_an_agent_that_advertises_the_kind(self):
-        """آزمون: available only for an agent that advertises the kind."""
+        """آزمون: فقط برای عاملی که این نوع را اعلام می‌کند در دسترس است."""
         t = load_all()["motion_studio"]
         old = mk_node("old-agent", kinds=["echo"])
         ok, why = t.available(old)
@@ -59,7 +59,7 @@ class SelfTestRegistration(TestCase):
         self.assertTrue(t.available(mk_node("good"))[0])
 
     def test_the_job_is_the_three_second_template_of_apps_motion(self):
-        """آزمون: the job is the three second template of apps motion."""
+        """آزمون: کار قالبِ سه‌ثانیه‌ایِ apps.motion است."""
         spec = load_all()["motion_studio"].build(None)
         self.assertEqual(spec.kind, "motion.render")
         self.assertEqual(spec.payload, selftest.PAYLOAD)
@@ -83,14 +83,14 @@ class SelfTestRunOnTheMotionToolchain(TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def start(self, node):
-        """شروع.
+        """اجرای آزمونِ خودکارِ موشن را روی گره شروع می‌کند.
         ورودی: node؛ خروجی: tuple (2 مقدار).
         """
         run = runner.start_run(node, "manual", only=["motion_studio"])
         return run, run.results.get(key="motion_studio")
 
     def test_it_waits_for_the_automatic_install_instead_of_failing_or_timing_out(self):
-        """آزمون: it waits for the automatic install instead of failing or timing out."""
+        """آزمون: به‌جای شکست یا مهلت منتظرِ نصبِ خودکار می‌ماند."""
         node = mk_node(motion={"state": "installing", "message": "دانلودِ بستهٔ رندرِ موشن", "progress": 0.4})
         run, r = self.start(node)
         r.refresh_from_db()
@@ -124,7 +124,7 @@ class SelfTestRunOnTheMotionToolchain(TestCase):
         self.assertIn("۹۰ فریم", r.detail)
 
     def test_a_render_on_the_cpu_does_not_pass_the_gpu_test(self):
-        """آزمون: a render on the cpu does not pass the gpu test."""
+        """آزمون: رندرِ CPU آزمونِ GPU را نمی‌گذراند."""
         node = mk_node()
         run, r = self.start(node)
         got = CS.claim(node)
@@ -136,7 +136,7 @@ class SelfTestRunOnTheMotionToolchain(TestCase):
         self.assertIn("پردازنده", r.detail)
 
     def test_a_failed_install_is_reported_with_its_reason_and_the_job_is_withdrawn(self):
-        """آزمون: a failed install is reported with its reason and the job is withdrawn."""
+        """آزمون: نصبِ ناموفق با دلیل گزارش و کار پس گرفته می‌شود."""
         node = mk_node(motion={"state": "failed", "error": "دانلودِ «nm-motion-pack-x.zip» از سایت ناموفق بود"})
         run, r = self.start(node)
         runner.advance(run)
@@ -147,7 +147,7 @@ class SelfTestRunOnTheMotionToolchain(TestCase):
         self.assertEqual(ComputeJob.objects.get(uid=r.job_uid).state, "CANCELLED")
 
     def test_an_old_agent_is_told_to_update_not_left_waiting_for_an_install(self):
-        """آزمون: an old agent is told to update not left waiting for an install."""
+        """آزمون: به عاملِ قدیمی گفته می‌شود به‌روز کند نه اینکه منتظرِ نصب بماند."""
         node = mk_node("old-agent-2", kinds=["echo", "selftest.gpu"], motion_render=False)
         run, r = self.start(node)
         r.refresh_from_db()

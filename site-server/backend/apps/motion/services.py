@@ -41,7 +41,7 @@ class MotionError(ValueError):
 # ───────────────────────────────────────────── node / site status
 
 def node_status() -> dict:
-    """وضعیتِ گره.
+    """وضعِ گره‌های توانای رندرِ موشن: چند گره فعال و چند گره آنلاین است.
     خروجی: dict.
     مدل‌ها: ComputeNode؛ فراخوانی‌ها: n.has.
     """
@@ -91,7 +91,7 @@ def choose_target(requested: str | None) -> str:
 # ───────────────────────────────────────────── building the job
 
 def _slug(s: str) -> str:
-    """شناسهٔ متنی. (داخلی)
+    """نامِ امن برای فایل از روی عنوان (نویسه‌های غیرمجاز ⇒ «-»، حداکثر ۴۰ نویسه؛ پیش‌فرض motion).
     ورودی: s: str؛ خروجی: str.
     """
     s = re.sub(r"[^\w؀-ۿ-]+", "-", s or "").strip("-")
@@ -139,7 +139,7 @@ def materialize(store, spec: dict) -> tuple[dict, dict[str, tuple[bytes, str]]]:
 
 
 def _deepcopy(o):
-    """کپیِ عمیق. (داخلی)
+    """کپیِ عمیق از ساختارِ JSON (با رفت‌وبرگشتِ JSON).
     ورودی: o؛ خروجی: نتیجهٔ loads.
     """
     import json
@@ -193,7 +193,8 @@ def build_job(render: MotionRender) -> tuple[dict, dict[str, tuple[bytes, str]]]
 def create(store, user, *, mode: str, title: str = "", spec: dict | None = None, code: str = "", quality: str = "",
            target: str | None = None, fps: int | None = None, size: tuple[int, int] | None = None, plan=None, qa: bool = True,
            critique: bool = False, prepare: bool = True) -> MotionRender:
-    """ایجاد.
+    """رندرِ موشنِ تازه می‌سازد: هدف (گره یا سایت)، سقفِ زمان، کیفیت و دادهٔ سبک/صحنه را می‌سنجد و
+    ردیف را ذخیره می‌کند.
     ورودی: store، user، mode: str، title: str = «»، spec: dict | None = None، code: str = «»،
     quality: str = «»، …؛ خروجی: MotionRender.
     اثر: نوشتن در دیتابیس؛ خطا: MotionError؛ فراخوانی‌ها: choose_target، row.save، MotionRender،
@@ -240,7 +241,7 @@ def brand_with_defaults(store, brand: dict | None) -> dict:
 
 
 def _default_title(spec: dict) -> str:
-    """عنوانِ پیش‌فرض. (داخلی)
+    """عنوانِ پیش‌فرضِ رندر از روی عنوانِ اولین صحنه یا نامِ سبک.
     ورودی: spec: dict؛ خروجی: str.
     """
     st = catalog.get(spec["style"]) or {}
@@ -301,7 +302,7 @@ def switch_to_site(render: MotionRender) -> MotionRender:
 # ───────────────────────────────────────────── following a render
 
 def fail(render: MotionRender, message: str) -> MotionRender:
-    """شکست‌دادن.
+    """رندر را ناموفق ثبت می‌کند (خطا تا ۲۰۰۰ نویسه) و برمی‌گرداند.
     ورودی: render: MotionRender، message: str؛ خروجی: MotionRender.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: render.save.
     """
@@ -314,7 +315,7 @@ def fail(render: MotionRender, message: str) -> MotionRender:
 
 
 def cancel(render: MotionRender) -> MotionRender:
-    """لغو.
+    """رندرِ فعال را لغو می‌کند و کارِ پردازشِ وابسته‌اش (اگر هست) را هم لغو می‌کند.
     ورودی: render: MotionRender؛ خروجی: MotionRender.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeJob؛ فراخوانی‌ها: render.save، CS.cancel.
     """
@@ -364,7 +365,7 @@ def refresh(render: MotionRender) -> bool:
 
 
 def finalize_from_job(render: MotionRender, job: ComputeJob) -> bool:
-    """نهایی‌سازی از کار.
+    """خروجیِ کارِ تمام‌شدهٔ گره (out.mp4) را به رندر وصل و ویدیو را در رسانهٔ فروشگاه ثبت می‌کند؛ True اگر شد.
     ورودی: render: MotionRender، job: ComputeJob؛ خروجی: bool.
     فراخوانی‌ها: CS.output_path، fail، finalize، logger.exception، out.stat.
     """
@@ -382,7 +383,7 @@ def finalize_from_job(render: MotionRender, job: ComputeJob) -> bool:
 
 
 def _probe(path: Path) -> dict:
-    """کاوش. (داخلی)
+    """مشخصاتِ فایلِ ویدیو را با ffprobe می‌خواند؛ خطا ⇒ {}.
     ورودی: path: Path؛ خروجی: dict.
     فراخوانی‌ها: ff.probe_video.
     """
@@ -396,7 +397,7 @@ def _probe(path: Path) -> dict:
 
 
 def _poster(src: Path, dest: Path, at: float) -> bool:
-    """پوستر. (داخلی)
+    """یک فریمِ پوستر (در ثانیهٔ at) از ویدیو بیرون می‌کشد و در dest می‌نویسد؛ True اگر شد.
     ورودی: src: Path، dest: Path، at: float؛ خروجی: bool.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ اجرای برنامهٔ بیرونی (ffmpeg)؛ فراخوانی‌ها: parent.mkdir،
     subprocess.run، shutil.which.
@@ -487,7 +488,7 @@ def render_on_site(render: MotionRender, on_wait=None) -> MotionRender:
         return render
 
     def cancelled() -> bool:
-        """لغوشده. (تودرتو)
+        """آیا کاربر رندر را لغو کرده؟ (از دیتابیس خوانده می‌شود).
         خروجی: bool.
         برمی‌گرداند: MotionRender.objects.filter (pk=render.pk,
         state=MotionRender.State.CANCELLED).exists ()
@@ -525,7 +526,7 @@ def render_on_site(render: MotionRender, on_wait=None) -> MotionRender:
             last = [0.0]
 
             def on_progress(ev):
-                """روی پیشرفت. (تودرتو)
+                """پیشرفتِ رندرِ روی سایت را (با فاصلهٔ دست‌کم ۲٪) در ردیفِ رندر ذخیره می‌کند.
                 ورودی: ev.
                 اثر: نوشتن در دیتابیس؛ مدل‌ها: MotionRender.
                 """
@@ -557,7 +558,7 @@ def render_on_site(render: MotionRender, on_wait=None) -> MotionRender:
 # ───────────────────────────────────────────── JSON for the panel
 
 def video_url(render: MotionRender) -> str | None:
-    """نشانیِ ویدیو.
+    """نشانیِ ویدیوی ثبت‌شدهٔ رندر؛ بدونِ ویدیو ⇒ None.
     ورودی: render: MotionRender؛ خروجی: str | None.
     مدل‌ها: UploadedVideo.
     """
@@ -572,7 +573,7 @@ def video_url(render: MotionRender) -> str | None:
 
 
 def render_dict(r: MotionRender) -> dict:
-    """رندرِ دیکشنری.
+    """رندرِ موشن را برای API به dict تبدیل می‌کند (سبک، وضع، پیشرفت، نشانی‌ها).
     ورودی: r: MotionRender؛ خروجی: dict.
     فراخوانی‌ها: r.get_mode_display، r.get_state_display، r.get_target_display، video_url،
     qa_public، assets.media_url.

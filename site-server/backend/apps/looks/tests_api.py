@@ -43,7 +43,7 @@ class LooksApiBase(TestCase):
 class ListAndDetailTests(LooksApiBase):
     """گروهِ آزمون‌های «فهرست و جزئیات» — 8 آزمون."""
     def test_all_116_looks_and_24_themes_are_listed_with_swatches(self):
-        """آزمون: all 116 looks and 24 themes are listed with swatches."""
+        """آزمون: همهٔ ۱۱۶ سبک و ۲۴ تم با نمونهٔ رنگ فهرست می‌شوند."""
         r = self.api.get(f"{BASE}/")
         self.assertEqual(r.status_code, 200, r.content)
         body = r.json()
@@ -62,7 +62,7 @@ class ListAndDetailTests(LooksApiBase):
         self.assertEqual(body["samples"], {"total": 116, "done": 0, "pending": 116})
 
     def test_filters_and_search(self):
-        """آزمون: filters and search."""
+        """آزمون: فیلترها و جست‌وجو."""
         q = lambda s: self.api.get(f"{BASE}/?{s}").json()  # noqa: E731
         self.assertEqual([s["key"] for s in q("q=lego")["styles"]], ["toy_brick_3d"])
         self.assertEqual([s["key"] for s in q("q=Lego-like%20bricks")["styles"]], ["toy_brick_3d"])
@@ -76,7 +76,7 @@ class ListAndDetailTests(LooksApiBase):
         self.assertEqual(q("q=zzzz-nothing")["count"], 0)
 
     def test_kind_marks_which_looks_are_usable_for_it(self):
-        """آزمون: kind marks which looks are usable for it."""
+        """آزمون: نوع نشان می‌دهد کدام سبک‌ها برایش قابل‌استفاده‌اند."""
         poster = self.api.get(f"{BASE}/?kind=POSTER").json()
         self.assertTrue(all(s["usable"] for s in poster["styles"]))
         shot = self.api.get(f"{BASE}/?kind=PRODUCT_SHOT").json()
@@ -87,7 +87,7 @@ class ListAndDetailTests(LooksApiBase):
         self.assertEqual(bad.status_code, 400)
 
     def test_detail_has_prompts_and_per_kind_verdicts(self):
-        """آزمون: detail has prompts and per kind verdicts."""
+        """آزمون: جزئیات پرامپت‌ها و حکمِ هر نوع را دارد."""
         d = self.api.get(f"{BASE}/anime_90s_cel/").json()
         self.assertTrue(d["image_positive"] and d["image_negative"] and d["video_positive"] and d["scene_fragments"] is not None)
         self.assertEqual(d["kinds"]["POSTER"], {"ok": True})
@@ -97,7 +97,7 @@ class ListAndDetailTests(LooksApiBase):
         self.assertEqual(self.api.get(f"{BASE}/nope/").status_code, 404)
 
     def test_themes_endpoints(self):
-        """آزمون: themes endpoints."""
+        """آزمون: نقطه‌های پایانیِ تم‌ها."""
         t = self.api.get(f"{BASE}/themes/").json()["themes"]
         self.assertEqual(len(t), 24)
         d = self.api.get(f"{BASE}/themes/{t[0]['key']}/").json()
@@ -106,7 +106,7 @@ class ListAndDetailTests(LooksApiBase):
         self.assertEqual(self.api.get(f"{BASE}/themes/nope/").status_code, 404)
 
     def test_login_is_required_for_data_but_not_for_swatches(self):
-        """آزمون: login is required for data but not for swatches."""
+        """آزمون: داده ورود می‌خواهد ولی نمونه‌های رنگ نه."""
         anon = APIClient()
         self.assertIn(anon.get(f"{BASE}/").status_code, (401, 403))
         self.assertIn(anon.post(f"{BASE}/compose/", {"look": "noir_bw"}, format="json").status_code, (401, 403))
@@ -118,7 +118,7 @@ class ListAndDetailTests(LooksApiBase):
         self.assertEqual(anon.get(f"{BASE}/nope/preview.svg").status_code, 404)
 
     def test_every_look_has_a_served_swatch(self):
-        """آزمون: every look has a served swatch."""
+        """آزمون: هر سبک نمونهٔ رنگیِ سرو‌شده دارد."""
         anon = APIClient()
         for key in library.STYLES:
             r = anon.get(f"{BASE}/{key}/preview.svg")
@@ -126,7 +126,7 @@ class ListAndDetailTests(LooksApiBase):
             self.assertTrue(r.content.startswith(b"<svg"), key)
 
     def test_any_store_member_reads_without_write_permission(self):
-        """آزمون: any store member reads without write permission."""
+        """آزمون: هر عضوِ فروشگاه بدونِ دسترسیِ نوشتن می‌خواند."""
         viewer = User.objects.create_user("looks-viewer", password="x")
         Membership.objects.create(store=self.store, user=viewer, role=Membership.Role.VIEWER)
         c = APIClient()
@@ -144,7 +144,7 @@ class ListAndDetailTests(LooksApiBase):
 class ComposeCheckSuggestTests(LooksApiBase):
     """گروهِ آزمون‌های «پیشنهادِ بررسیِ ترکیب» — 4 آزمون."""
     def test_compose_for_a_poster_and_for_a_safe_product_shot(self):
-        """آزمون: compose for a poster and for a safe product shot."""
+        """آزمون: compose برای پوستر و برای عکسِ امنِ محصول."""
         r = self.api.post(f"{BASE}/compose/", {"look": "anime_90s_cel", "kind": "POSTER", "theme": "warm_sunset", "store": self.store.pk}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
         c = r.json()
@@ -155,7 +155,7 @@ class ComposeCheckSuggestTests(LooksApiBase):
         self.assertTrue(r.json()["scene_only"])
 
     def test_an_illustrated_look_on_a_product_preserving_kind_is_refused_in_persian(self):
-        """آزمون: an illustrated look on a product preserving kind is refused in persian."""
+        """آزمون: سبکِ تصویرسازی روی نوعِ حافظِ محصول به فارسی رد می‌شود."""
         for kind in ("PRODUCT_SHOT", "ENHANCED"):
             r = self.api.post(f"{BASE}/compose/", {"look": "claymation_stopmotion", "kind": kind}, format="json")
             self.assertEqual(r.status_code, 400)
@@ -168,14 +168,14 @@ class ComposeCheckSuggestTests(LooksApiBase):
         self.assertEqual(self.api.get(f"{BASE}/check/?look=claymation_stopmotion&kind=POSTER").json(), {"ok": True})
 
     def test_bad_input(self):
-        """آزمون: bad input."""
+        """آزمون: ورودیِ بد."""
         self.assertEqual(self.api.post(f"{BASE}/compose/", {"look": "nope", "kind": "POSTER"}, format="json").json()["error"]["code"], "unknown_look")
         self.assertEqual(self.api.post(f"{BASE}/compose/", {"look": "noir_bw", "kind": "X"}, format="json").json()["error"]["code"], "bad_kind")
         self.assertEqual(self.api.post(f"{BASE}/compose/", {"look": "noir_bw", "kind": "POSTER", "theme": "zzz"}, format="json").json()["error"]["code"], "unknown_theme")
         self.assertEqual(self.api.get(f"{BASE}/check/?look=nope&kind=POSTER").status_code, 404)
 
     def test_suggest_uses_only_the_stores_own_profile(self):
-        """آزمون: suggest uses only the stores own profile."""
+        """آزمون: suggest فقط از پروفایلِ خودِ فروشگاه استفاده می‌کند."""
         s = self.api.get(f"{BASE}/suggest/?store={self.store.pk}").json()
         self.assertTrue(s["matched"])
         self.assertEqual(s["looks"][0]["business"], "fashion")
@@ -186,7 +186,7 @@ class ComposeCheckSuggestTests(LooksApiBase):
 class SamplesApiTests(LooksApiBase):
     """گروهِ آزمون‌های «API نمونه‌ها» — 2 آزمون."""
     def test_sample_image_is_404_until_made_then_served_and_listed(self):
-        """آزمون: sample image is 404 until made then served and listed."""
+        """آزمون: تصویرِ نمونه تا ساخته شدن ۴۰۴ است و بعد سرو و فهرست می‌شود."""
         anon = APIClient()
         self.assertEqual(anon.get(f"{BASE}/noir_bw/sample.jpg").status_code, 404)
         from PIL import Image
@@ -204,7 +204,7 @@ class SamplesApiTests(LooksApiBase):
         self.assertEqual(body["samples"]["done"], 1)
 
     def test_samples_status_and_manual_queue_is_for_staff_only(self):
-        """آزمون: samples status and manual queue is for staff only."""
+        """آزمون: وضعِ نمونه‌ها و صفِ دستی فقط برای کارکنان است."""
         st = self.api.get(f"{BASE}/samples/").json()
         self.assertEqual((st["total"], st["done"], st["pending"]), (116, 0, 116))
         self.assertFalse(st["possible"])

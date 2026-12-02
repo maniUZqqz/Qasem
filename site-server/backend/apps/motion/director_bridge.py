@@ -37,7 +37,7 @@ class Waiting(MotionBridgeError):
 
 
 def aspect_of(width: float, height: float) -> str:
-    """نسبت تصویر.
+    """نسبتِ ابعاد (مثلاً ۹:۱۶) را از عرض و ارتفاع به نزدیک‌ترین نسبتِ استاندارد می‌رساند.
     ورودی: width: float، height: float؛ خروجی: str.
     """
     r = (width or 1080) / max(1.0, height or 1920)

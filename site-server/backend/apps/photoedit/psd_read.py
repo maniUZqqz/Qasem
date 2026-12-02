@@ -101,7 +101,7 @@ def _plane(raw: bytes, p: int, h: int, w: int, depth: int, comp: int, end: int) 
 
 
 def _unicode_name(extra: bytes) -> str | None:
-    """نامِ unicode. (داخلی)
+    """نامِ یونیکدِ لایه را از بلوکِ «luni»ِ داده‌های اضافه می‌خواند؛ نبود ⇒ None.
     ورودی: extra: bytes؛ خروجی: str | None.
     فراخوانی‌ها: extra.find، struct.unpack.
     """
@@ -128,7 +128,7 @@ def _section_kind(extra: bytes) -> int:
 
 
 def read_psd_full(raw: bytes) -> PsdDoc:
-    """خواندنِ PSD کامل.
+    """فایلِ PSD را کامل می‌خواند (سرایند، لایه‌ها، تصویرِ ادغام‌شده)؛ امضای نامعتبر ⇒ خطا.
     ورودی: raw: bytes؛ خروجی: PsdDoc.
     خطا: PsdReadError؛ فراخوانی‌ها: struct.unpack، PsdDoc، PsdReadError، np.stack،
     _section_kind، _unicode_name.

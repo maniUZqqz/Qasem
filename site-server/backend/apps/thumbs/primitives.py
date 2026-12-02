@@ -24,7 +24,7 @@ except Exception:  # noqa: BLE001
 # ───────────────────────────── رنگ
 
 def rgb(h: str) -> tuple[int, int, int]:
-    """تابعِ «rgb».
+    """رنگِ hex را به (R, G, B) تبدیل می‌کند.
     ورودی: h: str؛ خروجی: tuple[int, int, int].
     """
     h = h.lstrip("#")
@@ -32,7 +32,7 @@ def rgb(h: str) -> tuple[int, int, int]:
 
 
 def rgba(h: str, a: int = 255) -> tuple[int, int, int, int]:
-    """تابعِ «rgba».
+    """رنگِ hex را با آلفای a به (R, G, B, A) تبدیل می‌کند.
     ورودی: h: str، a: int = 255؛ خروجی: tuple[int, int, int, int].
     """
     r, g, b = rgb(h)
@@ -40,7 +40,7 @@ def rgba(h: str, a: int = 255) -> tuple[int, int, int, int]:
 
 
 def lerp_hex(a: str, b: str, t: float) -> str:
-    """درون‌یابیِ هگز.
+    """ترکیبِ خطیِ دو رنگِ hex با نسبتِ t.
     ورودی: a: str، b: str، t: float؛ خروجی: str.
     """
     ra, rb = rgb(a), rgb(b)
@@ -50,7 +50,7 @@ def lerp_hex(a: str, b: str, t: float) -> str:
 # ───────────────────────────── گرادیان و نورها
 
 def _stops_array(stops) -> tuple[np.ndarray, np.ndarray]:
-    """آرایهٔ نقطه‌های توقف. (داخلی)
+    """ایستگاه‌های گرادیان را به دو آرایهٔ (موقعیت، رنگ) تبدیل می‌کند.
     ورودی: stops؛ خروجی: tuple[np.ndarray, np.ndarray].
     """
     pos = np.array([s[0] for s in stops], dtype=np.float32)
@@ -59,7 +59,7 @@ def _stops_array(stops) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _apply_stops(t: np.ndarray, stops) -> np.ndarray:
-    """اعمالِ نقطه‌های توقف. (داخلی)
+    """رنگِ گرادیان را برای آرایهٔ t با درون‌یابیِ ایستگاه‌ها می‌دهد.
     ورودی: t: np.ndarray، stops؛ خروجی: np.ndarray.
     فراخوانی‌ها: _stops_array، np.stack، np.clip، np.interp.
     """
@@ -148,7 +148,7 @@ def halftone(size: tuple[int, int], color: str, alpha: float = 0.25, spacing: fl
 
 
 def stripes(size: tuple[int, int], color: str, alpha: float = 0.1, width: float = 40.0, angle: float = 35.0) -> Image.Image:
-    """تابعِ «stripes».
+    """لایهٔ راه‌راهِ مورب با رنگ، شفافیت، پهنا و زاویه.
     ورودی: size: tuple[int, int]، color: str، alpha: float = 0.1، width: float = 40.0، angle:
     float = 35.0؛ خروجی: Image.Image.
     فراخوانی‌ها: math.radians، np.zeros، rgb، Image.fromarray، np.arange، np.clip.
@@ -174,7 +174,7 @@ def grain(img: Image.Image, amount: float = 0.05, seed: int = 1) -> Image.Image:
 
 
 def vignette(img: Image.Image, strength: float = 0.45, power: float = 2.2) -> Image.Image:
-    """حاشیه‌تیره.
+    """افکتِ وینیت (تاریکیِ گوشه‌ها) روی تصویر.
     ورودی: img: Image.Image، strength: float = 0.45، power: float = 2.2؛ خروجی: Image.Image.
     فراخوانی‌ها: Image.fromarray، np.clip، np.asarray، img.convert، np.arange.
     """
@@ -216,7 +216,7 @@ def cover(img: Image.Image, size: tuple[int, int], focus: tuple[float, float] = 
 
 
 def contain(img: Image.Image, box_w: float, box_h: float) -> Image.Image:
-    """تابعِ «contain».
+    """تصویر را بدونِ بریدن در جعبهٔ box_w×box_h جا می‌دهد.
     ورودی: img: Image.Image، box_w: float، box_h: float؛ خروجی: Image.Image.
     """
     iw, ih = img.size
@@ -225,7 +225,7 @@ def contain(img: Image.Image, box_w: float, box_h: float) -> Image.Image:
 
 
 def alpha_bbox(img: Image.Image, threshold: int = 12) -> tuple[int, int, int, int] | None:
-    """کادر محاصرهٔ آلفا.
+    """کادرِ دربرگیرندهٔ پیکسل‌های غیرشفافِ تصویر (آلفا ≥ آستانه).
     ورودی: img: Image.Image، threshold: int = 12؛ خروجی: tuple[int, int, int, int] | None.
     فراخوانی‌ها: point، a.getbbox، img.getchannel.
     """
@@ -236,7 +236,7 @@ def alpha_bbox(img: Image.Image, threshold: int = 12) -> tuple[int, int, int, in
 
 
 def crop_to_alpha(img: Image.Image, pad: int = 0) -> Image.Image:
-    """برش به آلفا.
+    """تصویر را به کادرِ غیرشفافش (با حاشیهٔ pad) می‌بُرد.
     ورودی: img: Image.Image، pad: int = 0؛ خروجی: Image.Image.
     فراخوانی‌ها: img.convert، alpha_bbox، img.crop.
     """
@@ -287,14 +287,14 @@ def aa_mask(size: tuple[int, int], draw_fn, ss: int = 3) -> Image.Image:
 
 
 def rounded_mask(size: tuple[int, int], radius: float) -> Image.Image:
-    """ماسکِ گرد.
+    """ماسکِ مستطیلِ گوشه‌گرد با لبهٔ صاف (ابرنمونه‌برداری).
     ورودی: size: tuple[int, int]، radius: float؛ خروجی: Image.Image.
     """
     return aa_mask(size, lambda d, k: d.rounded_rectangle([0, 0, size[0] * k - 1, size[1] * k - 1], radius=radius * k, fill=255))
 
 
 def polygon_mask(size: tuple[int, int], pts: list[tuple[float, float]]) -> Image.Image:
-    """ماسکِ polygon.
+    """ماسکِ چندضلعی با لبهٔ صاف.
     ورودی: size: tuple[int, int]، pts: list[tuple[float, float]]؛ خروجی: Image.Image.
     برمی‌گرداند: aa_mask (size, lambda d, k: d.polygon ([(x * k, y * k) for (x, y) in pts],
     fill=255))
@@ -303,7 +303,7 @@ def polygon_mask(size: tuple[int, int], pts: list[tuple[float, float]]) -> Image
 
 
 def star_points(cx: float, cy: float, r_out: float, r_in: float, n: int, rot: float = 0.0) -> list[tuple[float, float]]:
-    """تابعِ «star points».
+    """نقطه‌های ستارهٔ n پر با شعاعِ بیرونی و درونی.
     ورودی: cx: float، cy: float، r_out: float، r_in: float، n: int، rot: float = 0.0؛ خروجی:
     list[tuple[float, float]].
     فراخوانی‌ها: math.radians.
@@ -333,7 +333,7 @@ def dilate(mask: Image.Image, px: float) -> Image.Image:
 
 
 def solid(size: tuple[int, int], color: str, mask: Image.Image | None = None, alpha: float = 1.0) -> Image.Image:
-    """تک‌رنگ.
+    """لایهٔ تک‌رنگ (با ماسک و شفافیتِ اختیاری).
     ورودی: size: tuple[int, int]، color: str، mask: Image.Image | None = None، alpha: float =
     1.0؛ خروجی: Image.Image.
     فراخوانی‌ها: rgb، Image.new، im.putalpha، a.point.
@@ -348,7 +348,7 @@ def solid(size: tuple[int, int], color: str, mask: Image.Image | None = None, al
 
 
 def blur_alpha(mask: Image.Image, r: float) -> Image.Image:
-    """محو کردنِ آلفا.
+    """ماسک را با محوِ گاوسی نرم می‌کند.
     ورودی: mask: Image.Image، r: float؛ خروجی: Image.Image.
     برمی‌گرداند: mask.filter (ImageFilter.GaussianBlur (max (0.1, r)))
     """
@@ -429,7 +429,7 @@ def sticker(img: Image.Image, ow: float, outline: str = "#ffffff", shadow: tuple
 
 def soft_shadow(size: tuple[int, int], mask: Image.Image, dx: float, dy: float, blur: float, color: str = "#000000",
                 opacity: float = 0.5) -> Image.Image:
-    """سایهٔ نرم.
+    """سایهٔ نرمِ ماسک با جابه‌جایی (dx, dy)، محو و رنگ.
     ورودی: size: tuple[int, int]، mask: Image.Image، dx: float، dy: float، blur: float، color:
     str = «#000000»، opacity: float = 0.5؛ خروجی: Image.Image.
     """
@@ -438,7 +438,7 @@ def soft_shadow(size: tuple[int, int], mask: Image.Image, dx: float, dy: float, 
 
 
 def with_opacity(img: Image.Image, opacity: float) -> Image.Image:
-    """با opacity.
+    """شفافیتِ کلِ تصویر را در opacity ضرب می‌کند.
     ورودی: img: Image.Image، opacity: float؛ خروجی: Image.Image.
     فراخوانی‌ها: img.convert، point، out.putalpha، img.getchannel.
     """
@@ -454,7 +454,7 @@ def with_opacity(img: Image.Image, opacity: float) -> Image.Image:
 # ───────────────────────────── جلوه‌های رنگی روی عکس
 
 def tint_duotone(img: Image.Image, dark: str, light: str, strength: float = 1.0) -> Image.Image:
-    """رنگ‌دهیِ duotone.
+    """تصویر را به دو رنگِ تیره و روشن (duotone) درمی‌آورد.
     ورودی: img: Image.Image، dark: str، light: str، strength: float = 1.0؛ خروجی: Image.Image.
     فراخوانی‌ها: np.asarray، Image.fromarray، np.array، img.convert، rgb، np.clip.
     """
@@ -477,7 +477,7 @@ def grade_teal_orange(img: Image.Image, strength: float = 0.5) -> Image.Image:
 
 
 def adjust(img: Image.Image, brightness: float = 1.0, saturation: float = 1.0, contrast: float = 1.0) -> Image.Image:
-    """تنظیم.
+    """روشنایی، اشباع و کنتراست را تنظیم می‌کند.
     ورودی: img: Image.Image، brightness: float = 1.0، saturation: float = 1.0، contrast: float =
     1.0؛ خروجی: Image.Image.
     فراخوانی‌ها: img.convert، enhance، ImageEnhance.Color، ImageEnhance.Contrast،
@@ -496,7 +496,7 @@ def adjust(img: Image.Image, brightness: float = 1.0, saturation: float = 1.0, c
 
 
 def darken(img: Image.Image, amount: float, color: str = "#000000") -> Image.Image:
-    """تابعِ «darken».
+    """تصویر را به‌اندازهٔ amount به‌سمتِ رنگِ تیره می‌برد.
     ورودی: img: Image.Image، amount: float، color: str = «#000000»؛ خروجی: Image.Image.
     برمی‌گرداند: Image.blend (img.convert ('RGB'), Image.new ('RGB', img.size, rgb (color)), max
     (0.0, min (1.0, amount)))
@@ -557,7 +557,7 @@ class Composer:
         return bbox
 
     def _blend(self, part: Image.Image, box, mode: str, opacity: float) -> None:
-        """ترکیب. (داخلی)
+        """بخشی از بوم را با حالتِ ترکیب و شفافیت درهم می‌آمیزد.
         ورودی: part: Image.Image، box، mode: str، opacity: float.
         فراخوانی‌ها: canvas.paste، np.asarray، Image.fromarray، canvas.crop، part.convert،
         np.minimum.

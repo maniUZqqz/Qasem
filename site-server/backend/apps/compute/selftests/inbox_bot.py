@@ -28,7 +28,7 @@ DIGITS = set("0123456789۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩")
 
 
 def build(ctx):
-    """ساخت.
+    """مشخصاتِ کارِ پاسخِ ربات به یک پرسشِ واقعیِ مشتری را با مدلِ متنی می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     فراخوانی‌ها: pick_text، Spec، ctx.installed_ollama، _configured.
     """
@@ -41,7 +41,7 @@ def build(ctx):
 
 
 def check(ctx, job):
-    """بررسی.
+    """پاسخِ ربات را می‌سنجد (فارسی، بی‌خطا) و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.read_json، ctx.meta، Verdict.passed، Verdict.failed، persian_letters.
     """

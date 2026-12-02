@@ -32,7 +32,7 @@ class ThumbsDemoTests(TestCase):
         shutil.rmtree(self.out, ignore_errors=True)
 
     def test_writes_images_and_sheet_without_touching_the_db(self):
-        """آزمون: writes images and sheet without touching the db."""
+        """آزمون: تصویرها و برگه را بدونِ لمسِ دیتابیس می‌نویسد."""
         out = StringIO()
         call_command("thumbs_demo", store=self.store.pk, out=str(self.out), formats="youtube,story", styles="face_text,neon", title="با چغر، *چغر‌تر* شو",
                      subtitle="پیش‌نویسِ برنامه", width=320, stdout=out)
@@ -44,7 +44,7 @@ class ThumbsDemoTests(TestCase):
         self.assertEqual(IdeaSet.objects.count(), 0)
 
     def test_bad_arguments(self):
-        """آزمون: bad arguments."""
+        """آزمون: آرگومان‌های بد."""
         with self.assertRaises(CommandError):
             call_command("thumbs_demo", store=99999, out=str(self.out))
         with self.assertRaises(CommandError):

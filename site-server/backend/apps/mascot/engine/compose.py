@@ -38,7 +38,7 @@ BUBBLE_KINDS = {"say": "گفتار", "think": "فکر", "shout": "فریاد"}
 
 
 def size_of(key: str | None) -> tuple[int, int]:
-    """اندازه.
+    """اندازهٔ پیکسلیِ یک اندازهٔ نام‌دار؛ ناشناخته ⇒ اندازهٔ پیش‌فرض.
     ورودی: key: str | None؛ خروجی: tuple[int, int].
     """
     d = SIZES.get(key or DEFAULT_SIZE) or SIZES[DEFAULT_SIZE]
@@ -48,7 +48,7 @@ def size_of(key: str | None) -> tuple[int, int]:
 # ------------------------------------------------------------------ colours
 
 def _rgb(h: str) -> tuple[int, int, int]:
-    """تابعِ «rgb». (داخلی)
+    """رنگِ hex را به (R, G, B) تبدیل می‌کند.
     ورودی: h: str؛ خروجی: tuple[int, int, int].
     """
     h = h.lstrip("#")
@@ -56,12 +56,12 @@ def _rgb(h: str) -> tuple[int, int, int]:
 
 
 def _lum(c: tuple) -> float:
-    """روشنایی. (داخلی)
+    """روشنایی (luminance) یک رنگ (R, G, B) طبقِ WCAG.
     ورودی: c: tuple؛ خروجی: float.
     فراخوانی‌ها: ch.
     """
     def ch(v):
-        """تابعِ «ch». (تودرتو)
+        """تبدیلِ یک کانال به مقدارِ خطی برای محاسبهٔ روشنایی.
         ورودی: v.
         """
         v /= 255
@@ -71,7 +71,7 @@ def _lum(c: tuple) -> float:
 
 
 def contrast(a: tuple, b: tuple) -> float:
-    """کنتراست.
+    """نسبتِ کنتراستِ دو رنگ (WCAG؛ ۱ تا ۲۱).
     ورودی: a: tuple، b: tuple؛ خروجی: float.
     """
     la, lb = _lum(a), _lum(b)
@@ -80,7 +80,7 @@ def contrast(a: tuple, b: tuple) -> float:
 
 
 def _ink_on(bg: tuple) -> str:
-    """ink روی. (داخلی)
+    """رنگِ نوشته (سفید یا تیره) که روی زمینهٔ bg کنتراستِ بهتری دارد.
     ورودی: bg: tuple؛ خروجی: str.
     برمی‌گرداند: '#ffffff' if contrast ((255, 255, 255), bg) >= contrast ((20, 24, 34), bg) else
     '#141822'
@@ -127,7 +127,7 @@ def _bubble(canvas: Image.Image, head: tuple[float, float, float], txt: str, kin
     lw = max(2, int(5 * f * ss))
 
     def S_(pts):
-        """تابعِ «s». (تودرتو)
+        """نقطه‌ها را با ضریبِ ابرنمونه‌برداری مقیاس می‌دهد (برای کشیدنِ حباب).
         ورودی: pts؛ خروجی: list.
         برمی‌گرداند: [(x * ss, y * ss) for (x, y) in pts]
         """
@@ -187,7 +187,7 @@ def _caption_layout(size: tuple[int, int], txt: str, position: str, brand: list[
 
 
 def _caption_draw(canvas: Image.Image, lay: dict) -> tuple[int, int, int, int]:
-    """ترسیمِ زیرنویس. (داخلی)
+    """کپشن را روی بوم می‌کشد؛ برمی‌گرداند کادرِ اشغال‌شده (x0, y0, x1, y1).
     ورودی: canvas: Image.Image، lay: dict؛ خروجی: tuple[int, int, int, int].
     فراخوانی‌ها: canvas.alpha_composite، place، text._blit، Image.new، text.typo.
     """
@@ -202,7 +202,7 @@ def _caption_draw(canvas: Image.Image, lay: dict) -> tuple[int, int, int, int]:
 # ------------------------------------------------------------------ stills
 
 def actor_defaults(size_key: str, position: str = "center") -> dict:
-    """پیش‌فرض‌های بازیگر.
+    """جایگاه و اندازهٔ پیش‌فرضِ بازیگر را برای اندازه و موقعیتِ داده‌شده می‌دهد.
     ورودی: size_key: str، position: str = «center»؛ خروجی: dict.
     """
     lay = SIZES.get(size_key) or SIZES[DEFAULT_SIZE]
@@ -307,7 +307,7 @@ def sticker(spec: dict, *, pose: str = "stand", expression: str = "happy", prop:
 
 def _cell(spec: dict, size: tuple[int, int], *, expression: str = "neutral", pose: str = "stand", flip: bool = False, zoom_head: bool = False,
           logo: Image.Image | None = None, prop: str | None = None) -> Image.Image:
-    """سلول. (داخلی)
+    """یک خانهٔ برگهٔ مدل: ماسکوت با حالت و ژستِ مشخص در اندازهٔ size.
     ورودی: spec: dict، size: tuple[int, int]، expression: str = «neutral»، pose: str = «stand»،
     flip: bool = False، zoom_head: bool = False، logo: Image.Image | None = None، …؛ خروجی:
     Image.Image.
@@ -337,7 +337,7 @@ def model_sheet(spec: dict, *, title: str = "", store_name: str = "", version: i
         text.draw_text(sheet, store_name, (W // 2, 36), 36, fill="#c8cedc", anchor="ma", max_w=500)
 
     def label(x, y, txt, px=30, anchor="ma"):
-        """برچسب. (تودرتو)
+        """یک برچسبِ متنی را در مختصاتِ داده‌شده روی برگه می‌کشد.
         ورودی: x، y، txt، px = 30، anchor = «ma».
         کار: text.draw_text (sheet, txt, (x, y), px, fill='#3c404c', anchor=anchor, max_w=600)
         """
@@ -391,7 +391,7 @@ def model_sheet(spec: dict, *, title: str = "", store_name: str = "", version: i
 
 
 def _fa_digits(v) -> str:
-    """رقم‌های فارسی. (داخلی)
+    """عدد را با رقم‌های فارسی می‌نویسد.
     ورودی: v؛ خروجی: str.
     برمی‌گرداند: str (v).translate (str.maketrans ('0123456789', '۰۱۲۳۴۵۶۷۸۹'))
     """

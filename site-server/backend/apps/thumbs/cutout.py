@@ -35,7 +35,7 @@ _lock = threading.Lock()
 
 
 def cache_path(store, asset: PhotoAsset) -> Path:
-    """مسیرِ کش.
+    """مسیرِ فایلِ برشِ سوژهٔ کَش‌شده برای دارایی (thumbs/s<فروشگاه>/cut/a<دارایی>.png).
     ورودی: store، asset: PhotoAsset؛ خروجی: Path.
     برمی‌گرداند: photo.abs_path (f'thumbs/s{store.pk}/cut/a{asset.pk}.png')
     """
@@ -46,7 +46,7 @@ BLANK_NOTE = ("این عکس فقط یک زمینهٔ ساده (بدونِ چه�
 
 
 def load_asset(asset: PhotoAsset) -> Image.Image | None:
-    """بارگذاریِ دارایی.
+    """تصویرِ اصلیِ دارایی را باز می‌کند؛ نبود یا خراب ⇒ None.
     ورودی: asset: PhotoAsset؛ خروجی: Image.Image | None.
     فراخوانی‌ها: photo.abs_path، ops.load، img.thumbnail، logger.warning.
     """
@@ -121,7 +121,7 @@ def run_site(store, user, asset: PhotoAsset) -> dict:
 
 
 def node_models(store) -> dict:
-    """مدل‌های گره.
+    """وضعِ مدل‌های حذفِ پس‌زمینه روی گره‌ها برای فروشگاه.
     ورودی: store؛ خروجی: dict.
     """
     st = mn.status(store)

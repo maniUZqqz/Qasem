@@ -15,7 +15,7 @@ RENDER_KEY = "crawler_render"
 
 
 def _available(node):
-    """در دسترس. (داخلی)
+    """آیا گره مشتری‌یاب (crawl) را دارد؟
     ورودی: node؛ خروجی: tuple (2 مقدار).
     """
     caps = node.capabilities or {}
@@ -28,7 +28,7 @@ def _available(node):
 
 
 def build(ctx):
-    """ساخت.
+    """مشخصاتِ کارِ «crawl.selftest» را می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     return Spec(KIND, {"selftest": True}, timeout_s=900)
@@ -41,7 +41,7 @@ def build_render(ctx):
 
 
 def check(ctx, job):
-    """بررسی.
+    """گزارشِ selftest.json ِ مشتری‌یاب را می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed | نتیجهٔ waiting.
     فراخوانی‌ها: ctx.read_json، Verdict.failed، Verdict.passed، Verdict.waiting.
     """

@@ -26,7 +26,7 @@ OWNER_LIST = [
 class CatalogIntegrity(SimpleTestCase):
     """گروهِ آزمون‌های «integrity فهرست» — 10 آزمون."""
     def test_sixty_plus_unique_styles(self):
-        """آزمون: sixty plus unique styles."""
+        """آزمون: بیش از شصت سبکِ یکتا."""
         ids = [s["id"] for s in catalog.STYLES]
         self.assertGreaterEqual(len(ids), 60)
         self.assertEqual(len(ids), len(set(ids)), "duplicate ids")
@@ -34,12 +34,12 @@ class CatalogIntegrity(SimpleTestCase):
         self.assertEqual(len({s["name_en"] for s in catalog.STYLES}), len(ids), "duplicate English names")
 
     def test_every_style_the_owner_named_exists(self):
-        """آزمون: every style the owner named exists."""
+        """آزمون: هر سبکی که مالک نام برده وجود دارد."""
         have = {s["id"] for s in catalog.STYLES}
         self.assertEqual(sorted(set(OWNER_LIST) - have), [])
 
     def test_required_fields_and_known_values(self):
-        """آزمون: required fields and known values."""
+        """آزمون: فیلدهای لازم و مقدارهای شناخته."""
         for s in catalog.STYLES:
             sid = s["id"]
             self.assertRegex(sid, r"^[a-z0-9][a-z0-9-]+$")
@@ -67,7 +67,7 @@ class CatalogIntegrity(SimpleTestCase):
             self.assertTrue(s["about"].strip(), sid)
 
     def test_inspired_names_are_labelled_not_copied(self):
-        """آزمون: inspired names are labelled not copied."""
+        """آزمون: نام‌های «الهام‌گرفته» برچسب می‌خورند نه کپی."""
         inspired = [s for s in catalog.STYLES if s.get("inspired")]
         self.assertGreaterEqual(len(inspired), 5)
         for s in inspired:
@@ -77,7 +77,7 @@ class CatalogIntegrity(SimpleTestCase):
             self.assertTrue(catalog.get(sid)["inspired"], sid)
 
     def test_styles_are_distinct_systems_not_colour_swaps(self):
-        """آزمون: styles are distinct systems not colour swaps."""
+        """آزمون: سبک‌ها سیستم‌های متفاوت‌اند نه فقط تعویضِ رنگ."""
         sigs = Counter((s["bg"]["kind"], s["text"]["fx"], s["motion"]["enter"], s["font"]["latin"]) for s in catalog.STYLES)
         self.assertEqual([k for k, v in sigs.items() if v > 1], [], "two styles share bg + text fx + enter + font")
         self.assertGreaterEqual(len({s["bg"]["kind"] for s in catalog.STYLES}), 30)
@@ -93,7 +93,7 @@ class CatalogIntegrity(SimpleTestCase):
     def test_every_style_is_readable(self):
         """ink on bg must be readable (WCAG >= 3 for large display type), unless the style swaps palettes per scene."""
         def lum(h):
-            """روشنایی. (تودرتو)
+            """روشنایی رنگ.
             ورودی: h.
             """
             r, g, b = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
@@ -101,7 +101,7 @@ class CatalogIntegrity(SimpleTestCase):
             return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
 
         def ratio(a, b):
-            """نسبت. (تودرتو)
+            """نسبتِ کنتراستِ دو رنگ.
             ورودی: a، b.
             """
             la, lb = lum(a), lum(b)
@@ -118,7 +118,7 @@ class CatalogIntegrity(SimpleTestCase):
         self.assertEqual(bad, [])
 
     def test_fonts_exist_in_the_manifest_and_cover_persian(self):
-        """آزمون: fonts exist in the manifest and cover persian."""
+        """آزمون: فونت‌ها در manifest هستند و فارسی را می‌پوشانند."""
         mf = Path(runner.repo_motion_dir()) / "remotion" / "src" / "fonts.generated.json"
         if not mf.is_file():
             self.skipTest("fonts manifest not generated (manage.py motion_build)")
@@ -130,7 +130,7 @@ class CatalogIntegrity(SimpleTestCase):
             self.assertIn("arabic", subs, f"{s['id']}: the Persian font {s['font']['fa']} has no arabic subset")
 
     def test_persian_glyph_coverage_of_every_persian_font(self):
-        """آزمون: persian glyph coverage of every persian font."""
+        """آزمون: پوششِ گلیفِ فارسیِ هر فونتِ فارسی."""
         try:
             from fontTools.ttLib import TTFont
         except Exception:  # noqa: BLE001
@@ -151,7 +151,7 @@ class CatalogIntegrity(SimpleTestCase):
             self.skipTest("fontsource packages are not installed here")
 
     def test_generated_json_is_in_sync_with_the_catalog(self):
-        """آزمون: generated json is in sync with the catalog."""
+        """آزمون: JSON تولیدشده با کاتالوگ هماهنگ است."""
         gen = Path(runner.repo_motion_dir()) / "remotion" / "src" / "styles.generated.json"
         if not gen.is_file():
             self.skipTest("styles.generated.json not generated")
@@ -159,7 +159,7 @@ class CatalogIntegrity(SimpleTestCase):
                          "run manage.py motion_build --only catalog and commit motion/remotion/src/styles.generated.json")
 
     def test_thumbnails_cover_every_style(self):
-        """آزمون: thumbnails cover every style."""
+        """آزمون: تامنیل‌ها همهٔ سبک‌ها را می‌پوشانند."""
         thumbs = Path(__file__).resolve().parent / "thumbs"
         have = {p.stem for p in thumbs.glob("*.jpg")} if thumbs.is_dir() else set()
         if not have:

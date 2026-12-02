@@ -35,7 +35,7 @@ ALL = {"moss": True, "sfx": True, "music": True}
 
 
 def wav_bytes(seconds=2.0, sr=24000):
-    """WAV (بایت).
+    """فایلِ WAV ِ نمونه می‌سازد. (بایت)
     ورودی: seconds = 2.0، sr = 24000؛ خروجی: نتیجهٔ getvalue.
     فراخوانی‌ها: io.BytesIO، buf.getvalue، w.setnchannels، w.setsampwidth، w.setframerate،
     w.writeframes.
@@ -66,7 +66,7 @@ class VoiceModelsTests(TestCase):
         self.url = f"/api/v1/compute/nodes/{self.node.pk}/audio/"
 
     def switch(self, **values):
-        """تعویض.
+        """سوییچ‌های مدل‌های صدا را به‌عنوانِ کارمند تنظیم می‌کند.
         ورودی: **values؛ خروجی: نتیجهٔ json.
         فراخوانی‌ها: client.force_login، client.patch، node.refresh_from_db، r.json.
         """
@@ -77,7 +77,7 @@ class VoiceModelsTests(TestCase):
         return r.json()
 
     def complete(self, job, outputs=None, meta=None, ok=True, error=""):
-        """متدِ «complete».
+        """کارِ صدا را با خروجی‌ها کامل می‌کند.
         ورودی: job، outputs = None، meta = None، ok = True، error = «».
         اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: SV.claim، SV.finish، write_bytes،
         SV.output_path.
@@ -91,7 +91,7 @@ class VoiceModelsTests(TestCase):
 
     # ------------------------------------------------------------ the card + switches
     def test_card_and_switches(self):
-        """آزمون: card and switches."""
+        """آزمون: کارت و سوییچ‌ها."""
         self.client.force_login(self.owner)
         self.assertEqual(self.client.get(self.url).status_code, 403, "staff only")
         card = self.switch(music=False, idle_min=7)
@@ -104,7 +104,7 @@ class VoiceModelsTests(TestCase):
         self.assertEqual(card["preflight"][0]["key"], "python")
 
     def test_speech_off_falls_back_to_the_next_voice(self):
-        """آزمون: speech off falls back to the next voice."""
+        """آزمون: خاموشیِ گفتار به صدای بعدی برمی‌گردد."""
         AudioEngine.objects.filter(role="VOICE", kind="EDGE").update(is_active=False)   # next engine: Piper
         first = tts.get_tts_provider("fa", Store.objects.get(pk=self.store.pk))
         first = first.providers[0] if hasattr(first, "providers") else first
@@ -120,7 +120,7 @@ class VoiceModelsTests(TestCase):
         self.assertEqual(node_audio.pick_node("moss", purpose="clone"), "GPU-1", "cloning has its own switch")
 
     def test_clone_off_says_so_for_both_engines(self):
-        """آزمون: clone off says so for both engines."""
+        """آزمون: خاموشیِ کلون برای هر دو موتور گفته می‌شود."""
         self.switch(clone=False)
         voice = ClonedVoice.objects.create(store=self.store, name="صدا", person="x", consent_text="x",
                                            consent_at=timezone.now(), engine="moss-fa", status="READY", revision=1,
@@ -135,7 +135,7 @@ class VoiceModelsTests(TestCase):
         self.assertIn("کلونِ صدا خاموش است", str(ctx.exception))
 
     def test_sfx_and_music_off(self):
-        """آزمون: sfx and music off."""
+        """آزمون: خاموشیِ افکت و موسیقی."""
         self.switch(sfx=False, music=False)
         AudioEngine.objects.filter(role="SOUND").exclude(kind="NODE_SFX").update(is_active=False)
         work = Path(TMP) / "w"
@@ -147,7 +147,7 @@ class VoiceModelsTests(TestCase):
         self.assertIn("موسیقیِ ساختهٔ ماشین خاموش است", str(ctx.exception))
 
     def test_claim_keeps_switched_off_and_downloading_jobs_back(self):
-        """آزمون: claim keeps switched off and downloading jobs back."""
+        """آزمون: گرفتنِ کار کارهای خاموش و در حال دانلود را نگه می‌دارد."""
         echo = SV.enqueue("echo", {"x": 1})
         sfx = SV.enqueue("voice.sfx", {"prompt": "rain", "seconds": 3}, node="GPU-1")
         self.switch(sfx=False)
@@ -163,7 +163,7 @@ class VoiceModelsTests(TestCase):
         self.assertEqual(SV.claim(self.node).pk, sfx.pk)
 
     def test_studio_jobs_wait_for_a_download(self):
-        """آزمون: studio jobs wait for a download."""
+        """آزمون: کارهای استودیو منتظرِ دانلود می‌مانند."""
         caps = dict(self.node.capabilities, audio={"moss": False, "sfx": True, "music": True}, models={
             "running": True, "progress": {"packages": ["moss-tts"], "bytes_done": 45, "bytes_total": 100},
             "packages": {"moss-tts": {"installed": False, "optional": False}}})
@@ -185,7 +185,7 @@ class VoiceModelsTests(TestCase):
 
     # ------------------------------------------------------------ «تست»
     def test_benchmark(self):
-        """آزمون: benchmark."""
+        """آزمون: سنجشِ سرعت (benchmark)"""
         self.client.force_login(self.staff)
         ComputeNode.objects.filter(pk=self.node.pk).update(last_seen=timezone.now() - timedelta(hours=1))
         r = self.client.post(self.url + "test/", {"model": "speech"}, content_type="application/json")
@@ -211,7 +211,7 @@ class VoiceModelsTests(TestCase):
         self.assertEqual({r["key"]: r for r in card["rows"]}["speech"]["last_test"]["verdict"], "medium")
 
     def test_verdicts_and_refusals(self):
-        """آزمون: verdicts and refusals."""
+        """آزمون: حکم‌ها و ردها."""
         self.assertEqual(vm.verdict({"rtf": 0.3, "vram_peak_mb": 5000, "vram_base_mb": 500})[0], "light")
         self.assertEqual(vm.verdict({"rtf": 2.0, "vram_peak_mb": 5000, "vram_base_mb": 500})[0], "heavy")
         self.assertEqual(vm.verdict({"rtf": 0.4, "vram_peak_mb": 11800, "vram_base_mb": 500})[0], "heavy")
@@ -225,7 +225,7 @@ class VoiceModelsTests(TestCase):
 
     # ------------------------------------------------------------ «دانلود»
     def test_download_button(self):
-        """آزمون: download button."""
+        """آزمون: دکمهٔ دانلود."""
         self.client.force_login(self.staff)
         r = self.client.post(f"/api/v1/compute/nodes/{self.node.pk}/models/download/",
                              {"packages": ["fun-inp", "wan22-4step"]}, content_type="application/json")

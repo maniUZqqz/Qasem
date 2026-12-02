@@ -41,7 +41,7 @@ _AFTER = re.compile(r"^after\d+$")
 
 
 def media_root() -> Path:
-    """ریشهٔ رسانه.
+    """پوشهٔ MEDIA_ROOT (مسیرِ مطلق).
     خروجی: Path.
     برمی‌گرداند: Path (settings.MEDIA_ROOT).resolve ()
     """
@@ -49,7 +49,7 @@ def media_root() -> Path:
 
 
 def editing_root() -> Path:
-    """ریشهٔ ویرایش.
+    """پوشهٔ MEDIA_ROOT/generated/editing.
     خروجی: Path.
     برمی‌گرداند: media_root () / 'generated' / 'editing'
     """
@@ -57,7 +57,7 @@ def editing_root() -> Path:
 
 
 def work_dir_of(pk: int) -> Path:
-    """پوشهٔ کار.
+    """پوشهٔ کارِ ویرایشِ ویدیوی آپلودیِ pk.
     ورودی: pk: int؛ خروجی: Path.
     برمی‌گرداند: editing_root () / f'upload_{int (pk)}'
     """
@@ -65,7 +65,7 @@ def work_dir_of(pk: int) -> Path:
 
 
 def _inside(path: Path, root: Path) -> bool:
-    """درون. (داخلی)
+    """آیا path داخلِ root است؟ (جلوگیری از پاک‌کردنِ بیرونِ پوشه).
     ورودی: path: Path، root: Path؛ خروجی: bool.
     """
     try:
@@ -76,7 +76,7 @@ def _inside(path: Path, root: Path) -> bool:
 
 
 def _tree_size(path: Path) -> int:
-    """اندازهٔ درخت. (داخلی)
+    """حجمِ کلِ فایل‌های یک پوشه (بایت).
     ورودی: path: Path؛ خروجی: int.
     فراخوانی‌ها: os.walk، path.is_symlink، path.lstat، os.lstat.
     """
@@ -135,7 +135,7 @@ def _remove(path: Path, root: Path, report: dict, why: str) -> bool:
 
 
 def _new_report() -> dict:
-    """گزارشِ جدید. (داخلی)
+    """گزارشِ خالیِ پاک‌سازی: {removed, kept, bytes}.
     خروجی: dict.
     برمی‌گرداند: {'removed': [], 'kept': [], 'bytes': 0}
     """

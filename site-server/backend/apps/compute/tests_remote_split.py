@@ -36,7 +36,7 @@ MAX_BYTES = 2_000_000
 
 
 def _walk():
-    """پیمایش. (داخلی)
+    """درختِ پروژه را می‌پیماید.
     خروجی: generator.
     فراخوانی‌ها: os.walk.
     """
@@ -51,12 +51,12 @@ def _walk():
 class RemoteToolIsNotPartOfNMTests(SimpleTestCase):
     """گروهِ آزمون‌های «is ابزارِ remote بدونِ بخش nm» — 6 آزمون."""
     def test_no_file_in_the_tree_is_named_after_it(self):
-        """آزمون: no file in the tree is named after it."""
+        """آزمون: هیچ فایلی در درخت به آن نام نیست."""
         bad = [str(p.relative_to(ROOT)) for p in _walk() if any(n in p.name.lower() for n in NAME_NEEDLES)]
         self.assertEqual(bad, [], "the separate remote-access tool has its own repository")
 
     def test_no_code_doc_or_panel_text_mentions_it_except_the_pointer(self):
-        """آزمون: no code doc or panel text mentions it except the pointer."""
+        """آزمون: هیچ کد، سند یا متنِ پنل به‌جز اشاره‌گر به آن اشاره نمی‌کند."""
         me = Path(__file__).resolve()
         hits = []
         for p in _walk():
@@ -79,12 +79,12 @@ class RemoteToolIsNotPartOfNMTests(SimpleTestCase):
         self.assertEqual(hits, [])
 
     def test_the_pointer_to_the_separate_repository_is_there_and_is_the_only_mention(self):
-        """آزمون: the pointer to the separate repository is there and is the only mention."""
+        """آزمون: اشاره‌گر به مخزنِ جدا هست و تنها اشاره است."""
         text = (ROOT / POINTER_FILE).read_text(encoding="utf-8")
         self.assertEqual(text.count(POINTER_URL), 1)
 
     def test_the_node_update_package_does_not_list_any_such_file(self):
-        """آزمون: the node update package does not list any such file."""
+        """آزمون: بستهٔ به‌روزرسانیِ گره چنین فایلی ندارد."""
         rels = [rel for rel, _p in updates.source_files(ROOT / "processing")]
         self.assertIn("agent.py", rels)
         self.assertIn("START.bat", rels)
@@ -92,12 +92,12 @@ class RemoteToolIsNotPartOfNMTests(SimpleTestCase):
         self.assertEqual([r for r in rels if any(n in r.lower() for n in NAME_NEEDLES)], [])
 
     def test_the_public_mirror_script_has_no_special_case_for_it(self):
-        """آزمون: the public mirror script has no special case for it."""
+        """آزمون: اسکریپتِ آینهٔ عمومی حالتِ ویژه‌ای برای آن ندارد."""
         text = (ROOT / "deploy" / "nm" / "git-autopush.sh").read_text(encoding="utf-8").lower()
         self.assertFalse(any(n in text for n in NEEDLES))
         # processing/ is mirrored as a whole: what is not in the live folder is not in the mirror either
         self.assertIn('rsync -a --delete', text)
 
     def test_nms_own_node_commands_are_untouched(self):
-        """آزمون: nms own node commands are untouched."""
+        """آزمون: دستورهای گرهٔ خودِ NM دست‌نخورده‌اند."""
         self.assertEqual(tuple(commands.ACTIONS), ("status", "update", "restart", "build", "logs", "bootstrap"))

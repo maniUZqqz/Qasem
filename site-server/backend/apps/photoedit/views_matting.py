@@ -31,7 +31,7 @@ from .views import _asset, _err, _not_found
 
 
 def _jobs(store, uids):
-    """کار‌ها. (داخلی)
+    """کارهای ComputeJob ِ حذفِ پس‌زمینهٔ این فروشگاه را با شناسه‌های uid برمی‌گرداند.
     ورودی: store، uids؛ خروجی: نتیجهٔ list.
     """
     from apps.compute.models import ComputeJob

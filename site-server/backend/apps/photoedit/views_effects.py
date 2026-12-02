@@ -38,7 +38,7 @@ _slots = threading.BoundedSemaphore(2)          # هر پردازه حداکثر
 
 
 def _read_image(f) -> Image.Image:
-    """خواندنِ تصویر. (داخلی)
+    """فایلِ تصویرِ آپلودی را با Pillow باز می‌کند؛ نبود/بزرگ‌تر از MAX_UPLOAD/نامعتبر ⇒ خطای اعتبارسنجی.
     ورودی: f؛ خروجی: Image.Image.
     خطا: effects.EffectError؛ فراخوانی‌ها: im.convert، effects.EffectError، im.load، io.BytesIO.
     """
@@ -55,7 +55,7 @@ def _read_image(f) -> Image.Image:
 
 
 def _params(request) -> dict:
-    """پارامترها. (داخلی)
+    """پارامترهای افکت را از فیلدِ params (رشتهٔ JSON) می‌خواند؛ نامعتبر ⇒ {}.
     ورودی: request؛ خروجی: dict.
     خطا: effects.EffectError؛ فراخوانی‌ها: effects.EffectError.
     """
@@ -87,7 +87,8 @@ class _Base(APIView):
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def run(self, request, preview: bool):
-        """اجرا.
+        """هستهٔ مشترکِ پیش‌نمایش/اعمالِ افکت: تصویر و ماسکِ آپلودی را می‌خواند، افکتِ eid را اجرا
+        می‌کند و تصویرِ نتیجه را برمی‌گرداند.
         ورودی: request، preview: bool؛ خروجی: نتیجهٔ run.
         خطا: effects.EffectError؛ فراخوانی‌ها: _read_image، _params، convert، img.resize،
         _slots.acquire، effects.EffectError.
@@ -112,7 +113,7 @@ class _Base(APIView):
 class EffectPreviewView(_Base):
     """کلاسِ «نمای پیش‌نمایشِ افکت» (زیرکلاسِ _Base)؛ متدهای عمومی: post."""
     def post(self, request, store_id):
-        """پست.
+        """POST: پیش‌نمایشِ افکت روی تصویر (کوچک‌شده تا ۱۲۰۰×۱۲۰۰) — چیزی ذخیره نمی‌شود.
         ورودی: request، store_id؛ خروجی: نتیجهٔ _err | مقدارِ resp.
         اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: access.get_store، io.BytesIO، out.save،
         HttpResponse، self.run، out.resize.
@@ -136,7 +137,7 @@ class EffectPreviewView(_Base):
 class EffectApplyView(_Base):
     """کلاسِ «نمای اعمالِ افکت» (زیرکلاسِ _Base)؛ متدهای عمومی: post."""
     def post(self, request, store_id):
-        """پست.
+        """POST: افکت را روی تصویرِ کاملِ آپلودی اعمال می‌کند و خروجی را به‌صورتِ فایل برمی‌گرداند.
         ورودی: request، store_id؛ خروجی: نتیجهٔ _err | Response.
         اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: access.get_store، io.BytesIO، out.save، Response،
         self.run، services._asset_from_bytes.

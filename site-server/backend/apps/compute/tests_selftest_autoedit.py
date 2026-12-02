@@ -32,7 +32,7 @@ WORDS = [{"word": "سلام", "start": 0.1, "end": 0.5}, {"word": "با", "start
 
 
 def mk_node(kinds=None, name="gpu-ae", **caps):
-    """گرهٔ mk.
+    """گرهٔ ساختگی با کلِ خط‌لوله.
     ورودی: kinds = None، name = «gpu-ae»، **caps؛ خروجی: نتیجهٔ create.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNode؛ فراخوانی‌ها: objects.create.
     """
@@ -58,7 +58,7 @@ class _Base(TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def ctx(self, key="autoedit_mix", results=None):
-        """زمینه.
+        """زمینهٔ (Ctx) آزمونِ خودکار را می‌سازد.
         ورودی: key = «autoedit_mix»، results = None؛ خروجی: نتیجهٔ Ctx.
         """
         run = SelfTestRun.objects.create(node=self.node, trigger="manual")
@@ -69,7 +69,7 @@ class _Base(TestCase):
 class RegistrationTests(_Base):
     """گروهِ آزمون‌های «registration» — 5 آزمون."""
     def test_the_three_entries_are_registered(self):
-        """آزمون: the three entries are registered."""
+        """آزمون: سه ورودی ثبت شده‌اند."""
         for key in ("autoedit_words", "autoedit_mix", "autoedit_matte"):
             self.assertIn(key, REGISTRY, key)
         self.assertEqual(REGISTRY["autoedit_matte"].kind, "edit.matte")
@@ -78,12 +78,12 @@ class RegistrationTests(_Base):
         self.assertEqual(REGISTRY["autoedit_mix"].after, ("edit_render",))
 
     def test_a_node_with_the_whole_pipeline_gets_the_tests(self):
-        """آزمون: a node with the whole pipeline gets the tests."""
+        """آزمون: گرهٔ دارای کلِ خط‌لوله آزمون‌ها را می‌گیرد."""
         for key in ("autoedit_words", "autoedit_mix"):
             self.assertEqual(REGISTRY[key].available(self.node), (True, ""), key)
 
     def test_a_missing_kind_skips_with_its_name_never_fails(self):
-        """آزمون: a missing kind skips with its name never fails."""
+        """آزمون: نوعِ کم‌بود با نامش رد می‌شود نه شکست."""
         old = mk_node(kinds=[k for k in ALL_KINDS if k != "edit.matte"], name="old-agent")
         for key in ("autoedit_words", "autoedit_mix"):
             ok, why = REGISTRY[key].available(old)
@@ -91,7 +91,7 @@ class RegistrationTests(_Base):
             self.assertIn("edit.matte", why)
 
     def test_an_agent_without_a_kind_list_is_too_old(self):
-        """آزمون: an agent without a kind list is too old."""
+        """آزمون: عاملِ بدونِ فهرستِ نوع خیلی قدیمی است."""
         node = mk_node(name="no-kinds")
         node.capabilities.pop("kinds")
         ok, why = REGISTRY["autoedit_words"].available(node)
@@ -99,7 +99,7 @@ class RegistrationTests(_Base):
         self.assertIn("قدیمی", why)
 
     def test_the_mix_needs_a_render_capable_ffmpeg(self):
-        """آزمون: the mix needs a render capable ffmpeg."""
+        """آزمون: میکس ffmpeg ِ توانای رندر می‌خواهد."""
         node = mk_node(name="no-render", edit={"render": False, "missing": ["ass"]})
         self.assertFalse(REGISTRY["autoedit_mix"].available(node)[0])
 
@@ -107,7 +107,7 @@ class RegistrationTests(_Base):
 class WordsTests(_Base):
     """گروهِ آزمون‌های «کلمه‌ها» — 3 آزمون."""
     def job(self, doc, **meta):
-        """کار.
+        """کارِ تشخیصِ گفتار با سند و فراداده می‌سازد.
         ورودی: doc، **meta؛ خروجی: مقدارِ job.
         اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ افزودن به صفِ پردازش (compute)؛
         فراخوانی‌ها: SV.enqueue، write_bytes، job.refresh_from_db، job.save، SV.finish،
@@ -125,7 +125,7 @@ class WordsTests(_Base):
         return job
 
     def test_good_words_with_the_sentences_own_words_pass(self):
-        """آزمون: good words with the sentences own words pass."""
+        """آزمون: واژه‌های خوب با جمله‌های خودشان قبول می‌شوند."""
         t = REGISTRY["autoedit_words"]
         job = self.job({"duration": 3.0, "words": WORDS, "text": "سلام با چغر چغرتر شو"})
         v = t.check(self.ctx("autoedit_words"), job)
@@ -133,7 +133,7 @@ class WordsTests(_Base):
         self.assertEqual(v.device, "cuda")
 
     def test_nonsense_words_fail_with_the_reason(self):
-        """آزمون: nonsense words fail with the reason."""
+        """آزمون: واژه‌های بی‌معنی با دلیل شکست می‌خورند."""
         t = REGISTRY["autoedit_words"]
         v = t.check(self.ctx("autoedit_words"), self.job({"duration": 3.0, "words": [1], "text": "x"}))
         self.assertFalse(v.ok)
@@ -141,7 +141,7 @@ class WordsTests(_Base):
         self.assertFalse(v.ok, "words that end long after the clip does are not the clip's words")
 
     def test_the_job_is_the_whisper_job_built_from_the_piper_sample(self):
-        """آزمون: the job is the whisper job built from the piper sample."""
+        """آزمون: کار همان کارِ Whisper از نمونهٔ Piper است."""
         t = REGISTRY["autoedit_words"]
         tts = SV.enqueue("voice.tts", {"text": "x"}, dedupe=False, require_online=False)
         SV.output_path(tts, "speech.wav").write_bytes(b"RIFFwav")
@@ -183,7 +183,7 @@ class MixTests(_Base):
         super().setUp()
 
     def finish(self, job, out, ok=True, meta=None, error=""):
-        """پایان.
+        """کارِ میکس را با خروجی و فراداده تمام می‌کند.
         ورودی: job، out، ok = True، meta = None، error = «».
         اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: job.refresh_from_db،
         job.save، SV.finish، shutil.copyfile، SV.output_path.
@@ -200,7 +200,7 @@ class MixTests(_Base):
         job.refresh_from_db()
 
     def test_the_first_step_queues_the_sample_render_for_this_node_with_its_files_registered(self):
-        """آزمون: the first step queues the sample render for this node with its files registered."""
+        """آزمون: گامِ اول رندرِ نمونه را برای این گره با فایل‌های ثبت‌شده صف می‌کند."""
         ctx = self.ctx()
         v = REGISTRY["autoedit_mix"].virtual(ctx)
         self.assertTrue(v.wait and not v.ok, v.detail)
@@ -213,7 +213,7 @@ class MixTests(_Base):
         self.assertTrue(job.payload["audio"], "the sample has a sound track the node must mix")
 
     def test_it_waits_while_the_job_runs_then_passes_a_correct_render(self):
-        """آزمون: it waits while the job runs then passes a correct render."""
+        """آزمون: تا اجرای کار صبر می‌کند و بعد رندرِ درست را قبول می‌کند."""
         ctx = self.ctx()
         t = REGISTRY["autoedit_mix"]
         first = t.virtual(ctx)
@@ -228,7 +228,7 @@ class MixTests(_Base):
         self.assertFalse(Path(first.extra["autoedit_mix"]["dir"]).exists(), "the sample media is removed when the verdict is in")
 
     def test_a_render_without_the_default_ducking_fails_and_says_what(self):
-        """آزمون: a render without the default ducking fails and says what."""
+        """آزمون: رندرِ بدونِ duckingِ پیش‌فرض شکست می‌خورد و می‌گوید چه چیزی."""
         ctx = self.ctx()
         first = REGISTRY["autoedit_mix"].virtual(ctx)
         ctx.result.extra = first.extra
@@ -239,7 +239,7 @@ class MixTests(_Base):
         self.assertIn("دسی‌بل", v.detail)
 
     def test_a_cpu_render_on_a_card_with_nvenc_passes_with_a_warning(self):
-        """آزمون: a cpu render on a card with nvenc passes with a warning."""
+        """آزمون: رندرِ CPU روی کارتِ دارای nvenc با هشدار قبول می‌شود."""
         ctx = self.ctx()
         first = REGISTRY["autoedit_mix"].virtual(ctx)
         ctx.result.extra = first.extra
@@ -249,7 +249,7 @@ class MixTests(_Base):
         self.assertIn("NVENC", v.warning)
 
     def test_a_failed_render_job_fails_with_the_nodes_error(self):
-        """آزمون: a failed render job fails with the nodes error."""
+        """آزمون: کارِ رندرِ ناموفق با خطای گره شکست می‌خورد."""
         ctx = self.ctx()
         first = REGISTRY["autoedit_mix"].virtual(ctx)
         ctx.result.extra = first.extra
@@ -268,7 +268,7 @@ class MixTests(_Base):
             runner.advance(run)
 
     def test_the_whole_runner_drives_it_to_a_verdict(self):
-        """آزمون: the whole runner drives it to a verdict."""
+        """آزمون: کلِ runner آن را تا حکم پیش می‌برد."""
         run = runner.start_run(self.node, "manual", only=["autoedit_mix"])            # the prerequisite (the editor's own render test) comes along
         self.assertEqual({r.key for r in run.results.all()}, {"edit_render", "autoedit_mix"})
         self.pass_the_editors_own_render_test(run)
@@ -282,7 +282,7 @@ class MixTests(_Base):
         self.assertEqual(res.state, "PASSED", res.detail)
 
     def test_a_node_that_lacks_a_kind_is_skipped_by_the_runner_not_failed(self):
-        """آزمون: a node that lacks a kind is skipped by the runner not failed."""
+        """آزمون: گره‌ای که نوعی را ندارد توسطِ runner رد می‌شود نه شکست."""
         node = ComputeNode.objects.create(name="old", capabilities={"agent": "2.11", "kinds": ["echo", "edit.render"], "ffmpeg": True,
                                                                   "edit": {"render": True}}, last_seen=timezone.now())
         self.node = node

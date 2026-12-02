@@ -54,7 +54,7 @@ class OwnersMorningTests(_Base):
         self.auth = {"HTTP_AUTHORIZATION": "Node " + self.node.token}
 
     def heartbeat(self, caps):
-        """ضربان.
+        """ضربانِ گره را با توانمندی‌ها می‌فرستد.
         ورودی: caps؛ خروجی: نتیجهٔ json.
         فراخوانی‌ها: api.post، node.refresh_from_db، res.json.
         """
@@ -76,7 +76,7 @@ class OwnersMorningTests(_Base):
         return kinds
 
     def new_caps(self, **over):
-        """توانایی‌های جدید.
+        """توانمندی‌های گرهٔ تازه با نسخهٔ آخر.
         ورودی: **over؛ خروجی: مقدارِ caps.
         """
         caps = {"agent": LATEST["version"], "commands": list(C.ACTIONS), "kinds": list(NEW_KINDS), "code": {"version": LATEST["version"], "id": LATEST["id"][:16]},
@@ -90,7 +90,7 @@ class OwnersMorningTests(_Base):
         return caps
 
     def queue_parked_work(self):
-        """کارِ پارک‌شدهٔ صف.
+        """کارِ پارک‌شده را صف می‌کند.
         خروجی: مقدارِ out.
         فراخوانی‌ها: self.job.
         """
@@ -100,7 +100,7 @@ class OwnersMorningTests(_Base):
         return out
 
     def test_the_whole_morning_at_the_site_boundary(self):
-        """آزمون: the whole morning at the site boundary."""
+        """آزمون: کلِ «صبحِ مالک» در مرزِ سایت."""
         jobs = self.queue_parked_work()
         self.assertTrue(self.node.online)
 
@@ -166,7 +166,7 @@ class OwnersMorningTests(_Base):
         self.assertFalse(ComputeJob.objects.filter(kind=park.PARK_KIND, state="QUEUED").exists())
 
     def test_the_download_window_is_part_of_what_the_site_tells_the_node(self):
-        """آزمون: the download window is part of what the site tells the node."""
+        """آزمون: پنجرهٔ دانلود جزوِ چیزی است که سایت به گره می‌گوید."""
         ComputeSettings.objects.update_or_create(pk=1, defaults={"download_mode": "window", "download_window": "02:00-07:00"})
         res = self.heartbeat(self.new_caps())
         self.assertEqual(res["downloads"]["mode"], "window")
@@ -175,7 +175,7 @@ class OwnersMorningTests(_Base):
         self.assertEqual(self.heartbeat(self.new_caps())["downloads"]["mode"], "now")
 
     def test_the_readiness_report_names_what_waits_for_what(self):
-        """آزمون: the readiness report names what waits for what."""
+        """آزمون: گزارشِ آمادگی می‌گوید چه چیزی منتظرِ چه چیزی است."""
         self.queue_parked_work()
         rows = {r["key"]: r for r in readiness.node_rows(self.node)}
         self.assertEqual(rows["node_agent"]["state"], "info")
@@ -205,7 +205,7 @@ class PhotoSelfTestTests(_Base):
 
     @staticmethod
     def picture(flat=False):
-        """تصویر. (static)
+        """تصویرِ آزمون (تخت یا نه) می‌سازد. (static)
         ورودی: flat = False؛ خروجی: نتیجهٔ getvalue.
         اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: io.BytesIO، save، b.getvalue، Image.new،
         Image.frombytes، os.urandom.
@@ -216,7 +216,7 @@ class PhotoSelfTestTests(_Base):
         return b.getvalue()
 
     def run_photo(self, handler):
-        """اجرای عکس.
+        """آزمونِ عکس را با کنترل‌کننده اجرا می‌کند.
         ورودی: handler؛ خروجی: dict.
         """
         run = runner.start_run(self.node, "manual", only=["photo_edit", "photo_analyze"])
@@ -224,9 +224,9 @@ class PhotoSelfTestTests(_Base):
         return {r.key: r for r in run.results.all()}
 
     def test_a_working_photo_service_passes_both(self):
-        """آزمون: a working photo service passes both."""
+        """آزمون: سرویسِ عکسِ سالم هر دو آزمون را قبول می‌شود."""
         def good(job):
-            """متدِ «good». (تودرتو)
+            """کنترل‌کنندهٔ سالم: photo.edit و photo.analyze را درست جواب می‌دهد.
             ورودی: job؛ خروجی: tuple (2 مقدار).
             فراخوانی‌ها: self.picture.
             """
@@ -239,9 +239,9 @@ class PhotoSelfTestTests(_Base):
         self.assertIn("128×128", rows["photo_edit"].detail)
 
     def test_an_empty_or_flat_picture_and_an_empty_analysis_fail_with_the_reason(self):
-        """آزمون: an empty or flat picture and an empty analysis fail with the reason."""
+        """آزمون: تصویرِ خالی یا تخت و تحلیلِ خالی با دلیل شکست می‌خورند."""
         def bad(job):
-            """بد. (تودرتو)
+            """کنترل‌کنندهٔ بد: خروجیِ خالی یا تخت می‌دهد.
             ورودی: job؛ خروجی: tuple (2 مقدار).
             """
             if job.kind == "photo.edit":
@@ -253,13 +253,13 @@ class PhotoSelfTestTests(_Base):
         self.assertEqual(rows["photo_analyze"].state, "FAILED")
 
     def test_no_picture_at_all_is_a_failure(self):
-        """آزمون: no picture at all is a failure."""
+        """آزمون: نبودِ تصویر شکست است."""
         rows = self.run_photo(lambda job: ({"note.txt": b"x"} if job.kind == "photo.edit" else {"analyze.json": b"{\"a\": 1}"}, {}))
         self.assertEqual(rows["photo_edit"].state, "FAILED")
         self.assertIn("هیچ تصویری", rows["photo_edit"].detail)
 
     def test_a_node_without_the_photo_service_is_skipped_not_failed(self):
-        """آزمون: a node without the photo service is skipped not failed."""
+        """آزمون: گرهٔ بدونِ سرویسِ عکس رد می‌شود نه شکست."""
         self.node.capabilities.update({"photo": False, "startable": {}})
         self.node.save()
         run = runner.start_run(self.node, "manual", only=["photo_edit"])
@@ -269,7 +269,7 @@ class PhotoSelfTestTests(_Base):
         self.assertIn("ویرایشگرِ عکس", row.detail)
 
     def test_only_the_analysis_is_optional(self):
-        """آزمون: only the analysis is optional."""
+        """آزمون: فقط تحلیل اختیاری است."""
         from .selftests import REGISTRY, load_all
         load_all()
         self.assertFalse(REGISTRY["photo_edit"].optional)

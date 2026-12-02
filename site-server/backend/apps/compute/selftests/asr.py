@@ -10,14 +10,14 @@ EXPECTED = [w for w in re.split(r"[\s.،؛!؟]+", TEXT) if len(w) > 2]
 
 
 def norm(text: str) -> str:
-    """نرمال‌سازی.
+    """متنِ فارسی را برای مقایسه یکدست می‌کند (ي/ك عربی، نیم‌فاصله، ...).
     ورودی: text: str؛ خروجی: str.
     """
     return (text or "").replace("ي", "ی").replace("ك", "ک").replace("‌", " ").replace("ً", "").strip().lower()
 
 
 def overlap(text: str) -> float:
-    """هم‌پوشانی.
+    """نسبتِ واژه‌های مشترکِ متنِ تشخیص‌داده‌شده با متنِ مرجع (۰ تا ۱).
     ورودی: text: str؛ خروجی: float.
     فراخوانی‌ها: norm.
     """
@@ -32,7 +32,7 @@ def flatten_text(obj) -> str:
     out = []
 
     def walk(o):
-        """پیمایش. (تودرتو)
+        """ساختارِ تودرتوی نتیجهٔ تشخیص را به متنِ تخت تبدیل می‌کند.
         ورودی: o.
         فراخوانی‌ها: walk.
         """
@@ -50,7 +50,7 @@ def flatten_text(obj) -> str:
 
 
 def _speech(ctx):
-    """گفتار. (داخلی)
+    """کارِ قبلیِ «tts_piper» را می‌یابد و بایت‌های صدای تولیدشده را برمی‌گرداند (ورودیِ آزمونِ تشخیصِ گفتار).
     ورودی: ctx.
     """
     job = ctx.job("tts_piper")
@@ -58,7 +58,7 @@ def _speech(ctx):
 
 
 def build_vosk(ctx):
-    """ساختِ vosk.
+    """مشخصاتِ کارِ تشخیصِ گفتار با Vosk را از صدای Piper می‌سازد.
     ورودی: ctx؛ خروجی: None | نتیجهٔ Spec.
     فراخوانی‌ها: _speech، Spec.
     """
@@ -69,7 +69,7 @@ def build_vosk(ctx):
 
 
 def check_vosk(ctx, job):
-    """بررسیِ vosk.
+    """نتیجهٔ Vosk را با متنِ مرجع می‌سنجد (هم‌پوشانیِ واژه‌ها) و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.read_json، flatten_text، overlap، Verdict.passed، Verdict.failed.
     """
@@ -84,7 +84,7 @@ def check_vosk(ctx, job):
 
 
 def _gpu_available(node):
-    """در دسترسِ GPU. (داخلی)
+    """آیا گره کارتِ گرافیک (GPU) برای تشخیصِ گفتار دارد؟
     ورودی: node؛ خروجی: tuple (2 مقدار).
     """
     caps = node.capabilities or {}
@@ -97,7 +97,7 @@ def _gpu_available(node):
 
 
 def build_gpu(ctx):
-    """ساختِ GPU.
+    """مشخصاتِ کارِ تشخیصِ گفتار با faster-whisper روی GPU را از صدای Piper می‌سازد.
     ورودی: ctx؛ خروجی: None | نتیجهٔ Spec.
     فراخوانی‌ها: _speech، Spec.
     """
@@ -109,7 +109,7 @@ def build_gpu(ctx):
 
 
 def check_gpu(ctx, job):
-    """بررسیِ GPU.
+    """رونوشتِ Whisper را با متنِ مرجع می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.read_json، ctx.meta، overlap، Verdict.passed، Verdict.failed.
     """

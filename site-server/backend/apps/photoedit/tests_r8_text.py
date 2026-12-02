@@ -11,7 +11,7 @@ W = 1000
 
 
 def text_layer(**kw):
-    """لایهٔ متن.
+    """لایهٔ متنِ پایه با بازنویسی‌ها.
     ورودی: **kw.
     فراخوانی‌ها: layers.normalize_layers.
     """
@@ -22,7 +22,7 @@ def text_layer(**kw):
 
 
 def ink(tile):
-    """تابعِ «ink».
+    """آلفای تایل را به آرایه می‌دهد.
     ورودی: tile.
     """
     a = np.asarray(tile)[..., 3]
@@ -33,7 +33,7 @@ def ink(tile):
 class VerticalTextTests(SimpleTestCase):
     """گروهِ آزمون‌های «عمودی (متن)» — 2 آزمون."""
     def test_vertical_lines_helper(self):
-        """آزمون: vertical lines helper."""
+        """آزمون: کمکیِ خط‌های عمودی."""
         self.assertEqual(textlayer.vertical_lines("ABCD"), ["A", "B", "C", "D"])
         self.assertEqual(textlayer.vertical_lines("A B"), ["A", "", "B"])
         self.assertEqual(textlayer.vertical_lines("A\nB"), ["A", "", "", "B"])
@@ -41,7 +41,7 @@ class VerticalTextTests(SimpleTestCase):
         self.assertEqual(len(textlayer.vertical_lines("x" * 500)), textlayer.MAX_LINES)
 
     def test_vertical_layer_is_tall_and_lines_are_characters(self):
-        """آزمون: vertical layer is tall and lines are characters."""
+        """آزمون: لایهٔ عمودی بلند است و خط‌ها نویسه‌اند."""
         lay = text_layer(vertical=True)
         self.assertTrue(lay["vertical"])
         lo = textlayer.layout(lay, W)
@@ -62,7 +62,7 @@ class JustifyIndentTests(SimpleTestCase):
 
     @staticmethod
     def first_line_extent(tile):
-        """extent خطِ اول. (static)
+        """پهنای خطِ اول متن را از آلفا می‌سنجد. (static)
         ورودی: tile؛ خروجی: tuple (2 مقدار).
         فراخوانی‌ها: np.where، np.asarray.
         """
@@ -73,7 +73,7 @@ class JustifyIndentTests(SimpleTestCase):
         return int(xs.min()), int(xs.max())
 
     def test_justify_widens_all_lines_but_the_last_to_the_block(self):
-        """آزمون: justify widens all lines but the last to the block."""
+        """آزمون: justify همهٔ خط‌ها جز آخر را به عرضِ بلوک می‌رساند."""
         kw = {"text": self.TALL, "width": 0.28, "size": 0.04}
         plain = textlayer.render_text(text_layer(**kw), W)[0]
         just = textlayer.render_text(text_layer(justify=True, **kw), W)[0]
@@ -83,14 +83,14 @@ class JustifyIndentTests(SimpleTestCase):
         self.assertAlmostEqual(jr - jl, 0.28 * W, delta=12)
 
     def test_justify_is_off_for_vertical_and_without_width(self):
-        """آزمون: justify is off for vertical and without width."""
+        """آزمون: justify برای عمودی و بدونِ عرض خاموش است."""
         a = textlayer.render_text(text_layer(text=self.TXT), W)[0]
         b = textlayer.render_text(text_layer(text=self.TXT, justify=True), W)[0]
         self.assertEqual(a.size, b.size)
         self.assertEqual(ink(a), ink(b))
 
     def test_indent_moves_only_the_first_line(self):
-        """آزمون: indent moves only the first line."""
+        """آزمون: indent فقط خطِ اول را جابه‌جا می‌کند."""
         kw = {"text": "aa bb cc dd ee ff gg hh ii jj kk ll", "width": 0.25, "size": 0.04}
         base = textlayer.render_text(text_layer(**kw), W)[0]
         ind = textlayer.render_text(text_layer(indent=1.5, **kw), W)[0]
@@ -107,13 +107,13 @@ class JustifyIndentTests(SimpleTestCase):
 class TextOnPathTests(SimpleTestCase):
     """گروهِ آزمون‌های «متن روی مسیر» — 5 آزمون."""
     def path(self, pts, closed=False):
-        """مسیر.
+        """مسیرِ متن از نقطه‌ها (بسته یا باز).
         ورودی: pts، closed = False؛ خروجی: dict با کلیدهای closed/pts.
         """
         return {"closed": closed, "pts": [{"x": x, "y": y, "hi": None, "ho": None} for x, y in pts]}
 
     def test_normalization_keeps_two_points_and_drops_one(self):
-        """آزمون: normalization keeps two points and drops one."""
+        """آزمون: normalize دو نقطه را نگه می‌دارد و یکی را می‌اندازد."""
         ok = text_layer(tpath=self.path([(-0.2, 0), (0.2, 0.1)], closed=True))
         self.assertEqual(len(ok["tpath"]["pts"]), 2)
         self.assertFalse(ok["tpath"]["closed"], "مسیرِ متن همیشه باز است")
@@ -123,7 +123,7 @@ class TextOnPathTests(SimpleTestCase):
         self.assertEqual((lay["vertical"], lay["justify"], lay["indent"]), (True, False, 3.0))
 
     def test_straight_horizontal_path_keeps_the_text_flat(self):
-        """آزمون: straight horizontal path keeps the text flat."""
+        """آزمون: مسیرِ افقیِ صاف متن را تخت نگه می‌دارد."""
         flat, _ = textlayer.render_text(text_layer(), W)
         onp, pv = textlayer.render_text(text_layer(tpath=self.path([(-0.3, 0), (0.3, 0)])), W)
         self.assertEqual((pv[0], pv[1]), (onp.width / 2, onp.height / 2), "محور = مرکزِ تایل")
@@ -133,14 +133,14 @@ class TextOnPathTests(SimpleTestCase):
         self.assertGreater(b[4], 0.8 * a[4], "جوهر از دست نرفت")
 
     def test_vertical_path_stands_the_text_up(self):
-        """آزمون: vertical path stands the text up."""
+        """آزمون: مسیرِ عمودی متن را سر پا می‌کند."""
         onp, _ = textlayer.render_text(text_layer(tpath=self.path([(0, -0.3), (0, 0.3)])), W)
         l, t, r, b, n = ink(onp)
         self.assertGreater(b - t, 1.8 * (r - l), "متن روی مسیرِ عمودی ایستاده است")
         self.assertGreater(n, 200)
 
     def test_arc_path_bends_the_text(self):
-        """آزمون: arc path bends the text."""
+        """آزمون: مسیرِ کمانی متن را خم می‌کند."""
         pts = [(0.3 * np.cos(a), -0.3 * np.sin(a) + 0.15) for a in np.linspace(np.pi, 0, 9)]
         onp, pv = textlayer.render_text(text_layer(text="HELLO WORLD", tpath=self.path([(float(x), float(y)) for x, y in pts])), W)
         flat, _ = textlayer.render_text(text_layer(text="HELLO WORLD"), W)
@@ -149,7 +149,7 @@ class TextOnPathTests(SimpleTestCase):
         self.assertEqual((pv[0], pv[1]), (onp.width / 2, onp.height / 2))
 
     def test_degenerate_paths_return_the_original_tile(self):
-        """آزمون: degenerate paths return the original tile."""
+        """آزمون: مسیرهای تباهیده تایلِ اصل را برمی‌گردانند."""
         tile, _pv = textlayer.render_text(text_layer(), W)
         same, pv = textlayer.path_tile(tile, [(0.0, 0.0), (0.0, 0.0)])
         self.assertEqual(same.size, tile.size)

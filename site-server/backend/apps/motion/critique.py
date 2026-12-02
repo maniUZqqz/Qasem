@@ -42,7 +42,7 @@ Fix ONLY the scenes that have issues with a JSON PATCH (a few ops at most, never
 
 
 def schema() -> dict:
-    """ساختار.
+    """شمای JSON ِ پاسخِ نقدِ بصری (ops ِ patch) را برمی‌گرداند.
     خروجی: dict.
     فراخوانی‌ها: promptkit.patch_schema.
     """
@@ -80,7 +80,7 @@ def _b64(shot) -> str:
 
 
 def ask(prov, spec: dict, shots: list) -> dict:
-    """پرسیدن.
+    """از مدلِ بینایی می‌پرسد: فریم‌ها و طرح را ببین و بگو چه چیزی بد است و چه عملیاتی اصلاحش می‌کند.
     ورودی: prov، spec: dict، shots: list؛ خروجی: dict.
     خطا: ValueError؛ فراخوانی‌ها: ai._call_json، schema، ValueError، promptkit.compact_plan،
     _b64.
@@ -109,7 +109,7 @@ def apply_valid(spec: dict, ops: list) -> tuple:
 
 
 def _meta(shots: list) -> list:
-    """فراداده. (داخلی)
+    """فراداده‌ی فریم‌های نقد (صحنه، فریم، تصویر) را برای ذخیره آماده می‌کند.
     ورودی: shots: list؛ خروجی: list.
     برمی‌گرداند: [{'scene': s['scene'], 'frame': s['frame'], 'image_rel': s.get ('image_rel',
     '')} for s in shots]
@@ -184,7 +184,7 @@ def run(plan: MotionPlan, *, provider=None, measure=None, max_rounds: int = MAX_
 
 
 def _save(plan: MotionPlan, state: dict) -> None:
-    """ذخیره. (داخلی)
+    """وضعِ نقد را در طرحِ موشن ذخیره می‌کند.
     ورودی: plan: MotionPlan، state: dict.
     """
     MotionPlan.objects.filter(pk=plan.pk).update(critique=json.loads(json.dumps(state, default=str)), updated_at=timezone.now())
@@ -192,7 +192,7 @@ def _save(plan: MotionPlan, state: dict) -> None:
 
 
 def _finish(plan, state, name: str, message: str) -> dict:
-    """پایان. (داخلی)
+    """نقد را با وضعِ نهایی (انجام/خطا) و پیام می‌بندد و ذخیره می‌کند؛ وضع را برمی‌گرداند.
     ورودی: plan، state، name: str، message: str؛ خروجی: dict.
     """
     state.update(state=name, message=message, finished_at=timezone.now().isoformat())

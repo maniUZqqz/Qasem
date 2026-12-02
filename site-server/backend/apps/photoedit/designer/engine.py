@@ -58,7 +58,7 @@ def _node_registered_offline() -> bool:
 
 
 def _should_wait(d: PhotoDesign) -> bool:
-    """آیا باید «انتظار برای» انجام شود؟ (داخلی)
+    """آیا طراحی باید برای سرورِ پردازش صبر کند؟ (از زمانِ انتظارِ مجاز).
     ورودی: d: PhotoDesign؛ خروجی: bool.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: _node_registered_offline، d.save.
     """
@@ -77,7 +77,7 @@ def _should_wait(d: PhotoDesign) -> bool:
 # ───────────────────────────── ساخت و ورودی
 
 def clean_input(data: dict) -> dict:
-    """پاک‌سازیِ ورودی.
+    """ورودیِ طراحی را پاک‌سازی می‌کند (دستور تا ۶۰۰ نویسه، قالب، تعدادِ نسخه، ...).
     ورودی: data: dict؛ خروجی: dict.
     فراخوانی‌ها: brand_mod.clean.
     """
@@ -108,7 +108,7 @@ def clean_input(data: dict) -> dict:
 
 
 def create(store, user, asset: PhotoAsset, data: dict) -> PhotoDesign:
-    """ایجاد.
+    """طراحیِ تازه (PhotoDesign) می‌سازد و در صف می‌گذارد.
     ورودی: store، user، asset: PhotoAsset، data: dict؛ خروجی: PhotoDesign.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: PhotoDesign؛ خطا: DesignError؛ فراخوانی‌ها: clean_input،
     objects.create، DesignError، brand_mod.ai_default.
@@ -127,7 +127,7 @@ def create(store, user, asset: PhotoAsset, data: dict) -> PhotoDesign:
 
 
 def _log(d: PhotoDesign, text: str, progress: float | None = None, message: str | None = None, **fields) -> None:
-    """ثبت لاگ. (داخلی)
+    """یک خطِ لاگ (با زمان) و پیشرفت/پیام را به طراحی می‌افزاید.
     ورودی: d: PhotoDesign، text: str، progress: float | None = None، message: str | None = None،
     **fields.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: d.save.
@@ -149,7 +149,7 @@ def _log(d: PhotoDesign, text: str, progress: float | None = None, message: str 
 # ───────────────────────────── ساختِ یک پیشنهاد
 
 def _composite(qa_score: float, ai_mean: float | None) -> float:
-    """ترکیب. (داخلی)
+    """امتیازِ ترکیبیِ طراحی: امتیازِ QA، یا میانگینِ QA و نقدِ هوش‌مصنوعی.
     ورودی: qa_score: float، ai_mean: float | None؛ خروجی: float.
     برمی‌گرداند: round (qa_score if ai_mean is None else 0.5 * qa_score + 0.5 * ai_mean * 10, 1)
     """
@@ -157,7 +157,7 @@ def _composite(qa_score: float, ai_mean: float | None) -> float:
 
 
 def _save_preview(d: PhotoDesign, idx: int, img) -> str:
-    """ذخیرهٔ پیش‌نمایش. (داخلی)
+    """پیش‌نمایشِ نسخهٔ idx را به‌صورتِ JPEG می‌نویسد و مسیرِ نسبی را برمی‌گرداند.
     ورودی: d: PhotoDesign، idx: int، img؛ خروجی: str.
     فراخوانی‌ها: ops.save_bytes، services.abs_path، render.to_jpeg.
     """
@@ -263,7 +263,8 @@ def _park(d: PhotoDesign, log0: int) -> None:
 
 
 def _run(d: PhotoDesign, allow_wait: bool = False) -> None:
-    """اجرا. (داخلی)
+    """هستهٔ اجرای طراحی: تحلیل ⇒ برنامه (هوش‌مصنوعی یا الگو) ⇒ ساخت ⇒ QA ⇒ نقد ⇒ ذخیرهٔ نسخه‌ها؛ با
+    allow_wait برای گرهٔ خاموش صبر می‌کند.
     ورودی: d: PhotoDesign، allow_wait: bool = False.
     اثر: نوشتن در دیتابیس؛ خطا: NodeWait؛ فراخوانی‌ها: _log، render.source_image،
     analyze.analyze، analyze.public، analyze.describe_fa، brand_mod.effective.
@@ -456,7 +457,7 @@ def apply(d: PhotoDesign, idx: int, user) -> tuple:
 # ───────────────────────────── نمایش
 
 def variant_dict(v: dict, *, full: bool = True) -> dict:
-    """گونه (دیکشنری).
+    """یک نسخهٔ طراحی را برای API به dict تبدیل می‌کند؛ full=False ⇒ سبک. (دیکشنری)
     ورودی: v: dict، full: bool = True؛ خروجی: dict.
     فراخوانی‌ها: services.media_url.
     """
@@ -470,7 +471,7 @@ def variant_dict(v: dict, *, full: bool = True) -> dict:
 
 
 def design_dict(d: PhotoDesign, *, full: bool = True) -> dict:
-    """طراحی (دیکشنری).
+    """یک طراحی را برای API به dict تبدیل می‌کند (وضع، لاگ، نسخه‌ها). (دیکشنری)
     ورودی: d: PhotoDesign، full: bool = True؛ خروجی: dict.
     فراخوانی‌ها: d.get_state_display، variant_dict.
     """

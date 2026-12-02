@@ -39,7 +39,7 @@ PROP_MODE = {"megaphone": "forward"}
 
 
 def expression_parts(expression: str) -> tuple[str, str, str, str]:
-    """بخش‌های expression.
+    """اجزای چهره (ابرو، چشم، دهان، ...) را برای یک حالتِ چهره می‌دهد؛ ناشناخته ⇒ حالتِ خنثی.
     ورودی: expression: str؛ خروجی: tuple[str, str, str, str].
     برمی‌گرداند: _EXPR.get (expression) or _EXPR['neutral']
     """
@@ -47,7 +47,7 @@ def expression_parts(expression: str) -> tuple[str, str, str, str]:
 
 
 def _canvas(w: int, h: int):
-    """بوم. (داخلی)
+    """بومِ شفافِ ابرنمونه‌برداری‌شده (SS برابر) می‌سازد.
     ورودی: w: int، h: int؛ خروجی: tuple (2 مقدار).
     """
     im = Image.new("RGBA", (w * SS, h * SS), (0, 0, 0, 0))
@@ -55,7 +55,7 @@ def _canvas(w: int, h: int):
 
 
 def _done(im: Image.Image, w: int, h: int) -> Image.Image:
-    """انجام‌شده. (داخلی)
+    """بوم را به اندازهٔ نهایی کوچک می‌کند (LANCZOS) و برمی‌گرداند.
     ورودی: im: Image.Image، w: int، h: int؛ خروجی: Image.Image.
     برمی‌گرداند: im.resize ((w * Q, h * Q), Image.LANCZOS)
     """
@@ -63,7 +63,7 @@ def _done(im: Image.Image, w: int, h: int) -> Image.Image:
 
 
 def _s(pts):
-    """تابعِ «s». (داخلی)
+    """نقطه‌ها را با ضریبِ ابرنمونه‌برداری مقیاس می‌دهد.
     ورودی: pts؛ خروجی: list.
     برمی‌گرداند: [(x * SS, y * SS) for (x, y) in pts]
     """
@@ -79,7 +79,7 @@ def _line(d, pts, width, fill):
 
 
 def _ell(d, box, fill=None, outline=None, width=0):
-    """تابعِ «ell». (داخلی)
+    """بیضی را روی بوم (با مقیاسِ SS) می‌کشد.
     ورودی: d، box، fill = None، outline = None، width = 0.
     کار: d.ellipse ([v * SS for v in box], fill=fill, outline=outline, width=int (width * SS))
     """
@@ -87,7 +87,7 @@ def _ell(d, box, fill=None, outline=None, width=0):
 
 
 def _rr(d, box, r, fill=None, outline=None, width=0):
-    """تابعِ «rr». (داخلی)
+    """مستطیلِ گوشه‌گرد را روی بوم (با مقیاسِ SS) می‌کشد.
     ورودی: d، box، r، fill = None، outline = None، width = 0.
     کار: d.rounded_rectangle ([v * SS for v in box], radius=r * SS, fill=fill, outline=outline,
     width=int (width * SS))
@@ -96,7 +96,7 @@ def _rr(d, box, r, fill=None, outline=None, width=0):
 
 
 def _poly(d, pts, fill=None, outline=None, width=0):
-    """چندضلعی. (داخلی)
+    """چندضلعی را روی بوم (با مقیاسِ SS) می‌کشد.
     ورودی: d، pts، fill = None، outline = None، width = 0.
     """
     d.polygon(_s(pts), fill=fill, outline=outline)
@@ -105,7 +105,7 @@ def _poly(d, pts, fill=None, outline=None, width=0):
 
 
 def _head_dims(style: str) -> tuple[float, float]:
-    """dims سر. (داخلی)
+    """اندازهٔ سر (پهنا، ارتفاع) برای شکلِ سر (گرد، قدکشیده، پهن).
     ورودی: style: str؛ خروجی: tuple[float, float].
     برمی‌گرداند: {'round': (78, 78), 'tall': (68, 90), 'wide': (90, 70)}[style]
     """
@@ -127,7 +127,7 @@ def _chest_tile(im: Image.Image, d, s: dict, logo: Image.Image, mirror: bool, cy
 
 
 def _body(s: dict, logo: Image.Image | None = None, mirror_logo: bool = False) -> Image.Image:
-    """بدن. (داخلی)
+    """قطعهٔ بدن (با لوگوی اختیاریِ روی سینه) را می‌کشد.
     ورودی: s: dict، logo: Image.Image | None = None، mirror_logo: bool = False؛ خروجی:
     Image.Image.
     فراخوانی‌ها: _canvas، S.hex_rgba، _line، _done، _rr، _poly.
@@ -167,7 +167,7 @@ def _body(s: dict, logo: Image.Image | None = None, mirror_logo: bool = False) -
 
 
 def _limb(s: dict, length: float, *, hand: bool = False, foot: bool = False) -> Image.Image:
-    """اندام. (داخلی)
+    """قطعهٔ دست یا پا (با کف دست/پا) را به درازای length می‌کشد.
     ورودی: s: dict، length: float، hand: bool = False، foot: bool = False؛ خروجی: Image.Image.
     فراخوانی‌ها: _canvas، _line، _done، S.hex_rgba، _ell.
     """
@@ -196,7 +196,7 @@ def _thumb(s: dict) -> Image.Image:
 
 
 def _prop(s: dict, kind: str | None = None) -> Image.Image | None:
-    """ویژگی. (داخلی)
+    """وسیله‌ای که ماسکوت در دست دارد (kind) را می‌کشد؛ بی‌وسیله ⇒ None.
     ورودی: s: dict، kind: str | None = None؛ خروجی: Image.Image | None.
     فراخوانی‌ها: _canvas، _done، S.hex_rgba، _rr، _poly، _ell.
     """
@@ -269,7 +269,7 @@ def _prop(s: dict, kind: str | None = None) -> Image.Image | None:
 # ------------------------------------------------------------------ سر و چهره
 
 def _head(s: dict) -> Image.Image:
-    """سر. (داخلی)
+    """قطعهٔ سر را می‌کشد (شکل، پوست، مو).
     ورودی: s: dict؛ خروجی: Image.Image.
     فراخوانی‌ها: _canvas، _head_dims، S.hex_rgba، _ell، _done، _line.
     """
@@ -317,7 +317,7 @@ def _head(s: dict) -> Image.Image:
 
 
 def _eyes(s: dict, kind: str) -> Image.Image:
-    """چشم‌ها. (داخلی)
+    """چشم‌ها را برای حالتِ kind می‌کشد.
     ورودی: s: dict، kind: str؛ خروجی: Image.Image.
     فراخوانی‌ها: _canvas، S.hex_rgba، _done، _ell، d.arc، d.rectangle.
     """
@@ -353,7 +353,7 @@ def _eyes(s: dict, kind: str) -> Image.Image:
 
 
 def _brows(s: dict, kind: str) -> Image.Image:
-    """تابعِ «brows». (داخلی)
+    """ابروها را برای حالتِ kind می‌کشد.
     ورودی: s: dict، kind: str؛ خروجی: Image.Image.
     فراخوانی‌ها: _canvas، S.hex_rgba، _done، _line.
     """
@@ -372,7 +372,7 @@ def _brows(s: dict, kind: str) -> Image.Image:
 
 
 def _mouth(s: dict, shape: str, variant: str = "flat") -> Image.Image:
-    """دهان. (داخلی)
+    """دهان را با شکل و واریانت می‌کشد.
     ورودی: s: dict، shape: str، variant: str = «flat»؛ خروجی: Image.Image.
     فراخوانی‌ها: _canvas، _done، S.hex_rgba، d.arc، _line، _ell.
     """
@@ -415,7 +415,7 @@ def _mouth(s: dict, shape: str, variant: str = "flat") -> Image.Image:
 
 
 def _glasses(s: dict) -> Image.Image:
-    """تابعِ «glasses». (داخلی)
+    """عینک را می‌کشد.
     ورودی: s: dict؛ خروجی: Image.Image.
     فراخوانی‌ها: _canvas، S.hex_rgba، _line، _done، _ell.
     """
@@ -431,7 +431,7 @@ def _glasses(s: dict) -> Image.Image:
 # ------------------------------------------------------------------ the rig
 
 def _logo_key(logo: Image.Image | None) -> str:
-    """کلیدِ لوگو. (داخلی)
+    """اثرِ انگشتِ لوگو (SHA1 ِ نسخهٔ کوچک) برای کلیدِ کَش؛ بدونِ لوگو ⇒ رشتهٔ ثابت.
     ورودی: logo: Image.Image | None؛ خروجی: str.
     فراخوانی‌ها: resize، hexdigest، logo.convert، hashlib.sha1.
     """
@@ -468,7 +468,7 @@ def build_rig(spec: dict, expression: str = "neutral", *, logo: Image.Image | No
         pics["prop"] = prop_img
 
     def P(name, pivot, pos, z, parent, group=None, state=None) -> Part:
-        """تابعِ «p». (تودرتو)
+        """یک قطعهٔ اسکلت (Part) با نام، لولا، جایگاه، z و پدر می‌سازد و تصویرش را از pics برمی‌دارد.
         ورودی: name، pivot، pos، z، parent، group = None، state = None؛ خروجی: Part.
         """
         return Part(name=name, image=pics.get(name), pivot=tuple(pivot), pos=tuple(pos), z=z, parent=parent, group=group, state=state)

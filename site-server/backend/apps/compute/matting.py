@@ -54,7 +54,7 @@ class MattingError(Exception):
 
 
 def _agent_tuple(node: ComputeNode) -> tuple:
-    """عامل (چندتایی). (داخلی)
+    """نسخهٔ عاملِ گره را به تاپلِ عددی تبدیل می‌کند.
     ورودی: node: ComputeNode؛ خروجی: tuple.
     """
     raw = str((node.capabilities or {}).get("agent") or "")
@@ -68,7 +68,7 @@ def _agent_tuple(node: ComputeNode) -> tuple:
 
 
 def node_models(node: ComputeNode) -> dict:
-    """مدل‌های گره.
+    """وضعِ مدل‌های حذفِ پس‌زمینه روی گره (از توانمندی‌ها).
     ورودی: node: ComputeNode؛ خروجی: dict.
     برمی‌گرداند: (node.capabilities or {}).get ('matting_models') or {}
     """
@@ -86,7 +86,7 @@ def nodes() -> list[ComputeNode]:
 
 
 def old_agents() -> list[ComputeNode]:
-    """عامل‌های قدیمی.
+    """گره‌های فعالی که عاملِ قدیمیِ بدونِ «حذفِ پس‌زمینه» دارند.
     خروجی: list[ComputeNode].
     """
     return [n for n in ComputeNode.objects.filter(enabled=True)
@@ -135,7 +135,7 @@ def status() -> dict:
 
 
 def _model(key: str) -> dict:
-    """مدل. (داخلی)
+    """مشخصاتِ مدلِ key از جدولِ MODELS؛ ناشناخته ⇒ خطا.
     ورودی: key: str؛ خروجی: dict.
     """
     if key not in MODELS:

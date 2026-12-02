@@ -17,7 +17,7 @@ from .tests_selftest_autoedit import WORDS, _Base, mk_node
 class AutoLanguageSelfTest(_Base):
     """گروهِ آزمون‌های «self زبانِ خودکارِ» — 6 آزمون."""
     def job(self, doc, **meta):
-        """کار.
+        """کارِ تشخیصِ گفتار با سند و فراداده می‌سازد.
         ورودی: doc، **meta؛ خروجی: مقدارِ job.
         اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ افزودن به صفِ پردازش (compute)؛
         فراخوانی‌ها: SV.enqueue، write_bytes، job.refresh_from_db، job.save، SV.finish،
@@ -35,13 +35,13 @@ class AutoLanguageSelfTest(_Base):
         return job
 
     def test_it_is_registered_after_the_piper_sample(self):
-        """آزمون: it is registered after the piper sample."""
+        """آزمون: بعد از نمونهٔ Piper ثبت است."""
         t = REGISTRY["autoedit_words_auto"]
         self.assertEqual(t.kind, "asr.transcribe")
         self.assertEqual(t.after, ("tts_piper",))
 
     def test_only_an_agent_that_advertises_auto_gets_the_test(self):
-        """آزمون: only an agent that advertises auto gets the test."""
+        """آزمون: فقط عاملی که auto را اعلام می‌کند آزمون را می‌گیرد."""
         t = REGISTRY["autoedit_words_auto"]
         new = mk_node(name="new-agent", asr_languages=["fa", "en", "auto"])
         ok, why = t.available(new)
@@ -53,7 +53,7 @@ class AutoLanguageSelfTest(_Base):
         self.assertIn("به‌روزرسانی", why)
 
     def test_the_job_sends_an_empty_language_to_a_node_that_understands_it(self):
-        """آزمون: the job sends an empty language to a node that understands it."""
+        """آزمون: کار برای گرهٔ آگاه زبانِ خالی می‌فرستد."""
         t = REGISTRY["autoedit_words_auto"]
         self.node.capabilities = {**self.node.capabilities, "asr_languages": ["fa", "en", "auto"], "asr_models": ["small"]}
         self.node.save()
@@ -67,14 +67,14 @@ class AutoLanguageSelfTest(_Base):
         self.assertIsNone(t.build(self.ctx("autoedit_words_auto", {})), "no sample, no test")
 
     def test_passes_when_whisper_detects_persian(self):
-        """آزمون: passes when whisper detects persian."""
+        """آزمون: وقتی Whisper فارسی تشخیص دهد قبول می‌شود."""
         t = REGISTRY["autoedit_words_auto"]
         v = t.check(self.ctx("autoedit_words_auto"), self.job({"duration": 3.0, "language": "fa", "words": WORDS, "text": "سلام با چغر چغرتر شو"}))
         self.assertTrue(v.ok, v.detail)
         self.assertIn("فارسی", v.detail)
 
     def test_fails_when_the_detected_language_is_wrong(self):
-        """آزمون: fails when the detected language is wrong."""
+        """آزمون: وقتی زبانِ تشخیص‌داده‌شده غلط باشد شکست می‌خورد."""
         t = REGISTRY["autoedit_words_auto"]
         v = t.check(self.ctx("autoedit_words_auto"), self.job({"duration": 3.0, "language": "ar", "words": WORDS, "text": "سلام با چغر چغرتر شو"}))
         self.assertFalse(v.ok)
@@ -83,7 +83,7 @@ class AutoLanguageSelfTest(_Base):
         self.assertFalse(v.ok, "a transcript without the detected language is not a pass")
 
     def test_the_words_check_still_applies(self):
-        """آزمون: the words check still applies."""
+        """آزمون: بررسیِ واژه‌ها هنوز اعمال می‌شود."""
         t = REGISTRY["autoedit_words_auto"]
         v = t.check(self.ctx("autoedit_words_auto"), self.job({"duration": 3.0, "language": "fa", "words": [1], "text": "x"}))
         self.assertFalse(v.ok)

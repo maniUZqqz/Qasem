@@ -35,7 +35,7 @@ class MixTravelsAsAnInputFile(TestCase):
         shutil.rmtree(self.data, ignore_errors=True)
 
     def test_build_job_adds_the_mix_as_a_file_and_no_audio_key(self):
-        """آزمون: build job adds the mix as a file and no audio key."""
+        """آزمون: کارِ build میکس را به‌صورتِ فایل می‌افزاید نه کلیدِ audio."""
         spec = {"style": "flat-vector", "aspect": "9:16", "scenes": [{"type": "title", "duration": 3, "title": "سلام"}]}
         r = services.create(self.store, self.owner, mode="template", title="t", spec=spec, target="node", qa=False)
         job, files = services.build_job(r)

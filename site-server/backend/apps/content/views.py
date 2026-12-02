@@ -45,7 +45,7 @@ from services.video import repurpose
 
 
 def _owned_product(request, pk) -> Product:
-    """محصولِ مالکیت‌دار. (داخلی)
+    """محصولِ pk را با بررسیِ تعلق به فروشگاهِ کاربر برمی‌گرداند؛ نبود ⇒ ۴۰۴.
     ورودی: request، pk؛ خروجی: Product.
     """
     return get_object_or_404(
@@ -69,7 +69,7 @@ def _active_script_job(script, job_type):
 
 
 def _already_running_response(job):
-    """پاسخِ در حال اجرای از‌پیش. (داخلی)
+    """پاسخِ «کارِ مشابه همین الان در حال اجراست» (با شناسهٔ همان کار) برای جلوگیری از اجرای تکراری.
     ورودی: job؛ خروجی: Response.
     فراخوانی‌ها: Response، JobSerializer.
     """
@@ -341,7 +341,7 @@ class VoiceGenerateView(APIView):
             return _already_running_response(active)
 
         def flag(name: str) -> bool:
-            """پرچم. (تودرتو)
+            """فیلدِ بولیِ name را از بدنه می‌خواند (پیش‌فرض True؛ رشته‌هایی مثل «false/0/no» ⇒ False).
             ورودی: name: str؛ خروجی: bool.
             """
             value = request.data.get(name, True)

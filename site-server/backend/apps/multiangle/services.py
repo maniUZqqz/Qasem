@@ -63,7 +63,7 @@ class MultiAngleError(Exception):
 # ------------------------------------------------------------------ small helpers
 
 def media_root() -> Path:
-    """ریشهٔ رسانه.
+    """پوشهٔ MEDIA_ROOT.
     خروجی: Path.
     برمی‌گرداند: Path (settings.MEDIA_ROOT)
     """
@@ -71,7 +71,7 @@ def media_root() -> Path:
 
 
 def media_url(rel: str | None) -> str | None:
-    """نشانیِ رسانه.
+    """نشانیِ عمومیِ فایل از مسیرِ نسبی (MEDIA_URL + مسیر)؛ خالی ⇒ None.
     ورودی: rel: str | None؛ خروجی: str | None.
     """
     if not rel:
@@ -80,7 +80,7 @@ def media_url(rel: str | None) -> str | None:
 
 
 def _num(v, lo, hi, default):
-    """عدد. (داخلی)
+    """عدد را در بازهٔ [lo, hi] نگه می‌دارد؛ ناخوانا یا NaN ⇒ default.
     ورودی: v، lo، hi، default؛ خروجی: مقدارِ default | نتیجهٔ max.
     """
     try:
@@ -93,7 +93,7 @@ def _num(v, lo, hi, default):
 
 
 def _choice(v, allowed, default):
-    """انتخاب. (داخلی)
+    """اگر مقدار در allowed بود همان را برمی‌گرداند، وگرنه default.
     ورودی: v، allowed، default.
     """
     v = str(v or "").strip()
@@ -177,7 +177,7 @@ def _locate_input(store, ref: str, want: tuple):
 # ------------------------------------------------------------------ the nodes
 
 def _nodes():
-    """گره‌ها. (داخلی)
+    """همهٔ گره‌های پردازشِ فعال.
     خروجی: list.
     """
     from apps.compute.models import ComputeNode
@@ -186,7 +186,7 @@ def _nodes():
 
 
 def _caps(node) -> dict:
-    """توانایی‌ها. (داخلی)
+    """توانمندی‌های گزارش‌شدهٔ گره (یا {}).
     ورودی: node؛ خروجی: dict.
     برمی‌گرداند: node.capabilities or {}
     """
@@ -194,7 +194,7 @@ def _caps(node) -> dict:
 
 
 def multiangle_nodes():
-    """گره‌های چندزاویه.
+    """گره‌های توانای «چندزاویه».
     خروجی: list.
     برمی‌گرداند: [n for n in _nodes () if _caps (n).get ('multiangle')]
     """
@@ -202,7 +202,7 @@ def multiangle_nodes():
 
 
 def old_nodes():
-    """گره‌های قدیمی.
+    """گره‌های عامل‌دارِ قدیمی که چندزاویه را ندارند (نیازِ به‌روزرسانی).
     خروجی: list.
     برمی‌گرداند: [n for n in _nodes () if _caps (n).get ('agent') and (not _caps (n).get
     ('multiangle'))]
@@ -253,7 +253,7 @@ def update_text(old) -> str:
 
 
 def node_row(node) -> dict:
-    """ردیفِ گره.
+    """یک گره را برای پنلِ چندزاویه به dict تبدیل می‌کند (نسخه، مدل‌ها، وضعِ اجرا).
     ورودی: node؛ خروجی: dict.
     فراخوانی‌ها: _caps، selftest_summary.
     """
@@ -287,7 +287,7 @@ def node_row(node) -> dict:
 
 
 def status() -> dict:
-    """وضعیت.
+    """وضعِ کلیِ چندزاویه برای پنل: گره‌های توانا و قدیمی و آخرین آزمونِ خودکار.
     خروجی: dict.
     فراخوانی‌ها: multiangle_nodes، old_nodes، node_row، update_text، _nodes.
     """
@@ -313,7 +313,7 @@ def status() -> dict:
 # ------------------------------------------------------------------ the self-test
 
 def selftest_summary(node_name: str) -> dict | None:
-    """خلاصهٔ خودآزمون.
+    """خلاصهٔ آخرین آزمونِ خودکارِ گره (وضع، قبول‌بودن، ...)؛ نبود ⇒ None.
     ورودی: node_name: str؛ خروجی: dict | None.
     فراخوانی‌ها: _checks_fa، _selftests.
     """
@@ -325,7 +325,7 @@ def selftest_summary(node_name: str) -> dict | None:
 
 
 def _selftests(node_name: str):
-    """خودآزمون‌ها. (داخلی)
+    """اجراهای حالتِ آزمونِ خودکارِ گرهٔ node_name (تازه‌ترین اول).
     ورودی: node_name: str؛ خروجی: نتیجهٔ order_by.
     برمی‌گرداند: MultiAngleRun.objects.filter (mode=MultiAngleRun.Mode.SELFTEST,
     params__node=node_name).order_by ('-created_at')
@@ -334,7 +334,7 @@ def _selftests(node_name: str):
 
 
 def _checks_fa(checks) -> list[dict]:
-    """بررسی‌ها (فارسی). (داخلی)
+    """بررسی‌های آزمونِ خودکار را با برچسبِ فارسی برمی‌گرداند.
     ورودی: checks؛ خروجی: list[dict].
     """
     return [{"name": c.get("name"), "label": ma.CHECK_FA.get(c.get("name"), c.get("name")), "ok": bool(c.get("ok")), "detail": str(c.get("detail") or "")[:200]}
@@ -342,7 +342,7 @@ def _checks_fa(checks) -> list[dict]:
 
 
 def _stamp(node) -> str:
-    """تابعِ «stamp». (داخلی)
+    """مهرِ نسخهٔ گره (نسخهٔ چندزاویه | شناسهٔ کد) — برای تشخیصِ نیاز به آزمونِ تازه.
     ورودی: node؛ خروجی: str.
     """
     caps = _caps(node)
@@ -369,7 +369,7 @@ def request_selftest(node, user=None) -> MultiAngleRun:
 
 
 def _need_selftest(node) -> bool:
-    """آیا نیاز به «خودآزمون» هست؟ (داخلی)
+    """آیا باید آزمونِ خودکارِ تازه‌ای برای گره اجرا شود؟ (آزمونی نبوده یا نسخه عوض شده).
     ورودی: node؛ خروجی: bool.
     فراخوانی‌ها: _stamp، _selftests.
     """
@@ -386,7 +386,7 @@ def _need_selftest(node) -> bool:
 
 
 def _install_in_flight(node) -> bool:
-    """نصب در flight. (داخلی)
+    """آیا همین الان نصب یا دانلودِ مدل روی گره در جریان است؟
     ورودی: node؛ خروجی: bool.
     مدل‌ها: ComputeJob؛ فراخوانی‌ها: _caps.
     """
@@ -456,7 +456,7 @@ def autocheck() -> dict:
 # ------------------------------------------------------------------ requests
 
 def clean_virtual(data: dict) -> dict:
-    """پاک‌سازیِ مجازی.
+    """ورودیِ «دوربینِ مجازی» را پاک‌سازی می‌کند (زاویه‌ها و ترتیبشان، ...).
     ورودی: data: dict؛ خروجی: dict.
     خطا: MultiAngleError؛ فراخوانی‌ها: ma.core، MultiAngleError، _choice، _num.
     """
@@ -473,7 +473,7 @@ def clean_virtual(data: dict) -> dict:
 
 
 def clean_move(data: dict) -> dict:
-    """پاک‌سازیِ حرکت.
+    """ورودیِ «حرکتِ دوربین» را پاک‌سازی می‌کند و به مقدارهای مجاز می‌رساند.
     ورودی: data: dict؛ خروجی: dict.
     فراخوانی‌ها: ma.core، _choice، _num.
     """
@@ -487,7 +487,7 @@ def clean_move(data: dict) -> dict:
 
 
 def _sentences(obj) -> list[dict]:
-    """تابعِ «sentences». (داخلی)
+    """جمله‌های رونوشتِ گفتار (transcript) را برای ورودی برمی‌دارد (حداکثر ۲۰۰۰).
     ورودی: obj؛ خروجی: list[dict].
     """
     rows = []
@@ -538,7 +538,7 @@ def waiting_text() -> str:
 
 
 def _prune(store) -> None:
-    """هرس. (داخلی)
+    """اجراهای قدیمیِ فروشگاه را (بیش از MAX_RUNS و غیرفعال) پاک می‌کند.
     ورودی: store.
     مدل‌ها: MultiAngleRun؛ فراخوانی‌ها: delete_run.
     """
@@ -619,7 +619,7 @@ _ERR_FA = {
 
 
 def error_fa(raw: str) -> str:
-    """خطا (فارسی).
+    """کدِ خطای انتهای متن را به پیامِ فارسی تبدیل می‌کند؛ ناشناخته ⇒ همان متن. (فارسی)
     ورودی: raw: str؛ خروجی: str.
     """
     raw = (raw or "").strip()
@@ -640,7 +640,7 @@ def _label(message: str) -> str:
 
 
 def _job(run):
-    """کار. (داخلی)
+    """ComputeJob ِ اجرا را با job_uid می‌گیرد؛ نبود ⇒ None.
     ورودی: run.
     """
     from apps.compute.models import ComputeJob
@@ -694,7 +694,7 @@ def refresh(run: MultiAngleRun) -> MultiAngleRun:
 
 
 def _fail(run: MultiAngleRun, message: str) -> None:
-    """شکست‌دادن. (داخلی)
+    """اجرا را ناموفق ثبت می‌کند (وضع، خطا، پیامِ «ناموفق»).
     ورودی: run: MultiAngleRun، message: str.
     """
     run.state, run.error, run.message = MultiAngleRun.State.FAILED, message, "ناموفق"
@@ -702,7 +702,7 @@ def _fail(run: MultiAngleRun, message: str) -> None:
 
 
 def cancel(run: MultiAngleRun) -> MultiAngleRun:
-    """لغو.
+    """اجرای فعال را لغو می‌کند و کارِ پردازشِ وابسته‌اش را هم لغو می‌کند.
     ورودی: run: MultiAngleRun؛ خروجی: MultiAngleRun.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: _job، run.save، SV.cancel.
     """
@@ -737,7 +737,7 @@ def delete_run(run: MultiAngleRun) -> None:
 # ------------------------------------------------------------------ bringing the result home
 
 def _sha256(path: Path) -> str:
-    """تابعِ «sha256». (داخلی)
+    """SHA-256 ِ فایل را تکه‌تکه حساب می‌کند.
     ورودی: path: Path؛ خروجی: str.
     فراخوانی‌ها: hashlib.sha256، h.hexdigest.
     """
@@ -911,7 +911,7 @@ def real_cameras(store, user, refs: list[str], pace: str = "medium") -> dict:
 # ------------------------------------------------------------------ the JSON the page reads
 
 def run_dict(run: MultiAngleRun, *, detail: bool = True) -> dict:
-    """اجرای دیکشنری.
+    """اجرای چندزاویه را برای API به dict تبدیل می‌کند (طرح، فایل‌ها، زاویه‌ها)؛ detail=False ⇒ نسخهٔ سبک.
     ورودی: run: MultiAngleRun، detail: bool = True؛ خروجی: dict.
     فراخوانی‌ها: run.get_mode_display، run.get_state_display، media_url، _checks_fa.
     """

@@ -48,14 +48,14 @@ class FakeLeg:
         self.reply, self.model, self.error, self.calls = reply, model, error, []
 
     def select_models(self, candidates):
-        """انتخابِ مدل‌ها.
+        """مدلِ ساختگی: انتخابِ مدل را برمی‌گرداند.
         ورودی: candidates؛ خروجی: list.
         """
         return [self.model]
 
     def generate_json(self, model, prompt, *, system=None, images=None, options=None, repair_attempts=1, timeout=None,
                       schema_keys=None):
-        """تولیدِ JSON.
+        """مدلِ ساختگی: تولیدِ JSON با ثبتِ فراخوانی.
         ورودی: model، prompt، system = None، images = None، options = None، repair_attempts = 1،
         timeout = None، …؛ خروجی: tuple (2 مقدار).
         خطا: self.error.
@@ -71,7 +71,7 @@ class PlainProvider(FakeLeg):
 
 
 def node_state(ready: bool):
-    """وضعیتِ گره.
+    """وضعِ گرهٔ کیت (مدلِ بینایی آماده یا نه).
     ورودی: ready: bool؛ خروجی: dict با کلیدهای model/wanted/chain/substitute/kind/online.
     """
     # همان کلیدهایی که `routing.node_state` حالا برمی‌گرداند (wanted/chain/substitute/… را `_precheck` می‌خواند)
@@ -96,7 +96,7 @@ class Routed:
             no_fallback_reason="" if metis is not None else "متیس (API) تنظیم نشده است (AI_API_BASE_URL و AI_API_KEY).")
 
     def _call_local(self, local_call, cfg, has_alt=True):
-        """تماس محلی. (داخلی)
+        """فراخوانیِ محلیِ جایگزین برای مسیریاب.
         ورودی: local_call، cfg، has_alt = True؛ خروجی: tuple (2 مقدار).
         """
         if self.local is None:
@@ -122,7 +122,7 @@ class Routed:
 
 
 def set_order(order: str, vision: str = ""):
-    """تنظیمِ ترتیب.
+    """ترتیبِ تأمین‌کننده‌ها و مدلِ بینایی را در تنظیمات می‌گذارد.
     ورودی: order: str، vision: str = «».
     """
     row = AiPriority.get()
@@ -131,7 +131,7 @@ def set_order(order: str, vision: str = ""):
 
 
 def ctx(**kw):
-    """زمینه.
+    """زمینهٔ اجرای ابزارها.
     ورودی: **kw.
     """
     return {"notes": [], "store_name": "فروشگاهِ نمونه", "logo_path": lambda p: None, "scale": 1.0} | kw
@@ -147,27 +147,27 @@ class DecidePathTests(TestCase):
         self.store = Store.objects.create(owner=owner, name="فروشگاهِ آزمون")
 
     def online(self):
-        """آنلاین.
+        """گرهٔ عکسِ آنلاینِ ساختگی.
         خروجی: نتیجهٔ create.
         """
         return ComputeNode.objects.create(name="gpu-photo", last_seen=timezone.now(), capabilities={"photo": True})
 
     def test_local_first_with_online_photo_node_uses_the_node(self):
-        """آزمون: local first with online photo node uses the node."""
+        """آزمون: محلی‌اول با گرهٔ عکسِ آنلاین از گره استفاده می‌کند."""
         set_order("local_first")
         self.online()
         d = smart.decide_path(self.store)
         self.assertEqual((d["path"], d["first"], d["node_online"]), ("node", "local", True))
 
     def test_local_first_but_node_offline_uses_the_site(self):
-        """آزمون: local first but node offline uses the site."""
+        """آزمون: محلی‌اول با گرهٔ آفلاین از سایت استفاده می‌کند."""
         set_order("local_first")
         d = smart.decide_path(self.store)
         self.assertEqual((d["path"], d["first"], d["node_online"]), ("site", "local", False))
         self.assertIn("خاموش", d["reason"])
 
     def test_metis_first_uses_the_site_even_with_the_node_online(self):
-        """آزمون: metis first uses the site even with the node online."""
+        """آزمون: Metis اول حتی با گرهٔ آنلاین از سایت استفاده می‌کند."""
         set_order("metis_first")
         self.online()
         d = smart.decide_path(self.store)
@@ -175,7 +175,7 @@ class DecidePathTests(TestCase):
         self.assertIn("متیس", d["reason"])
 
     def test_vision_override_beats_the_global_order(self):
-        """آزمون: vision override beats the global order."""
+        """آزمون: بازنویسیِ بینایی بر ترتیبِ سراسری می‌چربد."""
         set_order("local_first", vision="metis_first")
         self.online()
         self.assertEqual(smart.decide_path(self.store)["path"], "site")
@@ -183,7 +183,7 @@ class DecidePathTests(TestCase):
         self.assertEqual(smart.decide_path(self.store)["path"], "node")
 
     def test_node_without_photo_capability_does_not_count(self):
-        """آزمون: node without photo capability does not count."""
+        """آزمون: گره بدونِ قابلیتِ عکس شمرده نمی‌شود."""
         set_order("local_first")
         ComputeNode.objects.create(name="comfy-only", last_seen=timezone.now(), capabilities={"comfyui": True})
         self.assertEqual(smart.decide_path(self.store)["path"], "site")
@@ -194,7 +194,7 @@ class DecidePathTests(TestCase):
 class ValidateReplyTests(SimpleTestCase):
     """گروهِ آزمون‌های «پاسخِ اعتبارسنجی» — 8 آزمون."""
     def test_values_are_clamped_and_unknown_keys_dropped(self):
-        """آزمون: values are clamped and unknown keys dropped."""
+        """آزمون: مقدارها گیره و کلیدهای ناشناخته حذف می‌شوند."""
         r = smart.validate_reply({"adjust": {"exposure": 99, "Temperature": "30", "contrast": -500, "tint": True,
                                              "nonsense": 5, "highlights": "NaN", "shadows": "1e999", 7: 3,
                                              "vibrance": "۲۵", "clarity": [1, 2], "levelsGamma": 0.01},
@@ -203,14 +203,14 @@ class ValidateReplyTests(SimpleTestCase):
                                        "levelsGamma": 0.2})
 
     def test_garbage_replies_are_rejected_not_raised(self):
-        """آزمون: garbage replies are rejected not raised."""
+        """آزمون: پاسخ‌های آشغال رد می‌شوند نه اینکه خطا بیندازند."""
         for bad in (None, "text", 7, [1, 2], [], {}, {"adjust": []}, {"adjust": "x"}, {"adjust": {"exposure": "NaN"}},
                     {"adjust": {"zzz": 1}}, {"ops": "rm -rf"}, {"ops": [1, "a", None]}, {"preset": ["clean"]},
                     {"adjust": {}, "curve": {"rgb": "x"}}, {"adjust": {"exposure": float("inf")}}):
             self.assertIsNone(smart.validate_reply(bad), bad)
 
     def test_only_safe_tools_survive_and_their_params_are_strict(self):
-        """آزمون: only safe tools survive and their params are strict."""
+        """آزمون: فقط ابزارهای امن می‌مانند و پارامترهایشان سخت‌گیرانه است."""
         r = smart.validate_reply({"adjust": {"exposure": 0.2}, "ops": [
             {"tool": "text", "params": {"text": "سلام"}},                    # ابزارِ ناامن
             {"tool": "logo", "params": {}}, {"tool": "export", "params": {"format": "png"}},
@@ -234,7 +234,7 @@ class ValidateReplyTests(SimpleTestCase):
             self.assertEqual(params, catalog.normalize_params(tool, params, strict=True))
 
     def test_unsafe_tool_names_and_the_cap_on_the_number_of_ops(self):
-        """آزمون: unsafe tool names and the cap on the number of ops."""
+        """آزمون: نام‌های ابزارِ ناامن و سقفِ تعدادِ عملیات."""
         for tool in ("text", "logo", "watermark", "compose", "develop", "export", "kit_background", "kit_smart", "perspective",
                      "__import__", "", None, 5, ["look"]):
             self.assertIsNone(smart.validate_reply({"ops": [{"tool": tool, "params": {}}]}), tool)
@@ -246,13 +246,13 @@ class ValidateReplyTests(SimpleTestCase):
         self.assertEqual([o["tool"] for o in r["ops"]], ["look", "color", "auto_tone", "rotate"])
 
     def test_preset_must_be_a_known_look(self):
-        """آزمون: preset must be a known look."""
+        """آزمون: پیش‌تنظیم باید «نگاه»ِ شناخته باشد."""
         self.assertEqual(smart.validate_reply({"preset": "warm"})["preset"], "warm")
         self.assertIsNone(smart.validate_reply({"preset": "nope"}))
         self.assertIsNone(smart.validate_reply({"preset": "store"}), "فیلترِ «فروشگاهی» پس‌زمینه برمی‌دارد؛ مجاز نیست")
 
     def test_notes_are_cleaned_and_capped(self):
-        """آزمون: notes are cleaned and capped."""
+        """آزمون: یادداشت‌ها تمیز و محدود می‌شوند."""
         r = smart.validate_reply({"adjust": {"exposure": 0.2}, "notes": "یک\x00دو\n\nسه " + "ا" * 5000})
         self.assertLessEqual(len(r["notes"]), smart.NOTES_MAX)
         self.assertNotIn("\x00", r["notes"])
@@ -262,12 +262,12 @@ class ValidateReplyTests(SimpleTestCase):
         self.assertEqual(smart.validate_reply({"adjust": {"exposure": 0.2}, "notes": 5})["notes"], "")
 
     def test_kit_style_recipe_reply_is_accepted(self):
-        """آزمون: kit style recipe reply is accepted."""
+        """آزمون: پاسخِ دستورِ سبکِ کیت پذیرفته می‌شود."""
         r = smart.validate_reply({"recipe": {"adjust": {"exposure": 0.3}, "preset": "warm"}, "notes": "ok"})
         self.assertEqual((r["adjust"], r["preset"], r["notes"]), ({"exposure": 0.3}, "warm", "ok"))
 
     def test_curve_is_normalised(self):
-        """آزمون: curve is normalised."""
+        """آزمون: منحنی نرمال می‌شود."""
         r = smart.validate_reply({"curve": {"rgb": [[0, 0], [128, 170], [255, 255], [9999, -5]], "evil": [[0, 0]]}})
         self.assertEqual(set(r["curve"]), {"rgb"})
         self.assertTrue(all(0 <= v <= 255 for pt in r["curve"]["rgb"] for v in pt))
@@ -278,7 +278,7 @@ class ValidateReplyTests(SimpleTestCase):
 class PromptTests(ApiTestBase):
     """گروهِ آزمون‌های «پرامپت» — 3 آزمون."""
     def test_prompt_has_goal_measurements_catalogue_and_presets_and_stays_compact(self):
-        """آزمون: prompt has goal measurements catalogue and presets and stays compact."""
+        """آزمون: پرامپت هدف، اندازه‌گیری‌ها، کاتالوگ و پیش‌تنظیم‌ها را دارد و فشرده می‌ماند."""
         (aid,) = self.upload(photo(900, 600, dark=True, seed=3))
         a = PhotoAsset.objects.get(pk=aid)
         text = smart.build_prompt(a, "گرم و روشن، مناسبِ کافه")
@@ -294,7 +294,7 @@ class PromptTests(ApiTestBase):
         self.assertIn("فقط JSON", text)
 
     def test_refine_prompt_carries_the_current_settings(self):
-        """آزمون: refine prompt carries the current settings."""
+        """آزمون: پرامپتِ اصلاح تنظیماتِ جاری را دارد."""
         (aid,) = self.upload(photo(seed=4))
         a = PhotoAsset.objects.get(pk=aid)
         text = smart.build_prompt(a, "گرم‌ترش کن", {"adjust": {"temperature": 20}, "curve": {}, "ops": []})
@@ -302,7 +302,7 @@ class PromptTests(ApiTestBase):
         self.assertIn("اصلاح", text)
 
     def test_image_sent_is_a_small_jpeg_and_the_timeout_is_bounded(self):
-        """آزمون: image sent is a small jpeg and the timeout is bounded."""
+        """آزمون: تصویرِ فرستاده JPEG کوچک است و مهلت محدود است."""
         (aid,) = self.upload(photo(2400, 1800, seed=5))
         a = PhotoAsset.objects.get(pk=aid)
         leg = PlainProvider(dict(GOOD))
@@ -323,14 +323,14 @@ class PromptTests(ApiTestBase):
 class ProviderOrderTests(ApiTestBase):
     """گروهِ آزمون‌های «ترتیبِ ارائه‌دهنده» — 9 آزمون."""
     def asset(self):
-        """دارایی.
+        """عکسِ تاریکِ نمونه آپلود می‌کند.
         خروجی: نتیجهٔ get.
         """
         (aid,) = self.upload(photo(900, 600, dark=True, seed=6))
         return PhotoAsset.objects.get(pk=aid)
 
     def test_local_first_node_off_for_kit_but_local_ollama_ready_answers_as_local(self):
-        """آزمون: local first node off for kit but local ollama ready answers as local."""
+        """آزمون: محلی‌اولِ گرهٔ خاموشِ کیت ولی Ollama ِ محلیِ آماده به‌صورتِ محلی جواب می‌دهد."""
         set_order("local_first")
         a = self.asset()
         local, metis = FakeLeg(dict(GOOD), model="qwen3-vl:30b"), FakeLeg(dict(GOOD))
@@ -345,7 +345,7 @@ class ProviderOrderTests(ApiTestBase):
         self.assertTrue(local.calls[0]["images"] and local.calls[0]["timeout"] <= 120)
 
     def test_metis_first_answers_as_metis_and_local_is_never_asked(self):
-        """آزمون: metis first answers as metis and local is never asked."""
+        """آزمون: Metis اول به‌صورتِ Metis جواب می‌دهد و محلی هرگز پرسیده نمی‌شود."""
         set_order("metis_first")
         a = self.asset()
         local, metis = FakeLeg(dict(GOOD), model="qwen3-vl:30b"), FakeLeg(dict(GOOD), model="gpt-4o-mini")
@@ -358,7 +358,7 @@ class ProviderOrderTests(ApiTestBase):
         self.assertEqual(metis.calls[0]["model"], "gpt-4o-mini")
 
     def test_metis_first_with_metis_out_of_credit_falls_back_to_local(self):
-        """آزمون: metis first with metis out of credit falls back to local."""
+        """آزمون: Metis اول با تمام‌شدنِ اعتبار به محلی برمی‌گردد."""
         set_order("metis_first")
         a = self.asset()
         local = FakeLeg(dict(GOOD), model="qwen3-vl:30b")
@@ -373,7 +373,7 @@ class ProviderOrderTests(ApiTestBase):
         self.assertIn("اعتبار", m["reason"])
 
     def test_local_first_with_node_off_falls_back_to_metis(self):
-        """آزمون: local first with node off falls back to metis."""
+        """آزمون: محلی‌اولِ گرهٔ خاموش به Metis برمی‌گردد."""
         set_order("local_first")
         a = self.asset()
         metis = FakeLeg(dict(GOOD), model="gpt-4o-mini")
@@ -385,7 +385,7 @@ class ProviderOrderTests(ApiTestBase):
         self.assertEqual(len(metis.calls), 1)
 
     def test_both_failing_gives_the_honest_deterministic_fallback(self):
-        """آزمون: both failing gives the honest deterministic fallback."""
+        """آزمون: شکستِ هر دو پاسخِ صادقانهٔ قطعی می‌دهد."""
         set_order("metis_first")
         a = self.asset()
         local = FakeLeg(error=routing.NodeFailed("سرورِ پردازش وسطِ کار قطع شد."))
@@ -405,7 +405,7 @@ class ProviderOrderTests(ApiTestBase):
         self.assertIn("هوشِ مصنوعی در دسترس نبود", res["notes"])
 
     def test_nothing_configured_and_policy_blocks_never_raise(self):
-        """آزمون: nothing configured and policy blocks never raise."""
+        """آزمون: نبودِ تنظیم و سیاستِ مسدود هرگز خطا نمی‌دهد."""
         a = self.asset()
         for exc in (RuntimeError("boom"), KeyError("x"), ValueError("bad")):
             with patch.object(smart, "_vision", MagicMock(side_effect=exc)):
@@ -415,7 +415,7 @@ class ProviderOrderTests(ApiTestBase):
             self.assertTrue(res["meta"]["reason"])
 
     def test_unusable_reply_falls_back_with_the_provider_named(self):
-        """آزمون: unusable reply falls back with the provider named."""
+        """آزمون: پاسخِ بی‌استفاده با نامِ تأمین‌کننده برمی‌گردد."""
         a = self.asset()
         for reply in ({"adjust": {"zzz": 1}}, "سلام", None, {"ops": [{"tool": "text"}]}):
             leg = PlainProvider(reply, model="gpt-4o-mini")
@@ -425,7 +425,7 @@ class ProviderOrderTests(ApiTestBase):
             self.assertIn("جوابِ قابل‌استفاده نداد", res["meta"]["reason"])
 
     def test_plain_provider_without_describe_still_gets_a_label(self):
-        """آزمون: plain provider without describe still gets a label."""
+        """آزمون: تأمین‌کنندهٔ ساده بدونِ describe هم برچسب می‌گیرد."""
         a = self.asset()
         leg = PlainProvider(dict(GOOD), model="gpt-4o-mini")
         with patch.object(smart, "_vision", lambda store: leg), patch.object(smart, "_candidate_models", lambda: ["gpt-4o-mini"]):
@@ -433,7 +433,7 @@ class ProviderOrderTests(ApiTestBase):
         self.assertEqual((res["meta"]["via"], res["meta"]["label"], res["meta"]["fallback"]), ("", "gpt-4o-mini", False))
 
     def test_real_provider_is_never_called_under_test(self):
-        """آزمون: real provider is never called under test."""
+        """آزمون: تأمین‌کنندهٔ واقعی در آزمون هرگز صدا زده نمی‌شود."""
         a = self.asset()
         with patch.object(smart, "_candidate_models", lambda: ["m"]):
             res = smart.run_site_smart(a, "x", self.store)        # _vision ِ واقعی ⇒ زیرِ آزمون رد می‌شود
@@ -444,7 +444,7 @@ class ProviderOrderTests(ApiTestBase):
 # ═════════════════════════════ بازنویسیِ کارها
 
 def norm(ops_):
-    """نرمال‌سازی.
+    """عملیات را normalize می‌کند.
     ورودی: ops_؛ خروجی: نتیجهٔ normalize_operations.
     """
     return catalog.normalize_operations(ops_)
@@ -453,7 +453,7 @@ def norm(ops_):
 class RewriteTests(SimpleTestCase):
     """گروهِ آزمون‌های «rewrite» — 8 آزمون."""
     def result(self, **kw):
-        """نتیجه.
+        """نتیجهٔ ساختگیِ هوش‌مصنوعی برای ویرایش.
         ورودی: **kw.
         """
         return {"adjust": {}, "curve": {}, "preset": "", "ops": [], "notes": "یادداشت",
@@ -461,19 +461,19 @@ class RewriteTests(SimpleTestCase):
                         "reason": "", "fallback": False}} | kw
 
     def build(self, operations, **kw):
-        """ساخت.
+        """ویرایشِ هوشمند را از عملیات و نتیجه می‌سازد.
         ورودی: operations، **kw؛ خروجی: نتیجهٔ _compose.
         """
         return smart._compose(norm(operations), self.result(**kw))
 
     def tools(self, ops_):
-        """ابزارها.
+        """نامِ ابزارهای یک فهرستِ عملیات.
         ورودی: ops_؛ خروجی: list.
         """
         return [o["tool"] for o in ops_]
 
     def test_smart_becomes_one_develop_with_preset_underlay_and_allowed_ops(self):
-        """آزمون: smart becomes one develop with preset underlay and allowed ops."""
+        """آزمون: smart به یک develop با underlay ِ پیش‌تنظیم و عملیاتِ مجاز تبدیل می‌شود."""
         ops_, eff = self.build(
             [{"tool": "kit_smart", "params": {"goal": "گرم"}}, {"tool": "export", "params": {"format": "jpeg", "quality": 88}}],
             adjust={"exposure": 0.4, "vibrance": 30}, preset="warm",
@@ -490,7 +490,7 @@ class RewriteTests(SimpleTestCase):
         self.assertFalse(catalog.split(ops_)[0], "کارِ کیتی نمانده")
 
     def test_other_kit_ops_with_a_site_twin_are_converted_like_offline_presets(self):
-        """آزمون: other kit ops with a site twin are converted like offline presets."""
+        """آزمون: عملیاتِ دیگرِ کیت با همتای سایت مثلِ پیش‌تنظیم‌های آفلاین تبدیل می‌شوند."""
         spots = [{"x": 0.2, "y": 0.3, "r": 0.02}]
         ops_, _ = self.build([
             {"tool": "kit_smart", "params": {"goal": "تمیز"}}, {"tool": "kit_auto"},
@@ -512,7 +512,7 @@ class RewriteTests(SimpleTestCase):
         self.assertEqual(ops_[1]["params"]["strength"], 70)
 
     def test_node_only_kit_ops_stay_in_front_as_node_ops(self):
-        """آزمون: node only kit ops stay in front as node ops."""
+        """آزمون: عملیاتِ فقط‌گرهٔ کیت جلو می‌مانند."""
         ops_, _ = self.build([
             {"tool": "kit_smart", "params": {"goal": "تمیز"}}, {"tool": "kit_background", "params": {"bg": "white"}},
             {"tool": "kit_upscale", "params": {"factor": "2"}}, {"tool": "crop_format", "params": {"format": "story", "fit": "contain"}},
@@ -525,7 +525,7 @@ class RewriteTests(SimpleTestCase):
                          ["kit_background"])
 
     def test_user_geometry_wins_but_ai_tone_replaces_older_tone(self):
-        """آزمون: user geometry wins but ai tone replaces older tone."""
+        """آزمون: هندسهٔ کاربر می‌برد ولی تونِ هوش‌مصنوعی تونِ قدیمی را جایگزین می‌کند."""
         ops_, _ = self.build([
             {"tool": "kit_smart", "params": {"goal": "x"}},
             {"tool": "crop_format", "params": {"format": "story", "fit": "contain"}},
@@ -540,13 +540,13 @@ class RewriteTests(SimpleTestCase):
         self.assertEqual(color["warmth"], 30, "انتخابِ تازهٔ هوش مصنوعی جای رنگِ قبلی را گرفت")
 
     def test_frame_first_order_is_kept_for_new_edits_only(self):
-        """آزمون: frame first order is kept for new edits only."""
+        """آزمون: ترتیبِ frame-first فقط برای ویرایش‌های تازه حفظ می‌شود."""
         # ترتیبِ قراردادیِ «قاب‌اول» (catalog.SERVER_ORDER_V2) را همین‌جا می‌گذاریم تا آزمون به نسخهٔ catalog وابسته نباشد
         rank = {k: i for i, k in enumerate(("develop", "liquify", "perspective", "rotate", "crop_rect", "crop_format", "auto_tone",
                                             "look", "color", "compose", "text", "logo", "watermark", "resize", "export"))}
 
         def op(tool, **p):
-            """عملیات. (تودرتو)
+            """عملیاتِ normalize‌شدهٔ یک ابزار.
             ورودی: tool، **p؛ خروجی: dict با کلیدهای tool/params.
             """
             return {"tool": tool, "params": catalog.normalize_params(tool, p)}
@@ -562,7 +562,7 @@ class RewriteTests(SimpleTestCase):
                          "ترتیبِ قدیمی: کارهای کاربر به همان ترتیب")
 
     def test_existing_develop_is_the_base_of_a_refinement_and_is_replaced(self):
-        """آزمون: existing develop is the base of a refinement and is replaced."""
+        """آزمون: develop ِ موجود پایهٔ اصلاح است و جایگزین می‌شود."""
         prev = {"tool": "develop", "params": catalog.normalize_params("develop", {"adjust": {"temperature": 20, "exposure": 0.3}})}
         ops_, _ = self.build([prev, {"tool": "kit_smart", "params": {"goal": "گرم‌ترش کن"}},
                               {"tool": "export", "params": {"format": "jpeg"}}], adjust={"temperature": 35})
@@ -573,7 +573,7 @@ class RewriteTests(SimpleTestCase):
         self.assertEqual(base["adjust"], {"temperature": 20.0, "exposure": 0.3})
 
     def test_apply_site_with_no_effect_becomes_the_honest_fallback(self):
-        """آزمون: apply site with no effect becomes the honest fallback."""
+        """آزمون: اعمالِ سایت بدونِ افکت به جایگزینِ صادقانه تبدیل می‌شود."""
         asset = MagicMock(findings=[{"what": "dark"}], facts={})
         # لغزنده‌ای که همان پیش‌فرض است ⇒ هیچ اثری ⇒ جایگزینِ قطعی
         res = self.result(adjust={"exposure": 0.0}, notes="چیزی")
@@ -584,7 +584,7 @@ class RewriteTests(SimpleTestCase):
         self.assertIn("تغییری پیشنهاد نکرد", final["meta"]["reason"])
 
     def test_fallback_strength_follows_the_measurements(self):
-        """آزمون: fallback strength follows the measurements."""
+        """آزمون: قدرتِ جایگزین از اندازه‌گیری‌ها پیروی می‌کند."""
         for kinds, lo, hi in (([{"what": "dark"}], 75, 75), ([{"what": "cast"}], 60, 60), ([], 50, 50)):
             r = smart.fallback_result(MagicMock(findings=kinds), "x")
             self.assertTrue(lo <= r["ops"][0]["params"]["strength"] <= hi)
@@ -596,7 +596,7 @@ class RewriteTests(SimpleTestCase):
 # ═════════════════════════════ از ساختِ نسخه تا نتیجه
 
 def pixels(path):
-    """پیکسل‌ها.
+    """پیکسل‌های یک فایلِ تصویر را برمی‌گرداند.
     ورودی: path؛ خروجی: نتیجهٔ asarray.
     """
     with Image.open(path) as im:
@@ -608,7 +608,7 @@ class EndToEndTests(ApiTestBase):
     GOAL = "گرم و روشن، مناسبِ کافه"
 
     def post_smart(self, aid, extra=None):
-        """پست هوشمند.
+        """ویرایشِ هوشمند را برای دارایی می‌فرستد.
         ورودی: aid، extra = None؛ خروجی: نتیجهٔ get.
         مدل‌ها: PhotoEdit؛ فراخوانی‌ها: api.post، r.json.
         """
@@ -619,19 +619,19 @@ class EndToEndTests(ApiTestBase):
         return PhotoEdit.objects.get(pk=r.json()["edits"][0]["id"])
 
     def source_pixels(self, e):
-        """پیکسل‌های منبع.
+        """پیکسل‌های تصویرِ منبعِ یک ویرایش.
         ورودی: e؛ خروجی: نتیجهٔ pixels.
         """
         return pixels(self.media / e.asset.original)
 
     def online_node(self):
-        """گرهٔ آنلاین.
+        """گرهٔ عکسِ آنلاینِ ساختگی.
         خروجی: نتیجهٔ create.
         """
         return ComputeNode.objects.create(name="gpu-photo", last_seen=timezone.now(), capabilities={"photo": True})
 
     def finish_on_node(self, e, node, *, used_ai=False):
-        """پایان روی گره.
+        """کارِ ویرایش را روی گره با نتیجه تمام می‌کند.
         ورودی: e، node، used_ai = False؛ خروجی: مقدارِ job.
         اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: ComputeJob؛ فراخوانی‌ها:
         compute.claim، save، write_text، compute.finish، compute.job_root، compute.output_path.
@@ -649,7 +649,7 @@ class EndToEndTests(ApiTestBase):
 
     # --- مسیرِ سرورِ پردازش وقتی «اول لوکال» و گره آنلاین است
     def test_local_first_with_online_node_keeps_the_node_path_and_records_it(self):
-        """آزمون: local first with online node keeps the node path and records it."""
+        """آزمون: محلی‌اول با گرهٔ آنلاین مسیرِ گره را نگه می‌دارد و ثبت می‌کند."""
         set_order("local_first")
         (aid,) = self.upload(photo(900, 600, dark=True, seed=11))
         node = self.online_node()
@@ -675,7 +675,7 @@ class EndToEndTests(ApiTestBase):
         self.assertTrue(s["model"], "مدلِ بینای لوکال (از تنظیماتِ هوش مصنوعی)")
 
     def test_node_path_without_a_vision_model_is_reported_honestly(self):
-        """آزمون: node path without a vision model is reported honestly."""
+        """آزمون: مسیرِ گره بدونِ مدلِ بینایی صادقانه گزارش می‌شود."""
         set_order("local_first")
         (aid,) = self.upload(photo(900, 600, seed=12))
         node = self.online_node()
@@ -689,7 +689,7 @@ class EndToEndTests(ApiTestBase):
 
     # --- مسیرِ سایت
     def test_node_offline_local_first_runs_on_the_site_and_reports_local(self):
-        """آزمون: node offline local first runs on the site and reports local."""
+        """آزمون: گرهٔ آفلاینِ محلی‌اول روی سایت اجرا و «محلی» گزارش می‌کند."""
         set_order("local_first")
         (aid,) = self.upload(photo(900, 600, dark=True, seed=13))
         local, metis = FakeLeg(dict(GOOD), model="qwen3-vl:30b"), FakeLeg(dict(GOOD))
@@ -722,7 +722,7 @@ class EndToEndTests(ApiTestBase):
         self.assertEqual(d["chosen"], [])
 
     def test_metis_first_runs_on_the_site_even_with_the_node_online(self):
-        """آزمون: metis first runs on the site even with the node online."""
+        """آزمون: Metis اول حتی با گرهٔ آنلاین روی سایت اجرا می‌شود."""
         set_order("metis_first")
         (aid,) = self.upload(photo(900, 600, dark=True, seed=14))
         self.online_node()
@@ -738,7 +738,7 @@ class EndToEndTests(ApiTestBase):
                          ("site", "metis", "gpt-4o-mini", "متیس (gpt-4o-mini)", False))
 
     def test_metis_failing_falls_back_to_local_and_says_why(self):
-        """آزمون: metis failing falls back to local and says why."""
+        """آزمون: شکستِ Metis به محلی برمی‌گردد و دلیل می‌گوید."""
         set_order("metis_first")
         (aid,) = self.upload(photo(900, 600, dark=True, seed=15))
         local = FakeLeg(dict(GOOD), model="qwen3-vl:30b")
@@ -753,7 +753,7 @@ class EndToEndTests(ApiTestBase):
         self.assertIn("اعتبار", s["reason"])
 
     def test_both_providers_failing_still_gives_a_brighter_photo_with_an_honest_note(self):
-        """آزمون: both providers failing still gives a brighter photo with an honest note."""
+        """آزمون: شکستِ هر دو تأمین‌کننده باز عکسِ روشن‌تر با یادداشتِ صادقانه می‌دهد."""
         set_order("metis_first")
         (aid,) = self.upload(photo(900, 600, dark=True, seed=16))
         local = FakeLeg(error=routing.NodeFailed("سرورِ پردازش خاموش است."))
@@ -776,7 +776,7 @@ class EndToEndTests(ApiTestBase):
         self.assertEqual(d["state"], "READY")
 
     def test_node_only_companion_ops_still_queue_after_the_site_rewrite(self):
-        """آزمون: node only companion ops still queue after the site rewrite."""
+        """آزمون: عملیاتِ همراهِ فقط‌گره بعد از بازنویسیِ سایت هنوز صف می‌شوند."""
         set_order("metis_first")
         (aid,) = self.upload(photo(900, 600, dark=True, seed=17))
         metis = FakeLeg(dict(GOOD), model="gpt-4o-mini")
@@ -799,7 +799,7 @@ class EndToEndTests(ApiTestBase):
         self.assertEqual(d["smart"]["path"], "site")
 
     def test_site_path_converts_companion_kit_ops_and_keeps_user_server_ops(self):
-        """آزمون: site path converts companion kit ops and keeps user server ops."""
+        """آزمون: مسیرِ سایت عملیاتِ همراهِ کیت را تبدیل و عملیاتِ سرورِ کاربر را نگه می‌دارد."""
         set_order("metis_first")
         (aid,) = self.upload(photo(900, 600, dark=True, seed=18))
         metis = FakeLeg({"adjust": {"vibrance": 20}, "notes": "رنگ زنده‌تر"}, model="gpt-4o-mini")
@@ -818,7 +818,7 @@ class EndToEndTests(ApiTestBase):
             self.assertEqual(im.size, (1080, 1080))
 
     def test_refine_after_a_site_edit_keeps_earlier_sliders_and_asks_again(self):
-        """آزمون: refine after a site edit keeps earlier sliders and asks again."""
+        """آزمون: اصلاح بعد از ویرایشِ سایت لغزنده‌های قبلی را نگه می‌دارد و دوباره می‌پرسد."""
         set_order("metis_first")
         (aid,) = self.upload(photo(900, 600, dark=True, seed=19))
         metis = FakeLeg(dict(GOOD), model="gpt-4o-mini")
@@ -838,7 +838,7 @@ class EndToEndTests(ApiTestBase):
         self.assertIn('"temperature": 18', metis2.calls[0]["prompt"])
 
     def test_retry_asks_the_ai_again_from_the_original_operations(self):
-        """آزمون: retry asks the ai again from the original operations."""
+        """آزمون: تلاشِ دوباره از عملیاتِ اصل دوباره از هوش‌مصنوعی می‌پرسد."""
         set_order("metis_first")
         (aid,) = self.upload(photo(900, 600, dark=True, seed=20))
         metis = FakeLeg(error=RuntimeError("اتصال برقرار نشد"))
@@ -855,13 +855,13 @@ class EndToEndTests(ApiTestBase):
         self.assertEqual(len(good.calls), 1)
 
     def test_cancel_while_the_ai_is_thinking_wins(self):
-        """آزمون: cancel while the ai is thinking wins."""
+        """آزمون: لغو هنگامِ فکرکردنِ هوش‌مصنوعی می‌برد."""
         set_order("metis_first")
         (aid,) = self.upload(photo(900, 600, seed=21))
         holder = {}
 
         def slow(model, prompt, **kw):
-            """متدِ «slow». (تودرتو)
+            """مدلِ کند: وسطِ فکرکردن ویرایش را لغو می‌کند.
             ورودی: model، prompt، **kw؛ خروجی: tuple (2 مقدار).
             """
             services.cancel(PhotoEdit.objects.get(pk=holder["id"]))     # کاربر «لغو» زد
@@ -880,7 +880,7 @@ class EndToEndTests(ApiTestBase):
 
     # --- plan / recipes / needs_node
     def test_recipe_list_and_plan_tell_the_truth(self):
-        """آزمون: recipe list and plan tell the truth."""
+        """آزمون: فهرستِ دستورها و طرح حقیقت را می‌گویند."""
         set_order("local_first")
         rec = {r["key"]: r for r in catalog.recipe_list()}
         self.assertFalse(rec["smart"]["needs_node"])
@@ -904,7 +904,7 @@ class EndToEndTests(ApiTestBase):
         self.assertIn("اول متیس", next(o for o in plan["operations"] if o["tool"] == "kit_smart")["reason"])
 
     def test_queued_edit_needs_node_only_when_the_decision_is_the_node(self):
-        """آزمون: queued edit needs node only when the decision is the node."""
+        """آزمون: ویرایشِ صف‌دار فقط وقتی تصمیم گره است گره می‌خواهد."""
         (aid,) = self.upload(photo(seed=23))
         asset = PhotoAsset.objects.get(pk=aid)
         e = PhotoEdit.objects.create(asset=asset, number=1, operations=norm([
@@ -919,7 +919,7 @@ class EndToEndTests(ApiTestBase):
         self.assertTrue(services.edit_dict(e)["needs_node"], "کارِ بی‌همتا (پس‌زمینه) سرورِ پردازش می‌خواهد")
 
     def test_recover_stale_does_not_restart_a_site_edit_that_is_waiting_for_the_ai(self):
-        """آزمون: recover stale does not restart a site edit that is waiting for the ai."""
+        """آزمون: بازیابیِ کهنه ویرایشِ سایتِ منتظرِ هوش‌مصنوعی را دوباره شروع نمی‌کند."""
         (aid,) = self.upload(photo(seed=24))
         e = PhotoEdit.objects.create(asset=PhotoAsset.objects.get(pk=aid), number=1, operations=norm([
             {"tool": "kit_smart", "params": {"goal": "x"}}]), stats={"smart_running": True})

@@ -22,7 +22,7 @@ OLD = lambda: timezone.now() - timedelta(minutes=30)       # noqa: E731 — «خ
 
 
 def node(name="gpu-1", online=False, **caps):
-    """گره.
+    """گرهٔ ساختگی با توانمندی‌ها.
     ورودی: name = «gpu-1»، online = False، **caps؛ خروجی: نتیجهٔ create.
     """
     c = {"comfyui": True, "photo": True, "ollama": True, "voice": True}
@@ -34,7 +34,7 @@ def node(name="gpu-1", online=False, **caps):
 class DurableQueueTests(TestCase):
     """گروهِ آزمون‌های «صفِ ماندگار» — 14 آزمون."""
     def test_offline_node_job_waits_with_persian_status_and_never_expires(self):
-        """آزمون: offline node job waits with persian status and never expires."""
+        """آزمون: کارِ گرهٔ آفلاین با وضعِ فارسی منتظر می‌ماند و هرگز منقضی نمی‌شود."""
         node()
         job = SV.enqueue_durable("photo.edit", {"auto": True})
         self.assertEqual(job.state, "QUEUED")
@@ -53,13 +53,13 @@ class DurableQueueTests(TestCase):
         self.assertEqual(row["waiting_s"] // 86400, 10)
 
     def test_default_enqueue_still_fails_fast_when_nobody_online(self):
-        """آزمون: default enqueue still fails fast when nobody online."""
+        """آزمون: ثبتِ پیش‌فرض هنوز وقتی کسی آنلاین نیست زود شکست می‌خورد."""
         node()
         with self.assertRaises(SV.ComputeUnavailable):
             SV.enqueue("photo.edit", {"auto": True})
 
     def test_durable_enqueue_refuses_only_when_no_node_could_ever_run_it(self):
-        """آزمون: durable enqueue refuses only when no node could ever run it."""
+        """آزمون: ثبتِ ماندگار فقط وقتی هیچ گره‌ای هرگز نمی‌تواند آن را اجرا کند رد می‌شود."""
         with self.assertRaises(SV.ComputeUnavailable):
             SV.enqueue_durable("photo.edit", {"x": 1})
         node(photo=False)                                   # گره هست ولی ویرایشگرِ عکس ندارد و نمی‌تواند روشنش کند
@@ -69,7 +69,7 @@ class DurableQueueTests(TestCase):
         self.assertEqual(SV.enqueue_durable("photo.edit", {"x": 1}).state, "QUEUED")
 
     def test_node_connects_and_runs_the_waiting_jobs_in_order(self):
-        """آزمون: node connects and runs the waiting jobs in order."""
+        """آزمون: گره وصل می‌شود و کارهای منتظر را به ترتیب اجرا می‌کند."""
         n = node()
         low = SV.enqueue_durable("photo.edit", {"n": "low"}, priority=200)
         first = SV.enqueue_durable("photo.edit", {"n": "first"}, priority=50)
@@ -85,7 +85,7 @@ class DurableQueueTests(TestCase):
         self.assertGreaterEqual(first.waited_s, 0)
 
     def test_node_dropping_mid_job_requeues_without_losing_an_attempt(self):
-        """آزمون: node dropping mid job requeues without losing an attempt."""
+        """آزمون: قطعِ گره وسطِ کار بدونِ از دست دادنِ یک تلاش دوباره صف می‌شود."""
         n = node(online=True)
         job = SV.enqueue_durable("comfy.graph", {"graph": {"1": {}}})
         job.lease_s = 1
@@ -111,7 +111,7 @@ class DurableQueueTests(TestCase):
         self.assertEqual(job.state, "QUEUED")
 
     def test_endless_node_killer_eventually_counts_attempts(self):
-        """آزمون: endless node killer eventually counts attempts."""
+        """آزمون: گرهِ پیاپی‌کُش سرانجام تلاش‌ها را می‌شمارد."""
         n = node(online=True)
         job = SV.enqueue_durable("comfy.graph", {"graph": {"2": {}}})
         ComputeJob.objects.filter(pk=job.pk).update(lease_s=1, lost_count=SV.MAX_LOST_FREE)
@@ -124,7 +124,7 @@ class DurableQueueTests(TestCase):
         self.assertEqual(job.state, "QUEUED")
 
     def test_silent_job_on_a_live_node_is_a_hung_job_and_costs_attempts(self):
-        """آزمون: silent job on a live node is a hung job and costs attempts."""
+        """آزمون: کارِ ساکتِ روی گرهٔ زنده کارِ گیرکرده است و تلاش خرج می‌کند."""
         n = node(online=True)
         job = SV.enqueue_durable("comfy.graph", {"graph": {"3": {}}})
         ComputeJob.objects.filter(pk=job.pk).update(lease_s=1)
@@ -137,7 +137,7 @@ class DurableQueueTests(TestCase):
             self.assertEqual(job.lost_count, 0)
 
     def test_real_errors_fail_after_the_retries(self):
-        """آزمون: real errors fail after the retries."""
+        """آزمون: خطاهای واقعی بعد از تلاش‌ها شکست می‌شوند."""
         n = node(online=True)
         job = SV.enqueue_durable("comfy.graph", {"graph": {"4": {}}})
         SV.claim(n)
@@ -153,7 +153,7 @@ class DurableQueueTests(TestCase):
         self.assertIsNotNone(job.run_s)
 
     def test_cancel_works_in_every_state(self):
-        """آزمون: cancel works in every state."""
+        """آزمون: لغو در هر وضعی کار می‌کند."""
         n = node()
         queued = SV.enqueue_durable("photo.edit", {"c": 1})
         SV.cancel(queued)
@@ -188,7 +188,7 @@ class DurableQueueTests(TestCase):
         self.assertNotEqual(other.message, "x", "ردیفِ لغوشده نباید با progress ِ دیرهنگام دست بخورد")
 
     def test_dedupe_still_reuses_a_finished_identical_request(self):
-        """آزمون: dedupe still reuses a finished identical request."""
+        """آزمون: حذفِ تکراری هنوز درخواستِ یکسانِ تمام‌شده را دوباره استفاده می‌کند."""
         n = node(online=True)
         job = SV.enqueue_durable("comfy.graph", {"graph": {"5": {"seed": 1}}})
         SV.claim(n)
@@ -199,7 +199,7 @@ class DurableQueueTests(TestCase):
         self.assertNotEqual(SV.enqueue_durable("comfy.graph", {"graph": {"5": {"seed": 2}}}).pk, job.pk)
 
     def test_scheduled_job_is_not_given_before_its_time(self):
-        """آزمون: scheduled job is not given before its time."""
+        """آزمون: کارِ زمان‌بندی‌شده پیش از زمانش داده نمی‌شود."""
         n = node(online=True)
         job = SV.enqueue_durable("comfy.graph", {"graph": {"6": {}}}, not_before=timezone.now() + timedelta(hours=2))
         self.assertIsNone(SV.claim(n))
@@ -209,12 +209,12 @@ class DurableQueueTests(TestCase):
         self.assertEqual(SV.claim(n).pk, job.pk)
 
     def test_window_job_is_given_only_inside_the_window(self):
-        """آزمون: window job is given only inside the window."""
+        """آزمون: کارِ پنجره‌ای فقط داخلِ پنجره داده می‌شود."""
         n = node(online=True)
         now = SV.tehran_now()
 
         def window(from_h, to_h):
-            """بازه. (تودرتو)
+            """پنجرهٔ زمانی [from, to] ساعت را می‌سازد.
             ورودی: from_h، to_h؛ خروجی: str.
             """
             a, b = now + timedelta(hours=from_h), now + timedelta(hours=to_h)
@@ -227,7 +227,7 @@ class DurableQueueTests(TestCase):
         self.assertEqual(SV.claim(n).pk, closed.pk)
 
     def test_window_math(self):
-        """آزمون: window math."""
+        """آزمون: حسابِ پنجره."""
         t = lambda h, m: timezone.now().replace(hour=h, minute=m, second=0, microsecond=0) - SV.TEHRAN_OFFSET  # noqa: E731
         self.assertTrue(SV.in_window("02:00-07:00", t(3, 0)))
         self.assertFalse(SV.in_window("02:00-07:00", t(8, 0)))
@@ -243,7 +243,7 @@ class DurableQueueTests(TestCase):
         self.assertIsNone(SV.next_clock_time("99:99"))
 
     def test_optional_max_wait_expires_a_job_but_is_off_by_default(self):
-        """آزمون: optional max wait expires a job but is off by default."""
+        """آزمون: سقفِ اختیاریِ انتظار کار را منقضی می‌کند ولی پیش‌فرض خاموش است."""
         node()
         keep = SV.enqueue_durable("photo.edit", {"m": 0})
         capped = SV.enqueue_durable("photo.edit", {"m": 1}, max_wait_s=60)
@@ -273,7 +273,7 @@ class FakeClock:
         self.step = step
 
     def monotonic(self):
-        """متدِ «monotonic»."""
+        """ساعتِ ساختگی که با هر فراخوانی جلو می‌رود."""
         self.t += self.step
         return self.t
 
@@ -282,13 +282,13 @@ class FakeClock:
 class PatientWaitTests(TestCase):
     """گروهِ آزمون‌های «انتظارِ patient» — 6 آزمون."""
     def _patched(self, clock):
-        """متدِ «patched». (داخلی)
+        """زمان را با ساعتِ ساختگی عوض می‌کند.
         ورودی: clock؛ خروجی: نتیجهٔ object.
         """
         return mock.patch.object(SV, "time", types.SimpleNamespace(monotonic=clock.monotonic, sleep=lambda s: None))
 
     def test_non_patient_wait_cancels_a_job_that_stays_queued(self):
-        """آزمون: non patient wait cancels a job that stays queued."""
+        """آزمون: انتظارِ غیرِ صبور کارِ صف‌مانده را لغو می‌کند."""
         node()
         job = SV.enqueue_durable("photo.edit", {"w": 1}, timeout_s=10)
         with self._patched(FakeClock()):
@@ -298,13 +298,13 @@ class PatientWaitTests(TestCase):
         self.assertEqual(job.state, "CANCELLED")
 
     def test_patient_wait_survives_long_queueing_and_returns_when_done(self):
-        """آزمون: patient wait survives long queueing and returns when done."""
+        """آزمون: انتظارِ صبور از صفِ طولانی جان به در می‌برد و با تمام‌شدن برمی‌گردد."""
         n = node()
         job = SV.enqueue_durable("photo.edit", {"w": 2}, timeout_s=10)
         ticks = {"n": 0}
 
         def tick(j):
-            """یک نوبتِ. (تودرتو)
+            """callback ِ تیک که شمارش می‌کند.
             ورودی: j.
             اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: n.save، SV.claim، SV.finish.
             """
@@ -321,7 +321,7 @@ class PatientWaitTests(TestCase):
         self.assertGreaterEqual(ticks["n"], 200)
 
     def test_patient_wait_does_not_time_out_while_its_node_is_away(self):
-        """آزمون: patient wait does not time out while its node is away."""
+        """آزمون: انتظارِ صبور تا وقتی گرهٔ آن دور است مهلتش نمی‌گذرد."""
         n = node(online=True)
         job = SV.enqueue_durable("photo.edit", {"w": 3}, timeout_s=10)
         SV.claim(n)
@@ -330,7 +330,7 @@ class PatientWaitTests(TestCase):
         ticks = {"n": 0}
 
         def tick(j):
-            """یک نوبتِ. (تودرتو)
+            """callback ِ تیک که شمارش می‌کند (مهلتِ گره‌دور).
             ورودی: j.
             اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNode، ComputeJob؛ فراخوانی‌ها: SV.claim،
             SV.finish.
@@ -349,7 +349,7 @@ class PatientWaitTests(TestCase):
         self.assertEqual(done.state, "COMPLETED")
 
     def test_patient_wait_still_times_out_a_hung_job_on_a_live_node(self):
-        """آزمون: patient wait still times out a hung job on a live node."""
+        """آزمون: انتظارِ صبور هنوز کارِ گیرکرده روی گرهٔ زنده را مهلت می‌دهد."""
         n = node(online=True)
         job = SV.enqueue_durable("photo.edit", {"w": 4}, timeout_s=10)
         SV.claim(n)
@@ -359,7 +359,7 @@ class PatientWaitTests(TestCase):
                 SV.wait(job, timeout_s=10, poll=0, patient=True)
 
     def test_park_after_frees_the_thread_and_cancels_the_compute_job(self):
-        """آزمون: park after frees the thread and cancels the compute job."""
+        """آزمون: park after نخ را آزاد و کارِ پردازش را لغو می‌کند."""
         node()
         job = SV.enqueue_durable("comfy.graph", {"graph": {"w": 5}})
         with self._patched(FakeClock()):
@@ -370,7 +370,7 @@ class PatientWaitTests(TestCase):
         self.assertEqual(job.state, "CANCELLED")
 
     def test_requeue_resets_the_run_clock(self):
-        """آزمون: requeue resets the run clock."""
+        """آزمون: دوباره‌صف‌کردن ساعتِ اجرا را بازنشانی می‌کند."""
         n = node(online=True)
         job = SV.enqueue_durable("photo.edit", {"w": 6}, timeout_s=10)
         SV.claim(n)
@@ -378,7 +378,7 @@ class PatientWaitTests(TestCase):
         ticks = {"n": 0}
 
         def tick(j):
-            """یک نوبتِ. (تودرتو)
+            """callback ِ تیک که شمارش می‌کند (بازنشانیِ ساعت).
             ورودی: j.
             اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeJob؛ فراخوانی‌ها: SV.claim، SV.finish.
             """
@@ -430,7 +430,7 @@ class ParkTests(TestCase):
         self.addCleanup(gpu.stop)
 
     def test_node_waiting_error_parks_instead_of_failing(self):
-        """آزمون: node waiting error parks instead of failing."""
+        """آزمون: خطای «گره منتظر است» پارک می‌کند نه شکست."""
         node()
         self.job.mark_failed(SV.NodeWaiting("x", "comfyui"))
         self.job.refresh_from_db()
@@ -446,7 +446,7 @@ class ParkTests(TestCase):
         self.assertEqual(row["wait_reason"], "no_node")
 
     def test_parked_job_is_not_reaped_as_dead(self):
-        """آزمون: parked job is not reaped as dead."""
+        """آزمون: کارِ پارک‌شده به‌عنوانِ مرده جمع نمی‌شود."""
         from apps.jobs import staleness
         node()
         self.job.mark_failed(SV.NodeWaiting("x", "comfyui"))
@@ -456,7 +456,7 @@ class ParkTests(TestCase):
         self.assertEqual(self.job.state, "QUEUED")
 
     def test_plain_errors_and_unknown_nodes_and_eager_mode_still_fail(self):
-        """آزمون: plain errors and unknown nodes and eager mode still fail."""
+        """آزمون: خطاهای ساده، گرهٔ ناشناخته و حالتِ eager هنوز شکست‌اند."""
         node()
         self.job.mark_failed(RuntimeError("real error"))
         self.job.refresh_from_db()
@@ -477,7 +477,7 @@ class ParkTests(TestCase):
         self.assertEqual(self.job.state, "FAILED")
 
     def test_wake_dispatches_the_same_task_when_the_node_comes_back(self):
-        """آزمون: wake dispatches the same task when the node comes back."""
+        """آزمون: بیدار کردن وقتی گره برگردد همان تسک را می‌فرستد."""
         n = node()
         self.job.mark_failed(SV.NodeWaiting("x", "comfyui"))
         with mock.patch.object(park, "_dispatch", return_value=True) as dispatch:
@@ -493,7 +493,7 @@ class ParkTests(TestCase):
         self.assertIn("node_wait", self.job.context)
 
     def test_cancelling_the_waiting_entry_cancels_the_users_job(self):
-        """آزمون: cancelling the waiting entry cancels the users job."""
+        """آزمون: لغوِ ورودیِ منتظر کارِ کاربر را لغو می‌کند."""
         node()
         self.job.mark_failed(SV.NodeWaiting("x", "comfyui"))
         ph = ComputeJob.objects.get(kind=park.PARK_KIND)
@@ -502,7 +502,7 @@ class ParkTests(TestCase):
         self.assertEqual(self.job.state, "CANCELLED")
 
     def test_user_cancelling_their_job_stops_the_wakeup(self):
-        """آزمون: user cancelling their job stops the wakeup."""
+        """آزمون: لغوِ کارِ کاربر بیدارکردن را متوقف می‌کند."""
         n = node()
         self.job.mark_failed(SV.NodeWaiting("x", "comfyui"))
         self.Job.objects.filter(pk=self.job.pk).update(cancel_requested=True)
@@ -515,7 +515,7 @@ class ParkTests(TestCase):
         self.assertEqual(self.job.state, "CANCELLED")
 
     def test_gate_parks_before_any_work_and_lets_live_nodes_through(self):
-        """آزمون: gate parks before any work and lets live nodes through."""
+        """آزمون: دروازه پیش از هر کار پارک می‌کند و گره‌های زنده را رد می‌کند."""
         n = node()
         self.assertTrue(park.gate(self.job, "comfyui"))
         self.job.refresh_from_db()
@@ -525,7 +525,7 @@ class ParkTests(TestCase):
         self.assertFalse(park.gate(self.job, "comfyui"))
 
     def test_all_providers_failed_carries_the_waiting_flag_only_for_an_offline_local_route(self):
-        """آزمون: all providers failed carries the waiting flag only for an offline local route."""
+        """آزمون: «همهٔ تأمین‌کننده‌ها شکست خوردند» فقط برای مسیرِ محلیِ آفلاین پرچمِ انتظار دارد."""
         from services.ai import priority, routing
         router = routing._Router("t")
         failures = {routing.LOCAL: priority.Failure("offline", "سرورِ پردازش خاموش است.", provider=routing.LOCAL),
@@ -553,7 +553,7 @@ class QueueApiTests(TestCase):
         self.c.force_authenticate(self.staff)
 
     def test_only_staff_can_see_or_touch_the_queue(self):
-        """آزمون: only staff can see or touch the queue."""
+        """آزمون: فقط کارکنان صف را می‌بینند یا لمس می‌کنند."""
         plain = APIClient()
         plain.force_authenticate(self.user)
         for url in ("/api/v1/compute/queue/", "/api/v1/compute/queue/summary/"):
@@ -563,7 +563,7 @@ class QueueApiTests(TestCase):
         self.assertEqual(plain.post(f"/api/v1/compute/queue/{job.uid}/cancel/").status_code, 403)
 
     def test_listing_groups_positions_and_counts(self):
-        """آزمون: listing groups positions and counts."""
+        """آزمون: فهرست جایگاه‌ها و شمارش را گروه می‌کند."""
         n = node()
         a = SV.enqueue_durable("photo.edit", {"i": 1})
         b = SV.enqueue_durable("photo.edit", {"i": 2})
@@ -589,7 +589,7 @@ class QueueApiTests(TestCase):
         self.assertEqual(self.c.get("/api/v1/compute/queue/?q=photo").data["total"], 2)
 
     def test_summary_for_the_header(self):
-        """آزمون: summary for the header."""
+        """آزمون: خلاصه برای سرایند."""
         node()
         SV.enqueue_durable("photo.edit", {"s": 1})
         d = self.c.get("/api/v1/compute/queue/summary/").data
@@ -597,7 +597,7 @@ class QueueApiTests(TestCase):
         self.assertEqual(d["text"], "۱ کار منتظرِ سرورِ پردازش")
 
     def test_cancel_and_retry_from_the_panel(self):
-        """آزمون: cancel and retry from the panel."""
+        """آزمون: لغو و تلاشِ دوباره از پنل."""
         n = node(online=True)
         job = SV.enqueue_durable("comfy.graph", {"graph": {"a": 1}})
         r = self.c.post(f"/api/v1/compute/queue/{job.uid}/cancel/")
@@ -613,7 +613,7 @@ class QueueApiTests(TestCase):
         self.assertEqual((pull.attempts, pull.lost_count), (0, 0))
 
     def test_cancel_all_waiting(self):
-        """آزمون: cancel all waiting."""
+        """آزمون: لغوِ همهٔ منتظرها."""
         node()
         SV.enqueue_durable("photo.edit", {"z": 1})
         SV.enqueue_durable("voice.tts", {"z": 2})
@@ -622,7 +622,7 @@ class QueueApiTests(TestCase):
         self.assertEqual(ComputeJob.objects.filter(state="QUEUED").count(), 1)
 
     def test_pinned_offline_and_model_reasons(self):
-        """آزمون: pinned offline and model reasons."""
+        """آزمون: دلیل‌های سنجاق‌شده، آفلاین و مدل."""
         node("gpu-9")
         job = SV.enqueue_durable("comfy.graph", {"graph": {"p": 1}}, node="gpu-9")
         row = QV.listing("waiting")["jobs"][0]
@@ -637,7 +637,7 @@ class QueueApiTests(TestCase):
         self.assertEqual(QV.listing("waiting")["jobs"][0]["wait_reason"], "model")
 
     def test_settings_roundtrip_and_validation(self):
-        """آزمون: settings roundtrip and validation."""
+        """آزمون: رفت‌وبرگشتِ تنظیمات و اعتبارسنجی."""
         r = self.c.post("/api/v1/compute/settings/", {"max_wait_hours": 48, "download_mode": "window",
                                                       "download_window": "01:30-06:00", "retention_days": 14},
                         format="json")
@@ -648,7 +648,7 @@ class QueueApiTests(TestCase):
         self.assertEqual(ComputeSettings.get().max_wait_hours, 48)
 
     def test_panel_test_submit_waits_instead_of_failing(self):
-        """آزمون: panel test submit waits instead of failing."""
+        """آزمون: ثبتِ آزمونِ پنل منتظر می‌ماند و شکست نمی‌خورد."""
         node()
         r = self.c.post("/api/v1/compute/submit/", {"kind": "photo.edit", "payload": "{}"}, format="multipart")
         self.assertEqual(r.status_code, 201)
@@ -664,7 +664,7 @@ class QueueApiTests(TestCase):
 class VoiceQueueTests(TestCase):
     """گروهِ آزمون‌های «صفِ صدا» — 3 آزمون."""
     def test_audio_studio_job_waits_for_the_node_instead_of_failing(self):
-        """آزمون: audio studio job waits for the node instead of failing."""
+        """آزمون: کارِ استودیوی صدا منتظرِ گره می‌ماند نه شکست."""
         from services.audio import node_audio
         node(audio={"moss": True, "sfx": True, "music": True})
         with self.assertRaises(node_audio.NodeAudioError) as ctx:         # مسیرِ بی‌صبرِ قدیمی (روایتِ ویدیو با زنجیرهٔ جایگزین)
@@ -680,7 +680,7 @@ class VoiceQueueTests(TestCase):
         self.assertEqual(SV.claim(n).pk, job.pk)
 
     def test_audio_job_with_the_engine_switched_off_is_still_refused(self):
-        """آزمون: audio job with the engine switched off is still refused."""
+        """آزمون: کارِ صدا با موتورِ خاموش هنوز رد می‌شود."""
         from services.audio import node_audio
         node(audio={"moss": True}, )
         ComputeNode.objects.update(desired={"audio": {"speech": False}})
@@ -692,7 +692,7 @@ class VoiceQueueTests(TestCase):
             node_audio.pick_node("moss", purpose="speech", allow_offline=True)
 
     def test_voice_clone_waiting_flag_and_durable_pick(self):
-        """آزمون: voice clone waiting flag and durable pick."""
+        """آزمون: پرچمِ انتظارِ کلونِ صدا و انتخابِ ماندگار."""
         from services.audio import voice_clone as vc
         node(voice=True)
         with self.assertRaises(vc.NodeOffline) as ctx:

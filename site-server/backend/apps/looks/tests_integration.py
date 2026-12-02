@@ -46,7 +46,7 @@ TEMP_MEDIA = tempfile.mkdtemp(prefix="nmlooks-content-media-")
 class ThemePaletteTests(SimpleTestCase):
     """گروهِ آزمون‌های «پالت رنگِ تم» — 5 آزمون."""
     def test_all_24_themes_build_a_deterministic_readable_palette(self):
-        """آزمون: all 24 themes build a deterministic readable palette."""
+        """آزمون: هر ۲۴ تم پالتِ قطعی و خوانا می‌سازند."""
         self.assertEqual(len(palette.themes_public()), 24)
         for tk in library.THEMES:
             mood = f"theme:{tk}"
@@ -66,7 +66,7 @@ class ThemePaletteTests(SimpleTestCase):
                 self.assertEqual(p.dark, colorx.to_hsl(library.THEMES[tk]["palette"][0])[2] < 0.5)
 
     def test_variations_differ_and_overrides_win(self):
-        """آزمون: variations differ and overrides win."""
+        """آزمون: تنوع‌ها فرق دارند و بازنویسی‌ها می‌برند."""
         a, b, c = (palette.build("theme:warm_sunset", variation=v) for v in (0, 1, 2))
         self.assertNotEqual((a.accent, a.accent2), (b.accent, b.accent2))
         self.assertEqual((a.accent, a.accent2), (b.accent2, b.accent))
@@ -75,7 +75,7 @@ class ThemePaletteTests(SimpleTestCase):
         self.assertEqual((o.accent, o.primary), ("#00ff00", "#112233"))
 
     def test_unknown_theme_is_not_a_mood_and_falls_back_to_the_default_mood(self):
-        """آزمون: unknown theme is not a mood and falls back to the default mood."""
+        """آزمون: تمِ ناشناخته حالتِ رنگی نیست و به حالتِ پیش‌فرض برمی‌گردد."""
         self.assertFalse(palette.is_mood("theme:nope"))
         self.assertFalse(palette.is_mood("theme:"))
         self.assertEqual(palette.build("theme:nope"), palette.build("vivid"))
@@ -84,7 +84,7 @@ class ThemePaletteTests(SimpleTestCase):
         self.assertTrue(all(m in palette.MOODS for m in ("vivid", "dark")), "حال‌وهواهای قدیمی سرِ جایشان‌اند")
 
     def test_spec_cleaning_keeps_known_themes_and_looks_only(self):
-        """آزمون: spec cleaning keeps known themes and looks only."""
+        """آزمون: پاک‌سازیِ مشخصات فقط تم‌ها و سبک‌های شناخته را نگه می‌دارد."""
         spec = R.clean_spec({"format": "youtube", "style": "face_text", "colors": {"mood": "theme:warm_sunset"}, "background": {"kind": "ai", "look": "pixel_art_16bit"}}, STYLES)
         self.assertEqual(spec["colors"]["mood"], "theme:warm_sunset")
         self.assertEqual(spec["background"]["look"], "pixel_art_16bit")
@@ -94,7 +94,7 @@ class ThemePaletteTests(SimpleTestCase):
         self.assertEqual(old["background"]["look"], "", "تامنیل‌های قدیمی بی‌سبک‌اند")
 
     def test_every_theme_renders_a_thumbnail_with_its_own_colours(self):
-        """آزمون: every theme renders a thumbnail with its own colours."""
+        """آزمون: هر تم تامنیل را با رنگ‌های خودش رندر می‌کند."""
         for tk in list(library.THEMES)[:6]:
             spec = R.clean_spec({"format": "youtube", "style": "face_text", "content": {"title": "*۷* اشتباهِ تازه‌کارها"}, "colors": {"mood": f"theme:{tk}"}}, STYLES)
             res = R.render(spec, R.Inputs(), scale=0.25)
@@ -105,14 +105,14 @@ class ThemePaletteTests(SimpleTestCase):
 class ThemeAndLookThumbsApiTests(ThumbsApiBase):
     """گروهِ آزمون‌های «تم و API بندانگشتی‌های سبک تصویر» — 8 آزمون."""
     def test_overview_lists_the_24_themes_as_moods(self):
-        """آزمون: overview lists the 24 themes as moods."""
+        """آزمون: نما ۲۴ تم را به‌عنوانِ حالت فهرست می‌کند."""
         body = self.api.get(f"{self.base}/").json()
         self.assertEqual(len(body["themes"]), 24)
         self.assertTrue(all(t["key"].startswith("theme:") and len(t["palette"]) == 6 and t["title"] for t in body["themes"]))
         self.assertEqual([m["key"] for m in body["moods"]], list(palette.MOODS), "حال‌وهواهای قدیمی همان‌اند")
 
     def test_preview_and_render_accept_a_theme_mood(self):
-        """آزمون: preview and render accept a theme mood."""
+        """آزمون: پیش‌نمایش و رندر حالتِ تم را می‌پذیرند."""
         spec = {**SPEC, "colors": {"mood": "theme:cool_midnight"}}
         r = self.api.post(f"{self.base}/preview/", {"spec": spec}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
@@ -125,7 +125,7 @@ class ThemeAndLookThumbsApiTests(ThumbsApiBase):
         self.assertTrue(any("«" + library.THEMES["cool_midnight"]["name_fa"] + "»" in n for n in notes[1:]), notes)
 
     def test_background_request_with_a_look_builds_a_look_prompt_with_hints(self):
-        """آزمون: background request with a look builds a look prompt with hints."""
+        """آزمون: درخواستِ پس‌زمینه با سبک پرامپتِ سبک را با راهنما می‌سازد."""
         node()
         r = self.api.post(f"{self.base}/backgrounds/", {"format": "youtube", "look": "watercolour_storybook", "theme": "theme:warm_sunset"}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
@@ -147,7 +147,7 @@ class ThemeAndLookThumbsApiTests(ThumbsApiBase):
         self.assertTrue(2.5 <= g <= 5.0)
 
     def test_scene_text_and_look_combine_and_a_brand_colour_is_kept_without_a_theme(self):
-        """آزمون: scene text and look combine and a brand colour is kept without a theme."""
+        """آزمون: متنِ صحنه و سبک ترکیب می‌شوند و رنگِ برند بدونِ تم نگه داشته می‌شود."""
         node()
         r = self.api.post(f"{self.base}/backgrounds/", {"format": "youtube", "preset": "gym_blur", "look": "pixel_art_16bit"}, format="json")
         prompt = r.json()["prompt"]
@@ -156,7 +156,7 @@ class ThemeAndLookThumbsApiTests(ThumbsApiBase):
         self.assertIn("colour palette of", prompt)
 
     def test_unknown_look_is_ignored_and_the_old_behaviour_stays(self):
-        """آزمون: unknown look is ignored and the old behaviour stays."""
+        """آزمون: سبکِ ناشناخته نادیده گرفته می‌شود و رفتارِ قدیمی می‌ماند."""
         node()
         r = self.api.post(f"{self.base}/backgrounds/", {"format": "youtube", "preset": "studio_light", "look": "no-such"}, format="json")
         self.assertEqual(r.status_code, 201)
@@ -164,7 +164,7 @@ class ThemeAndLookThumbsApiTests(ThumbsApiBase):
         self.assertNotIn(aibg.LOOK_SCENE, r.json()["prompt"])
 
     def test_without_a_look_nothing_changed(self):
-        """آزمون: without a look nothing changed."""
+        """آزمون: بدونِ سبک چیزی عوض نشده."""
         p, info = aibg.resolve_prompt(self.store, preset="studio_light", colors=["#126f85"])
         self.assertTrue(p.startswith(aibg.PRESETS["studio_light"][1]))
         self.assertIn("colour palette of", p)
@@ -173,14 +173,14 @@ class ThemeAndLookThumbsApiTests(ThumbsApiBase):
         self.assertTrue(p.endswith("high quality, 8k"))
 
     def test_look_prompt_never_loses_its_no_text_no_people_suffix_when_long(self):
-        """آزمون: look prompt never loses its no text no people suffix when long."""
+        """آزمون: پرامپتِ سبک پسوندِ «بدونِ متن و بدونِ آدم» را حتی وقتی بلند است از دست نمی‌دهد."""
         p, _ = aibg.resolve_prompt(self.store, text="", style="face_text", colors=["#126f85", "#163f75"], look="cinematic_realistic", theme="warm_sunset",
                                    prompt_en="a" + ", very long scene description" * 25)
         self.assertLessEqual(len(p), aibg.MAX_PROMPT_LOOK)
         self.assertTrue(p.endswith("no people, high quality, 8k"))
 
     def test_waiting_thumbnail_with_a_look_requests_the_look_background_and_completes(self):
-        """آزمون: waiting thumbnail with a look requests the look background and completes."""
+        """آزمون: تامنیلِ منتظر با سبک پس‌زمینهٔ سبک را می‌خواهد و تمام می‌شود."""
         n = node()
         spec = {**SPEC, "background": {"kind": "ai", "look": "claymation_stopmotion"}, "colors": {"mood": "theme:pastel_dream"}}
         body = self.render(spec, ai={"preset": "studio_light"})
@@ -207,14 +207,14 @@ class ImagePromptTests(SimpleTestCase):
         description = ""
 
     def build(self, look=None):
-        """ساخت.
+        """پرامپتِ تصویر را با سبک می‌سازد.
         ورودی: look = None؛ خروجی: نتیجهٔ build_image_prompt.
         """
         with patch.object(image_studio, "product_context", return_value="Product: test"):
             return image_studio.build_image_prompt(self.P(), None, "POSTER", "مینیمال", "", look=look)
 
     def test_the_look_block_is_added_only_when_a_look_is_chosen(self):
-        """آزمون: the look block is added only when a look is chosen."""
+        """آزمون: بلوکِ سبک فقط وقتی سبک انتخاب شده افزوده می‌شود."""
         self.assertEqual(image_studio.IMAGE_PROMPT_VERSION, "4")
         plain = self.build()
         self.assertNotIn("Look chosen by the store owner", plain)
@@ -229,7 +229,7 @@ class ImagePromptTests(SimpleTestCase):
         self.assertIn("Requested style: مینیمال", with_look)
 
     def test_a_product_safe_look_tells_the_director_it_may_only_change_the_scene(self):
-        """آزمون: a product safe look tells the director it may only change the scene."""
+        """آزمون: سبکِ امنِ محصول به کارگردان می‌گوید فقط صحنه را می‌تواند عوض کند."""
         text = self.build(compose.compose("noir_bw", "PRODUCT_SHOT"))
         self.assertIn("PRODUCT RULE", text)
         self.assertIn(fit.PRODUCT_GUARD, text)
@@ -263,7 +263,7 @@ class ImageStudioLookTests(APITestCase):
 
     @patch("apps.content.views.generate_image_task")
     def test_endpoint_refuses_an_illustrated_look_on_product_preserving_kinds_with_a_persian_message(self, task):
-        """آزمون: endpoint refuses an illustrated look on product preserving kinds with a persian
+        """آزمون: نقطهٔ پایانی سبکِ تصویرسازی روی نوع‌های حافظِ محصول را با پیامِ فارسی رد می‌کند.
         message.
         """
         task.delay.return_value = MagicMock(id="x")
@@ -279,7 +279,7 @@ class ImageStudioLookTests(APITestCase):
 
     @patch("apps.content.views.generate_image_task")
     def test_endpoint_accepts_illustrated_looks_for_posters_and_scene_looks_for_product_shots(self, task):
-        """آزمون: endpoint accepts illustrated looks for posters and scene looks for product shots."""
+        """آزمون: نقطهٔ پایانی سبکِ تصویرسازی را برای پوستر و سبکِ صحنه را برای عکسِ محصول می‌پذیرد."""
         task.delay.return_value = MagicMock(id="x")
         r = self.client.post(self.URL.format(self.product.id), {"kind": "POSTER", "look": "claymation_stopmotion", "look_theme": "warm_sunset"}, format="json")
         self.assertEqual(r.status_code, 202, r.content)
@@ -296,7 +296,7 @@ class ImageStudioLookTests(APITestCase):
             self.assertEqual((r.status_code, r.json()["error"]["code"]), (400, code))
 
     def _mocks(self, mock_provider_cls, mock_client_cls):
-        """متدِ «mocks». (داخلی)
+        """جایگزین‌های تأمین‌کننده و کلاینت را می‌بندد.
         ورودی: mock_provider_cls، mock_client_cls؛ خروجی: مقدارِ client.
         اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: mkdir، save، Image.new.
         """
@@ -305,7 +305,7 @@ class ImageStudioLookTests(APITestCase):
         client.upload_image.return_value = "uploaded.png"
 
         def fake_generate(workflow, dest, filename=None, timeout=None):
-            """تولیدِ ساختگی. (تودرتو)
+            """جایگزینِ تولیدِ ComfyUI.
             ورودی: workflow، dest، filename = None، timeout = None؛ خروجی: مقدارِ path.
             اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: mkdir، save، Image.new.
             """
@@ -320,7 +320,7 @@ class ImageStudioLookTests(APITestCase):
     @patch("apps.content.tasks.ComfyUIClient")
     @patch("apps.content.tasks.text_provider")
     def test_task_puts_the_scene_look_and_product_guard_in_the_final_prompt(self, provider, client_cls):
-        """آزمون: task puts the scene look and product guard in the final prompt."""
+        """آزمون: تسک سبکِ صحنه و نگهبانِ محصول را در پرامپتِ نهایی می‌گذارد."""
         client = self._mocks(provider, client_cls)
         job = Job.objects.create(store=self.store, type=Job.Type.IMAGE_GENERATION)
         generate_image_task.apply(args=(job.id, self.product.id, "ENHANCED", "", "", None, "noir_bw", "mono_noir"))
@@ -344,7 +344,7 @@ class ImageStudioLookTests(APITestCase):
     @patch("apps.content.tasks.ComfyUIClient")
     @patch("apps.content.tasks.text_provider")
     def test_task_for_a_poster_applies_an_illustrated_look_and_its_generation_hints(self, provider, client_cls):
-        """آزمون: task for a poster applies an illustrated look and its generation hints."""
+        """آزمون: تسک برای پوستر سبکِ تصویرسازی و راهنمای تولیدش را اعمال می‌کند."""
         client = self._mocks(provider, client_cls)
         job = Job.objects.create(store=self.store, type=Job.Type.IMAGE_GENERATION)
         generate_image_task.apply(args=(job.id, self.product.id, "POSTER", "مینیمال", "", None, "pixel_art_16bit", ""))
@@ -362,7 +362,7 @@ class ImageStudioLookTests(APITestCase):
     @patch("apps.content.tasks.ComfyUIClient")
     @patch("apps.content.tasks.text_provider")
     def test_task_without_a_look_is_unchanged(self, provider, client_cls):
-        """آزمون: task without a look is unchanged."""
+        """آزمون: تسک بدونِ سبک تغییری نمی‌کند."""
         self._mocks(provider, client_cls)
         job = Job.objects.create(store=self.store, type=Job.Type.IMAGE_GENERATION)
         generate_image_task.apply(args=(job.id, self.product.id, "ENHANCED"))
@@ -376,7 +376,7 @@ class ImageStudioLookTests(APITestCase):
     @patch("apps.content.tasks.ComfyUIClient")
     @patch("apps.content.tasks.text_provider")
     def test_task_fails_with_the_persian_reason_if_an_illustrated_look_reaches_a_product_kind(self, provider, client_cls):
-        """آزمون: task fails with the persian reason if an illustrated look reaches a product kind."""
+        """آزمون: تسک اگر سبکِ تصویرسازی به نوعِ محصول برسد با دلیلِ فارسی شکست می‌خورد."""
         self._mocks(provider, client_cls)
         job = Job.objects.create(store=self.store, type=Job.Type.IMAGE_GENERATION)
         generate_image_task.apply(args=(job.id, self.product.id, "PRODUCT_SHOT", "", "", None, "claymation_stopmotion", ""))

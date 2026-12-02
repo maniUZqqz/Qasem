@@ -18,7 +18,7 @@ from .tests_pro import base_layer, png_bytes
 
 
 def paint_layer(pid="p1", rev=1, **kw):
-    """رنگ‌آمیزیِ لایه.
+    """لایهٔ نقاشی با شناسه و نسخه.
     ورودی: pid = «p1»، rev = 1، **kw؛ خروجی: مقدارِ d.
     """
     d = {"id": "pl", "type": "image", "src": {"kind": "paint", "id": pid, "rev": rev}, "cx": 0.9, "cy": 0.1, "w": 0.2, "rot": 40}
@@ -29,7 +29,7 @@ def paint_layer(pid="p1", rev=1, **kw):
 class PaintNormalizeTests(SimpleTestCase):
     """گروهِ آزمون‌های «نرمال‌سازیِ رنگ» — 3 آزمون."""
     def test_paint_src_is_full_canvas_and_clean(self):
-        """آزمون: paint src is full canvas and clean."""
+        """آزمون: منبعِ نقاشی کلِ بوم و تمیز است."""
         out = layers.normalize_layers([base_layer(), paint_layer(flip_h=True, fx={"shadow": {"color": "#000000", "opacity": 1}})])
         pl = out[1]
         self.assertEqual(pl["src"], {"kind": "paint", "id": "p1", "rev": 1})
@@ -39,14 +39,14 @@ class PaintNormalizeTests(SimpleTestCase):
         self.assertEqual(layers.paint_ids(out), {"p1"})
 
     def test_bad_ids_rejected_and_garbage_rev_is_zero(self):
-        """آزمون: bad ids rejected and garbage rev is zero."""
+        """آزمون: شناسه‌های بد رد و rev ِ آشغال صفر است."""
         with self.assertRaises(layers.LayerError):
             layers.normalize_layers([base_layer(), paint_layer(pid="BAD ID")])
         out = layers.normalize_layers([base_layer(), paint_layer(rev="x")])
         self.assertEqual(out[1]["src"]["rev"], 0)
 
     def test_preset_layers_drop_paint_layers(self):
-        """آزمون: preset layers drop paint layers."""
+        """آزمون: لایه‌های پیش‌تنظیم لایه‌های نقاشی را می‌اندازند."""
         out = layers.preset_layers([base_layer(), paint_layer(), {"id": "t1", "type": "text", "text": "سلام"}])
         self.assertEqual([l["type"] for l in out], ["text"])
 
@@ -54,7 +54,7 @@ class PaintNormalizeTests(SimpleTestCase):
 class PaintComposeTests(SimpleTestCase):
     """گروهِ آزمون‌های «ترکیبِ رنگ» — 2 آزمون."""
     def test_paint_raster_is_composited_resized_and_respects_opacity_and_mask(self):
-        """آزمون: paint raster is composited resized and respects opacity and mask."""
+        """آزمون: رسترِ نقاشی ترکیب، تغییر اندازه و با شفافیت و ماسک می‌سازد."""
         base = Image.new("RGB", (80, 60), (10, 20, 30))
         paint = Image.new("RGBA", (40, 30), (0, 0, 0, 0))            # نصفِ اندازهٔ بوم؛ باید کشیده شود
         for x in range(20, 40):
@@ -78,7 +78,7 @@ class PaintComposeTests(SimpleTestCase):
             self.assertEqual(layers.compose(base, lst3, {"notes": [], "paint_path": lambda p, i: self.path}, project=7).getpixel((70, 30)), (10, 20, 30))
 
     def test_missing_paint_file_is_noted_not_fatal(self):
-        """آزمون: missing paint file is noted not fatal."""
+        """آزمون: فایلِ نقاشیِ گمشده یادداشت می‌شود و کشنده نیست."""
         base = Image.new("RGB", (30, 20), (1, 2, 3))
         ctx = {"notes": [], "paint_path": lambda project, pid: None}
         out = layers.compose(base, layers.normalize_layers([base_layer(), paint_layer()]), ctx, project=1)
@@ -89,7 +89,7 @@ class PaintComposeTests(SimpleTestCase):
 class PaintApiTests(ApiTestBase):
     """گروهِ آزمون‌های «API رنگ» — 4 آزمون."""
     def project(self):
-        """پروژه.
+        """پروژهٔ نمونه برای آزمونِ نقاشی.
         فراخوانی‌ها: self.upload، api.post، photo، r.json.
         """
         (aid,) = self.upload(photo(320, 240))
@@ -98,7 +98,7 @@ class PaintApiTests(ApiTestBase):
         return r.json()["project"]
 
     def test_put_get_delete_keeps_alpha_and_clamps_size(self):
-        """آزمون: put get delete keeps alpha and clamps size."""
+        """آزمون: put، get و delete آلفا را نگه می‌دارند و اندازه را گیره می‌کنند."""
         p = self.project()
         pid = p["id"]
         img = Image.new("RGBA", (3000, 1500), (0, 0, 0, 0))
@@ -121,7 +121,7 @@ class PaintApiTests(ApiTestBase):
         self.assertEqual(self.api.get(f"{self.base}/projects/{pid}/paints/p1/").status_code, 404)
 
     def test_gc_keeps_referenced_and_drops_old_unreferenced(self):
-        """آزمون: gc keeps referenced and drops old unreferenced."""
+        """آزمون: gc ارجاع‌شده را نگه می‌دارد و بی‌ارجاعِ قدیمی را می‌اندازد."""
         p = self.project()
         pid = p["id"]
         small = Image.new("RGBA", (40, 30), (1, 2, 3, 255))
@@ -140,7 +140,7 @@ class PaintApiTests(ApiTestBase):
         self.assertFalse((d / "paint-fresh.png").is_file())
 
     def test_project_save_accepts_paint_layer_and_other_user_gets_404(self):
-        """آزمون: project save accepts paint layer and other user gets 404."""
+        """آزمون: ذخیرهٔ پروژه لایهٔ نقاشی را می‌پذیرد و کاربرِ دیگر ۴۰۴ می‌گیرد."""
         p = self.project()
         pid = p["id"]
         lay = [base_layer(), paint_layer()]
@@ -161,7 +161,7 @@ class PaintApiTests(ApiTestBase):
         self.assertEqual(c.put(f"{self.base}/projects/{pid}/paints/p1/", b"x", content_type="image/png").status_code, 404)
 
     def test_end_to_end_server_render_uses_the_uploaded_paint(self):
-        """آزمون: end to end server render uses the uploaded paint."""
+        """آزمون: رندرِ سرورِ سرتاسری از نقاشیِ آپلودشده استفاده می‌کند."""
         from . import services
 
         p = self.project()

@@ -63,7 +63,7 @@ class DirectorApiTests(TestCase):
         self.up2 = UploadedVideo.objects.create(store=self.store, title="بسته‌بندی", video="uploads/videos/d_tall.mp4", state="READY", duration=3.0, has_audio=True)
 
     def call(self, method, url, body=None):
-        """تماس.
+        """درخواستِ HTTP با متدِ داده‌شده.
         ورودی: method، url، body = None؛ خروجی: نتیجهٔ fn.
         فراخوانی‌ها: fn.
         """
@@ -73,7 +73,7 @@ class DirectorApiTests(TestCase):
         return fn(self.base + url, json.dumps(body), content_type="application/json")
 
     def project_data(self):
-        """دادهٔ پروژه.
+        """دادهٔ پروژهٔ نمونه.
         خروجی: dict با کلیدهای format/tracks/global_ops/markers/inout.
         """
         return {"format": {"width": 240, "height": 426, "fps": 12, "preset": "reel"}, "tracks": [
@@ -86,7 +86,7 @@ class DirectorApiTests(TestCase):
 
     # ------------------------------------------------------------ catalogue
     def test_catalogue_describes_tools_recipes_safe_zones_and_what_is_available(self):
-        """آزمون: catalogue describes tools recipes safe zones and what is available."""
+        """آزمون: کاتالوگ ابزارها، دستورها، نواحیِ امن و آنچه هست را توصیف می‌کند."""
         c = self.call("get", "/editor/director/catalogue/").json()
         self.assertGreaterEqual(len(c["tools"]), 30)
         self.assertEqual({r["key"] for r in c["recipes"]}, {"product_showcase", "unboxing", "before_after", "sale", "testimonial", "slideshow", "polish"})
@@ -102,7 +102,7 @@ class DirectorApiTests(TestCase):
 
     # ------------------------------------------------------------ one-click tools
     def test_apply_runs_sound_tools_on_the_posted_project_and_reports_each_step(self):
-        """آزمون: apply runs sound tools on the posted project and reports each step."""
+        """آزمون: apply ابزارهای صدا را روی پروژهٔ فرستاده‌شده اجرا و هر گام را گزارش می‌کند."""
         data = self.project_data()
         r = self.call("post", "/editor/director/apply/", {"data": data, "steps": [
             {"tool": "set_loudness", "params": {"on": True}},
@@ -122,14 +122,14 @@ class DirectorApiTests(TestCase):
         self.assertNotIn("denoise_ai", json.dumps(data))                        # the request body object is not what changed server-side state
 
     def test_remove_silence_on_the_tone_says_there_is_nothing_to_cut(self):
-        """آزمون: remove silence on the tone says there is nothing to cut."""
+        """آزمون: حذفِ سکوت روی تون می‌گوید چیزی برای بریدن نیست."""
         r = self.call("post", "/editor/director/apply/", {"data": self.project_data(), "steps": [{"tool": "remove_silence", "params": {}}]})
         res = r.json()["results"][0]
         self.assertFalse(res["ok"])
         self.assertIn("سکوت", res["message"])
 
     def test_remove_fillers_through_apply_says_why_when_speech_recognition_is_off(self):
-        """آزمون: remove fillers through apply says why when speech recognition is off."""
+        """آزمون: حذفِ پرکننده‌ها از راهِ apply وقتی تشخیصِ گفتار خاموش است دلیل می‌گوید."""
         with patch("services.editing.captions.status", return_value={"node": False, "local": False, "ok": False, "message": captions.OFFLINE_MESSAGE}):
             r = self.call("post", "/editor/director/apply/", {"data": self.project_data(), "steps": [{"tool": "remove_fillers", "params": {}}]})
         res = r.json()["results"][0]
@@ -137,7 +137,7 @@ class DirectorApiTests(TestCase):
         self.assertTrue(res["message"])
 
     def test_apply_validates_its_input(self):
-        """آزمون: apply validates its input."""
+        """آزمون: apply ورودی‌اش را اعتبارسنجی می‌کند."""
         self.assertEqual(self.call("post", "/editor/director/apply/", {"steps": []}).status_code, 400)
         self.assertEqual(self.call("post", "/editor/director/apply/", {"data": self.project_data(), "steps": []}).status_code, 400)
         other = User.objects.create_user("dir-intruder2", password="x")
@@ -146,7 +146,7 @@ class DirectorApiTests(TestCase):
 
     # ------------------------------------------------------------ reframe
     def test_reframe_returns_a_vertical_window_over_a_wide_clip(self):
-        """آزمون: reframe returns a vertical window over a wide clip."""
+        """آزمون: reframe روی کلیپِ عریض یک پنجرهٔ عمودی برمی‌گرداند."""
         r = self.call("post", "/editor/reframe/", {"ref": f"video:{self.up1.pk}", "start": 0, "end": 4, "aspect": "9:16"})
         self.assertEqual(r.status_code, 200, r.content)
         body = r.json()
@@ -159,7 +159,7 @@ class DirectorApiTests(TestCase):
         self.assertTrue(editor_project.check(self.store, project)["ok"])           # the renderer accepts what the API returned
 
     def test_reframe_errors_are_persian(self):
-        """آزمون: reframe errors are persian."""
+        """آزمون: خطاهای reframe فارسی‌اند."""
         self.assertEqual(self.call("post", "/editor/reframe/", {"ref": "video:99999", "aspect": "9:16"}).status_code, 404)
         r = self.call("post", "/editor/reframe/", {"ref": f"video:{self.up1.pk}", "aspect": "abc"})
         self.assertEqual(r.status_code, 400)
@@ -169,7 +169,7 @@ class DirectorApiTests(TestCase):
 
     # ------------------------------------------------------------ versions
     def test_versions_snapshot_list_and_restore_with_a_safety_snapshot(self):
-        """آزمون: versions snapshot list and restore with a safety snapshot."""
+        """آزمون: نسخه‌ها snapshot، فهرست و بازگردانی با snapshot ِ ایمنی دارند."""
         row = VideoProject.objects.create(store=self.store, title="نسخه‌ها", data=self.project_data())
         self.assertEqual(self.call("get", f"/editor/projects/{row.pk}/versions/").json()["versions"], [])
         self.assertEqual(self.call("post", f"/editor/projects/{row.pk}/versions/", {"label": "پیش از تیتر"}).status_code, 201)
@@ -188,7 +188,7 @@ class DirectorApiTests(TestCase):
         self.assertEqual(self.call("post", f"/editor/projects/{row.pk}/versions/nope.json/").status_code, 400)
 
     def test_versions_keep_only_the_newest_twenty(self):
-        """آزمون: versions keep only the newest twenty."""
+        """آزمون: نسخه‌ها فقط بیست تازه‌ترین را نگه می‌دارند."""
         from . import views_director
         row = VideoProject.objects.create(store=self.store, title="v", data=self.project_data())
         for i in range(23):
@@ -197,7 +197,7 @@ class DirectorApiTests(TestCase):
 
     # ------------------------------------------------------------ the whole job
     def run_director(self, body, **patches):
-        """اجرای کارگردان.
+        """کارگردان را با پچ‌ها اجرا می‌کند.
         ورودی: body، **patches؛ خروجی: مقدارِ r.
         فراخوانی‌ها: patch، self.call.
         """
@@ -207,7 +207,7 @@ class DirectorApiTests(TestCase):
         return r
 
     def test_run_builds_three_valid_editable_drafts_without_ai_and_explains_what_was_skipped(self):
-        """آزمون: run builds three valid editable drafts without ai and explains what was skipped."""
+        """آزمون: run بدونِ هوش‌مصنوعی سه پیش‌نویسِ معتبرِ قابل‌ویرایش می‌سازد و می‌گوید چه چیز رد شد."""
         r = self.run_director({"prompt": "ریلز معرفی چای ۱۵ ثانیه‌ای", "refs": [f"video:{self.up1.pk}", f"video:{self.up2.pk}"], "options": {"use_ai": False, "preview": False}})
         self.assertEqual(r.status_code, 202, r.content)
         job = Job.objects.get(pk=r.json()["job_id"])
@@ -236,7 +236,7 @@ class DirectorApiTests(TestCase):
             self.assertTrue(v["draft_id"])
 
     def test_the_owner_can_switch_a_step_off_and_run_the_plan_again(self):
-        """آزمون: the owner can switch a step off and run the plan again."""
+        """آزمون: مالک می‌تواند گامی را خاموش و طرح را دوباره اجرا کند."""
         refs = [f"video:{self.up1.pk}", f"video:{self.up2.pk}"]
         r = self.run_director({"prompt": "ریلز", "refs": refs, "options": {"use_ai": False, "preview": False, "variants": 1}})
         job = Job.objects.get(pk=r.json()["job_id"])
@@ -257,7 +257,7 @@ class DirectorApiTests(TestCase):
         self.assertEqual(VideoProject.objects.filter(store=self.store).count(), 0)
 
     def test_a_model_that_answers_improves_the_brief_and_one_that_fails_is_reported(self):
-        """آزمون: a model that answers improves the brief and one that fails is reported."""
+        """آزمون: مدلی که جواب می‌دهد شرح را بهتر می‌کند و مدلِ شکست‌خورده گزارش می‌شود."""
         refs = [f"video:{self.up1.pk}"]
         info_bad = {"asked": True, "ok": False, "via": "", "model": "", "error_code": "no_credit", "error": "اعتبارِ حسابِ سرویسِ هوش مصنوعی (Metis) تمام شده است (خطای ۴۰۲).",
                     "fell_back": False, "fallback_reason": ""}
@@ -274,7 +274,7 @@ class DirectorApiTests(TestCase):
         info_ok = {**info_bad, "ok": True, "error": "", "error_code": "", "via": "node", "model": "gemma3:12b"}
 
         def fake(store, **kw):
-            """ساختگی. (تودرتو)
+            """جایگزینِ مدل که پاسخ خوب/بد می‌دهد.
             ورودی: store، **kw.
             """
             return (good, info_ok) if kw["prompt_id"] == "video_director_brief" else ({"steps": []}, info_ok)
@@ -286,7 +286,7 @@ class DirectorApiTests(TestCase):
         self.assertEqual(job.result["ai"]["via"], "node")
 
     def test_run_validates_and_refuses_a_second_concurrent_run(self):
-        """آزمون: run validates and refuses a second concurrent run."""
+        """آزمون: run اعتبارسنجی می‌کند و اجرای هم‌زمانِ دوم را رد می‌کند."""
         self.assertEqual(self.call("post", "/editor/director/run/", {"prompt": "x", "refs": []}).status_code, 400)
         Job.objects.create(store=self.store, type=Job.Type.VIDEO_EDIT, state=Job.State.RUNNING, context={"what": "director"})
         r = self.call("post", "/editor/director/run/", {"prompt": "x", "refs": [f"video:{self.up1.pk}"]})
@@ -294,7 +294,7 @@ class DirectorApiTests(TestCase):
         self.assertIn("کارگردان", r.json()["error"]["message"])
 
     def test_a_missing_ref_is_skipped_with_a_note_and_no_visuals_fails_clearly(self):
-        """آزمون: a missing ref is skipped with a note and no visuals fails clearly."""
+        """آزمون: مرجعِ گمشده با یادداشت رد می‌شود و بدونِ تصویر روشن شکست می‌خورد."""
         r = self.run_director({"prompt": "ریلز", "refs": [f"video:{self.up1.pk}", "video:424242"], "options": {"use_ai": False, "preview": False, "variants": 1}})
         job = Job.objects.get(pk=r.json()["job_id"])
         self.assertEqual(job.state, Job.State.COMPLETED, job.error)
@@ -306,12 +306,12 @@ class DirectorApiTests(TestCase):
         self.assertIn("ویدیو یا عکس", job.error)
 
     def test_a_transcript_is_listened_to_once_and_then_kept(self):
-        """آزمون: a transcript is listened to once and then kept."""
+        """آزمون: رونوشت یک بار شنیده می‌شود و سپس نگه داشته می‌شود."""
         from services.editing.director.ctx import store_ctx
         calls = []
 
         def fake_transcribe(wav, store=None, **kw):
-            """نوشتنِ متنِ ساختگی. (تودرتو)
+            """جایگزینِ رونویسی که شمارنده را زیاد می‌کند.
             ورودی: wav، store = None، **kw؛ خروجی: dict با کلیدهای words/text/engine.
             """
             calls.append(1)
@@ -328,7 +328,7 @@ class DirectorApiTests(TestCase):
         self.assertEqual(pieces[0]["s"], 0.1)                                                       # times are relative to the range start
 
     def test_panel_choices_count_as_stated_and_the_model_cannot_override_them(self):
-        """آزمون: panel choices count as stated and the model cannot override them."""
+        """آزمون: انتخاب‌های پنل «گفته‌شده» حساب می‌شوند و مدل نمی‌تواند عوضشان کند."""
         refs = [f"video:{self.up1.pk}"]
         wrong = {"recipe": "unboxing", "platform": "youtube", "duration": 90, "pace": "slow", "title": "", "subtitle": "", "cta": "", "discount": 0, "captions": True, "music": True, "look": "", "hook_ref": "", "order": [], "notes_fa": ""}
         ok = {"asked": True, "ok": True, "via": "node", "model": "m", "error_code": "", "error": "", "fell_back": False, "fallback_reason": ""}
@@ -342,7 +342,7 @@ class DirectorApiTests(TestCase):
 
     # ------------------------------------------------------------ drafts and editor settings (round 4)
     def run_plain(self, **opts):
-        """اجرای ساده.
+        """اجرای ساده با گزینه‌ها.
         ورودی: **opts.
         مدل‌ها: Job؛ فراخوانی‌ها: self.run_director، r.json.
         """
@@ -352,7 +352,7 @@ class DirectorApiTests(TestCase):
         return job.result
 
     def test_settings_default_clamp_validate_and_keep_other_preferences(self):
-        """آزمون: settings default clamp validate and keep other preferences."""
+        """آزمون: تنظیمات پیش‌فرض، گیره، اعتبارسنجی و حفظِ ترجیح‌های دیگر."""
         from apps.stores.models import StoreProfile
         StoreProfile.objects.update_or_create(store=self.store, defaults={"ai_preferences": {"editing": {"never": ["stabilize"]}}})
         s = self.call("get", "/editor/settings/").json()
@@ -382,12 +382,12 @@ class DirectorApiTests(TestCase):
         self.assertIn(self.call("put", "/editor/settings/", {"ai_default": True}).status_code, (403, 404))
 
     def test_the_ai_tick_starts_from_the_store_default_and_one_run_can_still_override_it(self):
-        """آزمون: the ai tick starts from the store default and one run can still override it."""
+        """آزمون: تیکِ هوش‌مصنوعی از پیش‌فرضِ فروشگاه شروع می‌شود و یک اجرا هنوز می‌تواند آن را عوض کند."""
         refs = [f"video:{self.up1.pk}"]
         asked = []
 
         def fake(store, **kw):
-            """ساختگی. (تودرتو)
+            """جایگزین که prompt_id را ثبت می‌کند.
             ورودی: store، **kw؛ خروجی: tuple (2 مقدار).
             """
             asked.append(kw["prompt_id"])
@@ -410,7 +410,7 @@ class DirectorApiTests(TestCase):
         self.assertTrue(asked)
 
     def test_draft_lifetime_follows_the_store_setting(self):
-        """آزمون: draft lifetime follows the store setting."""
+        """آزمون: عمرِ پیش‌نویس از تنظیمِ فروشگاه پیروی می‌کند."""
         from datetime import timedelta
         from django.utils import timezone
         self.call("put", "/editor/settings/", {"draft_days": 2})
@@ -422,7 +422,7 @@ class DirectorApiTests(TestCase):
         self.assertEqual((listing["draft_days"], listing["drafts"][0]["days_left"]), (2, 2))
 
     def test_drafts_list_open_once_and_delete(self):
-        """آزمون: drafts list open once and delete."""
+        """آزمون: فهرستِ پیش‌نویس‌ها، یک‌بارِ باز و حذف."""
         res = self.run_plain()
         listing = self.call("get", "/editor/director/drafts/").json()
         self.assertEqual({d["key"] for d in listing["drafts"]}, {"a", "b", "c"})
@@ -452,7 +452,7 @@ class DirectorApiTests(TestCase):
         self.assertEqual(res["draft_days"], 7)
 
     def test_unopened_drafts_expire_by_age_and_an_opened_project_never_does(self):
-        """آزمون: unopened drafts expire by age and an opened project never does."""
+        """آزمون: پیش‌نویس‌های بازنشده با سن منقضی می‌شوند و پروژهٔ بازشده هرگز."""
         from datetime import timedelta
         from django.utils import timezone
         from services.editing.director import drafts as drafts_mod
@@ -477,7 +477,7 @@ class DirectorApiTests(TestCase):
         self.assertEqual(VideoProject.objects.count(), 2)
 
     def test_nothing_expires_before_its_window_and_the_listing_purges_lazily(self):
-        """آزمون: nothing expires before its window and the listing purges lazily."""
+        """آزمون: پیش از پنجره چیزی منقضی نمی‌شود و فهرست تنبل پاک می‌کند."""
         from datetime import timedelta
         from django.utils import timezone
         self.run_plain(variants=2)
@@ -488,7 +488,7 @@ class DirectorApiTests(TestCase):
         self.assertEqual(DirectorDraft.objects.count(), 0)
 
     def test_the_oldest_unopened_drafts_expire_beyond_the_cap(self):
-        """آزمون: the oldest unopened drafts expire beyond the cap."""
+        """آزمون: قدیمی‌ترین پیش‌نویس‌های بازنشده بیش از سقف منقضی می‌شوند."""
         from datetime import timedelta
         from django.utils import timezone
         from services.editing.director import drafts as drafts_mod
@@ -503,7 +503,7 @@ class DirectorApiTests(TestCase):
         self.assertTrue(DirectorDraft.objects.filter(title=f"d{drafts_mod.MAX_DRAFTS + 2}").exists())
 
     def test_the_cap_is_a_store_setting_and_purge_follows_it(self):
-        """آزمون: the cap is a store setting and purge follows it."""
+        """آزمون: سقف تنظیمِ فروشگاه است و پاک‌سازی از آن پیروی می‌کند."""
         from datetime import timedelta
         from django.utils import timezone
         from services.editing.director import drafts as drafts_mod
@@ -518,7 +518,7 @@ class DirectorApiTests(TestCase):
         self.assertEqual(self.call("get", "/editor/director/drafts/").json()["max_drafts"], 12, "the list tells the panel the store's own cap")
 
     def test_the_shared_preview_file_goes_only_when_the_last_draft_of_its_run_goes(self):
-        """آزمون: the shared preview file goes only when the last draft of its run goes."""
+        """آزمون: فایلِ پیش‌نمایشِ مشترک فقط با رفتنِ آخرین پیش‌نویسِ آن اجرا می‌رود."""
         res = self.run_plain(variants=2)
         draft = DirectorDraft.objects.get(pk=res["drafts"][0]["id"])
         folder = Path(TEMP_MEDIA) / "generated" / "editing" / f"director_{draft.job_id}"
@@ -531,7 +531,7 @@ class DirectorApiTests(TestCase):
         self.assertFalse(folder.exists())
 
     def test_a_rerun_never_overwrites_a_project_the_owner_opened(self):
-        """آزمون: a rerun never overwrites a project the owner opened."""
+        """آزمون: اجرای دوباره هرگز پروژه‌ای را که مالک باز کرده بازنویسی نمی‌کند."""
         refs = [f"video:{self.up1.pk}", f"video:{self.up2.pk}"]
         res = self.run_plain(variants=1)
         v = res["variants"][0]
@@ -549,7 +549,7 @@ class DirectorApiTests(TestCase):
 
     # ------------------------------------------------------------ migrating the old auto-created projects
     def test_migration_moves_only_untouched_director_projects_after_writing_a_backup(self):
-        """آزمون: migration moves only untouched director projects after writing a backup."""
+        """آزمون: مهاجرت فقط پروژه‌های دست‌نخوردهٔ کارگردان را بعد از نوشتنِ بکاپ جابه‌جا می‌کند."""
         import io
         from datetime import timedelta
         from django.core.management import call_command
@@ -588,7 +588,7 @@ class DirectorApiTests(TestCase):
         self.assertIn("drafts=1", out.getvalue())
 
     def test_migration_refuses_to_run_without_a_backup_path(self):
-        """آزمون: migration refuses to run without a backup path."""
+        """آزمون: مهاجرت بدونِ مسیرِ بکاپ اجرا نمی‌شود."""
         from django.core.management import call_command
         from django.core.management.base import CommandError
         VideoProject.objects.create(store=self.store, title="x", data={**self.project_data(), "director": {"run": "o"}})
@@ -599,7 +599,7 @@ class DirectorApiTests(TestCase):
 
     # ------------------------------------------------------------ scene-cut detection (round 4)
     def two_scene_video(self, name, cut_at=2.0, total=5.0):
-        """ویدیوی صحنهٔ two.
+        """ویدیوی دو صحنه‌ای با برش می‌سازد.
         ورودی: name، cut_at = 2.0، total = 5.0؛ خروجی: نتیجهٔ create.
         اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ اجرای برنامهٔ بیرونی؛ مدل‌ها:
         UploadedVideo؛ فراخوانی‌ها: parent.mkdir، subprocess.run، objects.create.
@@ -612,7 +612,7 @@ class DirectorApiTests(TestCase):
         return UploadedVideo.objects.create(store=self.store, title="دو صحنه", video=f"uploads/videos/{name}", state="READY", duration=total, has_audio=False)
 
     def test_scene_detection_finds_the_cut_and_stays_quiet_when_there_is_none(self):
-        """آزمون: scene detection finds the cut and stays quiet when there is none."""
+        """آزمون: تشخیصِ صحنه برش را می‌یابد و اگر نبود ساکت می‌ماند."""
         up = self.two_scene_video("scenes_cut.mp4")
         r = self.call("post", "/editor/scenes/", {"ref": f"video:{up.pk}"})
         self.assertEqual(r.status_code, 200, r.content)
@@ -628,7 +628,7 @@ class DirectorApiTests(TestCase):
         self.assertEqual(plain["cuts"], [])                                       # the test pattern never cuts
 
     def test_scene_detection_validates_and_is_private(self):
-        """آزمون: scene detection validates and is private."""
+        """آزمون: تشخیصِ صحنه اعتبارسنجی می‌کند و خصوصی است."""
         up = self.two_scene_video("scenes_cut2.mp4")
         self.assertEqual(self.call("post", "/editor/scenes/", {"ref": "video:424242"}).status_code, 404)
         self.assertEqual(self.call("post", "/editor/scenes/", {"ref": f"video:{up.pk}", "start": "x"}).status_code, 400)
@@ -639,7 +639,7 @@ class DirectorApiTests(TestCase):
         self.assertIn(self.call("post", "/editor/scenes/", {"ref": f"video:{up.pk}"}).status_code, (403, 404))
 
     def test_the_cuts_are_close_together_only_once(self):
-        """آزمون: the cuts are close together only once."""
+        """آزمون: برش‌ها فقط یک بار نزدیک هم‌اند."""
         from services.editing import scenes
         self.assertGreater(scenes.SENSITIVITY["low"], scenes.SENSITIVITY["normal"], "less sensitive = a higher bar")
         self.assertGreater(scenes.SENSITIVITY["normal"], scenes.SENSITIVITY["high"])
@@ -680,14 +680,14 @@ class AudioUploadTests(TestCase):
         self.url = f"/api/v1/stores/{self.store.pk}/audio/assets/upload/"
 
     def send(self, path, **extra):
-        """ارسال.
+        """فایلِ صوتی را آپلود می‌کند.
         ورودی: path، **extra؛ خروجی: نتیجهٔ post.
         """
         with open(path, "rb") as f:
             return self.client.post(self.url, {"file": f, **extra})
 
     def test_a_phone_recording_becomes_a_saved_ready_library_sound_the_bin_lists(self):
-        """آزمون: a phone recording becomes a saved ready library sound the bin lists."""
+        """آزمون: ضبطِ گوشی به صدای آمادهٔ ذخیره‌شده تبدیل می‌شود که بین فهرست می‌آید."""
         with patch("apps.compute.services.data_root", return_value=Path(TEMP_MEDIA) / "data"):
             r = self.send(self.m4a, title="گویندگیِ من", kind="speech")
             self.assertEqual(r.status_code, 201, r.content)
@@ -700,7 +700,7 @@ class AudioUploadTests(TestCase):
             self.assertIn(f"audio:{body['id']}", [x["ref"] for x in editor_project.bin_items(self.store)["audio"]])
 
     def test_bad_files_get_persian_refusals(self):
-        """آزمون: bad files get persian refusals."""
+        """آزمون: فایل‌های بد ردِ فارسی می‌گیرند."""
         with patch("apps.compute.services.data_root", return_value=Path(TEMP_MEDIA) / "data"):
             self.assertEqual(self.send(self.junk).status_code, 400)
             r = self.send(self.bad)

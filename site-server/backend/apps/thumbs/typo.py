@@ -42,7 +42,7 @@ _HL_RE = re.compile(r"\*([^*]+)\*")
 
 
 def is_rtl(text: str) -> bool:
-    """آیا «راست‌به‌چپ» برقرار است؟
+    """آیا متن حرفِ راست‌به‌چپ دارد؟
     ورودی: text: str؛ خروجی: bool.
     برمی‌گرداند: bool (_RTL_RE.search (text or ''))
     """
@@ -50,7 +50,7 @@ def is_rtl(text: str) -> bool:
 
 
 def font_path(key: str, weight: int) -> str:
-    """مسیرِ فونت.
+    """مسیرِ فایلِ فونتِ key با وزنِ weight (از ادیتورِ عکس).
     ورودی: key: str، weight: int؛ خروجی: str.
     """
     from apps.photoedit import textlayer
@@ -60,7 +60,7 @@ def font_path(key: str, weight: int) -> str:
 
 @lru_cache(maxsize=96)
 def _font(path: str, px: int):
-    """فونت. (داخلی، نتیجه کَش می‌شود)
+    """فونتِ Pillow با اندازهٔ px. (نتیجه کَش می‌شود)
     ورودی: path: str، px: int؛ خروجی: نتیجهٔ truetype.
     برمی‌گرداند: ImageFont.truetype (path, px)
     """
@@ -68,7 +68,7 @@ def _font(path: str, px: int):
 
 
 def _kw(rtl: bool) -> dict:
-    """تابعِ «kw». (داخلی)
+    """آرگومان‌های کشیدنِ متن (جهت و زبان) برای Pillow.
     ورودی: rtl: bool؛ خروجی: dict.
     برمی‌گرداند: {'direction': 'rtl', 'language': 'fa'} if rtl and HAS_RAQM else {}
     """
@@ -97,7 +97,7 @@ def to_fa_digits(text: str) -> str:
 
 
 def clean(text) -> str:
-    """پاک‌سازی.
+    """نویسه‌های کنترلی را به فاصله تبدیل می‌کند.
     ورودی: text؛ خروجی: str.
     """
     t = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]+", " ", str(text or ""))
@@ -139,7 +139,7 @@ class TextBlock:
 
     @property
     def size(self) -> tuple[int, int]:
-        """ویژگیِ محاسبه‌شده (property): اندازه.
+        """ویژگیِ محاسبه‌شده (property): اندازهٔ تصویرِ بلوکِ متن.
         خروجی: tuple[int, int].
         برمی‌گرداند: self.img.size
         """
@@ -218,7 +218,7 @@ def _balance(words, widths, space, avail, n_lines) -> list[list[int]]:
 
 
 def _line_width(idx: list[int], widths: list[float], space: float) -> float:
-    """عرضِ خط. (داخلی)
+    """پهنای خطی که از واژه‌های idx با فاصلهٔ space ساخته می‌شود.
     ورودی: idx: list[int]، widths: list[float]، space: float؛ خروجی: float.
     برمی‌گرداند: sum ((widths[i] for i in idx)) + space * max (0, len (idx) - 1)
     """
@@ -321,7 +321,7 @@ def render_text(text: str, box_w: float, box_h: float, style: TextStyle, *, max_
     d_fill, d_hl, d_stroke = ImageDraw.Draw(m_fill), ImageDraw.Draw(m_hl), ImageDraw.Draw(m_stroke)
 
     def draw_to(draw, xy, s, anchor, stroke):
-        """ترسیمِ به. (تودرتو)
+        """یک متن را (با حاشیه اگر stroke) در موقعیتِ xy می‌کشد.
         ورودی: draw، xy، s، anchor، stroke.
         فراخوانی‌ها: draw.text.
         """

@@ -46,7 +46,7 @@ class NodeAuto(models.Model):
 
     @classmethod
     def of(cls, node):
-        """متدِ «of». (classmethod)
+        """تنظیماتِ خودکارِ گره را می‌گیرد؛ نبود ⇒ می‌سازد. (classmethod)
         ورودی: node؛ خروجی: مقدارِ obj.
         """
         obj, _ = cls.objects.get_or_create(node=node)
@@ -134,7 +134,7 @@ class SelfTestResult(models.Model):
 
     @property
     def final(self) -> bool:
-        """ویژگیِ محاسبه‌شده (property): نهایی.
+        """ویژگیِ محاسبه‌شده (property): آیا آزمون به وضعِ نهایی رسیده؟ (state در FINAL)
         خروجی: bool.
         برمی‌گرداند: self.state in self.FINAL
         """

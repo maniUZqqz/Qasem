@@ -45,7 +45,7 @@ PERSIAN = re.compile(r"[؀-ۿ]")
 
 
 def gen():
-    """تولید.
+    """مولدِ سبک‌های InstAI را (از فایل) بار می‌کند.
     خروجی: مقدارِ mod.
     فراخوانی‌ها: spec_from_file_location، module_from_spec، loader.exec_module.
     """
@@ -57,14 +57,14 @@ def gen():
 
 
 def mapping():
-    """تابعِ «mapping».
+    """نگاشتِ مولد.
     فراخوانی‌ها: gen.
     """
     return gen().mapping
 
 
 def lum(h):
-    """روشنایی.
+    """روشنایی رنگِ hex.
     ورودی: h.
     """
     r, g, b = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
@@ -73,7 +73,7 @@ def lum(h):
 
 
 def ratio(a, b):
-    """نسبت.
+    """نسبتِ کنتراستِ دو رنگ.
     ورودی: a، b.
     """
     la, lb = lum(a), lum(b)
@@ -81,7 +81,7 @@ def ratio(a, b):
 
 
 def ported():
-    """تابعِ «ported».
+    """سبک‌های پورت‌شده از InstAI در کاتالوگ.
     خروجی: list.
     """
     return [s for s in catalog.STYLES if s["id"] in catalog_looks.ORIGIN]
@@ -90,7 +90,7 @@ def ported():
 class Catalog(SimpleTestCase):
     """گروهِ آزمون‌های «فهرست» — 10 آزمون."""
     def test_thirty_new_styles_and_the_sixty_six_are_untouched(self):
-        """آزمون: thirty new styles and the sixty six are untouched."""
+        """آزمون: سی سبکِ تازه و شصت‌وشش سبکِ قبلی دست‌نخورده‌اند."""
         self.assertEqual([s["id"] for s in catalog.STYLES[:66]], BASE_66)
         self.assertEqual(len(catalog_looks.IDS), 30)
         self.assertEqual([s["id"] for s in catalog.STYLES[66:]], list(catalog_looks.IDS))
@@ -98,13 +98,13 @@ class Catalog(SimpleTestCase):
         self.assertTrue(all("fits" not in s for s in catalog.STYLES[:66]), "the 66 old rows keep their exact shape")
 
     def test_the_new_group_exists_and_is_used(self):
-        """آزمون: the new group exists and is used."""
+        """آزمون: گروهِ تازه وجود دارد و استفاده می‌شود."""
         self.assertIn("painted", catalog.GROUPS)
         self.assertGreaterEqual(len([s for s in ported() if s["group"] == "painted"]), 10)
         self.assertEqual({s["group"] for s in ported()} - set(catalog.GROUPS), set())
 
     def test_every_new_style_has_a_persian_name_a_persian_about_and_a_fits_hint(self):
-        """آزمون: every new style has a persian name a persian about and a fits hint."""
+        """آزمون: هر سبکِ تازه نامِ فارسی، «دربارهٔ» فارسی و اشارهٔ مناسب‌بودن دارد."""
         for s in ported():
             sid = s["id"]
             for k in ("name_fa", "about", "fits"):
@@ -114,7 +114,7 @@ class Catalog(SimpleTestCase):
             self.assertIsNone(s["inspired"], f"{sid}: no new 'inspired by' captions")
 
     def test_no_studio_brand_or_creator_name_anywhere_in_the_new_data(self):
-        """آزمون: no studio brand or creator name anywhere in the new data."""
+        """آزمون: هیچ نامِ استودیو، برند یا سازنده در داده‌های تازه نیست."""
         for s in ported():
             blob = json.dumps({k: s[k] for k in ("id", "name_fa", "name_en", "about", "fits", "tags")}, ensure_ascii=False).lower()
             self.assertEqual([w for w in BANNED if w in blob], [], s["id"])
@@ -194,7 +194,7 @@ class Catalog(SimpleTestCase):
         self.assertGreaterEqual(len([s for s in ported() if s["motion"].get("stepFps")]), 8)
 
     def test_thumbnails_cover_the_new_styles(self):
-        """آزمون: thumbnails cover the new styles."""
+        """آزمون: تامنیل‌ها سبک‌های تازه را می‌پوشانند."""
         thumbs = Path(__file__).resolve().parent / "thumbs"
         have = {p.stem for p in thumbs.glob("*.jpg")} if thumbs.is_dir() else set()
         if not have:
@@ -205,13 +205,13 @@ class Catalog(SimpleTestCase):
 class Engine(SimpleTestCase):
     """گروهِ آزمون‌های «موتور» — 4 آزمون."""
     def test_at_most_eight_new_kinds_and_all_are_known_to_the_catalog(self):
-        """آزمون: at most eight new kinds and all are known to the catalog."""
+        """آزمون: حداکثر هشت نوعِ تازه و همه در کاتالوگ شناخته‌اند."""
         self.assertLessEqual(len(NEW_BG) + len(NEW_DECOR) + len(NEW_TEX), 8)
         self.assertEqual([k for k in NEW_BG if k not in catalog.BG_KINDS], [])
         self.assertEqual([k for k in NEW_DECOR if k not in catalog.DECOR_KINDS], [])
 
     def test_every_new_kind_is_implemented_registered_and_used(self):
-        """آزمون: every new kind is implemented registered and used."""
+        """آزمون: هر نوعِ تازه پیاده‌سازی، ثبت و استفاده شده است."""
         looks = (SRC / "looks.tsx").read_text(encoding="utf-8")
         bg = (SRC / "bg.tsx").read_text(encoding="utf-8")
         decor = (SRC / "decor.tsx").read_text(encoding="utf-8")
@@ -229,7 +229,7 @@ class Engine(SimpleTestCase):
         self.assertEqual(sorted(set(NEW_DECOR) - used_decor), [])
 
     def test_the_new_kinds_never_paint_text_and_are_deterministic(self):
-        """آزمون: the new kinds never paint text and are deterministic."""
+        """آزمون: نوع‌های تازه هرگز متن نمی‌کشند و قطعی‌اند."""
         code = (SRC / "looks.tsx").read_text(encoding="utf-8")
         body = "\n".join(l for l in code.splitlines() if not l.strip().startswith("//"))
         for bad in ("<text", "<tspan", "fontFamily", "fontSize", "fillText", "textContent", "Math.random", "Date.now", "new Date", "performance.now", "setTimeout", "setInterval"):
@@ -254,16 +254,16 @@ class Engine(SimpleTestCase):
 class Generator(SimpleTestCase):
     """گروهِ آزمون‌های «generator» — 6 آزمون."""
     def test_the_committed_module_is_exactly_what_the_generator_makes(self):
-        """آزمون: the committed module is exactly what the generator makes."""
+        """آزمون: ماژولِ commit‌شده دقیقاً همان است که مولد می‌سازد."""
         self.assertEqual(gen().module_source(), Path(catalog_looks.__file__).read_text(encoding="utf-8"),
                          "run: python backend/tools/gen_instai_looks.py")
 
     def test_the_diff_is_computed_from_catalog_py_not_typed(self):
-        """آزمون: the diff is computed from catalog py not typed."""
+        """آزمون: تفاوت از catalog.py محاسبه می‌شود نه تایپ‌شده."""
         self.assertEqual(gen().base_ids(), BASE_66)
 
     def test_every_instai_style_is_accounted_for_exactly_once(self):
-        """آزمون: every instai style is accounted for exactly once."""
+        """آزمون: هر سبکِ instai دقیقاً یک بار حساب شده است."""
         g = gen()
         snap = g.snapshot()
         cls = g.classify(snap)
@@ -279,7 +279,7 @@ class Generator(SimpleTestCase):
         self.assertEqual({v[1] for v in cls.values() if v[0] == "ported"}, set(catalog_looks.IDS))
 
     def test_every_instai_motif_has_an_nm_kind_or_is_deliberately_plain(self):
-        """آزمون: every instai motif has an nm kind or is deliberately plain."""
+        """آزمون: هر نقشمایهٔ instai نوعِ NM دارد یا عمداً ساده است."""
         m = mapping()
         snap = gen().snapshot()
         motifs = {s["motif"] for s in snap.values() if s["motif"]}
@@ -289,7 +289,7 @@ class Generator(SimpleTestCase):
             self.assertIn(kind, catalog.BG_KINDS if where == "bg" else catalog.DECOR_KINDS, motif)
 
     def test_the_diff_table_in_the_doc_is_current(self):
-        """آزمون: the diff table in the doc is current."""
+        """آزمون: جدولِ تفاوت در سند به‌روز است."""
         if not DOC.is_file():
             self.skipTest("docs/motion/looks-from-instai-fa.md is not in this tree")
         text = DOC.read_text(encoding="utf-8")
@@ -300,7 +300,7 @@ class Generator(SimpleTestCase):
             self.assertEqual(m.group(1), table, f"run: python backend/tools/gen_instai_looks.py --update-doc docs/motion/looks-from-instai-fa.md ({name})")
 
     def test_the_readme_style_table_lists_the_new_styles(self):
-        """آزمون: the readme style table lists the new styles."""
+        """آزمون: جدولِ سبک‌های README سبک‌های تازه را دارد."""
         readme = ROOT / "docs" / "motion" / "README-fa.md"
         if not readme.is_file():
             self.skipTest("README not in this tree")
@@ -315,14 +315,14 @@ class Mapping(SimpleTestCase):
               "cg_3d": 0.06, "toon_3d": 0.14, "painted_parallax": 0.0}
 
     def test_every_instai_animation_approach_is_mapped(self):
-        """آزمون: every instai animation approach is mapped."""
+        """آزمون: هر رویکردِ انیمیشنِ instai نگاشت شده است."""
         m = mapping()
         self.assertEqual(sorted(m.MOTION), sorted(self.TARGET))
         snap = gen().snapshot()
         self.assertEqual({s["animation"] for s in snap.values()} - set(m.MOTION), set(), "an InstAI animation approach with no NM motion")
 
     def test_springs_give_the_overshoot_of_instais_motion_kit(self):
-        """آزمون: springs give the overshoot of instais motion kit."""
+        """آزمون: spring ها overshoot ِ موشن‌کیتِ instai را می‌دهند."""
         m = mapping()
         for name, want in self.TARGET.items():
             got = m.overshoot_of(m.MOTION[name]["spring"])
@@ -336,7 +336,7 @@ class Mapping(SimpleTestCase):
         self.assertGreater(o["limited_2d"], o["motion_graphics"])
 
     def test_motion_for_steps_only_the_stepped_approaches(self):
-        """آزمون: motion for steps only the stepped approaches."""
+        """آزمون: موشنِ گام‌به‌گام فقط رویکردهای گام‌دار را می‌گیرد."""
         m = mapping()
         self.assertEqual(m.motion_for("limited_2d", 8)["stepFps"], 8)
         self.assertEqual(m.motion_for("stop_motion", 12)["stepFps"], 12)
@@ -390,7 +390,7 @@ class NodeSelfTest(SimpleTestCase):
     """the automatic acceptance run of the GPU node renders one of the new styles and proves the NEW engine kind was drawn (not a plain background)"""
 
     def module(self):
-        """ماژول.
+        """ماژولِ آزمونِ گرهٔ سبک‌های تازه.
         خروجی: مقدارِ motion_looks.
         """
         from apps.compute.selftests import motion_looks
@@ -398,7 +398,7 @@ class NodeSelfTest(SimpleTestCase):
         return motion_looks
 
     def test_the_module_is_registered_with_a_real_render_job(self):
-        """آزمون: the module is registered with a real render job."""
+        """آزمون: ماژول با یک کارِ رندرِ واقعی ثبت شده است."""
         from apps.compute import selftests
 
         selftests.load_all()
@@ -412,7 +412,7 @@ class NodeSelfTest(SimpleTestCase):
         self.assertGreater(t.order, selftests.REGISTRY["motion_studio"].order, "it runs after the plain motion render")
 
     def test_the_doc_block_is_the_same_job(self):
-        """آزمون: the doc block is the same job."""
+        """آزمون: بلوکِ سند همان کار است."""
         text = (ROOT / "docs" / "selftests" / "motion-looks.md").read_text(encoding="utf-8")
         blocks = [json.loads(raw) for raw in re.findall(r"```json\s*\n(.*?)\n```", text, re.S)]
         self.assertEqual(len(blocks), 1)
@@ -424,7 +424,7 @@ class NodeSelfTest(SimpleTestCase):
         self.assertEqual(b["check"]["forbid_device"], ["cpu"])
 
     def test_the_engine_proof_reads_the_sites_bundle_and_manifest(self):
-        """آزمون: the engine proof reads the sites bundle and manifest."""
+        """آزمون: اثباتِ موتور bundle و manifest ِ سایت را می‌خواند."""
         import tempfile
 
         m = self.module()
@@ -463,7 +463,7 @@ class NodeSelfTest(SimpleTestCase):
 class ShapesAvoidText(SimpleTestCase):
     """گروهِ آزمون‌های «اجتنابِ شکل‌ها (متن)» — 1 آزمون."""
     def test_the_engine_knows_the_avoid_option_and_every_new_row_with_shapes_uses_it(self):
-        """آزمون: the engine knows the avoid option and every new row with shapes uses it."""
+        """آزمون: موتور گزینهٔ avoid را می‌شناسد و هر ردیفِ تازهٔ دارای شکل از آن استفاده می‌کند."""
         decor = (SRC / "decor.tsx").read_text(encoding="utf-8")
         self.assertIn("avoidText(R(`mx${i}`)", decor)
         self.assertIn("!!d.avoid", decor)

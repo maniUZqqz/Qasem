@@ -64,7 +64,7 @@ META: dict[str, tuple] = {
 
 
 def apply_meta(styles: dict[str, dict]) -> None:
-    """اعمالِ فراداده.
+    """فراداده‌ی اضافه (نام‌های دیگر، برازندگی) را روی سبک‌ها می‌نشاند.
     ورودی: styles: dict[str, dict].
     فراخوانی‌ها: normalize_style، suit، gen.
     """

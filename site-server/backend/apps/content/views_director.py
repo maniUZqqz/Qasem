@@ -60,7 +60,7 @@ MAX_VERSIONS = 20
 
 
 def _err(code, message, http=status.HTTP_400_BAD_REQUEST):
-    """خطا. (داخلی)
+    """پاسخِ خطای هم‌شکل: {"error": {code, message}} با کدِ HTTP (پیش‌فرض ۴۰۰).
     ورودی: code، message، http = …؛ خروجی: Response.
     برمی‌گرداند: Response ({'error': {'code': code, 'message': message}}, status=http)
     """
@@ -108,7 +108,7 @@ class DirectorCatalogueView(APIView):
 
 
 def _refs(raw) -> list[str]:
-    """مرجع‌ها. (داخلی)
+    """فهرستِ مرجع‌ها را تمیز می‌کند: حداکثر ۲۴ مورد و هر مورد تا ۶۰ نویسه؛ ورودیِ غیرِ لیست ⇒ [].
     ورودی: raw؛ خروجی: list[str].
     برمی‌گرداند: [str (r)[:60] for r in (raw if isinstance (raw, list) else [])][:24]
     """
@@ -116,7 +116,7 @@ def _refs(raw) -> list[str]:
 
 
 def _busy(store) -> bool:
-    """مشغول. (داخلی)
+    """آیا برای این فروشگاه همین الان کارِ ویرایشِ «کارگردان» (VIDEO_EDIT) در جریان است؟
     ورودی: store؛ خروجی: bool.
     مدل‌ها: Job.
     """
@@ -388,7 +388,7 @@ class EditorScenesView(APIView):
 
 
 def _version_dir(project: VideoProject) -> Path:
-    """پوشهٔ نسخه. (داخلی)
+    """پوشهٔ نسخه‌های ویرایشِ یک پروژه در MEDIA_ROOT/generated/editing/project_<pk>.
     ورودی: project: VideoProject؛ خروجی: Path.
     برمی‌گرداند: Path (settings.MEDIA_ROOT) / 'generated' / 'editing' / f'project_{project.pk}'
     / 'versions'
@@ -417,7 +417,7 @@ def snapshot(project: VideoProject, label: str = "") -> str | None:
 
 
 def _row(path: Path) -> dict | None:
-    """ردیف. (داخلی)
+    """یک فایلِ نسخه را برای فهرست به dict تبدیل می‌کند؛ فایلِ ناخوانا ⇒ None.
     ورودی: path: Path؛ خروجی: dict | None.
     فراخوانی‌ها: path.read_text، ops.project_length.
     """

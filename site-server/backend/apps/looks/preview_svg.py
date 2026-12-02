@@ -45,7 +45,7 @@ MOTIFS: dict[str, tuple[str, str]] = {
 
 
 def _c(p: list[str], i: int) -> str:
-    """تابعِ «c». (داخلی)
+    """رنگِ شمارهٔ i از پالت؛ اگر پالت کوتاه است آخرین رنگ.
     ورودی: p: list[str]، i: int؛ خروجی: str.
     برمی‌گرداند: p[i] if i < len (p) else p[-1]
     """
@@ -53,7 +53,7 @@ def _c(p: list[str], i: int) -> str:
 
 
 def _lin(id_: str, a: str, b: str, vertical: bool = True) -> str:
-    """تابعِ «lin». (داخلی)
+    """تعریفِ گرادیانِ خطیِ SVG (id، دو رنگ، عمودی یا افقی).
     ورودی: id_: str، a: str، b: str، vertical: bool = True؛ خروجی: str.
     """
     x2, y2 = ("0", "1") if vertical else ("1", "0")
@@ -61,7 +61,7 @@ def _lin(id_: str, a: str, b: str, vertical: bool = True) -> str:
 
 
 def _sky(p, r, v):
-    """آسمان. (داخلی)
+    """پیش‌نمایشِ SVG ِ «آسمان/غروب» با پالتِ p و واریانتِ v.
     ورودی: p، r، v؛ خروجی: نتیجهٔ join.
     فراخوانی‌ها: _c، _lin، r.randint.
     """
@@ -91,7 +91,7 @@ def _sky(p, r, v):
 
 
 def _blobs(p, r, v):
-    """تابعِ «blobs». (داخلی)
+    """پیش‌نمایشِ SVG ِ لکه‌های رنگی (blobs).
     ورودی: p، r، v؛ خروجی: نتیجهٔ join.
     فراخوانی‌ها: _c، r.randint.
     """
@@ -122,7 +122,7 @@ def _blobs(p, r, v):
 
 
 def _dots(p, r, v):
-    """نقطه‌ها. (داخلی)
+    """پیش‌نمایشِ SVG ِ نقطه‌چین (dots/halftone).
     ورودی: p، r، v؛ خروجی: نتیجهٔ join.
     فراخوانی‌ها: _c، math.hypot.
     """
@@ -140,7 +140,7 @@ def _dots(p, r, v):
 
 
 def _strokes(p, r, v):
-    """خط دور‌ها. (داخلی)
+    """پیش‌نمایشِ SVG ِ قلم‌خورده‌ها (strokes/chalk).
     ورودی: p، r، v؛ خروجی: نتیجهٔ join.
     فراخوانی‌ها: _c، r.randint.
     """
@@ -170,7 +170,7 @@ def _strokes(p, r, v):
 
 
 def _blocks(p, r, v):
-    """بلوک‌ها. (داخلی)
+    """پیش‌نمایشِ SVG ِ بلوک‌های هندسی (blocks).
     ورودی: p، r، v؛ خروجی: نتیجهٔ join.
     فراخوانی‌ها: _c، r.randint، r.random.
     """
@@ -208,7 +208,7 @@ def _blocks(p, r, v):
 
 
 def _mesh(p, r, v):
-    """مش. (داخلی)
+    """پیش‌نمایشِ SVG ِ مشِ گرادیانی (mesh).
     ورودی: p، r، v؛ خروجی: نتیجهٔ join.
     فراخوانی‌ها: _c، r.randint.
     """
@@ -231,7 +231,7 @@ def _mesh(p, r, v):
 
 
 def _shapes(p, r, v):
-    """شکل‌ها. (داخلی)
+    """پیش‌نمایشِ SVG ِ شکل‌های هندسی ساده (shapes).
     ورودی: p، r، v؛ خروجی: نتیجهٔ join.
     فراخوانی‌ها: _c، r.randint.
     """
@@ -285,7 +285,7 @@ def _shapes(p, r, v):
 
 
 def _city(p, r, v):
-    """تابعِ «city». (داخلی)
+    """پیش‌نمایشِ SVG ِ شهر (city/noir).
     ورودی: p، r، v؛ خروجی: نتیجهٔ join.
     فراخوانی‌ها: r.randint، _lin، r.random، _c.
     """
@@ -316,7 +316,7 @@ def _city(p, r, v):
 
 
 def _spheres(p, r, v):
-    """تابعِ «spheres». (داخلی)
+    """پیش‌نمایشِ SVG ِ کره‌ها (spheres/chrome).
     ورودی: p، r، v؛ خروجی: نتیجهٔ join.
     فراخوانی‌ها: _lin، _c.
     """
@@ -337,7 +337,7 @@ def _spheres(p, r, v):
 
 
 def _grid(p, r, v):
-    """شبکه. (داخلی)
+    """پیش‌نمایشِ SVG ِ شبکه‌ها (grid/terminal).
     ورودی: p، r، v؛ خروجی: نتیجهٔ join.
     فراخوانی‌ها: _c، r.randint.
     """
@@ -365,7 +365,7 @@ def _grid(p, r, v):
 
 
 def _bars(p, r, v):
-    """نوارها. (داخلی)
+    """پیش‌نمایشِ SVG ِ نوارها (bars/vhs).
     ورودی: p، r، v؛ خروجی: نتیجهٔ join.
     فراخوانی‌ها: _c.
     """
@@ -388,7 +388,7 @@ def _bars(p, r, v):
 
 
 def _layers(p, r, v):
-    """لایه‌ها. (داخلی)
+    """پیش‌نمایشِ SVG ِ لایه‌های موج‌دار (layers).
     ورودی: p، r، v؛ خروجی: نتیجهٔ join.
     فراخوانی‌ها: _c، _lin، r.randint.
     """
@@ -405,7 +405,7 @@ def _layers(p, r, v):
 
 
 def _particles(p, r, v):
-    """تابعِ «particles». (داخلی)
+    """پیش‌نمایشِ SVG ِ ذرات و درخشش (particles).
     ورودی: p، r، v؛ خروجی: نتیجهٔ join.
     فراخوانی‌ها: r.random، _c، r.gauss، r.choice، r.uniform.
     """

@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 
 def _err(message: str, code: str = "multiangle", http=status.HTTP_400_BAD_REQUEST):
-    """خطا. (داخلی)
+    """پاسخِ خطای هم‌شکل: {"error": {code, message}} با کدِ HTTP (پیش‌فرض ۴۰۰).
     ورودی: message: str، code: str = «multiangle»، http = …؛ خروجی: Response.
     برمی‌گرداند: Response ({'error': {'code': code, 'message': message}}, status=http)
     """

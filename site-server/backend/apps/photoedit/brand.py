@@ -27,7 +27,7 @@ AI_COST = {"variants": 3, "fast": 1, "normal": 1 + 3 * 1, "best": 1 + 3 * 2, "ba
 
 
 def empty_brand() -> dict:
-    """برندِ خالی.
+    """تنظیماتِ برندِ خالی (رنگ‌ها، فونت‌ها، لوگو، ...).
     خروجی: dict.
     """
     return {"colors": [], "heading_font": "", "body_font": "", "logo": {"mode": "store", "asset": None, "position": "", "size": 0.0}, "tone": ""}
@@ -70,7 +70,7 @@ def clean(data) -> dict:
 
 
 def is_set(b: dict) -> bool:
-    """آیا «تنظیم» برقرار است؟
+    """آیا برند چیزی دارد؟ (رنگ، فونتِ تیتر/متن یا لوگو).
     ورودی: b: dict؛ خروجی: bool.
     """
     return bool(b and (b.get("colors") or b.get("heading_font") or b.get("body_font") or b.get("tone") or (b.get("logo") or {}).get("position")
@@ -78,7 +78,7 @@ def is_set(b: dict) -> bool:
 
 
 def get_setting(store) -> PhotoStoreSetting | None:
-    """گرفتنِ تنظیم.
+    """تنظیماتِ ادیتورِ عکسِ فروشگاه؛ نبود ⇒ None.
     ورودی: store؛ خروجی: PhotoStoreSetting | None.
     برمی‌گرداند: PhotoStoreSetting.objects.filter (store=store).first ()
     """
@@ -96,7 +96,7 @@ MATTING_MODELS = ("rvm", "u2netp", "isnet", "birefnet-lite")
 
 
 def smart_offline(store) -> str:
-    """هوشمند آفلاین.
+    """حالتِ «بدونِ سرورِ پردازش»ی کمکِ هوشمند را برمی‌گرداند (پیش‌فرض یا انتخابِ فروشگاه).
     ورودی: store؛ خروجی: str.
     """
     s = get_setting(store)
@@ -105,7 +105,7 @@ def smart_offline(store) -> str:
 
 
 def matting_model(store) -> str:
-    """مدلِ جداسازی پس‌زمینه.
+    """مدلِ حذفِ پس‌زمینهٔ انتخابیِ فروشگاه؛ نبود ⇒ پیش‌فرض.
     ورودی: store؛ خروجی: str.
     """
     s = get_setting(store)
@@ -114,7 +114,7 @@ def matting_model(store) -> str:
 
 
 def stored_brand(store) -> dict:
-    """برندِ ذخیره‌شده.
+    """برندِ ذخیره‌شدهٔ فروشگاه؛ نبود ⇒ برندِ خالی.
     ورودی: store؛ خروجی: dict.
     """
     s = get_setting(store)
@@ -122,7 +122,7 @@ def stored_brand(store) -> dict:
 
 
 def public(store) -> dict:
-    """عمومی.
+    """برندِ فروشگاه را برای API (با نشانیِ لوگو) می‌دهد.
     ورودی: store؛ خروجی: dict.
     """
     b = stored_brand(store)
@@ -131,7 +131,7 @@ def public(store) -> dict:
 
 
 def save(store, data: dict) -> dict:
-    """ذخیره.
+    """برندِ فروشگاه را اعتبارسنجی و ذخیره می‌کند و همان را برمی‌گرداند.
     ورودی: store، data: dict؛ خروجی: dict.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: PhotoStoreSetting؛ فراخوانی‌ها: get_or_create، s.save،
     public، clean.
@@ -172,7 +172,7 @@ def effective(store, options: dict | None) -> dict | None:
 
 
 def logo_asset(store, kit: dict | None) -> PhotoAsset | None:
-    """داراییِ لوگو.
+    """دارایی (عکس) لوگوی برند را برمی‌گرداند؛ نبود ⇒ None.
     ورودی: store، kit: dict | None؛ خروجی: PhotoAsset | None.
     مدل‌ها: PhotoAsset.
     """

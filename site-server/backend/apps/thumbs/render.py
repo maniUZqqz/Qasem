@@ -78,7 +78,7 @@ class RenderResult:
 # ───────────────────────────── مشخصات
 
 def default_spec() -> dict:
-    """مشخصاتِ پیش‌فرض.
+    """مشخصاتِ پیش‌فرضِ یک تامنیل (قالب، سبک، متن، پس‌زمینه، لوگو).
     خروجی: dict.
     """
     return {
@@ -98,7 +98,7 @@ def default_spec() -> dict:
 
 
 def _int_or_none(v):
-    """عدد صحیح یا هیچ. (داخلی)
+    """مقدار را عددِ صحیح می‌کند؛ ناخوانا ⇒ None.
     ورودی: v.
     """
     try:
@@ -108,7 +108,7 @@ def _int_or_none(v):
 
 
 def _num(v, lo, hi, default):
-    """عدد. (داخلی)
+    """عدد را در بازهٔ [lo, hi] می‌گیرد؛ ناخوانا ⇒ default.
     ورودی: v، lo، hi، default؛ خروجی: مقدارِ default | نتیجهٔ max.
     """
     try:
@@ -185,7 +185,7 @@ class Placed:
 
     @property
     def bottom(self) -> float:
-        """ویژگیِ محاسبه‌شده (property): bottom.
+        """ویژگیِ محاسبه‌شده (property): لبهٔ پایینیِ جعبهٔ اسمیِ لایه.
         خروجی: float.
         برمی‌گرداند: self.nominal[3]
         """
@@ -221,21 +221,21 @@ class Ctx:
 
     @property
     def size(self):
-        """ویژگیِ محاسبه‌شده (property): اندازه.
+        """ویژگیِ محاسبه‌شده (property): اندازهٔ بوم (W, H).
         خروجی: tuple (2 مقدار).
         برمی‌گرداند: (self.W, self.H)
         """
         return (self.W, self.H)
 
     def has(self, key: str) -> bool:
-        """متدِ «has».
+        """آیا متنِ فیلدِ key پُر است؟
         ورودی: key: str؛ خروجی: bool.
         برمی‌گرداند: bool (typo.plain (self.content.get (key, '')))
         """
         return bool(typo.plain(self.content.get(key, "")))
 
     def rect(self, x0: float, y0: float, x1: float, y1: float) -> tuple[float, float, float, float]:
-        """مستطیل.
+        """مستطیلِ نسبی را به پیکسل در بوم می‌برد.
         ورودی: x0: float، y0: float، x1: float، y1: float؛ خروجی: tuple[float, float, float,
         float].
         برمی‌گرداند: (x0 * self.W, y0 * self.H, x1 * self.W, y1 * self.H)
@@ -290,7 +290,7 @@ class Ctx:
 
     # --- لایه‌ها
     def add(self, name, kind, img, xy=(0, 0), **kw):
-        """افزودن.
+        """لایه‌ای را با نام و نوع روی ترکیب‌گر می‌افزاید.
         ورودی: name، kind، img، xy = …، **kw؛ خروجی: نتیجهٔ add.
         برمی‌گرداند: self.comp.add (name, kind, img, xy, **kw)
         یادداشتِ کد: --- لایه‌ها
@@ -298,7 +298,7 @@ class Ctx:
         return self.comp.add(name, kind, img, xy, **kw)
 
     def center_add(self, name, kind, img, center, **kw):
-        """افزودنِ مرکز.
+        """لایه را با مرکزِ داده‌شده (center) روی ترکیب‌گر می‌گذارد.
         ورودی: name، kind، img، center، **kw؛ خروجی: نتیجهٔ add.
         برمی‌گرداند: self.comp.add (name, kind, img, (center[0] - img.width / 2, center[1] -
         img.height / 2), **kw)
@@ -345,7 +345,7 @@ class Ctx:
         return out
 
     def label(self, name: str, text: str, center=None, xy=None, px: float = 40, **kw):
-        """برچسب.
+        """یک برچسبِ متنی با تایپوگرافیِ تامنیل می‌سازد (و در صورتِ xy آن را می‌گذارد).
         ورودی: name: str، text: str، center = None، xy = None، px: float = 40، **kw؛ خروجی: None
         | tuple (2 مقدار).
         فراخوانی‌ها: typo.label، self.center_add.
@@ -379,7 +379,7 @@ class Ctx:
 
     @staticmethod
     def _overlap(a, b) -> float:
-        """هم‌پوشانی. (داخلی، static)
+        """نسبتِ هم‌پوشانیِ دو جعبه. (static)
         ورودی: a، b؛ خروجی: float.
         """
         ix = min(a[2], b[2]) - max(a[0], b[0])
@@ -421,7 +421,7 @@ class Ctx:
 
     # --- پس‌زمینه‌ها
     def bg_wants_photo(self) -> bool:
-        """عکسِ خواستهٔ پس‌زمینه.
+        """آیا پس‌زمینه عکس یا هوش‌مصنوعی است و تصویرش آماده است؟
         خروجی: bool.
         برمی‌گرداند: self.spec['background']['kind'] in ('photo', 'ai') and self.inp.background
         is not None
@@ -431,7 +431,7 @@ class Ctx:
 
     def bg_photo(self, *, darken: float = 0.0, blur: float = 0.0, tint: str | None = None, saturate: float = 1.0, grade: float = 0.0,
                  vign: float = 0.0, focus=(0.5, 0.5)) -> None:
-        """عکسِ پس‌زمینه.
+        """پس‌زمینهٔ عکس را با تیره‌سازی، محو، رنگ‌آمیزی و اشباع آماده می‌کند.
         ورودی: darken: float = 0.0، blur: float = 0.0، tint: str | None = None، saturate: float
         = 1.0، grade: float = 0.0، vign: float = 0.0، focus = ….
         فراخوانی‌ها: P.cover، background.convert، P.grade_teal_orange، P.adjust، P.darken،
@@ -487,7 +487,7 @@ class Ctx:
         self.add("سایهٔ پشتِ متن", "fx", P.solid(m.size, color, m, strength), (ox, oy))
 
     def _full_mask(self, m: Image.Image, xy: tuple[int, int]) -> Image.Image:
-        """ماسکِ کامل. (داخلی)
+        """ماسکِ یک لایه را در مختصاتِ xy روی بومِ کامل می‌گذارد.
         ورودی: m: Image.Image، xy: tuple[int, int]؛ خروجی: Image.Image.
         """
         full = Image.new("L", self.size, 0)
@@ -495,14 +495,14 @@ class Ctx:
         return full
 
     def bg_gradient(self, angle: float = 35.0, stops=None, name: str = "پس‌زمینه") -> None:
-        """گرادیانِ پس‌زمینه.
+        """پس‌زمینهٔ گرادیان (زاویه و ایستگاه‌ها) را می‌گذارد.
         ورودی: angle: float = 35.0، stops = None، name: str = «پس‌زمینه».
         """
         stops = stops or [(0.0, self.pal.bg1), (1.0, self.pal.bg2)]
         self.add(name, "background", P.gradient(self.size, stops, angle))
 
     def texture(self, kind: str, color: str | None = None, alpha: float = 0.16, center=None, **kw) -> None:
-        """بافت.
+        """بافتِ تزئینی (kind) را با رنگ، شفافیت و مرکز روی بوم می‌گذارد.
         ورودی: kind: str، color: str | None = None، alpha: float = 0.16، center = None، **kw.
         فراخوانی‌ها: P.halftone، P.rays، self.u، P.stripes، self._grid.
         """
@@ -520,7 +520,7 @@ class Ctx:
             pass                                     # دانه در پایان روی همهٔ بوم می‌نشیند
 
     def _grid(self, color: str, alpha: float) -> Image.Image:
-        """شبکه. (داخلی)
+        """بافتِ شبکه‌ای (grid) را با رنگ و شفافیت می‌سازد.
         ورودی: color: str، alpha: float؛ خروجی: Image.Image.
         فراخوانی‌ها: Image.new، ImageDraw.Draw، d.line، self.u، P.rgba.
         """
@@ -535,7 +535,7 @@ class Ctx:
         return img
 
     def auto_texture(self, default: str, **kw) -> None:
-        """خودکارِ بافت.
+        """بافتِ پس‌زمینهٔ انتخاب‌شده را (یا default) اعمال می‌کند.
         ورودی: default: str، **kw.
         """
         kind = self.spec["background"]["texture"] or default
@@ -543,7 +543,7 @@ class Ctx:
 
     # --- سوژه
     def subject_rgba(self, which: int = 1) -> tuple[Image.Image | None, bool]:
-        """RGBA سوژه.
+        """تصویرِ سوژهٔ شماره‌ی which را می‌دهد؛ برمی‌گرداند (تصویر یا None، آیا برش‌خورده).
         ورودی: which: int = 1؛ خروجی: tuple[Image.Image | None, bool].
         یادداشتِ کد: --- سوژه
         """
@@ -626,14 +626,14 @@ class Ctx:
         return self.center_add(name, "photo", ph, (cx, cy))
 
     def _warn_once(self, msg: str) -> None:
-        """هشدارِ یک‌بار. (داخلی)
+        """هشدار را فقط یک بار به فهرستِ هشدارها اضافه می‌کند.
         ورودی: msg: str.
         """
         if msg not in self.warnings:
             self.warnings.append(msg)
 
     def warn_no_subject(self) -> None:
-        """هشدارِ سوژهٔ no.
+        """هشدارِ «سوژه‌ای نیست» را (یک بار) ثبت می‌کند.
         فراخوانی‌ها: self._warn_once.
         کار: self._warn_once (NO_SUBJECT_WARNING)
         """
@@ -641,7 +641,7 @@ class Ctx:
 
     # --- لوگو
     def _logo_tile(self, scale: float = 1.0) -> Image.Image:
-        """کاشیِ لوگو. (داخلی)
+        """تایلِ لوگو را با اندازهٔ نسبی به بوم می‌سازد.
         ورودی: scale: float = 1.0؛ خروجی: Image.Image.
         فراخوانی‌ها: P.crop_to_alpha، P.contain، Image.new، P.rounded_mask،
         Image.alpha_composite، tile.alpha_composite.
@@ -658,7 +658,7 @@ class Ctx:
         return tile
 
     def _logo_xy(self, pos: str, tile: Image.Image) -> tuple[float, float]:
-        """مختصاتِ لوگو. (داخلی)
+        """جایگاهِ لوگو را در گوشهٔ pos از ناحیهٔ امن می‌دهد.
         ورودی: pos: str، tile: Image.Image؛ خروجی: tuple[float, float].
         """
         x0, y0, x1, y1 = self.safe
@@ -712,7 +712,7 @@ class Ctx:
         return best[2], best[3]
 
     def put_logo(self) -> None:
-        """قرار دادنِ لوگو.
+        """لوگوی برند را در جایی که spec می‌خواهد روی بوم می‌گذارد.
         فراخوانی‌ها: self._auto_logo، self._logo_tile، self._logo_xy.
         """
         lg = self.spec["logo"]
@@ -735,7 +735,7 @@ class Ctx:
         self.comp.add("لوگو", "logo", tile, (cx, cy))
 
     def finish(self, grain_amount: float = 0.0, vign: float = 0.0) -> None:
-        """پایان.
+        """پایانِ ترکیب: دانهٔ فیلم (grain) و وینیت را اعمال می‌کند.
         ورودی: grain_amount: float = 0.0، vign: float = 0.0.
         فراخوانی‌ها: P.vignette، P.grain.
         """
@@ -761,7 +761,8 @@ def draw_guides(img: Image.Image, fmt: Format) -> Image.Image:
 
 def render(spec: dict, inputs: Inputs | None = None, *, scale: float = 1.0, keep_layers: bool = False, guides: bool | None = None
            ) -> RenderResult:
-    """رندر.
+    """مشخصات را به تصویرِ نهایی رندر می‌کند: پالت، سبک، لایه‌ها، لوگو و پایان؛ keep_layers ⇒
+    لایه‌ها را هم نگه می‌دارد.
     ورودی: spec: dict، inputs: Inputs | None = None، scale: float = 1.0، keep_layers: bool =
     False، guides: bool | None = None؛ خروجی: RenderResult.
     فراخوانی‌ها: F.scaled، Ctx، pal_mod.build، sd.fn، c.put_logo، RenderResult.
@@ -799,7 +800,7 @@ def render(spec: dict, inputs: Inputs | None = None, *, scale: float = 1.0, keep
 
 
 def to_jpeg_bytes(img: Image.Image, quality: int = 86, max_kb: int = 0) -> bytes:
-    """به JPEG (بایت).
+    """تصویر را به JPEG (کیفیتِ quality) درمی‌آورد؛ اگر max_kb داده شد کیفیت را کم می‌کند تا جا شود. (بایت)
     ورودی: img: Image.Image، quality: int = 86، max_kb: int = 0؛ خروجی: bytes.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: io.BytesIO، save، buf.getvalue، img.convert.
     """

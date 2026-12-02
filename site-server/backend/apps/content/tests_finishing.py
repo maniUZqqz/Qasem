@@ -66,7 +66,7 @@ class FinishingPipelineTests(APITestCase):
         )
 
     def _run(self):
-        """اجرا. (داخلی)
+        """خط‌لولهٔ پایانی را اجرا می‌کند.
         خروجی: tuple (3 مقدار).
         اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: Job؛ فراخوانی‌ها:
         objects.create، generate_video_task.apply، job.refresh_from_db، script.refresh_from_db،
@@ -76,7 +76,7 @@ class FinishingPipelineTests(APITestCase):
         prompts = []
 
         def fake_generate(workflow, dest, filename=None, timeout=None):
-            """تولیدِ ساختگی. (تودرتو)
+            """جایگزینِ تولید که پرامپت را ثبت می‌کند.
             ورودی: workflow، dest، filename = None، timeout = None؛ خروجی: مقدارِ path.
             اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: mkdir، path.write_bytes.
             """
@@ -87,7 +87,7 @@ class FinishingPipelineTests(APITestCase):
             return path
 
         def fake_extract(video, out):
-            """استخراجِ ساختگی. (تودرتو)
+            """جایگزینِ بیرون‌کشیدنِ فریم.
             ورودی: video، out؛ خروجی: نتیجهٔ Path.
             """
             Path(out).parent.mkdir(parents=True, exist_ok=True)
@@ -95,14 +95,14 @@ class FinishingPipelineTests(APITestCase):
             return Path(out)
 
         def fake_concat(paths, out):
-            """concat ساختگی. (تودرتو)
+            """جایگزینِ چسباندن.
             ورودی: paths، out؛ خروجی: نتیجهٔ Path.
             """
             Path(out).write_bytes(b"raw")
             return Path(out)
 
         def fake_enhance(source, out, cfg=None):
-            """enhance ساختگی. (تودرتو)
+            """جایگزینِ بهبودِ کیفیت.
             ورودی: source، out، cfg = None؛ خروجی: نتیجهٔ EnhanceResult.
             اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: write_bytes، EnhanceResult.
             """
@@ -133,7 +133,7 @@ class FinishingPipelineTests(APITestCase):
     @override_settings(UPMARKET_AI=ON)
     @patch("apps.jobs.services.dispatch_job", return_value=None)
     def test_publishes_the_enhanced_file_keeps_the_raw_and_starts_the_voice(self, dispatch):
-        """آزمون: publishes the enhanced file keeps the raw and starts the voice."""
+        """آزمون: فایلِ بهبودیافته را منتشر می‌کند، خام را نگه می‌دارد و صدا را شروع می‌کند."""
         job, out_dir, _ = self._run()
         self.assertEqual(job.state, Job.State.COMPLETED, job.error)
         self.assertTrue(self.script.final_video.name.endswith("final_hd.mp4"))
@@ -150,7 +150,7 @@ class FinishingPipelineTests(APITestCase):
     @override_settings(UPMARKET_AI={**ON, "VIDEO_ENHANCE": False})
     @patch("apps.jobs.services.dispatch_job", return_value=None)
     def test_enhancement_off_publishes_the_raw_file(self, dispatch):
-        """آزمون: enhancement off publishes the raw file."""
+        """آزمون: خاموشیِ بهبود فایلِ خام را منتشر می‌کند."""
         job, _, _ = self._run()
         self.assertEqual(job.state, Job.State.COMPLETED, job.error)
         self.assertTrue(self.script.final_video.name.endswith("final.mp4"))
@@ -159,7 +159,7 @@ class FinishingPipelineTests(APITestCase):
     @override_settings(UPMARKET_AI=ON)
     @patch("apps.jobs.services.dispatch_job", return_value=None)
     def test_a_coffee_scene_is_rendered_without_the_hand(self, dispatch):
-        """آزمون: a coffee scene is rendered without the hand."""
+        """آزمون: صحنهٔ قهوه بدونِ دست رندر می‌شود."""
         job, _, prompts = self._run()
         self.assertEqual(job.state, Job.State.COMPLETED, job.error)
         self.assertEqual(len(prompts), 2)
@@ -174,7 +174,7 @@ class FinishingPipelineTests(APITestCase):
     @override_settings(UPMARKET_AI=ON)
     @patch("apps.jobs.services.dispatch_job", return_value=None)
     def test_the_shops_speaker_flag_still_allows_a_person(self, dispatch):
-        """آزمون: the shops speaker flag still allows a person."""
+        """آزمون: پرچمِ گویندهٔ فروشگاه هنوز اجازهٔ آدم می‌دهد."""
         VideoScene.objects.filter(script=self.script, index=2).update(speaker_on_camera=True)
         job, _, prompts = self._run()
         self.assertEqual(job.state, Job.State.COMPLETED, job.error)
@@ -195,13 +195,13 @@ class AutoVoiceTests(APITestCase):
 
     @override_settings(UPMARKET_AI={**settings.UPMARKET_AI, "VIDEO_AUTO_VOICE": False})
     def test_off_means_off(self):
-        """آزمون: off means off."""
+        """آزمون: «خاموش» یعنی خاموش."""
         self.assertFalse(_start_auto_voice(self.script, None)["started"])
         self.assertFalse(Job.objects.filter(type=Job.Type.VOICE_GENERATION).exists())
 
     @override_settings(UPMARKET_AI=ON)
     def test_no_narration_no_voice_job(self):
-        """آزمون: no narration no voice job."""
+        """آزمون: بدونِ روایت کارِ صدا نیست."""
         self.script.scenes.update(narration="")
         result = _start_auto_voice(self.script, None)
         self.assertFalse(result["started"])
@@ -210,7 +210,7 @@ class AutoVoiceTests(APITestCase):
     @override_settings(UPMARKET_AI=ON)
     @patch("apps.jobs.services.dispatch_job", return_value=None)
     def test_a_running_voice_job_is_not_doubled(self, dispatch):
-        """آزمون: a running voice job is not doubled."""
+        """آزمون: کارِ صدای در حال اجرا دوبار نمی‌شود."""
         first = _start_auto_voice(self.script, None)
         Job.objects.filter(id=first["job_id"]).update(state=Job.State.RUNNING)
         second = _start_auto_voice(self.script, None)

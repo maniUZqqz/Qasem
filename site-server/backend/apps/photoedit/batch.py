@@ -34,7 +34,7 @@ class BatchError(Exception):
 
 
 def create(store, user, data: dict) -> PhotoDesignBatch:
-    """ایجاد.
+    """دستهٔ «طراحیِ گروهی» را از ورودی می‌سازد: الگو/دستور + سبکِ برند برای چند عکس.
     ورودی: store، user، data: dict؛ خروجی: PhotoDesignBatch.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: PhotoDesignBatch، PhotoAsset؛ خطا: BatchError؛ فراخوانی‌ها:
     engine.clean_input، create، BatchError، brand_mod.ai_default.
@@ -111,7 +111,7 @@ def run(batch_id: int) -> None:
 
 
 def cancel(b: PhotoDesignBatch) -> bool:
-    """لغو.
+    """دستهٔ طراحی را لغو می‌کند؛ اگر فعال نبود False.
     ورودی: b: PhotoDesignBatch؛ خروجی: bool.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: PhotoDesignBatch.
     """
@@ -123,7 +123,7 @@ def cancel(b: PhotoDesignBatch) -> bool:
 
 
 def _item(b: PhotoDesignBatch, a: PhotoAsset | None, d: PhotoDesign | None, aid: int) -> dict:
-    """مورد. (داخلی)
+    """یک عکس از دسته را با طرحِ آن (در صورتِ وجود) برای API به dict تبدیل می‌کند.
     ورودی: b: PhotoDesignBatch، a: PhotoAsset | None، d: PhotoDesign | None، aid: int؛ خروجی:
     dict.
     فراخوانی‌ها: services.asset_dict، services.media_url.
@@ -139,7 +139,7 @@ def _item(b: PhotoDesignBatch, a: PhotoAsset | None, d: PhotoDesign | None, aid:
 
 
 def public(b: PhotoDesignBatch) -> dict:
-    """عمومی.
+    """دسته را برای API می‌سازد: وضع، پیشرفت و ردیفِ هر عکس با طرحِ همان.
     ورودی: b: PhotoDesignBatch؛ خروجی: dict.
     مدل‌ها: PhotoAsset؛ فراخوانی‌ها: _item.
     """

@@ -43,7 +43,7 @@ def poster(kind="cinema", size=(400, 600)) -> Image.Image:
 
 
 def jpeg_bytes(img: Image.Image) -> bytes:
-    """JPEG (بایت).
+    """تصویر را به JPEG بایتی تبدیل می‌کند. (بایت)
     ورودی: img: Image.Image؛ خروجی: bytes.
     """
     buf = io.BytesIO()
@@ -54,7 +54,7 @@ def jpeg_bytes(img: Image.Image) -> bytes:
 class AnalyzeTests(SimpleTestCase):
     """گروهِ آزمون‌های «تحلیل» — 5 آزمون."""
     def test_cinema_poster_reads_mood_side_and_style(self):
-        """آزمون: cinema poster reads mood side and style."""
+        """آزمون: پوسترِ سینمایی حال‌وهوا، سمت و سبک را می‌خواند."""
         a = references.analyze(poster("cinema"), source="commons")
         self.assertEqual(a["mood"], "cinema", a)
         self.assertEqual(a["format_hint"], "poster")
@@ -67,19 +67,19 @@ class AnalyzeTests(SimpleTestCase):
         self.assertIn("حال‌وهوا", a["summary"])
 
     def test_light_card_is_light_and_neon_is_neon(self):
-        """آزمون: light card is light and neon is neon."""
+        """آزمون: کارتِ روشن روشن است و نئون نئون."""
         self.assertEqual(references.analyze(poster("light"))["mood"], "light")
         self.assertEqual(references.analyze(poster("neon"))["mood"], "neon")
 
     def test_roles_are_hex_or_empty_and_distinct(self):
-        """آزمون: roles are hex or empty and distinct."""
+        """آزمون: نقش‌ها hex یا خالی و متمایزند."""
         a = references.analyze(poster("cinema"))
         for k in ("primary", "secondary", "accent"):
             self.assertRegex(a["roles"][k] or "#000000", r"^#[0-9a-f]{6}$")
         self.assertNotEqual(a["roles"]["primary"], a["roles"]["secondary"])
 
     def test_format_hint_by_aspect(self):
-        """آزمون: format hint by aspect."""
+        """آزمون: اشارهٔ قالب از نسبتِ تصویر."""
         self.assertEqual(references.format_hint(1920, 1080), "youtube")
         self.assertEqual(references.format_hint(1000, 1000), "ig_square")
         self.assertEqual(references.format_hint(800, 1000), "ig_portrait")
@@ -88,7 +88,7 @@ class AnalyzeTests(SimpleTestCase):
         self.assertEqual(references.format_hint(540, 1920), "story")
 
     def test_a_flat_image_does_not_crash(self):
-        """آزمون: a flat image does not crash."""
+        """آزمون: تصویرِ تخت خطا نمی‌دهد."""
         a = references.analyze(Image.new("RGB", (300, 300), (128, 128, 128)))
         self.assertIn(a["mood"], ("dark", "light", "cool", "warm", "vivid"))
         self.assertTrue(a["styles"])
@@ -97,7 +97,7 @@ class AnalyzeTests(SimpleTestCase):
 class PageParsingTests(SimpleTestCase):
     """گروهِ آزمون‌های «parsing صفحه» — 4 آزمون."""
     def test_og_image_and_title_are_read_in_either_attribute_order(self):
-        """آزمون: og image and title are read in either attribute order."""
+        """آزمون: og:image و عنوان با هر ترتیبِ attribute خوانده می‌شوند."""
         html = ('<html><head><meta property="og:title" content="Pin &amp; board"><meta content="https://i.pinimg.com/236x/aa/bb/cc.jpg" property="og:image">'
                 '</head></html>')
         got = references.page_images(html, "https://www.pinterest.com/pin/1/")
@@ -105,16 +105,16 @@ class PageParsingTests(SimpleTestCase):
         self.assertEqual(got["title"], "Pin & board")
 
     def test_relative_image_and_twitter_fallback(self):
-        """آزمون: relative image and twitter fallback."""
+        """آزمون: تصویرِ نسبی و بازگشتِ twitter."""
         got = references.page_images('<meta name="twitter:image" content="/img/x.png">', "https://example.com/a/b")
         self.assertEqual(got["image"], "https://example.com/img/x.png")
 
     def test_no_image(self):
-        """آزمون: no image."""
+        """آزمون: بدونِ تصویر."""
         self.assertEqual(references.page_images("<html></html>", "https://e.com/")["image"], "")
 
     def test_pinterest_detection(self):
-        """آزمون: pinterest detection."""
+        """آزمون: تشخیصِ پینترست."""
         self.assertTrue(references.is_pinterest("https://www.pinterest.com/pin/123/"))
         self.assertTrue(references.is_pinterest("https://pin.it/abc"))
         self.assertFalse(references.is_pinterest("https://notpinterest.com/pin/1"))
@@ -141,7 +141,7 @@ class FakeFetch:
 class FetchUrlTests(SimpleTestCase):
     """گروهِ آزمون‌های «نشانیِ دریافت» — 7 آزمون."""
     def test_pin_page_leads_to_its_image(self):
-        """آزمون: pin page leads to its image."""
+        """آزمون: صفحهٔ پین به تصویرش می‌رسد."""
         html = '<meta property="og:image" content="https://i.pinimg.com/474x/a/b/c.jpg"><meta property="og:title" content="Gym poster">'
         ff = FakeFetch({"https://www.pinterest.com/pin/9": (html, "text/html; charset=utf-8"), "https://i.pinimg.com/736x/a/b/c.jpg": (jpeg_bytes(poster("cinema")), "image/jpeg")})
         img, meta = references.fetch_url("https://www.pinterest.com/pin/9/?utm=1", fetch=ff)
@@ -151,7 +151,7 @@ class FetchUrlTests(SimpleTestCase):
         self.assertNotIn("utm", meta["page_url"], "the query string must not be stored")
 
     def test_a_missing_pin_returns_pinterests_generic_share_image_and_is_refused(self):
-        """آزمون: a missing pin returns pinterests generic share image and is refused."""
+        """آزمون: پینِ ناموجود تصویرِ عمومیِ اشتراکِ پینترست را می‌دهد و رد می‌شود."""
         html = '<meta property="og:image" content="https://s.pinimg.com/images/facebook_share_image.png"><meta property="og:title" content="Pinterest">'
         ff = FakeFetch({"https://www.pinterest.com/": (html, "text/html")})
         with self.assertRaises(references.RefError) as cm:
@@ -160,7 +160,7 @@ class FetchUrlTests(SimpleTestCase):
         self.assertEqual(len([c for c in ff.calls if "pinimg" in c]), 0, "the generic image must not even be downloaded")
 
     def test_blocked_pin_image_carries_the_url_so_the_browser_can_try(self):
-        """آزمون: blocked pin image carries the url so the browser can try."""
+        """آزمون: تصویرِ پینِ مسدود نشانی را دارد تا مرورگر امتحان کند."""
         html = '<meta property="og:image" content="https://i.pinimg.com/474x/a/b/c.jpg?x=1"><meta property="og:title" content="Gym poster">'
         ff = FakeFetch({"https://www.pinterest.com/pin/9": (html, "text/html"), "https://i.pinimg.com/": safenet.FetchError("این نشانی به شبکهٔ داخلی اشاره می‌کند و باز نمی‌شود.", "ssrf")})
         with self.assertRaises(references.RefError) as cm:
@@ -171,28 +171,28 @@ class FetchUrlTests(SimpleTestCase):
         self.assertNotIn("داخلی", str(cm.exception), "the user must not read the misleading internal-network sentence")
 
     def test_direct_image_url(self):
-        """آزمون: direct image url."""
+        """آزمون: نشانیِ مستقیمِ تصویر."""
         ff = FakeFetch({"https://example.com/p.jpg": (jpeg_bytes(poster("light")), "image/jpeg")})
         img, meta = references.fetch_url("example.com/p.jpg", fetch=ff)
         self.assertEqual(meta["source"], "url")
         self.assertEqual(img.size, (400, 600))
 
     def test_page_without_image_gives_a_clear_persian_message(self):
-        """آزمون: page without image gives a clear persian message."""
+        """آزمون: صفحهٔ بدونِ تصویر پیامِ روشنِ فارسی می‌دهد."""
         ff = FakeFetch({"https://example.com/": ("<html>nothing</html>", "text/html")})
         with self.assertRaises(references.RefError) as cm:
             references.fetch_url("https://example.com/", fetch=ff)
         self.assertIn("عکسِ قابل‌استفاده", str(cm.exception))
 
     def test_network_failure_is_persian(self):
-        """آزمون: network failure is persian."""
+        """آزمون: خرابیِ شبکه فارسی است."""
         ff = FakeFetch({"https://example.com/": safenet.FetchError("سایت به‌موقع جواب نداد.", "timeout")})
         with self.assertRaises(references.RefError) as cm:
             references.fetch_url("https://example.com/x", fetch=ff)
         self.assertIn("به‌موقع", str(cm.exception))
 
     def test_garbage_image_is_refused(self):
-        """آزمون: garbage image is refused."""
+        """آزمون: تصویرِ آشغال رد می‌شود."""
         ff = FakeFetch({"https://example.com/": (b"not an image at all", "image/jpeg")})
         with self.assertRaises(references.RefError):
             references.fetch_url("https://example.com/a.jpg", fetch=ff)
@@ -215,7 +215,7 @@ class CommonsTests(SimpleTestCase):
     ]}}
 
     def test_only_free_licences_survive_with_author_and_licence(self):
-        """آزمون: only free licences survive with author and licence."""
+        """آزمون: فقط مجوزهای آزاد با نویسنده و مجوز می‌مانند."""
         ff = FakeFetch({"https://commons.wikimedia.org/w/api.php": (json.dumps(self.DATA), "application/json")})
         rows = references.search_commons("noir", fetch=ff)
         self.assertEqual([r["id"] for r in rows], [1, 5])
@@ -226,7 +226,7 @@ class CommonsTests(SimpleTestCase):
     def test_hate_propaganda_and_adult_posters_are_never_offered(self):
         """«sport» in Commons returns 1930s Nazi-era posters (title, description or Categories say so): they must not reach the panel."""
         def page(pid, title, **meta):
-            """صفحه. (تودرتو)
+            """صفحهٔ ساختگیِ commons با فراداده.
             ورودی: pid، title، **meta؛ خروجی: dict با کلیدهای pageid/title/imageinfo.
             """
             em = {"LicenseShortName": {"value": "Public domain"}}
@@ -246,7 +246,7 @@ class CommonsTests(SimpleTestCase):
         self.assertTrue(references.unsafe_poster("Poster", "", "", "Hitlerjugend HJ"))
 
     def test_licence_rules(self):
-        """آزمون: licence rules."""
+        """آزمون: قاعده‌های مجوز."""
         free = ["Public domain", "CC0", "CC BY 4.0", "CC BY-SA 3.0", "PD-US"]
         bad = ["CC BY-NC 4.0", "CC BY-ND 2.0", "Fair use", "", "GFDL-NC", "Non-free poster"]
         for s in free:
@@ -256,12 +256,12 @@ class CommonsTests(SimpleTestCase):
         self.assertFalse(references.license_is_free("CC0", "true"))
 
     def test_short_query_refused(self):
-        """آزمون: short query refused."""
+        """آزمون: جست‌وجوی کوتاه رد می‌شود."""
         with self.assertRaises(references.RefError):
             references.search_commons("a")
 
     def test_commons_image_must_be_from_wikimedia(self):
-        """آزمون: commons image must be from wikimedia."""
+        """آزمون: تصویرِ commons باید از ویکی‌مدیا باشد."""
         with self.assertRaises(references.RefError):
             references.fetch_commons("https://evil.example.com/a.jpg")
 
@@ -269,31 +269,31 @@ class CommonsTests(SimpleTestCase):
 class SafenetTests(SimpleTestCase):
     """گروهِ آزمون‌های «safenet» — 5 آزمون."""
     def test_private_and_loopback_addresses_are_refused(self):
-        """آزمون: private and loopback addresses are refused."""
+        """آزمون: نشانی‌های خصوصی و loopback رد می‌شوند."""
         for url in ("http://127.0.0.1/x", "http://localhost/x", "http://10.0.0.5/a.jpg", "http://[::1]/", "http://169.254.169.254/latest/meta-data/"):
             with self.assertRaises(safenet.FetchError) as cm:
                 safenet.get(url, resolver=lambda h, p: ["127.0.0.1"] if h == "localhost" else [h])
             self.assertEqual(cm.exception.code, "ssrf", url)
 
     def test_dns_that_points_inside_is_refused(self):
-        """آزمون: dns that points inside is refused."""
+        """آزمون: DNS ِ اشاره‌کننده به درون رد می‌شود."""
         with self.assertRaises(safenet.FetchError) as cm:
             safenet.get("https://innocent.example.com/a.jpg", resolver=lambda h, p: ["93.184.216.34", "192.168.1.5"])
         self.assertEqual(cm.exception.code, "ssrf")
 
     def test_odd_scheme_and_port_refused(self):
-        """آزمون: odd scheme and port refused."""
+        """آزمون: scheme و پورتِ عجیب رد می‌شود."""
         for url, code in (("file:///etc/passwd", "bad_url"), ("ftp://example.com/a", "bad_url"), ("http://example.com:22/", "bad_port")):
             with self.assertRaises(safenet.FetchError) as cm:
                 safenet.get(url, resolver=lambda h, p: ["93.184.216.34"])
             self.assertEqual(cm.exception.code, code, url)
 
     def test_redirect_into_the_internal_network_is_refused_on_the_second_hop(self):
-        """آزمون: redirect into the internal network is refused on the second hop."""
+        """آزمون: ریدایرکت به شبکهٔ داخلی در پرشِ دوم رد می‌شود."""
         import httpx
 
         def handler(request):
-            """متدِ «handler». (تودرتو)
+            """کنترل‌کنندهٔ ساختگی که ریدایرکت ۳۰۲ به نشانیِ داخلی می‌دهد.
             ورودی: request؛ خروجی: Response.
             """
             return httpx.Response(302, headers={"location": "http://10.1.2.3/secret"})
@@ -302,7 +302,7 @@ class SafenetTests(SimpleTestCase):
         self.assertEqual(cm.exception.code, "ssrf")
 
     def test_size_cap_and_status(self):
-        """آزمون: size cap and status."""
+        """آزمون: سقفِ اندازه و وضع."""
         import httpx
 
         ok = lambda request: httpx.Response(200, content=b"x" * 5000, headers={"content-type": "text/plain"})  # noqa: E731
@@ -322,7 +322,7 @@ class SafenetTests(SimpleTestCase):
 class RefApiTests(ThumbsApiBase):
     """گروهِ آزمون‌های «API مرجع» — 7 آزمون."""
     def upload_ref(self, kind="cinema", title="پوستر"):
-        """آپلودِ مرجع.
+        """مرجعی را برای فروشگاه آپلود می‌کند.
         ورودی: kind = «cinema»، title = «پوستر»؛ خروجی: نتیجهٔ json.
         فراخوانی‌ها: io.BytesIO، api.post، r.json، jpeg_bytes، poster.
         """
@@ -333,7 +333,7 @@ class RefApiTests(ThumbsApiBase):
         return r.json()
 
     def test_upload_lists_and_deletes(self):
-        """آزمون: upload lists and deletes."""
+        """آزمون: آپلود، فهرست و حذف."""
         row = self.upload_ref()
         self.assertEqual(row["analysis"]["mood"], "cinema")
         self.assertTrue(row["image"].endswith(f"/refs/{row['id']}.jpg"))
@@ -347,7 +347,7 @@ class RefApiTests(ThumbsApiBase):
         self.assertEqual(self.api.delete(f"{self.base}/references/..%2F..%2Fx/").status_code, 404)
 
     def test_url_reference_from_a_pin_page(self):
-        """آزمون: url reference from a pin page."""
+        """آزمون: مرجعِ نشانی از صفحهٔ پین."""
         html = '<meta property="og:image" content="https://i.pinimg.com/474x/a/b/c.jpg"><meta property="og:title" content="Poster idea">'
         ff = FakeFetch({"https://www.pinterest.com/pin/5": (html, "text/html"), "https://i.pinimg.com/736x/a/b/c.jpg": (jpeg_bytes(poster("light")), "image/jpeg")})
         with mock.patch("apps.thumbs.references.safenet.get", ff):
@@ -365,7 +365,7 @@ class RefApiTests(ThumbsApiBase):
         self.assertIn("داخلی", bad.json()["error"]["message"])
 
     def test_commons_search_and_save_keeps_author_and_licence(self):
-        """آزمون: commons search and save keeps author and licence."""
+        """آزمون: جست‌وجوی commons و ذخیره نویسنده و مجوز را نگه می‌دارد."""
         ff = FakeFetch({"https://commons.wikimedia.org/w/api.php": (json.dumps(CommonsTests.DATA), "application/json")})
         with mock.patch("apps.thumbs.references.safenet.get", ff):
             res = self.api.post(f"{self.base}/references/search/", {"q": "noir"}, format="json")
@@ -380,7 +380,7 @@ class RefApiTests(ThumbsApiBase):
         self.assertEqual(r.json()["source"], "commons")
 
     def test_bad_inputs(self):
-        """آزمون: bad inputs."""
+        """آزمون: ورودی‌های بد."""
         self.assertEqual(self.api.post(f"{self.base}/references/", {}, format="json").status_code, 400)
         buf = io.BytesIO(b"nope")
         buf.name = "x.jpg"
@@ -388,7 +388,7 @@ class RefApiTests(ThumbsApiBase):
         self.assertEqual(self.api.post(f"{self.base}/references/search/", {"q": ""}, format="json").status_code, 400)
 
     def test_other_store_cannot_use_my_reference(self):
-        """آزمون: other store cannot use my reference."""
+        """آزمون: فروشگاهِ دیگر نمی‌تواند مرجعِ من را به‌کار ببرد."""
         from django.contrib.auth import get_user_model
         from rest_framework.test import APIClient
 
@@ -404,7 +404,7 @@ class RefApiTests(ThumbsApiBase):
         self.assertEqual(c.get(f"/api/v1/stores/{self.store.pk}/thumbnails/references/").status_code in (403, 404), True)
 
     def test_ideas_from_a_reference_take_its_style_palette_and_side(self):
-        """آزمون: ideas from a reference take its style palette and side."""
+        """آزمون: ایده از مرجع سبک، پالت و سمتش را می‌گیرد."""
         row = self.upload_ref("cinema")
         r = self.api.post(f"{self.base}/ideas/", {"topic": "برنامهٔ ورزشی شخصی", "format": "poster", "ai": False, "reference": row["id"], "count": 4}, format="json")
         self.assertEqual(r.status_code, 200, r.content)

@@ -5,7 +5,7 @@ GRAPH = "testsrc2=s=640x360:r=30:d=2,format=yuv420p[vout]"
 
 
 def _available(node):
-    """در دسترس. (داخلی)
+    """آیا گره رندرِ نهاییِ ویرایشگر (edit.render) را دارد؟
     ورودی: node؛ خروجی: tuple (2 مقدار).
     """
     edit = (node.capabilities or {}).get("edit")
@@ -17,14 +17,14 @@ def _available(node):
 
 
 def _nvenc_expected(ctx) -> bool:
-    """تابعِ «nvenc expected». (داخلی)
+    """آیا انتظار می‌رود رمزگذاریِ NVENC روی این گره کار کند؟
     ورودی: ctx؛ خروجی: bool.
     """
     return bool((((ctx.caps.get("edit") or {}).get("nvenc")) or {}).get("h264"))
 
 
 def build(ctx):
-    """ساخت.
+    """مشخصاتِ کارِ رندرِ نهاییِ ویرایشگر را (یک گرافِ ffmpeg با رمزگذارِ مناسب) می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     فراخوانی‌ها: Spec.
     """
@@ -35,7 +35,7 @@ def build(ctx):
 
 
 def check(ctx, job):
-    """بررسی.
+    """خروجی‌های رندر (ویدیو، گزارش) را می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.meta، Verdict.passed، Verdict.failed، _nvenc_expected، job.outputs.
     """

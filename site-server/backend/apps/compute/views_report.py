@@ -56,7 +56,7 @@ _DAY_RX = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 # ───────────────────────────── ورودی‌ها
 
 def _parse_day(value, field: str) -> date:
-    """تجزیهٔ روز. (داخلی)
+    """تاریخِ یک روز را از ورودی می‌خواند؛ ناخوانا ⇒ خطای اعتبارسنجی با نامِ همان فیلد.
     ورودی: value، field: str؛ خروجی: date.
     خطا: ValueError، exceptions.ValidationError؛ فراخوانی‌ها: date.fromisoformat،
     _DAY_RX.fullmatch، ValueError، exceptions.ValidationError.
@@ -114,7 +114,7 @@ def parse_range(params, now=None, required: bool = True):
 
 
 def _node_id(params):
-    """شناسهٔ گره. (داخلی)
+    """شناسهٔ گره را از پارامترهای درخواست می‌خواند؛ خالی یا «all» ⇒ None (یعنی همهٔ گره‌ها).
     ورودی: params؛ خروجی: None | نتیجهٔ int.
     خطا: exceptions.ValidationError؛ فراخوانی‌ها: exceptions.ValidationError.
     """
@@ -128,7 +128,7 @@ def _node_id(params):
 
 
 def _int(value, default, lo, hi):
-    """عدد صحیح. (داخلی)
+    """مقدار را عددِ صحیح می‌کند و در بازهٔ [lo, hi] نگه می‌دارد؛ ناخوانا ⇒ default.
     ورودی: value، default، lo، hi؛ خروجی: نتیجهٔ max | مقدارِ default.
     """
     try:
@@ -138,7 +138,7 @@ def _int(value, default, lo, hi):
 
 
 def _short(text: str, n: int = 220) -> str:
-    """کوتاه. (داخلی)
+    """اولین خطِ غیرخالیِ متن را تا n نویسه کوتاه می‌کند (برای خلاصهٔ خطا در گزارش).
     ورودی: text: str، n: int = 220؛ خروجی: str.
     """
     for line in str(text or "").strip().splitlines():
@@ -150,7 +150,8 @@ def _short(text: str, n: int = 220) -> str:
 # ───────────────────────────── بخش‌های گزارش
 
 def _resources(caps: dict) -> dict:
-    """منابع. (داخلی)
+    """نمونهٔ منابعِ یک گره (CPU، حافظه، دیسک، GPU) را از توانمندی‌های گزارش‌شده می‌خواند و دیسکِ
+    مصرف‌شده را هم حساب می‌کند.
     ورودی: caps: dict؛ خروجی: dict.
     فراخوانی‌ها: RP.sample_values، RP.ram_used_pct، RP.used_pct.
     """
@@ -163,7 +164,7 @@ def _resources(caps: dict) -> dict:
 
 
 def _text_list(value, n: int, width: int) -> list[str]:
-    """متن (فهرست). (داخلی)
+    """فهرستی از متن‌ها را تا n مورد و هر مورد تا width نویسه کوتاه می‌کند؛ ورودیِ غیرِ لیست ⇒ [].
     ورودی: value، n: int، width: int؛ خروجی: list[str].
     برمی‌گرداند: [str (x)[:width] for x in value if x][:n] if isinstance (value, list) else []
     """
@@ -206,7 +207,7 @@ def _job_groups(rng, node_id=None):
 
 
 def _blank_stat():
-    """آمارِ خالی. (داخلی)
+    """شمارنده‌های خالیِ آمارِ کارها: تعداد، موفق، ناموفق، لغوشده، در حال اجرا، منتظر و مجموعِ زمان‌ها.
     خروجی: dict با کلیدهای count/success/failed/cancelled/running/waiting.
     """
     return {"count": 0, "success": 0, "failed": 0, "cancelled": 0, "running": 0, "waiting": 0,
@@ -214,7 +215,7 @@ def _blank_stat():
 
 
 def _add(stat, g):
-    """افزودن. (داخلی)
+    """یک گروهِ کار (وضعیت و تعداد و زمان‌ها) را به شمارنده‌های آمار اضافه می‌کند.
     ورودی: stat، g.
     """
     stat["count"] += g["n"]
@@ -229,7 +230,8 @@ def _add(stat, g):
 
 
 def _finish(stat) -> dict:
-    """پایان. (داخلی)
+    """شمارنده‌های خامِ آمار را نهایی می‌کند: کلیدهای داخلی را برمی‌دارد و میانگینِ زمانِ اجرا و
+    انتظار را حساب می‌کند.
     ورودی: stat؛ خروجی: dict.
     """
     out = {k: v for k, v in stat.items() if not k.startswith("_")}
@@ -241,7 +243,7 @@ def _finish(stat) -> dict:
 
 
 def _jobs_section(rng, node_id=None):
-    """بخشِ کار‌ها. (داخلی)
+    """بخشِ «کارها»ی گزارش: آمارِ هر نوعِ کار و هر گره در بازهٔ زمانی (با درصدها).
     ورودی: rng، node_id = None؛ خروجی: dict با کلیدهای per_kind/totals/per_node/per_node_kind.
     مدل‌ها: ComputeJob؛ فراخوانی‌ها: _job_groups، defaultdict، _blank_stat، _add، rows_of،
     _finish.
@@ -267,7 +269,7 @@ def _jobs_section(rng, node_id=None):
         runs[kind].append(run_s)
 
     def rows_of(stats: dict, with_pct: bool) -> list[dict]:
-        """ردیف‌ها. (تودرتو)
+        """آمارِ هر گروه را به ردیف‌های مرتب‌شده (بیشترین تعداد اول) تبدیل می‌کند؛ with_pct ⇒ درصد هم می‌آید.
         ورودی: stats: dict، with_pct: bool؛ خروجی: list[dict].
         فراخوانی‌ها: _finish، QV.kind_label، RP.percentile.
         """
@@ -326,7 +328,7 @@ def _devices_section(rng, node_id=None) -> dict:
 
 
 def _queue_now() -> dict:
-    """اکنونِ صف. (داخلی)
+    """وضعِ لحظه‌ایِ صف: چند کار منتظر و چند کار در حال اجراست و قدیمی‌ترینِ منتظر چند ثانیه است.
     خروجی: dict.
     مدل‌ها: ComputeJob؛ فراخوانی‌ها: QV.human_duration، Coalesce.
     """
@@ -369,7 +371,7 @@ def _error_items(rng, node_id=None, limit: int = 50) -> list[dict]:
 
 
 def _download_q() -> Q:
-    """دانلودِ q. (داخلی)
+    """شرطِ Q برای کارهای دانلود (دستهٔ download یا نوع‌های دانلود).
     خروجی: Q.
     برمی‌گرداند: Q (category='download') | Q (kind__in=DOWNLOAD_KINDS)
     """
@@ -385,7 +387,7 @@ def _progress_numbers(done, total, speed_bps):
 
 
 def _job_download_item(j: ComputeJob) -> dict:
-    """موردِ دانلودِ کار. (داخلی)
+    """یک کارِ دانلودِ جاری را برای پنل به dict تبدیل می‌کند (پیشرفت و سرعتِ زنده از result.live).
     ورودی: j: ComputeJob؛ خروجی: dict.
     فراخوانی‌ها: RP.num، _progress_numbers، QV.title_of.
     """
@@ -426,7 +428,7 @@ def _node_download_item(n: ComputeNode, dm: dict) -> dict:
 
 
 def _downloads_section(rng, nodes: list, node_id=None, now=None) -> dict:
-    """بخشِ دانلودها. (داخلی)
+    """بخشِ «دانلودها»ی گزارش: دانلودهای جاری، تاریخچه و آمارِ هر گره.
     ورودی: rng، nodes: list، node_id = None، now = None؛ خروجی: dict.
     مدل‌ها: ComputeJob؛ فراخوانی‌ها: _job_download_item، QV._positions، _download_history_item،
     QV.job_row، _node_download_item، _download_q.
@@ -459,7 +461,7 @@ def _downloads_section(rng, nodes: list, node_id=None, now=None) -> dict:
 
 
 def _download_history_item(j: ComputeJob) -> dict:
-    """دانلودِ موردِ تاریخچه. (داخلی)
+    """یک دانلودِ تمام‌شده را برای تاریخچه به dict تبدیل می‌کند (اندازه، سرعت و مدت از result).
     ورودی: j: ComputeJob؛ خروجی: dict.
     فراخوانی‌ها: RP.num، QV.title_of، j.get_state_display، _short، RP.explain.
     """
@@ -476,7 +478,8 @@ def _download_history_item(j: ComputeJob) -> dict:
 
 
 def _series_and_sessions(rng, nodes: list, now, retention_days: int):
-    """سری و نشست‌ها. (داخلی)
+    """سری‌های زمانیِ نمونه‌های منابع و نشست‌های اتصالِ گره‌ها را برای بازهٔ گزارش می‌سازد (با
+    رعایتِ retention_days).
     ورودی: rng، nodes: list، now، retention_days: int؛ خروجی: tuple (2 مقدار).
     مدل‌ها: ComputeNodeSession، ComputeNodeSample؛ فراخوانی‌ها: defaultdict، iterator،
     RP.ram_used_pct، RP.used_pct، RP.session_spans، RP.merge_spans.
@@ -531,7 +534,8 @@ def _series_and_sessions(rng, nodes: list, now, retention_days: int):
 
 
 def build_report(rng, node_id=None, now=None) -> dict:
-    """ساختِ گزارش.
+    """گزارشِ کاملِ «سرورهای پردازش» را برای بازهٔ rng (و یک گرهٔ دلخواه) می‌سازد: کارها، دانلودها،
+    نشست‌ها، منابع و صف.
     ورودی: rng، node_id = None، now = None؛ خروجی: dict.
     مدل‌ها: ComputeNode، ComputeNodeLog؛ خطا: exceptions.ValidationError؛ فراخوانی‌ها: latest،
     _series_and_sessions، _jobs_section، defaultdict، _error_items، Counter.
@@ -615,7 +619,7 @@ def report(request):
 
 
 def _level_q(level: str) -> Q | None:
-    """q سطح. (داخلی)
+    """شرطِ Q برای فیلترِ سطحِ لاگ (error، warning، info، debug)؛ خالی یا «all» ⇒ None.
     ورودی: level: str؛ خروجی: Q | None.
     """
     level = (level or "").strip().lower()
@@ -672,7 +676,7 @@ def logs(request):
 class _Echo:
     """کلاسِ «echo»؛ متدهای عمومی: write."""
     def write(self, value):
-        """نوشتن.
+        """شبه‌فایلِ csv: مقدار را همان‌طور برمی‌گرداند تا csv.writer ردیف‌ها را مستقیم استریم کند.
         ورودی: value؛ خروجی: مقدارِ value.
         برمی‌گرداند: value
         """
@@ -699,7 +703,7 @@ def _cell(value):
 
 
 def _stream(header, rows, filename: str) -> StreamingHttpResponse:
-    """جریان. (داخلی)
+    """پاسخِ CSV ِ استریمی با سرآیندِ ستون‌ها، ردیف‌ها و نامِ فایل (سقفِ MAX_CSV_ROWS ردیف).
     ورودی: header، rows، filename: str؛ خروجی: StreamingHttpResponse.
     فراخوانی‌ها: csv.writer، StreamingHttpResponse، _Echo، itertools.islice، gen،
     writer.writerow.
@@ -708,7 +712,7 @@ def _stream(header, rows, filename: str) -> StreamingHttpResponse:
     cap = MAX_CSV_ROWS
 
     def gen():
-        """تولید. (تودرتو)
+        """مولدِ بدنهٔ CSV: اول BOM (تا Excel فارسی را درست بخواند)، بعد سرآیند، بعد ردیف‌ها تا سقف.
         خروجی: generator.
         فراخوانی‌ها: itertools.islice، writer.writerow، _cell.
         """
@@ -729,7 +733,7 @@ def _stream(header, rows, filename: str) -> StreamingHttpResponse:
 
 
 def _rows_jobs(rng, node_id):
-    """کار‌های ردیف‌ها. (داخلی)
+    """ردیف‌های CSV ِ کارها (ComputeJob) در بازهٔ گزارش برای یک گره یا همه.
     ورودی: rng، node_id؛ خروجی: generator.
     مدل‌ها: ComputeJob؛ فراخوانی‌ها: iterator، QV.kind_label.
     """
@@ -744,7 +748,7 @@ def _rows_jobs(rng, node_id):
 
 
 def _rows_sessions(rng, node_id):
-    """نشست‌های ردیف‌ها. (داخلی)
+    """ردیف‌های CSV ِ نشست‌های اتصالِ گره‌ها در بازهٔ گزارش.
     ورودی: rng، node_id؛ خروجی: generator.
     مدل‌ها: ComputeNodeSession؛ فراخوانی‌ها: iterator، RP.session_spans.
     """
@@ -760,7 +764,7 @@ def _rows_sessions(rng, node_id):
 
 
 def _rows_samples(rng, node_id):
-    """نمونه‌های ردیف‌ها. (داخلی)
+    """ردیف‌های CSV ِ نمونه‌های منابعِ گره (CPU، حافظه، دیسک) در بازهٔ گزارش.
     ورودی: rng، node_id؛ خروجی: generator.
     مدل‌ها: ComputeNodeSample؛ فراخوانی‌ها: iterator.
     """
@@ -773,7 +777,7 @@ def _rows_samples(rng, node_id):
 
 
 def _rows_logs(rng, node_id, request):
-    """لاگ‌های ردیف‌ها. (داخلی)
+    """ردیف‌های CSV ِ لاگِ گره‌ها با همان فیلترِ صفحهٔ لاگ.
     ورودی: rng، node_id، request؛ خروجی: generator.
     """
     qs, _ = _log_qs(request, rng)
@@ -782,7 +786,7 @@ def _rows_logs(rng, node_id, request):
 
 
 def _rows_errors(rng, node_id):
-    """خطاهای ردیف‌ها. (داخلی)
+    """ردیف‌های CSV ِ خطاهای گزارش‌شده در بازه (تا نیمِ سقفِ ردیف‌ها).
     ورودی: rng، node_id؛ خروجی: generator.
     """
     for e in _error_items(rng, node_id, MAX_CSV_ROWS // 2):
@@ -791,7 +795,7 @@ def _rows_errors(rng, node_id):
 
 
 def _rows_downloads(rng, node_id):
-    """دانلودهای ردیف‌ها. (داخلی)
+    """ردیف‌های CSV ِ دانلودهای مدل در بازهٔ گزارش.
     ورودی: rng، node_id؛ خروجی: generator.
     مدل‌ها: ComputeJob؛ فراخوانی‌ها: iterator، _download_history_item، _download_q.
     """

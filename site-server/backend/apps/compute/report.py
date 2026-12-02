@@ -124,7 +124,7 @@ def used_pct(used, total):
 
 
 def ram_used_pct(free, total):
-    """درصدِ استفاده‌شدهٔ RAM.
+    """درصدِ حافظهٔ مصرف‌شده از (آزاد، کل)؛ ناموجود ⇒ None.
     ورودی: free، total.
     برمی‌گرداند: None if free is None or not total else used_pct (total - free, total)
     """
@@ -134,7 +134,7 @@ def ram_used_pct(free, total):
 # ───────────────────────────── ۱) نوشتن از heartbeat
 
 def _due(table: dict, key: int, now, every_s: int) -> bool:
-    """سررسید. (داخلی)
+    """آیا از آخرین بارِ key بیش از every_s ثانیه گذشته؟ (برای نمونه‌برداریِ کم‌تکرار).
     ورودی: table: dict، key: int، now، every_s: int؛ خروجی: bool.
     """
     last = table.get(key)
@@ -163,7 +163,7 @@ def record_heartbeat(node, caps=None, now=None) -> None:
 
 
 def _touch_session(node, caps: dict, now) -> None:
-    """به‌روزکردنِ زمانِ نشست. (داخلی)
+    """نشستِ اتصالِ گره را (آغاز یا ادامه) ثبت و آخرین ضربان را به‌روز می‌کند.
     ورودی: node، caps: dict، now.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNodeSession؛ فراخوانی‌ها: create.
     """
@@ -184,7 +184,7 @@ def _touch_session(node, caps: dict, now) -> None:
 
 
 def _maybe_sample(node, caps: dict, now) -> None:
-    """در صورتِ امکانِ نمونه. (داخلی)
+    """اگر زمانش رسیده باشد نمونهٔ منابعِ گره را ذخیره می‌کند (حداکثر هر چند دقیقه).
     ورودی: node، caps: dict، now.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNodeSample، ComputeJob؛ فراخوانی‌ها: create،
     sample_values.
@@ -202,7 +202,7 @@ def _maybe_sample(node, caps: dict, now) -> None:
 # ───────────────────────────── ۲) نگه‌داری
 
 def _floor15(dt: datetime) -> datetime:
-    """تابعِ «floor15». (داخلی)
+    """زمان را به ابتدای سطلِ ۱۵دقیقه‌ای گرد می‌کند.
     ورودی: dt: datetime؛ خروجی: datetime.
     برمی‌گرداند: datetime.fromtimestamp (int (dt.timestamp ()) // BUCKET_S * BUCKET_S,
     tz=dt_timezone.utc)
@@ -211,7 +211,7 @@ def _floor15(dt: datetime) -> datetime:
 
 
 def _chunks(seq, n=900):
-    """تکه‌ها. (داخلی)
+    """فهرست را به تکه‌های n تایی (برای محدودیتِ پارامترِ SQLite) تقسیم می‌کند.
     ورودی: seq، n = 900؛ خروجی: generator.
     """
     for i in range(0, len(seq), n):
@@ -229,7 +229,7 @@ _AVG_FIELDS = ("ram_free_mb", "ram_total_mb", "vram_used_mb", "vram_total_mb", "
 
 
 def _mean(values):
-    """میانگین. (داخلی)
+    """میانگینِ مقدارهای غیرِ None؛ خالی ⇒ None.
     ورودی: values.
     """
     vals = [v for v in values if v is not None]
@@ -360,7 +360,7 @@ def merge_spans(spans) -> list[list[float]]:
 
 
 def clip_spans(merged, lo: float, hi: float) -> list[list[float]]:
-    """بازه‌های کلیپ.
+    """بازه‌های زمانیِ ادغام‌شده را به [lo, hi] می‌برد.
     ورودی: merged، lo: float، hi: float؛ خروجی: list[list[float]].
     برمی‌گرداند: [[max (s, lo), min (e, hi)] for (s, e) in merged if e >= lo and s <= hi]
     """
@@ -411,7 +411,7 @@ def percentile(sorted_values, p: float):
 # ───────────────────────────── توضیحِ خطا به زبانِ ساده
 
 def _rule(code: str, pattern: str, what: str, advice: str):
-    """قاعده. (داخلی)
+    """یک قاعدهٔ طبقه‌بندیِ خطا می‌سازد: (کد، الگوی ازپیش‌کامپایل‌شده، شرحِ علت، راهنما).
     ورودی: code: str، pattern: str، what: str، advice: str؛ خروجی: tuple (4 مقدار).
     برمی‌گرداند: (code, re.compile (pattern, re.I | re.S), what, advice)
     """

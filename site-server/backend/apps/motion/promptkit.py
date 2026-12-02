@@ -58,7 +58,7 @@ EXAMPLES = [
 
 
 def style_tokens(style_id: str) -> str:
-    """توکن‌های سبک.
+    """نشانه‌های سبک (رنگ، فونت، حس) را برای پرامپتِ مدل به‌صورتِ متن می‌دهد.
     ورودی: style_id: str؛ خروجی: str.
     """
     st = catalog.get(style_id)
@@ -71,7 +71,7 @@ def style_tokens(style_id: str) -> str:
 
 
 def _tokens(text: str) -> set:
-    """توکن‌ها. (داخلی)
+    """متن را به مجموعهٔ واژه‌های کوچک (برای تطبیق) تبدیل می‌کند.
     ورودی: text: str؛ خروجی: set.
     """
     t = (text or "").lower().replace("‌", " ")
@@ -109,7 +109,7 @@ def pick_components(idea: str, *, limit: int = MAX_COMPONENTS, must=("title", "c
 
 
 def catalogue(ids: list) -> str:
-    """فهرست.
+    """فهرستِ فشردهٔ قطعه‌ها (ids) را با فیلدهای مجازشان برای پرامپتِ مدل می‌سازد.
     ورودی: ids: list؛ خروجی: str.
     فراخوانی‌ها: components.field_doc.
     """
@@ -127,7 +127,7 @@ def name_lists(ids: list) -> str:
     out = []
 
     def uses(key: str) -> bool:
-        """تابعِ «uses». (تودرتو)
+        """آیا قطعهٔ key در فهرستِ ids هست؟
         ورودی: key: str؛ خروجی: bool.
         """
         for cid in ids:
@@ -145,7 +145,7 @@ def name_lists(ids: list) -> str:
 
 
 def _examples_for(ids: list, n: int = 2) -> list:
-    """نمونه‌ها برای. (داخلی)
+    """n نمونهٔ آموزشی را که بیشترین هم‌پوشانی با قطعه‌های ids دارند انتخاب می‌کند.
     ورودی: ids: list، n: int = 2؛ خروجی: list.
     """
     ranked = sorted(EXAMPLES, key=lambda e: -len(set(e["uses"]) & set(ids)))
@@ -159,7 +159,7 @@ def _examples_for(ids: list, n: int = 2) -> list:
 # ───────────────────────────────────────────── شمای JSON (خروجیِ مقیدشده)
 
 def _prop(spec: dict) -> dict:
-    """ویژگی. (داخلی)
+    """توصیفِ یک ویژگی (prop) برای شمای JSON بر پایهٔ نوعش.
     ورودی: spec: dict؛ خروجی: dict.
     فراخوانی‌ها: _prop.
     """
@@ -207,7 +207,7 @@ def json_schema(ids: list, *, max_scenes: int = 8) -> dict:
 
 
 def patch_schema() -> dict:
-    """ساختارِ پچ.
+    """شمای JSON ِ عملیاتِ patch را (برای ساختارِ خروجیِ مدل) برمی‌گرداند.
     خروجی: dict.
     فراخوانی‌ها: patch_max.
     """
@@ -221,7 +221,7 @@ def patch_schema() -> dict:
 
 
 def patch_max() -> int:
-    """بیشینهٔ پچ.
+    """بیشینهٔ تعدادِ عملیاتِ مجازِ یک patch.
     خروجی: int.
     """
     from . import patch
@@ -271,7 +271,7 @@ camera{move,amount}, transition, emphasis[], overlays[], narration, plus the com
 
 
 def compact_plan(spec: dict) -> str:
-    """برنامهٔ فشرده.
+    """طرح را به متنِ فشردهٔ JSON برای پرامپت تبدیل می‌کند (بدونِ کلیدهای محاسباتی).
     ورودی: spec: dict؛ خروجی: str.
     """
     keep = {k: v for k, v in spec.items() if k not in ("total_s", "safe", "assets", "brand")}
@@ -285,7 +285,7 @@ def compact_plan(spec: dict) -> str:
 
 
 def build_patch_prompt(spec: dict, request: str) -> dict:
-    """ساختِ پرامپتِ پچ.
+    """پرامپتِ «ویرایشِ تکه‌ای» (سیستم و کاربر) را از طرح و درخواستِ فارسیِ کاربر می‌سازد.
     ورودی: spec: dict، request: str؛ خروجی: dict.
     """
     user = f"PLAN:\n{compact_plan(spec)}\n\nREQUEST (Persian): {(request or '').strip()[:500]}"
@@ -293,7 +293,7 @@ def build_patch_prompt(spec: dict, request: str) -> dict:
 
 
 def style_gallery_hint(style_id: str) -> dict:
-    """راهنمای گالریِ سبک.
+    """نکتهٔ «گالری» سبک (نمونه‌ها و ویژگی‌ها) را برای پرامپت می‌دهد.
     ورودی: style_id: str؛ خروجی: dict.
     """
     st = catalog.get(style_id) or {}

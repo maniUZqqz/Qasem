@@ -46,21 +46,21 @@ def tearDownModule():
 
 
 def load(name):
-    """بارگذاری.
+    """یک فایلِ manifest ِ دانلود را می‌خواند.
     ورودی: name؛ خروجی: نتیجهٔ loads.
     """
     return json.loads((DOWNLOADS / name).read_text(encoding="utf-8"))
 
 
 def all_docs():
-    """سند‌های all.
+    """همهٔ manifest های جدید را می‌خواند.
     خروجی: dict.
     """
     return {n: load(n) for n in NEW_FILES}
 
 
 def all_items():
-    """مواردِ all.
+    """همهٔ آیتم‌های manifest ها را فهرست می‌کند.
     خروجی: list.
     """
     return [(n, i) for n, d in all_docs().items() for i in d["items"]]
@@ -69,7 +69,7 @@ def all_items():
 class ManifestTests(SimpleTestCase):
     """گروهِ آزمون‌های «مانیفست» — 10 آزمون."""
     def test_every_new_manifest_parses_and_has_items(self):
-        """آزمون: every new manifest parses and has items."""
+        """آزمون: هر manifest ِ تازه پارس می‌شود و آیتم دارد."""
         for name, doc in all_docs().items():
             self.assertTrue(doc["items"], name)
             self.assertEqual(doc["group"], name.rsplit(".", 1)[0], name)
@@ -77,7 +77,7 @@ class ManifestTests(SimpleTestCase):
             self.assertTrue(doc.get("generated"), name)
 
     def test_items_are_pinned_verified_and_licensed(self):
-        """آزمون: items are pinned verified and licensed."""
+        """آزمون: آیتم‌ها سنجاق‌شده، تأییدشده و مجوزدارند."""
         ids = set()
         for name, i in all_items():
             self.assertNotIn(i["id"], ids, i["id"])
@@ -100,7 +100,7 @@ class ManifestTests(SimpleTestCase):
                 self.assertIn("\\custom_nodes\\", i["dest"], i["id"])
 
     def test_every_package_is_fully_described(self):
-        """آزمون: every package is fully described."""
+        """آزمون: هر بسته کامل توضیح داده شده است."""
         for name, doc in all_docs().items():
             pkgs = {i["package"] for i in doc["items"]}
             info = doc["package_info"]
@@ -120,7 +120,7 @@ class ManifestTests(SimpleTestCase):
                 self.assertIsInstance(row["priority"], int, pk)
 
     def test_needs_exist_and_never_cycle(self):
-        """آزمون: needs exist and never cycle."""
+        """آزمون: نیازمندی‌ها هستند و دور ندارند."""
         info = {pk: r for d in all_docs().values() for pk, r in d["package_info"].items()}
         for pk, r in info.items():
             for dep in r["needs"]:
@@ -135,7 +135,7 @@ class ManifestTests(SimpleTestCase):
                     stack.extend(info[cur]["needs"])
 
     def test_non_open_licences_are_never_automatic_and_never_pulled_in(self):
-        """آزمون: non open licences are never automatic and never pulled in."""
+        """آزمون: مجوزهای غیرِ آزاد هرگز خودکار نیستند و هرگز به‌اجبار آورده نمی‌شوند."""
         info = {pk: r for d in all_docs().values() for pk, r in d["package_info"].items()}
         for pk, r in info.items():
             if r["license_class"] != "open":
@@ -148,7 +148,7 @@ class ManifestTests(SimpleTestCase):
         self.assertEqual(info["ltx-video-distilled"]["license_class"], "restricted")
 
     def test_files_two_packages_share_are_the_same_bytes(self):
-        """آزمون: files two packages share are the same bytes."""
+        """آزمون: فایل‌هایی که دو بسته مشترک دارند بایت‌به‌بایت یکی‌اند."""
         by_dest = {}
         for _n, i in all_items():
             if i["kind"] == "file":
@@ -159,7 +159,7 @@ class ManifestTests(SimpleTestCase):
         self.assertIn("{comfyui}\\models\\vae\\ae.safetensors", shared)
 
     def test_the_owners_list_is_complete(self):
-        """آزمون: the owners list is complete."""
+        """آزمون: فهرستِ مالک کامل است."""
         pk = {i["package"] for _n, i in all_items()}
         want = {
             "flux-schnell", "flux-dev", "flux-common", "flux-fill", "flux-kontext", "sdxl-base", "sdxl-realvis", "zimage-turbo",
@@ -191,7 +191,7 @@ class ManifestTests(SimpleTestCase):
         self.assertTrue(all(i.get("optional") for _n, i in all_items()))
 
     def test_depth_is_the_apache_small_model_only(self):
-        """آزمون: depth is the apache small model only."""
+        """آزمون: عمق فقط مدلِ کوچکِ Apache است."""
         doc = load("depth.json")
         self.assertEqual({i["package"] for i in doc["items"]}, {"depth-anything-v2-small"})
         text = json.dumps(doc)
@@ -200,7 +200,7 @@ class ManifestTests(SimpleTestCase):
         self.assertEqual(doc["package_info"]["depth-anything-v2-small"]["license"], "Apache-2.0")
 
     def test_ui_text_names_no_adobe_products(self):
-        """آزمون: ui text names no adobe products."""
+        """آزمون: متنِ رابط نامِ محصولاتِ Adobe را نمی‌آورد."""
         text = json.dumps(all_docs(), ensure_ascii=False) + json.dumps(MP.LABELS, ensure_ascii=False)
         for bad in ("Photoshop", "Premiere", "Adobe", "After Effects"):
             self.assertNotIn(bad, text)
@@ -214,7 +214,7 @@ class CatalogTests(SimpleTestCase):
         MP._cache.update(key=None, data=None)
 
     def test_catalog_has_every_package_with_license_and_needs(self):
-        """آزمون: catalog has every package with license and needs."""
+        """آزمون: کاتالوگ هر بسته را با مجوز و نیازمندی‌ها دارد."""
         cat = MP.catalog()
         self.assertIn("flux-schnell", cat)
         self.assertEqual(cat["flux-schnell"]["license_class"], "open")
@@ -229,7 +229,7 @@ class CatalogTests(SimpleTestCase):
         self.assertEqual(cat["nodes-ipadapter-plus"]["kinds"], ["git"])
 
     def test_expand_needs_adds_dependencies_once(self):
-        """آزمون: expand needs adds dependencies once."""
+        """آزمون: گسترشِ نیازمندی‌ها وابستگی‌ها را یک بار می‌افزاید."""
         self.assertEqual(MP.expand_needs(["flux-schnell"]), ["flux-schnell", "flux-common"])
         both = MP.expand_needs(["flux-schnell", "ltx-video-distilled"])
         self.assertEqual(both.count("flux-common"), 1)
@@ -237,7 +237,7 @@ class CatalogTests(SimpleTestCase):
         self.assertEqual(set(ip), {"ipadapter-sdxl", "sdxl-base", "nodes-ipadapter-plus"})
 
     def test_display_group_uses_package_info_then_old_table(self):
-        """آزمون: display group uses package info then old table."""
+        """آزمون: گروهِ نمایشی از اطلاعاتِ بسته و بعد جدولِ قدیمی استفاده می‌کند."""
         self.assertEqual(MP._display_group("image", "flux-dev", "image"), "image")
         self.assertEqual(MP._display_group("video-extra", "frame-interp", "video"), "video")
         self.assertEqual(MP._display_group("matting", "video-matting"), "matting")
@@ -245,7 +245,7 @@ class CatalogTests(SimpleTestCase):
         self.assertEqual(MP._display_group("", "something-else"), "other")
 
     def test_the_multiangle_lanes_packages_sit_in_depth_with_a_licence_and_a_feature(self):
-        """آزمون: the multiangle lanes packages sit in depth with a licence and a feature."""
+        """آزمون: بسته‌های lane ِ چندزاویه در گروهِ عمق با مجوز و ویژگی هستند."""
         cat = MP.catalog()
         for pk in ("multiangle-runtime", "multiangle-detect", "multiangle-depth"):
             self.assertIn(pk, cat)
@@ -257,7 +257,7 @@ class CatalogTests(SimpleTestCase):
 
 
 def node(name="DESKTOP", online=True, packages=None, disk_free_gb=93.4, disk_mb=None, **models):
-    """گره.
+    """گرهٔ ساختگی با بسته‌ها و فضای دیسک.
     ورودی: name = «DESKTOP»، online = True، packages = None، disk_free_gb = 93.4، disk_mb =
     None، **models؛ خروجی: نتیجهٔ create.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNode؛ فراخوانی‌ها: objects.create.
@@ -290,19 +290,19 @@ class NodeCardTests(TestCase):
         (Path(TMP) / AM.FILE).unlink(missing_ok=True)
 
     def groups(self, n):
-        """گروه‌ها.
+        """بسته‌های هر گروهِ کارتِ گره را به‌صورتِ dict می‌دهد.
         ورودی: n؛ خروجی: dict.
         """
         return {g["key"]: {p["key"]: p for p in g["packages"]} for g in MP.for_node(n)["groups"]}
 
     def test_groups_come_in_the_order_of_the_brief(self):
-        """آزمون: groups come in the order of the brief."""
+        """آزمون: گروه‌ها به ترتیبِ شرح می‌آیند."""
         n = node(packages=status_for_all())
         keys = [g["key"] for g in MP.for_node(n)["groups"]]
         self.assertEqual(keys, ["image", "video", "upscale", "control", "depth", "voice", "matting"])
 
     def test_row_carries_license_vram_features_needs_and_auto(self):
-        """آزمون: row carries license vram features needs and auto."""
+        """آزمون: ردیف مجوز، VRAM، ویژگی‌ها، نیازمندی‌ها و خودکار را دارد."""
         g = self.groups(node(packages=status_for_all(installed=("flux-common",))))
         s = g["image"]["flux-schnell"]
         self.assertEqual(s["license_class"], "open")
@@ -326,14 +326,14 @@ class NodeCardTests(TestCase):
         self.assertTrue(g["upscale"]["esrgan-x4plus"]["sources"][0].startswith("Comfy-Org/"))
 
     def test_download_size_counts_the_needs_that_are_missing(self):
-        """آزمون: download size counts the needs that are missing."""
+        """آزمون: حجمِ دانلود نیازمندی‌های کم‌بود را می‌شمارد."""
         g = self.groups(node(packages=status_for_all()))
         s = g["image"]["flux-schnell"]
         common = g["image"]["flux-common"]
         self.assertEqual(s["download_mb"], s["missing_mb"] + common["missing_mb"])
 
     def test_fits_uses_the_free_disk_of_the_models_drive(self):
-        """آزمون: fits uses the free disk of the models drive."""
+        """آزمون: جاگیری از فضای آزادِ دیسکِ مدل‌ها حساب می‌شود."""
         roomy = self.groups(node("A", packages=status_for_all(), disk_free_gb=93.4))
         self.assertTrue(roomy["image"]["flux-schnell"]["fits"])
         self.assertTrue(roomy["image"]["zimage-turbo"]["fits"])
@@ -347,7 +347,7 @@ class NodeCardTests(TestCase):
         self.assertEqual(MP.for_node(c)["node"]["disk_free_mb"], 3000)
 
     def test_old_agent_without_the_new_packages_is_told_to_update(self):
-        """آزمون: old agent without the new packages is told to update."""
+        """آزمون: عاملِ قدیمیِ بدونِ بسته‌های تازه گفته می‌شود به‌روز کند."""
         old = {k: v for k, v in status_for_all().items() if k in ("moss-tts", "wan22-flf", "photo-background")}
         n = node(packages=old)
         self.assertTrue({"image", "upscale"} <= {g["key"] for g in MP.for_node(n)["groups"]})
@@ -357,7 +357,7 @@ class NodeCardTests(TestCase):
         self.assertEqual(MP.preflight(n, ["moss-tts"]), "")               # old packages are unaffected
 
     def test_preflight_refuses_when_the_disk_cannot_hold_it(self):
-        """آزمون: preflight refuses when the disk cannot hold it."""
+        """آزمون: پیش‌بررسی وقتی دیسک جا نمی‌دهد رد می‌کند."""
         n = node(packages=status_for_all(), disk_free_gb=10.0)
         msg = MP.preflight(n, ["flux-schnell"])
         self.assertIn("فضای دیسک", msg)
@@ -367,7 +367,7 @@ class NodeCardTests(TestCase):
                                       ["flux-schnell"]), "")             # nothing left to download
 
     def test_auto_state_from_the_node_report_and_pending_total(self):
-        """آزمون: auto state from the node report and pending total."""
+        """آزمون: وضعِ خودکار از گزارشِ گره و مجموعِ در انتظار."""
         n = node(packages=status_for_all(), auto={"states": {"flux-schnell": "waiting_window", "esrgan-x4plus": "no_disk"},
                                                   "why": {"depth-anything-v2-small": "boom"}})
         g = self.groups(n)
@@ -379,7 +379,7 @@ class NodeCardTests(TestCase):
         self.assertGreater(data["auto"]["pending_mb"], 16000)             # FLUX + encoders + the three small ones
 
     def test_installed_and_queue_states_still_work(self):
-        """آزمون: installed and queue states still work."""
+        """آزمون: وضع‌های نصب‌شده و صف هنوز کار می‌کنند."""
         n = node(packages=status_for_all(installed=("flux-dev",)))
         ComputeJob.objects.create(kind="node.models", node_wanted=n.name, message="منتظرِ بازهٔ شبانه",
                                   payload={"action": "download", "packages": ["zimage-turbo"]})
@@ -388,7 +388,7 @@ class NodeCardTests(TestCase):
         self.assertEqual(g["image"]["zimage-turbo"]["state"], "queued")
 
     def test_ollama_rides_along(self):
-        """آزمون: ollama rides along."""
+        """آزمون: Ollama همراه می‌آید."""
         data = MP.listing()
         self.assertIn("ollama", data)
         self.assertIn("models", data["ollama"])
@@ -405,7 +405,7 @@ class AutoSettingsTests(TestCase):
         (Path(TMP) / AM.FILE).unlink(missing_ok=True)
 
     def test_defaults_turn_on_the_four_safe_features_only(self):
-        """آزمون: defaults turn on the four safe features only."""
+        """آزمون: پیش‌فرض‌ها فقط چهار ویژگیِ امن را روشن می‌کنند."""
         cfg = AM.load()
         self.assertTrue(cfg["enabled"])
         self.assertEqual(cfg["reserve_gb"], 25)
@@ -413,7 +413,7 @@ class AutoSettingsTests(TestCase):
         self.assertEqual(set(cfg["features"]), {k for k, v in MP.FEATURES.items() if v[1]})
 
     def test_wanted_follows_the_switches_and_never_lists_a_non_open_package(self):
-        """آزمون: wanted follows the switches and never lists a non open package."""
+        """آزمون: «خواسته» از سوییچ‌ها پیروی می‌کند و هرگز بسته‌ای غیرِ آزاد را فهرست نمی‌کند."""
         want = AM.wanted()
         self.assertEqual(set(want), {"flux-schnell", "esrgan-x4plus", "frame-interp", "depth-anything-v2-small"})
         cat = MP.catalog()
@@ -432,7 +432,7 @@ class AutoSettingsTests(TestCase):
         self.assertEqual(AM.wanted(), [])
 
     def test_save_validates(self):
-        """آزمون: save validates."""
+        """آزمون: ذخیره اعتبارسنجی می‌کند."""
         for bad in ({"enabled": "yes"}, {"reserve_gb": 2}, {"reserve_gb": 9999}, {"reserve_gb": "abc"}, {"features": {"nope": True}},
                     {"features": {"image_studio": "on"}}, {"features": ["x"]}):
             with self.assertRaises(AM.AutoError, msg=str(bad)):
@@ -442,7 +442,7 @@ class AutoSettingsTests(TestCase):
         self.assertEqual(AM.load()["reserve_gb"], 25)                       # nothing half-saved
 
     def test_roundtrip_and_a_damaged_file_means_defaults(self):
-        """آزمون: roundtrip and a damaged file means defaults."""
+        """آزمون: رفت‌وبرگشت و فایلِ خراب یعنی پیش‌فرض‌ها."""
         AM.save({"reserve_gb": 40, "features": {"depth_3d": False}})
         cfg = AM.load()
         self.assertEqual(cfg["reserve_gb"], 40)
@@ -457,14 +457,14 @@ class AutoSettingsTests(TestCase):
         self.assertEqual(cfg["reserve_gb"], 25)
 
     def test_control_block_is_what_the_node_reads(self):
-        """آزمون: control block is what the node reads."""
+        """آزمون: بلوکِ کنترل همان است که گره می‌خواند."""
         blk = AM.control_block()
         self.assertEqual(set(blk), {"enabled", "packages", "reserve_gb", "big_mb"})
         self.assertEqual(blk["big_mb"], 1536)
         self.assertIsInstance(blk["packages"], list)
 
     def test_heartbeat_control_carries_models_auto(self):
-        """آزمون: heartbeat control carries models auto."""
+        """آزمون: کنترلِ ضربان مدل‌های خودکار را دارد."""
         n = node()
         out = compute_api._control(n)
         self.assertIn("models_auto", out)
@@ -472,7 +472,7 @@ class AutoSettingsTests(TestCase):
         self.assertIn("downloads", out)                                      # the existing blocks are still there
 
     def test_view_lists_features_with_sizes_counted_once(self):
-        """آزمون: view lists features with sizes counted once."""
+        """آزمون: نما ویژگی‌ها را با حجمی که یک بار شمرده شده فهرست می‌کند."""
         view = AM.view()
         keys = [f["key"] for f in view["features"]]
         self.assertEqual(keys, [k for k, v in MP.FEATURES.items() if v[1]])
@@ -497,7 +497,7 @@ class ApiTests(TestCase):
         self.c.force_authenticate(self.staff)
 
     def test_listing_has_packages_ollama_and_auto(self):
-        """آزمون: listing has packages ollama and auto."""
+        """آزمون: فهرست بسته‌ها، Ollama و خودکار را دارد."""
         node(packages=status_for_all())
         r = self.c.get("/api/v1/compute/models/")
         self.assertEqual(r.status_code, 200)
@@ -508,7 +508,7 @@ class ApiTests(TestCase):
         self.assertTrue(body["auto"]["features"])
 
     def test_auto_settings_api(self):
-        """آزمون: auto settings api."""
+        """آزمون: API ِ تنظیماتِ خودکار."""
         r = self.c.get("/api/v1/compute/models/auto/")
         self.assertEqual(r.status_code, 200)
         self.assertTrue(r.json()["enabled"])
@@ -523,7 +523,7 @@ class ApiTests(TestCase):
         self.assertEqual(r.json()["wanted"], [])
 
     def test_staff_only(self):
-        """آزمون: staff only."""
+        """آزمون: فقط کارکنان."""
         p = APIClient()
         p.force_authenticate(self.plain)
         self.assertEqual(p.get("/api/v1/compute/models/").status_code, 403)
@@ -531,7 +531,7 @@ class ApiTests(TestCase):
         self.assertEqual(p.post("/api/v1/compute/models/auto/", {"enabled": False}, format="json").status_code, 403)
 
     def test_download_adds_the_needs_and_checks_the_disk(self):
-        """آزمون: download adds the needs and checks the disk."""
+        """آزمون: دانلود نیازمندی‌ها را می‌افزاید و دیسک را بررسی می‌کند."""
         n = node("ROOMY", packages=status_for_all(), disk_free_gb=300.0)
         r = self.c.post(f"/api/v1/compute/nodes/{n.pk}/models/download/", {"packages": ["flux-schnell"]}, format="json")
         self.assertEqual(r.status_code, 202, r.content)
@@ -563,7 +563,7 @@ class SelfTestModuleTests(TestCase):
         self.runner = runner
 
     def verdict(self, key, n):
-        """حکم.
+        """حکمِ آزمونِ خودکارِ key را روی گره می‌گیرد.
         ورودی: key، n؛ خروجی: نتیجهٔ virtual.
         اثر: نوشتن در دیتابیس؛ مدل‌ها: SelfTestRun، SelfTestResult؛ فراخوانی‌ها: objects.create،
         virtual، runner.Ctx.
@@ -574,7 +574,7 @@ class SelfTestModuleTests(TestCase):
         return self.R[key].virtual(self.runner.Ctx(n, run, {}, result=res))
 
     def test_the_four_tests_are_registered(self):
-        """آزمون: the four tests are registered."""
+        """آزمون: چهار آزمون ثبت شده‌اند."""
         for key in ("model_catalog", "model_catalog_download", "model_catalog_installed", "model_catalog_auto"):
             self.assertIn(key, self.R)
         self.assertEqual(self.R["model_catalog_download"].kind, "node.models")
@@ -583,13 +583,13 @@ class SelfTestModuleTests(TestCase):
         self.assertFalse(self.R["model_catalog_download"].optional)
 
     def test_catalog_test_passes_when_every_package_is_reported(self):
-        """آزمون: catalog test passes when every package is reported."""
+        """آزمون: آزمونِ کاتالوگ وقتی هر بسته گزارش شود قبول می‌شود."""
         v = self.verdict("model_catalog", node(packages=status_for_all(installed=("frame-interp",)), disk_mb={"data_free": 90000, "comfy_free": 80000}))
         self.assertTrue(v.ok, v.detail)
         self.assertIn("گروه", v.detail)
 
     def test_catalog_test_fails_for_an_old_agent_and_says_what_to_do(self):
-        """آزمون: catalog test fails for an old agent and says what to do."""
+        """آزمون: آزمونِ کاتالوگ برای عاملِ قدیمی شکست می‌خورد و می‌گوید چه کنید."""
         old = {k: v for k, v in status_for_all().items() if k in ("moss-tts", "wan22-flf")}
         v = self.verdict("model_catalog", node(packages=old, disk_mb={"data_free": 90000}))
         self.assertFalse(v.ok)
@@ -597,7 +597,7 @@ class SelfTestModuleTests(TestCase):
         self.assertIn("به‌روزرسانی", v.detail)
 
     def test_catalog_test_waits_for_the_first_report_and_needs_the_disk_number(self):
-        """آزمون: catalog test waits for the first report and needs the disk number."""
+        """آزمون: آزمونِ کاتالوگ منتظرِ گزارشِ اول می‌ماند و عددِ دیسک می‌خواهد."""
         v = self.verdict("model_catalog", node("A", packages={}))
         self.assertTrue(v.wait)
         v = self.verdict("model_catalog", node("B", packages=status_for_all()))
@@ -605,7 +605,7 @@ class SelfTestModuleTests(TestCase):
         self.assertIn("دیسک", v.detail)
 
     def test_download_job_is_the_small_rife_package_and_its_check(self):
-        """آزمون: download job is the small rife package and its check."""
+        """آزمون: کارِ دانلود بسته‌ی کوچکِ RIFE و بررسیِ آن است."""
         n = node(packages=status_for_all(), disk_mb={"data_free": 90000})
         spec = self.R["model_catalog_download"].build(self.runner.Ctx(n, None, {}))
         self.assertEqual(spec.kind, "node.models")
@@ -619,7 +619,7 @@ class SelfTestModuleTests(TestCase):
                 self.data = data
 
             def read_json(self, job, name):
-                """خواندنِ JSON. (تودرتو)
+                """read_json ِ ساختگی که دادهٔ ثابت می‌دهد.
                 ورودی: job، name.
                 """
                 return self.data
@@ -631,7 +631,7 @@ class SelfTestModuleTests(TestCase):
         self.assertFalse(t.check(FakeCtx({"result": "x", "status": {"error": "disk", "running": False}}), None).ok)
 
     def test_installed_test_waits_then_passes_and_fails_on_an_error(self):
-        """آزمون: installed test waits then passes and fails on an error."""
+        """آزمون: آزمونِ نصب‌شده صبر می‌کند، قبول می‌شود و با خطا شکست می‌خورد."""
         pk = status_for_all()
         v = self.verdict("model_catalog_installed", node("W", packages=pk))
         self.assertTrue(v.wait)
@@ -646,7 +646,7 @@ class SelfTestModuleTests(TestCase):
         self.assertTrue(v.ok, v.detail)
 
     def test_auto_test_states(self):
-        """آزمون: auto test states."""
+        """آزمون: وضع‌های آزمونِ خودکار."""
         wanted = AM.wanted()
         self.assertIn("frame-interp", wanted)
         cat = MP.catalog()
@@ -670,6 +670,6 @@ class SelfTestModuleTests(TestCase):
         self.assertTrue(self.R["model_catalog_auto"].available(node("N5"))[0])
 
     def test_the_old_docs_block_is_gone_so_the_module_is_the_only_definition(self):
-        """آزمون: the old docs block is gone so the module is the only definition."""
+        """آزمون: بلوکِ قدیمیِ docs حذف شده و ماژول تنها تعریف است."""
         text = (Path(settings.BASE_DIR).parent / "docs" / "selftests" / "model-catalog.md").read_text(encoding="utf-8")
         self.assertNotIn("```json", text)

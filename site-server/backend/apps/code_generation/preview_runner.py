@@ -48,7 +48,7 @@ print('STUDIO_ADMIN_USER=' + str(getattr(u, f)))
 
 
 def _p(project, name):
-    """تابعِ «p». (داخلی)
+    """مسیرِ فایلِ name در پوشهٔ پروژه.
     ورودی: project، name؛ خروجی: نتیجهٔ join.
     برمی‌گرداند: os.path.join (str (project.path), name)
     """
@@ -59,7 +59,7 @@ WINDOWS = os.name == 'nt'
 
 
 def _alive(pid):
-    """تابعِ «alive». (داخلی)
+    """آیا فرایندِ pid زنده است؟ (روی ویندوز و لینوکس).
     ورودی: pid؛ خروجی: bool.
     فراخوانی‌ها: k32.OpenProcess، ctypes.c_ulong، k32.GetExitCodeProcess، k32.CloseHandle،
     os.kill، ctypes.byref.
@@ -88,7 +88,7 @@ def _alive(pid):
 
 
 def _kill(pid):
-    """کشتن. (داخلی)
+    """فرایندِ pid را (و زیرفرایندهایش) متوقف می‌کند.
     ورودی: pid.
     اثر: اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: subprocess.run، os.killpg، os.getpgid، os.kill.
     """
@@ -126,7 +126,7 @@ def admin_login(project):
 
 
 def _port_free(port):
-    """پورت آزاد. (داخلی)
+    """آیا پورتِ داده‌شده آزاد است؟
     ورودی: port؛ خروجی: bool.
     """
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -134,7 +134,7 @@ def _port_free(port):
 
 
 def _pick_port():
-    """انتخابِ پورت. (داخلی)
+    """یک پورتِ آزاد از بازهٔ PREVIEW_PORT_RANGE انتخاب می‌کند؛ پر بود ⇒ خطا.
     خروجی: مقدارِ port.
     خطا: RuntimeError؛ فراخوانی‌ها: RuntimeError، _port_free.
     """
@@ -146,7 +146,7 @@ def _pick_port():
 
 
 def log_tail(project, n=4000):
-    """ثبت لاگِ دنباله.
+    """آخرین n نویسهٔ لاگِ پیش‌نمایش؛ نبود ⇒ رشتهٔ خالی.
     ورودی: project، n = 4000؛ خروجی: str.
     فراخوانی‌ها: _p.
     """
@@ -158,7 +158,7 @@ def log_tail(project, n=4000):
 
 
 def env_for(project):
-    """محیط برای.
+    """محیطِ اجرای پیش‌نمایشِ پروژه (PYTHONPATH، تنظیماتِ جنگو، پورت) را می‌سازد.
     ورودی: project؛ خروجی: نتیجهٔ dict.
     """
     root = str(project.path)
@@ -220,7 +220,7 @@ def start(project):
 
 
 def stop(project):
-    """توقف.
+    """پیش‌نمایشِ در حالِ اجرا را متوقف می‌کند و فایلِ وضعیت را پاک می‌کند.
     ورودی: project؛ خروجی: مقدارِ running.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: status، _kill، _p.
     """

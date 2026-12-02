@@ -6,7 +6,7 @@ from .tts import _check_wav
 
 
 def _sfx_available(node):
-    """در دسترسِ افکت صوتی. (داخلی)
+    """آیا گره سرویسِ صدای محیط (MOSS-SoundEffect) را دارد؟
     ورودی: node؛ خروجی: tuple (2 مقدار).
     """
     caps = node.capabilities or {}
@@ -19,7 +19,7 @@ def _sfx_available(node):
 
 
 def _music_available(node):
-    """در دسترسِ موسیقی. (داخلی)
+    """آیا گره سرویسِ موسیقی (ACE-Step) را دارد؟
     ورودی: node؛ خروجی: tuple (2 مقدار).
     """
     caps = node.capabilities or {}
@@ -32,14 +32,14 @@ def _music_available(node):
 
 
 def build_sfx(ctx):
-    """ساختِ افکت صوتی.
+    """مشخصاتِ کارِ ساختِ یک صدای محیطِ کوتاه (در زدن) را می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     return Spec("voice.sfx", {"prompt": "a short wooden door knock", "seconds": 2, "out": "sfx.wav", "seed": 5}, timeout_s=1800)
 
 
 def check_sfx(ctx, job):
-    """بررسیِ افکت صوتی.
+    """فایلِ WAV ِ صدای محیط را می‌سنجد (مدتِ دست‌کم ۰٫۵ ثانیه، سالم) و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: bool.
     """
     secs, bad = _check_wav(ctx, job, "sfx.wav", 0.5)
@@ -47,14 +47,14 @@ def check_sfx(ctx, job):
 
 
 def build_music(ctx):
-    """ساختِ موسیقی.
+    """مشخصاتِ کارِ ساختِ یک موسیقیِ کوتاهِ آرام را می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     return Spec("voice.music", {"prompt": "calm soft piano, warm, instrumental", "seconds": 10, "out": "music.wav", "seed": 11}, timeout_s=2400)
 
 
 def check_music(ctx, job):
-    """بررسیِ موسیقی.
+    """فایلِ WAV ِ موسیقی را می‌سنجد (دست‌کم ۵ ثانیه، سالم) و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: bool.
     """
     secs, bad = _check_wav(ctx, job, "music.wav", 5.0)

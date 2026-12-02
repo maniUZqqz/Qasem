@@ -148,7 +148,7 @@ def match_color(src: Image.Image, ref: Image.Image, strength: float = 1.0, keep_
 # ───────────────────────────── انتخابِ آسمان و ناحیهٔ تمرکز (ماسک‌های L)
 
 def _mask_png(mask01: np.ndarray) -> bytes:
-    """ماسک (PNG). (داخلی)
+    """ماسکِ ۰ تا ۱ را به بایت‌های PNG ِ خاکستری تبدیل می‌کند.
     ورودی: mask01: np.ndarray؛ خروجی: bytes.
     """
     buf = io.BytesIO()
@@ -220,7 +220,8 @@ def focus_mask(img: Image.Image) -> np.ndarray:
 
 
 def mask_bytes(kind: str, img: Image.Image) -> bytes:
-    """ماسک (بایت).
+    """ماسکِ خودکارِ kind («sky» آسمان یا «focus» سوژه) را از تصویر می‌سازد و PNG برمی‌گرداند؛ نوعِ
+    ناشناخته ⇒ خطا. (بایت)
     ورودی: kind: str، img: Image.Image؛ خروجی: bytes.
     خطا: ColorToolError؛ فراخوانی‌ها: _mask_png، ColorToolError، fn.
     """

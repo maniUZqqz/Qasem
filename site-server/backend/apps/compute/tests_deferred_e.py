@@ -62,7 +62,7 @@ class Base(TestCase):
         self.client.force_authenticate(self.user)
 
     def only_ticket(self):
-        """بلیطِ فقط.
+        """تنها بلیتِ صف‌دار را برمی‌گرداند.
         فراخوانی‌ها: deferred.pending_rows.
         """
         rows = deferred.pending_rows()
@@ -70,7 +70,7 @@ class Base(TestCase):
         return rows[0]
 
     def run_once(self, ticket, **extra):
-        """اجرای یک‌بار.
+        """یک بار اجرای صف‌دار را برای بلیت اجرا می‌کند.
         ورودی: ticket، **extra؛ خروجی: نتیجهٔ run.
         """
         node(online=True, name="gpu-run")
@@ -100,7 +100,7 @@ class MotionScriptLocalOnlyTests(Base):
     IDEA = "معرفیِ چغر برای مربی‌ها؛ سه مزیت: برنامهٔ ورزشی و غذایی، کتابخانهٔ حرکت‌ها، و دعوت به ثبت‌نام"
 
     def test_the_real_router_says_the_outage_is_parkable_for_a_local_only_store(self):
-        """آزمون: the real router says the outage is parkable for a local only store."""
+        """آزمون: مسیریابِ واقعی می‌گوید قطعی برای فروشگاهِ فقط‌محلی قابلِ پارک است."""
         from apps.motion import ai
 
         prov = ai.get_provider(self.store)
@@ -111,7 +111,7 @@ class MotionScriptLocalOnlyTests(Base):
         self.assertTrue(deferred.is_outage(cm.exception))
 
     def test_script_from_idea_is_parkable_and_keeps_the_rule_draft(self):
-        """آزمون: script from idea is parkable and keeps the rule draft."""
+        """آزمون: فیلم‌نامه از ایده قابلِ پارک است و پیش‌نویسِ قاعده‌ای را نگه می‌دارد."""
         from apps.motion import ai
 
         res = ai.script_from_idea(self.store, self.IDEA, style="flat-vector")
@@ -121,7 +121,7 @@ class MotionScriptLocalOnlyTests(Base):
         self.assertIn("هوش مصنوعی الان در دسترس نیست", res["message"])
 
     def test_the_view_queues_it_with_the_banner_text(self):
-        """آزمون: the view queues it with the banner text."""
+        """آزمون: نما آن را با متنِ بنر صف می‌کند."""
         r = self.client.post(f"/api/v1/stores/{self.store.pk}/motion/ai/", {"idea": self.IDEA, "style": "flat-vector"}, format="json")
         self.assertEqual(r.status_code, 200, r.content[:300])
         q = r.json()["queued"]
@@ -130,7 +130,7 @@ class MotionScriptLocalOnlyTests(Base):
         self.assertEqual(self.only_ticket().store_id, self.store.pk)
 
     def test_a_missing_model_on_an_online_node_is_not_promised_to_wait(self):
-        """آزمون: a missing model on an online node is not promised to wait."""
+        """آزمون: مدلِ ناموجود روی گرهٔ آنلاین قولِ انتظار نمی‌گیرد."""
         from apps.motion import ai
 
         state = {"ready": False, "online": True, "has_model": False, "reason": "مدلِ متن روی گره نصب نیست", "wanted": "gemma3:12b", "model": "", "chain": [],
@@ -143,7 +143,7 @@ class MotionScriptLocalOnlyTests(Base):
         self.assertEqual(deferred.pending_count(), 0)
 
     def test_patch_from_chat_still_answers_with_the_rules(self):
-        """آزمون: patch from chat still answers with the rules."""
+        """آزمون: patch از چت هنوز با قاعده‌ها جواب می‌دهد."""
         from apps.motion import ai, specs
 
         spec = specs.normalize_spec({"style": "flat-vector", "aspect": "9:16", "lang": "fa", "fps": 30, "brand": {}, "scenes": ai.rules_scenes(self.IDEA)})
@@ -154,7 +154,7 @@ class MotionScriptLocalOnlyTests(Base):
 class UnavailableErrorTests(TestCase):
     """گروهِ آزمون‌های «خطای در دسترس نیست» — 2 آزمون."""
     def router(self):
-        """متدِ «router».
+        """مسیریابِ هوش‌مصنوعی برای آزمونِ خطای ناموجودی.
         خروجی: نتیجهٔ RoutedTextProvider.
         """
         from services.ai import routing
@@ -163,7 +163,7 @@ class UnavailableErrorTests(TestCase):
 
     @override_settings(AI_ROUTE_FORCE=True)
     def test_node_off_and_metis_forbidden_is_the_same_error_the_call_would_raise(self):
-        """آزمون: node off and metis forbidden is the same error the call would raise."""
+        """آزمون: گرهٔ خاموش و Metis ممنوع همان خطایی است که فراخوانی می‌انداخت."""
         node(online=False)
         err = self.router().unavailable_error()
         self.assertEqual(type(err).__name__, "AllProvidersFailed")
@@ -172,7 +172,7 @@ class UnavailableErrorTests(TestCase):
 
     @override_settings(AI_ROUTE_FORCE=True)
     def test_a_usable_path_means_no_error(self):
-        """آزمون: a usable path means no error."""
+        """آزمون: مسیرِ قابل‌استفاده یعنی خطایی نیست."""
         node(online=True)
         state = {"ready": True, "online": True, "has_model": True, "reason": "", "wanted": "gemma3:12b", "model": "qwen3:8b", "chain": ["qwen3:8b"],
                  "known_models": ["qwen3:8b"], "node": "gpu-1"}
@@ -190,7 +190,7 @@ class MotionStyleTests(Base):
                                                                    "accent2": "#e8c36a", "accent3": "#8a6a1f", "muted": "#9aa5b1"}})
 
     def test_describe_is_queued_when_both_paths_are_down_and_then_replaced_by_the_model_draft(self):
-        """آزمون: describe is queued when both paths are down and then replaced by the model draft."""
+        """آزمون: توصیف وقتی هر دو مسیر خاموش‌اند صف می‌شود و بعد با پیش‌نویسِ مدل جایگزین می‌شود."""
         from apps.motion import ai
 
         node(online=False)
@@ -212,7 +212,7 @@ class MotionStyleTests(Base):
         self.assertEqual(done["result"]["style"]["name_fa"], "سبکِ طلاییِ آزمون")
 
     def test_a_non_outage_failure_is_not_queued(self):
-        """آزمون: a non outage failure is not queued."""
+        """آزمون: شکستِ غیرِ قطعی صف نمی‌شود."""
         from apps.motion import ai
 
         node(online=False)
@@ -226,7 +226,7 @@ class MotionStyleTests(Base):
 class MotionCritiqueTests(Base):
     """گروهِ آزمون‌های «نقدِ موشن» — 2 آزمون."""
     def make_plan(self):
-        """ساختِ برنامه.
+        """طرحِ موشنِ نمونه می‌سازد.
         خروجی: نتیجهٔ create.
         اثر: نوشتن در دیتابیس؛ مدل‌ها: MotionPlan؛ فراخوانی‌ها: specs.normalize_spec،
         objects.create، ai.rules_scenes.
@@ -239,7 +239,7 @@ class MotionCritiqueTests(Base):
         return MotionPlan.objects.create(store=self.store, user=self.user, title="آزمون", spec=spec, critique={"state": "waiting", "message": "", "started_at": timezone.now().isoformat()})
 
     def test_no_model_queues_the_critique_durably_and_cancel_clears_it(self):
-        """آزمون: no model queues the critique durably and cancel clears it."""
+        """آزمون: نبودِ مدل نقد را ماندگار صف می‌کند و لغو آن را پاک می‌کند."""
         from apps.motion import ai, critique
 
         node(online=False)
@@ -264,7 +264,7 @@ class MotionCritiqueTests(Base):
         self.assertNotIn("queued", plan.critique)
 
     def test_the_queued_run_stays_queued_while_the_model_is_down_and_finishes_when_it_is_back(self):
-        """آزمون: the queued run stays queued while the model is down and finishes when it is back."""
+        """آزمون: اجرای صف‌دار تا خاموشیِ مدل می‌ماند و با بازگشتش تمام می‌شود."""
         from apps.motion import ai, critique
 
         node(online=False)
@@ -286,7 +286,7 @@ class MotionCritiqueTests(Base):
 class TrendResearchTests(Base):
     """گروهِ آزمون‌های «research trend» — 5 آزمون."""
     def llm_down(self, parkable=True):
-        """down مدل زبانی.
+        """شبیه‌سازیِ خاموشیِ مدلِ پژوهش (قابلِ پارک یا نه).
         ورودی: parkable = True؛ خروجی: نتیجهٔ object.
         """
         from apps.ai import research_llm
@@ -294,7 +294,7 @@ class TrendResearchTests(Base):
         return mock.patch.object(research_llm, "_probe", return_value=(False, "سرورِ پردازش خاموش است", parkable))
 
     def trend(self):
-        """متدِ «trend».
+        """یک ترندِ نمونه می‌سازد.
         خروجی: نتیجهٔ create.
         """
         from apps.ai.trend_models import Trend
@@ -302,7 +302,7 @@ class TrendResearchTests(Base):
         return Trend.objects.create(title="تمرین در خانه", region="IR", seen_at=timezone.now(), traffic="100+")
 
     def test_rank_is_queued_with_202_and_runs_when_the_model_is_back(self):
-        """آزمون: rank is queued with 202 and runs when the model is back."""
+        """آزمون: رتبه‌بندی با ۲۰۲ صف می‌شود و با بازگشتِ مدل اجرا می‌شود."""
         from apps.ai import research_llm, trends
 
         node(online=False)
@@ -322,7 +322,7 @@ class TrendResearchTests(Base):
             self.assertEqual(deferred.run(r2.json()["queued"]["uid"]), "requeued")
 
     def test_rank_without_a_parkable_reason_stays_a_503(self):
-        """آزمون: rank without a parkable reason stays a 503."""
+        """آزمون: رتبه‌بندی بدونِ دلیلِ قابل‌پارک ۵۰۳ می‌ماند."""
         node(online=False)
         self.trend()
         with self.llm_down(parkable=False):
@@ -331,7 +331,7 @@ class TrendResearchTests(Base):
         self.assertEqual(deferred.pending_count(), 0)
 
     def test_trend_ideas_keep_the_template_idea_and_queue_the_real_one(self):
-        """آزمون: trend ideas keep the template idea and queue the real one."""
+        """آزمون: ایده‌های ترند ایدهٔ الگویی را نگه می‌دارند و ایدهٔ واقعی را صف می‌کنند."""
         from apps.ai import trends
         from apps.ai.trend_models import TrendIdea
         from apps.products.models import Product
@@ -352,7 +352,7 @@ class TrendResearchTests(Base):
         self.assertTrue(deferred.is_outage(cm.exception))
 
     def test_instagram_trend_idea_is_queued_and_the_strict_run_refuses_a_template(self):
-        """آزمون: instagram trend idea is queued and the strict run refuses a template."""
+        """آزمون: ایدهٔ ترندِ اینستاگرام صف می‌شود و اجرای سخت‌گیر الگو را رد می‌کند."""
         from apps.ai import research_llm
         from apps.igtrends import ideas
         from apps.igtrends.models import IgTrendCluster
@@ -369,7 +369,7 @@ class TrendResearchTests(Base):
         self.assertTrue(deferred.is_outage(cm.exception))
 
     def test_competitor_check_is_queued_by_the_note_and_strict_run_raises(self):
-        """آزمون: competitor check is queued by the note and strict run raises."""
+        """آزمون: بررسیِ رقبا با یادداشت صف می‌شود و اجرای سخت‌گیر خطا می‌دهد."""
         from apps.ai import competitor_research, research_llm
         from apps.ai.competitor_models import Competitor, CompetitorProduct
         from apps.products.models import Product
@@ -399,7 +399,7 @@ class TrendResearchTests(Base):
 class MobileCallTests(Base):
     """گروهِ آزمون‌های «تماسِ mobile» — 5 آزمون."""
     def make_call(self, tmpdir):
-        """ساختِ تماس.
+        """یک تماسِ موبایلِ نمونه می‌سازد.
         ورودی: tmpdir؛ خروجی: tuple (2 مقدار).
         اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: MobileCall؛ فراخوانی‌ها: s.save،
         audio.write_bytes، objects.create.
@@ -415,7 +415,7 @@ class MobileCallTests(Base):
         return call, audio
 
     def test_asr_down_queues_the_call_and_the_queued_run_finishes_it(self):
-        """آزمون: asr down queues the call and the queued run finishes it."""
+        """آزمون: خاموشیِ ASR تماس را صف می‌کند و اجرای صف‌دار آن را تمام می‌کند."""
         from apps.mobile import asr, calls, notes, tasks
         from apps.mobile.models import MobileCall
 
@@ -438,7 +438,7 @@ class MobileCallTests(Base):
         self.assertEqual((call.status, call.summary, call.error), (MobileCall.Status.ANALYSED, "خلاصه", ""))
 
     def test_a_broken_audio_file_is_a_failure_not_a_promise(self):
-        """آزمون: a broken audio file is a failure not a promise."""
+        """آزمون: فایلِ صوتیِ خراب شکست است نه قول."""
         from apps.mobile import asr, calls, tasks
         from apps.mobile.models import MobileCall
 
@@ -452,7 +452,7 @@ class MobileCallTests(Base):
         self.assertEqual(deferred.pending_count(), 0)
 
     def test_transcribe_marks_a_waiting_node_parkable_and_a_file_problem_not(self):
-        """آزمون: transcribe marks a waiting node parkable and a file problem not."""
+        """آزمون: رونویسی گرهِ منتظر را قابلِ پارک و مشکلِ فایل را نه علامت می‌زند."""
         from apps.mobile import asr
 
         waiting = asr.AsrUnavailable("x", parkable=True)
@@ -468,7 +468,7 @@ class MobileCallTests(Base):
         self.assertIs(cm.exception.parkable, False, "an unreadable file does not get better with waiting")
 
     def test_notes_down_after_a_good_transcript_queues_only_the_notes(self):
-        """آزمون: notes down after a good transcript queues only the notes."""
+        """آزمون: خاموشیِ یادداشت‌ها بعد از رونویسیِ خوب فقط یادداشت‌ها را صف می‌کند."""
         from apps.mobile import asr, calls, notes, tasks
         from apps.mobile.models import MobileCall
 
@@ -484,7 +484,7 @@ class MobileCallTests(Base):
         self.assertEqual(deferred.pending_count(), 1)
 
     def test_cancel_does_not_leave_the_call_waiting(self):
-        """آزمون: cancel does not leave the call waiting."""
+        """آزمون: لغو تماس را منتظر نمی‌گذارد."""
         from apps.mobile import asr, calls, tasks
         from apps.mobile.models import MobileCall
 
@@ -503,7 +503,7 @@ class MobileCallTests(Base):
 class ShootVisionTests(Base):
     """گروهِ آزمون‌های «بیناییِ فیلم‌برداری» — 5 آزمون."""
     def session(self):
-        """نشست.
+        """جلسهٔ فیلم‌برداریِ نمونه برای آزمونِ بینایی می‌سازد.
         خروجی: نتیجهٔ create_session.
         اثر: نوشتن در دیتابیس؛ مدل‌ها: Product؛ فراخوانی‌ها: objects.create،
         services.create_session.
@@ -515,7 +515,7 @@ class ShootVisionTests(Base):
         return services.create_session(self.store, product, self.user, purpose="photos", analyze=False)
 
     def upload(self, session, keep=None):
-        """آپلود.
+        """یک برداشتِ نمونه آپلود می‌کند.
         ورودی: session، keep = None؛ خروجی: tuple (2 مقدار).
         فراخوانی‌ها: make_photo، services._finalize_photo.
         """
@@ -527,7 +527,7 @@ class ShootVisionTests(Base):
         return services._finalize_photo(session, part, shot, "upload", True), shot
 
     def test_vision_down_keeps_the_size_checks_and_queues_the_product_check(self):
-        """آزمون: vision down keeps the size checks and queues the product check."""
+        """آزمون: خاموشیِ بینایی بررسی‌های اندازه را نگه می‌دارد و بررسیِ محصول را صف می‌کند."""
         from apps.shoot import checks
 
         node(online=False)
@@ -544,7 +544,7 @@ class ShootVisionTests(Base):
         self.assertTrue(services.take_dict(take)["vision_pending"])
 
     def test_the_late_answer_flips_a_take_that_does_not_show_the_product(self):
-        """آزمون: the late answer flips a take that does not show the product."""
+        """آزمون: پاسخِ دیر برداشتی را که محصول را نشان نمی‌دهد وارونه می‌کند."""
         from apps.shoot import checks, services
 
         node(online=False)
@@ -572,7 +572,7 @@ class ShootVisionTests(Base):
         self.assertEqual(services.take_dict(take)["vision_pending"], False)
 
     def test_cancel_removes_the_pending_mark_and_keeps_the_size_checks(self):
-        """آزمون: cancel removes the pending mark and keeps the size checks."""
+        """آزمون: لغو علامتِ در انتظار را برمی‌دارد و بررسی‌های اندازه را نگه می‌دارد."""
         from apps.shoot import checks
 
         node(online=False)
@@ -586,7 +586,7 @@ class ShootVisionTests(Base):
         self.assertNotIn(QUEUED, take.checks["summary"])
 
     def test_no_queue_when_the_vision_failure_is_not_an_outage(self):
-        """آزمون: no queue when the vision failure is not an outage."""
+        """آزمون: وقتی شکستِ بینایی قطعی نیست صف نمی‌شود."""
         from apps.shoot import checks
 
         node(online=False)
@@ -597,7 +597,7 @@ class ShootVisionTests(Base):
         self.assertEqual(deferred.pending_count(), 0)
 
     def test_vision_probe_reports_an_outage_from_the_router_error(self):
-        """آزمون: vision probe reports an outage from the router error."""
+        """آزمون: probe ِ بینایی قطعی را از خطای مسیریاب گزارش می‌کند."""
         from apps.shoot import checks
         from services.ai import gateway
 
@@ -622,14 +622,14 @@ class TonightStatusTests(Base):
         self.addCleanup(self.latest.stop)
 
     def rows(self, **kw):
-        """ردیف‌ها.
+        """ردیف‌های گزارشِ «امشب» را می‌سازد.
         ورودی: **kw؛ خروجی: tuple (2 مقدار).
         """
         r = tonight.build(kw.get("pk"))
         return {s["key"]: s for s in r["steps"]}, r
 
     def test_node_off_with_waiting_jobs_is_waiting_not_in_progress(self):
-        """آزمون: node off with waiting jobs is waiting not in progress."""
+        """آزمون: گرهٔ خاموش با کارهای منتظر «منتظر» است نه «در حال انجام»."""
         ComputeNode.objects.create(name="DESKTOP-EAFBTGQ", capabilities={"agent": "2.10"}, last_seen=timezone.now() - timedelta(days=5))
         ComputeJob.objects.create(kind="comfy.graph", state=ComputeJob.State.QUEUED, queued_at=timezone.now())
         steps, r = self.rows()
@@ -638,7 +638,7 @@ class TonightStatusTests(Base):
         self.assertEqual([q["state"] for q in r["queue"] if q["kind"] == "comfy.graph"], ["waiting"])
 
     def test_empty_ai_queue_is_green_only_when_something_can_answer_or_ran(self):
-        """آزمون: empty ai queue is green only when something can answer or ran."""
+        """آزمون: صفِ هوش‌مصنوعیِ خالی فقط وقتی سبز است که چیزی بتواند جواب بدهد یا اجرا شده باشد."""
         ComputeNode.objects.create(name="DESKTOP-EAFBTGQ", capabilities={"agent": "2.10"}, last_seen=timezone.now() - timedelta(days=5))
         with mock.patch.object(deferred, "ai_ready", return_value=(False, "")), mock.patch.object(deferred, "recent_done_count", return_value=0):
             steps, _ = self.rows()
@@ -657,7 +657,7 @@ class TonightStatusTests(Base):
         self.assertIn("هنوز چیزی اجرا نشده", steps["ai_queue"]["detail"])
 
     def test_queued_requests_while_nothing_can_answer_are_waiting(self):
-        """آزمون: queued requests while nothing can answer are waiting."""
+        """آزمون: درخواست‌های صف‌دار وقتی چیزی جواب نمی‌دهد منتظرند."""
         node(online=False)
         deferred.defer("thumbs.ideas", self.store, {"topic": "x"}, user=self.user)
         with mock.patch.object(deferred, "ai_ready", return_value=(False, "")):
@@ -666,7 +666,7 @@ class TonightStatusTests(Base):
         self.assertEqual(steps["ai_queue"]["pending"], 1)
 
     def write_motion_manifest(self):
-        """نوشتنِ مانیفستِ موشن.
+        """manifest ِ موشن را برای آزمون می‌نویسد.
         اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: d.mkdir، write_text.
         """
         d = self.tmp / "up3d" / "downloads"
@@ -675,7 +675,7 @@ class TonightStatusTests(Base):
                                                            "browser": {"name": "b.zip", "size": 60_000_000}}), encoding="utf-8")
 
     def test_the_motion_bundle_is_one_of_the_planned_installs(self):
-        """آزمون: the motion bundle is one of the planned installs."""
+        """آزمون: بستهٔ موشن یکی از نصب‌های برنامه‌ریزی‌شده است."""
         self.write_motion_manifest()
         plan = tonight.planned_features()
         motion = [f for f in plan if f["feature"] == "motion"]
@@ -691,7 +691,7 @@ class TonightStatusTests(Base):
         self.assertIn(tonight.fa(len(plan)), r["checklist"][2]["detail"])
 
     def test_an_old_agent_without_the_motion_module_still_shows_the_row(self):
-        """آزمون: an old agent without the motion module still shows the row."""
+        """آزمون: عاملِ قدیمیِ بدونِ ماژولِ موشن هنوز ردیف را نشان می‌دهد."""
         self.write_motion_manifest()
         n = ComputeNode.objects.create(name="DESKTOP-EAFBTGQ", capabilities={"agent": "2.10", "bootstrap": {"v": 1, "features": {"crawl": {"title": "x", "state": "ready", "kinds": [], "applicable": True,
                                                                                                                                               "why": "", "items": []}}}},
@@ -721,7 +721,7 @@ class NightlyOutdatedTests(TestCase):
         self.addCleanup(ver.stop)
 
     def report(self, version="3.53", app_version=None, red=True):
-        """گزارش.
+        """گزارشِ آزمون‌های شبانه را با نسخه و قرمزی می‌سازد.
         ورودی: version = «3.53»، app_version = None، red = True.
         اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: write_text.
         """
@@ -736,7 +736,7 @@ class NightlyOutdatedTests(TestCase):
                                                                            "skipped": 0}}), encoding="utf-8")
 
     def test_red_from_an_older_version_is_outdated_not_red(self):
-        """آزمون: red from an older version is outdated not red."""
+        """آزمون: قرمزِ نسخهٔ قدیمی «کهنه» است نه قرمز."""
         self.report("3.53")
         s = ops_status.test_status()
         self.assertEqual(s["state"], "outdated")
@@ -744,19 +744,19 @@ class NightlyOutdatedTests(TestCase):
         self.assertEqual(s["current_version"], "3.60")
 
     def test_red_from_the_current_version_stays_red(self):
-        """آزمون: red from the current version stays red."""
+        """آزمون: قرمزِ نسخهٔ جاری قرمز می‌ماند."""
         self.report("3.60")
         self.assertEqual(ops_status.test_status()["state"], "red")
         self.report("3.53", app_version="3.60")                      # merged report: this app was re-tested on the current version and is still red
         self.assertEqual(ops_status.test_status()["state"], "red")
 
     def test_green_stays_green(self):
-        """آزمون: green stays green."""
+        """آزمون: سبز سبز می‌ماند."""
         self.report("3.53", red=False)
         self.assertEqual(ops_status.test_status()["state"], "green")
 
     def test_the_rerun_starts_once_per_version_with_only_the_red_apps(self):
-        """آزمون: the rerun starts once per version with only the red apps."""
+        """آزمون: اجرای دوباره در هر نسخه یک بار و فقط برای اپ‌های قرمز شروع می‌شود."""
         self.report("3.53")
         with mock.patch.object(ops_status.shutil, "which", return_value=None), mock.patch.object(ops_status.subprocess, "Popen") as popen:
             first = ops_status.maybe_rerun_red()
@@ -769,7 +769,7 @@ class NightlyOutdatedTests(TestCase):
         self.assertTrue(ops_status.test_status()["rerun"]["started"])
 
     def test_it_uses_a_separate_systemd_unit_so_a_deploy_restart_does_not_kill_it(self):
-        """آزمون: it uses a separate systemd unit so a deploy restart does not kill it."""
+        """آزمون: از یک unit ِ جدای systemd استفاده می‌کند تا ری‌استارتِ استقرار آن را نکشد."""
         self.report("3.53")
         with mock.patch.object(ops_status.shutil, "which", return_value="/usr/bin/systemd-run"), mock.patch.object(ops_status.subprocess, "run") as run:
             self.assertTrue(ops_status.maybe_rerun_red()["started"])
@@ -779,7 +779,7 @@ class NightlyOutdatedTests(TestCase):
         self.assertEqual(cmd[-1], str(self.script))
 
     def test_nothing_starts_when_green_running_current_or_the_script_is_missing(self):
-        """آزمون: nothing starts when green running current or the script is missing."""
+        """آزمون: وقتی سبز، در حال اجرا، جاری یا بدونِ اسکریپت است چیزی شروع نمی‌شود."""
         self.report("3.53", red=False)
         self.assertEqual(ops_status.maybe_rerun_red()["why"], "not-outdated")
         self.report("3.60")
@@ -792,7 +792,7 @@ class NightlyOutdatedTests(TestCase):
         self.assertEqual(ops_status.maybe_rerun_red()["why"], "no-script")
 
     def test_a_failed_spawn_does_not_burn_the_one_chance(self):
-        """آزمون: a failed spawn does not burn the one chance."""
+        """آزمون: spawn ِ ناموفق تنها فرصت را نمی‌سوزاند."""
         self.report("3.53")
         with mock.patch.object(ops_status.shutil, "which", return_value=None), mock.patch.object(ops_status.subprocess, "Popen", side_effect=OSError("boom")):
             self.assertFalse(ops_status.maybe_rerun_red()["started"])
@@ -800,7 +800,7 @@ class NightlyOutdatedTests(TestCase):
             self.assertTrue(ops_status.maybe_rerun_red()["started"])
 
     def test_test_mode_never_spawns(self):
-        """آزمون: test mode never spawns."""
+        """آزمون: حالتِ آزمون هرگز spawn نمی‌کند."""
         self.report("3.53")
         with override_settings(OPS_RERUN_FORCE=False):
             self.assertEqual(ops_status.maybe_rerun_red()["why"], "test-mode")
@@ -813,7 +813,7 @@ class RegistryTests(TestCase):
     NEW = ("motion.style", "motion.critique", "trends.rank", "trends.ideas", "igtrends.brief", "competitor.confirm", "mobile.call", "shoot.vision")
 
     def test_new_features_are_registered_with_labels_and_functions_that_exist(self):
-        """آزمون: new features are registered with labels and functions that exist."""
+        """آزمون: ویژگی‌های تازه با برچسب و توابعِ موجود ثبت شده‌اند."""
         import inspect
 
         for key in self.NEW:
@@ -827,5 +827,5 @@ class RegistryTests(TestCase):
         self.assertTrue(deferred.FEATURES["mobile.call"]["platform"])
 
     def test_sentence_for_the_owner_is_the_same_everywhere(self):
-        """آزمون: sentence for the owner is the same everywhere."""
+        """آزمون: جملهٔ مالک همه‌جا یکی است."""
         self.assertEqual(deferred.UI_TEXT, QUEUED)

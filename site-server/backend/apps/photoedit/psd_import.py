@@ -23,7 +23,7 @@ MAX_SIDE = 2048
 
 
 def _png(img: Image.Image) -> bytes:
-    """تابعِ «png». (داخلی)
+    """تصویر را به بایت‌های PNG تبدیل می‌کند.
     ورودی: img: Image.Image؛ خروجی: bytes.
     """
     buf = io.BytesIO()
@@ -43,7 +43,7 @@ def import_psd(store, user, raw: bytes, title: str = "") -> dict:
         notes.append(f"بوم از {W}×{H} به {size[0]}×{size[1]} کوچک شد")
 
     def upload(img: Image.Image, ttl: str):
-        """آپلود. (تودرتو)
+        """تصویرِ img را به‌عنوانِ آپلود (psd.png) در کتابخانهٔ فروشگاه ثبت می‌کند.
         ورودی: img: Image.Image، ttl: str؛ خروجی: نتیجهٔ add_upload.
         برمی‌گرداند: services.add_upload (store, user, SimpleUploadedFile ('psd.png', _png
         (img), content_type='image/png'), ttl)
@@ -89,7 +89,7 @@ def _paste_clipped(canvas: Image.Image, im: Image.Image, x: int, y: int) -> None
 
 
 def merged_array(img: Image.Image) -> np.ndarray:
-    """آرایهٔ ادغام‌شده.
+    """تصویر را به آرایهٔ RGB تبدیل می‌کند.
     ورودی: img: Image.Image؛ خروجی: np.ndarray.
     برمی‌گرداند: np.asarray (img.convert ('RGB'))
     """

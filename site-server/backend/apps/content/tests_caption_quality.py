@@ -37,7 +37,7 @@ class _Cap:
 
 
 def codes(cap, banned=None):
-    """کد‌ها.
+    """کدهای هشدارِ کپشن را برمی‌گرداند.
     ورودی: cap، banned = None؛ خروجی: list.
     """
     return [w["code"] for w in caption_guard.check(cap, banned)]
@@ -46,7 +46,7 @@ def codes(cap, banned=None):
 class HashtagRepairTests(SimpleTestCase):
     """گروهِ آزمون‌های «ترمیمِ hashtag» — 6 آزمون."""
     def test_glued_tags_are_split_at_word_boundaries(self):
-        """آزمون: glued tags are split at word boundaries."""
+        """آزمون: تگ‌های چسبیده در مرزِ واژه‌ها شکسته می‌شوند."""
         self.assertEqual(hashtags.repair("#برنامهورزشی"), "#برنامه_ورزشی")
         self.assertEqual(hashtags.repair("#هوشمصنوعی"), "#هوش_مصنوعی")
         self.assertEqual(hashtags.repair("#PDFبرندشده"), "#PDF_برند_شده")
@@ -55,28 +55,28 @@ class HashtagRepairTests(SimpleTestCase):
         self.assertEqual(hashtags.repair("برنامهغذایی"), "برنامه_غذایی")
 
     def test_good_tags_are_left_alone(self):
-        """آزمون: good tags are left alone."""
+        """آزمون: تگ‌های خوب دست‌نخورده می‌مانند."""
         for tag in ["#چغر", "#مربیگری", "#هوش_مصنوعی", "#pdf", "مربی", "هوش مصنوعی", "#ریلز", "#بدنسازی"]:
             self.assertEqual(hashtags.clean(hashtags.repair(tag)), hashtags.clean(tag), tag)
 
     def test_an_unknown_word_is_never_cut(self):
-        """آزمون: an unknown word is never cut."""
+        """آزمون: واژهٔ ناشناخته هرگز بریده نمی‌شود."""
         self.assertEqual(hashtags.repair("#کارشناسارشد"), "#کارشناسارشد")
         self.assertEqual(hashtags.repair("#برنامهنویسی"), "#برنامهنویسی")
 
     def test_spaces_become_underscores_like_instagram_wants(self):
-        """آزمون: spaces become underscores like instagram wants."""
+        """آزمون: فاصله‌ها آن‌طور که اینستاگرام می‌خواهد به زیرخط تبدیل می‌شوند."""
         self.assertEqual(hashtags.clean("# هوش  مصنوعی"), "هوش_مصنوعی")
         self.assertEqual(hashtags.repair_all(["چغر", "هوش مصنوعی", "#برنامهورزشی", "", None, 5]),
                          ["چغر", "هوش_مصنوعی", "#برنامه_ورزشی"])
 
     def test_typed_text_is_parsed_into_tags(self):
-        """آزمون: typed text is parsed into tags."""
+        """آزمون: متنِ تایپ‌شده به تگ پارس می‌شود."""
         self.assertEqual(hashtags.parse("#چغر #برنامه_ورزشی،#مربی"), ["#چغر", "#برنامه_ورزشی", "#مربی"])
         self.assertEqual(hashtags.parse("چغر، برنامه ورزشی\nمربی"), ["چغر", "برنامه ورزشی", "مربی"])
 
     def test_a_long_unexplained_tag_is_reported_as_glued(self):
-        """آزمون: a long unexplained tag is reported as glued."""
+        """آزمون: تگِ بلندِ بی‌توضیح «چسبیده» گزارش می‌شود."""
         self.assertTrue(hashtags.is_glued("#مربیگریآنلاینحرفهایایران"))
         self.assertFalse(hashtags.is_glued("#مربیگری"))
         self.assertFalse(hashtags.is_glued("#مربی_بدنسازی_حرفه_ای"))
@@ -85,19 +85,19 @@ class HashtagRepairTests(SimpleTestCase):
 class GuardRoundTwoTests(SimpleTestCase):
     """گروهِ آزمون‌های «two دورِ نگهبان» — 6 آزمون."""
     def test_an_image_instruction_in_the_post_is_flagged(self):
-        """آزمون: an image instruction in the post is flagged."""
+        """آزمون: دستورِ تصویر در پست علامت می‌خورد."""
         # caption #33 and #21 of the flagship product
         self.assertIn("image_prompt", codes(_Cap(medium="بازبینی کنید. بدون آدم، فقط فضای باشگاه و تبلت. 📱")))
         self.assertIn("image_prompt", codes(_Cap(medium="بدونِ نیاز به نوشتن دستی، فقط فضای باشگاه و تبلت کافی است.")))
         self.assertNotIn("image_prompt", codes(_Cap(medium="بدون نیاز به نوشتن دستی؛ پیش‌نویس را بازبینی کن.")))
 
     def test_glued_hashtags_are_flagged_and_good_ones_are_not(self):
-        """آزمون: glued hashtags are flagged and good ones are not."""
+        """آزمون: هشتگ‌های چسبیده علامت می‌خورند و خوب‌ها نه."""
         self.assertIn("glued_hashtag", codes(_Cap(tags=["#چغر", "#برنامهورزشی", "#PDFبرندشده"])))
         self.assertNotIn("glued_hashtag", codes(_Cap(tags=["چغر", "برنامه ورزشی", "#مربی_بدنسازی", "pdf"])))
 
     def test_a_long_text_cut_in_the_middle_is_flagged(self):
-        """آزمون: a long text cut in the middle is flagged."""
+        """آزمون: متنِ بلندِ وسطِ جمله بریده علامت می‌خورد."""
         cut = "چغر ابزاری جدید برای مربیان است که به شما کمک می‌کند برنامه ورزشی را سریع‌تر بنویسید. " * 2 + "فقط فضای باشایگاه و تبلت کافی است"
         self.assertIn("truncated", codes(_Cap(long=cut)))
         done = cut + "."
@@ -107,7 +107,7 @@ class GuardRoundTwoTests(SimpleTestCase):
         self.assertNotIn("truncated", codes(_Cap(long="لینک در بایو")))
 
     def test_a_price_in_the_text_asks_for_confirmation(self):
-        """آزمون: a price in the text asks for confirmation."""
+        """آزمون: قیمت در متن تأیید می‌خواهد."""
         warned = caption_guard.check(_Cap(medium="هزینه: ۵۰ توکن = ۶۰۰٬۰۰۰ تومان."))
         self.assertEqual([w["code"] for w in warned], ["price_check"])
         self.assertIn("۶۰۰٬۰۰۰ تومان", warned[0]["message"])
@@ -115,13 +115,13 @@ class GuardRoundTwoTests(SimpleTestCase):
         self.assertNotIn("price_check", codes(_Cap(medium="شروع رایگان است؛ ۵۰ توکن.")))
 
     def test_a_denied_banned_claim_in_a_caption_is_not_flagged(self):
-        """آزمون: a denied banned claim in a caption is not flagged."""
+        """آزمون: ادعای ممنوعِ منفی در کپشن علامت نمی‌خورد."""
         banned = ["جایگزین مربی", "تضمین"]
         self.assertNotIn("banned", codes(_Cap(medium="چغر جایگزینِ مربی نیست؛ ما نتیجه را تضمین نمی‌کنیم."), banned))
         self.assertIn("banned", codes(_Cap(medium="نتیجه را تضمین می‌کنیم."), banned))
 
     def test_the_brands_own_clean_captions_have_no_warnings(self):
-        """آزمون: the brands own clean captions have no warnings."""
+        """آزمون: کپشن‌های تمیزِ خودِ برند هشدار ندارند."""
         cap = _Cap(
             short="چغر؛ دستیار هوش مصنوعیِ مربی‌ها. پیش‌نویسِ برنامه در کمتر از یک دقیقه؛ تصمیمِ نهایی با خودِ تو.",
             medium="خروجیِ چغر یک PDFِ حرفه‌ای و قابل‌چاپ است؛ نامِ هر حرکت هم لینکِ آموزشِ همان حرکت است.",
@@ -152,13 +152,13 @@ class CaptionEditApiTests(TestCase):
         self.url = f"/api/v1/products/{self.product.pk}/captions/{self.caption.pk}/"
 
     def test_the_list_shows_glued_hashtags_repaired(self):
-        """آزمون: the list shows glued hashtags repaired."""
+        """آزمون: فهرست هشتگ‌های چسبیدهٔ اصلاح‌شده را نشان می‌دهد."""
         r = self.api.get(f"/api/v1/products/{self.product.pk}/captions/")
         self.assertEqual(r.data[0]["hashtags"], ["#برنامه_ورزشی", "#هوش_مصنوعی", "چغر"])
         self.assertIn("glued_hashtag", {w["code"] for w in r.data[0]["warnings"]})
 
     def test_rewriting_a_caption_clears_the_warnings(self):
-        """آزمون: rewriting a caption clears the warnings."""
+        """آزمون: بازنویسیِ کپشن هشدارها را پاک می‌کند."""
         r = self.api.patch(self.url, {
             "medium_text": "هزینه: ۵۰ توکن = ۶۰۰٬۰۰۰ تومان.",
             "hashtags": "#چغر #برنامه_ورزشی #هوشمصنوعی",
@@ -176,14 +176,14 @@ class CaptionEditApiTests(TestCase):
         self.assertEqual(self.caption.short_text, "یک دقیقه کافی است!")
 
     def test_hashtags_can_be_sent_as_a_list(self):
-        """آزمون: hashtags can be sent as a list."""
+        """آزمون: هشتگ‌ها را می‌شود به‌صورتِ فهرست فرستاد."""
         r = self.api.patch(self.url, {"hashtags": ["چغر", "هوش مصنوعی", "چغر"]}, format="json")
         self.assertEqual(r.status_code, 200)
         self.caption.refresh_from_db()
         self.assertEqual(self.caption.hashtags, ["چغر", "هوش_مصنوعی"])
 
     def test_bad_requests_get_a_persian_400_and_write_nothing(self):
-        """آزمون: bad requests get a persian 400 and write nothing."""
+        """آزمون: درخواست‌های بد ۴۰۰ِ فارسی می‌گیرند و چیزی نمی‌نویسند."""
         for body, code in [
             ({}, "nothing_to_change"),
             ({"short_text": "", "medium_text": "", "long_text": ""}, "empty_caption"),
@@ -197,7 +197,7 @@ class CaptionEditApiTests(TestCase):
         self.assertEqual(self.caption.short_text, "یک دقیقه کافی است!")
 
     def test_someone_who_does_not_own_the_product_cannot_edit(self):
-        """آزمون: someone who does not own the product cannot edit."""
+        """آزمون: کسی که محصول را ندارد نمی‌تواند ویرایش کند."""
         self.api.force_authenticate(self.other)
         r = self.api.patch(self.url, {"short_text": "x"}, format="json")
         self.assertEqual(r.status_code, 404)
@@ -205,7 +205,7 @@ class CaptionEditApiTests(TestCase):
         self.assertEqual(self.caption.short_text, "یک دقیقه کافی است!")
 
     def test_a_caption_of_another_product_is_not_reachable(self):
-        """آزمون: a caption of another product is not reachable."""
+        """آزمون: کپشنِ محصولِ دیگر در دسترس نیست."""
         other_product = Product.objects.create(store=self.store, name="دیگری", price=1)
         r = self.api.patch(
             f"/api/v1/products/{other_product.pk}/captions/{self.caption.pk}/", {"short_text": "x"}, format="json",

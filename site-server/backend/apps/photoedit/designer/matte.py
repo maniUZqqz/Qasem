@@ -26,7 +26,7 @@ SIDE = 512
 
 
 def _fill_holes(m: np.ndarray) -> np.ndarray:
-    """holes پرکردن. (داخلی)
+    """حفره‌های داخلِ ماسکِ دودویی را (فرایندِ flood-fill از لبه‌ها) پر می‌کند.
     ورودی: m: np.ndarray؛ خروجی: np.ndarray.
     فراخوانی‌ها: np.zeros، cv2.floodFill، cv2.bitwise_not، cv2.bitwise_or.
     """

@@ -43,7 +43,7 @@ class AIUnavailable(RuntimeError):
 # ───────────────────────────── واقعیت‌های فروشگاه / محصول
 
 def facts_of(store, product=None) -> dict:
-    """واقعیت‌ها.
+    """واقعیت‌های فروشگاه/محصول (نام، حوزه، قیمت، ...) را برای ایده‌پردازی جمع می‌کند.
     ورودی: store، product = None؛ خروجی: dict.
     """
     prof = getattr(store, "profile", None)
@@ -69,7 +69,7 @@ def price_text(product) -> str:
 # ───────────────────────────── پرسش از هوش مصنوعی
 
 def _prompt(topic: str, fmt_title: str, styles: list[str], facts: dict, count: int, number, other: str) -> str:
-    """پرامپت. (داخلی)
+    """پرامپتِ ایده‌پردازیِ هوش‌مصنوعی را از موضوع، قالب، سبک‌ها و واقعیت‌ها می‌سازد.
     ورودی: topic: str، fmt_title: str، styles: list[str]، facts: dict، count: int، number،
     other: str؛ خروجی: str.
     """
@@ -124,7 +124,7 @@ def _default_ask(store, prompt: str) -> tuple[dict, dict]:
 # ───────────────────────────── وارسیِ جوابِ هوش مصنوعی
 
 def _fa(text) -> str:
-    """فارسی. (داخلی)
+    """متن را پاک و ارقام را فارسی می‌کند.
     ورودی: text؛ خروجی: str.
     برمی‌گرداند: typo.to_fa_digits (typo.clean (text))
     """
@@ -132,7 +132,7 @@ def _fa(text) -> str:
 
 
 def _risky(text: str, source: str) -> bool:
-    """تابعِ «risky». (داخلی)
+    """آیا متن ادعای «پرخطر» دارد که در منبع نیست؟ (RISKY).
     ورودی: text: str، source: str؛ خروجی: bool.
     برمی‌گرداند: any ((w in text and w not in source for w in RISKY))
     """
@@ -161,7 +161,7 @@ def clean_ai_ideas(parsed, *, fmt: str, source_text: str) -> list[dict]:
         style = raw.get("style") if raw.get("style") in STYLES else pref[i % len(pref)]
 
         def field(name, limit):
-            """فیلد. (تودرتو)
+            """یک فیلد از پاسخِ مدل را (بدونِ ایموجی، با ارقامِ فارسی و سقفِ طول) تمیز می‌کند.
             ورودی: name، limit.
             فراخوانی‌ها: _risky، phrases.clip، _fa.
             """
@@ -290,7 +290,7 @@ def deferred_ideas(store, *, topic: str = "", product_id=None, fmt: str = "youtu
 
 
 def moodboard(sample_url) -> list[dict]:
-    """مودبورد.
+    """moodboard: نمونه‌های رنگ/حالِ‌وهوا برای پنل (archetypes.public).
     ورودی: sample_url؛ خروجی: list[dict].
     برمی‌گرداند: archetypes.public (sample_url)
     """

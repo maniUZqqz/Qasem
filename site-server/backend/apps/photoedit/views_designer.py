@@ -53,7 +53,7 @@ def ai_status(store) -> dict:
 
 
 def _nudge(d: PhotoDesign) -> None:
-    """هل‌دادن. (داخلی)
+    """طراحیِ خودکار را برای پردازش سریع هل می‌دهد (تسک در صف)؛ خطا ⇒ نادیده.
     ورودی: d: PhotoDesign.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: d.save، _dispatch، logger.exception.
     """
@@ -177,7 +177,7 @@ class DesignView(APIView):
     permission_classes = [IsAuthenticated]
 
     def _get(self, request, store_id, pk, write=False):
-        """گرفتن. (داخلی)
+        """طراحیِ خودکارِ pk را فقط در همین فروشگاه برمی‌دارد (با دسترسیِ «محتوا»).
         ورودی: request، store_id، pk، write = False؛ خروجی: نتیجهٔ first.
         """
         store = access.get_store(request.user, store_id, access.CONTENT, write=write)
@@ -309,7 +309,7 @@ class SettingsView(APIView):
 # ───────────────────────────── طراحیِ گروهی — نوبت ۴
 
 def _batch(request, store_id, pk, write=False):
-    """دسته. (داخلی)
+    """دستهٔ طراحیِ pk را فقط در همین فروشگاه برمی‌دارد (با دسترسیِ «محتوا»).
     ورودی: request، store_id، pk، write = False؛ خروجی: نتیجهٔ first.
     """
     store = access.get_store(request.user, store_id, access.CONTENT, write=write)

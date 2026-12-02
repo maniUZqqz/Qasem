@@ -27,7 +27,7 @@ class DownloadUrls(Base):
     test_doubled_prefix_is_a_404_so_the_strip_is_needed.
     """
     def test_every_render_kind_downloads_through_its_urls_download(self):
-        """آزمون: every render kind downloads through its urls download."""
+        """آزمون: هر نوعِ رندر از نشانیِ دانلودِ خودش دانلود می‌شود."""
         c = self.make()
         cid = c["id"]
         outs = {
@@ -51,7 +51,7 @@ class DownloadUrls(Base):
                 self.assertGreater(len(body), 200)
 
     def test_doubled_prefix_is_a_404_so_the_strip_is_needed(self):
-        """آزمون: doubled prefix is a 404 so the strip is needed."""
+        """آزمون: پیشوندِ دوبار ۴۰۴ می‌دهد، پس حذفِ آن لازم است."""
         c = self.make()
         r = self.api.post(f"{self.base}/characters/{c['id']}/sticker/", {"pose": "wave"}, format="json")
         url = r.json()["urls"]["download"]
@@ -64,13 +64,13 @@ class ConceptPreviewShowsTheProp(Base):
     test_concept_items_name_the_prop_in_persian.
     """
     def test_preview_pose_holds_the_prop(self):
-        """آزمون: preview pose holds the prop."""
+        """آزمون: ژستِ پیش‌نمایش وسیله را در دست نگه می‌دارد."""
         self.assertEqual(concepts.preview_pose({"prop": "dumbbell"}), "stand")
         self.assertEqual(concepts.preview_pose({"prop": "none"}), "wave")
         self.assertEqual(concepts.preview_pose({}), "wave")
 
     def test_a_dumbbell_concept_really_draws_the_dumbbell(self):
-        """آزمون: a dumbbell concept really draws the dumbbell."""
+        """آزمون: ایدهٔ «دمبل» واقعاً دمبل می‌کشد."""
         doc = D.normalize({"name": "مربی", **D.role_look("coach"), "prop": "dumbbell"})
         _img, info = R.sticker(doc, pose=concepts.preview_pose(doc), expression="happy", height_px=420)
         self.assertEqual(info["prop"], "dumbbell")
@@ -78,7 +78,7 @@ class ConceptPreviewShowsTheProp(Base):
         self.assertEqual(info["prop"], "none", "سلام دستِ خالی است؛ برای همین کارتِ ایده نباید با سلام نشان داده شود")
 
     def test_concept_items_name_the_prop_in_persian(self):
-        """آزمون: concept items name the prop in persian."""
+        """آزمون: آیتم‌های ایده وسیله را به فارسی نام می‌برند."""
         r = self.api.post(f"{self.base}/concepts/", {"description": "مربیِ خندانِ موبلند با هدبندِ فیروزه‌ای و دمبل"}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         for o in r.json()["options"]:
@@ -99,13 +99,13 @@ class StableCover(Base):
     test_choosing_a_concept_leaves_a_bust_cover.
     """
     def cover(self, cid):
-        """پوشش.
+        """جلدِ شخصیت را از API می‌گیرد.
         ورودی: cid؛ خروجی: نتیجهٔ json.
         """
         return self.api.get(f"{self.base}/characters/{cid}/").json()
 
     def test_cover_is_the_clean_bust_not_the_newest_render(self):
-        """آزمون: cover is the clean bust not the newest render."""
+        """آزمون: جلد نیم‌تنهٔ تمیز است نه تازه‌ترین رندر."""
         cid = self.make()["id"]
         self.assertEqual(self.cover(cid)["cover_kind"], "")
         self.assertIsNone(self.cover(cid)["cover"])
@@ -125,7 +125,7 @@ class StableCover(Base):
         self.assertEqual(again["cover"], first["cover"])
 
     def test_cover_goes_stale_after_an_edit_and_is_rebuilt(self):
-        """آزمون: cover goes stale after an edit and is rebuilt."""
+        """آزمون: جلد بعد از ویرایش کهنه می‌شود و دوباره ساخته می‌شود."""
         cid = self.make()["id"]
         first = self.api.post(f"{self.base}/characters/{cid}/cover/", {}, format="json").json()
         self.assertEqual(first["cover_kind"], "bust")
@@ -137,7 +137,7 @@ class StableCover(Base):
         self.assertNotEqual(fresh["cover"], first["cover"])
 
     def test_cover_endpoint_is_cached_and_refused_for_strangers(self):
-        """آزمون: cover endpoint is cached and refused for strangers."""
+        """آزمون: نقطهٔ پایانیِ جلد کَش دارد و برای غریبه‌ها رد می‌شود."""
         cid = self.make()["id"]
         a = self.api.post(f"{self.base}/characters/{cid}/cover/", {}, format="json").json()
         b = self.api.post(f"{self.base}/characters/{cid}/cover/", {}, format="json").json()
@@ -150,7 +150,7 @@ class StableCover(Base):
         self.assertIn(stranger.post(f"{self.base}/characters/{cid}/cover/", {}, format="json").status_code, (403, 404))
 
     def test_choosing_a_concept_leaves_a_bust_cover(self):
-        """آزمون: choosing a concept leaves a bust cover."""
+        """آزمون: انتخابِ ایده نیم‌تنهٔ جلد را می‌گذارد."""
         cid = self.api.post(f"{self.base}/concepts/", {"description": "فروشندهٔ عینکی با کلاه"}, format="json").json()["id"]
         r = self.api.post(f"{self.base}/concepts/{cid}/choose/", {"index": 0}, format="json")
         self.assertEqual(r.status_code, 201, r.content)

@@ -37,7 +37,8 @@ def selftest_when_online() -> dict:
 
 @shared_task(ignore_result=True, soft_time_limit=900)
 def poll_thumb_task(thumb_id: int, started: str | None = None) -> None:
-    """تسکِ Celery: پایشِ تسکِ بندانگشتی.
+    """تسکِ Celery: تامنیلِ منتظرِ پس‌زمینهٔ هوش‌مصنوعی را تا رسیدنِ تصویر پیگیری می‌کند و در پایان
+    رندرِ نهایی را می‌سازد.
     ورودی: thumb_id: int، started: str | None = None.
     مدل‌ها: Thumbnail؛ فراخوانی‌ها: shared_task، services.refresh، services.kick_poll،
     logger.info، datetime.fromisoformat.

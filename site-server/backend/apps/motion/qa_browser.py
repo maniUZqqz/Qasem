@@ -26,7 +26,7 @@ QA_SCALE = 0.5
 
 
 def available() -> tuple[bool, str]:
-    """در دسترس.
+    """آیا بستهٔ رندرِ سایت برای اندازه‌گیریِ QA آماده است؟ برمی‌گرداند (بله/نه، دلیل).
     خروجی: tuple[bool, str].
     فراخوانی‌ها: runner.site_status، runner.tools_dir.
     """
@@ -39,7 +39,7 @@ def available() -> tuple[bool, str]:
 
 
 def media_dir_for(store_pk: int, tag: str) -> Path:
-    """پوشهٔ رسانه برای.
+    """پوشهٔ خروجیِ اندازه‌گیری‌های فروشگاه با برچسب tag (زیرِ MEDIA_ROOT/generated/motion).
     ورودی: store_pk: int، tag: str؛ خروجی: Path.
     برمی‌گرداند: Path (settings.MEDIA_ROOT) / 'generated' / 'motion' / str (store_pk) / 'qa' /
     tag
@@ -48,7 +48,7 @@ def media_dir_for(store_pk: int, tag: str) -> Path:
 
 
 def rel_of(path: Path) -> str:
-    """نسبی.
+    """مسیرِ نسبیِ فایل به MEDIA_ROOT؛ بیرونِ آن ⇒ رشتهٔ مطلق.
     ورودی: path: Path؛ خروجی: str.
     """
     try:
@@ -69,7 +69,7 @@ def make_measure(store, *, workdir: Path, media_dir: Path | None = None, prefix:
     cache: dict = {}
 
     def measure(spec: dict) -> list:
-        """اندازه‌گیری. (تودرتو)
+        """اندازه‌گیریِ فریم‌های واقعیِ طرح (جعبه‌ها) را با بسته‌ی QA انجام می‌دهد؛ آماده نبود ⇒ فهرستِ خالی.
         ورودی: spec: dict؛ خروجی: list.
         اثر: نوشتن/حذفِ فایل یا پوشه؛ خطا: runner.RenderError؛ فراخوانی‌ها: available،
         timeline.compute، runner.RenderError، qa.frame_signature، shutil.rmtree، mkdir.

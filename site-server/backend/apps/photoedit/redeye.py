@@ -31,7 +31,7 @@ MAX_EYES = 16
 
 
 def smoothstep(e0: float, e1: float, x):
-    """نرم‌پله.
+    """تابعِ smoothstep بین e0 و e1 روی آرایه.
     ورودی: e0: float، e1: float، x.
     """
     t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
@@ -51,7 +51,7 @@ def eye_box(eye: dict, W: int, H: int):
 
 
 def union_box(eyes: list[dict], W: int, H: int):
-    """کادرِ اجتماع.
+    """کادرِ ترکیبیِ چشم‌ها را (بدونِ چشمِ نامعتبر) برمی‌گرداند.
     ورودی: eyes: list[dict]، W: int، H: int؛ خروجی: None | tuple (4 مقدار).
     فراخوانی‌ها: eye_box.
     """
@@ -91,7 +91,7 @@ def fix_region(rgb: np.ndarray, ox: int, oy: int, eyes: list[dict], amount: floa
 def reference_pixel(rgb, px: float, py: float, eye: dict, amount: float, darken: float, W: int, H: int):
     """همان فرمول با ریاضیِ خالصِ پایتون برای یک پیکسل (px، py = مرکزِ پیکسل به px)؛ برای آزمون و مستند."""
     def ss(e0, e1, x):
-        """تابعِ «ss». (تودرتو)
+        """smoothstep اسکالر بین e0 و e1 برای پیکسلِ مرجع.
         ورودی: e0، e1، x.
         """
         t = min(1.0, max(0.0, (x - e0) / (e1 - e0)))

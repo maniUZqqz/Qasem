@@ -66,7 +66,7 @@ STATS_NAME = "retention.json"
 
 
 def jobs_dir() -> Path:
-    """پوشهٔ کار‌ها.
+    """پوشهٔ فایل‌های کارها (data/compute/jobs).
     خروجی: Path.
     برمی‌گرداند: SV.data_root () / 'compute' / 'jobs'
     """
@@ -74,7 +74,7 @@ def jobs_dir() -> Path:
 
 
 def stats_path() -> Path:
-    """مسیرِ آمار.
+    """مسیرِ فایلِ آمارِ نگه‌داری.
     خروجی: Path.
     برمی‌گرداند: SV.data_root () / 'compute' / STATS_NAME
     """
@@ -82,7 +82,7 @@ def stats_path() -> Path:
 
 
 def dir_size(path) -> int:
-    """اندازهٔ پوشه.
+    """حجمِ کلِ فایل‌های یک پوشه (بایت).
     ورودی: path؛ خروجی: int.
     فراخوانی‌ها: os.walk، path.getsize.
     """
@@ -171,7 +171,7 @@ def plan(job, now) -> dict:
 
 
 def why_text(why: str, job) -> str:
-    """چرا (متن).
+    """دلیلِ ماندن/پاک‌شدنِ پوشهٔ کار را به متنِ فارسی برمی‌گرداند. (متن)
     ورودی: why: str، job؛ خروجی: str.
     """
     if why == "taken":
@@ -258,7 +258,7 @@ def _prune_rows(now, deadline) -> int:
 
 
 def load_stats() -> dict:
-    """بارگذاریِ آمار.
+    """آمارِ نگه‌داریِ آخرین اجرا را می‌خواند؛ خطا ⇒ {}.
     خروجی: dict.
     فراخوانی‌ها: read_text، stats_path.
     """
@@ -269,7 +269,7 @@ def load_stats() -> dict:
 
 
 def save_stats(stats: dict) -> None:
-    """ذخیرهٔ آمار.
+    """آمارِ نگه‌داری را می‌نویسد.
     ورودی: stats: dict.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: stats_path، parent.mkdir، tmp.write_text،
     logger.warning.

@@ -14,7 +14,7 @@ PROBE = "dillionverma/marquee"
 
 
 def _available(node):
-    """در دسترس. (داخلی)
+    """آیا گره کارِ خزندهٔ 21st.dev را بلد است؟ (از kinds).
     ورودی: node؛ خروجی: tuple (2 مقدار).
     """
     kinds = (node.capabilities or {}).get("kinds")
@@ -24,7 +24,7 @@ def _available(node):
 
 
 def build(ctx):
-    """ساخت.
+    """مشخصاتِ کارِ خزش (یک شناسهٔ سالم، md و page) را می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     return Spec(KIND, {"ids": [PROBE], "want": "md,page", "delay_s": 1.5, "selftest": True}, timeout_s=900)
@@ -49,7 +49,7 @@ def judge(data) -> tuple[bool, str]:
 
 
 def check(ctx, job):
-    """بررسی.
+    """نتیجهٔ خزش (results.json) را می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.read_json، judge، Verdict.passed، Verdict.failed، c21_node.ingest_results.
     """

@@ -36,7 +36,7 @@ TIMEOUT_S = 900
 
 
 def spec(caps=None) -> dict:
-    """مشخصات.
+    """مشخصاتِ کارِ خودآزمونِ «پس‌زمینهٔ هوش‌مصنوعی» را برای گره می‌سازد.
     ورودی: caps = None؛ خروجی: dict.
     فراخوانی‌ها: aibg.txt2img_choice، aibg.build_graph، aibg.node_caps.
     """

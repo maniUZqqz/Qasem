@@ -67,7 +67,7 @@ SAFE_FIRST = ("cinematic_realistic", "documentary_real", "photoreal_cgi", "noir_
 
 
 def safe_names(limit: int = 4) -> list[str]:
-    """نام‌های امن.
+    """نامِ فارسیِ حداکثر limit سبکِ «امنِ محصول» (برای پیشنهاد در پیامِ رد).
     ورودی: limit: int = 4؛ خروجی: list[str].
     """
     safe = [k for k, s in library.STYLES.items() if s["product_safe"]]
@@ -76,7 +76,7 @@ def safe_names(limit: int = 4) -> list[str]:
 
 
 def refusal_text(look_name: str) -> str:
-    """امتناع (متن).
+    """متنِ رد: این سبک برای عکسِ محصول مناسب نیست و چند سبکِ امن پیشنهاد می‌شود. (متن)
     ورودی: look_name: str؛ خروجی: str.
     فراخوانی‌ها: safe_names.
     """
@@ -87,7 +87,7 @@ def refusal_text(look_name: str) -> str:
 
 
 def _drop(fragments: list[str], *patterns: re.Pattern) -> list[str]:
-    """حذف. (داخلی)
+    """قطعه‌هایی از پرامپت را که با هر الگوی داده‌شده جور باشند حذف می‌کند.
     ورودی: fragments: list[str]، *patterns؛ خروجی: list[str].
     برمی‌گرداند: [f for f in fragments if not any ((p.search (f) for p in patterns))]
     """
@@ -144,7 +144,7 @@ def _theme_words(th: dict | None) -> str:
 
 
 def brand_colors(store) -> list[str]:
-    """رنگ‌های برند.
+    """رنگ‌های برندِ فروشگاه (کیتِ برند)؛ بدونِ فروشگاه ⇒ [].
     ورودی: store؛ خروجی: list[str].
     فراخوانی‌ها: re.fullmatch.
     """
@@ -192,7 +192,7 @@ def ensure_in_prompt(prompt_en: str, c: dict) -> str:
 
 
 def merge_negative(negative_en: str, c: dict) -> str:
-    """ادغامِ negative.
+    """پرامپتِ منفیِ سبک را با موردهای ترکیبِ جاری ادغام می‌کند.
     ورودی: negative_en: str، c: dict؛ خروجی: str.
     برمی‌گرداند: library.join (negative_en, c['negative'])
     """

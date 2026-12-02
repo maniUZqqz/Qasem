@@ -42,7 +42,7 @@ VERB_WORDS = frozenset("""کنیم کنید کنم کنند کند بکنیم ب
 
 
 def is_verb(word: str) -> bool:
-    """آیا «verb» برقرار است؟
+    """آیا واژه فعل است؟ (فهرستِ فعل‌ها)
     ورودی: word: str؛ خروجی: bool.
     فراخوانی‌ها: norm.
     """
@@ -69,7 +69,7 @@ def norm(word: str) -> str:
 
 
 def is_func(word: str) -> bool:
-    """آیا «func» برقرار است؟
+    """آیا واژه از واژه‌های ربطیِ بی‌بار (حرفِ اضافه و ...) است؟
     ورودی: word: str؛ خروجی: bool.
     برمی‌گرداند: norm (word) in FUNC
     """
@@ -84,7 +84,7 @@ def dangling(word: str) -> bool:
 
 
 def _clean(text) -> str:
-    """پاک‌سازی. (داخلی)
+    """عبارت را از نقل‌قول‌ها و نویسه‌های اضافه پاک می‌کند.
     ورودی: text؛ خروجی: str.
     """
     t = _QUOTES.sub("", typo.clean(text))
@@ -102,7 +102,7 @@ def split_paren(text, clause: bool = True) -> tuple[str, str]:
     inner: list[str] = []
 
     def take(m):
-        """برداشتن. (تودرتو)
+        """مقدارِ داخلِ پرانتز را به فهرستِ inner می‌افزاید.
         ورودی: m؛ خروجی: str.
         """
         inner.append((m.group(1) or m.group(2) or "").strip())
@@ -124,7 +124,7 @@ def split_paren(text, clause: bool = True) -> tuple[str, str]:
 
 
 def _chars(ws: list[str]) -> int:
-    """نویسه‌ها. (داخلی)
+    """شمارِ نویسه‌های واژه‌ها با فاصله.
     ورودی: ws: list[str]؛ خروجی: int.
     برمی‌گرداند: len (' '.join (ws))
     """
@@ -147,7 +147,7 @@ def clip(text: str, max_words: int, max_chars: int = 0) -> tuple[str, str]:
         return " ".join(ws), ""
 
     def ok(k: int) -> bool:
-        """موفق. (تودرتو)
+        """آیا بریدنِ عبارت پس از k واژه جایِ درستی است (وسطِ ترکیب نباشد)؟
         ورودی: k: int؛ خروجی: bool.
         """
         if 1 <= k < len(ws) and (norm(ws[k - 1]), norm(ws[k])) in COMPOUNDS:
@@ -230,7 +230,7 @@ class Topic:
 
 
 def kind_of(text: str) -> tuple[str, bool]:
-    """نوع.
+    """نوعِ عبارت (مثلاً سؤال، عدد، فعل) را می‌دهد؛ برمی‌گرداند (نوع، آیا تکمیل است).
     ورودی: text: str؛ خروجی: tuple[str, bool].
     فراخوانی‌ها: is_verb، _clean، norm.
     """
@@ -243,7 +243,7 @@ def kind_of(text: str) -> tuple[str, bool]:
 
 
 def parse_topic(topic: str) -> Topic:
-    """تجزیهٔ موضوع.
+    """موضوع را به متنِ اصلی و توضیحِ داخلِ پرانتز می‌شکند و Topic می‌سازد.
     ورودی: topic: str؛ خروجی: Topic.
     فراخوانی‌ها: split_paren، kind_of، Topic، norm، typo.to_fa_digits.
     """

@@ -56,7 +56,7 @@ MIN_FREE_AFTER = 600 * 1024 * 1024   # keep this much disk free after the file l
 
 
 def _err(code: str, message: str, http: int = status.HTTP_400_BAD_REQUEST, **extra):
-    """خطا. (داخلی)
+    """پاسخِ خطای هم‌شکل: {"error": {code, message, ...}} با کدِ HTTP (پیش‌فرض ۴۰۰).
     ورودی: code: str، message: str، http: int = …، **extra؛ خروجی: Response.
     برمی‌گرداند: Response ({'error': {'code': code, 'message': message, **extra}}, status=http)
     """
@@ -68,7 +68,7 @@ class RawParser(BaseParser):
     media_type = "*/*"
 
     def parse(self, stream, media_type=None, parser_context=None):
-        """تجزیه.
+        """بدنهٔ خامِ درخواست (بایت‌های octet-stream) را همان‌طور برمی‌گرداند — برای آپلودِ تکه‌تکه.
         ورودی: stream، media_type = None، parser_context = None؛ خروجی: نتیجهٔ read.
         برمی‌گرداند: stream.read ()
         """
@@ -76,7 +76,7 @@ class RawParser(BaseParser):
 
 
 def _root(store_id: int) -> Path:
-    """ریشه. (داخلی)
+    """پوشهٔ موقتِ آپلودهای نیمه‌کارهٔ این فروشگاه (MEDIA_ROOT/uploads/tmp/s<id>)؛ اگر نبود می‌سازد.
     ورودی: store_id: int؛ خروجی: Path.
     """
     path = Path(settings.MEDIA_ROOT) / "uploads" / "tmp" / f"s{int(store_id)}"
@@ -85,7 +85,7 @@ def _root(store_id: int) -> Path:
 
 
 def _meta_path(store_id: int, uid: str) -> Path:
-    """مسیرِ فراداده. (داخلی)
+    """مسیرِ فایلِ JSON ِ فرادادهٔ آپلودِ uid.
     ورودی: store_id: int، uid: str؛ خروجی: Path.
     برمی‌گرداند: _root (store_id) / f'{uid}.json'
     """
@@ -93,7 +93,7 @@ def _meta_path(store_id: int, uid: str) -> Path:
 
 
 def _part_path(store_id: int, uid: str) -> Path:
-    """مسیرِ بخش. (داخلی)
+    """مسیرِ فایلِ .part (بایت‌های دریافت‌شدهٔ) آپلودِ uid.
     ورودی: store_id: int، uid: str؛ خروجی: Path.
     برمی‌گرداند: _root (store_id) / f'{uid}.part'
     """
@@ -101,7 +101,7 @@ def _part_path(store_id: int, uid: str) -> Path:
 
 
 def _load(store_id: int, uid: str, user_id: int) -> dict | None:
-    """بارگذاری. (داخلی)
+    """فرادادهٔ آپلودِ uid را می‌خواند؛ فقط اگر مالِ همین کاربر و همین فروشگاه باشد، وگرنه None.
     ورودی: store_id: int، uid: str، user_id: int؛ خروجی: dict | None.
     فراخوانی‌ها: uid.isalnum، read_text، _meta_path.
     """
@@ -115,7 +115,7 @@ def _load(store_id: int, uid: str, user_id: int) -> dict | None:
 
 
 def _save(meta: dict) -> None:
-    """ذخیره. (داخلی)
+    """فرادادهٔ آپلود را با زمانِ آخرین دست‌زدن در فایلِ JSON ذخیره می‌کند.
     ورودی: meta: dict.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: _meta_path، tmp.write_text.
     """
@@ -127,7 +127,7 @@ def _save(meta: dict) -> None:
 
 
 def _received(meta: dict) -> int:
-    """دریافتی. (داخلی)
+    """تعدادِ بایت‌های دریافت‌شدهٔ آپلود (اندازهٔ فایلِ .part؛ نبود ⇒ ۰).
     ورودی: meta: dict؛ خروجی: int.
     فراخوانی‌ها: stat، _part_path.
     """
@@ -138,7 +138,7 @@ def _received(meta: dict) -> int:
 
 
 def _drop(store_id: int, uid: str) -> None:
-    """حذف. (داخلی)
+    """آپلودِ نیمه‌کاره را پاک می‌کند: فایلِ فرادادهٔ JSON و فایلِ .part را حذف می‌کند.
     ورودی: store_id: int، uid: str.
     """
     for p in (_meta_path(store_id, uid), _part_path(store_id, uid)):
@@ -163,7 +163,7 @@ def sweep(store_id: int, now: float | None = None) -> int:
 
 
 def _view(meta: dict) -> dict:
-    """نما. (داخلی)
+    """وضعِ آپلود را برای پاسخ می‌سازد: شناسه، بایت‌های دریافت‌شده، اندازهٔ کل و اندازهٔ هر تکه.
     ورودی: meta: dict؛ خروجی: dict.
     """
     got = _received(meta)
@@ -231,7 +231,8 @@ class UploadChunkView(APIView):
     parser_classes = [RawParser]
 
     def _session(self, request, store_id, uid):
-        """نشست. (داخلی)
+        """آپلودِ uid را برای کاربرِ درخواست‌کننده می‌خواند (بعد از بررسیِ دسترسیِ «محتوا» به
+        فروشگاه)؛ نبود ⇒ None.
         ورودی: request، store_id، uid؛ خروجی: نتیجهٔ _load.
         """
         access.get_store(request.user, store_id, access.CONTENT)

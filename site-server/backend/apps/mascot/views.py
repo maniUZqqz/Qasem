@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 
 
 def _err(message: str, code: str = "mascot", http=status.HTTP_400_BAD_REQUEST, **extra):
-    """خطا. (داخلی)
+    """پاسخِ خطای هم‌شکل: {"error": {code, message, ...}} با کدِ HTTP (پیش‌فرض ۴۰۰).
     ورودی: message: str، code: str = «mascot»، http = …، **extra؛ خروجی: Response.
     برمی‌گرداند: Response ({'error': {'code': code, 'message': message, **extra}}, status=http)
     """
@@ -44,7 +44,7 @@ def _err(message: str, code: str = "mascot", http=status.HTTP_400_BAD_REQUEST, *
 
 
 def _store(request, store_id, write: bool = True):
-    """فروشگاه. (داخلی)
+    """فروشگاهِ درخواست را با بررسیِ دسترسیِ «محتوا» برمی‌دارد (write=False یعنی فقط خواندن).
     ورودی: request، store_id، write: bool = True؛ خروجی: نتیجهٔ get_store.
     برمی‌گرداند: access.get_store (request.user, store_id, access.CONTENT, write=write)
     """
@@ -52,7 +52,7 @@ def _store(request, store_id, write: bool = True):
 
 
 def _mascot(store, pk) -> Mascot | None:
-    """ماسکوت. (داخلی)
+    """ماسکوتِ شمارهٔ pk را فقط در همین فروشگاه پیدا می‌کند؛ نبود ⇒ None.
     ورودی: store، pk؛ خروجی: Mascot | None.
     برمی‌گرداند: Mascot.objects.filter (store=store, pk=pk).select_related ('store').first ()
     """
@@ -60,7 +60,7 @@ def _mascot(store, pk) -> Mascot | None:
 
 
 def _not_found():
-    """بدونِ یافت‌شده. (داخلی)
+    """پاسخِ استانداردِ ۴۰۴ «پیدا نشد».
     خروجی: نتیجهٔ _err.
     برمی‌گرداند: _err ('پیدا نشد.', 'not_found', status.HTTP_404_NOT_FOUND)
     """
@@ -68,7 +68,7 @@ def _not_found():
 
 
 def _body(request) -> dict:
-    """بدن. (داخلی)
+    """بدنهٔ JSONِ درخواست را به‌شکلِ dict برمی‌گرداند (چیزِ دیگر ⇒ {}).
     ورودی: request؛ خروجی: dict.
     برمی‌گرداند: request.data if isinstance (request.data, dict) else {}
     """
@@ -86,7 +86,7 @@ def _run(fn, *args):
 
 
 def _render_response(out):
-    """رندرِ پاسخ. (داخلی)
+    """نتیجهٔ رندر (ردیف، از-کَش) را پاسخ می‌کند: از کَش ⇒ ۲۰۰، رندرِ تازه ⇒ کدِ «ایجاد شد».
     ورودی: out؛ خروجی: Response.
     """
     row, cached = out
@@ -311,7 +311,7 @@ class ShotListView(APIView):
 
 
 def _render(store, pk, rid) -> MascotRender | None:
-    """رندر. (داخلی)
+    """رندرِ شمارهٔ rid از ماسکوتِ pk را فقط در همین فروشگاه پیدا می‌کند؛ نبود ⇒ None.
     ورودی: store، pk، rid؛ خروجی: MascotRender | None.
     برمی‌گرداند: MascotRender.objects.filter (store=store, mascot_id=pk, pk=rid).select_related
     ('asset', 'mascot').first ()

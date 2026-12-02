@@ -60,7 +60,7 @@ _CLUSTER = re.compile(
 
 
 def count_emoji(text: str) -> int:
-    """شمارشِ ایموجی.
+    """تعدادِ ایموجی‌های متن (هر خوشهٔ ایموجی یکی).
     ورودی: text: str؛ خروجی: int.
     برمی‌گرداند: len (_CLUSTER.findall (text or ''))
     """
@@ -177,7 +177,7 @@ _UNIT = {None: 1, "": 1, "هزار": 1_000, "میلیون": 1_000_000, "میلی
 
 
 def _number(raw: str) -> float | None:
-    """عدد. (داخلی)
+    """عدد را از متن (با جداکنندهٔ هزارگانِ فارسی/لاتین) می‌خواند؛ ناخوانا ⇒ None.
     ورودی: raw: str؛ خروجی: float | None.
     فراخوانی‌ها: re.fullmatch.
     """
@@ -289,7 +289,7 @@ SIMILARITY_LIMIT = 0.7
 
 
 def similarity(a: str, b: str) -> float:
-    """شباهت.
+    """شباهتِ دو متن (۰ تا ۱) بر پایهٔ واژه‌های هم‌پوشان بعد از حذفِ ایموجی و یکدست‌سازی.
     ورودی: a: str، b: str؛ خروجی: float.
     فراخوانی‌ها: ratio، normalize، SequenceMatcher.
     """

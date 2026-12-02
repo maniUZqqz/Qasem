@@ -44,7 +44,7 @@ ENGINE_MARKER = "data-nm-style-def"
 
 
 def _available(node):
-    """در دسترس. (داخلی)
+    """آیا گره رندرِ «سبکِ شخصی» را می‌تواند؟
     ورودی: node؛ خروجی: tuple (2 مقدار).
     """
     caps = node.capabilities or {}
@@ -74,7 +74,7 @@ def site_engine_has_style_def(bundle_dir) -> bool | None:
 
 
 def site_pack_version(manifest_path) -> str:
-    """نسخهٔ بستهٔ سایت.
+    """نسخهٔ بستهٔ رندرِ سایت را از فایلِ manifest می‌خواند؛ خطا ⇒ رشتهٔ خالی.
     ورودی: manifest_path؛ خروجی: str.
     فراخوانی‌ها: read_text.
     """
@@ -100,21 +100,21 @@ def corner_pixel(video: Path, at: float = 1.5):
 
 
 def _near(a, b, tol=22) -> bool:
-    """تابعِ «near». (داخلی)
+    """آیا دو رنگ (R,G,B) در تلورانس tol به هم نزدیکند؟
     ورودی: a، b، tol = 22؛ خروجی: bool.
     """
     return a is not None and all(abs(int(a[k]) - int(b[k])) <= tol for k in range(3))
 
 
 def build(ctx):
-    """ساخت.
+    """مشخصاتِ کارِ رندرِ «سبکِ شخصی» را (کپیِ payload) می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     return Spec(KIND, json.loads(json.dumps(PAYLOAD)), timeout_s=1200)
 
 
 def check(ctx, job):
-    """بررسی.
+    """خروجیِ رندر را می‌سنجد: رنگِ سبکِ شخصی در فریم دیده می‌شود و نسخهٔ بسته درست است؛ حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.meta، selftest.check، site_engine_has_style_def، site_pack_version،
     Verdict.passed، Verdict.failed.

@@ -5,14 +5,14 @@ GPU_PROVIDERS = ("CUDAExecutionProvider", "DmlExecutionProvider")
 
 
 def build(ctx):
-    """ساخت.
+    """مشخصاتِ کارِ آزمونِ کارت گرافیک (selftest.gpu) را می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     return Spec("selftest.gpu", {}, timeout_s=300)
 
 
 def check(ctx, job):
-    """بررسی.
+    """گزارشِ gpu.json (nvidia-smi، درایور، torch.cuda) را می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.read_json، Verdict.passed، Verdict.failed.
     """

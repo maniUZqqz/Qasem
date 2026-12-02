@@ -27,7 +27,7 @@ class BootstrapFaTests(TestCase):
                     self.assertIn(item["type"], fa.TYPE_TITLES, "%s/%s has no title and its type has no generic Persian title" % (path.name, item["id"]))
 
     def test_the_status_sentences_the_node_writes_come_out_persian(self):
-        """آزمون: the status sentences the node writes come out persian."""
+        """آزمون: جمله‌هایی که گره می‌نویسد فارسی درمی‌آیند."""
         cases = {
             "installing ...": "در حال نصب …",
             "waiting for the download window": "منتظرِ بازهٔ دانلودِ شبانه",
@@ -46,7 +46,7 @@ class BootstrapFaTests(TestCase):
         self.assertEqual(fa.fa_detail(None), "")
 
     def test_translate_copies_and_keeps_what_it_does_not_know(self):
-        """آزمون: translate copies and keeps what it does not know."""
+        """آزمون: ترجمه ناشناخته‌ها را نگه می‌دارد."""
         boot = {"summary": {"installing": 1}, "blocked_kinds": {"asr.transcribe": "asr-gpu: installing"}, "features": {
             "asr-gpu": {"title": "تشخیص گفتار", "state": "installing", "why": "", "items": [
                 {"id": "venv", "type": "venv", "title": "Python environment asr", "state": "ready", "detail": "D:/data/venvs/asr/python.exe", "error": "", "tail": []},
@@ -64,14 +64,14 @@ class BootstrapFaTests(TestCase):
         self.assertIsNone(fa.translate(None))
 
     def test_a_step_whose_title_is_just_its_id_gets_the_generic_persian_title(self):
-        """آزمون: a step whose title is just its id gets the generic persian title."""
+        """آزمون: گامی که عنوانش همان شناسه است عنوانِ فارسیِ عمومی می‌گیرد."""
         boot = {"features": {"f": {"items": [{"id": "pip", "type": "pip", "title": "pip", "detail": ""}, {"id": "x", "type": "venv", "title": "A custom title", "detail": ""}]}}}
         items = fa.translate(boot)["features"]["f"]["items"]
         self.assertEqual(items[0]["title"], "نصبِ بسته‌های پایتون")
         self.assertEqual(items[1]["title"], "A custom title")                                         # not just the id: it stays as the feature wrote it
 
     def test_the_panel_block_of_a_node_carries_the_persian_text(self):
-        """آزمون: the panel block of a node carries the persian text."""
+        """آزمون: بلوکِ پنلِ گره متنِ فارسی را دارد."""
         node = ComputeNode.objects.create(name="fa-node", last_seen=timezone.now(), capabilities={"agent": "2.11", "bootstrap": {
             "summary": {"installing": 1}, "blocked_kinds": {}, "features": {"f": {"title": "t", "state": "installing", "items": [
                 {"id": "node", "type": "archive", "title": "Node.js 20.18.0 (win-x64)", "state": "installing", "detail": "unpacking"}]}}}})

@@ -74,7 +74,7 @@ class MultiAngleRun(TimeStampedModel):
 
     @property
     def active(self) -> bool:
-        """ویژگیِ محاسبه‌شده (property): فعال.
+        """ویژگیِ محاسبه‌شده (property): آیا اجرا هنوز فعال است؟ (state در ACTIVE)
         خروجی: bool.
         برمی‌گرداند: self.state in self.ACTIVE
         """
@@ -82,7 +82,7 @@ class MultiAngleRun(TimeStampedModel):
 
     @property
     def dir_rel(self) -> str:
-        """ویژگیِ محاسبه‌شده (property): نسبیِ پوشه.
+        """ویژگیِ محاسبه‌شده (property): پوشهٔ نسبیِ فایل‌های اجرا در MEDIA_ROOT (generated/multiangle/run<pk>).
         خروجی: str.
         برمی‌گرداند: f'generated/multiangle/run{self.pk}'
         """

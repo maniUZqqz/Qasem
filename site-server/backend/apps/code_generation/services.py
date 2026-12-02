@@ -113,7 +113,7 @@ CRUD_ORDER = ['list', 'detail', 'create', 'update', 'delete']
 
 
 def _suggest_route(view):
-    """پیشنهادِ مسیر. (داخلی)
+    """مسیر و نامِ پیشنهادیِ urls برای یک نما را از روی نوعِ نما و نامِ مدلش می‌سازد.
     ورودی: view؛ خروجی: tuple (2 مقدار).
     """
     pat, nm = ROUTE_SUGGEST[view.kind]
@@ -197,7 +197,7 @@ def generate(project, message=None):
 
 
 def _env(project):
-    """محیط. (داخلی)
+    """محیطِ اجرای فرمان‌های Django برای پروژهٔ تولیدی: PYTHONPATH و DJANGO_SETTINGS_MODULE ِ همان پروژه.
     ورودی: project؛ خروجی: نتیجهٔ dict.
     """
     root = str(project.path)
@@ -206,7 +206,7 @@ def _env(project):
 
 
 def _run(project, args, timeout):
-    """اجرا. (داخلی)
+    """فرمانی را با پایتونِ venv ِ پروژه در پوشهٔ پروژه اجرا می‌کند (با مهلت) و نتیجه را برمی‌گرداند.
     ورودی: project، args، timeout؛ خروجی: نتیجهٔ run.
     """
     return subprocess.run([envs.python_for(project)] + args, cwd=str(project.path), env=_env(project),
@@ -229,7 +229,7 @@ def run_checks(project):
 
 
 def migrate(project):
-    """مهاجرتِ.
+    """makemigrations و migrate را روی پروژهٔ تولیدی اجرا می‌کند و تغییر را در git ثبت می‌کند.
     ورودی: project؛ خروجی: tuple (2 مقدار).
     فراخوانی‌ها: vcs.commit، _run.
     """
@@ -289,7 +289,7 @@ def force_rmtree(path):
     import stat
 
     def _retry(func, p, _exc):
-        """تلاش دوباره برای. (داخلی، تودرتو)
+        """رویدادِ خطا هنگامِ حذف (مثلاً فایلِ فقط‌خواندنی): دسترسی را باز می‌کند و دوباره تلاش می‌کند.
         ورودی: func، p، _exc.
         فراخوانی‌ها: os.chmod، func.
         """
@@ -303,7 +303,7 @@ def force_rmtree(path):
 
 
 def delete_workspace(project):
-    """حذفِ workspace.
+    """پوشهٔ کارِ پروژه را با اجبار پاک می‌کند (فایل‌های فقط‌خواندنی هم).
     ورودی: project.
     کار: force_rmtree (str (project.path))
     """

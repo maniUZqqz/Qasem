@@ -36,7 +36,7 @@ SCHEMA_HINT = (
 
 
 def build_prompt(store, base: dict, sources: list[dict], brief: str = "") -> str:
-    """ساختِ پرامپت.
+    """پرامپتِ ساختنِ پیش‌نویسِ پرسونا را از پایه، منبع‌ها و توضیحِ کوتاه می‌سازد.
     ورودی: store، base: dict، sources: list[dict]، brief: str = «»؛ خروجی: str.
     """
     lines = [f"Brand: {getattr(store, 'name', '')}", f"Business type: {getattr(store, 'business_type', '')}", f"Description: {(getattr(store, 'description', '') or '')[:500]}",
@@ -56,7 +56,7 @@ def build_prompt(store, base: dict, sources: list[dict], brief: str = "") -> str
 
 
 def _valid(d) -> tuple[bool, list[str]]:
-    """معتبر. (داخلی)
+    """پاسخِ هوش‌مصنوعی را از نظرِ ساختار می‌سنجد؛ برمی‌گرداند (معتبر؟، فهرستِ مشکل‌ها).
     ورودی: d؛ خروجی: tuple[bool, list[str]].
     """
     if not isinstance(d, dict):
@@ -75,7 +75,7 @@ def default_ask(store, prompt: str) -> tuple[dict, dict]:
         raise IA.AIUnavailable("زیرِ آزمون هوشِ مصنوعیِ واقعی صدا زده نمی‌شود.")
 
     def go():
-        """تابعِ «go». (تودرتو)
+        """اجرای واقعیِ فراخوانیِ مدلِ متنی با ثبتِ JSON و فهرستِ مدل‌ها؛ برمی‌گرداند (نتیجه، مدل).
         خروجی: tuple (2 مقدار).
         فراخوانی‌ها: gateway.text_provider، recorded_json_call، models_for، translate._describe.
         """

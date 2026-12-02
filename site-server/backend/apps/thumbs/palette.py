@@ -24,7 +24,7 @@ THEME_PREFIX = "theme:"
 
 
 def theme_key(mood) -> str:
-    """کلیدِ تم.
+    """کلیدِ تمِ رنگیِ یک «حالِ‌وهوا» (mood).
     ورودی: mood؛ خروجی: str.
     """
     m = str(mood or "")
@@ -32,7 +32,7 @@ def theme_key(mood) -> str:
 
 
 def _themes() -> dict:
-    """تم‌ها. (داخلی)
+    """همهٔ تم‌های کتابخانهٔ «سبک تصویر».
     خروجی: dict.
     """
     from apps.looks import library
@@ -41,7 +41,7 @@ def _themes() -> dict:
 
 
 def theme_known(mood) -> bool:
-    """تم شناخته‌شده.
+    """آیا حالِ‌وهوا یک تمِ شناخته‌شده است؟
     ورودی: mood؛ خروجی: bool.
     """
     k = theme_key(mood)
@@ -54,7 +54,7 @@ def is_mood(mood) -> bool:
 
 
 def mood_title(mood) -> str:
-    """عنوانِ حال‌وهوا.
+    """عنوانِ فارسیِ حالِ‌وهوا.
     ورودی: mood؛ خروجی: str.
     فراخوانی‌ها: theme_known، _themes، theme_key.
     """
@@ -98,7 +98,7 @@ class Palette:
     primary: str        # رنگِ اصلیِ برند (یا پیش‌فرض)
 
     def public(self) -> dict:
-        """عمومی.
+        """پالت را به dict تبدیل می‌کند.
         خروجی: dict.
         برمی‌گرداند: asdict (self)
         """
@@ -106,7 +106,7 @@ class Palette:
 
 
 def _hsl(hex_color: str):
-    """تابعِ «hsl». (داخلی)
+    """رنگِ hex را به (رنگ‌مایه، اشباع، روشنایی) تبدیل می‌کند.
     ورودی: hex_color: str؛ خروجی: نتیجهٔ to_hsl.
     برمی‌گرداند: colorx.to_hsl (hex_color)
     """
@@ -114,7 +114,7 @@ def _hsl(hex_color: str):
 
 
 def _norm(c) -> str | None:
-    """نرمال‌سازی. (داخلی)
+    """رنگ را به hex ِ استاندارد کوچک می‌کند؛ نامعتبر ⇒ None.
     ورودی: c؛ خروجی: str | None.
     """
     c = str(c or "").strip().lower()
@@ -122,7 +122,7 @@ def _norm(c) -> str | None:
 
 
 def clean_colors(values) -> list[str]:
-    """پاک‌سازیِ رنگ‌ها.
+    """فهرستِ رنگ‌ها را به hex ِ معتبرِ بدونِ تکرار تبدیل می‌کند.
     ورودی: values؛ خروجی: list[str].
     فراخوانی‌ها: _norm.
     """
@@ -158,7 +158,7 @@ def ensure_contrast(fg: str, bg: str, minimum: float = 3.0, *, light: str = "#ff
 
 
 def _rot(color: str, deg: float, s: float | None = None, l: float | None = None) -> str:
-    """چرخش. (داخلی)
+    """رنگ را به اندازهٔ deg درجه روی چرخهٔ رنگ می‌چرخاند (با اشباع/روشناییِ اختیاری).
     ورودی: color: str، deg: float، s: float | None = None، l: float | None = None؛ خروجی: str.
     """
     h, ss, ll = _hsl(color)

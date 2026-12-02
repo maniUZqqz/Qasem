@@ -3,14 +3,14 @@ from . import SelfTest, Spec, Verdict, register
 
 
 def build(ctx):
-    """ساخت.
+    """مشخصاتِ کارِ «echo» (صف ⇒ گره ⇒ برگشت) را می‌سازد.
     ورودی: ctx؛ خروجی: نتیجهٔ Spec.
     """
     return Spec("echo", {"sleep": 0, "selftest": True}, timeout_s=120)
 
 
 def check(ctx, job):
-    """بررسی.
+    """خروجیِ echo.json را می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.read_json، Verdict.passed، Verdict.failed.
     """

@@ -45,7 +45,7 @@ AMBIENCE_LEVELS = (-40.0, -20.0)
 
 
 def _error(code, message, http=status.HTTP_400_BAD_REQUEST):
-    """خطا. (داخلی)
+    """پاسخِ خطای هم‌شکل: {"error": {code, message}} با کدِ HTTP (پیش‌فرض ۴۰۰).
     ورودی: code، message، http = …؛ خروجی: Response.
     برمی‌گرداند: Response ({'error': {'code': code, 'message': message}}, status=http)
     """
@@ -53,7 +53,7 @@ def _error(code, message, http=status.HTTP_400_BAD_REQUEST):
 
 
 def _asset(request, store_id, pk, *, write):
-    """دارایی. (داخلی)
+    """فروشگاه (با دسترسیِ «محتوا») و دارایی صوتیِ pk آن را برمی‌گرداند؛ نبود ⇒ ۴۰۴.
     ورودی: request، store_id، pk، write؛ خروجی: tuple (2 مقدار).
     فراخوانی‌ها: access.get_store، get_object_or_404.
     """
@@ -323,7 +323,7 @@ class AudioAssetFileView(APIView):
 # ───────────────────────────── a finished video's background sound
 
 def _script(request, store_id, pk, *, write):
-    """اسکریپت. (داخلی)
+    """فروشگاه (با دسترسیِ «محتوا») و فیلم‌نامهٔ ویدیوییِ pk آن را برمی‌گرداند؛ نبود ⇒ ۴۰۴.
     ورودی: request، store_id، pk، write؛ خروجی: tuple (2 مقدار).
     فراخوانی‌ها: access.get_store، get_object_or_404.
     """
@@ -334,7 +334,7 @@ def _script(request, store_id, pk, *, write):
 
 
 def _sound_state(script) -> dict:
-    """وضعیتِ صدا. (داخلی)
+    """وضعِ صدای یک فیلم‌نامه (بستر محیطی، موسیقی، ...) را برای پنل به dict تبدیل می‌کند.
     ورودی: script؛ خروجی: dict.
     """
     from services.audio import music as music_engine
@@ -352,7 +352,7 @@ def _sound_state(script) -> dict:
 
 
 def _clamp(value, bounds, default):
-    """محدودسازی. (داخلی)
+    """عدد را در بازهٔ bounds نگه می‌دارد؛ ناخوانا ⇒ default.
     ورودی: value، bounds، default؛ خروجی: نتیجهٔ max | مقدارِ default.
     """
     try:
@@ -395,7 +395,8 @@ class VideoSoundMixView(APIView):
         now = timezone.now().isoformat()
 
         def library(asset_id, kind):
-            """کتابخانه. (تودرتو)
+            """داراییِ صوتی را از کتابخانهٔ فروشگاه (با نوعِ kind) برمی‌دارد و با استودیو همگام
+            می‌کند؛ نبود ⇒ None.
             ورودی: asset_id، kind؛ خروجی: tuple (2 مقدار).
             مدل‌ها: AudioAsset؛ خطا: ValueError؛ فراخوانی‌ها: studio.sync، studio.asset_path،
             ValueError.

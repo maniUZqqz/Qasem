@@ -27,13 +27,13 @@ HAVE = bool(shutil.which(FFMPEG) or shutil.which("ffmpeg"))
 class LeanFlagTests(SimpleTestCase):
     """گروهِ آزمون‌های «پرچمِ lean» — 2 آزمون."""
     def test_small_simple_edits_keep_full_speed(self):
-        """آزمون: small simple edits keep full speed."""
+        """آزمون: ویرایش‌های ساده و کوچک سرعتِ کامل را نگه می‌دارند."""
         self.assertEqual(export.lean_flags(1, 1080, 1920), ([], []))
         self.assertEqual(export.lean_flags(2, 1080, 1920), ([], []))
         self.assertEqual(export.lean_flags(4, 640, 360), ([], []))
 
     def test_many_clips_or_big_pictures_run_single_threaded(self):
-        """آزمون: many clips or big pictures run single threaded."""
+        """آزمون: کلیپ‌های زیاد یا تصویرهای بزرگ تک‌نخی اجرا می‌شوند."""
         glob, per = export.lean_flags(export.LEAN_INPUTS, 640, 360)
         self.assertEqual((glob, per), (["-filter_complex_threads", "1"], ["-threads", "1"]))
         self.assertEqual(export.lean_flags(3, 1080, 1920)[0], ["-filter_complex_threads", "1"])
@@ -62,7 +62,7 @@ class OutOfMemoryTests(TestCase):
             self.skipTest("ffmpeg نیست")
 
     def timeline(self, n=6, w=480, h=854):
-        """متدِ «timeline».
+        """خطِ زمانِ n کلیپی برای آزمونِ حافظه.
         ورودی: n = 6، w = 480، h = 854؛ خروجی: نتیجهٔ from_project.
         فراخوانی‌ها: tl.from_project.
         """
@@ -74,13 +74,13 @@ class OutOfMemoryTests(TestCase):
         return tl.from_project(data, lambda ref: dict(info))
 
     def test_a_many_clip_edit_is_rendered_with_the_lean_flags_and_plays(self):
-        """آزمون: a many clip edit is rendered with the lean flags and plays."""
+        """آزمون: ویرایشِ چندکلیپی با پرچم‌های سبک رندر و پخش می‌شود."""
         timeline = self.timeline(n=7)
         seen = {}
         real = export.run_ffmpeg
 
         def spy(cmd, **kw):
-            """متدِ «spy». (تودرتو)
+            """جاسوسِ اجرای فرمان: فرمان را ثبت می‌کند.
             ورودی: cmd، **kw؛ خروجی: نتیجهٔ real.
             """
             seen["cmd"] = list(cmd)
@@ -93,7 +93,7 @@ class OutOfMemoryTests(TestCase):
         self.assertAlmostEqual(float(probe(out)["format"]["duration"]), 3.5, delta=0.4)
 
     def test_ffmpeg_killed_by_the_kernel_becomes_a_clear_exception(self):
-        """آزمون: ffmpeg killed by the kernel becomes a clear exception."""
+        """آزمون: ffmpegِ کشته‌شده توسطِ هسته استثنای روشن می‌شود."""
         fake = Path(TEMP) / "fake-ffmpeg.sh"
         fake.write_text("#!/bin/sh" + chr(10) + "kill -9 $$" + chr(10))
         fake.chmod(0o755)
@@ -103,13 +103,13 @@ class OutOfMemoryTests(TestCase):
         self.assertIn("۷۲۰", str(ctx.exception))
 
     def test_an_oom_kill_triggers_one_smaller_retry_and_says_so(self):
-        """آزمون: an oom kill triggers one smaller retry and says so."""
+        """آزمون: کشتنِ OOM یک تلاشِ کوچک‌ترِ دوباره می‌سازد و می‌گوید."""
         timeline = self.timeline(n=4, w=1080, h=1920)
         sizes, calls = [], {"n": 0}
         real = export.run_ffmpeg
 
         def flaky(cmd, **kw):
-            """متدِ «flaky». (تودرتو)
+            """اجرای ناپایدار: بار اول با کمبودِ حافظه می‌میرد.
             ورودی: cmd، **kw؛ خروجی: نتیجهٔ real.
             خطا: export.RenderMemoryError؛ فراخوانی‌ها: real، export.RenderMemoryError.
             """
@@ -129,11 +129,11 @@ class OutOfMemoryTests(TestCase):
         self.assertEqual(min(v["width"], v["height"]), 720)                          # the retry really is smaller than 1080×1920
 
     def test_when_even_the_retries_die_the_person_gets_the_persian_message(self):
-        """آزمون: when even the retries die the person gets the persian message."""
+        """آزمون: وقتی تلاش‌ها هم می‌میرند شخص پیامِ فارسی می‌گیرد."""
         timeline = self.timeline(n=3, w=1080, h=1920)
 
         def always(cmd, **kw):
-            """همیشه. (تودرتو)
+            """اجرایی که همیشه با خطای کمبودِ حافظه می‌میرد.
             ورودی: cmd، **kw.
             """
             raise export.RenderMemoryError(export.OOM_MESSAGE)
@@ -145,7 +145,7 @@ class OutOfMemoryTests(TestCase):
 
 
 def gray_frame(path, t):
-    """فریمِ خاکستری.
+    """یک فریم از ویدیو را خاکستری می‌خواند.
     ورودی: path، t؛ خروجی: نتیجهٔ astype.
     """
     raw = subprocess.run([FFMPEG, "-v", "error", "-ss", str(t), "-i", str(path), "-frames:v", "1", "-vf", "scale=160:90", "-f", "rawvideo", "-pix_fmt", "gray", "-"],
@@ -154,7 +154,7 @@ def gray_frame(path, t):
 
 
 def audio_rms_db(path):
-    """دیتابیسِ rms صدا.
+    """سطحِ RMS ِ صدای ویدیو (dB).
     ورودی: path؛ خروجی: tuple (2 مقدار).
     """
     raw = subprocess.run([FFMPEG, "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], capture_output=True, stdin=subprocess.DEVNULL, check=True).stdout
@@ -163,7 +163,7 @@ def audio_rms_db(path):
 
 
 def many_clip_timeline(src, n=10, step=0.7, transitions=(), has_audio=True, w=320, h=180):
-    """timeline کلیپِ چندین.
+    """خطِ زمانِ چندکلیپی با گذار و صدا.
     ورودی: src، n = 10، step = 0.7، transitions = …، has_audio = True، w = 320، h = 180؛ خروجی:
     نتیجهٔ from_project.
     فراخوانی‌ها: tl.from_project.
@@ -194,7 +194,7 @@ class SliceTests(TestCase):
             self.skipTest("ffmpeg نیست")
 
     def test_a_light_edit_is_not_sliced_and_a_heavy_one_is_cut_on_clip_edges(self):
-        """آزمون: a light edit is not sliced and a heavy one is cut on clip edges."""
+        """آزمون: ویرایشِ سبک برش نمی‌خورد و ویرایشِ سنگین روی لبه‌های کلیپ بریده می‌شود."""
         tlm = many_clip_timeline(self.src, n=10)
         self.assertIsNone(export.plan_slices(tlm), "a small edit renders in one go")
         slices = export.plan_slices(tlm, budget=1)
@@ -211,7 +211,7 @@ class SliceTests(TestCase):
         self.assertIsNone(export.plan_slices(many_clip_timeline(self.src, n=2), budget=1), "two clips never need slicing")
 
     def test_slices_never_cut_where_a_transition_joins_two_clips(self):
-        """آزمون: slices never cut where a transition joins two clips."""
+        """آزمون: برش‌ها هرگز جایی که گذار دو کلیپ را می‌پیوندد نمی‌برند."""
         tlm = many_clip_timeline(self.src, n=10, transitions=(3, 4, 5, 6))
         slices = export.plan_slices(tlm, budget=1)
         cuts = [a for a, _ in slices[1:]]
@@ -219,7 +219,7 @@ class SliceTests(TestCase):
             self.assertFalse(any(abs(c - banned) < 0.05 for c in cuts), f"cut at the transition {banned}: {cuts}")
 
     def test_the_sliced_render_matches_the_one_go_render_picture_and_sound(self):
-        """آزمون: the sliced render matches the one go render picture and sound."""
+        """آزمون: رندرِ برش‌خورده با رندرِ یک‌جا از نظرِ تصویر و صدا یکی است."""
         tlm = many_clip_timeline(self.src, n=10)
         one = export.render(tlm, Path(TEMP) / "one.mp4", quality="draft", slice_budget=0)
         sliced = export.render(tlm, Path(TEMP) / "sliced.mp4", quality="draft", slice_budget=1)
@@ -238,7 +238,7 @@ class SliceTests(TestCase):
         self.assertEqual(sorted(p.name for p in Path(TEMP).glob(".slices_*")), [], "the slice folder is removed")
 
     def test_a_sliced_render_without_any_sound_still_works(self):
-        """آزمون: a sliced render without any sound still works."""
+        """آزمون: رندرِ برش‌خورده بدونِ هیچ صدایی هم کار می‌کند."""
         tlm = many_clip_timeline(self.src, n=9, has_audio=False)
         out = export.render(tlm, Path(TEMP) / "mute.mp4", quality="draft", slice_budget=1)
         kinds = {s["codec_type"] for s in probe(out)["streams"]}
@@ -246,7 +246,7 @@ class SliceTests(TestCase):
         self.assertAlmostEqual(float(probe(out)["format"]["duration"]), tlm.length, delta=0.3)
 
     def test_progress_goes_up_and_never_past_one(self):
-        """آزمون: progress goes up and never past one."""
+        """آزمون: پیشرفت بالا می‌رود و هرگز از یک نمی‌گذرد."""
         tlm = many_clip_timeline(self.src, n=9)
         seen = []
         export.render(tlm, Path(TEMP) / "prog.mp4", quality="draft", slice_budget=1, progress=seen.append)
@@ -256,12 +256,12 @@ class SliceTests(TestCase):
         self.assertEqual(seen, sorted(seen) if len(set(seen)) == len(seen) else seen)
 
     def test_cancelling_between_slices_stops_and_cleans_up(self):
-        """آزمون: cancelling between slices stops and cleans up."""
+        """آزمون: لغو بینِ برش‌ها می‌ایستد و پاک می‌کند."""
         tlm = many_clip_timeline(self.src, n=9)
         calls = {"n": 0}
 
         def cancel():
-            """لغو. (تودرتو)
+            """تابعِ لغو: بعد از چند فراخوانی لغو را اعلام می‌کند.
             خروجی: bool.
             """
             calls["n"] += 1

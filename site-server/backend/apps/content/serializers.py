@@ -106,7 +106,7 @@ class CaptionSerializer(serializers.ModelSerializer):
         return caption_guard.check(obj, cache[obj.store_id], hooks[obj.product_id])
 
     def get_about_image_url(self, obj):
-        """گرفتنِ نشانیِ تصویرِ درباره.
+        """نشانیِ تصویرِ محصولی که کپشن دربارهٔ آن است؛ بدونِ تصویر ⇒ None.
         ورودی: obj.
         فراخوانی‌ها: request.build_absolute_uri.
         """
@@ -117,7 +117,7 @@ class CaptionSerializer(serializers.ModelSerializer):
         return None
 
     def get_about_label(self, obj):
-        """گرفتنِ برچسبِ درباره.
+        """برچسبِ «کپشن دربارهٔ چیست؟» (تصویر یا ویدیو) برای نمایش.
         ورودی: obj؛ خروجی: نتیجهٔ fa_digits | str.
         فراخوانی‌ها: fa_digits.
         """
@@ -159,7 +159,7 @@ class VideoSceneSerializer(serializers.ModelSerializer):
         ]
 
     def get_sound_plan(self, obj) -> dict:
-        """گرفتنِ برنامهٔ صدا.
+        """طرحِ صدای صحنه (soundscape) را برای نمایش در پنل می‌سازد؛ خطا ⇒ None.
         ورودی: obj؛ خروجی: dict.
         فراخوانی‌ها: soundscape.plan_scene.
         """
@@ -205,7 +205,7 @@ class VideoSegmentSerializer(serializers.ModelSerializer):
         ]
 
     def get_quality(self, obj) -> dict | None:
-        """گرفتنِ کیفیت.
+        """خلاصهٔ کنترلِ کیفیتِ (QC) تکهٔ ویدیو از فراداده؛ نبود ⇒ None.
         ورودی: obj؛ خروجی: dict | None.
         """
         meta = obj.metadata or {}

@@ -32,7 +32,7 @@ def _small(img: Image.Image, side: int = WORK_SIDE) -> tuple[np.ndarray, np.ndar
 
 
 def _largest_component(mask: np.ndarray, min_frac: float = 0.01) -> np.ndarray:
-    """مؤلفهٔ largest. (داخلی)
+    """بزرگ‌ترین مؤلفهٔ همبندِ ماسک (با حداقلِ نسبتِ مساحت) را نگه می‌دارد.
     ورودی: mask: np.ndarray، min_frac: float = 0.01؛ خروجی: np.ndarray.
     فراخوانی‌ها: connectedComponentsWithStats، np.zeros_like، np.argmax.
     """
@@ -47,7 +47,7 @@ def _largest_component(mask: np.ndarray, min_frac: float = 0.01) -> np.ndarray:
 
 
 def border_stats(rgb: np.ndarray) -> dict:
-    """آمارِ border.
+    """آمارِ لبه‌های عکس (روشنایی، رنگِ غالب، تغییرات) برای تشخیصِ پس‌زمینه.
     ورودی: rgb: np.ndarray؛ خروجی: dict.
     فراخوانی‌ها: np.concatenate، np.median، linalg.norm، np.percentile.
     """

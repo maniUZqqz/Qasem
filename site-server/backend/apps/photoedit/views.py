@@ -66,7 +66,7 @@ logger = logging.getLogger(__name__)
 
 
 def _err(message: str, code: str = "photoedit", http=status.HTTP_400_BAD_REQUEST):
-    """خطا. (داخلی)
+    """پاسخِ خطای هم‌شکل: {"error": {code, message}} با کدِ HTTP (پیش‌فرض ۴۰۰).
     ورودی: message: str، code: str = «photoedit»، http = …؛ خروجی: Response.
     برمی‌گرداند: Response ({'error': {'code': code, 'message': message}}, status=http)
     """
@@ -74,7 +74,7 @@ def _err(message: str, code: str = "photoedit", http=status.HTTP_400_BAD_REQUEST
 
 
 def _not_found():
-    """بدونِ یافت‌شده. (داخلی)
+    """پاسخِ استانداردِ ۴۰۴ «پیدا نشد».
     خروجی: نتیجهٔ _err.
     برمی‌گرداند: _err ('پیدا نشد.', 'not_found', status.HTTP_404_NOT_FOUND)
     """
@@ -82,7 +82,7 @@ def _not_found():
 
 
 def _dispatch(task, *args) -> None:
-    """توزیع. (داخلی)
+    """تسکِ Celery را در صف می‌گذارد؛ اگر صف/بروکر در دسترس نبود بی‌صدا رد می‌شود تا درخواستِ کاربر نشکند.
     ورودی: task، *args.
     اثر: صف‌کردنِ تسکِ Celery: task؛ فراخوانی‌ها: task.delay، logger.warning، task.
     """
@@ -105,7 +105,7 @@ def _nudge(edit: PhotoEdit) -> None:
 
 
 def _nudge_asset(asset: PhotoAsset) -> None:
-    """هل‌دادنِ دارایی. (داخلی)
+    """داراییِ عکس را برای پردازش سریع هل می‌دهد (تسکِ تحلیل در صف)؛ خطا ⇒ نادیده.
     ورودی: asset: PhotoAsset.
     فراخوانی‌ها: services.refresh_analysis، logger.exception.
     """
@@ -207,7 +207,7 @@ class AssetView(APIView):
     permission_classes = [IsAuthenticated]
 
     def _get(self, request, store_id, pk, write=False):
-        """گرفتن. (داخلی)
+        """داراییِ عکسِ pk را فقط در همین فروشگاه برمی‌دارد (با دسترسیِ «محتوا»؛ write برای نوشتن).
         ورودی: request، store_id، pk، write = False؛ خروجی: نتیجهٔ first.
         """
         store = access.get_store(request.user, store_id, access.CONTENT, write=write)
@@ -405,7 +405,7 @@ class EditView(APIView):
     permission_classes = [IsAuthenticated]
 
     def _get(self, request, store_id, pk, write=False):
-        """گرفتن. (داخلی)
+        """ویرایشِ عکسِ pk را فقط اگر داراییِ آن در همین فروشگاه باشد برمی‌دارد.
         ورودی: request، store_id، pk، write = False؛ خروجی: نتیجهٔ first.
         """
         store = access.get_store(request.user, store_id, access.CONTENT, write=write)
@@ -513,7 +513,7 @@ class RawParser(BaseParser):
     media_type = "*/*"
 
     def parse(self, stream, media_type=None, parser_context=None):
-        """تجزیه.
+        """بدنهٔ خامِ درخواست را تا ۳۱ مگابایت می‌خواند و به‌شکلِ بایت برمی‌گرداند.
         ورودی: stream، media_type = None، parser_context = None.
         برمی‌گرداند: stream.read (31 * 1024 * 1024) if stream is not None else b''
         """
@@ -521,7 +521,7 @@ class RawParser(BaseParser):
 
 
 def _asset(store, pk):
-    """دارایی. (داخلی)
+    """داراییِ عکسِ pk را در فروشگاه پیدا می‌کند؛ نبود ⇒ None.
     ورودی: store، pk؛ خروجی: نتیجهٔ first | None.
     مدل‌ها: PhotoAsset.
     """
@@ -573,7 +573,7 @@ class ProjectView(APIView):
     permission_classes = [IsAuthenticated]
 
     def _get(self, request, store_id, pk, write=False):
-        """گرفتن. (داخلی)
+        """پروژهٔ عکسِ pk را فقط در همین فروشگاه برمی‌دارد (با دسترسیِ «محتوا»).
         ورودی: request، store_id، pk، write = False؛ خروجی: نتیجهٔ first.
         """
         store = access.get_store(request.user, store_id, access.CONTENT, write=write)
@@ -634,7 +634,7 @@ class MaskView(APIView):
     parser_classes = [MultiPartParser, RawParser]
 
     def _project(self, request, store_id, pk, write):
-        """پروژه. (داخلی)
+        """پروژهٔ عکسِ pk را برای نمای ماسک برمی‌دارد (فقط در همین فروشگاه).
         ورودی: request، store_id، pk، write؛ خروجی: نتیجهٔ first.
         """
         store = access.get_store(request.user, store_id, access.CONTENT, write=write)
@@ -741,7 +741,7 @@ class PaintView(APIView):
     parser_classes = [MultiPartParser, RawParser]
 
     def _project(self, request, store_id, pk, write):
-        """پروژه. (داخلی)
+        """پروژهٔ عکسِ pk را برای نمای نقاشی برمی‌دارد (فقط در همین فروشگاه).
         ورودی: request، store_id، pk، write؛ خروجی: نتیجهٔ first.
         """
         store = access.get_store(request.user, store_id, access.CONTENT, write=write)
@@ -955,7 +955,7 @@ class PresetView(APIView):
     permission_classes = [IsAuthenticated]
 
     def _get(self, request, store_id, pk, write=True):
-        """گرفتن. (داخلی)
+        """پیش‌تنظیمِ عکسِ pk را فقط در همین فروشگاه برمی‌دارد؛ برمی‌گرداند (فروشگاه، پیش‌تنظیم یا None).
         ورودی: request، store_id، pk، write = True؛ خروجی: tuple (2 مقدار).
         """
         store = access.get_store(request.user, store_id, access.CONTENT, write=write)
@@ -1130,7 +1130,7 @@ class LiquifyRawParser(BaseParser):
     media_type = "*/*"
 
     def parse(self, stream, media_type=None, parser_context=None):
-        """تجزیه.
+        """بدنهٔ خامِ درخواستِ «مایع‌سازی» را تا سقفِ MAX_BYTES (+۱ برای تشخیصِ بزرگ‌بودن) می‌خواند.
         ورودی: stream، media_type = None، parser_context = None.
         """
         from .liquify import MAX_BYTES
@@ -1147,7 +1147,7 @@ class LiquifyView(APIView):
     parser_classes = [LiquifyRawParser]
 
     def _project(self, request, store_id, pk, write):
-        """پروژه. (داخلی)
+        """پروژهٔ عکسِ pk را برای نمای مایع‌سازی (liquify) برمی‌دارد (فقط در همین فروشگاه).
         ورودی: request، store_id، pk، write؛ خروجی: نتیجهٔ first.
         """
         store = access.get_store(request.user, store_id, access.CONTENT, write=write)

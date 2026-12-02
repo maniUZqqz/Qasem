@@ -25,7 +25,7 @@ PLAN_REPLY = {"recipe": "product_ad", "mood": "light", "copy": {"headline": "ک�
 class BrandCleanTests(SimpleTestCase):
     """گروهِ آزمون‌های «پاک‌سازیِ برند» — 1 آزمون."""
     def test_clean_drops_garbage_and_clamps(self):
-        """آزمون: clean drops garbage and clamps."""
+        """آزمون: clean آشغال را حذف و گیره می‌کند."""
         b = brand.clean({"colors": ["#FF0000", "red", "#ff0000", "#00ff00", "#0000ff", "#111111", "#222222", "#333333"], "heading_font": "no-such",
                          "body_font": "vazirmatn", "tone": "  گرم   و  صمیمی " * 30, "logo": {"mode": "asset", "asset": "x", "position": "nowhere", "size": 9}})
         self.assertEqual(b["colors"], ["#ff0000", "#00ff00", "#0000ff", "#111111", "#222222"])
@@ -43,7 +43,7 @@ class BrandCleanTests(SimpleTestCase):
 class SettingsApiTests(DesignerBase):
     """گروهِ آزمون‌های «API تنظیمات» — 2 آزمون."""
     def test_defaults_put_and_persistence(self):
-        """آزمون: defaults put and persistence."""
+        """آزمون: پیش‌فرض‌ها، put و ماندگاری."""
         r = self.api.get(f"{self.base}/settings/")
         self.assertEqual(r.status_code, 200)
         j = r.json()
@@ -69,7 +69,7 @@ class SettingsApiTests(DesignerBase):
         self.assertIn("settings", self.api.get(f"{self.base}/designer/").json())
 
     def test_other_user_gets_404(self):
-        """آزمون: other user gets 404."""
+        """آزمون: کاربرِ دیگر ۴۰۴ می‌گیرد."""
         other = get_user_model().objects.create_user("intruder2", password="x")
         Store.objects.create(owner=other, name="دیگری")
         c = APIClient()
@@ -81,7 +81,7 @@ class SettingsApiTests(DesignerBase):
 class AiDefaultTests(DesignerBase):
     """گروهِ آزمون‌های «هوش مصنوعی پیش‌فرض» — 2 آزمون."""
     def test_design_without_explicit_flag_follows_store_default(self):
-        """آزمون: design without explicit flag follows store default."""
+        """آزمون: طراحیِ بدونِ پرچمِ صریح از پیش‌فرضِ فروشگاه پیروی می‌کند."""
         asset = self.asset()
         d = engine.create(self.store, self.owner, asset, {"prompt": "تبلیغ"})
         self.assertFalse(d.options["use_ai"], "پیش‌فرضِ تازه: خاموش")
@@ -98,7 +98,7 @@ class AiDefaultTests(DesignerBase):
         self.assertTrue(d3.options["use_ai"])
 
     def test_off_default_makes_no_ai_call(self):
-        """آزمون: off default makes no ai call."""
+        """آزمون: پیش‌فرضِ خاموش فراخوانیِ هوش‌مصنوعی ندارد."""
         brand.save(self.store, {"ai_assist": False})
         asset = self.asset()
         fake = FakeVision()
@@ -112,7 +112,7 @@ class AiDefaultTests(DesignerBase):
 class BrandInDesignTests(DesignerBase):
     """گروهِ آزمون‌های «برند در طراحی» — 2 آزمون."""
     def test_brand_colors_fonts_logo_are_used_and_override_works(self):
-        """آزمون: brand colors fonts logo are used and override works."""
+        """آزمون: رنگ‌ها، فونت‌ها و لوگوی برند استفاده می‌شوند و بازنویسی می‌برد."""
         asset = self.asset()
         logo_asset = self.asset(title="لوگوی برند")
         brand.save(self.store, {"brand": {"colors": ["#0a7a3c"], "heading_font": "vazirmatn", "logo": {"mode": "asset", "asset": logo_asset.pk, "position": "tr", "size": 0.2}}})
@@ -138,7 +138,7 @@ class BrandInDesignTests(DesignerBase):
         self.assertIsNone(brand.effective(self.store, {"use_brand": False}))
 
     def test_tone_reaches_the_planner_prompt_only_with_ai(self):
-        """آزمون: tone reaches the planner prompt only with ai."""
+        """آزمون: لحن فقط با هوش‌مصنوعی به پرامپتِ برنامه‌ریز می‌رسد."""
         brand.save(self.store, {"brand": {"tone": "گرم، صمیمی و کوتاه"}})
         asset = self.asset()
         fake = FakeVision(PLAN_REPLY)
@@ -158,13 +158,13 @@ class BrandInDesignTests(DesignerBase):
 class BatchTests(DesignerBase):
     """گروهِ آزمون‌های «دسته» — 5 آزمون."""
     def three(self):
-        """متدِ «three».
+        """سه دارایی نمونه می‌سازد و شناسه‌هایشان را برمی‌گرداند.
         خروجی: list.
         """
         return [self.asset(title=f"عکسِ {i}").pk for i in range(3)]
 
     def test_validation_and_caps(self):
-        """آزمون: validation and caps."""
+        """آزمون: اعتبارسنجی و سقف‌ها."""
         ids = self.three()
         for bad in ({"assets": ids}, {"assets": [], "prompt": "x"}, {"assets": [99999], "prompt": "x"}):
             r = self.api.post(f"{self.base}/designer/batches/", bad, format="json")
@@ -180,7 +180,7 @@ class BatchTests(DesignerBase):
         self.assertIn("دیگر", str(cm.exception))
 
     def test_full_run_review_zip_without_ai(self):
-        """آزمون: full run review zip without ai."""
+        """آزمون: اجرای کامل: بازبینی و zip بدونِ هوش‌مصنوعی."""
         ids = self.three()
         fake = FakeVision()
         with patch_ai(fake):
@@ -220,7 +220,7 @@ class BatchTests(DesignerBase):
         self.assertFalse(any(p.exists() for p in dirs))
 
     def test_ai_is_one_planner_call_per_photo_and_no_critic(self):
-        """آزمون: ai is one planner call per photo and no critic."""
+        """آزمون: هوش‌مصنوعی برای هر عکس یک فراخوانیِ برنامه‌ریز است و منتقد ندارد."""
         ids = self.three()[:2]
         fake = FakeVision(PLAN_REPLY, PLAN_REPLY)
         with patch_ai(fake):
@@ -230,14 +230,14 @@ class BatchTests(DesignerBase):
         self.assertEqual(PhotoDesignBatch.objects.get(pk=b.pk).state, "READY")
 
     def test_failure_of_one_photo_does_not_stop_the_rest(self):
-        """آزمون: failure of one photo does not stop the rest."""
+        """آزمون: شکستِ یک عکس بقیه را نمی‌ایستاند."""
         ids = self.three()
         b = batch.create(self.store, self.owner, {"assets": ids, "recipe": "product_ad", "prompt": "x", "use_ai": False})
         real = engine.run
         calls = {"n": 0}
 
         def flaky(pk):
-            """متدِ «flaky». (تودرتو)
+            """جایگزینِ ناپایدار: بار اول خطا و بعد موفق.
             ورودی: pk؛ خروجی: نتیجهٔ real.
             خطا: RuntimeError؛ فراخوانی‌ها: real، RuntimeError.
             """
@@ -256,7 +256,7 @@ class BatchTests(DesignerBase):
         self.assertIn("1 عکس ناموفق", b.message)
 
     def test_cancel_and_other_user(self):
-        """آزمون: cancel and other user."""
+        """آزمون: لغو و کاربرِ دیگر."""
         ids = self.three()
         b = PhotoDesignBatch.objects.create(store=self.store, created_by=self.owner, recipe="product_ad", prompt="x", assets=ids, options={"use_ai": False})
         r = self.api.post(f"{self.base}/designer/batches/{b.pk}/", {"action": "cancel"}, format="json")
@@ -274,13 +274,13 @@ class BatchTests(DesignerBase):
 class MattingTests(DesignerBase):
     """گروهِ آزمون‌های «جداسازی پس‌زمینه» — 3 آزمون."""
     def test_quality_gate(self):
-        """آزمون: quality gate."""
+        """آزمون: دروازهٔ کیفیت."""
         import numpy as np
 
         from . import matting
 
         def blob(x0, y0, x1, y1, h=100, w=100):
-            """متدِ «blob». (تودرتو)
+            """ماسکِ لکهٔ مستطیلیِ نمونه برای آزمونِ matting.
             ورودی: x0، y0، x1، y1، h = 100، w = 100؛ خروجی: مقدارِ a.
             """
             a = np.zeros((h, w), np.float32)
@@ -296,7 +296,7 @@ class MattingTests(DesignerBase):
         self.assertFalse(matting.quality(None)[0])
 
     def test_busy_background_uses_cpu_model_then_falls_back(self):
-        """آزمون: busy background uses cpu model then falls back."""
+        """آزمون: پس‌زمینهٔ شلوغ مدلِ CPU را به‌کار می‌برد و بعد برمی‌گردد."""
         import numpy as np
         from unittest import mock
 
@@ -324,7 +324,7 @@ class MattingTests(DesignerBase):
             self.assertEqual(matte.compute(busy, [0.3, 0.3, 0.7, 0.8])["method"], "grabcut-box")
 
     def test_real_model_smoke_if_present(self):
-        """آزمون: real model smoke if present."""
+        """آزمون: آزمونِ دودِ مدلِ واقعی اگر باشد."""
         import os
         import numpy as np
         from unittest import mock

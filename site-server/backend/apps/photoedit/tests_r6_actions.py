@@ -23,7 +23,7 @@ GOOD = {"steps": [
 class NormalizeActionTests(SimpleTestCase):
     """گروهِ آزمون‌های «کنشِ نرمال‌سازی» — 4 آزمون."""
     def test_good_action_roundtrips_and_layer_is_normalized(self):
-        """آزمون: good action roundtrips and layer is normalized."""
+        """آزمون: اکشنِ خوب رفت‌وبرگشت می‌کند و لایه نرمال می‌شود."""
         out = services.normalize_action_data(GOOD)
         self.assertEqual([s["label"] for s in out["steps"]], ["روشن‌تر", "واترمارک", "تنظیمِ عکس"])
         lay = out["steps"][1]["ops"][0]["layer"]
@@ -32,7 +32,7 @@ class NormalizeActionTests(SimpleTestCase):
         self.assertEqual(out["steps"][1]["ops"][1], {"op": "patch", "ref": "@0", "set": {"opacity": 0.6}})
 
     def test_pixel_layers_and_reserved_keys_are_refused(self):
-        """آزمون: pixel layers and reserved keys are refused."""
+        """آزمون: لایه‌های پیکسلی و کلیدهای رزرو رد می‌شوند."""
         paint = {"id": "p1", "type": "image", "src": {"kind": "paint", "id": "p1", "rev": 3}}
         asset = {"id": "i1", "type": "image", "src": {"kind": "asset", "asset": 5}}
         retouch = {"id": "r1", "type": "retouch", "strokes": []}
@@ -50,7 +50,7 @@ class NormalizeActionTests(SimpleTestCase):
             services.normalize_action_data([1, 2])
 
     def test_logo_is_allowed_painted_mask_is_dropped_and_protected_patch_keys_ignored(self):
-        """آزمون: logo is allowed painted mask is dropped and protected patch keys ignored."""
+        """آزمون: لوگو مجاز است، ماسکِ نقاشی حذف و کلیدهای محافظت‌شدهٔ patch نادیده گرفته می‌شود."""
         logo = {"id": "lg", "type": "image", "src": {"kind": "logo"}, "cx": 0.1, "cy": 0.1, "w": 0.2,
                 "mask": {"type": "paint", "id": "m1", "invert": False, "rev": 2}}
         out = services.normalize_action_data({"steps": [{"label": "لوگو", "ops": [
@@ -62,7 +62,7 @@ class NormalizeActionTests(SimpleTestCase):
         self.assertEqual(ops[1]["set"], {"opacity": 0.5})
 
     def test_limits_and_empty_steps(self):
-        """آزمون: limits and empty steps."""
+        """آزمون: سقف‌ها و گام‌های خالی."""
         many = {"steps": [{"label": str(i), "ops": [{"op": "set", "key": "kitAuto", "value": True}]} for i in range(services.ACTION_MAX_STEPS + 1)]}
         with self.assertRaises(services.PhotoError):
             services.normalize_action_data(many)
@@ -76,7 +76,7 @@ class NormalizeActionTests(SimpleTestCase):
 class ActionApiTests(ApiTestBase):
     """گروهِ آزمون‌های «API کنش» — 3 آزمون."""
     def test_create_list_patch_delete_and_apply_is_refused(self):
-        """آزمون: create list patch delete and apply is refused."""
+        """آزمون: ساخت، فهرست، patch، حذف و اعمال رد می‌شود."""
         r = self.api.post(f"{self.base}/presets/", {"name": "  لوگو و روشن  ", "kind": "action", "data": GOOD}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         p = r.json()["preset"]
@@ -96,7 +96,7 @@ class ActionApiTests(ApiTestBase):
         self.assertEqual(self.api.delete(f"{self.base}/presets/{p['id']}/").status_code, 204)
 
     def test_bad_actions_are_400_and_develop_presets_still_work(self):
-        """آزمون: bad actions are 400 and develop presets still work."""
+        """آزمون: اکشن‌های بد ۴۰۰اند و پیش‌تنظیم‌های develop هنوز کار می‌کنند."""
         bad = {"steps": [{"label": "x", "ops": [{"op": "add", "layer": {"id": "a1", "type": "image", "src": {"kind": "asset", "asset": 1}}}]}]}
         self.assertEqual(self.api.post(f"{self.base}/presets/", {"name": "بد", "kind": "action", "data": bad}, format="json").status_code, 400)
         self.assertEqual(self.api.post(f"{self.base}/presets/", {"name": "بد", "kind": "action", "data": {"adjust": {}}}, format="json").status_code, 400)
@@ -108,7 +108,7 @@ class ActionApiTests(ApiTestBase):
         self.assertEqual(r.json()["preset"]["data"], {"steps": []})
 
     def test_other_users_store_is_isolated(self):
-        """آزمون: other users store is isolated."""
+        """آزمون: فروشگاهِ کاربرِ دیگر جدا است."""
         r = self.api.post(f"{self.base}/presets/", {"name": "من", "kind": "action", "data": GOOD}, format="json")
         pid = r.json()["preset"]["id"]
         other = get_user_model().objects.create_user("intruder-r6a", password="x")

@@ -60,7 +60,7 @@ class _Base(TestCase):
         return job
 
     def root(self, job):
-        """ریشه.
+        """پوشهٔ کارِ کار.
         ورودی: job.
         """
         return self.tmp / job.dir_rel
@@ -69,7 +69,8 @@ class _Base(TestCase):
 class RetentionTests(_Base):
     """گروهِ آزمون‌های «نگهداری» — 20 آزمون."""
     def test_a_finished_job_loses_its_zip_after_the_grace_hour_and_its_inputs_after_two_days_but_keeps_the_outputs(self):
-        """آزمون: a finished job loses its zip after the grace hour and its inputs after two days
+        """آزمون: کارِ تمام‌شده بعد از ساعتِ مهلت zip و بعد از دو روز ورودی‌ها را از دست می‌دهد ولی
+        خروجی‌ها را نگه می‌دارد.
         but keeps the outputs.
         """
         job = self.make(age_h=3)
@@ -88,7 +89,7 @@ class RetentionTests(_Base):
         self.assertEqual(len(job2.result["outputs"]), 1)
 
     def test_a_result_nobody_has_picked_up_yet_is_kept(self):
-        """آزمون: a result nobody has picked up yet is kept."""
+        """آزمون: نتیجه‌ای که هنوز کسی برنداشته نگه داشته می‌شود."""
         from apps.photoedit.models import PhotoAsset, PhotoEdit
         from apps.stores.models import Store
 
@@ -115,7 +116,7 @@ class RetentionTests(_Base):
         self.assertFalse(self.root(stuck).exists(), "a page that never picked it up cannot hold the disk for ever (14 days)")
 
     def test_a_pending_check_that_cannot_be_answered_keeps_the_files(self):
-        """آزمون: a pending check that cannot be answered keeps the files."""
+        """آزمون: بررسیِ در انتظارِ بی‌پاسخ فایل‌ها را نگه می‌دارد."""
         job = self.make(age_h=30 * 24, origin="regen", n=10)
         with mock.patch("apps.regen.models.RegenVersion.objects") as objs:
             objs.filter.side_effect = RuntimeError("db")
@@ -123,14 +124,14 @@ class RetentionTests(_Base):
         self.assertFalse(retention.consumer_pending(self.make(age_h=1, origin="panel", n=11)))
 
     def test_nothing_is_touched_inside_the_grace_hour(self):
-        """آزمون: nothing is touched inside the grace hour."""
+        """آزمون: داخلِ ساعتِ مهلت چیزی لمس نمی‌شود."""
         job = self.make(age_h=0.3)
         self.assertEqual(retention.clean_job(job, timezone.now()), 0)
         self.assertTrue((self.root(job) / "package.zip").is_file())
         self.assertTrue((self.root(job) / "inputs" / "in.png").is_file())
 
     def test_a_running_or_waiting_job_is_untouched(self):
-        """آزمون: a running or waiting job is untouched."""
+        """آزمون: کارِ در حال اجرا یا منتظر دست‌نخورده است."""
         for state in (S.RUNNING, S.CLAIMED, S.QUEUED):
             job = self.make(state=state, age_h=500)
             ComputeJob.objects.filter(pk=job.pk).update(finished_at=None if state != S.RUNNING else timezone.now() - timedelta(days=40))
@@ -142,7 +143,7 @@ class RetentionTests(_Base):
         self.assertEqual(out["jobs"], 0, "run() looks at final jobs only")
 
     def test_outputs_go_after_seven_days_for_a_completed_job(self):
-        """آزمون: outputs go after seven days for a completed job."""
+        """آزمون: خروجی‌های کارِ تمام‌شده بعد از هفت روز می‌روند."""
         young = self.make(age_h=6 * 24)
         old = self.make(age_h=8 * 24)
         retention.run(timezone.now())
@@ -156,7 +157,7 @@ class RetentionTests(_Base):
         self.assertIn("پاک شد", QV.files_removed_text(old))
 
     def test_a_failed_job_keeps_its_inputs_for_the_retry_for_two_weeks(self):
-        """آزمون: a failed job keeps its inputs for the retry for two weeks."""
+        """آزمون: کارِ ناموفق ورودی‌ها را برای تلاشِ دوباره دو هفته نگه می‌دارد."""
         job = self.make(state=S.FAILED, age_h=10 * 24, outputs=False)
         retention.clean_job(job, timezone.now())
         self.assertTrue((self.root(job) / "inputs" / "in.png").is_file(), "'process again' needs them")
@@ -166,13 +167,13 @@ class RetentionTests(_Base):
         self.assertFalse(self.root(job2).exists())
 
     def test_a_cancelled_job_goes_after_three_days(self):
-        """آزمون: a cancelled job goes after three days."""
+        """آزمون: کارِ لغوشده بعد از سه روز می‌رود."""
         job = self.make(state=S.CANCELLED, age_h=4 * 24, outputs=False)
         retention.clean_job(job, timezone.now())
         self.assertFalse(self.root(job).exists())
 
     def test_the_result_already_copied_to_the_store_is_removed_early(self):
-        """آزمون: the result already copied to the store is removed early."""
+        """آزمون: نتیجه‌ای که قبلاً به فروشگاه کپی شده زود پاک می‌شود."""
         from apps.jobs.models import Job
         from apps.stores.models import Store
 
@@ -198,13 +199,13 @@ class RetentionTests(_Base):
         self.assertTrue((self.root(waiting) / "outputs" / "out.png").is_file(), "the owner job is still running: keep")
 
     def test_a_job_without_an_owner_page_is_not_treated_as_copied(self):
-        """آزمون: a job without an owner page is not treated as copied."""
+        """آزمون: کارِ بدونِ صفحهٔ صاحب کپی‌شده حساب نمی‌شود."""
         job = self.make(age_h=30)
         retention.run(timezone.now())
         self.assertTrue((self.root(job) / "outputs" / "out.png").is_file(), "only the 7-day rule applies")
 
     def test_folders_without_a_job_row_are_removed_after_a_day(self):
-        """آزمون: folders without a job row are removed after a day."""
+        """آزمون: پوشه‌های بدونِ ردیفِ کار بعد از یک روز پاک می‌شوند."""
         jobs_dir = retention.jobs_dir()
         jobs_dir.mkdir(parents=True, exist_ok=True)
         orphan = jobs_dir / "11111111-1111-1111-1111-111111111111"
@@ -223,7 +224,7 @@ class RetentionTests(_Base):
         self.assertGreaterEqual(out["freed"], 700)
 
     def test_very_old_rows_go_but_failures_stay_for_the_report(self):
-        """آزمون: very old rows go but failures stay for the report."""
+        """آزمون: ردیف‌های خیلی قدیمی می‌روند ولی شکست‌ها برای گزارش می‌مانند."""
         done = self.make(age_h=100 * 24)
         failed = self.make(state=S.FAILED, age_h=100 * 24, outputs=False)
         cancelled = self.make(state=S.CANCELLED, age_h=100 * 24, outputs=False)
@@ -239,7 +240,7 @@ class RetentionTests(_Base):
         self.assertEqual(out["rows"], 3)
 
     def test_the_row_age_never_undercuts_the_stats_retention_setting(self):
-        """آزمون: the row age never undercuts the stats retention setting."""
+        """آزمون: سنِ ردیف هرگز از تنظیمِ نگه‌داریِ آمار کمتر نمی‌شود."""
         from .models import ComputeSettings
 
         ComputeSettings.objects.update_or_create(pk=1, defaults={"retention_days": 200})
@@ -248,7 +249,7 @@ class RetentionTests(_Base):
         self.assertTrue(ComputeJob.objects.filter(pk=job.pk).exists())
 
     def test_each_run_is_bounded(self):
-        """آزمون: each run is bounded."""
+        """آزمون: هر اجرا محدود است."""
         for i in range(retention.MAX_JOBS_PER_RUN + 15):
             self.make(age_h=3, n=i)
         out = retention.run(timezone.now())
@@ -257,7 +258,7 @@ class RetentionTests(_Base):
         self.assertEqual(out2["jobs"], 15, "the next minute continues where it stopped")
 
     def test_freed_space_is_summed_in_a_file_and_reported(self):
-        """آزمون: freed space is summed in a file and reported."""
+        """آزمون: فضای آزادشده در فایل جمع و گزارش می‌شود."""
         self.make(age_h=3)
         self.make(age_h=3, n=5)
         retention.run(timezone.now())
@@ -273,7 +274,7 @@ class RetentionTests(_Base):
         self.assertEqual(rep["rules"]["output_days"], 7)
 
     def test_maintain_never_raises_and_is_rate_limited(self):
-        """آزمون: maintain never raises and is rate limited."""
+        """آزمون: maintain هرگز خطا نمی‌دهد و نرخ‌محدود است."""
         with mock.patch.object(retention, "run", side_effect=RuntimeError("disk")):
             self.assertEqual(retention.maintain(force=True), {"error": True})
         with mock.patch.object(retention, "run", return_value={"jobs": 0}) as r:
@@ -281,7 +282,7 @@ class RetentionTests(_Base):
             self.assertEqual(r.call_count, 1)
 
     def test_the_maintenance_task_runs_it(self):
-        """آزمون: the maintenance task runs it."""
+        """آزمون: تسکِ نگه‌داری آن را اجرا می‌کند."""
         from .tasks import maintenance
 
         with mock.patch.object(retention, "maintain", return_value={"jobs": 0}) as m:
@@ -290,7 +291,7 @@ class RetentionTests(_Base):
         self.assertIn("retention", out)
 
     def test_the_report_api_shows_the_freed_space(self):
-        """آزمون: the report api shows the freed space."""
+        """آزمون: API ِ گزارش فضای آزادشده را نشان می‌دهد."""
         self.make(age_h=3)
         retention.run(timezone.now())
         staff = get_user_model().objects.create_user("staff-ret", password="x", is_staff=True)
@@ -301,7 +302,7 @@ class RetentionTests(_Base):
         self.assertGreater(body["storage"]["freed_mb"], 0)
 
     def test_a_job_whose_inputs_are_gone_is_not_retried_in_place(self):
-        """آزمون: a job whose inputs are gone is not retried in place."""
+        """آزمون: کاری که ورودی‌هایش رفته در جا تکرار نمی‌شود."""
         job = self.make(state=S.FAILED, age_h=15 * 24, outputs=False, origin="panel")
         retention.clean_job(job, timezone.now())
         job.refresh_from_db()
@@ -314,7 +315,7 @@ class RetentionTests(_Base):
         self.assertEqual(QV.retry_mode(plain), "requeue", "still retryable while the inputs exist")
 
     def test_dedupe_does_not_reuse_a_job_whose_outputs_are_gone(self):
-        """آزمون: dedupe does not reuse a job whose outputs are gone."""
+        """آزمون: حذفِ تکراری کاری را که خروجی‌هایش رفته دوباره استفاده نمی‌کند."""
         job = self.make(age_h=8 * 24, kind="photo.edit")
         payload = job.payload
         ComputeJob.objects.filter(pk=job.pk).update(request_hash=SV.request_hash("photo.edit", payload, None))
@@ -345,19 +346,19 @@ class UploadGuardTests(TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def put(self, name, body, total, offset=0):
-        """قرار دادن.
+        """تکه‌ای از فایل را با PUT آپلود می‌کند.
         ورودی: name، body، total، offset = 0؛ خروجی: نتیجهٔ generic.
         """
         return self.c.generic("PUT", f"{self.base}/chunks/{name}/?offset={offset}&total={total}", body,
                               content_type="application/octet-stream", HTTP_AUTHORIZATION="Node u-tok")
 
     def test_a_normal_upload_still_works(self):
-        """آزمون: a normal upload still works."""
+        """آزمون: آپلودِ معمولی هنوز کار می‌کند."""
         r = self.put("render.mp4", b"abc", 3)
         self.assertEqual((r.status_code, r.json()["complete"]), (200, True))
 
     def test_a_full_disk_refuses_the_first_chunk_with_507_and_fails_the_job_in_persian(self):
-        """آزمون: a full disk refuses the first chunk with 507 and fails the job in persian."""
+        """آزمون: دیسکِ پر اولین تکه را با ۵۰۷ رد و کار را با پیامِ فارسی ناموفق می‌کند."""
         with mock.patch.object(transfer, "free_bytes", return_value=(3 << 30) + (100 << 20)):
             r = self.put("render.mp4", b"x" * 10, 200 << 20)
         self.assertEqual(r.status_code, 507)
@@ -368,20 +369,20 @@ class UploadGuardTests(TestCase):
         self.assertFalse((self.tmp / self.job.dir_rel / "outputs" / "render.mp4.part").exists(), "nothing was written")
 
     def test_enough_space_beyond_the_reserve_is_accepted(self):
-        """آزمون: enough space beyond the reserve is accepted."""
+        """آزمون: فضای کافی بعد از ذخیره پذیرفته می‌شود."""
         with mock.patch.object(transfer, "free_bytes", return_value=(3 << 30) + (100 << 20)):
             r = self.put("render.mp4", b"x" * 10, 50 << 20)
         self.assertEqual(r.status_code, 200)
 
     def test_the_check_is_only_on_the_first_chunk(self):
-        """آزمون: the check is only on the first chunk."""
+        """آزمون: بررسی فقط روی تکهٔ اول است."""
         self.assertEqual(self.put("render.mp4", b"ab", 4).status_code, 200)
         with mock.patch.object(transfer, "free_bytes", return_value=0):
             r = self.put("render.mp4", b"cd", 4, offset=2)
         self.assertEqual((r.status_code, r.json()["complete"]), (200, True), "a started upload is finished")
 
     def test_the_per_job_cap_counts_all_outputs_together(self):
-        """آزمون: the per job cap counts all outputs together."""
+        """آزمون: سقفِ هر کار همهٔ خروجی‌ها را با هم می‌شمارد."""
         with mock.patch.object(transfer, "MAX_JOB_BYTES", 1000):
             self.assertEqual(self.put("a.bin", b"a" * 600, 600).status_code, 200)
             r = self.put("b.bin", b"b" * 10, 500)
@@ -392,13 +393,13 @@ class UploadGuardTests(TestCase):
         self.assertIn("هر کار", self.job.error)
 
     def test_re_uploading_the_same_file_is_not_double_counted(self):
-        """آزمون: re uploading the same file is not double counted."""
+        """آزمون: آپلودِ دوبارهٔ یک فایل دوبار شمرده نمی‌شود."""
         with mock.patch.object(transfer, "MAX_JOB_BYTES", 1000):
             self.assertEqual(self.put("a.bin", b"a" * 600, 600).status_code, 200)
             self.assertEqual(self.put("a.bin", b"a" * 700, 700).status_code, 200)
 
     def test_the_hard_caps_are_what_the_audit_asked_for(self):
-        """آزمون: the hard caps are what the audit asked for."""
+        """آزمون: سقف‌های سخت همان است که ممیزی خواسته بود."""
         self.assertEqual(transfer.MAX_JOB_BYTES, 2 << 30)
         self.assertEqual(transfer.DISK_RESERVE, 3 << 30)
         refusal = transfer.upload_refusal(self.job, Path(self.tmp) / "o.bin", Path(self.tmp) / "o.bin.part", (2 << 30) + 1)

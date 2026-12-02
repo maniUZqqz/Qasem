@@ -37,7 +37,7 @@ def chagher_scenes() -> list:
 
 
 def audit_spec(store, style_id: str, aspect: str, *, plan: str = "store", brand: bool = True) -> dict:
-    """ممیزیِ مشخصات.
+    """طرحِ واقعیِ ممیزیِ یک سبک در یک نسبتِ ابعاد را با پیش‌فرض‌های فروشگاه می‌سازد.
     ورودی: store، style_id: str، aspect: str، plan: str = «store»، brand: bool = True؛ خروجی:
     dict.
     فراخوانی‌ها: assets.store_defaults، specs.normalize_spec، chagher_scenes،
@@ -53,7 +53,7 @@ def audit_spec(store, style_id: str, aspect: str, *, plan: str = "store", brand:
 
 
 def _tag(style_id: str, aspect: str) -> str:
-    """برچسب. (داخلی)
+    """برچسبِ پوشهٔ ممیزی: «<سبک>__<نسبت>».
     ورودی: style_id: str، aspect: str؛ خروجی: str.
     برمی‌گرداند: f"{style_id}__{aspect.replace (':', 'x')}"
     """
@@ -61,7 +61,7 @@ def _tag(style_id: str, aspect: str) -> str:
 
 
 def _slim(findings: list) -> list:
-    """سبک‌شده. (داخلی)
+    """یافته‌ها را برای ذخیره سبک می‌کند (کد، شدت، صحنه، پیام).
     ورودی: findings: list؛ خروجی: list.
     برمی‌گرداند: [{k: f.get (k) for k in ('code', 'severity', 'scene', 'message', 'ratio')} for
     f in findings]
@@ -128,7 +128,7 @@ def run(store, ids, aspects, out: Path, *, plan: str = "store", frames: int = 1,
 
 
 def load_rows(out: Path, ids) -> list:
-    """بارگذاریِ ردیف‌ها.
+    """ردیف‌های ممیزیِ ذخیره‌شده را از پوشهٔ خروجی می‌خواند.
     ورودی: out: Path، ids؛ خروجی: list.
     فراخوانی‌ها: p.read_text، _tag.
     """
@@ -190,7 +190,7 @@ def sheets(out: Path, ids, *, kind: str = "enter", per9: int = 8, per16: int = 1
 
 
 def default_out() -> Path:
-    """خروجِ پیش‌فرض.
+    """پوشهٔ خروجیِ پیش‌فرضِ ممیزی.
     خروجی: Path.
     """
     from django.conf import settings

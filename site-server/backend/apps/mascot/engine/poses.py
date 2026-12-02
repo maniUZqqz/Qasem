@@ -19,7 +19,7 @@ Pose = dict[str, dict[str, float]]
 
 
 def _lower(pose: Pose, dy: float) -> Pose:
-    """تابعِ «lower». (داخلی)
+    """بدن و پاها را به اندازهٔ dy پایین می‌آورد (برای ژست‌های روی زمین).
     ورودی: pose: Pose، dy: float؛ خروجی: Pose.
     """
     for part in ("body", "leg_l", "leg_r"):
@@ -108,7 +108,7 @@ PROP_POSES = {"stand", "walk_a", "walk_b", "run_a", "run_b", "hold", "sit", "tir
 
 
 def names() -> list[str]:
-    """نام‌ها.
+    """نامِ همهٔ ژست‌ها.
     خروجی: list[str].
     برمی‌گرداند: list (POSES)
     """
@@ -116,7 +116,7 @@ def names() -> list[str]:
 
 
 def tags_of(pose: str) -> list[str]:
-    """برچسب‌ها.
+    """برچسب‌های بازاریابیِ یک ژست.
     ورودی: pose: str؛ خروجی: list[str].
     برمی‌گرداند: [k for (k, v) in MARKETING_TAGS.items () if pose in v['poses']]
     """
@@ -124,7 +124,7 @@ def tags_of(pose: str) -> list[str]:
 
 
 def label_fa(pose: str) -> str:
-    """برچسب (فارسی).
+    """برچسبِ فارسیِ ژست. (فارسی)
     ورودی: pose: str؛ خروجی: str.
     برمی‌گرداند: POSE_LABELS.get (pose, (pose, pose))[0]
     """

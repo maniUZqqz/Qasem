@@ -72,7 +72,7 @@ class BgError(Exception):
 # ───────────────────────────── گره و مدل
 
 def _nodes():
-    """گره‌ها. (داخلی)
+    """گره‌های ComfyUIِ توانای ساختِ پس‌زمینه.
     خروجی: list.
     """
     from apps.compute.models import ComputeNode
@@ -140,7 +140,7 @@ def build_graph(choice: dict, prompt: str, seed: int, size: tuple[int, int], *, 
 
 
 def required_nodes(choice: dict) -> list[str]:
-    """گره‌های الزامی.
+    """نام‌های node های ComfyUI که گرافِ انتخاب‌شده لازم دارد.
     ورودی: choice: dict؛ خروجی: list[str].
     برمی‌گرداند: sorted ({n['class_type'] for n in build_graph (choice, 'x', 0, (512,
     512)).values ()})
@@ -268,7 +268,7 @@ def resolve_prompt(store, *, text: str = "", preset: str = "", style: str = "", 
 # ───────────────────────────── درخواست و وضعیت
 
 def _active_count(store) -> int:
-    """تعدادِ فعال. (داخلی)
+    """تعدادِ کارهای فعالِ ساختِ پس‌زمینهٔ فروشگاه.
     ورودی: store؛ خروجی: int.
     """
     from apps.compute.models import ComputeJob
@@ -311,7 +311,7 @@ def request(store, user, *, prompt_en: str, fmt: str, seed: int | None = None, m
 
 
 def _error_text(raw: str) -> str:
-    """خطا (متن). (داخلی)
+    """خطای خامِ ساختِ پس‌زمینه را به متنِ فارسی تبدیل می‌کند.
     ورودی: raw: str؛ خروجی: str.
     """
     low = (raw or "").lower()
@@ -363,7 +363,7 @@ def finalize(store, job) -> PhotoAsset | None:
 
 
 def job_for(store, uid):
-    """کار برای.
+    """کارِ پس‌زمینهٔ uid را از ادیتورِ عکس می‌گیرد (با origin ِ تامنیل).
     ورودی: store، uid؛ خروجی: نتیجهٔ _job_for.
     برمی‌گرداند: photo._job_for (store, uid, ORIGIN)
     """
@@ -408,7 +408,7 @@ def status(store, uid) -> dict | None:
 
 
 def cancel(store, uid) -> bool:
-    """لغو.
+    """کارِ پس‌زمینه را لغو می‌کند؛ True اگر لغو شد.
     ورودی: store، uid؛ خروجی: bool.
     برمی‌گرداند: photo.exact_cancel (store, uid, ORIGIN)
     """
@@ -445,7 +445,7 @@ def finish_for_test(job, node=None, *, size=None, error: str = "", flat: bool = 
 
 
 def fake_caps() -> dict:
-    """توانایی‌های ساختگی.
+    """توانمندی‌های ساختگیِ یک گره (مدل‌های نصب‌شده) برای آزمون و خودآزمون.
     خروجی: dict.
     """
     choice = ig.choose({"comfy_models": {"checkpoints": [ig.DEFAULT_DEV_CKPT], "unet": []}})

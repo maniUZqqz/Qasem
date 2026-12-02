@@ -44,7 +44,7 @@ MAX_QUEUED_RENDERS = 3
 
 
 def _err(code, message, http=status.HTTP_400_BAD_REQUEST):
-    """خطا. (داخلی)
+    """پاسخِ خطای هم‌شکل: {"error": {code, message}} با کدِ HTTP (پیش‌فرض ۴۰۰).
     ورودی: code، message، http = …؛ خروجی: Response.
     برمی‌گرداند: Response ({'error': {'code': code, 'message': message}}, status=http)
     """
@@ -52,7 +52,8 @@ def _err(code, message, http=status.HTTP_400_BAD_REQUEST):
 
 
 def project_dict(project: VideoProject, *, with_data: bool = True) -> dict:
-    """پروژه (دیکشنری).
+    """پروژهٔ ویدیوییِ ویرایشگر را برای API به dict تبدیل می‌کند؛ with_data=False ⇒ بدونِ دادهٔ
+    سنگینِ تایم‌لاین. (دیکشنری)
     ورودی: project: VideoProject، with_data: bool = True؛ خروجی: dict.
     """
     out = {

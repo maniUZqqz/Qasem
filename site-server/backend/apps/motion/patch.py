@@ -36,7 +36,7 @@ class PatchError(ValueError):
 # ───────────────────────────────────────────── مسیر
 
 def _parts(path: str) -> list:
-    """بخش‌ها. (داخلی)
+    """مسیرِ JSON-Pointer ِ patch را به فهرستِ بخش‌ها می‌شکند؛ نامعتبر ⇒ خطا.
     ورودی: path: str؛ خروجی: list.
     خطا: PatchError؛ فراخوانی‌ها: PatchError، re.fullmatch.
     """
@@ -51,7 +51,7 @@ def _parts(path: str) -> list:
 
 
 def _walk(root, parts: list, create: bool):
-    """پیمایش. (داخلی)
+    """در ساختارِ تودرتو به مسیرِ parts می‌رود (با create اجزای ناموجود را می‌سازد).
     ورودی: root، parts: list، create: bool؛ خروجی: مقدارِ cur.
     خطا: PatchError؛ فراخوانی‌ها: PatchError.
     """
@@ -74,7 +74,7 @@ def _walk(root, parts: list, create: bool):
 
 
 def _get(root, parts: list, default=None):
-    """گرفتن. (داخلی)
+    """مقدارِ مسیر parts را می‌خواند؛ نبود ⇒ خطا.
     ورودی: root، parts: list، default = None؛ خروجی: مقدارِ default | مقدارِ cur.
     """
     cur = root
@@ -91,7 +91,7 @@ def _get(root, parts: list, default=None):
 
 
 def _set(root, parts: list, value) -> None:
-    """تنظیم. (داخلی)
+    """مقدارِ مسیر را می‌نویسد (اجزای ناموجود را می‌سازد).
     ورودی: root، parts: list، value.
     خطا: PatchError؛ فراخوانی‌ها: _walk، PatchError.
     """
@@ -111,7 +111,7 @@ def _set(root, parts: list, value) -> None:
 
 
 def _remove(root, parts: list) -> None:
-    """برداشتن. (داخلی)
+    """مقدارِ مسیر را حذف می‌کند.
     ورودی: root، parts: list.
     فراخوانی‌ها: _walk.
     """
@@ -127,7 +127,7 @@ def _remove(root, parts: list) -> None:
 # ───────────────────────────────────────────── عملیات
 
 def _idx(plan: dict, v, name="index") -> int:
-    """اندیس. (داخلی)
+    """شمارهٔ نمایه را از مقدار می‌خواند؛ نامعتبر ⇒ خطا.
     ورودی: plan: dict، v، name = «index»؛ خروجی: int.
     خطا: PatchError؛ فراخوانی‌ها: PatchError.
     """
@@ -170,7 +170,7 @@ def split_scene(sc: dict) -> list:
 
 
 def _apply_one(plan: dict, op: dict) -> None:
-    """اعمالِ یک. (داخلی)
+    """یک عملیاتِ patch (set، add، remove، ...) را روی طرح اعمال می‌کند؛ ناشناخته ⇒ خطا.
     ورودی: plan: dict، op: dict.
     خطا: PatchError؛ فراخوانی‌ها: _set، _parts، copy.deepcopy، _remove، _get، PatchError.
     """
@@ -248,7 +248,7 @@ def apply_patch(spec: dict, ops, *, max_total: float = specs.MAX_TOTAL_S_NODE, n
 
 
 def _strip(s: dict) -> dict:
-    """حذفِ حاشیه از. (داخلی)
+    """کلیدهای محاسباتیِ صحنه (total_s، safe) را برای مقایسه برمی‌دارد.
     ورودی: s: dict؛ خروجی: dict.
     برمی‌گرداند: {k: v for (k, v) in s.items () if k not in ('total_s', 'safe')}
     """
@@ -284,7 +284,7 @@ STYLE_ALIAS = {}
 
 
 def _norm(t: str) -> str:
-    """نرمال‌سازی. (داخلی)
+    """عدد و متن را برای مقایسه یکدست می‌کند (ارقامِ فارسی به لاتین، فاصله‌ها).
     ورودی: t: str؛ خروجی: str.
     """
     t = (t or "").translate(_FA_DIGITS)
@@ -312,7 +312,7 @@ def _targets(text: str, n: int) -> list:
 
 
 def _warm(hexc: str, amount: float) -> str:
-    """گرم. (داخلی)
+    """رنگِ hex را «گرم‌تر» می‌کند (به اندازهٔ amount).
     ورودی: hexc: str، amount: float؛ خروجی: str.
     فراخوانی‌ها: colorsys.rgb_to_hsv، colorsys.hsv_to_rgb.
     """
@@ -339,7 +339,7 @@ def rules_patch(text: str, plan: dict) -> dict:
     ids = tg or list(range(n))
 
     def per(fn):
-        """برای هر. (تودرتو)
+        """رنگِ تأکیدِ برندِ طرح؛ نبود ⇒ رنگِ پیش‌فرض.
         ورودی: fn.
         """
         for i in ids:
@@ -428,7 +428,7 @@ def rules_patch(text: str, plan: dict) -> dict:
 
 
 def _brand_accent(plan: dict) -> str:
-    """رنگ تأکیدِ برند. (داخلی)
+    """مقدارِ ids را به تعدادِ صحنه‌ها بسط می‌دهد و fn را برای هر صحنه اجرا می‌کند.
     ورودی: plan: dict؛ خروجی: str.
     """
     cols = (plan.get("brand") or {}).get("colors") or []

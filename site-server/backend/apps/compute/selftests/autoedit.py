@@ -33,7 +33,7 @@ MIX_BUDGET_S = 900
 
 
 def _st():
-    """ساختار. (داخلی)
+    """ماژولِ خودآزمونِ ویرایشِ خودکار را (با import تنبل) برمی‌گرداند.
     خروجی: مقدارِ selftest_autoedit.
     """
     from services.editing import selftest_autoedit
@@ -42,7 +42,7 @@ def _st():
 
 
 def _pipeline_available(node):
-    """در دسترسِ pipeline. (داخلی)
+    """آیا گره کارهای لازمِ خطِ لولهٔ ویرایشِ خودکار را بلد است؟ برمی‌گرداند (بله/نه، دلیل).
     ورودی: node؛ خروجی: tuple (2 مقدار).
     """
     kinds = (node.capabilities or {}).get("kinds")
@@ -55,7 +55,7 @@ def _pipeline_available(node):
 
 
 def _render_available(node):
-    """رندرِ در دسترس. (داخلی)
+    """آیا گره رندرِ نهاییِ ویرایشِ خودکار را می‌تواند؟ برمی‌گرداند (بله/نه، دلیل).
     ورودی: node؛ خروجی: tuple (2 مقدار).
     فراخوانی‌ها: _pipeline_available.
     """
@@ -72,7 +72,7 @@ def _render_available(node):
 
 
 def _speech(ctx):
-    """گفتار. (داخلی)
+    """بایت‌های صدای کارِ «tts_piper» (ورودیِ آزمونِ واژه‌ها).
     ورودی: ctx.
     """
     job = ctx.job("tts_piper")
@@ -80,7 +80,7 @@ def _speech(ctx):
 
 
 def build_words(ctx):
-    """ساختِ کلمه‌ها.
+    """مشخصاتِ کارِ «واژه‌به‌واژه» ویرایشِ خودکار را از صدای تولیدشده می‌سازد.
     ورودی: ctx؛ خروجی: None | نتیجهٔ Spec.
     فراخوانی‌ها: _speech، Spec، captions.whisper_payload.
     """
@@ -93,7 +93,7 @@ def build_words(ctx):
 
 
 def check_words(ctx, job):
-    """بررسیِ کلمه‌ها.
+    """نتیجهٔ واژه‌ها را با کپشن‌سازِ ویرایش می‌سنجد و حکم می‌دهد.
     ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
     فراخوانی‌ها: ctx.read_json، ctx.meta، check_words، Verdict.passed، Verdict.failed،
     captions.words_from_asr.
@@ -117,7 +117,7 @@ def check_words(ctx, job):
 
 
 def _work_root() -> Path:
-    """ریشهٔ کار. (داخلی)
+    """پوشهٔ کاریِ آزمونِ ویرایشِ خودکار در دادهٔ سایت.
     خروجی: Path.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: root.mkdir، SV.data_root.
     """
@@ -129,14 +129,14 @@ def _work_root() -> Path:
 
 
 def _state(ctx) -> dict:
-    """وضعیت. (داخلی)
+    """وضعِ میانیِ آزمون (extra ِ نتیجه) را به‌صورتِ dict برمی‌گرداند.
     ورودی: ctx؛ خروجی: dict.
     """
     return dict(((ctx.result.extra if ctx.result is not None else None) or {}).get("autoedit_mix") or {})
 
 
 def _start_mix(ctx) -> Verdict:
-    """شروعِ میکس. (داخلی)
+    """رندرِ میکسِ صدا را (روی گره) شروع می‌کند و کار را برمی‌گرداند.
     ورودی: ctx؛ خروجی: Verdict.
     اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ افزودن به صفِ پردازش (compute)؛ فراخوانی‌ها:
     _st، Verdict.waiting، _work_root، ST.make_media، noderender.build، SV.enqueue.
@@ -166,7 +166,7 @@ def _start_mix(ctx) -> Verdict:
 
 
 def virtual_mix(ctx) -> Verdict:
-    """میکسِ مجازی.
+    """آزمونِ مجازیِ میکسِ صدا: رندر را شروع می‌کند، پیشرفتش را دنبال و حکم را در پایان می‌دهد.
     ورودی: ctx؛ خروجی: Verdict.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: ComputeJob؛ فراخوانی‌ها: _state، ctx.output_path،
     ctx.meta، Verdict.passed، _start_mix، Verdict.failed.
@@ -207,7 +207,7 @@ register(SelfTest(key="autoedit_words", label="تدوینِ خودکار: کلم
                   check=check_words, available=_pipeline_available, after=("tts_piper",), order=72,
                   describe="برشِ روی مرزِ کلمه، دوباره‌گویی و زیرنویسِ خودکار روی زمانِ کلمه‌ها ایستاده است"))
 def build_words_large(ctx):
-    """ساختِ large کلمه‌ها.
+    """مشخصاتِ کارِ «واژه‌به‌واژه»ِ بزرگ (صدای طولانی‌تر) را می‌سازد.
     ورودی: ctx؛ خروجی: None | نتیجهٔ Spec.
     فراخوانی‌ها: _speech، Spec.
     """
@@ -230,7 +230,7 @@ def check_words_large(ctx, job):
 
 
 def _large_available(node):
-    """در دسترسِ large. (داخلی)
+    """آیا گره آزمونِ «بزرگ» را می‌تواند؟ (نیازِ خطِ لوله).
     ورودی: node؛ خروجی: tuple (2 مقدار).
     فراخوانی‌ها: _pipeline_available.
     """
@@ -270,7 +270,7 @@ def check_words_auto(ctx, job):
 
 
 def _auto_language_available(node):
-    """خودکارِ در دسترسِ زبان. (داخلی)
+    """آیا گره تشخیصِ خودکارِ زبان را می‌تواند؟ (نیازِ خطِ لوله).
     ورودی: node؛ خروجی: tuple (2 مقدار).
     فراخوانی‌ها: _pipeline_available.
     """

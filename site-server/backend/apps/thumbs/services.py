@@ -60,7 +60,7 @@ class ThumbError(Exception):
 # ───────────────────────────── برند و ورودی‌ها
 
 def brand_kit(store) -> dict:
-    """کیتِ برند.
+    """کیتِ برندِ فروشگاه برای تامنیل: رنگ‌ها، لوگو و فونت‌های مؤثر.
     ورودی: store؛ خروجی: dict.
     فراخوانی‌ها: palette.brand_colors_of، photo_brand.effective، _logo_path.
     """
@@ -71,7 +71,7 @@ def brand_kit(store) -> dict:
 
 
 def _logo_path(store, kit=None) -> Path | None:
-    """مسیرِ لوگو. (داخلی)
+    """مسیرِ فایلِ لوگوی فروشگاه (از کیتِ برند)؛ نبود ⇒ None.
     ورودی: store، kit = None؛ خروجی: Path | None.
     فراخوانی‌ها: photo_brand.logo_asset، photo._store_logo، photo.abs_path.
     """
@@ -86,7 +86,7 @@ def _logo_path(store, kit=None) -> Path | None:
 
 
 def _asset(store, asset_id) -> PhotoAsset | None:
-    """دارایی. (داخلی)
+    """دارایی را در همین فروشگاه پیدا می‌کند؛ شناسهٔ خالی یا نبود ⇒ None.
     ورودی: store، asset_id؛ خروجی: PhotoAsset | None.
     """
     if not asset_id:
@@ -147,7 +147,8 @@ def prepare_inputs(store, spec: dict, *, allow_matting: bool = True) -> tuple[R.
 
 def render_spec(store, spec: dict, *, scale: float = 1.0, keep_layers: bool = False, allow_matting: bool = True, guides: bool | None = None
                 ) -> tuple[R.RenderResult, list[str]]:
-    """رندرِ مشخصات.
+    """مشخصاتِ تامنیل را رندر می‌کند: ورودی‌ها را آماده می‌کند (با حذفِ پس‌زمینهٔ اختیاری) و تصویرِ
+    نهایی را می‌سازد.
     ورودی: store، spec: dict، scale: float = 1.0، keep_layers: bool = False، allow_matting: bool
     = True، guides: bool | None = None؛ خروجی: tuple[R.RenderResult, list[str]].
     فراخوانی‌ها: prepare_inputs، R.render، copy.deepcopy.
@@ -162,7 +163,7 @@ def render_spec(store, spec: dict, *, scale: float = 1.0, keep_layers: bool = Fa
 
 
 def clean(raw) -> dict:
-    """پاک‌سازی.
+    """مشخصاتِ خامِ تامنیل را پاک‌سازی و اعتبارسنجی می‌کند؛ برمی‌گرداند مشخصاتِ استاندارد.
     ورودی: raw؛ خروجی: dict.
     خطا: ThumbError؛ فراخوانی‌ها: R.clean_spec، ThumbError.
     """
@@ -175,7 +176,7 @@ def clean(raw) -> dict:
 # ───────────────────────────── پیش‌نمایش
 
 def preview(store, raw_spec) -> dict:
-    """پیش‌نمایش.
+    """پیش‌نمایشِ سریعِ تامنیل (بدونِ ذخیره): مشخصات را پاک‌سازی و در اندازهٔ کوچک رندر می‌کند.
     ورودی: store، raw_spec؛ خروجی: dict.
     خطا: ThumbError؛ فراخوانی‌ها: clean، R.to_jpeg_bytes، _render_slots.acquire، ThumbError،
     render_spec، _render_slots.release.
@@ -208,7 +209,7 @@ MOOD_ALTS = {
 
 
 def _font_fa(key: str) -> str:
-    """فونت (فارسی). (داخلی)
+    """نامِ فارسیِ فونت (بخشِ پیش از « — » در عنوان).
     ورودی: key: str؛ خروجی: str.
     برمی‌گرداند: typo.FONT_CHOICES[key][0].split (' — ')[0]
     """
@@ -227,7 +228,7 @@ def variation_plan(spec: dict, n: int) -> list[tuple[dict, str]]:
     plans: list[tuple[dict, str]] = [(copy.deepcopy(spec), "نسخهٔ اصلی")]
 
     def derive(**changes):
-        """استخراج. (تودرتو)
+        """از مشخصات یک نسخهٔ کپی با تغییرهای داده‌شده (مسیرِ نقطه‌دار ⇒ مقدار) می‌سازد.
         ورودی: **changes؛ خروجی: مقدارِ sp.
         فراخوانی‌ها: copy.deepcopy.
         """
@@ -247,7 +248,7 @@ def variation_plan(spec: dict, n: int) -> list[tuple[dict, str]]:
     cur = spec["font"] if spec["font"] != typo.AUTO_FONT else STYLES[spec["style"]].font
 
     def font_after(k: int) -> str:
-        """فونت پس از. (تودرتو)
+        """k-امین فونتِ بعد از فونتِ فعلی در چرخهٔ FONT_ROTATION (برای نسخه‌های A/B).
         ورودی: k: int؛ خروجی: str.
         """
         i = FONT_ROTATION.index(cur) if cur in FONT_ROTATION else -1
@@ -275,7 +276,7 @@ def variation_plan(spec: dict, n: int) -> list[tuple[dict, str]]:
 # ───────────────────────────── ساخت و ذخیره
 
 def default_title(spec: dict) -> str:
-    """عنوانِ پیش‌فرض.
+    """عنوانِ پیش‌فرضِ تامنیل از متنِ عنوان یا عنوانِ سبک (حداکثر ۸۰ نویسه).
     ورودی: spec: dict؛ خروجی: str.
     """
     t = typo.plain(spec["content"].get("title", ""))
@@ -283,7 +284,7 @@ def default_title(spec: dict) -> str:
 
 
 def _write_files(t: Thumbnail, img: Image.Image) -> None:
-    """نوشتنِ فایل‌ها. (داخلی)
+    """تصویرِ نهایی را در قالبِ تامنیل در پوشهٔ آن می‌نویسد (اصلی و کوچک).
     ورودی: t: Thumbnail، img: Image.Image.
     اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: photo.abs_path، d.mkdir،
     io.BytesIO، img.save، R.to_jpeg_bytes، th.thumbnail.
@@ -310,7 +311,7 @@ def _write_files(t: Thumbnail, img: Image.Image) -> None:
 
 
 def _apply_result(t: Thumbnail, res: R.RenderResult, warnings: list[str], *, extra_notes: dict | None = None) -> None:
-    """اعمالِ نتیجه. (داخلی)
+    """نتیجهٔ رندر (لایه‌ها، متن‌ها، هشدارها) را در یادداشت‌های تامنیل می‌نشاند و فایل‌ها را می‌نویسد.
     ورودی: t: Thumbnail، res: R.RenderResult، warnings: list[str]، extra_notes: dict | None =
     None.
     """
@@ -409,7 +410,7 @@ def rerender(t: Thumbnail, patch: dict | None = None, user=None) -> Thumbnail:
 
 
 def delete(t: Thumbnail) -> None:
-    """حذف.
+    """تامنیل را با پوشه‌اش پاک می‌کند (کارِ پس‌زمینهٔ در انتظار را هم رها می‌کند).
     ورودی: t: Thumbnail.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: shutil.rmtree، t.delete، photo.abs_path،
     aibg.cancel، logger.warning.
@@ -429,7 +430,7 @@ POLL_ONLINE, POLL_OFFLINE, POLL_HOURS = 8, 40, 24
 
 
 def kick_poll(t: Thumbnail, countdown: int | None = None, started: str | None = None) -> None:
-    """پایشِ کیک.
+    """بررسیِ دوره‌ایِ تامنیلِ منتظرِ پس‌زمینه را در صف می‌گذارد؛ در حالتِ eager (آزمون) کاری نمی‌کند.
     ورودی: t: Thumbnail، countdown: int | None = None، started: str | None = None.
     اثر: صف‌کردنِ تسکِ Celery: tasks.poll_thumb_task؛ فراخوانی‌ها: aibg.availability،
     apply_async، logger.warning.
@@ -479,7 +480,7 @@ def refresh(t: Thumbnail) -> bool:
 
 
 def _bg_failed(t: Thumbnail, reason: str) -> bool:
-    """پس‌زمینه ناموفق. (داخلی)
+    """وقتی ساختِ پس‌زمینه شکست خورد: پس‌زمینه را به «خودکار» برمی‌گرداند و ادامه می‌دهد؛ True اگر شد.
     ورودی: t: Thumbnail، reason: str؛ خروجی: bool.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: copy.deepcopy، t.save.
     """
@@ -505,7 +506,7 @@ def nudge_waiting(store) -> None:
 # ───────────────────────────── خروجی‌ها
 
 def thumb_dict(t: Thumbnail, *, full: bool = False) -> dict:
-    """بندانگشتی (دیکشنری).
+    """تامنیل را برای API به dict تبدیل می‌کند؛ full=True ⇒ مشخصات و یادداشت‌ها هم می‌آید. (دیکشنری)
     ورودی: t: Thumbnail، full: bool = False؛ خروجی: dict.
     فراخوانی‌ها: photo.media_url.
     """
@@ -529,7 +530,7 @@ def thumb_dict(t: Thumbnail, *, full: bool = False) -> dict:
 
 
 def history(store, limit: int = 40, before: int | None = None) -> list[Thumbnail]:
-    """تاریخچه.
+    """تاریخچهٔ تامنیل‌های فروشگاه (تازه‌ترین اول، صفحه‌بندی با before).
     ورودی: store، limit: int = 40، before: int | None = None؛ خروجی: list[Thumbnail].
     مدل‌ها: Thumbnail.
     """
@@ -583,7 +584,7 @@ def layered_file(t: Thumbnail) -> tuple[bytes, list[str]]:
 
 
 def zip_batch(store, batch: str) -> bytes | None:
-    """فشرده‌سازیِ دسته.
+    """همهٔ تامنیل‌های یک دسته (batch) را در یک ZIP می‌گذارد؛ دسته خالی ⇒ None.
     ورودی: store، batch: str؛ خروجی: bytes | None.
     مدل‌ها: Thumbnail؛ فراخوانی‌ها: io.BytesIO، buf.getvalue، zipfile.ZipFile، photo.abs_path.
     """
@@ -602,7 +603,7 @@ def zip_batch(store, batch: str) -> bytes | None:
 
 
 def safe_name(title: str, ext: str) -> str:
-    """نامِ امن.
+    """نامِ امنِ فایل از عنوان (نویسه‌های غیرمجاز ⇒ «-») + پسوند.
     ورودی: title: str، ext: str؛ خروجی: str.
     """
     base = re.sub(r"[^\w؀-ۿ\-]+", "-", title or "thumbnail", flags=re.UNICODE).strip("-")[:60] or "thumbnail"
@@ -612,7 +613,7 @@ def safe_name(title: str, ext: str) -> str:
 # ───────────────────────────── کتابخانهٔ عکس‌ها (همان ادیتورِ عکس)
 
 def library_row(a: PhotoAsset) -> dict:
-    """ردیفِ کتابخانه.
+    """یک دارایی را برای کتابخانهٔ تامنیل به dict تبدیل می‌کند (شناسه، عنوان، تامنیل، نشانی).
     ورودی: a: PhotoAsset؛ خروجی: dict.
     """
     return {"id": a.pk, "title": a.title, "thumb": photo.media_url(a.thumb), "url": photo.media_url(a.original), "width": a.width,
@@ -620,7 +621,7 @@ def library_row(a: PhotoAsset) -> dict:
 
 
 def library(store, limit: int = 80, include_id: int | None = None) -> list[dict]:
-    """کتابخانه.
+    """کتابخانهٔ عکسِ فروشگاه برای انتخابگرِ تامنیل (تا limit مورد؛ include_id را حتماً در نتیجه می‌گذارد).
     ورودی: store، limit: int = 80، include_id: int | None = None؛ خروجی: list[dict].
     مدل‌ها: PhotoAsset؛ فراخوانی‌ها: library_row.
     """
@@ -633,7 +634,7 @@ def library(store, limit: int = 80, include_id: int | None = None) -> list[dict]
 
 
 def products_for_picker(store, limit: int = 60) -> list[dict]:
-    """محصولات برای picker.
+    """محصولاتِ فروشگاه را برای انتخابگرِ محصول در تامنیل فهرست می‌کند (تا limit مورد).
     ورودی: store، limit: int = 60؛ خروجی: list[dict].
     مدل‌ها: Product؛ فراخوانی‌ها: photo._field_path، _price.
     """
@@ -649,7 +650,7 @@ def products_for_picker(store, limit: int = 60) -> list[dict]:
 
 
 def _price(p) -> str:
-    """قیمت. (داخلی)
+    """متنِ قیمتِ محصول برای نمایش (ideation.price_text).
     ورودی: p؛ خروجی: str.
     """
     from . import ideation
@@ -660,7 +661,8 @@ def _price(p) -> str:
 # ───────────────────────────── ایده‌ها (تاریخچه)
 
 def save_idea_set(store, user, product, result: dict) -> IdeaSet:
-    """ذخیرهٔ ایده (تنظیم).
+    """مجموعهٔ ایده‌های تامنیل را برای محصول ذخیره می‌کند و مجموعه‌های قدیمیِ فروشگاه (بیش از سقف)
+    را پاک می‌کند. (تنظیم)
     ورودی: store، user، product، result: dict؛ خروجی: IdeaSet.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: IdeaSet؛ فراخوانی‌ها: objects.create، delete.
     """
@@ -693,7 +695,7 @@ SAMPLE_CONTENT = {
 
 
 def sample_inputs(style: str, brand_colors: list[str] | None = None) -> R.Inputs:
-    """ورودی‌های نمونه.
+    """ورودیِ نمونه (فروشگاهِ «نمونه»، رنگ‌های برند، تصاویرِ ساختگی) برای ساختنِ تصویرِ نمونهٔ یک سبک.
     ورودی: style: str، brand_colors: list[str] | None = None؛ خروجی: R.Inputs.
     فراخوانی‌ها: R.Inputs، fixtures.product، fixtures.person، fixtures.scene.
     """
@@ -713,7 +715,7 @@ def sample_inputs(style: str, brand_colors: list[str] | None = None) -> R.Inputs
 
 
 def sample_image(style: str, fmt: str, brand_colors: list[str] | None = None, width: int = 560) -> bytes:
-    """تصویرِ نمونه.
+    """تصویرِ نمونهٔ یک سبک را در قالبِ fmt رندر می‌کند (برای صفحهٔ انتخابِ سبک).
     ورودی: style: str، fmt: str، brand_colors: list[str] | None = None، width: int = 560؛ خروجی:
     bytes.
     فراخوانی‌ها: R.clean_spec، R.render، R.to_jpeg_bytes، sample_inputs.

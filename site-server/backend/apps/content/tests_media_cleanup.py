@@ -30,7 +30,7 @@ DAY = 86400.0
 
 
 def put(rel: str, size: int = 10, age_days: float = 0.0) -> Path:
-    """قرار دادن.
+    """فایلی با اندازه و سنِ داده‌شده می‌گذارد.
     ورودی: rel: str، size: int = 10، age_days: float = 0.0؛ خروجی: Path.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: parent.mkdir، path.write_bytes، os.utime.
     """
@@ -44,7 +44,7 @@ def put(rel: str, size: int = 10, age_days: float = 0.0) -> Path:
 
 
 def age_tree(path: Path, age_days: float):
-    """درختِ سن.
+    """سنِ درخت را عقب می‌برد.
     ورودی: path: Path، age_days: float.
     فراخوانی‌ها: os.walk، os.utime.
     """
@@ -82,7 +82,7 @@ class CleanupBase(TestCase):
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه پاک‌سازی")
 
     def make(self, title="v", video=None, edited="", subtitles="", state=UploadedVideo.State.READY) -> UploadedVideo:
-        """ساخت.
+        """ویدیو با پروندهٔ مرتبط می‌سازد.
         ورودی: title = «v»، video = None، edited = «»، subtitles = «»، state = …؛ خروجی:
         UploadedVideo.
         اثر: نوشتن در دیتابیس؛ مدل‌ها: UploadedVideo؛ فراخوانی‌ها: objects.create، up.save،
@@ -104,14 +104,14 @@ class CleanupBase(TestCase):
 class DeleteRemovesWhatTheVideoOwnedTests(CleanupBase):
     """گروهِ آزمون‌های «what removes حذف مالکیت‌دارِ ویدیو» — 5 آزمون."""
     def delete(self, up):
-        """حذف.
+        """ویدیو را حذف می‌کند.
         ورودی: up؛ خروجی: نتیجهٔ delete.
         """
         self.client.force_login(self.owner)
         return self.client.delete(f"/api/v1/stores/{self.store.pk}/videos/{up.pk}/")
 
     def test_upload_edited_copy_subtitles_and_work_folder_are_removed(self):
-        """آزمون: upload edited copy subtitles and work folder are removed."""
+        """آزمون: آپلود، نسخهٔ ویرایش‌شده، زیرنویس و پوشهٔ کار پاک می‌شوند."""
         up = self.make("alpha")
         work = work_tree(up.pk)
         put("generated/subtitles/alpha.srt")
@@ -135,7 +135,7 @@ class DeleteRemovesWhatTheVideoOwnedTests(CleanupBase):
         self.assertTrue(other_work.is_dir() and (other_work / "edited.mp4").is_file())
 
     def test_a_file_that_belongs_to_something_else_is_kept(self):
-        """آزمون: a file that belongs to something else is kept."""
+        """آزمون: فایلی که مالِ چیزِ دیگر است نگه داشته می‌شود."""
         render = put("generated/editing/project_5/replace_1.mp4", 50)          # «رندر و جایگزینی» makes an UploadedVideo pointing at a render
         motion = put("generated/motion/34/clip.mp4", 50)
         a = self.make("from-render", video=None)
@@ -149,7 +149,7 @@ class DeleteRemovesWhatTheVideoOwnedTests(CleanupBase):
         self.assertTrue(render.is_file() and motion.is_file(), "files of other features survive the delete of the row that pointed at them")
 
     def test_a_file_another_row_still_uses_is_kept(self):
-        """آزمون: a file another row still uses is kept."""
+        """آزمون: فایلی که ردیفِ دیگری هنوز به‌کار می‌برد نگه داشته می‌شود."""
         a = self.make("dup")
         b = self.make("dup2")
         b.video.name = a.video.name
@@ -161,14 +161,14 @@ class DeleteRemovesWhatTheVideoOwnedTests(CleanupBase):
         self.assertFalse(path.exists())
 
     def test_a_failing_removal_never_fails_the_delete(self):
-        """آزمون: a failing removal never fails the delete."""
+        """آزمون: حذفِ ناموفق هرگز حذفِ اصلی را شکست نمی‌دهد."""
         up = self.make("gamma")
         with patch.object(media_cleanup.shutil, "rmtree", side_effect=OSError("busy")), patch.object(Path, "unlink", side_effect=OSError("busy")):
             self.assertEqual(self.delete(up).status_code, 204)
         self.assertFalse(UploadedVideo.objects.filter(pk=up.pk).exists())
 
     def test_another_stores_video_cannot_be_deleted(self):
-        """آزمون: another stores video cannot be deleted."""
+        """آزمون: ویدیوی فروشگاهِ دیگر را نمی‌شود حذف کرد."""
         up = self.make("mine")
         stranger = User.objects.create_user("stranger", password="x")
         self.client.force_login(stranger)
@@ -179,7 +179,7 @@ class DeleteRemovesWhatTheVideoOwnedTests(CleanupBase):
 class TrimAndPromoteTests(CleanupBase):
     """گروهِ آزمون‌های «برش و ارتقای» — 6 آزمون."""
     def test_promote_renames_and_never_reads_the_video_into_memory(self):
-        """آزمون: promote renames and never reads the video into memory."""
+        """آزمون: ارتقا تغییر نام می‌دهد و ویدیو را هرگز به حافظه نمی‌خواند."""
         src = put("generated/editing/upload_1/edit_round2.mp4", 5000)
         dst = Path(TEMP_MEDIA) / "generated/editing/upload_1/edited.mp4"
         dst.write_bytes(b"old")
@@ -191,7 +191,7 @@ class TrimAndPromoteTests(CleanupBase):
         self.assertEqual(dst.stat().st_size, 5000)
 
     def test_promote_copies_in_chunks_when_a_rename_is_impossible(self):
-        """آزمون: promote copies in chunks when a rename is impossible."""
+        """آزمون: ارتقا وقتی تغییر نام ممکن نیست تکه‌تکه کپی می‌کند."""
         src = put("generated/editing/upload_1/edit_round1.mp4", 777)
         dst = Path(TEMP_MEDIA) / "generated/editing/upload_1/edited.mp4"
         with patch.object(media_cleanup.os, "replace", side_effect=OSError("cross-device")):
@@ -200,7 +200,7 @@ class TrimAndPromoteTests(CleanupBase):
         self.assertFalse(src.exists())
 
     def test_after_a_new_edit_only_the_result_proxy_and_the_source_analysis_stay(self):
-        """آزمون: after a new edit only the result proxy and the source analysis stay."""
+        """آزمون: بعد از ویرایشِ تازه فقط نتیجه، proxy و تحلیلِ منبع می‌مانند."""
         work = work_tree(7)
         before = media_cleanup._tree_size(work)
         report = media_cleanup.trim_after_edit(work, new_edit=True)
@@ -210,18 +210,18 @@ class TrimAndPromoteTests(CleanupBase):
         self.assertLess(media_cleanup._tree_size(work), before / 2)
 
     def test_without_a_new_edit_the_previous_version_keeps_its_cuts_and_proxy(self):
-        """آزمون: without a new edit the previous version keeps its cuts and proxy."""
+        """آزمون: بدونِ ویرایشِ تازه نسخهٔ قبلی برش‌ها و proxy را نگه می‌دارد."""
         work = work_tree(8)
         media_cleanup.trim_after_edit(work, new_edit=False)
         self.assertTrue((work / "cuts/edited_reel.mp4").is_file() and (work / "edited_proxy.mp4").is_file() and (work / "edited.mp4").is_file())
         self.assertFalse((work / "edit_round1.mp4").exists() or (work / "after1").exists() or (work / "denoised.wav").exists())
 
     def test_trimming_a_missing_folder_is_not_an_error(self):
-        """آزمون: trimming a missing folder is not an error."""
+        """آزمون: پاک‌کردنِ پوشهٔ ناموجود خطا نیست."""
         self.assertEqual(media_cleanup.trim_after_edit(Path(TEMP_MEDIA) / "nope", new_edit=True)["removed"], [])
 
     def test_nothing_outside_the_editing_folder_is_ever_removed(self):
-        """آزمون: nothing outside the editing folder is ever removed."""
+        """آزمون: هرگز چیزی بیرون از پوشهٔ ویرایش پاک نمی‌شود."""
         outside = put("uploads/videos/keep.wav", 10)
         report = media_cleanup._new_report()
         self.assertFalse(media_cleanup._remove(outside, media_cleanup.editing_root(), report, "test"))
@@ -231,7 +231,7 @@ class TrimAndPromoteTests(CleanupBase):
 class EditTaskTests(CleanupBase):
     """گروهِ آزمون‌های «تسکِ ویرایش» — 3 آزمون."""
     def fake_run(self, source, out_path, work_dir, **kw):
-        """اجرای ساختگی.
+        """جایگزینِ اجرای ویرایش.
         ورودی: source، out_path، work_dir، **kw؛ خروجی: نتیجهٔ Outcome.
         فراخوانی‌ها: agent.Plan، agent.Outcome، put، edl_module.EDL.
         """
@@ -242,7 +242,7 @@ class EditTaskTests(CleanupBase):
         return agent.Outcome(plan=plan, output=work / "edit_round2.mp4", before={"duration": 1.0}, after={"duration": 1.0}, rounds=2, note="ok")
 
     def test_the_result_is_moved_to_edited_mp4_and_the_intermediates_are_gone(self):
-        """آزمون: the result is moved to edited mp4 and the intermediates are gone."""
+        """آزمون: نتیجه به edited.mp4 منتقل و میانی‌ها پاک می‌شوند."""
         up = self.make("task")
         old_cuts = put(f"generated/editing/upload_{up.pk}/cuts/edited_reel.mp4", 20)
         old_proxy = put(f"generated/editing/upload_{up.pk}/edited_proxy.mp4", 20)
@@ -261,13 +261,13 @@ class EditTaskTests(CleanupBase):
         self.assertFalse(old_cuts.exists() or old_proxy.exists(), "derived files of the previous version")
 
     def test_a_failed_edit_still_clears_its_intermediates_and_keeps_the_old_result(self):
-        """آزمون: a failed edit still clears its intermediates and keeps the old result."""
+        """آزمون: ویرایشِ ناموفق هنوز میانی‌ها را پاک و نتیجهٔ قدیمی را نگه می‌دارد."""
         up = self.make("task2")
         old = put(f"generated/editing/upload_{up.pk}/edited.mp4", 11)
         job = Job.objects.create(store=self.store, type=Job.Type.VIDEO_EDIT, context={"upload_id": up.pk, "mode": "AUTO"})
 
         def boom(source, out_path, work_dir, **kw):
-            """متدِ «boom». (تودرتو)
+            """جایگزینی که خطا می‌اندازد.
             ورودی: source، out_path، work_dir، **kw.
             """
             put(f"generated/editing/upload_{up.pk}/edit_round1.mp4", 100)
@@ -280,7 +280,7 @@ class EditTaskTests(CleanupBase):
         self.assertFalse((old.parent / "edit_round1.mp4").exists())
 
     def test_a_second_running_edit_keeps_the_intermediates_for_itself(self):
-        """آزمون: a second running edit keeps the intermediates for itself."""
+        """آزمون: ویرایشِ دومِ در حال اجرا میانی‌ها را برای خودش نگه می‌دارد."""
         up = self.make("task3")
         work = work_tree(up.pk)
         busy = Job.objects.create(store=self.store, type=Job.Type.VIDEO_EDIT, state=Job.State.PROCESSING, context={"upload_id": up.pk, "mode": "AUTO"})
@@ -296,12 +296,12 @@ class EditTaskTests(CleanupBase):
 class SegmentFolderTests(CleanupBase):
     """گروهِ آزمون‌های «folder قطعه» — 2 آزمون."""
     def test_the_temp_folder_does_not_survive_a_failed_ffmpeg(self):
-        """آزمون: the temp folder does not survive a failed ffmpeg."""
+        """آزمون: پوشهٔ موقت از ffmpeg ِ ناموفق جان به در نمی‌برد."""
         made = []
         real = tempfile.mkdtemp
 
         def spy(*a, **k):
-            """متدِ «spy». (تودرتو)
+            """جاسوسِ ffmpeg.
             ورودی: *a، **k؛ خروجی: مقدارِ path.
             """
             path = real(*a, **k)
@@ -316,9 +316,9 @@ class SegmentFolderTests(CleanupBase):
         self.assertFalse(Path(made[0]).exists(), "the nm-seg-* folder is removed when the cut fails")
 
     def test_the_folder_stays_for_the_caller_when_the_cut_works(self):
-        """آزمون: the folder stays for the caller when the cut works."""
+        """آزمون: وقتی برش کار کند پوشه برای فراخواننده می‌ماند."""
         def fake(cmd, **kw):
-            """ساختگی. (تودرتو)
+            """جایگزینِ فرمان.
             ورودی: cmd، **kw.
             """
             Path(cmd[-1]).write_bytes(b"clip")
@@ -335,7 +335,7 @@ class SegmentFolderTests(CleanupBase):
 class SweeperTests(CleanupBase):
     """گروهِ آزمون‌های «sweeper» — 5 آزمون."""
     def test_orphan_work_folders_need_no_row_and_three_days(self):
-        """آزمون: orphan work folders need no row and three days."""
+        """آزمون: پوشه‌های کارِ یتیم ردیف نمی‌خواهند و سه روز."""
         live = self.make("live")
         keep_live = work_tree(live.pk)
         age_tree(keep_live, 30)
@@ -354,7 +354,7 @@ class SweeperTests(CleanupBase):
         self.assertGreater(report["bytes"], 0)
 
     def test_orphan_upload_files_need_no_row_and_seven_days(self):
-        """آزمون: orphan upload files need no row and seven days."""
+        """آزمون: فایل‌های آپلودِ یتیم ردیف نمی‌خواهند و هفت روز."""
         row = self.make("row")
         row_file = Path(row.video.path)
         age_tree(row_file, 90)
@@ -373,7 +373,7 @@ class SweeperTests(CleanupBase):
         self.assertTrue(other_feature.is_file() and sub.is_file(), "other media is never looked at")
 
     def test_dry_run_removes_nothing_and_a_second_run_finds_nothing(self):
-        """آزمون: dry run removes nothing and a second run finds nothing."""
+        """آزمون: اجرای آزمایشی چیزی پاک نمی‌کند و بارِ دوم چیزی نمی‌یابد."""
         gone = work_tree(9100)
         age_tree(gone, 20)
         orphan = put("uploads/videos/x.mp4", 30, age_days=20)
@@ -387,7 +387,7 @@ class SweeperTests(CleanupBase):
         self.assertEqual(media_cleanup.sweep_orphans()["removed"], [])
 
     def test_a_symlinked_folder_is_never_followed(self):
-        """آزمون: a symlinked folder is never followed."""
+        """آزمون: پوشهٔ symlink هرگز دنبال نمی‌شود."""
         target = Path(tempfile.mkdtemp(prefix="nm-outside-"))
         (target / "precious.txt").write_text("keep")
         try:
@@ -403,7 +403,7 @@ class SweeperTests(CleanupBase):
             shutil.rmtree(target, ignore_errors=True)
 
     def test_the_celery_task_and_the_schedule_exist(self):
-        """آزمون: the celery task and the schedule exist."""
+        """آزمون: تسکِ Celery و زمان‌بندی وجود دارند."""
         from django.conf import settings
 
         entry = settings.CELERY_BEAT_SCHEDULE["editing-media-sweep"]

@@ -55,7 +55,7 @@ class RenderError(RuntimeError):
 # ───────────────────────────────────────────── where things are
 
 def repo_motion_dir() -> Path:
-    """پوشهٔ موشنِ مخزن.
+    """پوشهٔ motion/ در مخزن (یا مقدارِ تنظیمِ NM_MOTION_DIR).
     خروجی: Path.
     برمی‌گرداند: Path (getattr (settings, 'NM_MOTION_DIR', '') or Path
     (settings.BASE_DIR).parent / 'motion')
@@ -64,7 +64,7 @@ def repo_motion_dir() -> Path:
 
 
 def data_dir() -> Path:
-    """پوشهٔ داده.
+    """پوشهٔ دادهٔ موشن زیرِ NM_DATA_DIR؛ اگر نبود می‌سازد.
     خروجی: Path.
     """
     d = Path(getattr(settings, "NM_DATA_DIR", Path(settings.MEDIA_ROOT).parent)) / "motion"
@@ -73,7 +73,7 @@ def data_dir() -> Path:
 
 
 def bundle_dir() -> Path:
-    """بسته‌بندیِ پوشه.
+    """پوشهٔ بستهٔ ساخته‌شدهٔ Remotion (bundle).
     خروجی: Path.
     برمی‌گرداند: data_dir () / 'bundle'
     """
@@ -81,7 +81,7 @@ def bundle_dir() -> Path:
 
 
 def pack_dir() -> Path:
-    """بسته‌بندیِ پوشه.
+    """پوشهٔ بستهٔ آماده برای ارسال به گره (pack).
     خروجی: Path.
     برمی‌گرداند: data_dir () / 'pack'
     """
@@ -89,7 +89,7 @@ def pack_dir() -> Path:
 
 
 def tools_dir() -> Path:
-    """پوشهٔ ابزارها.
+    """پوشهٔ ابزارهای موشن (motion/tools) در مخزن.
     خروجی: Path.
     برمی‌گرداند: repo_motion_dir () / 'tools'
     """
@@ -97,7 +97,7 @@ def tools_dir() -> Path:
 
 
 def toolchain_dir() -> Path:
-    """پوشهٔ زنجیرهٔ ابزار.
+    """پوشهٔ ابزارِ نصب‌شدهٔ رندر (NM_MOTION_TOOLCHAIN؛ پیش‌فرض /opt/nm-motion).
     خروجی: Path.
     برمی‌گرداند: Path (getattr (settings, 'NM_MOTION_TOOLCHAIN', '') or '/opt/nm-motion')
     """
@@ -105,7 +105,7 @@ def toolchain_dir() -> Path:
 
 
 def node_bin() -> str | None:
-    """فایل اجراییِ گره.
+    """مسیرِ node برای رندر: از NM_MOTION_NODE یا مسیرهای معمول؛ پیدا نشد ⇒ None.
     خروجی: str | None.
     فراخوانی‌ها: shutil.which.
     """
@@ -134,7 +134,7 @@ def browser_path() -> str | None:
 
 
 def bundle_version() -> dict | None:
-    """بسته‌بندیِ نسخه.
+    """نسخهٔ (هش و زمانِ) بستهٔ ساخته‌شده از فایلِ فراداده؛ نبود یا خراب ⇒ None.
     خروجی: dict | None.
     فراخوانی‌ها: read_text، bundle_dir.
     """
@@ -228,7 +228,7 @@ def _tree_rss_mb(pid: int) -> float:
 
 
 def _kill_tree(proc: subprocess.Popen) -> None:
-    """کشتنِ درخت. (داخلی)
+    """فرایندِ رندر و زیرفرایندهایش را متوقف می‌کند.
     ورودی: proc: subprocess.Popen.
     فراخوانی‌ها: os.killpg، os.getpgid، proc.kill.
     """
@@ -253,7 +253,8 @@ class SiteLock:
         self.fh = None
 
     def acquire(self, on_wait=None, cancelled=None) -> None:
-        """گرفتنِ قفل.
+        """قفلِ فایلیِ رندرِ سایت را می‌گیرد؛ اگر کسِ دیگری دارد منتظر می‌ماند (on_wait صدا زده
+        می‌شود) تا نوبت برسد یا لغو شود.
         ورودی: on_wait = None، cancelled = None.
         اثر: نوشتن/حذفِ فایل یا پوشه؛ انتظار (sleep)؛ خطا: RenderError؛ فراخوانی‌ها:
         fcntl.flock، RenderError، cancelled، on_wait.
@@ -274,7 +275,7 @@ class SiteLock:
                 time.sleep(2)
 
     def release(self) -> None:
-        """آزادسازی.
+        """قفل را آزاد و فایلش را می‌بندد.
         فراخوانی‌ها: fcntl.flock.
         """
         try:
@@ -319,7 +320,7 @@ def run_render(job: dict, *, workdir: Path, on_progress=None, cancelled=None, ti
     lines: "queue.Queue[str | None]" = queue.Queue()
 
     def read_out():
-        """خواندنِ خروج. (تودرتو)
+        """نخِ خواندنِ stdout ِ فرایندِ رندر: خط‌ها را در صف می‌گذارد و در پایان None.
         فراخوانی‌ها: lines.put.
         """
         for ln in proc.stdout:  # type: ignore[union-attr]
@@ -327,7 +328,7 @@ def run_render(job: dict, *, workdir: Path, on_progress=None, cancelled=None, ti
         lines.put(None)
 
     def drain():
-        """تخلیه‌ی. (تودرتو)"""
+        """نخِ تخلیهٔ stderr ِ فرایند تا بافرش پر نشود و رندر نایستد."""
         for ln in proc.stderr:  # type: ignore[union-attr]
             stderr_tail.append(ln)
             del stderr_tail[:-30]
@@ -386,7 +387,7 @@ def run_render(job: dict, *, workdir: Path, on_progress=None, cancelled=None, ti
 
 
 def _fa_error(msg: str) -> str:
-    """خطای فارسی. (داخلی)
+    """پیامِ خطای ابزارِ رندر را به متنِ فارسیِ قابلِ فهم برای کاربر تبدیل می‌کند.
     ورودی: msg: str؛ خروجی: str.
     """
     m = (msg or "").strip()
@@ -403,7 +404,7 @@ def _fa_error(msg: str) -> str:
 # ───────────────────────────────────────────── job descriptions
 
 def scale_for(aspect_wh: tuple[int, int], quality: str, *, site: bool = False) -> float:
-    """مقیاس‌دهیِ برای.
+    """ضریبِ مقیاسِ رندر برای نسبتِ تصویر و کیفیتِ انتخابی؛ site=True ⇒ حدِ رندرِ روی سایت.
     ورودی: aspect_wh: tuple[int, int]، quality: str، site: bool = False؛ خروجی: float.
     فراخوانی‌ها: exact_scale.
     """
@@ -421,7 +422,7 @@ def exact_scale(dims: tuple[int, int], k: float) -> float:
     k = 1/3 is not exact, so the float itself must be chosen so that width x scale and height x scale are exact integers in IEEE arithmetic
     (the node's JavaScript does the same multiplication): k itself when it works, else the nearest neighbouring double that does."""
     def ok(s: float) -> bool:
-        """موفق. (تودرتو)
+        """آیا ضریبِ s همهٔ ابعاد را عددِ صحیح می‌کند؟
         ورودی: s: float؛ خروجی: bool.
         برمی‌گرداند: all ((float (d * s).is_integer () for d in dims))
         """

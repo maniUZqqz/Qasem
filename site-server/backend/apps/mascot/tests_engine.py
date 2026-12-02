@@ -24,7 +24,7 @@ HERO = {"name": "رامین", "limb_colour": "#2f7fd1", "neck": "scarf", "neck_c
 
 
 def coach(logo: bool = False) -> dict:
-    """تابعِ «coach».
+    """مشخصاتِ مربیِ چغر (با لوگوی اختیاری).
     ورودی: logo: bool = False؛ خروجی: dict.
     """
     return B.spec_from_brand("coach", CHAGHER, "مربی چغر", logo=logo)
@@ -35,7 +35,7 @@ def coach(logo: bool = False) -> dict:
 class SpecTests(SimpleTestCase):
     """گروهِ آزمون‌های «مشخصات» — 4 آزمون."""
     def test_spec_is_normalised_and_gives_identity_words_and_colour_key(self):
-        """آزمون: spec is normalised and gives identity words and colour key."""
+        """آزمون: مشخصات نرمال می‌شود و واژه‌های هویت و کلیدِ رنگ می‌دهد."""
         s = S.normalize({"limb_colour": "#2F7FD1", "hat": "cap", "hat_colour": "#e8a22b", "neck": "scarf", "neck_colour": "#d94a3d", "bogus": 1, "line_width": 99}, name="رامین")
         self.assertNotIn("bogus", s)
         self.assertEqual((s["line_width"], s["limb_colour"]), (26, "#2f7fd1"))
@@ -51,7 +51,7 @@ class SpecTests(SimpleTestCase):
         self.assertEqual(S.normalize({}, name="رامین"), S.normalize({}, name="رامین"))      # و ظاهرِ هر نام ثابت است
 
     def test_catalogue_matches_the_brief(self):
-        """آزمون: catalogue matches the brief."""
+        """آزمون: کاتالوگ با شرحِ کار جور است."""
         self.assertEqual(len(S.EXPRESSIONS), 8)
         self.assertEqual(len(poses.ORIGINAL_24), 24)
         self.assertEqual(list(poses.POSES)[:24], list(poses.ORIGINAL_24))
@@ -69,7 +69,7 @@ class SpecTests(SimpleTestCase):
                 self.assertIn(p, poses.POSES)
 
     def test_rig_has_every_part_the_poses_move(self):
-        """آزمون: rig has every part the poses move."""
+        """آزمون: اسکلت هر قطعه‌ای را که ژست‌ها حرکت می‌دهند دارد."""
         rig = parts.build_rig(S.normalize({}, name="x"))
         rig.validate()
         self.assertTrue({"body", "head", "arm_l", "arm_r", "leg_l", "leg_r", "forearm_r", "shin_l", "thumb"} <= set(rig.parts))
@@ -93,7 +93,7 @@ class SpecTests(SimpleTestCase):
 class StillTests(SimpleTestCase):
     """گروهِ آزمون‌های «ثابت» — 14 آزمون."""
     def test_still_has_the_right_size_and_is_deterministic(self):
-        """آزمون: still has the right size and is deterministic."""
+        """آزمون: تصویرِ ثابت اندازهٔ درست دارد و قطعی است."""
         scene = {"size": "ig_portrait", "background": "gym", "brand": CHAGHER, "actors": [{"spec": coach(), "pose": "run_a", "expression": "scared"}],
                  "caption": {"text": "پیش‌نویسِ برنامه", "position": "bottom"}, "bubbles": [{"actor": 0, "text": "الان چه کار کنم؟", "kind": "think"}]}
         a, _ = compose.compose_still(scene)
@@ -102,7 +102,7 @@ class StillTests(SimpleTestCase):
         self.assertEqual(a.tobytes(), b.tobytes())                                          # همان صحنه، همان پیکسل
 
     def test_the_same_character_in_four_sizes_and_every_pose_keeps_the_colour_key(self):
-        """آزمون: the same character in four sizes and every pose keeps the colour key."""
+        """آزمون: همان شخصیت در چهار اندازه و هر ژست کلیدِ رنگ را نگه می‌دارد."""
         pal = S.palette(coach())
         logo = selftest.synthetic_logo()
         spec = coach(logo=True)
@@ -115,7 +115,7 @@ class StillTests(SimpleTestCase):
         self.assertEqual({(s["w"], s["h"]) for s in compose.SIZES.values()}, {(1080, 1350), (1080, 1080), (1080, 1920), (1920, 1080)})
 
     def test_every_size_has_exact_pixels_and_every_background_renders(self):
-        """آزمون: every size has exact pixels and every background renders."""
+        """آزمون: هر اندازه پیکسلِ دقیق دارد و هر پس‌زمینه رندر می‌شود."""
         for size, d in compose.SIZES.items():
             img, info = compose.compose_still({"size": size, "background": "brand", "brand": CHAGHER, "actors": [{"spec": coach(), "pose": "wave"}]})
             self.assertEqual(img.size, (d["w"], d["h"]), size)
@@ -126,14 +126,14 @@ class StillTests(SimpleTestCase):
             self.assertGreaterEqual(len(im.getcolors(maxcolors=100000) or [0] * 100000), 4, key)    # بوم خالی نیست
 
     def test_marketing_backgrounds_use_the_brand_colours(self):
-        """آزمون: marketing backgrounds use the brand colours."""
+        """آزمون: پس‌زمینه‌های بازاریابی از رنگ‌های برند استفاده می‌کنند."""
         a = scenes.draw("brand", 200, 250, ["#126F85", "#163F75"]).tobytes()
         b = scenes.draw("brand", 200, 250, ["#d94a3d", "#7a1f1a"]).tobytes()
         self.assertNotEqual(a, b)
         self.assertEqual(a, scenes.draw("brand", 200, 250, ["#126F85", "#163F75"]).tobytes())
 
     def test_a_wrongly_coloured_character_is_flagged(self):
-        """آزمون: a wrongly coloured character is flagged."""
+        """آزمون: شخصیتِ با رنگِ غلط علامت می‌خورد."""
         pal = S.palette(coach())
         other = {**coach(), "limb_colour": "#2e9e5b", "hat_colour": "#8a4fd1", "prop_colour": "#2e9e5b"}      # (وسیله هم‌رنگِ هدبندِ اصلی نماند)
         shot = compose.figure_layer({"spec": other, "pose": "stand", "x": 0.5, "y": 0.95, "height": 0.9}, 400, 500)
@@ -151,25 +151,25 @@ class StillTests(SimpleTestCase):
         self.assertFalse(qa.check_figure(info["shots"][0].layer, pal)["ok"])
 
     def test_empty_frame_is_flagged(self):
-        """آزمون: empty frame is flagged."""
+        """آزمون: قابِ خالی علامت می‌خورد."""
         res = qa.check_figure(Image.new("RGBA", (200, 200), (0, 0, 0, 0)), S.palette(coach()))
         self.assertFalse(res["ok"])
         self.assertIn("figure_blank", {n["code"] for n in res["notes"]})
 
     def test_lying_down_stays_inside_the_frame(self):
-        """آزمون: lying down stays inside the frame."""
+        """آزمون: ژستِ خوابیده داخلِ قاب می‌ماند."""
         img, info = compose.compose_still({"size": "ig_square", "background": "brand", "brand": CHAGHER, "actors": [{"spec": coach(), "pose": "lying"}]})
         x0, y0, x1, y1 = info["figure_bbox"][0]
         self.assertTrue(x0 >= 0 and y0 >= 0 and x1 <= 1080 and y1 <= 1080, info["figure_bbox"])
 
     def test_caption_does_not_cover_the_character(self):
-        """آزمون: caption does not cover the character."""
+        """آزمون: کپشن شخصیت را نمی‌پوشاند."""
         img, info = compose.compose_still({"size": "ig_portrait", "background": "gym", "brand": CHAGHER, "actors": [{"spec": coach(), "pose": "stand"}],
                                            "caption": {"text": "پیش‌نویسِ برنامه در کمتر از یک دقیقه", "position": "bottom"}})
         self.assertLessEqual(info["figure_bbox"][0][3], info["caption"][1])              # پای شخصیت بالای نوارِ کپشن است
 
     def test_story_keeps_text_and_caption_out_of_the_platform_zones(self):
-        """آزمون: story keeps text and caption out of the platform zones."""
+        """آزمون: استوری متن و کپشن را بیرون از ناحیه‌های پلتفرم نگه می‌دارد."""
         img, info = compose.compose_still({"size": "story", "background": "counter", "brand": CHAGHER, "actors": [{"spec": coach(), "pose": "thumbs_up"}],
                                            "bubbles": [{"actor": 0, "text": "با چغر چغر تر شو", "kind": "say"}], "caption": {"text": "یک قدمِ کوچک", "position": "top"}})
         h = 1920
@@ -181,7 +181,7 @@ class StillTests(SimpleTestCase):
         self.assertLessEqual(info2["caption"][3], int(0.82 * h) + 2)
 
     def test_props_follow_the_pose(self):
-        """آزمون: props follow the pose."""
+        """آزمون: وسیله‌ها از ژست پیروی می‌کنند."""
         spec = coach()
         _, a = compose.compose_still({"size": "ig_square", "actors": [{"spec": spec, "pose": "thumbs_up"}]})
         _, b = compose.compose_still({"size": "ig_square", "actors": [{"spec": spec, "pose": "stand"}]})
@@ -191,14 +191,14 @@ class StillTests(SimpleTestCase):
         self.assertEqual((a["props"], b["props"], c["props"], d["props"], e["props"]), (["none"], ["clipboard"], ["dumbbell"], ["barbell"], ["none"]))
 
     def test_logo_sits_on_the_chest_and_is_never_mirrored(self):
-        """آزمون: logo sits on the chest and is never mirrored."""
+        """آزمون: لوگو روی سینه است و هرگز آینه نمی‌شود."""
         logo = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
         logo.paste((220, 30, 30, 255), (0, 0, 50, 100))                                   # چپ قرمز
         logo.paste((30, 30, 220, 255), (50, 0, 100, 100))                                 # راست آبی
         spec = {**coach(logo=True), "limb_colour": "#2e2e2e"}
 
         def centers(flip):
-            """مرکز‌ها. (تودرتو)
+            """مرکزِ لوگو را در جهتِ داده‌شده می‌یابد.
             ورودی: flip.
             فراخوانی‌ها: stage.render_actor، layer.convert، px.getpixel.
             """
@@ -234,7 +234,7 @@ class StillTests(SimpleTestCase):
         self.assertGreater(red, 600)                                                      # کاشیِ لوگو (۴۵×۴۵ پیکسل) تقریباً کامل دیده می‌شود
 
     def test_head_position_follows_the_pose(self):
-        """آزمون: head position follows the pose."""
+        """آزمون: جایگاهِ سر از ژست پیروی می‌کند."""
         a = stage.render_actor({"spec": coach(), "pose": "stand", "x": 0.5, "y": 0.95, "height": 0.9}, 600, 760)
         b = stage.render_actor({"spec": coach(), "pose": "squat", "x": 0.5, "y": 0.95, "height": 0.9}, 600, 760)
         self.assertGreater(b.head[1], a.head[1] + 40)                                    # در اسکوات سر پایین‌تر است؛ حباب باید همان‌جا بنشیند
@@ -243,7 +243,7 @@ class StillTests(SimpleTestCase):
 class StickerAndSheetTests(SimpleTestCase):
     """گروهِ آزمون‌های «استیکر و برگه» — 5 آزمون."""
     def test_sticker_is_transparent_and_tight(self):
-        """آزمون: sticker is transparent and tight."""
+        """آزمون: استیکر شفاف و فشرده است."""
         img, info = compose.sticker(coach(), pose="thumbs_up", expression="happy", height_px=700)
         self.assertEqual(img.mode, "RGBA")
         a = img.getchannel("A")
@@ -255,7 +255,7 @@ class StickerAndSheetTests(SimpleTestCase):
         self.assertTrue(res["ok"], res["notes"])
 
     def test_bust_sticker_is_the_upper_part_with_the_same_colours(self):
-        """آزمون: bust sticker is the upper part with the same colours."""
+        """آزمون: استیکرِ نیم‌تنه بخشِ بالایی با همان رنگ‌هاست."""
         full, _ = compose.sticker(coach(), pose="thumbs_up", height_px=700)
         bust, info = compose.sticker(coach(), pose="thumbs_up", height_px=700, crop="bust")
         self.assertEqual(info["crop"], "bust")
@@ -264,7 +264,7 @@ class StickerAndSheetTests(SimpleTestCase):
         self.assertEqual(bust.getchannel("A").getpixel((0, 0)), 0)
 
     def test_model_sheet_is_drawn(self):
-        """آزمون: model sheet is drawn."""
+        """آزمون: برگهٔ مدل کشیده می‌شود."""
         im = compose.model_sheet(coach(logo=True), title="مربی چغر", store_name="چغر", version=1, logo=selftest.synthetic_logo())
         self.assertEqual(im.size, (2000, 1600))
         self.assertGreater(len(im.convert("RGB").getcolors(maxcolors=300000)), 20)
@@ -275,7 +275,7 @@ class StickerAndSheetTests(SimpleTestCase):
         real = text.draw_text
 
         def spy(canvas, txt, *a, **k):
-            """متدِ «spy». (تودرتو)
+            """جاسوسِ متنِ کشیده‌شده روی برگه.
             ورودی: canvas، txt، *a، **k؛ خروجی: نتیجهٔ real.
             """
             seen.append(txt)
@@ -293,7 +293,7 @@ class StickerAndSheetTests(SimpleTestCase):
         self.assertTrue(any("نسخهٔ ۲" in t for t in seen))
 
     def test_contact_sheets(self):
-        """آزمون: contact sheets."""
+        """آزمون: برگه‌های تماس."""
         sheet = compose.contact_poses(coach(), ["stand", "wave", "thumbs_up", "curl"], cell=160, cols=2, brand=CHAGHER)
         self.assertEqual(sheet.size[0], 2 * 160 + 3 * 10)
         sizes = compose.contact_sizes(coach(), brand=CHAGHER, txt="سلام!", height=200)
@@ -313,7 +313,7 @@ class TextEngineTests(SimpleTestCase):
         self.assertGreaterEqual(spy.call_count, 2)
 
     def test_bubble_has_ink_and_the_highlight_word_gets_the_brand_colour(self):
-        """آزمون: bubble has ink and the highlight word gets the brand colour."""
+        """آزمون: حباب جوهر دارد و واژهٔ برجسته رنگِ برند می‌گیرد."""
         no_text, _ = compose.compose_still({"size": "ig_square", "background": "brand", "brand": CHAGHER, "actors": [{"spec": coach(), "pose": "wave"}]})
         with_text, info = compose.compose_still({"size": "ig_square", "background": "brand", "brand": CHAGHER, "actors": [{"spec": coach(), "pose": "wave"}],
                                                  "bubbles": [{"actor": 0, "text": "با چغر، *چغر‌تر* شو", "kind": "say"}]})
@@ -324,7 +324,7 @@ class TextEngineTests(SimpleTestCase):
         self.assertGreater(teal, 150)
 
     def test_the_three_bubble_kinds(self):
-        """آزمون: the three bubble kinds."""
+        """آزمون: سه نوعِ حباب."""
         out = []
         for kind in compose.BUBBLE_KINDS:
             img, info = compose.compose_still({"size": "ig_square", "brand": CHAGHER, "actors": [{"spec": coach(), "pose": "think"}], "bubbles": [{"actor": 0, "text": "سؤالی داری؟", "kind": kind}]})
@@ -338,7 +338,7 @@ class TextEngineTests(SimpleTestCase):
 class BrandRoleTests(SimpleTestCase):
     """گروهِ آزمون‌های «نقشِ برند» — 4 آزمون."""
     def test_five_roles_with_persian_names(self):
-        """آزمون: five roles with persian names."""
+        """آزمون: پنج نقش با نامِ فارسی."""
         self.assertEqual(set(B.ROLES), {"coach", "shopkeeper", "cook", "courier", "advisor"})
         self.assertEqual({r["fa"] for r in B.ROLES.values()}, {"مربی", "فروشنده", "آشپز", "پیک", "مشاور"})
         for key, r in B.ROLES.items():
@@ -348,7 +348,7 @@ class BrandRoleTests(SimpleTestCase):
                 self.assertIn(tag, poses.MARKETING_TAGS)
 
     def test_chagher_colours_land_on_the_right_parts(self):
-        """آزمون: chagher colours land on the right parts."""
+        """آزمون: رنگ‌های چغر روی قطعه‌های درست می‌نشینند."""
         s = coach()
         self.assertEqual(s["hat"], "headband")
         self.assertEqual(s["hat_colour"], "#126f85")                                      # رنگِ اصلیِ برند روی هدبند
@@ -358,7 +358,7 @@ class BrandRoleTests(SimpleTestCase):
         self.assertEqual(B.spec_from_brand("coach", CHAGHER, "مربی چغر")["logo"], "none")
 
     def test_every_role_is_drawn_with_a_complete_colour_key_for_any_brand(self):
-        """آزمون: every role is drawn with a complete colour key for any brand."""
+        """آزمون: هر نقش با کلیدِ رنگِ کامل برای هر برند کشیده می‌شود."""
         for colours in (CHAGHER, ["#d94a3d"], [], ["#f4f1ea", "#fafafa"], ["#0b1020", "#0b1020"]):
             for role in B.ROLES:
                 spec = B.spec_from_brand(role, colours, "x")
@@ -367,7 +367,7 @@ class BrandRoleTests(SimpleTestCase):
                 self.assertTrue(res["ok"], (colours, role, res["notes"]))
 
     def test_roles_look_different(self):
-        """آزمون: roles look different."""
+        """آزمون: نقش‌ها با هم فرق دارند."""
         looks = {key: S.spec_hash(B.spec_from_brand(key, CHAGHER, "x")) for key in B.ROLES}
         self.assertEqual(len(set(looks.values())), 5)
 
@@ -375,7 +375,7 @@ class BrandRoleTests(SimpleTestCase):
 class CopyGuardTests(SimpleTestCase):
     """گروهِ آزمون‌های «نگهبانِ کپی» — 3 آزمون."""
     def test_claims_are_found_in_persian_and_english(self):
-        """آزمون: claims are found in persian and english."""
+        """آزمون: ادعاها به فارسی و انگلیسی پیدا می‌شوند."""
         cases = {
             "price": ["فقط ۵۰۰ هزار تومان", "قیمت: 600,000 تومان", "$20 only", "تخفیف ۳۰ درصدی"],
             "statistic": ["۹۸٪ رضایت", "بیش از ۵۰۰ مربی", "98% satisfied"],
@@ -389,12 +389,12 @@ class CopyGuardTests(SimpleTestCase):
                 self.assertIn(code, {f["code"] for f in copy_guard.check_text(t)}, t)
 
     def test_the_verified_and_generic_lines_are_clean(self):
-        """آزمون: the verified and generic lines are clean."""
+        """آزمون: جمله‌های تأییدشده و عمومی تمیزند."""
         for line in copy_guard.GENERIC_LINES + tuple(t for rows in copy_guard.VERIFIED_LINES.values() for t, _ in rows):
             self.assertEqual(copy_guard.check_text(line), [], line)
 
     def test_suggested_lines_for_chagher_carry_the_verified_facts_and_their_source(self):
-        """آزمون: suggested lines for chagher carry the verified facts and their source."""
+        """آزمون: جمله‌های پیشنهادیِ چغر واقعیت‌های تأییدشده و منبعشان را دارند."""
         rows = copy_guard.suggested_lines("چغر")
         texts = [r["text"] for r in rows]
         self.assertIn("با چغر چغر تر شو", texts)
@@ -409,7 +409,7 @@ class CopyGuardTests(SimpleTestCase):
 class SelfTestTests(SimpleTestCase):
     """گروهِ آزمون‌های «self» — 1 آزمون."""
     def test_all_poses_in_all_four_sizes_pass_on_the_cpu(self):
-        """آزمون: all poses in all four sizes pass on the cpu."""
+        """آزمون: همهٔ ژست‌ها در هر چهار اندازه روی CPU قبول می‌شوند."""
         res = selftest.run()
         self.assertTrue(res["ok"], res["failed"][:3])
         self.assertEqual((res["poses"], res["sizes"], res["total"]), (len(poses.POSES), 4, len(poses.POSES) * 4))

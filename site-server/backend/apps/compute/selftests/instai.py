@@ -13,7 +13,7 @@ MIN_AGENT = "2.25"            # عاملی که instai_jobs.py را دارد (د
 
 
 def _available(node):
-    """در دسترس. (داخلی)
+    """آیا گره گزارشِ «InstAI روی این رایانه» را فرستاده؟
     ورودی: node؛ خروجی: tuple (2 مقدار).
     """
     rep = (node.capabilities or {}).get("instai")
@@ -23,7 +23,7 @@ def _available(node):
 
 
 def _fa(n):
-    """فارسی. (داخلی)
+    """عدد را با رقم‌های فارسی می‌نویسد.
     ورودی: n؛ خروجی: نتیجهٔ translate.
     """
     return str(n).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
@@ -71,7 +71,7 @@ def evaluate(rep: dict) -> Verdict:
 
 
 def virtual(ctx):
-    """مجازی.
+    """آزمونِ مجازیِ InstAI: گزارشِ ارسالیِ گره را ارزیابی و حکم می‌دهد.
     ورودی: ctx؛ خروجی: نتیجهٔ evaluate.
     """
     return evaluate((ctx.caps or {}).get("instai") or {})

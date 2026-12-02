@@ -32,7 +32,7 @@ class FakeVision:
         self.calls = []
 
     def generate_json(self, model, prompt, images=None, timeout=None):
-        """تولیدِ JSON.
+        """بینایی ساختگی: فراخوانی را ثبت و پاسخ می‌دهد.
         ورودی: model، prompt، images = None، timeout = None؛ خروجی: مقدارِ r.
         خطا: r.
         """
@@ -43,21 +43,21 @@ class FakeVision:
         return r
 
     def describe(self):
-        """توصیف.
+        """شرحِ بینایی ساختگی.
         خروجی: dict با کلیدهای via/model/label/fell_back.
         """
         return {"via": "local", "model": "fake-vl", "label": "لوکال (آزمون)", "fell_back": False}
 
 
 def patch_ai(fake):
-    """هوش مصنوعیِ پچ.
+    """بینایی را با جایگزین (mock) می‌بندد.
     ورودی: fake؛ خروجی: نتیجهٔ multiple.
     """
     return mock.patch.multiple(smart, _vision=lambda store: fake, _model_for=lambda provider: "fake-vl")
 
 
 def solid(w, h, color):
-    """تک‌رنگ.
+    """تصویرِ تک‌رنگ.
     ورودی: w، h، color؛ خروجی: نتیجهٔ new.
     """
     return Image.new("RGB", (w, h), color)
@@ -68,14 +68,14 @@ def solid(w, h, color):
 class ColorTests(SimpleTestCase):
     """گروهِ آزمون‌های «رنگ» — 6 آزمون."""
     def test_wcag_contrast_numbers(self):
-        """آزمون: wcag contrast numbers."""
+        """آزمون: عددهای کنتراستِ WCAG."""
         self.assertAlmostEqual(colorx.contrast("#000000", "#ffffff"), 21.0, places=3)
         self.assertAlmostEqual(colorx.contrast("#ffffff", "#ffffff"), 1.0, places=3)
         self.assertAlmostEqual(colorx.contrast("#767676", "#ffffff"), 4.54, delta=0.02)   # حدِ کلاسیکِ AA
         self.assertGreater(colorx.contrast("#777777", "#000000"), 4.5)
 
     def test_region_contrast_uses_worst_pixels(self):
-        """آزمون: region contrast uses worst pixels."""
+        """آزمون: کنتراستِ ناحیه از بدترین پیکسل‌ها استفاده می‌کند."""
         px = np.concatenate([np.full((90, 3), 250, np.uint8), np.full((10, 3), 120, np.uint8)])
         white = colorx.region_contrast((255, 255, 255), px, pct=10)
         self.assertLess(white, 2.5)                  # ۱۰٪ پیکسل‌های تیره‌تر کنتراستِ سفید را خراب می‌کنند
@@ -85,7 +85,7 @@ class ColorTests(SimpleTestCase):
         self.assertGreater(r, 4.5)
 
     def test_palette_text_always_readable_on_every_mood(self):
-        """آزمون: palette text always readable on every mood."""
+        """آزمون: متنِ پالت روی هر حالتِ رنگی همیشه خوانا است."""
         for dom in ("#c82828", "#1e5aaa", "#f2c94c", "#2f855a", "#888888", "#ffffff", "#000000", "#ff00ff"):
             for mood in colorx.MOODS:
                 for var in range(3):
@@ -95,7 +95,7 @@ class ColorTests(SimpleTestCase):
                     self.assertGreaterEqual(colorx.contrast(p["accent_text"], p["accent"]), colorx.WCAG_NORMAL, (dom, mood, var))
 
     def test_palette_harmony_follows_product_hue(self):
-        """آزمون: palette harmony follows product hue."""
+        """آزمون: هارمونیِ پالت از رنگِ محصول پیروی می‌کند."""
         p = colorx.make_palette("#c82828", "#c82828", mood="light")          # محصولِ قرمز ⇒ زمینهٔ تینتِ قرمز، نه آبی
         h, s, l = colorx.to_hsl(p["bg_a"])
         self.assertTrue(h < 25 or h > 335, h)
@@ -107,7 +107,7 @@ class ColorTests(SimpleTestCase):
         self.assertEqual(brand["accent"], "#0a7a3c")
 
     def test_palette_from_pixels_is_deterministic_and_finds_product_colour(self):
-        """آزمون: palette from pixels is deterministic and finds product colour."""
+        """آزمون: پالت از پیکسل قطعی است و رنگِ محصول را می‌یابد."""
         px = np.concatenate([np.tile([200, 40, 40], (600, 1)), np.tile([30, 90, 170], (300, 1)), np.tile([240, 240, 240], (100, 1))]).astype(np.uint8)
         a = colorx.palette_from_pixels(px, 3)
         b = colorx.palette_from_pixels(px, 3)
@@ -117,7 +117,7 @@ class ColorTests(SimpleTestCase):
         self.assertNotEqual(dom, "#f0f0f0")
 
     def test_colour_names_in_persian(self):
-        """آزمون: colour names in persian."""
+        """آزمون: نامِ رنگ‌ها به فارسی."""
         self.assertEqual(colorx.name_fa("#ff0000"), "قرمز")
         self.assertEqual(colorx.name_fa("#000000"), "مشکی")
         self.assertEqual(colorx.name_fa("#ffffff"), "سفید")
@@ -129,20 +129,20 @@ class ColorTests(SimpleTestCase):
 class TypoTests(SimpleTestCase):
     """گروهِ آزمون‌های «typo» — 7 آزمون."""
     def layer(self, text, size=0.08, **kw):
-        """لایه.
+        """لایهٔ متن با اندازه و فونت.
         ورودی: text، size = 0.08، **kw.
         """
         return build._text_layer("t1", text, size, font="vazirmatn", weight=700, color="#ffffff", align="center") | kw
 
     def test_type_scale_is_modular_and_ordered(self):
-        """آزمون: type scale is modular and ordered."""
+        """آزمون: مقیاسِ تایپ مدولار و مرتب است."""
         sizes = [typo.role_size(r) for r in ("caption", "sub", "title", "hero", "display")]
         self.assertEqual(sizes, sorted(sizes))
         self.assertAlmostEqual(typo.role_size("sub") / typo.role_size("caption"), typo.RATIO, places=2)
         self.assertGreater(typo.role_size("caption"), typo.MIN_LEGIBLE)
 
     def test_digits_and_prices(self):
-        """آزمون: digits and prices."""
+        """آزمون: ارقام و قیمت‌ها."""
         self.assertEqual(typo.fa_digits("12:30 - 450"), "۱۲:۳۰ - ۴۵۰")
         self.assertEqual(typo.en_digits("۱۲۳٤٥"), "12345")
         self.assertEqual(typo.parse_price("۴۵۰ هزار تومان"), 450_000)
@@ -154,7 +154,7 @@ class TypoTests(SimpleTestCase):
         self.assertEqual(typo.format_price(1250000), "۱٬۲۵۰٬۰۰۰ تومان")
 
     def test_fit_text_shrinks_and_never_overflows(self):
-        """آزمون: fit text shrinks and never overflows."""
+        """آزمون: fit متن کوچک می‌کند و هرگز سرریز نمی‌کند."""
         W = 1080
         for text in ("سلام", "حراجِ ویژه", FA_LONG, FA_LONG * 2, "SALE 50% OFF — Autumn collection ۱۴۰۵", "یکی_از_کلمه‌های_بسیار_بلند_بدون_فاصله_که_جا_نمی‌شود"):
             lay = self.layer(text, 0.11)
@@ -170,7 +170,7 @@ class TypoTests(SimpleTestCase):
         self.assertTrue(r["fits"])
 
     def test_persian_wraps_on_word_boundaries_and_uses_shaping(self):
-        """آزمون: persian wraps on word boundaries and uses shaping."""
+        """آزمون: فارسی روی مرزِ واژه‌ها می‌شکند و شکل‌دهی دارد."""
         W = 1080
         lay = self.layer("قهوهٔ تازه‌دم و خوش‌عطر برای صبح‌های سرد", 0.07, width=0.5)
         m = textlayer.layout(lay, W)
@@ -183,7 +183,7 @@ class TypoTests(SimpleTestCase):
         self.assertEqual(len(mix["lines"]), 1)
 
     def test_layout_matches_the_rendered_tile(self):
-        """آزمون: layout matches the rendered tile."""
+        """آزمون: چیدمان با تایلِ رندرشده جور است."""
         lay = self.layer("حراجِ ویژهٔ پاییز", 0.09, width=0.6)
         m = textlayer.layout(lay, 1000)
         tile, pivot = textlayer.render_text(lay, 1000)
@@ -191,7 +191,7 @@ class TypoTests(SimpleTestCase):
         self.assertAlmostEqual(tile.height - 4, m["block_h"], delta=2)
 
     def test_tighten_width_hugs_the_text(self):
-        """آزمون: tighten width hugs the text."""
+        """آزمون: tighten پهنا را به متن می‌چسباند."""
         lay = self.layer("حراج", 0.1)
         typo.fit_text(lay, 1000, 800, 300)
         typo.tighten_width(lay, 1000)
@@ -200,7 +200,7 @@ class TypoTests(SimpleTestCase):
         self.assertEqual(len(m["lines"]), 1)
 
     def test_shorten(self):
-        """آزمون: shorten."""
+        """آزمون: کوتاه‌کردن."""
         t, cut = typo.shorten("این یک جملهٔ بسیار بلند برای آزمونِ کوتاه‌کردن است", 20)
         self.assertTrue(cut and t.endswith("…") and len(t) <= 22)
 
@@ -208,7 +208,7 @@ class TypoTests(SimpleTestCase):
 class FontTests(SimpleTestCase):
     """گروهِ آزمون‌های «فونت» — 3 آزمون."""
     def test_fonts_are_installed_and_licensed(self):
-        """آزمون: fonts are installed and licensed."""
+        """آزمون: فونت‌ها نصب و مجوزدارند."""
         av = fontreg.available()
         self.assertEqual(set(av), {"estedad", "lalezar", "shabnam", "sahel", "samim"})
         for k in av:
@@ -219,7 +219,7 @@ class FontTests(SimpleTestCase):
         self.assertTrue(all("SIL OFL" in fontreg.FONTS[k]["license"] for k in fontreg.FONTS))
 
     def test_each_font_renders_persian_differently(self):
-        """آزمون: each font renders persian differently."""
+        """آزمون: هر فونت فارسی را متفاوت رندر می‌کند."""
         base = {"text": "قیمت ۴۵۰٬۰۰۰ تومان", "size": 0.1, "weight": 700, "color": "#000000", "align": "center", "dir": "auto",
                 "line_height": 1.3, "letter_spacing": 0, "width": 0, "stroke": None, "shadow": None, "box": None, "tile": None, "lines": None}
         sizes = {}
@@ -232,7 +232,7 @@ class FontTests(SimpleTestCase):
         self.assertEqual(unknown.size, sizes["vazirmatn"])               # ناشناخته ⇒ وزیرمتن
 
     def test_layers_accept_font_keys_and_fonts_list(self):
-        """آزمون: layers accept font keys and fonts list."""
+        """آزمون: لایه‌ها کلیدِ فونت و فهرستِ فونت‌ها را می‌پذیرند."""
         t = {"id": "t", "type": "text", "text": "سلام", "font": "lalezar"}
         out = layers_mod.normalize_layers([{"id": "base", "type": "base"}, t])
         self.assertEqual(out[1]["font"], "lalezar")
@@ -248,14 +248,14 @@ class FontTests(SimpleTestCase):
 class GridTests(SimpleTestCase):
     """گروهِ آزمون‌های «شبکه» — 3 آزمون."""
     def test_story_safe_zone(self):
-        """آزمون: story safe zone."""
+        """آزمون: ناحیهٔ امنِ استوری."""
         x0, y0, x1, y1 = grid.safe_rect("story")
         self.assertAlmostEqual(y0, 0.14, places=3)
         self.assertAlmostEqual(y1, 0.80, places=3)
         self.assertLess(grid.safe_rect("square")[0], 0.1)
 
     def test_slots_are_inside_safe_rect_for_every_format(self):
-        """آزمون: slots are inside safe rect for every format."""
+        """آزمون: اسلات‌ها در هر قاب داخلِ مستطیلِ امن‌اند."""
         for fmt in ("square", "portrait", "story", "landscape", "wide", "store"):
             W, H = grid.canvas_size(fmt)
             safe = grid.safe_rect(fmt)
@@ -265,7 +265,7 @@ class GridTests(SimpleTestCase):
             grid.slot("nowhere", "square", 1080, 1080)
 
     def test_canvas_sizes_match_the_catalog(self):
-        """آزمون: canvas sizes match the catalog."""
+        """آزمون: اندازهٔ بوم‌ها با کاتالوگ جور است."""
         for k, (w, h, _l) in catalog.SOCIAL_FORMATS.items():
             self.assertEqual(grid.canvas_size(k), (w, h))
         self.assertEqual(grid.canvas_size("orig", (640, 480)), (640, 480))
@@ -276,7 +276,7 @@ class GridTests(SimpleTestCase):
 class PlanValidatorTests(SimpleTestCase):
     """گروهِ آزمون‌های «validator برنامه» — 5 آزمون."""
     def test_unknown_tools_keys_and_ranges(self):
-        """آزمون: unknown tools keys and ranges."""
+        """آزمون: ابزار، کلید و بازهٔ ناشناخته."""
         plan, notes = toolspec.clean_plan({"recipe": "x", "format": "story", "steps": [
             {"tool": "hack", "params": {}},
             {"tool": "text", "id": "T1", "params": {"text": "سلام" * 100, "role": "gigantic", "slot": "nowhere", "weight": 5000,
@@ -296,7 +296,7 @@ class PlanValidatorTests(SimpleTestCase):
         self.assertEqual(plan["format"], "story")
 
     def test_single_tools_unique_ids_and_order(self):
-        """آزمون: single tools unique ids and order."""
+        """آزمون: ابزارهای تکی شناسهٔ یکتا و ترتیب دارند."""
         plan, notes = toolspec.clean_plan({"steps": [
             {"tool": "export", "params": {}}, {"tool": "text", "id": "a", "params": {"text": "x"}}, {"tool": "text", "id": "a", "params": {"text": "y"}},
             {"tool": "frame", "params": {"format": "square"}}, {"tool": "frame", "params": {"format": "story"}},
@@ -311,7 +311,7 @@ class PlanValidatorTests(SimpleTestCase):
         self.assertTrue(any("یک بار" in n for n in notes))
 
     def test_too_many_steps_and_garbage(self):
-        """آزمون: too many steps and garbage."""
+        """آزمون: گام‌های زیاد و آشغال."""
         plan, notes = toolspec.clean_plan({"steps": [{"tool": "shape", "params": {}}] * 60})
         self.assertLessEqual(len(plan["steps"]), toolspec.MAX_STEPS)
         with self.assertRaises(toolspec.PlanError):
@@ -321,7 +321,7 @@ class PlanValidatorTests(SimpleTestCase):
         self.assertEqual(p2["format"], "square")
 
     def test_catalog_documents_every_tool_and_prompt_text(self):
-        """آزمون: catalog documents every tool and prompt text."""
+        """آزمون: کاتالوگ هر ابزار و متنِ پرامپت را مستند می‌کند."""
         keys = {t["key"] for t in toolspec.ui_catalog()}
         self.assertEqual(keys, set(toolspec.BY_KEY))
         self.assertTrue({"develop"}.isdisjoint(keys))
@@ -332,7 +332,7 @@ class PlanValidatorTests(SimpleTestCase):
         self.assertTrue(next(t for t in toolspec.ui_catalog() if t["key"] == "ai_fill")["deferred"])
 
     def test_every_recipe_step_survives_validation_unchanged(self):
-        """آزمون: every recipe step survives validation unchanged."""
+        """آزمون: هر گامِ دستور از اعتبارسنجی بدونِ تغییر می‌گذرد."""
         an = {"brightness": {"p50": 0.5, "p5": 0.1, "p95": 0.9, "mean": 0.5, "contrast": 0.8}, "background": {"plain": True}}
         for key in recipes.RECIPES:
             for var in range(3):
@@ -346,7 +346,7 @@ class PlanValidatorTests(SimpleTestCase):
 class PromptParseTests(SimpleTestCase):
     """گروهِ آزمون‌های «تجزیهٔ پرامپت» — 2 آزمون."""
     def test_discount_price_headline_cta_mood_recipe(self):
-        """آزمون: discount price headline cta mood recipe."""
+        """آزمون: تخفیف، قیمت، عنوان، CTA، حالت و دستور."""
         p = recipes.parse_prompt("تخفیف ۳۰ درصدی «کفش ورزشی» فقط ۴۵۰ هزار تومان، همین حالا سفارش بدهید، شیک و لوکس")
         self.assertEqual(p["discount"], "30")
         self.assertEqual(p["headline"], "کفش ورزشی")
@@ -359,7 +359,7 @@ class PromptParseTests(SimpleTestCase):
         self.assertIsNone(recipes.infer_recipe("سلام"))
 
     def test_merged_copy_user_wins_and_filenames_are_not_headlines(self):
-        """آزمون: merged copy user wins and filenames are not headlines."""
+        """آزمون: متنِ ادغام‌شده: کاربر می‌برد و نامِ فایل‌ها عنوان نیستند."""
         c = recipes.merged_copy({"prompt": "تخفیف ۲۰٪", "copy": {"headline": "متنِ من"}, "ai_copy": {"headline": "متنِ هوش", "cta": "ببینید"}})
         self.assertEqual(c["headline"], "متنِ من")
         self.assertEqual(c["discount"], "20")
@@ -371,7 +371,7 @@ class PromptParseTests(SimpleTestCase):
 # ═════════════════════════════ تحلیل
 
 def product_photo(w=1000, h=800, plain=True, dark=False):
-    """عکسِ محصول.
+    """عکسِ محصولِ نمونه.
     ورودی: w = 1000، h = 800، plain = True، dark = False؛ خروجی: نتیجهٔ photo.
     """
     return photo(w, h, plain=plain, dark=dark)
@@ -380,7 +380,7 @@ def product_photo(w=1000, h=800, plain=True, dark=False):
 class AnalyzeTests(SimpleTestCase):
     """گروهِ آزمون‌های «تحلیل» — 6 آزمون."""
     def test_plain_background_subject_box_and_palette(self):
-        """آزمون: plain background subject box and palette."""
+        """آزمون: پس‌زمینهٔ ساده، جعبهٔ سوژه و پالت."""
         an = analyze.analyze(product_photo())
         self.assertTrue(an["background"]["plain"])
         self.assertEqual(an["subject"]["method"], "plain-bg")
@@ -393,13 +393,13 @@ class AnalyzeTests(SimpleTestCase):
         self.assertIn("زمینه", analyze.describe_fa(an))
 
     def test_alpha_image_uses_alpha(self):
-        """آزمون: alpha image uses alpha."""
+        """آزمون: تصویرِ آلفادار از آلفا استفاده می‌کند."""
         an = analyze.analyze(photo(alpha=True))
         self.assertEqual(an["subject"]["method"], "alpha")
         self.assertTrue(an["has_alpha"])
 
     def test_busy_background_falls_back_to_saliency_or_center(self):
-        """آزمون: busy background falls back to saliency or center."""
+        """آزمون: پس‌زمینهٔ شلوغ به saliency یا مرکز برمی‌گردد."""
         an = analyze.analyze(photo(plain=False))
         self.assertFalse(an["background"]["plain"])
         self.assertIn(an["subject"]["method"], ("saliency", "center"))
@@ -407,7 +407,7 @@ class AnalyzeTests(SimpleTestCase):
         self.assertTrue(0 <= b[0] < b[2] <= 1 and 0 <= b[1] < b[3] <= 1)
 
     def test_slot_scores_penalise_the_subject(self):
-        """آزمون: slot scores penalise the subject."""
+        """آزمون: امتیازِ اسلات سوژه را جریمه می‌کند."""
         im = Image.new("RGB", (800, 800), (240, 240, 240))
         ImageDraw.Draw(im).rectangle([120, 560, 680, 780], fill=(20, 20, 20))                  # سوژه پایین
         an = analyze.analyze(im, fmt="square")
@@ -416,7 +416,7 @@ class AnalyzeTests(SimpleTestCase):
         self.assertEqual(an["best_text_slot"] in ("top", "tl", "tr", "middle", "left", "right"), True)
 
     def test_matte_on_plain_background(self):
-        """آزمون: matte on plain background."""
+        """آزمون: matte روی پس‌زمینهٔ ساده."""
         img = product_photo()
         m = matte.compute(img)
         self.assertTrue(m["ok"], m)
@@ -431,7 +431,7 @@ class AnalyzeTests(SimpleTestCase):
         self.assertLess(a.mean(), 0.7)
 
     def test_matte_refuses_when_nothing_is_there(self):
-        """آزمون: matte refuses when nothing is there."""
+        """آزمون: matte وقتی چیزی نیست رد می‌کند."""
         m = matte.compute(solid(600, 400, (200, 200, 200)))
         self.assertFalse(m["ok"])
         self.assertTrue(m["reason"])
@@ -442,7 +442,7 @@ class AnalyzeTests(SimpleTestCase):
 class DesignerBase(ApiTestBase):
     """کلاسِ «پایهٔ طراح» (زیرکلاسِ ApiTestBase)؛ متدهای عمومی: asset، brief، make، built."""
     def asset(self, img=None, title="کفشِ ورزشی"):
-        """دارایی.
+        """دارایی از تصویر می‌سازد.
         ورودی: img = None، title = «کفشِ ورزشی»؛ خروجی: نتیجهٔ add_upload.
         فراخوانی‌ها: getvalue، services.add_upload، SimpleUploadedFile، jpeg_file،
         product_photo.
@@ -453,13 +453,13 @@ class DesignerBase(ApiTestBase):
         return services.add_upload(self.store, self.owner, SimpleUploadedFile("shoe.jpg", raw, content_type="image/jpeg"), title)
 
     def brief(self, an, **kw):
-        """متدِ «brief».
+        """brief طراحی را با تحلیل می‌سازد.
         ورودی: an، **kw.
         """
         return {"prompt": "", "format": "square", "copy": {}, "mood": "auto", "has_logo": False, "an": an, "can_cutout": True, "variation": 0} | kw
 
     def make(self, asset, recipe, fmt="square", var=0, copy=None, **kw):
-        """ساخت.
+        """طراحیِ نمونه را (بدونِ اجرا) می‌سازد.
         ورودی: asset، recipe، fmt = «square»، var = 0، copy = None، **kw؛ خروجی: مقدارِ plan.
         فراخوانی‌ها: PhotoDesign، analyze.public، self.brief، recipes.make_plan،
         toolspec.clean_plan، analyze.analyze.
@@ -473,7 +473,7 @@ class DesignerBase(ApiTestBase):
         return plan
 
     def built(self, asset, recipe, **kw):
-        """متدِ «built».
+        """طراحی را می‌سازد و بنا می‌کند.
         ورودی: asset، recipe، **kw؛ خروجی: tuple (3 مقدار).
         فراخوانی‌ها: self.make، build.build، qa.autofix.
         """
@@ -489,7 +489,7 @@ class BuildTests(DesignerBase):
             "old_price": "۶۰۰ هزار تومان"}
 
     def check_state(self, asset, b, fmt="square"):
-        """بررسیِ وضعیت.
+        """حالتِ ساخته‌شده را برای قاب می‌سنجد.
         ورودی: asset، b، fmt = «square»؛ خروجی: مقدارِ img.
         فراخوانی‌ها: layers_mod.normalize_layers، render.normalized، render.render_state،
         grid.canvas_size.
@@ -506,7 +506,7 @@ class BuildTests(DesignerBase):
         return img
 
     def test_every_recipe_builds_valid_editable_state_with_no_remaining_defects(self):
-        """آزمون: every recipe builds valid editable state with no remaining defects."""
+        """آزمون: هر دستور حالتِ معتبرِ قابل‌ویرایش بدونِ نقصِ باقی‌مانده می‌سازد."""
         asset = self.asset()
         for recipe in recipes.RECIPES:
             fmt = recipes.RECIPES[recipe]["format"]
@@ -522,7 +522,7 @@ class BuildTests(DesignerBase):
             self.assertGreater(float(np.asarray(img.convert("L")).std()), 5, recipe)
 
     def test_three_variations_are_really_different(self):
-        """آزمون: three variations are really different."""
+        """آزمون: سه تنوع واقعاً فرق دارند."""
         asset = self.asset()
         prevs = []
         for var in range(3):
@@ -534,7 +534,7 @@ class BuildTests(DesignerBase):
         self.assertGreater(np.abs(prevs[0] - prevs[2]).mean(), 8)
 
     def test_busy_background_skips_cutout_and_still_designs(self):
-        """آزمون: busy background skips cutout and still designs."""
+        """آزمون: پس‌زمینهٔ شلوغ برش را رد می‌کند و باز هم طراحی می‌کند."""
         asset = self.asset(photo(plain=False))
         plan, b, _f = self.built(asset, "product_ad", copy=self.COPY, can_cutout=False)
         self.assertFalse(any(s["tool"] == "cutout" for s in plan["steps"]))
@@ -545,7 +545,7 @@ class BuildTests(DesignerBase):
         self.assertEqual(PhotoAsset.objects.filter(store=self.store, source_ref__startswith="dcut:").count(), 0)
 
     def test_cutout_creates_layer_asset_once_and_is_editable(self):
-        """آزمون: cutout creates layer asset once and is editable."""
+        """آزمون: برش یک بار لایه و دارایی می‌سازد و قابلِ ویرایش است."""
         asset = self.asset()
         plan, b, _f = self.built(asset, "product_ad", copy=self.COPY)
         prod = next(l for l in b["state"]["layers"] if l["id"] == "prod")
@@ -567,7 +567,7 @@ class BuildTests(DesignerBase):
         self.assertTrue(any(l["type"] == "adjust" for l in b["state"]["layers"]))
 
     def test_cutout_failure_is_reported_not_fatal(self):
-        """آزمون: cutout failure is reported not fatal."""
+        """آزمون: شکستِ برش گزارش می‌شود و کشنده نیست."""
         asset = self.asset(solid(900, 700, (200, 200, 200)))
         plan = self.make(asset, "product_ad", copy=self.COPY)
         b = build.build(asset, plan, user=self.owner)
@@ -579,7 +579,7 @@ class BuildTests(DesignerBase):
         self.assertFalse(any(m.get("kind") == "backdrop" for m in b["meta"].values()))     # عکس پوشیده نشد
 
     def test_story_respects_safe_zones(self):
-        """آزمون: story respects safe zones."""
+        """آزمون: استوری ناحیه‌های امن را رعایت می‌کند."""
         asset = self.asset(product_photo(800, 1200))
         plan, b, _f = self.built(asset, "story", fmt="story", copy=self.COPY)
         self.check_state(asset, b, "story")
@@ -592,7 +592,7 @@ class BuildTests(DesignerBase):
         self.assertEqual(b["qa"]["issues"], [] if not b["qa"]["issues"] else b["qa"]["issues"])
 
     def test_every_text_stays_inside_canvas_with_very_long_copy(self):
-        """آزمون: every text stays inside canvas with very long copy."""
+        """آزمون: با متنِ خیلی بلند هم هر متن داخلِ بوم می‌ماند."""
         asset = self.asset()
         copy = {"headline": FA_LONG * 2, "subline": FA_LONG * 3, "price": "۱۲٬۴۵۰٬۰۰۰٬۰۰۰ تومان", "cta": FA_LONG, "discount": "99"}
         for recipe in ("product_ad", "sale_banner", "price_tag", "new_arrival"):
@@ -605,7 +605,7 @@ class BuildTests(DesignerBase):
             self.assertEqual([i for i in b["qa"]["issues"] if i["kind"] in ("safe", "overlap")], [], recipe)
 
     def test_logo_only_when_store_has_one(self):
-        """آزمون: logo only when store has one."""
+        """آزمون: لوگو فقط وقتی فروشگاه دارد."""
         asset = self.asset()
         plan = self.make(asset, "product_ad", copy=self.COPY, has_logo=True)
         b = build.build(asset, plan, user=self.owner)
@@ -615,7 +615,7 @@ class BuildTests(DesignerBase):
         self.assertFalse(any(l["id"] == "logo" for l in b["state"]["layers"]))
 
     def test_before_after_aligns_both_halves(self):
-        """آزمون: before after aligns both halves."""
+        """آزمون: قبل و بعد هر دو نیمه را هم‌تراز می‌کند."""
         asset = self.asset(photo(900, 700, seed=3))
         plan, b, _f = self.built(asset, "before_after")
         img = self.check_state(asset, b)
@@ -629,7 +629,7 @@ class BuildTests(DesignerBase):
         self.assertEqual(sorted(texts), ["بعد", "قبل"])
 
     def test_grade_follows_the_measurements(self):
-        """آزمون: grade follows the measurements."""
+        """آزمون: نور و رنگ از اندازه‌گیری‌ها پیروی می‌کند."""
         dark = analyze.analyze(product_photo(dark=True))
         bright = analyze.analyze(product_photo())
         gd, gb = recipes.auto_grade(dark, "auto"), recipes.auto_grade(bright, "auto")
@@ -642,14 +642,14 @@ class BuildTests(DesignerBase):
 class QaFixTests(DesignerBase):
     """گروهِ آزمون‌های «اصلاحِ کنترل کیفیت» — 5 آزمون."""
     def plan(self, steps, fmt="square"):
-        """برنامه.
+        """برنامهٔ تمیزشده از گام‌ها.
         ورودی: steps، fmt = «square»؛ خروجی: مقدارِ plan.
         """
         plan, _n = toolspec.clean_plan({"recipe": "free", "format": fmt, "steps": [{"id": "f", "tool": "frame", "params": {"format": fmt}}] + steps})
         return plan
 
     def test_white_text_on_white_gets_fixed(self):
-        """آزمون: white text on white gets fixed."""
+        """آزمون: متنِ سفید روی سفید اصلاح می‌شود."""
         asset = self.asset(solid(900, 900, (250, 250, 250)))
         plan = self.plan([{"id": "t", "tool": "text", "params": {"text": "تخفیفِ ویژه", "role": "hero", "slot": "top", "color": "#ffffff", "plate": "none"}}])
         b = build.build(asset, plan, user=self.owner)
@@ -664,7 +664,7 @@ class QaFixTests(DesignerBase):
         self.assertEqual(t["color"], "#ffffff")
 
     def test_auto_colour_flips_to_dark_on_bright_background(self):
-        """آزمون: auto colour flips to dark on bright background."""
+        """آزمون: رنگِ خودکار روی پس‌زمینهٔ روشن تیره می‌شود."""
         asset = self.asset(solid(900, 900, (245, 245, 245)))
         plan = self.plan([{"id": "t", "tool": "text", "params": {"text": "سلام دنیا", "role": "title", "slot": "top", "color": "auto"}}])
         b = build.build(asset, plan, user=self.owner)
@@ -674,7 +674,7 @@ class QaFixTests(DesignerBase):
         self.assertEqual(b["qa"]["issues"], [])
 
     def test_text_over_busy_photo_gets_plate_or_recolour(self):
-        """آزمون: text over busy photo gets plate or recolour."""
+        """آزمون: متن روی عکسِ شلوغ صفحه یا رنگِ تازه می‌گیرد."""
         im = Image.fromarray((np.random.default_rng(5).integers(60, 200, (900, 900, 3))).astype(np.uint8), "RGB")
         asset = self.asset(im)
         plan = self.plan([{"id": "t", "tool": "text", "params": {"text": "فروشِ ویژه", "role": "hero", "slot": "middle", "color": "#cccccc", "plate": "none"}}])
@@ -683,7 +683,7 @@ class QaFixTests(DesignerBase):
         self.assertEqual([i for i in b["qa"]["issues"] if i["kind"] == "contrast"], [])
 
     def test_text_pushed_back_into_safe_zone_and_apart(self):
-        """آزمون: text pushed back into safe zone and apart."""
+        """آزمون: متن به ناحیهٔ امن برگردانده و از هم دور می‌شود."""
         asset = self.asset(solid(900, 1400, (30, 30, 30)))
         plan = self.plan([{"id": "a", "tool": "text", "params": {"text": "بالا", "role": "title", "slot": "top"}},
                           {"id": "b", "tool": "text", "params": {"text": "پایین", "role": "title", "slot": "bottom"}}], fmt="story")
@@ -698,7 +698,7 @@ class QaFixTests(DesignerBase):
         self.assertEqual([i for i in b["qa"]["issues"] if i["kind"] in ("safe", "overlap")], [])
 
     def test_hierarchy_issue_is_reported(self):
-        """آزمون: hierarchy issue is reported."""
+        """آزمون: مشکلِ سلسله‌مراتب گزارش می‌شود."""
         asset = self.asset(solid(900, 900, (30, 30, 30)))
         plan = self.plan([{"id": "a", "tool": "text", "params": {"text": "تیتر", "role": "title", "scale": 0.5, "slot": "top"}},
                           {"id": "b", "tool": "text", "params": {"text": "متنِ دوم", "role": "sub", "scale": 1.6, "slot": "bottom"}}])
@@ -720,7 +720,7 @@ CRIT_OK = {"scores": {"hierarchy": 9, "legibility": 9, "contrast": 8, "margins":
 class AiReasonTests(SimpleTestCase):
     """گروهِ آزمون‌های «دلیلِ هوش مصنوعی» — 1 آزمون."""
     def test_technical_noise_is_removed_from_the_reason(self):
-        """آزمون: technical noise is removed from the reason."""
+        """آزمون: نویزِ فنی از دلیل برداشته می‌شود."""
         raw = ("هیچ‌کدام از دو مسیرِ هوش مصنوعی جواب ندادند — متیس: اعتبار حساب تمام شده است (۴۰۲) — خطای سرویس (402): "
                '{timestamp:1793873502070,"path":"/openai/v1/chat/completions","status":402,"error":"Payment Required"}؛ لوکال: سرورِ پردازش خاموش است.')
         out = ai_mod.clean_reason(raw)
@@ -737,7 +737,7 @@ class AiReasonTests(SimpleTestCase):
 class AiValidatorTests(SimpleTestCase):
     """گروهِ آزمون‌های «validator هوش مصنوعی» — 3 آزمون."""
     def test_plan_reply_is_strictly_validated(self):
-        """آزمون: plan reply is strictly validated."""
+        """آزمون: پاسخِ طرح سخت‌گیرانه اعتبارسنجی می‌شود."""
         out = ai_mod.validate_plan_reply(PLAN_OK)
         self.assertEqual(out["recipe"], "sale_banner")
         self.assertEqual(out["mood"], "vibrant")
@@ -749,7 +749,7 @@ class AiValidatorTests(SimpleTestCase):
         self.assertIsNone(ai_mod.validate_plan_reply({}))
 
     def test_critic_reply_validation(self):
-        """آزمون: critic reply validation."""
+        """آزمون: اعتبارسنجیِ پاسخِ منتقد."""
         out = ai_mod.validate_critic_reply({"scores": {"hierarchy": 99, "legibility": "7", "zzz": 5, "color": True}, "verdict": "revise",
                                             "issues": [{"problem": "تیتر کوچک است", "fix": {"op": "set", "step": "h", "param": "scale", "value": 1.3}}, "junk"]})
         self.assertEqual(out["scores"], {"hierarchy": 10.0, "legibility": 7.0})
@@ -759,7 +759,7 @@ class AiValidatorTests(SimpleTestCase):
         self.assertEqual(ai_mod.validate_critic_reply(dict(CRIT_OK))["verdict"], "ok")
 
     def test_apply_fixes_is_a_whitelisted_patch_language(self):
-        """آزمون: apply fixes is a whitelisted patch language."""
+        """آزمون: apply fixes یک زبانِ patchِ فهرستِ سفید است."""
         plan, _n = toolspec.clean_plan({"recipe": "free", "format": "square", "steps": [
             {"id": "f", "tool": "frame", "params": {"format": "square"}}, {"id": "h", "tool": "text", "title": "تیتر", "params": {"text": "سلام", "scale": 1.0, "color": "auto"}},
             {"id": "e", "tool": "export", "params": {}}]})
@@ -790,14 +790,14 @@ class AiValidatorTests(SimpleTestCase):
 class DesignRunTests(DesignerBase):
     """گروهِ آزمون‌های «اجرای طراحی» — 8 آزمون."""
     def new_design(self, asset, **kw):
-        """طراحیِ جدید.
+        """طراحیِ تازه برای آزمونِ اجرا.
         ورودی: asset، **kw؛ خروجی: نتیجهٔ create.
         """
         base = {"prompt": "حراجِ پاییزه برای کفش ورزشی، تخفیف ۳۰ درصد", "quality": "normal", "variants": 3, "use_ai": True}   # پیش‌فرضِ فروشگاه خاموش است؛ این آزمون‌ها هوش مصنوعی را روشن می‌خواهند
         return engine.create(self.store, self.owner, asset, base | kw)
 
     def test_runs_without_ai_and_says_which_parts_needed_it(self):
-        """آزمون: runs without ai and says which parts needed it."""
+        """آزمون: بدونِ هوش‌مصنوعی اجرا می‌شود و می‌گوید کدام بخش‌ها لازم داشتند."""
         asset = self.asset()
         d = self.new_design(asset)
         engine.run(d.pk)
@@ -819,7 +819,7 @@ class DesignRunTests(DesignerBase):
         self.assertIn("description", d.analysis)
 
     def test_ai_planner_and_critic_loop(self):
-        """آزمون: ai planner and critic loop."""
+        """آزمون: حلقهٔ برنامه‌ریز و منتقدِ هوش‌مصنوعی."""
         asset = self.asset()
         revise = {"scores": {"hierarchy": 5, "legibility": 7, "contrast": 8, "margins": 8, "balance": 6, "color": 7, "typography": 7, "prompt_fit": 7},
                   "verdict": "revise", "issues": [{"problem": "تیتر باید بزرگ‌تر باشد", "fix": {"op": "set", "step": "h", "param": "scale", "value": 1.25}},
@@ -857,7 +857,7 @@ class DesignRunTests(DesignerBase):
         self.assertNotIn("بدونِ هوشِ مصنوعی", d.message)
 
     def test_user_copy_beats_ai_copy_and_mood(self):
-        """آزمون: user copy beats ai copy and mood."""
+        """آزمون: متنِ کاربر بر متن و حالتِ هوش‌مصنوعی می‌چربد."""
         asset = self.asset()
         fake = FakeVision(PLAN_OK, CRIT_OK, CRIT_OK, CRIT_OK)
         d = self.new_design(asset, copy={"headline": "متنِ خودِ من"}, mood="dark")
@@ -870,7 +870,7 @@ class DesignRunTests(DesignerBase):
         self.assertNotIn("حراجِ پاییزه", texts)
 
     def test_ai_unavailable_reasons_are_persian_and_design_still_completes(self):
-        """آزمون: ai unavailable reasons are persian and design still completes."""
+        """آزمون: دلیل‌های ناموجودیِ هوش‌مصنوعی فارسی‌اند و طراحی کامل می‌شود."""
         asset = self.asset()
         for exc in (RuntimeError("402 Payment Required"), TimeoutError("timed out"), ValueError("bad")):
             fake = FakeVision(exc, exc, exc)
@@ -886,7 +886,7 @@ class DesignRunTests(DesignerBase):
             self.assertEqual(len(fake.calls), 2)                            # برنامه‌ریز و یک بارِ منتقد؛ بعد از شکست دیگر نمی‌پرسد
 
     def test_garbage_ai_replies_are_survived(self):
-        """آزمون: garbage ai replies are survived."""
+        """آزمون: پاسخ‌های آشغالِ هوش‌مصنوعی جان به در می‌برند."""
         asset = self.asset()
         fake = FakeVision({"recipe": 5, "copy": "x"}, {"scores": "bad"}, ["list"])
         d = self.new_design(asset, variants=1)
@@ -897,7 +897,7 @@ class DesignRunTests(DesignerBase):
         self.assertFalse(d.ai["planner"]["used"])
 
     def test_fast_quality_and_ai_off_make_no_ai_calls(self):
-        """آزمون: fast quality and ai off make no ai calls."""
+        """آزمون: کیفیتِ سریع و هوش‌مصنوعیِ خاموش فراخوانی ندارند."""
         asset = self.asset()
         fake = FakeVision(PLAN_OK)
         d = self.new_design(asset, quality="fast", variants=1)
@@ -913,7 +913,7 @@ class DesignRunTests(DesignerBase):
         self.assertEqual(fake2.calls, [])
 
     def test_second_worker_cannot_claim_a_running_design(self):
-        """آزمون: second worker cannot claim a running design."""
+        """آزمون: کارگرِ دوم نمی‌تواند طراحیِ در حال اجرا را بگیرد."""
         asset = self.asset()
         d = self.new_design(asset, variants=1, use_ai=False)
         with mock.patch.object(engine, "_run") as run_mock:
@@ -924,7 +924,7 @@ class DesignRunTests(DesignerBase):
         self.assertEqual(d.state, "RUNNING")
 
     def test_input_validation(self):
-        """آزمون: input validation."""
+        """آزمون: اعتبارسنجیِ ورودی."""
         asset = self.asset()
         with self.assertRaises(engine.DesignError):
             engine.create(self.store, self.owner, asset, {"prompt": "  "})
@@ -942,7 +942,7 @@ class DesignRunTests(DesignerBase):
 class ApplyFlowTests(DesignerBase):
     """گروهِ آزمون‌های «flow اعمال» — 2 آزمون."""
     def test_design_apply_gives_editable_project_and_ready_edit(self):
-        """آزمون: design apply gives editable project and ready edit."""
+        """آزمون: اعمالِ طراحی پروژهٔ قابل‌ویرایش و ویرایشِ آماده می‌دهد."""
         asset = self.asset()
         d = engine.create(self.store, self.owner, asset, {"prompt": "تبلیغ محصول", "recipe": "product_ad", "copy": {"headline": "کفشِ ورزشی", "price": "۴۵۰ هزار تومان"},
                                                            "variants": 2, "use_ai": False})
@@ -979,7 +979,7 @@ class ApplyFlowTests(DesignerBase):
         self.assertLess(diff, 12, diff)
 
     def test_cannot_apply_unfinished_or_bad_index(self):
-        """آزمون: cannot apply unfinished or bad index."""
+        """آزمون: طراحیِ ناتمام یا نمایهٔ بد قابل‌اعمال نیست."""
         asset = self.asset()
         d = engine.create(self.store, self.owner, asset, {"prompt": "x"})
         with self.assertRaises(engine.DesignError):
@@ -994,7 +994,7 @@ class ApplyFlowTests(DesignerBase):
 class DesignerApiTests(DesignerBase):
     """گروهِ آزمون‌های «API طراح» — 3 آزمون."""
     def test_info_analyze_create_poll_rerender_apply_delete(self):
-        """آزمون: info analyze create poll rerender apply delete."""
+        """آزمون: info، analyze، create، poll، rerender، apply، delete."""
         r = self.api.get(f"{self.base}/designer/")
         self.assertEqual(r.status_code, 200)
         info = r.json()
@@ -1052,7 +1052,7 @@ class DesignerApiTests(DesignerBase):
         self.assertFalse((self.media / d.dir_rel).exists())
 
     def test_other_users_cannot_touch_designs(self):
-        """آزمون: other users cannot touch designs."""
+        """آزمون: کاربرانِ دیگر نمی‌توانند به طراحی‌ها دست بزنند."""
         from django.contrib.auth import get_user_model
         from rest_framework.test import APIClient
 
@@ -1070,7 +1070,7 @@ class DesignerApiTests(DesignerBase):
         self.assertEqual(APIClient().get(f"{self.base}/designer/").status_code, 401)
 
     def test_stale_queued_design_is_redispatched(self):
-        """آزمون: stale queued design is redispatched."""
+        """آزمون: طراحیِ صف‌ماندهٔ کهنه دوباره فرستاده می‌شود."""
         from datetime import timedelta
 
         from django.utils import timezone

@@ -51,7 +51,7 @@ def free_bytes() -> int:
 
 
 def _mb(n: int) -> str:
-    """مگابایت. (داخلی)
+    """حجم (بایت) را به «N مگابایت» با رقمِ فارسی تبدیل می‌کند.
     ورودی: n: int؛ خروجی: str.
     برمی‌گرداند: ('%d' % max (0, round (n / (1 << 20)))).translate (str.maketrans ('0123456789',
     '۰۱۲۳۴۵۶۷۸۹'))
@@ -79,7 +79,7 @@ def upload_refusal(job, final: Path, part: Path, total: int):
 
 
 def assets_file(job) -> Path:
-    """فایلِ دارایی‌ها.
+    """مسیرِ فایلِ assets.json ِ کار (فهرستِ فایل‌های قابلِ دانلودِ گره).
     ورودی: job؛ خروجی: Path.
     برمی‌گرداند: SV.job_root (job) / ASSETS
     """
@@ -94,7 +94,7 @@ def register_assets(job, assets: dict) -> None:
 
 
 def load_assets(job) -> dict:
-    """بارگذاریِ دارایی‌ها.
+    """assets.json ِ کار را می‌خواند؛ نبود یا خراب ⇒ {}.
     ورودی: job؛ خروجی: dict.
     فراخوانی‌ها: read_text، assets_file.
     """
@@ -105,7 +105,7 @@ def load_assets(job) -> dict:
 
 
 def file_sha256(path) -> str:
-    """SHA-256 فایل.
+    """SHA-256 ِ فایل را تکه‌تکه حساب می‌کند.
     ورودی: path؛ خروجی: str.
     فراخوانی‌ها: hashlib.sha256، h.hexdigest.
     """
@@ -117,7 +117,7 @@ def file_sha256(path) -> str:
 
 
 def _iter_file(path: Path, start: int, end: int):
-    """پیمایشِ فایل. (داخلی)
+    """بایت‌های فایل را از start تا end (شاملِ هر دو) تکه‌تکه می‌خواند — برای پاسخِ Range.
     ورودی: path: Path، start: int، end: int؛ خروجی: generator.
     فراخوانی‌ها: fh.seek.
     """
@@ -134,7 +134,7 @@ def _iter_file(path: Path, start: int, end: int):
 
 @node_api("GET")
 def job_file(request, uid, fid):
-    """فایلِ کار.
+    """نمای گره: فایلِ ورودیِ fid از کار را (با Range برای ازسرگیری) برای دانلود می‌فرستد.
     ورودی: request، uid، fid؛ خروجی: Response | مقدارِ resp.
     اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: node_api، _job_of، job.save، StreamingHttpResponse،
     Response، path.stat.
@@ -173,7 +173,7 @@ def job_file(request, uid, fid):
 
 
 def _part(job, name) -> tuple[Path, Path]:
-    """بخش. (داخلی)
+    """مسیرِ فایلِ نهایی و فایلِ .part ِ خروجیِ name از کار را می‌دهد.
     ورودی: job، name؛ خروجی: tuple[Path, Path].
     """
     final = SV.output_path(job, name)
@@ -182,7 +182,7 @@ def _part(job, name) -> tuple[Path, Path]:
 
 @node_api("GET", "PUT")
 def output_chunks(request, uid, name):
-    """تکه‌های خروجی.
+    """نمای گره: تکه‌های خروجیِ بزرگ را (با Content-Range و بررسی) دریافت و به فایلِ .part اضافه می‌کند.
     ورودی: request، uid، name؛ خروجی: Response.
     اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: node_api، _job_of، _part،
     job.save، Response، upload_refusal.

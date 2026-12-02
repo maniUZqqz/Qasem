@@ -16,7 +16,7 @@ from . import catalog
 
 
 def _round(x: float) -> int:
-    """گرد کردن. (داخلی)
+    """گردکردنِ رایج‌ترِ جاوااسکریپت (Math.round)؛ ۰٫۵ به بالا.
     ورودی: x: float؛ خروجی: int.
     برمی‌گرداند: int (math.floor (x + 0.5))
     """
@@ -24,7 +24,7 @@ def _round(x: float) -> int:
 
 
 def style_trans(style_id: str) -> tuple[str, int]:
-    """ترجمهٔ سبک.
+    """گذارِ سبک (نوع، مدت به فریم).
     ورودی: style_id: str؛ خروجی: tuple[str, int].
     """
     st = catalog.get(style_id) or {}
@@ -66,7 +66,7 @@ def seconds(spec: dict) -> dict:
 
 
 def total_seconds(spec: dict) -> float:
-    """ثانیهٔ مجموع.
+    """مدتِ کلِ طرح (ثانیه) از خطِ زمان؛ بدونِ صحنه ⇒ ۰.
     ورودی: spec: dict؛ خروجی: float.
     برمی‌گرداند: seconds (spec)['total'] if spec.get ('scenes') else 0.0
     """

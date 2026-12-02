@@ -415,7 +415,7 @@
 - `tasks.py` — تسک‌های Celeryِ compute: maintenance (هر دقیقه؛ صف، پارک، خودکارها، گزارش، نگه‌داری) و run_deferred.
 - `tests.py` — صفِ سرورهای پردازش: گرفتنِ اتمیِ کار، تکرارنشدنِ کارِ یکسان، برگشتِ کارِ گرهٔ خاموش، پروتکلِ HTTP.
 - `tests_audit_queue.py` — ممیزیِ کیفیتِ صفِ پردازش (۱۴۰۵/۰۸/۲۴): آزمونِ خودکار هرگز جلوتر از کارِ مالک نیست، کارِ بی‌صاحبِ فراموش‌شده …
-- `tests_bootstrap_fa.py` — Persian text of the node's install report in the panel (bootstrap_fa.py).
+- `tests_bootstrap_fa.py` — آزمونِ متنِ فارسیِ گزارشِ نصبِ گره در پنل (bootstrap_fa.py).
 - `tests_catalog.py` — فهرستِ آزمون‌های پذیرشِ سرورِ پردازش (۱۴۰۵/۰۸/۲۳): هر ویژگی یک آزمون دارد، هر آزمون کاری می‌فرستد که عاملِ …
 - `tests_chagher_audio.py` — آزمونِ مجازیِ «صداهای چغر» در خودآزمونِ سرورِ پردازش (selftests/chagher_audio.py).
 - `tests_chagher_content.py` — «هر محصولِ چغر تحلیل دارد یا تحلیلش در صف است» در خودآزمونِ چغر (selftests/chagher_content.py).
@@ -439,11 +439,11 @@
 - `tests_retention.py` — نگه‌داریِ فایل‌های کارها (retention.py) + سقفِ آپلودِ تکه‌ای (transfer.py): ورودی/بسته/خروجیِ کارِ تمام‌شده …
 - `tests_retry.py` — «پردازشِ دوباره» در صفِ پردازش + «مدل‌های سرورِ پردازش» (همهٔ بسته‌های دانلودی).
 - `tests_schedule.py` — زمان‌بندیِ دانلودها (۱۴۰۵/۰۸): parser ِ `when`، دانلودِ مدلِ هوش مصنوعی و مدل‌های صدا با زمان، رعایتِ زمان در …
-- `tests_selftest_autoedit.py` — The automatic edit's entries in the node acceptance run (`selftests/autoedit.py` + the `autoedit_matte` block …
-- `tests_selftest_instai.py` — The «InstAI on this PC» entry in the node acceptance run (`selftests/instai.py`): registered, optional, …
-- `tests_selftest_language.py` — The node acceptance run also checks the speech LANGUAGE path (review of 2026-11-13): the Persian Piper sample …
+- `tests_selftest_autoedit.py` — آزمونِ ورودی‌های «ویرایشِ خودکار» در آزمونِ پذیرشِ گره (selftests/autoedit.py و بلوکِ autoedit_matte).
+- `tests_selftest_instai.py` — آزمونِ ورودیِ «InstAI روی این رایانه» در آزمونِ پذیرشِ گره (selftests/instai.py): ثبت‌شده، اختیاری و مجازی.
+- `tests_selftest_language.py` — آزمونِ مسیرِ «زبانِ گفتار» در آزمونِ پذیرشِ گره (بازبینیِ ۱۱/۱۳): نمونهٔ فارسیِ Piper و تشخیصِ خودکارِ زبان.
 - `tests_tonight.py` — «امشب: روشن کردنِ سرورِ پردازش» (tonight.py + views_tonight.py) و خودترمیمی (heal.py).
-- `tests_transfer.py` — Large-file transfer for node jobs (transfer.py): ranged downloads of a job's registered files, resumable …
+- `tests_transfer.py` — آزمونِ انتقالِ فایل‌های بزرگِ کارهای گره (transfer.py): دانلودِ بازه‌ای، ازسرگیری و آپلودِ تکه‌ای.
 - `tests_update.py` — به‌روزرسانیِ کدِ گره از خودِ سایت: ساختِ بسته (بی مدل/venv/node.json)، فهرست و زیپ با توکنِ گره، دسترسی، …
 - `tests_voice_models.py` — «سرورهای پردازش › مدل‌های صدا»: the switches (and what falls back when a model is off), jobs that wait while …
 - `tonight.py` — «امشب: روشن کردنِ سرورِ پردازش» (۱۴۰۵/۰۸/۲۸) — یک گزارشِ زنده برای مالک: چه می‌شود، الان کجاییم، چه چیزی قرمز است.
@@ -471,7 +471,7 @@
 ### `backend/apps/compute/management/commands/`
 
 - `__init__.py` — بستهٔ پایتونیِ «commands»؛ جز علامتِ بسته بودن چیزِ دیگری در این فایل نیست.
-- `node_readiness.py` — python manage.py node_readiness [--node NAME] [--json]
+- `node_readiness.py` — گزارشِ «آمادگیِ صبحِ مالک» برای گره‌ها (فقط‌خواندنی)؛ گزینه‌ها: --node NAME، --json.
 
 ### `backend/apps/compute/migrations/`
 
@@ -544,35 +544,35 @@
 - `tasks_director.py` — کارِ پس‌زمینهٔ «کارگردان»: تحلیل ⇒ برنامه ⇒ ساختِ نسخه‌ها ⇒ (شاید) پیش‌نمایش و نقدِ بصری.
 - `tasks_editing.py` — تسک‌های Celeryِ موتورِ ویرایش (بخش‌های ۸ تا ۱۰ طرح).
 - `tests.py` — آزمون‌ها
-- `tests_audio_advanced.py` — Parametric EQ, detailed compressor, pitch shift and echo of a clip's sound: the project JSON is clamped by …
+- `tests_audio_advanced.py` — آزمونِ EQ ِ پارامتریک، کمپرسورِ دقیق، تغییرِ زیر و بمی و پژواکِ صدای کلیپ: JSON ِ پروژه گیره می‌شود.
 - `tests_audio_studio.py` — «صدا»: speech / effects / music generation, the shop's library, node routing, MOSS as a narrator and a scene …
-- `tests_autoedit_api.py` — The automatic edit's API: the pause review (ask / remember), every network's size, the polish run and the …
+- `tests_autoedit_api.py` — آزمونِ API ِ ویرایشِ خودکار: بازبینیِ مکث‌ها (پرسش و به‌خاطرسپاری)، اندازهٔ هر شبکه و اجرای پرداخت.
 - `tests_autoedit_captions.py` — «زیرنویس: داخلِ تصویر / فایلِ جدا» on the real render path: the same project exported both ways, then the …
-- `tests_autoedit_fixes.py` — Database-backed tests of the fixes after the owner's own video (1405/08/23): the starter music library, the …
-- `tests_caption_guard.py` — The caption quality gate: banned claims, broken numbers, repeats.
-- `tests_caption_quality.py` — Caption quality, round two: what the first guard missed on store 34.
-- `tests_caption_round3.py` — Caption quality, round three (review of 2026-11-13): errors a reader sees at once that the earlier rules …
-- `tests_caption_rules.py` — The caption prompt's own rules are enforced on the model's answer.
+- `tests_autoedit_fixes.py` — آزمونِ دیتابیسیِ اصلاح‌های بعد از ویدیوی خودِ مالک (۱۴۰۵/۰۸/۲۳): کتابخانهٔ موسیقیِ آغازین و ...
+- `tests_caption_guard.py` — آزمونِ دروازهٔ کیفیتِ کپشن: ادعاهای ممنوع، عددهای شکسته و تکرار.
+- `tests_caption_quality.py` — کیفیتِ کپشن، دورِ دوم: آنچه نگهبانِ اول در فروشگاهِ ۳۴ از دست داد.
+- `tests_caption_round3.py` — کیفیتِ کپشن، دورِ سوم (بازبینیِ ۱۱/۱۳): خطاهایی که خواننده فوراً می‌بیند و قاعده‌های قبلی نمی‌گرفتند.
+- `tests_caption_rules.py` — آزمونِ اعمالِ قاعده‌های خودِ پرامپتِ کپشن روی پاسخِ مدل.
 - `tests_clipfx_r5.py` — Round 5 clip tools in the export: «لایهٔ تنظیم» (adjustment layer), «کلیدِ روشنایی» (luma key) and «اصلاحِ …
 - `tests_collect.py` — «جمع‌کردنِ فایل‌های پروژه»: one zip with the project and every original it uses.
-- `tests_director_api.py` — The director's API: catalogue, one-click tools (`director/apply`), auto-reframe, project versions, and the …
-- `tests_editing.py` — The editor's API: who may use it, and what "suggest" is allowed to do.
+- `tests_director_api.py` — آزمونِ API ِ کارگردان: کاتالوگ، ابزارهای یک‌کلیکی (director/apply)، reframe ِ خودکار و نسخه‌های پروژه.
+- `tests_editing.py` — آزمونِ API ِ ویرایشگر: چه کسی می‌تواند استفاده کند و «پیشنهاد» چه کاری مجاز است.
 - `tests_editor_modes.py` — تدوین ویدیو — سه حالت (خودکار / نیمه‌خودکار با دستور / دستی): مسیریابیِ هوشِ مصنوعی (اول Qwen روی سرورِ …
-- `tests_editor_pro_api.py` — The «pro» workspace API: catalogue, media analysis (waveform / filmstrip / beats / speech), the exact range …
-- `tests_export_defaults.py` — A final render with NO export settings used to crash («'NoneType' object has no attribute 'codec'» in …
-- `tests_export_formats.py` — One-shot outputs of the manual editor's export: only the in–out range, a GIF, one still frame, the sound …
-- `tests_finishing.py` — After the segments: the finishing pass, sound by default, product-only scenes.
-- `tests_incremental.py` — Incremental video generation — the DoD of phase 20.
-- `tests_media_cleanup.py` — The video editor's disk hygiene (audit 2026-11-14): deleting a video removes what it owned, an automatic edit …
-- `tests_music_api.py` — The music endpoints: who may use them, and what a shop is told. §7
-- `tests_node_render.py` — The final render on the processing node, end to end with a FAKE node: a thread that does what a real node …
-- `tests_node_tools.py` — Tracking and background removal through a (fake) processing node - and without one: the site's jobs …
-- `tests_node_wait.py` — Round 5 × the durable processing-server queue (apps.compute.park): features that need the node WAIT instead …
-- `tests_parity_render.py` — Round 6: the render-side parity items — video denoise, frame blending / optical flow, interpret (deinterlace, …
-- `tests_render_memory.py` — A Director edit (15–30 cuts at 1080×1920) used to take ~2.4 GB inside ffmpeg and was killed by the kernel on …
+- `tests_editor_pro_api.py` — آزمونِ API ِ فضای «حرفه‌ای»: کاتالوگ، تحلیلِ رسانه (موج، نوارِ فریم، ضرب، گفتار) و پیش‌نمایشِ بازهٔ دقیق.
+- `tests_export_defaults.py` — آزمونِ خروجیِ نهایی بدونِ هیچ تنظیماتِ خروجی (که قبلاً با خطای NoneType خراب می‌شد).
+- `tests_export_formats.py` — آزمونِ خروجی‌های تک‌بارهٔ ویرایشگرِ دستی: فقط بازهٔ in–out، GIF، یک فریمِ ثابت و فقط صدا.
+- `tests_finishing.py` — آزمونِ بعد از بخش‌ها: گذرِ پایانی، صدای پیش‌فرض و صحنه‌های فقط‌محصول.
+- `tests_incremental.py` — آزمونِ تولیدِ تدریجیِ ویدیو — ملاکِ پذیرشِ فاز ۲۰.
+- `tests_media_cleanup.py` — آزمونِ بهداشتِ دیسکِ ویرایشگرِ ویدیو (ممیزیِ ۱۱/۱۴): حذفِ ویدیو آنچه مالکش بود را برمی‌دارد و ...
+- `tests_music_api.py` — آزمونِ نقطه‌های پایانیِ موسیقی: چه کسی می‌تواند استفاده کند و به فروشگاه چه گفته می‌شود (§۷).
+- `tests_node_render.py` — آزمونِ رندرِ نهایی روی گرهٔ پردازش، سرتاسری با گرهٔ ساختگی (نخی که کارِ گرهٔ واقعی را می‌کند).
+- `tests_node_tools.py` — آزمونِ ردیابی و حذفِ پس‌زمینه از راهِ گرهٔ ساختگی — و بدونِ گره: کارهای سایت.
+- `tests_node_wait.py` — آزمونِ دورِ ۵ × صفِ ماندگارِ سرورِ پردازش (apps.compute.park): ویژگی‌هایی که گره می‌خواهند منتظر می‌مانند.
+- `tests_parity_render.py` — آزمونِ دورِ ۶ (برابریِ سمتِ رندر): denoise ِ ویدیو، frame blending / optical flow، interpret (deinterlace و ...).
+- `tests_render_memory.py` — آزمونِ حافظهٔ رندر: ویرایشِ کارگردان (۱۵–۳۰ برش در ۱۰۸۰×۱۹۲۰) داخلِ ffmpeg حدودِ ۲٫۴ گیگ می‌گرفت و هسته می‌کشتش.
 - `tests_render_replace.py` — «رندر و جایگزینی»: the in–out range of a timeline is rendered (clips' own effects only), kept as a new media …
-- `tests_translate_captions.py` — Caption translation (round 5): batching and order, validation, the job and its Persian failures.
-- `tests_upload_chunked.py` — Resumable video upload: pieces in order, a repeated piece, a gap, resume by key (also after a "reload"), …
+- `tests_translate_captions.py` — آزمونِ ترجمهٔ کپشن (دورِ ۵): دسته‌بندی و ترتیب، اعتبارسنجی، کار و شکست‌های فارسی‌اش.
+- `tests_upload_chunked.py` — آزمونِ آپلودِ ازسرگرفتنیِ ویدیو: تکه‌ها به ترتیب، تکهٔ تکراری، شکاف و ازسرگیری با کلید (حتی بعد از بارگذاریِ دوباره).
 - `tests_voice_clone.py` — «کلونِ صدا»: consent first, every clip checked, builds and speech through the compute queue, no silent …
 - `urls.py` — مسیرهای HTTP اپِ «content» (پیشوند: /api/v1/): 85 مسیر؛ هر مسیر به یک نما در views.py وصل است.
 - `views.py` — نماهای HTTP/API اپِ «content» (DRF): CaptionView، VideoScriptView، ImageStudioView، VoiceGenerateView، VideoGenerateView، ProductReadinessView، VideoCutsView، …
@@ -1370,14 +1370,14 @@
 - `services.py` — کمکی‌های صف: اجرای تسکِ Celery، یا شکستِ صادقانه و فوری وقتی نمی‌شود اجرا کرد.
 - `staleness.py` — تشخیص و جمع‌آوریِ کارهای «مرده» (QUEUED/RUNNING که صاحبِ زنده ندارند).
 - `stream.py` — ارسالِ زندهٔ پیشرفتِ کار به پنل (SSE) به‌جای اینکه پنل هر ۲٫۵ ثانیه بپرسد.
-- `tests.py` — Tests for job listing, dead-job reaping, cancelling and queue dispatch.
-- `tests_aisetup.py` — Per-capability engine choice, and what the launcher does with it.
-- `tests_cancellation.py` — Cancelling has to give the credit back.
-- `tests_health.py` — Monitoring. Phase 18.
-- `tests_machine.py` — The state machine, and the two moves it exists to prevent.
-- `tests_metrics.py` — Measuring renders, so phase 0.5 stops depending on anyone's memory.
+- `tests.py` — آزمونِ فهرستِ کارها، جمع‌کردنِ کارهای مرده، لغو و dispatch ِ صف.
+- `tests_aisetup.py` — آزمونِ انتخابِ موتور برای هر قابلیت و آنچه لانچر با آن می‌کند.
+- `tests_cancellation.py` — آزمونِ اینکه لغو باید اعتبار را برگرداند.
+- `tests_health.py` — آزمونِ پایش (فاز ۱۸).
+- `tests_machine.py` — آزمونِ ماشینِ حالت و دو حرکتی که برای جلوگیری از آن‌ها ساخته شده.
+- `tests_metrics.py` — آزمونِ اندازه‌گیریِ رندرها تا فاز ۰٫۵ به حافظهٔ کسی وابسته نباشد.
 - `tests_retry.py` — «پردازشِ دوباره» برای کارهای فروشگاه (apps.jobs.retry).
-- `tests_stream.py` — Live job progress, and the limit that keeps it from taking the site down.
+- `tests_stream.py` — آزمونِ پیشرفتِ زندهٔ کار و سقفی که جلوی از کار افتادنِ سایت را می‌گیرد.
 - `urls.py` — مسیرهای HTTP اپِ «jobs» (پیشوند: /api/v1/): 9 مسیر؛ هر مسیر به یک نما در views.py وصل است.
 - `views.py` — نماهای HTTP/API اپِ «jobs» (DRF): JobDetailView، JobListView، JobCancelView، JobRetryView. مسیرها در urls.py به این نماها وصل می‌شوند.
 - `views_approval.py` — نیمهٔ انسانیِ تولیدِ تدریجی: تأیید، رد، بازتولید و تغییرِ حالتِ یک کار.
@@ -1803,12 +1803,12 @@
 
 ### `backend/apps/photoedit/fonts/`
 
-- `Estedad-OFL.txt` — ain under this license does not apply to any document created
-- `Lalezar-OFL.txt` — ain under this license does not apply to any document created
+- `Estedad-OFL.txt` — متنِ مجوزِ SIL OFL ِ فونتِ استعداد (کنارِ فایل‌های فونت).
+- `Lalezar-OFL.txt` — متنِ مجوزِ SIL OFL ِ فونتِ لالـه‌زار (کنارِ فایل‌های فونت).
 - `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
-- `Sahel-LICENSE.txt` — ain under this license does not apply to any document created
-- `Samim-LICENSE.txt` — ain under this license does not apply to any document created
-- `Shabnam-LICENSE.txt` — ain under this license does not apply to any document created
+- `Sahel-LICENSE.txt` — متنِ مجوزِ فونتِ ساحل (کنارِ فایل‌های فونت).
+- `Samim-LICENSE.txt` — متنِ مجوزِ فونتِ صمیم (کنارِ فایل‌های فونت).
+- `Shabnam-LICENSE.txt` — متنِ مجوزِ فونتِ شبنم (کنارِ فایل‌های فونت).
 - `*.ttf` ×19 — دارایی/داده (نمونه: `Estedad-Bold.ttf`، `Estedad-ExtraBold.ttf`، `Estedad-Light.ttf`، …).
 
 ### `backend/apps/photoedit/management/`
@@ -2180,7 +2180,7 @@
 - `tests_demo.py` — «thumbs_demo»: نمونهٔ سبک‌ها با رنگ و لوگوی واقعیِ یک فروشگاه، بدونِ نوشتن در دیتابیس.
 - `tests_fixes.py` — دورِ اصلاحِ تامنیل‌ساز (۱۴۰۵/۰۸/۲۳): هر مشکلی که بازبین دیده بود یک آزمونِ ماندگار دارد.
 - `tests_ideation.py` — ایده‌پردازی: فرمول‌های آمادهٔ فارسی (بدونِ هوش مصنوعی)، مسیرِ هوش مصنوعی با جوابِ ساختگی، وارسیِ جواب، متیسِ …
-- `tests_openfix.py` — Thumbnail maker, fixes of the review of 2026-11-13:
+- `tests_openfix.py` — آزمونِ اصلاح‌های بازبینیِ ۱۱/۱۳ تامنیل‌ساز (راهنماها در پیش‌نمایش می‌مانند و ...).
 - `tests_pass2.py` — دورِ دومِ آزمونِ چغر (۱۴۰۵/۰۸/۲۳): ایرادهایی که با استفادهٔ واقعی از تامنیل‌ساز برای «چغر» پیدا شد.
 - `tests_references.py` — «مرجع» برای ایده‌پردازیِ تامنیل (پینترست / پوسترِ فیلم / عکسِ خودتان): تحلیلِ رنگ و چیدمان، گرفتنِ امنِ …
 - `tests_render.py` — موتورِ ساختِ تامنیل (بدونِ دیتابیس): هر سبک × هر قالب با متنِ فارسی، حاشیهٔ امن، متنِ بلند، بدونِ عکس، با …

@@ -29,7 +29,7 @@ SIZE_KEYS = R.SIZE_KEYS
 
 
 def chagher_doc(style: str = "flat") -> dict:
-    """سندِ چغر.
+    """سندِ نمونهٔ «چغر» (با سبک style) برای خودآزمون.
     ورودی: style: str = «flat»؛ خروجی: dict.
     """
     from . import services as S
@@ -38,7 +38,8 @@ def chagher_doc(style: str = "flat") -> dict:
 
 
 def run_engine(*, styles: tuple[str, ...] | None = None, pose_list: tuple[str, ...] | None = None, sizes: tuple[str, ...] | None = None, min_px: float = R.MIN_PX) -> dict:
-    """اجرای موتور.
+    """خودآزمونِ موتور: همهٔ سبک‌ها × ژست‌ها × اندازه‌ها را می‌سازد و کنترل‌های رنگ/اندازه را اجرا
+    می‌کند؛ برمی‌گرداند گزارش.
     ورودی: styles: tuple[str, ...] | None = None، pose_list: tuple[str, ...] | None = None،
     sizes: tuple[str, ...] | None = None، min_px: float = R.MIN_PX؛ خروجی: dict.
     فراخوانی‌ها: MST.synthetic_logo، R.grid، chagher_doc.
@@ -68,7 +69,7 @@ def node_spec() -> dict:
 
 
 def check_node_image(raw: bytes) -> tuple[bool, str]:
-    """بررسیِ تصویرِ گره.
+    """تصویرِ خروجیِ گره را با موتورِ سنجش می‌سنجد؛ برمی‌گرداند (قبول؟، توضیح).
     ورودی: raw: bytes؛ خروجی: tuple[bool, str].
     فراخوانی‌ها: chagher_doc، ai_render.key_background، R.sticker، ai_render.consistency،
     convert، MST.synthetic_logo.

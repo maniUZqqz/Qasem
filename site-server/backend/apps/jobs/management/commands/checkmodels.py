@@ -58,28 +58,28 @@ class Command(BaseCommand):
 
     # ------------------------------------------------------------------ output
     def ok(self, message):
-        """موفق.
+        """سطرِ «[OK]» (موفق) را چاپ می‌کند.
         ورودی: message.
         کار: self.stdout.write (self.style.SUCCESS (f' [OK] {message}'))
         """
         self.stdout.write(self.style.SUCCESS(f"  [OK]   {message}"))
 
     def bad(self, message):
-        """بد.
+        """سطرِ «[MISS]» (کم‌بود) را چاپ می‌کند.
         ورودی: message.
         کار: self.stdout.write (self.style.ERROR (f' [MISS] {message}'))
         """
         self.stdout.write(self.style.ERROR(f"  [MISS] {message}"))
 
     def warn(self, message):
-        """هشدار.
+        """سطرِ «[WARN]» (هشدار) را چاپ می‌کند.
         ورودی: message.
         کار: self.stdout.write (self.style.WARNING (f' [WARN] {message}'))
         """
         self.stdout.write(self.style.WARNING(f"  [WARN] {message}"))
 
     def hint(self, message):
-        """راهنما.
+        """سطرِ راهنما (تورفته) را چاپ می‌کند.
         ورودی: message.
         کار: self.stdout.write (f' {message}')
         """
@@ -98,7 +98,7 @@ class Command(BaseCommand):
 
     # ------------------------------------------------------------------ ollama
     def check_ollama(self) -> int:
-        """بررسیِ Ollama.
+        """بررسیِ Ollama: دسترسی به سرور و وجودِ مدل‌های خواسته‌شده؛ برمی‌گرداند تعدادِ کم‌بودها.
         خروجی: int.
         اثر: درخواستِ شبکه (HTTP)؛ فراخوانی‌ها: self.hint، style.MIGRATE_HEADING، is_listening،
         self.warn، self.skipped، response.raise_for_status.
@@ -177,7 +177,7 @@ class Command(BaseCommand):
         return None
 
     def check_comfyui(self) -> int:
-        """بررسیِ ComfyUI.
+        """بررسیِ ComfyUI: دسترسی به سرور و وجودِ مدل‌های خواسته‌شده؛ برمی‌گرداند تعدادِ کم‌بودها.
         خروجی: int.
         فراخوانی‌ها: style.MIGRATE_HEADING، WORKFLOWS_DIR.glob، self.warn، is_listening،
         self.hint، self.skipped.

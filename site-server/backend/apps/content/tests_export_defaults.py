@@ -30,14 +30,14 @@ HAVE = bool(shutil.which(FFMPEG) or shutil.which("ffmpeg"))
 
 
 def streams(path):
-    """جریان‌ها.
+    """جریان‌های ffprobe فایل.
     ورودی: path؛ خروجی: dict.
     """
     return {s["codec_type"]: s for s in probe(path)["streams"]}
 
 
 def fps_of(path):
-    """تابعِ «fps of».
+    """fps ِ ویدیو.
     ورودی: path.
     """
     num, _, den = streams(path)["video"]["r_frame_rate"].partition("/")
@@ -47,7 +47,7 @@ def fps_of(path):
 class DefaultsUnitTests(SimpleTestCase):
     """گروهِ آزمون‌های «واحدِ پیش‌فرض‌ها» — 4 آزمون."""
     def timeline(self):
-        """متدِ «timeline».
+        """خطِ زمانِ نمونه.
         خروجی: مقدارِ t.
         فراخوانی‌ها: tl.from_project.
         """
@@ -59,21 +59,21 @@ class DefaultsUnitTests(SimpleTestCase):
         return t
 
     def test_default_spec_is_the_projects_own_size_and_fps_h264_and_aac(self):
-        """آزمون: default spec is the projects own size and fps h264 and aac."""
+        """آزمون: مشخصاتِ پیش‌فرض اندازه و fps ِ خودِ پروژه، h264 و aac است."""
         spec = export.default_spec(self.timeline())
         self.assertEqual((spec.codec, spec.short_side, spec.fps), ("h264", None, None))
         self.assertEqual(spec.audio_kbps, 160)
         self.assertEqual(spec.crf, export.QUALITY["high"][0])
 
     def test_a_known_platform_adds_its_preset(self):
-        """آزمون: a known platform adds its preset."""
+        """آزمون: پلتفرمِ شناخته پیش‌تنظیمِ خودش را می‌افزاید."""
         spec = export.default_spec(self.timeline(), "whatsapp")
         self.assertEqual(spec.short_side, 540)
         self.assertEqual(spec.max_kbps, 1800)
         self.assertEqual(export.default_spec(self.timeline(), "no-such-platform").short_side, None, "an unknown hint changes nothing")
 
     def test_platform_hint_comes_from_the_directors_brief(self):
-        """آزمون: platform hint comes from the directors brief."""
+        """آزمون: اشارهٔ پلتفرم از شرحِ کارگردان می‌آید."""
         for platform, preset in (("reels", "reels"), ("story", "reels"), ("shorts", "reels"), ("tiktok", "tiktok"), ("feed", "feed"), ("square", "feed"), ("youtube", "youtube")):
             self.assertEqual(export.preset_hint({"director": {"brief": {"platform": platform}}}), preset, platform)
         self.assertEqual(export.preset_hint({}), "")
@@ -82,7 +82,7 @@ class DefaultsUnitTests(SimpleTestCase):
         self.assertEqual(export.preset_hint(None), "")
 
     def test_default_export_completes_without_overriding_the_shop(self):
-        """آزمون: default export completes without overriding the shop."""
+        """آزمون: خروجیِ پیش‌فرض بدونِ بازنویسیِ فروشگاه کامل می‌شود."""
         self.assertEqual(export.default_export(None, "reels"), {"preset": "reels"})
         self.assertEqual(export.default_export({}, ""), {})
         self.assertEqual(export.default_export({"preset": "telegram", "fps": 24}, "reels"), {"preset": "telegram", "fps": 24}, "the shop's own preset wins")
@@ -112,7 +112,7 @@ class FinalRenderWithoutSettingsTests(TestCase):
             self.skipTest("ffmpeg نیست")
 
     def check_mp4(self, path, *, fps=12, short=None):
-        """بررسیِ MP4.
+        """قالبِ mp4 را می‌سنجد.
         ورودی: path، fps = 12، short = None.
         فراخوانی‌ها: streams، fps_of.
         """
@@ -126,50 +126,50 @@ class FinalRenderWithoutSettingsTests(TestCase):
             self.assertEqual((s["video"]["width"], s["video"]["height"]), (320, 240), "the project's own size (the editor never goes below 240 px)")
 
     def test_no_settings_in_slices_this_was_the_crash(self):
-        """آزمون: no settings in slices this was the crash."""
+        """آزمون: نبودِ تنظیمات در برش‌ها همان خرابی بود."""
         t = many_clip_timeline(self.src, n=8)
         out = export.render(t, Path(TEMP) / "a.mp4", quality="final", slice_budget=1)
         self.check_mp4(out)
 
     def test_no_settings_in_one_go(self):
-        """آزمون: no settings in one go."""
+        """آزمون: نبودِ تنظیمات در یک مرحله."""
         t = many_clip_timeline(self.src, n=4)
         out = export.render(t, Path(TEMP) / "b.mp4", quality="final", slice_budget=0)
         self.check_mp4(out)
 
     def test_empty_settings_dict_is_the_same_as_none(self):
-        """آزمون: empty settings dict is the same as none."""
+        """آزمون: dictِ تنظیماتِ خالی مثلِ نبودِ آن است."""
         t = many_clip_timeline(self.src, n=8)
         self.check_mp4(export.render(t, Path(TEMP) / "c.mp4", quality="final", export={}, slice_budget=1))
 
     def test_partly_set_fps_only(self):
-        """آزمون: partly set fps only."""
+        """آزمون: فقط fps تنظیم‌شده."""
         t = many_clip_timeline(self.src, n=8)
         for budget, name in ((1, "e1"), (0, "e2")):
             out = export.render(t, Path(TEMP) / f"{name}.mp4", quality="final", export={"fps": 24}, slice_budget=budget)
             self.check_mp4(out, fps=24)
 
     def test_partly_set_quality_only_and_where_only(self):
-        """آزمون: partly set quality only and where only."""
+        """آزمون: فقط کیفیت و فقط «کجا» تنظیم‌شده."""
         t = many_clip_timeline(self.src, n=8)
         self.check_mp4(export.render(t, Path(TEMP) / "f1.mp4", quality="final", export={"quality": "small"}, slice_budget=1))
         self.check_mp4(export.render(t, Path(TEMP) / "f2.mp4", quality="final", export={"where": "server"}, slice_budget=1))
 
     def test_partly_set_preset_only(self):
-        """آزمون: partly set preset only."""
+        """آزمون: فقط پیش‌تنظیم تنظیم‌شده."""
         t = many_clip_timeline(self.src, n=8)
         out = export.render(t, Path(TEMP) / "g.mp4", quality="final", export={"preset": "whatsapp"}, slice_budget=1)
         self.check_mp4(out, fps=30, short=540)       # the preset says 30 fps
 
     def test_draft_still_works_without_settings(self):
-        """آزمون: draft still works without settings."""
+        """آزمون: پیش‌نویس هنوز بدونِ تنظیمات کار می‌کند."""
         t = many_clip_timeline(self.src, n=8)
         out = export.render(t, Path(TEMP) / "h.mp4", quality="draft", slice_budget=1)
         self.assertEqual(streams(out)["video"]["codec_name"], "h264")
 
 
 def run_inline(job, task, *args, **kwargs):
-    """اجرای درون‌خطی.
+    """کار را همان‌جا اجرا می‌کند.
     ورودی: job، task، *args، **kwargs.
     """
     task(*args, **kwargs)
@@ -203,7 +203,7 @@ class DirectorDraftFinalRenderTests(TestCase):
         self.up = UploadedVideo.objects.create(store=self.store, title="منبع", video="uploads/videos/dd.mp4", state="READY", duration=4.0, has_audio=True)
 
     def data(self, platform="whatsapp", n=6):
-        """داده.
+        """دادهٔ پیش‌نویس کارگردان.
         ورودی: platform = «whatsapp»، n = 6؛ خروجی: مقدارِ d.
         """
         ref = f"video:{self.up.pk}"
@@ -217,7 +217,7 @@ class DirectorDraftFinalRenderTests(TestCase):
         return d
 
     def final(self, project, body=None):
-        """نهایی.
+        """رندرِ نهایی را اجرا می‌کند.
         ورودی: project، body = None؛ خروجی: مقدارِ job.
         مدل‌ها: Job؛ فراخوانی‌ها: project.refresh_from_db، patch، patch.object، client.post،
         r.json.
@@ -232,7 +232,7 @@ class DirectorDraftFinalRenderTests(TestCase):
         return job
 
     def test_a_promoted_director_draft_renders_final_with_no_export_settings(self):
-        """آزمون: a promoted director draft renders final with no export settings."""
+        """آزمون: پیش‌نویسِ ارتقادادهٔ کارگردان بدونِ تنظیماتِ خروجی نهایی رندر می‌شود."""
         draft = drafts_mod.create(self.store, run="r", job_id=None, key="a", title="پیش‌نویس", data=self.data(), score=70, length=3.6)
         project = drafts_mod.promote(draft)
         self.assertEqual((project.data.get("export") or {}).get("preset"), "whatsapp", "the platform becomes the project's export preset when it is opened")
@@ -245,7 +245,7 @@ class DirectorDraftFinalRenderTests(TestCase):
         self.assertEqual(project.state, VideoProject.State.READY)
 
     def test_even_an_unpromoted_project_without_any_export_block_renders_final(self):
-        """آزمون: even an unpromoted project without any export block renders final."""
+        """آزمون: حتی پروژهٔ ارتقانیافته بدونِ بلوکِ خروجی هم نهایی رندر می‌شود."""
         project = VideoProject.objects.create(store=self.store, title="بی‌تنظیم", data=self.data(platform=""))
         self.assertFalse((project.data or {}).get("export"))
         job = self.final(project)
@@ -255,21 +255,21 @@ class DirectorDraftFinalRenderTests(TestCase):
         self.assertEqual(s["video"]["codec_name"], "h264")
 
     def test_the_platform_is_used_even_when_the_project_was_saved_before_promotion_filled_it(self):
-        """آزمون: the platform is used even when the project was saved before promotion filled it."""
+        """آزمون: پلتفرم حتی وقتی پروژه پیش از پُرشدنِ ارتقا ذخیره شده استفاده می‌شود."""
         project = VideoProject.objects.create(store=self.store, title="قدیمی", data=self.data(platform="whatsapp"))
         self.assertFalse((project.data or {}).get("export"))
         job = self.final(project)
         self.assertEqual(job.result["preset"], "whatsapp")
 
     def test_partly_set_export_block_through_the_api(self):
-        """آزمون: partly set export block through the api."""
+        """آزمون: بلوکِ خروجیِ نیمه‌تنظیم از راهِ API."""
         project = VideoProject.objects.create(store=self.store, title="نیمه", data=self.data(platform=""))
         job = self.final(project, {"export": {"fps": 24}})
         out = Path(TEMP) / job.result["output"].replace("/media/", "", 1)
         self.assertAlmostEqual(fps_of(out), 24, delta=0.6)
 
     def test_the_shops_own_preset_beats_the_directors_platform(self):
-        """آزمون: the shops own preset beats the directors platform."""
+        """آزمون: پیش‌تنظیمِ خودِ فروشگاه بر پلتفرمِ کارگردان می‌چربد."""
         data = self.data(platform="whatsapp")
         data["export"] = {"preset": "telegram"}
         project = VideoProject.objects.create(store=self.store, title="انتخابِ مالک", data=data)

@@ -1,4 +1,7 @@
-"""What this machine actually is.
+"""«این ماشین واقعاً چیست؟» (نقشهٔ راه ۸٫۵: ظرفیت را از اندازه‌گیری حساب کن نه از نامِ مدل): GPUها
+(`gpus`)، VRAM، تعدادِ هسته، RAM و اثرِ انگشت و پروفایلِ سخت‌افزار (`profile`، `fingerprint`).
+
+What this machine actually is.
 
 ROADMAP §8.5: "نباید بر اساس نام مدل یا حدس، ظرفیت را حساب کرد." The capacity
 model currently rests on a remembered range of 3–9 minutes of render per second
@@ -48,6 +51,7 @@ def _nvidia_smi(query: str) -> list[str]:
 
 
 def _to_int(value: str) -> int | None:
+    """رشته را به int تبدیل می‌کند یا None."""
     try:
         return int(float(value))
     except (TypeError, ValueError):
@@ -87,6 +91,7 @@ def vram_used_mb() -> int | None:
 
 
 def cpu_count() -> int:
+    """تعدادِ هسته‌های CPU (حداقل ۱)."""
     return os.cpu_count() or 1
 
 
@@ -107,6 +112,8 @@ def total_ram_mb() -> int | None:
             import ctypes
 
             class MemoryStatus(ctypes.Structure):
+                """ساختارِ ctypes ویندوز برای خواندنِ حافظهٔ فیزیکی (GlobalMemoryStatusEx)."""
+
                 _fields_ = [
                     ("dwLength", ctypes.c_ulong),
                     ("dwMemoryLoad", ctypes.c_ulong),

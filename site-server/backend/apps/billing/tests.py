@@ -1,3 +1,8 @@
+"""آزمون‌های «billing» — موضوع: عمومی (19 آزمون در 2 کلاس).
+کلاس‌ها: QuotaTests، BillingAPITests.
+اجرا: `python manage.py test apps.billing.tests`
+"""
+
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -12,6 +17,7 @@ from .models import Plan, Subscription, Usage
 
 
 def make_plans():
+    """ابزارِ کمکیِ آزمون: make plans."""
     trial = Plan.objects.create(
         slug="trial", name="آزمایشی", price_toman=0, is_trial=True, trial_days=14,
         video_seconds=15, images=5, captions=5, is_public=False,
@@ -25,7 +31,10 @@ def make_plans():
 
 
 class QuotaTests(APITestCase):
+    """مجموعهٔ آزمون‌های «Quota Tests» (پایه: APITestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.user = get_user_model().objects.create_user("owner", password="x")
         self.trial, self.pro = make_plans()   # before the store: the trial
         self.store = Store.objects.create(owner=self.user, name="فروشگاه")  # signal starts it
@@ -33,12 +42,14 @@ class QuotaTests(APITestCase):
     # ---------------------------------------------------------- allocation
 
     def test_first_use_starts_a_trial(self):
+        """آزمون: first use starts a trial."""
         sub = services.subscription_for(self.store)
         self.assertEqual(sub.plan, self.trial)
         self.assertEqual(sub.status, Subscription.Status.TRIALING)
         self.assertEqual(services.remaining(sub, Usage.Metric.IMAGES), 5)
 
     def test_no_trial_plan_blocks_instead_of_letting_through(self):
+        """آزمون: no trial plan blocks instead of letting through. خطای مورد انتظار: services.NoSubscription."""
         # a store that somehow has no subscription, on an install with no
         # trial plan configured, must be blocked — never silently allowed
         Subscription.objects.filter(store=self.store).delete()
@@ -49,22 +60,26 @@ class QuotaTests(APITestCase):
     # ------------------------------------------------------------ counting
 
     def test_reserve_reduces_remaining(self):
+        """آزمون: reserve reduces remaining."""
         services.reserve(self.store, Usage.Metric.IMAGES, 2)
         sub = services.subscription_for(self.store)
         self.assertEqual(services.remaining(sub, Usage.Metric.IMAGES), 3)
 
     def test_reserve_beyond_allowance_raises(self):
+        """آزمون: reserve beyond allowance raises. خطای مورد انتظار: services.QuotaExceeded."""
         services.reserve(self.store, Usage.Metric.IMAGES, 5)
         with self.assertRaises(services.QuotaExceeded):
             services.reserve(self.store, Usage.Metric.IMAGES, 1)
 
     def test_released_reservation_returns_the_allowance(self):
+        """آزمون: released reservation returns the allowance."""
         row = services.reserve(self.store, Usage.Metric.IMAGES, 5)
         services.release(row, "رندر شکست خورد")
         sub = services.subscription_for(self.store)
         self.assertEqual(services.remaining(sub, Usage.Metric.IMAGES), 5)
 
     def test_committed_usage_stays_spent(self):
+        """آزمون: committed usage stays spent."""
         row = services.reserve(self.store, Usage.Metric.IMAGES, 3)
         services.commit(row)
         services.release(row, "دیر رسید")  # must not undo a committed row
@@ -72,12 +87,14 @@ class QuotaTests(APITestCase):
         self.assertEqual(services.remaining(sub, Usage.Metric.IMAGES), 2)
 
     def test_context_manager_commits_on_success(self):
+        """آزمون: context manager commits on success."""
         with services.reserved(self.store, Usage.Metric.CAPTIONS, 2):
             pass
         sub = services.subscription_for(self.store)
         self.assertEqual(services.remaining(sub, Usage.Metric.CAPTIONS), 3)
 
     def test_context_manager_releases_on_failure(self):
+        """آزمون: context manager releases on failure. خطای مورد انتظار: ValueError."""
         with self.assertRaises(ValueError):
             with services.reserved(self.store, Usage.Metric.CAPTIONS, 2):
                 raise ValueError("boom")
@@ -87,6 +104,7 @@ class QuotaTests(APITestCase):
     # -------------------------------------------------------------- period
 
     def test_usage_is_scoped_to_its_period(self):
+        """آزمون: usage is scoped to its period."""
         services.reserve(self.store, Usage.Metric.IMAGES, 5)
         sub = services.subscription_for(self.store)
         sub.status = Subscription.Status.ACTIVE
@@ -97,12 +115,14 @@ class QuotaTests(APITestCase):
         self.assertEqual(services.remaining(sub, Usage.Metric.IMAGES), 5)
 
     def test_bonus_adds_to_the_allowance(self):
+        """آزمون: bonus adds to the allowance."""
         sub = services.subscription_for(self.store)
         sub.bonus_images = 3
         sub.save(update_fields=["bonus_images"])
         self.assertEqual(services.remaining(sub, Usage.Metric.IMAGES), 8)
 
     def test_expired_subscription_is_not_usable(self):
+        """آزمون: expired subscription is not usable. خطای مورد انتظار: services.NoSubscription."""
         sub = services.subscription_for(self.store)
         sub.status = Subscription.Status.EXPIRED
         sub.period_end = timezone.now() - timedelta(days=1)
@@ -113,15 +133,18 @@ class QuotaTests(APITestCase):
     # --------------------------------------------------------------- gates
 
     def test_guard_allows_within_quota(self):
+        """آزمون: guard allows within quota."""
         self.assertIsNone(guards.check(self.store, guards.IMAGES, 5))
 
     def test_guard_returns_402_over_quota(self):
+        """آزمون: guard returns 402 over quota. وضعیتِ مورد انتظار: 402."""
         response = guards.check(self.store, guards.IMAGES, 6)
         self.assertEqual(response.status_code, 402)
         self.assertEqual(response.data["error"]["code"], "quota_exceeded")
         self.assertEqual(response.data["error"]["remaining"], 5)
 
     def test_feature_gate_follows_the_plan(self):
+        """آزمون: feature gate follows the plan."""
         self.assertIsNotNone(
             guards.check_feature(self.store, "publishing", "انتشار در پلن شما نیست.")
         )
@@ -133,6 +156,7 @@ class QuotaTests(APITestCase):
         )
 
     def test_product_limit_is_enforced(self):
+        """آزمون: product limit is enforced. خطای مورد انتظار: services.QuotaExceeded."""
         for i in range(10):
             Product.objects.create(store=self.store, name=f"کالا {i}")
         with self.assertRaises(services.QuotaExceeded):
@@ -140,13 +164,17 @@ class QuotaTests(APITestCase):
 
 
 class BillingAPITests(APITestCase):
+    """مجموعهٔ آزمون‌های «Billing APITests» (پایه: APITestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.user = get_user_model().objects.create_user("owner", password="x")
         self.other = get_user_model().objects.create_user("other", password="x")
         self.trial, self.pro = make_plans()   # before the store: the trial
         self.store = Store.objects.create(owner=self.user, name="فروشگاه")  # signal starts it
 
     def test_plans_are_public(self):
+        """آزمون: plans are public. فراخوانی: GET /api/v1/plans/. وضعیتِ مورد انتظار: 200."""
         response = self.client.get("/api/v1/plans/")
         self.assertEqual(response.status_code, 200)
         slugs = {row["slug"] for row in response.data}
@@ -154,6 +182,7 @@ class BillingAPITests(APITestCase):
         self.assertNotIn("trial", slugs)  # is_public=False
 
     def test_usage_snapshot_shows_every_meter(self):
+        """آزمون: usage snapshot shows every meter. وضعیتِ مورد انتظار: 200."""
         self.client.force_authenticate(user=self.user)
         response = self.client.get(f"/api/v1/stores/{self.store.id}/usage/")
         self.assertEqual(response.status_code, 200)
@@ -162,11 +191,15 @@ class BillingAPITests(APITestCase):
         self.assertEqual(metrics["IMAGES"]["used"], 0)
 
     def test_another_owner_cannot_read_usage(self):
+        """آزمون: another owner cannot read usage. وضعیتِ مورد انتظار: 404."""
         self.client.force_authenticate(user=self.other)
         response = self.client.get(f"/api/v1/stores/{self.store.id}/usage/")
         self.assertEqual(response.status_code, 404)
 
     def test_choosing_a_paid_plan_does_not_grant_it_for_free(self):
+        """آزمون: choosing a paid plan does not grant it for free. وضعیتِ مورد انتظار: 200. خطای مورد
+        انتظار: services.NoSubscription.
+        """
         self.client.force_authenticate(user=self.user)
         response = self.client.post(
             f"/api/v1/stores/{self.store.id}/subscription/", {"plan": "pro"}

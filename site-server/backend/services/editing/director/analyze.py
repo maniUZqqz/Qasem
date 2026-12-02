@@ -1,4 +1,7 @@
-"""What the director learns about the footage before it plans: shots, silences/speech, beats, a transcript (when speech
+"""آنچه کارگردان پیش از طرح‌ریزی از فیلم‌ها می‌فهمد: نماها، سکوت/گفتار، ضرب‌ها و (در صورتِ امکان) متنِ
+گفتار؛ توابع: `analyze`، `moment_scores`، `best_windows`، `snap_to_speech`، `pick_segments`.
+
+What the director learns about the footage before it plans: shots, silences/speech, beats, a transcript (when speech
 recognition is available), faces, and the *best moments*.
 
 Everything is cheap (ffmpeg + numpy/OpenCV on small frames) and cached by the caller through `Ctx` (media_cache already
@@ -41,6 +44,7 @@ def moment_scores(path, duration: float, size: tuple[int, int] | None = None, *,
     s = np.array([np.mean(sharp[i * per:(i + 1) * per] or [0.0]) for i in range(secs)])
 
     def norm(a: np.ndarray) -> np.ndarray:
+        """آرایه را با صدک‌های ۵ و ۹۵ به بازهٔ ۰..۱ می‌برد."""
         lo, hi = float(np.percentile(a, 5)), float(np.percentile(a, 95))
         return np.clip((a - lo) / (hi - lo + 1e-9), 0, 1)
 
@@ -59,6 +63,7 @@ def best_windows(scores: list[float], length: float, count: int, *, min_gap: flo
     cs = np.concatenate([[0.0], np.cumsum(scores)])
 
     def mean_at(a: float) -> float:
+        """میانگینِ امتیازِ پنجره‌ای به طول `length` که از `a` شروع می‌شود (با جمعِ تجمعی)."""
         i0, i1 = int(a), int(min(len(scores), np.ceil(a + length)))
         return float((cs[i1] - cs[i0]) / max(1, i1 - i0))
 
@@ -190,6 +195,7 @@ def pick_segments(an: dict, refs: list[str], target: float, shot: tuple[float, f
 
 
 def _even_windows(dur: float, seg: float, n: int) -> list[dict]:
+    """`n` پنجرهٔ هم‌فاصله به طولِ `seg` در بازهٔ `[0, dur]` (وقتی امتیازی در کار نیست)."""
     if n <= 1:
         return [{"s": 0.0, "e": round(min(dur, seg), 3), "score": 0.5}]
     gap = (dur - seg) / (n - 1)

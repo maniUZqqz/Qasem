@@ -1,4 +1,8 @@
-"""Plans and usage over the API — what the panel needs to draw its meters."""
+"""API پلن و مصرف برای رسمِ نمودارهای پنل: فهرستِ پلن‌ها، مصرفِ فروشگاه، اشتراک، تاریخچهٔ مصرف و
+بازگشتِ اعتبارِ یک مصرفِ ناخوب (`UsageQualityView`).
+
+Plans and usage over the API — what the panel needs to draw its meters.
+"""
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -19,6 +23,7 @@ class PlanListView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
+        """پلن‌های عمومی (`is_public`) را به ترتیبِ نمایش و قیمت برمی‌گرداند."""
         plans = Plan.objects.filter(is_public=True).order_by("sort_order", "price_toman")
         return Response(PlanSerializer(plans, many=True).data)
 
@@ -40,6 +45,9 @@ class StoreUsageView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, pk):
+        """خلاصهٔ مصرف/سهمیهٔ فروشگاه (`services.snapshot`) به‌علاوهٔ اینکه کاربر می‌تواند دکمه‌های پلن
+        را ببیند یا فقط یادداشتِ فقط‌خواندنی. دسترسی: BILLING (خواندن).
+        """
         store = _owned_store(request, pk, write=False)
         data = dict(services.snapshot(store))
         # tells the plan page whether to draw the buttons or the read-only note
@@ -53,6 +61,7 @@ class StoreSubscriptionView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, pk):
+        """اشتراکِ فروشگاه یا `null` اگر ندارد."""
         store = _owned_store(request, pk, write=False)
         sub = Subscription.objects.filter(store=store).select_related("plan").first()
         if sub is None:
@@ -83,9 +92,12 @@ class StoreSubscriptionView(APIView):
 
 
 class StoreUsageHistoryView(APIView):
+    """GET تاریخچهٔ مصرفِ فروشگاه (۱۰۰ ردیفِ آخر)؛ نیازمندِ ورود."""
+
     permission_classes = [IsAuthenticated]
 
     def get(self, request, pk):
+        """۱۰۰ ردیفِ آخرِ مصرف (`Usage`) فروشگاه."""
         store = _owned_store(request, pk, write=False)
         rows = Usage.objects.filter(store=store).select_related("job")[:100]
         return Response(UsageSerializer(rows, many=True).data)
@@ -102,6 +114,10 @@ class UsageQualityView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, pk, usage_id):
+        """«این خروجی خوب نبود»: اعتبارِ یک تولید را برمی‌گرداند (`credits.refund` با دلیل، حداکثر ۲۰۰
+        نویسه) و وضعیتِ ضمانت و مصرفِ تازه را می‌دهد؛ اگر قابل‌بازگشت نبود ۴۰۹. دسترسی: عضوِ فروشگاه
+        با حقِ نوشتن.
+        """
         store = _owned_store(request, pk)
         row = get_object_or_404(Usage, pk=usage_id, store=store)
 

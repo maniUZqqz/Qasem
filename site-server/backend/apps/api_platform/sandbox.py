@@ -1,4 +1,8 @@
-"""A test key that costs nothing. §9.16's «محیط تست».
+"""«محیطِ تست» رایگان: کلیدِ تستی پاسخ‌های ساختگی با همان قالبِ واقعی می‌دهد و سهمیه مصرف نمی‌کند، تا
+توسعه‌دهنده بدونِ هزینه APIها را امتحان کند. توابع: `queued`، `sales_agent`، `job_status` (همیشه
+COMPLETED) و `is_sandbox_job`.
+
+A test key that costs nothing. §9.16's «محیط تست».
 
 A developer wiring our API into their shop's software writes the request wrong
 the first five times. Making them spend five videos' worth of GPU on that is a
@@ -37,10 +41,12 @@ NOTE = (
 
 
 def _job_id(endpoint: str) -> str:
+    """شناسهٔ کارِ ساختگی: `<JOB_PREFIX><endpoint>-<زمان>`."""
     return f"{JOB_PREFIX}{endpoint}-{int(timezone.now().timestamp())}"
 
 
 def _wrap(payload: dict) -> dict:
+    """به پاسخِ ساختگی `sandbox: true` و یادداشتِ توضیحی اضافه می‌کند."""
     # At the top level, not buried: a developer who ships with a test key finds
     # out from the first response rather than from a customer.
     return {"sandbox": True, "note": NOTE, **payload}
@@ -100,4 +106,5 @@ def job_status(job_id: str) -> dict:
 
 
 def is_sandbox_job(job_id) -> bool:
+    """True اگر شناسهٔ کار با پیشوندِ کارهای ساختگی شروع شود."""
     return str(job_id).startswith(JOB_PREFIX)

@@ -7,7 +7,10 @@ from services.editing import agent, analysis
 
 
 class FarsiDigitsInEditNotes(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Farsi Digits In Edit Notes» (پایه: SimpleTestCase)."""
+
     def test_silence_note_uses_persian_digits(self):
+        """آزمون: silence note uses persian digits."""
         found = analysis.obvious_problems({
             "readable": True, "duration": 98, "has_audio": True, "silence_count": 20, "silence_seconds": 15.3, "brightness": 128,
         })
@@ -16,6 +19,7 @@ class FarsiDigitsInEditNotes(SimpleTestCase):
         self.assertFalse(any(ch in note for ch in "0123456789"), note)
 
     def test_effect_detail_uses_persian_digits(self):
+        """آزمون: effect detail uses persian digits."""
         op = SimpleNamespace(tool="denoise_audio", spec=SimpleNamespace(title="حذف نویز"), params={})
         ok, effects = agent.judge({"snr_db": 36.2}, {"snr_db": 39.4}, [op])
         self.assertTrue(ok)

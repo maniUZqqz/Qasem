@@ -1,3 +1,7 @@
+"""ثبتِ مدل‌های اپِ `stores` در ادمینِ جنگو (ستون‌ها، فیلتر، جست‌وجو، اقدام‌ها): StoreProfileInline،
+ContentAutomationInline، StoreAdmin.
+"""
+
 from django.contrib import admin
 
 from .content_automation import ContentAutomation
@@ -5,6 +9,8 @@ from .models import Store, StoreProfile
 
 
 class StoreProfileInline(admin.StackedInline):
+    """نمایشِ درون‌خطیِ رکوردهای `StoreProfile` داخلِ صفحهٔ والد در ادمین."""
+
     model = StoreProfile
     extra = 0
 
@@ -19,11 +25,18 @@ class ContentAutomationInline(admin.StackedInline):
 
     @admin.display(description="یعنی")
     def summary(self, obj):
+        """فیلدِ محاسبه‌ایِ فقط‌خواندنیِ ادمین «یعنی»: `obj.summary() if obj.pk else '—'`."""
         return obj.summary() if obj.pk else "—"
 
 
 @admin.register(Store)
 class StoreAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ مدل «Store».
+    مرز مستأجرها: هر چیزی در این سیستم به یک فروشگاه تعلق دارد. حذف یک فروشگاه یعنی حذف محصول‌ها،
+    سفارش‌ها و محتوایش.
+    ستون‌ها: name، owner، business_type، is_active، created_at؛ جست‌وجو: name، owner__username.
+    """
+
     name_en = "Stores"
     description = (
         "مرز مستأجرها: هر چیزی در این سیستم به یک فروشگاه تعلق دارد. حذف یک فروشگاه "

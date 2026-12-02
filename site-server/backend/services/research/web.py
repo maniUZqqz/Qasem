@@ -1,4 +1,7 @@
-"""
+"""پژوهشِ خودکارِ رقبا (فاز ۶): کد دادهٔ واقعیِ بازارگاه‌ها را می‌گیرد تا مالک مجبور نباشد دستی وارد
+کند — `search_digikala`، `search_torob`، `search_basalam`، جست‌وجوی وب (`searxng`/`brave`)،
+`google_news`؛ منبع‌ها در `SOURCES`.
+
 Automated competitor research (Phase 6) — code fetches REAL marketplace data;
 the store owner does not have to enter competitor info manually.
 
@@ -23,6 +26,7 @@ TIMEOUT = 20
 
 
 def _rial_to_toman(value):
+    """قیمتِ ریالی را به تومان (÷۱۰) تبدیل می‌کند؛ خطا ⇒ None."""
     try:
         return int(value) // 10
     except (TypeError, ValueError):
@@ -30,6 +34,7 @@ def _rial_to_toman(value):
 
 
 def search_digikala(query: str, limit: int = 8) -> list[dict]:
+    """جست‌وجوی محصول در API دیجی‌کالا؛ فهرستِ نتایج استاندارد (نام، قیمت به تومان، نشانی، …) تا `limit`."""
     response = requests.get(
         "https://api.digikala.com/v1/search/",
         params={"q": query},
@@ -71,6 +76,7 @@ class SourceBlocked(Exception):
 
 
 def search_torob(query: str, limit: int = 8) -> list[dict]:
+    """جست‌وجو در ترب؛ همان قالبِ نتایج."""
     # `q` is Torob's search parameter. The old `query=` was silently ignored
     # and Torob answered with its default browse list (phone chargers for a
     # coffee search) — rows that looked like research and were not.
@@ -149,6 +155,7 @@ SOURCE_LABELS = {"digikala": "دیجی‌کالا", "torob": "ترب", "basalam"
 
 
 def web_search_configured() -> bool:
+    """True اگر ارائه‌دهندهٔ جست‌وجوی وب (searxng/brave) تنظیم شده باشد."""
     from django.conf import settings
 
     provider = (settings.UPMARKET_RESEARCH.get("WEB_SEARCH_PROVIDER") or "").lower()
@@ -206,10 +213,13 @@ def google_news(query: str, *, hl: str = "fa", gl: str = "IR", limit: int = 10) 
 
 
 class WebSearchNotConfigured(Exception):
+    """خطای «جست‌وجوی وب تنظیم نشده است»."""
+
     pass
 
 
 def _search_searxng(query: str, limit: int = 8) -> list[dict]:
+    """جست‌وجوی وب با نمونهٔ SearXNGِ خودمیزبان."""
     from django.conf import settings
 
     base = settings.UPMARKET_RESEARCH["SEARXNG_BASE_URL"]
@@ -235,6 +245,7 @@ def _search_searxng(query: str, limit: int = 8) -> list[dict]:
 
 
 def _search_brave(query: str, limit: int = 8) -> list[dict]:
+    """جست‌وجوی وب با APIِ رسمیِ Brave (کلیدِ تنظیمات)."""
     from django.conf import settings
 
     api_key = settings.UPMARKET_RESEARCH["BRAVE_API_KEY"]

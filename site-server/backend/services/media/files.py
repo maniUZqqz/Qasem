@@ -1,4 +1,8 @@
-"""Getting media in and out of storage, wherever storage happens to be.
+"""ورودی/خروجیِ رسانه با هر نوعِ ذخیره‌سازی (محلی یا S3): ffmpeg و Pillow مسیرِ روی دیسک می‌خواهند؛
+`reading(field)` فایل را (در صورتِ نیاز از ذخیره‌ساز) به مسیرِ محلی می‌آورد، `store(field,
+local_path)` خروجی را ذخیره می‌کند و `url_for`، `media_rel`، `is_shared` کمک‌هاست.
+
+Getting media in and out of storage, wherever storage happens to be.
 
 ffmpeg and Pillow want a path on a disk. Django's `FieldFile.path` gives them
 one — and raises `NotImplementedError` the moment storage is anything but the

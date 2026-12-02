@@ -1,4 +1,6 @@
-"""
+"""پرامپتِ تحلیلِ بازار/رقبا (فاز ۶): قاعدهٔ اصلی «هرگز داده‌ٔ رقیب نساز» — واقعیت‌ها فقط از ورودیِ
+پژوهش می‌آیند. توابع: `build_market_prompt`، `validate_market`.
+
 Versioned prompt for market/competitor analysis (Phase 6).
 
 Core rule: never fabricate competitor data. Facts may come ONLY from the
@@ -104,6 +106,7 @@ def compact_web_items(items) -> list[dict]:
 
 
 def build_market_prompt(product, intelligence=None, research_inputs: str = "", web_results=None) -> str:
+    """پرامپتِ تحلیلِ بازار را از محصول، هوشِ محصول، ورودیِ پژوهشِ کاربر و نتایجِ وب می‌سازد."""
     intelligence_part = ""
     if intelligence is not None:
         intelligence_part = (

@@ -1,4 +1,8 @@
-"""The connections page must not claim a shared token that does not exist.
+"""آزمون‌های «stores» — موضوع: connections shared (9 آزمون در 4 کلاس).
+کلاس‌ها: _Base، NothingSharedTests، SharedCredentialsTests، InboundHalfTests.
+اجرا: `python manage.py test apps.stores.tests_connections_shared`
+
+The connections page must not claim a shared token that does not exist.
 
 Live, before this: `GET /stores/34/connections/` said `telegram_shared: true`
 («store has no token of its own», never checking that a shared bot exists) and
@@ -32,7 +36,10 @@ ENV_NAME = re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b")
 
 
 class _Base(TestCase):
+    """مجموعهٔ آزمون‌های «Base» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.owner = User.objects.create_user("shared-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه")
         self.url = f"/api/v1/stores/{self.store.pk}/connections/"
@@ -40,15 +47,20 @@ class _Base(TestCase):
         self.client.force_authenticate(self.owner)
 
     def body(self):
+        """ابزارِ کمکیِ آزمون: body."""
         return self.client.get(self.url).json()
 
     def channel(self, body, key):
+        """ابزارِ کمکیِ آزمون: channel."""
         return next(c for c in body["channels"] if c["key"] == key)
 
 
 @override_settings(UPMARKET_AI=NO_SHARED_AI, UPMARKET_PUBLISHING=NO_SHARED_PUB)
 class NothingSharedTests(_Base):
+    """مجموعهٔ آزمون‌های «Nothing Shared Tests» (پایه: _Base)."""
+
     def test_the_page_does_not_claim_a_shared_token_or_bot(self):
+        """آزمون: the page does not claim a shared token or bot."""
         body = self.body()
         self.assertFalse(body["shared_token_available"])
         self.assertFalse(body["telegram_shared_available"])
@@ -58,6 +70,7 @@ class NothingSharedTests(_Base):
         self.assertIn("@BotFather", body["telegram_note"])
 
     def test_the_channel_list_names_what_is_missing_in_words(self):
+        """آزمون: the channel list names what is missing in words."""
         body = self.body()
         instagram = self.channel(body, "INSTAGRAM")
         self.assertFalse(instagram["configured"])
@@ -68,6 +81,7 @@ class NothingSharedTests(_Base):
         self.assertEqual(telegram["missing"][0]["input"], "telegram_bot_token")
 
     def test_what_only_the_administrator_can_fix_says_so_and_has_no_input_to_link_to(self):
+        """آزمون: what only the administrator can fix says so and has no input to link to."""
         body = self.body()
         for key in ("WHATSAPP", "SMS"):
             # connected per store from the inbox's «کانال‌ها» page now - and the row
@@ -80,6 +94,7 @@ class NothingSharedTests(_Base):
         self.assertTrue(all(item["input"] == "" for item in instagram["receives_missing"]))
 
     def test_no_environment_variable_name_reaches_a_person(self):
+        """آزمون: no environment variable name reaches a person."""
         body = self.body()
         texts = [body["shared_token_note"], body["telegram_note"], body["webhook_note"]]
         for row in body["channels"]:
@@ -91,6 +106,7 @@ class NothingSharedTests(_Base):
             self.assertIsNone(ENV_NAME.search(text), text)
 
     def test_the_checklist_agrees_with_the_page(self):
+        """آزمون: the checklist agrees with the page."""
         self.assertFalse(_has_publishing(self.store))
 
 
@@ -99,7 +115,10 @@ class NothingSharedTests(_Base):
     UPMARKET_PUBLISHING={**NO_SHARED_PUB, "NOVINHUB_TOKEN": "shared-nh"},
 )
 class SharedCredentialsTests(_Base):
+    """مجموعهٔ آزمون‌های «Shared Credentials Tests» (پایه: _Base)."""
+
     def test_the_shared_token_is_reported_and_the_old_sentence_is_true_again(self):
+        """آزمون: the shared token is reported and the old sentence is true again."""
         body = self.body()
         self.assertTrue(body["shared_token_available"])
         self.assertTrue(body["telegram_shared_available"])
@@ -119,6 +138,7 @@ class SharedCredentialsTests(_Base):
         self.assertTrue(_has_publishing(self.store))
 
     def test_an_own_token_turns_the_shared_bot_off_for_this_shop(self):
+        """آزمون: an own token turns the shared bot off for this shop."""
         StoreProfile.objects.update_or_create(
             store=self.store, defaults={"telegram_bot_token": "999:own"},
         )
@@ -129,7 +149,10 @@ class SharedCredentialsTests(_Base):
 
 @override_settings(UPMARKET_AI=NO_SHARED_AI, UPMARKET_PUBLISHING={**NO_SHARED_PUB, "NOVINHUB_TOKEN": "x"})
 class InboundHalfTests(_Base):
+    """مجموعهٔ آزمون‌های «Inbound Half Tests» (پایه: _Base)."""
+
     def test_instagram_without_meta_credentials_says_so_in_words(self):
+        """آزمون: instagram without meta credentials says so in words."""
         row = self.channel(self.body(), "INSTAGRAM")
         self.assertTrue(row["configured"])
         self.assertFalse(row["can_receive"])

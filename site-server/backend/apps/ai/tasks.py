@@ -1,4 +1,8 @@
-"""Celery tasks for the AI domain. Routed to the `ai` queue (see settings)."""
+"""تسک‌های Celery اپِ AI (صفِ `ai`): `analyze_product_task`، `analyze_market_task`،
+`embed_product_task`، `build_embeddings_task`، `refresh_market_trends`.
+
+Celery tasks for the AI domain. Routed to the `ai` queue (see settings).
+"""
 import base64
 import logging
 

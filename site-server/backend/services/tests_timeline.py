@@ -1,4 +1,8 @@
-"""Multi-track timeline and proxy editing. §23.4
+"""آزمون‌های «services» — موضوع: timeline (26 آزمون در 4 کلاس).
+کلاس‌ها: ArrangementTests، RefusalTests، FiltergraphTests، ProxyTests.
+اجرا: `python manage.py test services.tests_timeline`
+
+Multi-track timeline and proxy editing. §23.4
 
 Two properties carry this file, and both are about refusing rather than doing.
 
@@ -22,17 +26,22 @@ from services.editing import timeline as T
 
 
 def clip(source="a.mp4", **kwargs):
+    """ابزارِ کمکیِ آزمون: clip."""
     kwargs.setdefault("at", 0.0)
     kwargs.setdefault("end", 5.0)
     return T.Clip(source=source, **kwargs)
 
 
 def simple(**kwargs):
+    """ابزارِ کمکیِ آزمون: simple."""
     return T.Timeline(tracks=[T.Track(kind="video", clips=[clip()])], **kwargs)
 
 
 class ArrangementTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Arrangement Tests» (پایه: SimpleTestCase)."""
+
     def test_a_clip_knows_where_it_ends(self):
+        """آزمون: a clip knows where it ends."""
         self.assertEqual(clip(at=3.0, start=1.0, end=5.0).ends_at, 7.0)
 
     def test_start_and_end_are_points_in_the_SOURCE_not_the_timeline(self):
@@ -48,6 +57,7 @@ class ArrangementTests(SimpleTestCase):
         self.assertEqual(placed.ends_at, 23.0)
 
     def test_the_timeline_is_as_long_as_its_last_clip(self):
+        """آزمون: the timeline is as long as its last clip."""
         line = T.Timeline(tracks=[T.Track(clips=[
             clip(at=0, start=0, end=4), clip(at=10, start=0, end=3),
         ])])
@@ -83,6 +93,7 @@ class ArrangementTests(SimpleTestCase):
                          [(3.0, 6.0)])
 
     def test_a_continuous_track_has_no_gaps(self):
+        """آزمون: a continuous track has no gaps."""
         line = T.Timeline(tracks=[T.Track(kind="video", clips=[
             clip(at=0, end=3), clip(at=3, end=6),
         ])])
@@ -90,16 +101,21 @@ class ArrangementTests(SimpleTestCase):
 
 
 class RefusalTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Refusal Tests» (پایه: SimpleTestCase)."""
+
     def test_an_empty_timeline_is_refused(self):
+        """آزمون: an empty timeline is refused. خطای مورد انتظار: T.TimelineError."""
         with self.assertRaises(T.TimelineError):
             T.Timeline().validate()
 
     def test_audio_alone_is_refused(self):
+        """آزمون: audio alone is refused. خطای مورد انتظار: T.TimelineError."""
         line = T.Timeline(tracks=[T.Track(kind="audio", clips=[clip()])])
         with self.assertRaises(T.TimelineError):
             line.validate()
 
     def test_a_clip_ending_before_it_starts_is_refused_by_name(self):
+        """آزمون: a clip ending before it starts is refused by name. خطای مورد انتظار: T.TimelineError."""
         line = T.Timeline(tracks=[T.Track(kind="video", clips=[
             T.Clip(source="a.mp4", at=0, start=5, end=2, label="برعکس"),
         ])])
@@ -108,6 +124,7 @@ class RefusalTests(SimpleTestCase):
         self.assertIn("برعکس", str(caught.exception))
 
     def test_a_clip_hanging_off_the_frame_is_refused(self):
+        """آزمون: a clip hanging off the frame is refused. خطای مورد انتظار: T.TimelineError."""
         line = T.Timeline(tracks=[T.Track(kind="video", clips=[
             T.Clip(source="a.mp4", at=0, end=5, x=0.8, width=0.5),
         ])])
@@ -116,6 +133,7 @@ class RefusalTests(SimpleTestCase):
         self.assertIn("بیرون", str(caught.exception))
 
     def test_too_many_tracks_is_refused(self):
+        """آزمون: too many tracks is refused. خطای مورد انتظار: T.TimelineError."""
         line = T.Timeline(tracks=[
             T.Track(kind="video", clips=[clip()]) for _ in range(T.MAX_TRACKS + 1)
         ])
@@ -123,6 +141,7 @@ class RefusalTests(SimpleTestCase):
             line.validate()
 
     def test_a_negative_start_is_refused(self):
+        """آزمون: a negative start is refused. خطای مورد انتظار: T.TimelineError."""
         line = T.Timeline(tracks=[T.Track(kind="video", clips=[
             T.Clip(source="a.mp4", at=-1, end=5),
         ])])
@@ -131,7 +150,10 @@ class RefusalTests(SimpleTestCase):
 
 
 class FiltergraphTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Filtergraph Tests» (پایه: SimpleTestCase)."""
+
     def test_every_clip_becomes_an_input(self):
+        """آزمون: every clip becomes an input."""
         line = T.Timeline(tracks=[T.Track(kind="video", clips=[
             clip("a.mp4", at=0, end=3), clip("b.mp4", at=3, end=6),
         ])])
@@ -145,6 +167,7 @@ class FiltergraphTests(SimpleTestCase):
         self.assertIn("color=c=black", graph)
 
     def test_a_clip_is_enabled_only_for_its_window(self):
+        """آزمون: a clip is enabled only for its window."""
         line = T.Timeline(tracks=[T.Track(kind="video", clips=[
             clip(at=2.0, end=5.0),
         ])])
@@ -152,6 +175,7 @@ class FiltergraphTests(SimpleTestCase):
         self.assertIn("between(t,2.000,7.000)", graph)
 
     def test_transparency_is_applied_only_when_asked_for(self):
+        """آزمون: transparency is applied only when asked for."""
         _, opaque = T.build_filtergraph(simple())
         self.assertNotIn("colorchannelmixer", opaque)
 
@@ -176,6 +200,7 @@ class FiltergraphTests(SimpleTestCase):
         self.assertIn("normalize=0", graph)
 
     def test_a_muted_track_is_left_out(self):
+        """آزمون: a muted track is left out."""
         line = T.Timeline(tracks=[
             T.Track(kind="video", clips=[clip()]),
             T.Track(kind="audio", muted=True, clips=[clip("v.m4a")]),
@@ -185,13 +210,17 @@ class FiltergraphTests(SimpleTestCase):
 
 
 class ProxyTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Proxy Tests» (پایه: SimpleTestCase)."""
+
     def _probe(self, height):
+        """ابزارِ کمکیِ آزمون: probe."""
         return patch(
             "services.video.ffmpeg.probe",
             return_value={"streams": [{"codec_type": "video", "height": height}]},
         )
 
     def test_a_big_clip_is_worth_a_proxy(self):
+        """آزمون: a big clip is worth a proxy."""
         with self._probe(2160):
             worth, why = T.needs_proxy("4k.mp4")
         self.assertTrue(worth)
@@ -206,11 +235,13 @@ class ProxyTests(SimpleTestCase):
         self.assertIn("کوچک‌تر", why)
 
     def test_making_a_pointless_proxy_is_refused_rather_than_done(self):
+        """آزمون: making a pointless proxy is refused rather than done. خطای مورد انتظار: T.TimelineError."""
         with self._probe(360):
             with self.assertRaises(T.TimelineError):
                 T.make_proxy("small.mp4", "out.mp4")
 
     def test_an_unreadable_file_does_not_get_a_proxy(self):
+        """آزمون: an unreadable file does not get a proxy."""
         with patch("services.video.ffmpeg.probe", side_effect=RuntimeError("x")):
             worth, why = T.needs_proxy("broken.mp4")
         self.assertFalse(worth)
@@ -234,6 +265,7 @@ class ProxyTests(SimpleTestCase):
         self.assertIn(f"scale=-2:{T.PROXY_HEIGHT}", command)
 
     def test_relinking_swaps_the_sources_and_nothing_else(self):
+        """آزمون: relinking swaps the sources and nothing else."""
         line = T.Timeline(tracks=[T.Track(kind="video", clips=[
             T.Clip(source="proxy_a.mp4", at=1.5, start=0.5, end=4.5),
         ])])
@@ -243,6 +275,7 @@ class ProxyTests(SimpleTestCase):
         self.assertEqual((moved.at, moved.start, moved.end), (1.5, 0.5, 4.5))
 
     def test_relinking_leaves_an_unmapped_clip_alone(self):
+        """آزمون: relinking leaves an unmapped clip alone."""
         line = T.Timeline(tracks=[T.Track(kind="video", clips=[clip("kept.mp4")])])
         T.relink(line, {"other.mp4": "x.mp4"})
         self.assertEqual(line.tracks[0].clips[0].source, "kept.mp4")

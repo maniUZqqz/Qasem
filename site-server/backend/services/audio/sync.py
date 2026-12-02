@@ -1,4 +1,8 @@
-"""Put each sound on the frame where its event happens.
+"""هر صدا را روی فریمی بگذار که رخدادش اتفاق می‌افتد: مدلِ فیلم‌نامه پیش از ساختِ ویدیو زمانِ صدا را
+حدس می‌زند، پس بعد از ساختِ تصویر زمانِ واقعیِ حرکت (`local_motion`، `first_transient`) پیدا و صدا
+به همان فریم منتقل می‌شود (`place`، `audio_steps`).
+
+Put each sound on the frame where its event happens.
 
 The script model writes "door, 1.0 s into the scene" before the video exists.
 Wan then opens the door whenever it likes — at 2.3 s, say — and a door sound
@@ -337,6 +341,9 @@ def _noise(values) -> tuple[float, float]:
 
 
 def _place_event(times, values, raw, planned, length, clip, explicit) -> Placement:
+    """زمانِ رخدادِ یک صدا (مثلاً بسته‌شدنِ در) را از روی «حرکتِ محلیِ» تصویر پیدا می‌کند و `Placement`
+    می‌دهد (با پایه/نویز و تراز به فریم).
+    """
     import numpy as np
 
     baseline, noise = _noise(values)
@@ -394,6 +401,7 @@ def _place_event(times, values, raw, planned, length, clip, explicit) -> Placeme
 
 
 def _place_rhythm(times, values, raw, planned, length, clip, span: float = 4.0) -> Placement:
+    """صدای ریتمیک (قدم‌ها و …) را با تشخیصِ دورهٔ حرکت روی فریم‌ها می‌نشاند؛ `Placement`."""
     import numpy as np
 
     period, clarity = _period(values, 1.0 / FPS)

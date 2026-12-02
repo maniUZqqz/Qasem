@@ -1,3 +1,7 @@
+"""مسیرهای `/api/v1/…` اپِ AI: تحلیلِ محصول و بازار، embeddings، رقبا/فرصت‌ها/گزارشِ سود، ترندها و
+ایده‌ها، سیاستِ داده، وضعیت و اولویتِ AI (فقط کارکنان) و مدل‌های محلی. ویوها در views*.py.
+"""
+
 from django.urls import path
 
 from .views import EmbeddingsView, MarketAnalysisView, ProductAnalyzeView, ProductIntelligenceView

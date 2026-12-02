@@ -1,4 +1,7 @@
-"""ZarinPal.
+"""درگاهِ زرین‌پال (API v4): `ZarinPalProvider`. مبلغ‌ها در برنامه تومان‌اند و برای زرین‌پال به ریال
+تبدیل می‌شوند؛ نیازمندِ شناسهٔ پذیرنده (merchant id) در تنظیمات.
+
+ZarinPal.
 
 The most widely used Iranian gateway, and the one a small shop is most likely
 to already have a merchant id for. API v4.
@@ -33,11 +36,16 @@ OK_VERIFY = {100, 101}
 
 
 class ZarinPalProvider(PaymentProvider):
+    """درگاهِ واقعیِ زرین‌پال: `start` درخواستِ پرداخت می‌دهد و نشانیِ هدایت را برمی‌گرداند؛ `verify`
+    پرداخت را سمتِ سرور تأیید می‌کند.
+    """
+
     key = "zarinpal"
     label = "زرین‌پال"
     automatic = True
 
     def __init__(self):
+        """شناسهٔ پذیرنده، حالتِ sandbox و آدرسِ پایهٔ API را از `UPMARKET_PAYMENT` در تنظیمات می‌خواند."""
         conf = getattr(settings, "UPMARKET_PAYMENT", {})
         self.merchant_id = (conf.get("ZARINPAL_MERCHANT_ID") or "").strip()
         self.sandbox = bool(conf.get("ZARINPAL_SANDBOX", False))
@@ -45,6 +53,7 @@ class ZarinPalProvider(PaymentProvider):
         self.start_base = SANDBOX_START if self.sandbox else LIVE_START
 
     def is_configured(self) -> bool:
+        """True اگر شناسهٔ پذیرنده ۳۶ نویسه‌ای (UUID) باشد."""
         # ZarinPal merchant ids are UUIDs; a truncated one fails at request
         # time with an unhelpful message, so check the shape up front.
         return len(self.merchant_id) == 36
@@ -52,6 +61,9 @@ class ZarinPalProvider(PaymentProvider):
     # ------------------------------------------------------------------
 
     def _post(self, path: str, payload: dict) -> dict:
+        """یک درخواستِ JSON به APIِ زرین‌پال می‌فرستد و بخشِ `data` پاسخ را برمی‌گرداند؛ خطای
+        شبکه/پاسخِ ناخوانا/خطای درگاه ⇒ `PaymentError`.
+        """
         try:
             response = requests.post(
                 f"{self.base}/{path}", json=payload, timeout=TIMEOUT
@@ -76,6 +88,9 @@ class ZarinPalProvider(PaymentProvider):
 
     def start(self, *, amount_toman: int, description: str, callback_url: str,
               reference: str) -> StartResult:
+        """درخواستِ پرداخت (مبلغ به ریال) می‌فرستد و `StartResult` شاملِ توکن (Authority) و نشانیِ
+        پرداخت را می‌دهد؛ بدونِ شناسهٔ پذیرنده خطا.
+        """
         if not self.is_configured():
             raise PaymentError("شناسه پذیرنده زرین‌پال تنظیم نشده است.")
 
@@ -102,6 +117,7 @@ class ZarinPalProvider(PaymentProvider):
         )
 
     def verify(self, *, token: str, amount_toman: int) -> VerifyResult:
+        """پرداخت را با توکن تأیید می‌کند و `VerifyResult` (پرداخت‌شده؟ شمارهٔ ارجاع، مبلغ به تومان) می‌دهد."""
         if not self.is_configured():
             raise PaymentError("شناسه پذیرنده زرین‌پال تنظیم نشده است.")
 

@@ -1,4 +1,8 @@
-"""The five public APIs. §28 of `ایده‌ها پنل.md`.
+"""پنج APIِ عمومی که روی کارِ پنل یک پوستهٔ نازک‌اند: عاملِ فروش (`SalesAgentAPI`)، کپشن
+(`CaptionAPI`)، ویدیو (`VideoAPI`)، پوستر (`PosterAPI`)، ویترینِ محصول (`ShowcaseAPI`) و پیگیریِ کار
+(`PublicJobView`). پایه: `PublicAPIView` (احراز با کلید، دامنهٔ دسترسی، سهمیه، ثبتِ لاگ).
+
+The five public APIs. §28 of `ایده‌ها پنل.md`.
 
 Sales Admin · Text & Caption · Advertising Video · Advertising Poster ·
 Product Showcase.
@@ -67,6 +71,7 @@ class APIThrottle(UserRateThrottle):
         return super().get_cache_key(request, view)
 
     def allow_request(self, request, view):
+        """محدودیتِ نرخِ APIِ عمومی؛ در آزمون‌ها (`IS_TEST`) همیشه اجازه می‌دهد."""
         from django.conf import settings
 
         if getattr(settings, "IS_TEST", False):
@@ -85,6 +90,7 @@ class PublicAPIView(APIView):
     endpoint = "unknown"
 
     def dispatch(self, request, *args, **kwargs):
+        """هر درخواست را زمان‌سنجی می‌کند و بعد از پاسخ، فراخوانی را با `record` در APICall ثبت می‌کند."""
         started = time.monotonic()
         response = super().dispatch(request, *args, **kwargs)
         record(request, response, self.endpoint, started)
@@ -94,6 +100,7 @@ class PublicAPIView(APIView):
 
     @property
     def store(self):
+        """فروشگاهِ صاحبِ کلید (`request.user.store`)."""
         return self.request.user.store
 
     def check_scope(self):
@@ -110,6 +117,7 @@ class PublicAPIView(APIView):
         return None
 
     def product_or_404(self, product_id):
+        """محصولِ `product_id` را فقط از همین فروشگاه برمی‌گرداند؛ وگرنه ۴۰۴."""
         return get_object_or_404(
             Product.objects.filter(store=self.store).select_related("store"),
             pk=product_id,
@@ -117,6 +125,7 @@ class PublicAPIView(APIView):
 
     @property
     def is_sandbox(self) -> bool:
+        """True اگر کلیدِ درخواست «تستی» باشد."""
         key = getattr(self.request.user, "api_key", None)
         return bool(key and key.is_test)
 
@@ -162,6 +171,9 @@ class SalesAgentAPI(PublicAPIView):
     endpoint = "sales_agent"
 
     def post(self, request):
+        """پیامِ مشتری را به عاملِ فروش می‌دهد (گفت‌وگو به‌ازای هر کاربرِ نهاییِ سیستمِ فراخواننده)؛
+        پاسخِ عامل و وضعیتِ گفت‌وگو را برمی‌گرداند. کلیدِ تستی ⇒ پاسخِ ساختگی.
+        """
         denied = self.check_scope()
         if denied:
             return denied
@@ -227,6 +239,9 @@ class CaptionAPI(PublicAPIView):
     endpoint = "caption"
 
     def post(self, request):
+        """تولیدِ کپشن برای یک محصول را به‌صورت کارِ پس‌زمینه شروع می‌کند و شناسهٔ کار را برمی‌گرداند
+        (با کنترلِ دامنه و سهمیه).
+        """
         denied = self.check_scope()
         if denied:
             return denied
@@ -251,6 +266,9 @@ class VideoAPI(PublicAPIView):
     endpoint = "video"
 
     def post(self, request):
+        """تولیدِ ویدیوی تبلیغاتی: اول فیلم‌نامه (صحنه‌ها) سپس ویدیو، تا برای یک فراخوانی دو بار هزینه
+        نشود؛ شناسهٔ کار را برمی‌گرداند.
+        """
         denied = self.check_scope()
         if denied:
             return denied
@@ -281,6 +299,7 @@ class PosterAPI(PublicAPIView):
     endpoint = "poster"
 
     def post(self, request):
+        """تولیدِ پوسترِ تبلیغاتی را به‌صورت کارِ پس‌زمینه شروع می‌کند و شناسهٔ کار را برمی‌گرداند."""
         denied = self.check_scope()
         if denied:
             return denied
@@ -310,6 +329,7 @@ class ShowcaseAPI(PublicAPIView):
     endpoint = "showcase"
 
     def post(self, request):
+        """تولیدِ ویترینِ محصول را به‌صورت کارِ پس‌زمینه شروع می‌کند و شناسهٔ کار را برمی‌گرداند."""
         denied = self.check_scope()
         if denied:
             return denied
@@ -341,6 +361,9 @@ class PublicJobView(PublicAPIView):
     endpoint = "job_status"
 
     def get(self, request, pk):
+        """وضعیت و نتیجهٔ یک کار را می‌دهد؛ کارِ تستی همیشه COMPLETED است تا حلقهٔ پایشِ کلاینت هرگز
+        بی‌پایان نماند.
+        """
         if sandbox.is_sandbox_job(pk):
             # Always COMPLETED. A sandbox job that stayed QUEUED would make the
             # caller write a polling loop that never exits, which is worse than

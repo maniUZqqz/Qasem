@@ -1,4 +1,7 @@
-"""API keys a shop can put in their own system. Phase 29.
+"""مدل‌های کلیدِ API: `APIKey` (کلیدِ هش‌شده با پیشوندِ قابل‌دیدن، `scopes`، انقضا، ابطال، تستی/واقعی)
+و `APICall` (لاگِ هر فراخوانی)؛ توابعِ `generate_key` و `hash_key`.
+
+API keys a shop can put in their own system. Phase 29.
 
 §28 of `ایده‌ها پنل.md`: "این همان سیستمی است که خودمان استفاده می‌کنیم — پس
 اگر داخلاً درست ساخته شده باشد، بیرونی‌کردنش عمدتاً کار احراز هویت و سهمیه
@@ -95,20 +98,25 @@ class APIKey(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «کلید API»؛ ترتیب ['-created_at']؛ 1 ایندکس."""
+
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["store", "is_active"])]
         verbose_name = "کلید API"
         verbose_name_plural = "کلیدهای API"
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.name} ({self.prefix}…)'`."""
         return f"{self.name} ({self.prefix}…)"
 
     @property
     def is_expired(self) -> bool:
+        """True اگر `expires_at` گذشته باشد."""
         return bool(self.expires_at and self.expires_at <= timezone.now())
 
     @property
     def usable(self) -> bool:
+        """True اگر کلید فعال، ابطال‌نشده و منقضی‌نشده باشد."""
         return self.is_active and not self.revoked_at and not self.is_expired
 
     def allows(self, scope: str) -> bool:
@@ -148,10 +156,13 @@ class APICall(TimeStampedModel):
     error = models.CharField(max_length=200, blank=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «فراخوانی API»؛ ترتیب ['-created_at']؛ 1 ایندکس."""
+
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["store", "-created_at"])]
         verbose_name = "فراخوانی API"
         verbose_name_plural = "فراخوانی‌های API"
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.endpoint} → {self.status_code}'`."""
         return f"{self.endpoint} → {self.status_code}"

@@ -1,4 +1,7 @@
-"""A new store gets its free trial immediately.
+"""سیگنالِ `start_trial`: با ساختِ هر فروشگاه، دورهٔ آزمایشیِ رایگان («دو هفته، بدونِ کارتِ بانکی»)
+بلافاصله آغاز می‌شود.
+
+A new store gets its free trial immediately.
 
 The product promise is «دو هفته رایگان، بدون کارت بانکی», so the trial starts
 when the store is created — not lazily on the first generation, which would
@@ -16,6 +19,9 @@ logger = logging.getLogger(__name__)
 
 @receiver(post_save, sender=Store, dispatch_uid="billing_start_trial")
 def start_trial(sender, instance, created, **kwargs):
+    """بعد از ساختِ `Store` اشتراکِ آزمایشی (پلنِ TRIAL) را برای آن می‌سازد؛ اگر پلنِ آزمایشی هنوز
+    تعریف نشده (نصبِ تازه پیش از `seed_plans`) بی‌صدا رد می‌شود.
+    """
     if not created:
         return
     from .services import NoSubscription, billing_enabled, subscription_for

@@ -24,6 +24,10 @@ from django.contrib.admin.apps import AdminConfig
 
 
 class UpMarketAdminSite(admin.AdminSite):
+    """نمونهٔ سفارشیِ `AdminSite` جنگو: عنوان‌های فارسی، و رساندنِ «نامِ انگلیسی + توضیحِ هر جدول»
+    (صفتِ `name_en` و `description` روی ModelAdmin) به قالب‌های ادمین.
+    """
+
     site_header = "NMarketing — پنل مدیریت"
     site_title = "NMarketing"
     index_title = "همه‌ی جدول‌ها"

@@ -1,4 +1,7 @@
-"""
+"""تنها جایی که با APIِ Ollama صحبت می‌کند (`OllamaProvider`): تولیدِ متن/JSON، چتِ تصویری، بازیابی از
+خروجیِ ناقص (`repair_json`، `close_truncated_json`) و حذفِ زنجیرهٔ استدلال. همهٔ تنظیم‌ها از
+`settings.UPMARKET_AI` می‌آید.
+
 Ollama provider — the only place in the codebase that talks to the Ollama API.
 
 Configured entirely via settings.UPMARKET_AI (environment variables), so the
@@ -52,10 +55,14 @@ class OllamaError(Exception):
 
 
 class OllamaTimeout(OllamaError):
+    """خطای زمان‌گذشتنِ پاسخِ Ollama."""
+
     pass
 
 
 class OllamaMalformedOutput(OllamaError):
+    """خطای خروجیِ نامعتبر/غیرِ قابلِ پارس از مدل."""
+
     pass
 
 
@@ -67,6 +74,7 @@ class OllamaTruncated(OllamaError):
     """
 
     def __init__(self, message, partial: str = ""):
+        """خطای «خروجی نیمه‌کاره ماند»؛ متنِ ناقص در `partial` می‌ماند تا بازیابی شود."""
         super().__init__(message)
         self.partial = partial
 
@@ -251,7 +259,15 @@ def extract_ollama_text(data: dict) -> str:
 
 
 class OllamaProvider:
+    """کلاینتِ APIِ Ollama (تولیدِ متن/JSON، چتِ تصویری و فهرستِ مدل‌ها) با timeout و تلاشِ مجدد؛ تنها
+    جایی که با Ollama حرف می‌زند. `generate`/`generate_json` پاسخ را می‌دهند و خروجیِ ناقص را (با
+    `repair_json`) ترمیم می‌کنند.
+    """
+
     def __init__(self, base_url=None, timeout=None, retries=None, backoff=2.0, model=None):
+        """نشانیِ پایه، timeout و تعدادِ تلاش را از ورودی یا `settings.UPMARKET_AI` می‌گیرد؛ `backoff`
+        فاصلهٔ تلاش‌ها و `model` مدلِ ترجیحیِ همین نمونه.
+        """
         conf = settings.UPMARKET_AI
         self.base_url = (base_url or conf["OLLAMA_BASE_URL"]).rstrip("/")
         self.timeout = timeout or conf["OLLAMA_TIMEOUT"]

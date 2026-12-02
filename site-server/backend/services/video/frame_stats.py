@@ -1,4 +1,7 @@
-"""Per-frame statistics from one ffmpeg pass — the numbers a sampled PNG cannot give.
+"""آمارِ هر فریم با یک گذرِ ffmpeg — اعدادی که PNGِ نمونه‌ای نمی‌دهد: لرزش، دمِ ثابت و برشِ ناگهانی؛
+`measure(...)` و `camera_shake`.
+
+Per-frame statistics from one ffmpeg pass — the numbers a sampled PNG cannot give.
 
 Flicker, a frozen tail and a jump cut all live *between consecutive frames*.
 Eight stills taken half a second apart cannot see any of them: a light that
@@ -203,6 +206,7 @@ def measure(video_path, work_dir, *, width: int = STATS_WIDTH) -> dict:
     ordered = sorted(yavg)
 
     def pct(p: float) -> float:
+        """صدکِ `p` از فهرستِ مرتب‌شدهٔ مقادیر."""
         return ordered[min(len(ordered) - 1, int(len(ordered) * p))]
 
     return {

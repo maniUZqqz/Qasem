@@ -1,4 +1,7 @@
-"""Versioned prompt for Image Studio creative direction (Phase 9).
+"""پرامپتِ «کارگردانیِ خلاقانهٔ تصویر» (فاز ۹): از دادهٔ محصول یک پرامپتِ انگلیسیِ آمادهٔ FLUX و خلاصهٔ
+مفهومِ فارسی می‌سازد: `build_image_prompt`، `validate_image`.
+
+Versioned prompt for Image Studio creative direction (Phase 9).
 
 QwQ turns product data into a FLUX-ready English prompt plus a Persian concept
 summary. Product-preserving modes must not change the product's identity.
@@ -52,6 +55,7 @@ def look_part(look) -> str:
 
 
 def build_image_prompt(product, intelligence, kind, style, instructions, look=None) -> str:
+    """متنِ پرامپت: محصول، هوشِ محصول، نوعِ تصویر، سبک، دستورِ کاربر و (اختیاری) «ظاهر» انتخابی."""
     intelligence_part = ""
     if intelligence is not None:
         intelligence_part = "\n\nAI product intelligence:\n" + json.dumps(
@@ -101,6 +105,7 @@ def build_image_prompt(product, intelligence, kind, style, instructions, look=No
 
 
 def validate_image(parsed):
+    """خروجیِ مدل را اعتبارسنجی می‌کند: `(معتبر؟, فهرستِ ایرادها)`."""
     if not isinstance(parsed, dict):
         return False, ["output is not a JSON object"]
     problems = [key for key in REQUIRED_KEYS if key not in parsed]

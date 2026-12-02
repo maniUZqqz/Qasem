@@ -1,4 +1,7 @@
-"""Where every sound in a video comes from — chosen in the admin, not in code.
+"""«هر صدای ویدیو از کجا می‌آید» (با انتخابِ مدیر، نه کد): `AudioEngine` (موتورهای
+راوی/فضاسازی/نویزگیر)، `AudioMix` (ترکیب) و `SoundClip` (کتابخانهٔ صداهای واقعی).
+
+Where every sound in a video comes from — chosen in the admin, not in code.
 
 Three jobs, three kinds of engine, one table:
 
@@ -29,11 +32,18 @@ class AudioEngine(TimeStampedModel):
     """One way to make (or clean) a sound, and its place in the queue."""
 
     class Role(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Role`: VOICE='VOICE'، SOUND='SOUND'، DENOISE='DENOISE'."""
+
         VOICE = "VOICE", "گوینده (متن به گفتار)"
         SOUND = "SOUND", "صدای محیط و افکت"
         DENOISE = "DENOISE", "حذف نویز"
 
     class Kind(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Kind`: NODE_MOSS='NODE_MOSS'، PIPER='PIPER'، EDGE='EDGE'،
+        AZURE='AZURE'، OPENAI_TTS='OPENAI_TTS'، ELEVENLABS='ELEVENLABS'، GTTS='GTTS'،
+        SOUND_LIBRARY='SOUND_LIBRARY'، NODE_SFX='NODE_SFX'، PROCEDURAL='PROCEDURAL' … (+6).
+        """
+
         # ---- voice ------------------------------------------------------
         NODE_MOSS = "NODE_MOSS", "MOSS-TTS فارسی — سرورِ پردازش، تجاری مجاز (Apache-2.0)"
         PIPER = "PIPER", "Piper — لوکال، آفلاین، رایگان، تجاری مجاز"
@@ -113,18 +123,23 @@ class AudioEngine(TimeStampedModel):
     last_error = models.TextField("آخرین خطا", blank=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «موتور صدا»؛ ترتیب ['role', 'priority', 'id']."""
+
         verbose_name = "موتور صدا"
         verbose_name_plural = "موتورهای صدا"
         ordering = ["role", "priority", "id"]
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.get_role_display()} · {self.name}'`."""
         return f"{self.get_role_display()} · {self.name}"
 
     @property
     def is_local(self) -> bool:
+        """True اگر نوعِ موتور محلی (روی همین ماشین/گره) باشد."""
         return self.kind in self.LOCAL_KINDS
 
     def clean(self):
+        """اعتبارسنجی: نوعِ موتور باید با نقشش سازگار باشد؛ در غیرِ این صورت `ValidationError`."""
         from django.core.exceptions import ValidationError
 
         allowed = self.ROLE_KINDS.get(self.role, set())
@@ -183,10 +198,13 @@ class AudioMix(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «تنظیمات میکس صدا»."""
+
         verbose_name = "تنظیمات میکس صدا"
         verbose_name_plural = "تنظیمات میکس صدا"
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `'تنظیمات میکس صدا'`."""
         return "تنظیمات میکس صدا"
 
     @classmethod
@@ -208,6 +226,10 @@ class SoundClip(TimeStampedModel):
     """
 
     class Origin(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Origin`: OPENVERSE='OPENVERSE'، UPLOAD='UPLOAD'،
+        ELEVENLABS='ELEVENLABS'، PROCEDURAL='PROCEDURAL'، MOSS='MOSS'.
+        """
+
         OPENVERSE = "OPENVERSE", "Freesound از طریق Openverse"
         UPLOAD = "UPLOAD", "آپلود مدیر"
         ELEVENLABS = "ELEVENLABS", "ساخته‌شده با ElevenLabs"
@@ -228,14 +250,18 @@ class SoundClip(TimeStampedModel):
     quality_note = models.CharField("یادداشت کیفیت", max_length=300, blank=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «صدای کتابخانه»؛ ترتیب ['category', '-duration']."""
+
         verbose_name = "صدای کتابخانه"
         verbose_name_plural = "کتابخانه‌ی صدا"
         ordering = ["category", "-duration"]
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.category} · {self.title or self.file.name}'`."""
         return f"{self.category} · {self.title or self.file.name}"
 
     def save(self, *args, **kwargs):
+        """ذخیره و سپس نوشتنِ فایلِ جانبیِ metadata (`write_sidecar`) کنارِ فایلِ صوتی."""
         super().save(*args, **kwargs)
         self.write_sidecar()
 

@@ -1,4 +1,7 @@
-"""
+"""کلاینتِ ComfyUI (برگرفته از نمونهٔ Flask) با timeout، خطاهای نوع‌دار و نشانیِ قابل‌تنظیم:
+`ComfyUIClient.generate(workflow, dest_dir, filename)` گردش‌کار را می‌فرستد، منتظر می‌ماند و خروجی
+را دانلود می‌کند.
+
 ComfyUI client — ported from the proven Flask prototype (`API/app.py`) with
 timeouts, typed errors and configurable endpoints.
 
@@ -23,10 +26,14 @@ class ComfyUIError(Exception):
 
 
 class ComfyUITimeout(ComfyUIError):
+    """خطای زمان‌گذشتنِ انتظار برای خروجیِ ComfyUI."""
+
     pass
 
 
 class ComfyUIJobFailed(ComfyUIError):
+    """خطای شکستِ کارِ ComfyUI (گرهٔ گردش‌کار خطا داد)."""
+
     pass
 
 
@@ -41,7 +48,13 @@ class ComfyUIUnavailable(ComfyUIError):
 
 
 class ComfyUIClient:
+    """کلاینتِ ComfyUI: آپلودِ تصویر (`upload_image`)، ارسالِ گردش‌کار (`submit`)، انتظار
+    (`wait_for_output`)، دانلود (`download`)، وجودِ گره (`has_node`) و `generate` که همه را پشت‌سرهم
+    اجرا می‌کند.
+    """
+
     def __init__(self, base_url=None, timeout=None, poll_interval=None):
+        """نشانیِ پایه، timeout و فاصلهٔ بررسی را از ورودی یا `settings.UPMARKET_AI` می‌خواند."""
         conf = settings.UPMARKET_AI
         self.base_url = (base_url or conf["COMFYUI_BASE_URL"]).rstrip("/")
         self.timeout = timeout or conf["COMFYUI_TIMEOUT"]
@@ -53,6 +66,7 @@ class ComfyUIClient:
             self.remote = remote.RemoteTransport(self)
 
     def _unavailable(self, detail="") -> ComfyUIUnavailable:
+        """خطای `ComfyUIUnavailable` با پیامِ فارسیِ نبودنِ ComfyUI (و `detail`) می‌سازد."""
         return ComfyUIUnavailable(
             f"ComfyUI در دسترس نیست ({self.base_url}) — برنامهٔ ComfyUI را روی "
             "سیستم اجرا کنید (یا COMFYUI_BASE_URL را در backend/.env.local بنویسید — این فایل مخصوص همین سیستم است) "

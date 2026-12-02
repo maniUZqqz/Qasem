@@ -1,4 +1,7 @@
-"""What a recorded sales call actually said. صفحه ۷، بند ۲.
+"""«تماسِ فروشِ ضبط‌شده واقعاً چه گفت؟» (صفحهٔ ۷ بند ۲): دو گامِ جدا — رونویسی با Whisper (روی ماشینِ
+خودمان) و تحلیل با مدل؛ `run(...)` کلِ مسیر را اجرا می‌کند.
+
+What a recorded sales call actually said. صفحه ۷، بند ۲.
 
 Two steps, and they are separate on purpose.
 
@@ -60,6 +63,7 @@ SENTIMENTS = {"POSITIVE", "NEUTRAL", "NEGATIVE"}
 
 
 def _valid(parsed) -> tuple[bool, list[str]]:
+    """خروجیِ مدلِ تحلیلِ تماس را اعتبارسنجی می‌کند؛ `(معتبر؟, فهرستِ ایرادها)`."""
     problems = []
     if not isinstance(parsed, dict):
         return False, ["خروجی JSON نبود"]
@@ -168,6 +172,7 @@ TAIL_CHARS = 4000
 
 
 def _trimmed(text: str) -> str:
+    """متنِ بلندِ تماس را به ابتدا و انتهایش (HEAD_CHARS + TAIL_CHARS) کوتاه می‌کند تا در پرامپت جا شود."""
     if len(text) <= HEAD_CHARS + TAIL_CHARS:
         return text
     return (

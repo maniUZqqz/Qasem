@@ -1,4 +1,8 @@
-"""What this store still needs before the product can do anything for it.
+"""«این فروشگاه هنوز چه کم دارد؟»: فهرستِ گام‌های شروعِ کار که هر کدام از روی دیتابیس جواب داده می‌شود
+(نه یک تورِ ثابت). توابعِ اصلی: `steps(store)` و `summary(store)`؛ مدلِ گام = `Step`.
+فراخوان: `StoreOnboardingView` در apps/stores/views_members.py.
+
+What this store still needs before the product can do anything for it.
 
 Not a tour. Every step is answered from the database, so a shop that already
 added products never sees "add your first product", and one that stalled after
@@ -19,6 +23,10 @@ from dataclasses import dataclass, field
 
 @dataclass
 class Step:
+    """یک گامِ شروعِ کار (dataclass): کلید، عنوان، چرا لازم است، انجام‌شده یا نه، نشانیِ اقدام و
+    گام‌هایی که این گام را مسدود کرده‌اند.
+    """
+
     key: str
     title: str
     why: str
@@ -27,6 +35,7 @@ class Step:
     blocked_by: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict:
+        """گام را به dict ساده (برای JSON) تبدیل می‌کند."""
         return {
             "key": self.key,
             "title": self.title,
@@ -38,6 +47,7 @@ class Step:
 
 
 def _has_brand_voice(store) -> bool:
+    """True اگر پروفایلِ فروشگاه لحن (`tone`) یا صدای برند (`brand_voice`) را غیرخالی داشته باشد."""
     profile = getattr(store, "profile", None)
     if profile is None:
         return False

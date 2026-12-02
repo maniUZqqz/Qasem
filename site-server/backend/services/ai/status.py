@@ -24,16 +24,21 @@ _PIXEL = base64.b64encode(base64.b64decode(
 
 
 class UpdateError(ValueError):
+    """خطای اعتبارسنجیِ تنظیمِ اولویت؛ دیکشنریِ خطاها (`errors`) در پاسخ برمی‌گردد."""
+
     def __init__(self, errors):
+        """خطاها را به پیامِ یک‌خطی (با «؛») تبدیل و نگه می‌دارد."""
         super().__init__("؛ ".join(errors.values()))
         self.errors = errors
 
 
 def _iso(value):
+    """زمان را ISO می‌کند یا None."""
     return value.isoformat() if value else None
 
 
 def _states():
+    """حافظهٔ شکستِ ارائه‌دهنده‌ها را به `{key: ردیف}` برمی‌گرداند؛ خطای دیتابیس ⇒ {}."""
     try:
         from apps.ai.models import AiProviderState
 
@@ -67,6 +72,9 @@ def _history_metis_error():
 
 
 def snapshot() -> dict:
+    """وضعِ زندهٔ هر دو مسیر (لوکال/متیس) برای پنل: اولویت، مدل‌های هر نوع، آماده‌بودن، مسدودی‌ها،
+    آخرین خطاها و شمارِ مصرف؛ فقط می‌خواند.
+    """
     from django.utils import timezone
 
     from . import routing
@@ -216,6 +224,7 @@ def update(data: dict) -> None:
 
 
 def _result(ok: bool, provider: str, kind: str, message: str, **extra) -> dict:
+    """قالبِ استانداردِ نتیجهٔ دکمهٔ «آزمون»: `{ok, provider, kind, message, ...}`."""
     out = {"ok": ok, "provider": provider, "kind": kind, "message": message}
     out.update(extra)
     return out
@@ -233,6 +242,7 @@ def run_test(provider: str, kind: str = TEXT) -> dict:
 
 
 def _test_local(kind: str) -> dict:
+    """مسیرِ لوکال را برای یک نوعِ کار می‌آزماید (گرهٔ آنلاین، مدلِ نصب‌شده، یک پرسشِ کوتاه) و `_result` می‌دهد."""
     from . import routing
 
     state = routing.node_state(kind)
@@ -281,6 +291,7 @@ def _test_local(kind: str) -> dict:
 
 
 def _test_metis(kind: str) -> dict:
+    """مسیرِ متیس را می‌آزماید؛ تنظیم‌نبودن یا خطای API ⇒ `ok=False` با دلیل."""
     from . import factory, providers
 
     capability = providers.VISION if kind == VISION else providers.TEXT

@@ -1,4 +1,8 @@
-"""Routing after the two owner-reported defects.
+"""آزمون‌های «ai» — موضوع: routing (24 آزمون در 4 کلاس).
+کلاس‌ها: EnvDefaultsResolutionTests، ModelSelectionTests، RemoteOllamaTests، OpenAICompatImagesTests.
+اجرا: `python manage.py test apps.ai.tests_routing`
+
+Routing after the two owner-reported defects.
 
 Bug 10 — the store chat said «سیاست داده‌ی این فروشگاه اجازه‌ی استفاده از هیچ
 سرویس TEXT را نمی‌دهد» although a processing node with Ollama was online and an
@@ -56,6 +60,7 @@ SITE_SERVER = {
 
 
 def _node(name="gpu-1", models=("qwq:32b", "qwen3-vl:30b", "qwen3-coder:30b"), online=True):
+    """ابزارِ کمکیِ آزمون: node."""
     return ComputeNode.objects.create(
         name=name,
         capabilities={"ollama": True, "ollama_models": list(models), "gpu": "RTX 3060"},
@@ -68,6 +73,7 @@ def _node_answers(node, answer):
     `ollama.json` with Ollama's answer and finishes — inside `compute.wait`."""
 
     def fake_wait(job, timeout_s=None, poll=2.0, on_tick=None):
+        """ابزارِ کمکیِ درونیِ آزمون: fake wait."""
         claimed = compute.claim(node)
         assert claimed is not None and claimed.pk == job.pk, "the node did not get the job"
         compute.output_path(job, ollama_remote.OUTPUT_NAME).write_text(
@@ -85,16 +91,21 @@ def _node_answers(node, answer):
 
 @override_settings(UPMARKET_AI=SITE_SERVER)
 class EnvDefaultsResolutionTests(TestCase):
+    """مجموعهٔ آزمون‌های «Env Defaults Resolution Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.user = User.objects.create_user("owner", password="x")
         self.store = Store.objects.create(owner=self.user, name="فروشگاه ۲")
 
     def test_api_mode_offers_both_the_api_and_ollama(self):
+        """آزمون: api mode offers both the api and ollama."""
         kinds = [c.kind for c in providers.candidates(providers.TEXT)]
         self.assertEqual(kinds, ["OPENAI", "OLLAMA"])
         self.assertEqual([c.kind for c in providers.candidates(providers.VISION)], ["OPENAI", "OLLAMA"])
 
     def test_product_copy_still_goes_to_the_api_first(self):
+        """آزمون: product copy still goes to the api first."""
         chosen = gateway.resolve(providers.TEXT, self.store, gateway.PRODUCT)
         self.assertEqual(chosen.kind, "OPENAI")
         self.assertEqual(chosen.model_name, "gpt-4o-mini")
@@ -108,11 +119,13 @@ class EnvDefaultsResolutionTests(TestCase):
         self.assertEqual(chosen.model_name, "qwq:32b")
 
     def test_local_only_store_gets_ollama_for_everything(self):
+        """آزمون: local only store gets ollama for everything."""
         StoreAIPolicy.objects.create(store=self.store, mode=StoreAIPolicy.Mode.LOCAL_ONLY)
         self.assertEqual(gateway.resolve(providers.TEXT, self.store, gateway.PRODUCT).kind, "OLLAMA")
         self.assertEqual(gateway.resolve(providers.VISION, self.store, gateway.PRODUCT).kind, "OLLAMA")
 
     def test_explain_shows_text_usable_for_customer_data(self):
+        """آزمون: explain shows text usable for customer data."""
         rows = {r["capability"]: r for r in gateway.explain(self.store, gateway.CUSTOMER)}
         self.assertFalse(rows["TEXT"]["blocked"])
         self.assertTrue(rows["TEXT"]["local"])
@@ -120,12 +133,14 @@ class EnvDefaultsResolutionTests(TestCase):
 
     @override_settings(UPMARKET_AI={**SITE_SERVER, "AI_MODE_TEXT": "local"})
     def test_local_mode_puts_ollama_first_and_keeps_the_api_behind_it(self):
+        """آزمون: local mode puts ollama first and keeps the api behind it."""
         kinds = [c.kind for c in providers.candidates(providers.TEXT)]
         self.assertEqual(kinds, ["OLLAMA", "OPENAI"])
         self.assertEqual(gateway.resolve(providers.TEXT, self.store).kind, "OLLAMA")
 
     @override_settings(UPMARKET_AI={**SITE_SERVER, "AI_API_BASE_URL": ""})
     def test_without_an_api_only_ollama_is_offered(self):
+        """آزمون: without an api only ollama is offered."""
         self.assertEqual([c.kind for c in providers.candidates(providers.TEXT)], ["OLLAMA"])
 
     def test_admin_ollama_row_with_blank_address_uses_the_processing_node(self):
@@ -140,6 +155,7 @@ class EnvDefaultsResolutionTests(TestCase):
         self.assertTrue(chosen.is_local)
 
     def test_env_api_default_still_never_sees_customer_messages(self):
+        """آزمون: env api default still never sees customer messages."""
         api = providers.candidates(providers.TEXT)[0]
         self.assertIsNotNone(gateway.check(api, gateway.policy_for(self.store), gateway.CUSTOMER))
 
@@ -150,36 +166,45 @@ class EnvDefaultsResolutionTests(TestCase):
 
 
 class ModelSelectionTests(TestCase):
+    """مجموعهٔ آزمون‌های «Model Selection Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         user = User.objects.create_user("picker", password="x")
         self.store = Store.objects.create(owner=user, name="انتخاب مدل")
 
     def _call(self, provider, models):
+        """ابزارِ کمکیِ آزمون: call."""
         return recorded_json_call(
             store=self.store, task_type=AIRequest.TaskType.REASONING,
             prompt_id="p", prompt_version="1", provider=provider, models=models, prompt="hi",
         )
 
     def test_openai_compat_replaces_ollama_tags_with_its_own_model(self):
+        """آزمون: openai compat replaces ollama tags with its own model."""
         provider = OpenAICompatProvider("https://api.example.ir/openai/v1", "k", model="gpt-4o-mini")
         self.assertEqual(provider.select_models(["qwq:32b", "qwen3-vl:30b"]), ["gpt-4o-mini"])
 
     def test_openai_compat_without_a_model_keeps_the_candidates(self):
+        """آزمون: openai compat without a model keeps the candidates."""
         provider = OpenAICompatProvider("https://api.example.ir/openai/v1", "k", model="")
         self.assertEqual(provider.select_models(["m1", "m2"]), ["m1", "m2"])
 
     @override_settings(UPMARKET_AI={**settings.UPMARKET_AI, "OLLAMA_BASE_URL": "http://127.0.0.1:11434"})
     def test_ollama_keeps_the_router_list_with_its_row_model_first(self):
+        """آزمون: ollama keeps the router list with its row model first."""
         provider = OllamaProvider(model="qwq:32b")
         self.assertEqual(provider.select_models(["qwq:32b", "qwen3-vl:30b"]), ["qwq:32b", "qwen3-vl:30b"])
         provider = OllamaProvider(model="qwen3:30b")
         self.assertEqual(provider.select_models(["qwq:32b"]), ["qwen3:30b", "qwq:32b"])
 
     def test_recorded_call_sends_the_api_its_own_model_and_audits_it(self):
+        """آزمون: recorded call sends the api its own model and audits it."""
         provider = OpenAICompatProvider("https://api.example.ir/openai/v1", "k", model="gpt-4o-mini")
         seen = []
 
         def fake_generate(prompt, *, model=None, **kw):
+            """ابزارِ کمکیِ درونیِ آزمون: fake generate."""
             seen.append(model)
             return '{"summary": "ok"}'
 
@@ -190,6 +215,7 @@ class ModelSelectionTests(TestCase):
         self.assertEqual(row.model, "gpt-4o-mini")
 
     def test_a_provider_without_the_hook_keeps_the_router_list(self):
+        """آزمون: a provider without the hook keeps the router list."""
         provider = MagicMock()
         provider.generate_json.return_value = ({"ok": 1}, "{}")
         _, row = self._call(provider, ["qwq:32b"])
@@ -205,15 +231,20 @@ class ModelSelectionTests(TestCase):
 
 @override_settings(NM_DATA_DIR=Path(TMP), IS_TEST=True, UPMARKET_AI=SITE_SERVER)
 class RemoteOllamaTests(TestCase):
+    """مجموعهٔ آزمون‌های «Remote Ollama Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.node = _node()
 
     def test_agent_url_means_remote(self):
+        """آزمون: agent url means remote."""
         self.assertTrue(OllamaProvider().is_remote)
         self.assertTrue(ollama_remote.use_remote("agent://any"))
         self.assertTrue(ollama_remote.available())
 
     def test_generate_goes_through_the_queue_and_returns_ollama_text(self):
+        """آزمون: generate goes through the queue and returns ollama text."""
         answer = {"model": "qwq:32b", "response": "<think>hm</think>سلام! چطور کمک کنم؟", "done": True,
                   "done_reason": "stop"}
         with patch.object(compute, "wait", side_effect=_node_answers(self.node, answer)):
@@ -231,6 +262,7 @@ class RemoteOllamaTests(TestCase):
         self.assertNotIn("images", job.payload)
 
     def test_images_travel_as_input_files_not_inline_base64(self):
+        """آزمون: images travel as input files not inline base64."""
         encoded = base64.b64encode(PNG).decode("ascii")
         answer = {"response": '{"objects": ["bag"]}', "done": True, "done_reason": "stop"}
         with patch.object(compute, "wait", side_effect=_node_answers(self.node, answer)):
@@ -244,12 +276,16 @@ class RemoteOllamaTests(TestCase):
         self.assertEqual(stored.read_bytes(), PNG)
 
     def test_no_node_online_is_reported_as_ollama_unavailable(self):
+        """آزمون: no node online is reported as ollama unavailable. خطای مورد انتظار: OllamaUnavailable."""
         ComputeNode.objects.update(last_seen=None)
         with self.assertRaises(OllamaUnavailable) as caught:
             OllamaProvider().generate("qwq:32b", "سلام")
         self.assertIn("سرورِ پردازش", str(caught.exception))
 
     def test_node_timeout_and_failure_map_to_the_ollama_error_family(self):
+        """آزمون: node timeout and failure map to the ollama error family. خطای مورد انتظار:
+        OllamaTimeout، OllamaUnavailable.
+        """
         with patch.object(compute, "wait", side_effect=compute.ComputeTimeout("slow")):
             with self.assertRaises(OllamaTimeout):
                 OllamaProvider().generate("qwq:32b", "x")
@@ -262,6 +298,7 @@ class RemoteOllamaTests(TestCase):
         self.assertNotIsInstance(caught.exception, OllamaUnavailable)
 
     def test_registry_lists_the_models_the_node_reported(self):
+        """آزمون: registry lists the models the node reported."""
         names = [m["name"] for m in models_registry.installed()]
         self.assertEqual(names, ["qwq:32b", "qwen3-vl:30b", "qwen3-coder:30b"])
         # research = the old MODEL_REASONING (qwq); everyday text prefers gemma3:12b, which this node does not have: skipped
@@ -272,6 +309,7 @@ class RemoteOllamaTests(TestCase):
         self.assertNotIn("qwq:32b", models_registry.candidates("VISION"))
 
     def test_health_probe_speaks_about_the_node(self):
+        """آزمون: health probe speaks about the node."""
         resolved = providers.candidates(providers.TEXT)[1]
         ok, detail = factory.health(resolved)
         self.assertTrue(ok, detail)
@@ -285,6 +323,7 @@ class RemoteOllamaTests(TestCase):
         self.assertIn("نصب نیست", detail)
 
     def test_gateway_client_for_customer_data_is_the_remote_ollama(self):
+        """آزمون: gateway client for customer data is the remote ollama."""
         user = User.objects.create_user("chat", password="x")
         store = Store.objects.create(owner=user, name="چت")
         client = gateway.text_provider(store, gateway.CUSTOMER)
@@ -299,7 +338,10 @@ class RemoteOllamaTests(TestCase):
 
 
 class OpenAICompatImagesTests(TestCase):
+    """مجموعهٔ آزمون‌های «Open AICompat Images Tests» (پایه: TestCase)."""
+
     def test_base64_images_become_data_urls(self):
+        """آزمون: base64 images become data urls."""
         provider = OpenAICompatProvider("https://api.example.ir/openai/v1", "k", model="gpt-4o-mini")
         encoded = base64.b64encode(PNG).decode("ascii")
         messages = provider._messages("what is this", images=[encoded])
@@ -308,6 +350,7 @@ class OpenAICompatImagesTests(TestCase):
         self.assertTrue(part["image_url"]["url"].startswith("data:image/png;base64,"))
 
     def test_file_paths_still_work(self):
+        """آزمون: file paths still work."""
         provider = OpenAICompatProvider("https://api.example.ir/openai/v1", "k", model="gpt-4o-mini")
         path = Path(TMP) / "ref.png"
         path.write_bytes(PNG)

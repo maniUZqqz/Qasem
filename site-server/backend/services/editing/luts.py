@@ -1,4 +1,7 @@
-"""Colour LUTs (.cube): validate, store per shop, blend with the original, hand to ffmpeg's `lut3d`. §23.4
+"""LUTهای رنگ (`.cube`): اعتبارسنجی، ذخیره برای هر فروشگاه، ترکیب با اصل و تحویل به `lut3d` ffmpeg:
+`parse`، `store`، `listing`، `path_of`، `remove`، `blended`، `write_cube`.
+
+Colour LUTs (.cube): validate, store per shop, blend with the original, hand to ffmpeg's `lut3d`. §23.4
 
 A LUT is a colour recipe a colourist hands over as one `.cube` file. The panel imports it; a clip's picture then gets
 `lut3d=file=…` after the Lumetri block (the browser mirrors it with a trilinear lookup, `lut.ts`). «Amount» less than
@@ -27,10 +30,12 @@ KEY_RE = re.compile(r"^[0-9a-f]{12}$")
 
 
 def lut_dir(store_id) -> Path:
+    """پوشهٔ LUTهای یک فروشگاه (`MEDIA_ROOT/generated/editing/luts/store_<id>`)."""
     return Path(settings.MEDIA_ROOT) / "generated" / "editing" / "luts" / f"store_{int(store_id)}"
 
 
 def derived_dir() -> Path:
+    """پوشهٔ LUTهای مشتق‌شده (ترکیب‌شده با اصل)."""
     return Path(settings.MEDIA_ROOT) / "generated" / "editing" / "luts" / "derived"
 
 
@@ -87,6 +92,7 @@ def parse(text: str) -> dict:
 
 
 def _identity(size: int):
+    """جدولِ LUTِ هویت (بدونِ تغییر) به اندازهٔ `size`."""
     import numpy as np
 
     g = np.linspace(0.0, 1.0, size, dtype=np.float32)
@@ -95,6 +101,7 @@ def _identity(size: int):
 
 
 def write_cube(path, size: int, table, *, title: str = "", dmin=None, dmax=None) -> Path:
+    """جدولِ LUT را به قالبِ `.cube` می‌نویسد (عنوان و حدودِ دامنهٔ اختیاری)."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [f'TITLE "{title or "nm"}"', f"LUT_3D_SIZE {size}"]
@@ -134,6 +141,7 @@ def store(store_id, data: bytes, title: str = "") -> dict:
 
 
 def listing(store_id) -> list[dict]:
+    """LUTهای ذخیره‌شدهٔ فروشگاه (کلید، نام، اندازه) را فهرست می‌کند."""
     rows = []
     for meta in sorted(lut_dir(store_id).glob("*.json")):
         try:
@@ -146,6 +154,7 @@ def listing(store_id) -> list[dict]:
 
 
 def path_of(store_id, key: str) -> Path | None:
+    """مسیرِ فایلِ LUT با کلید یا None اگر نباشد/کلید نامعتبر باشد."""
     if not KEY_RE.match(str(key or "")):
         return None
     p = lut_dir(store_id) / f"{key}.cube"
@@ -153,6 +162,7 @@ def path_of(store_id, key: str) -> Path | None:
 
 
 def remove(store_id, key: str) -> bool:
+    """LUT را حذف می‌کند؛ True اگر وجود داشت."""
     if not KEY_RE.match(str(key or "")):
         return False
     gone = False

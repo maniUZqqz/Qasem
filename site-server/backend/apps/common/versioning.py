@@ -1,5 +1,11 @@
 # -*- coding: utf-8 -*-
-"""نسخهٔ نرم‌افزار — یک منبعِ حقیقت: فایل `VERSION` کنارِ ریشهٔ پروژه.
+"""خواندنِ نسخهٔ نرم‌افزار از فایل‌های `VERSION`، `build.json` و `CHANGELOG-fa.md` در ریشهٔ پروژه (با
+کشِ بر پایهٔ تغییرِ فایل).
+توابعِ اصلی: `read_version()`، `read_build()`، `read_changelog()`، `admin_context()` (برای سرصفحهٔ
+ادمین) و `gregorian_to_jalali`.
+فراخوان: apps/common/version_views.py و config/admin_site.py. نسخه را فقط با `bump-version.sh` عوض کنید.
+
+نسخهٔ نرم‌افزار — یک منبعِ حقیقت: فایل `VERSION` کنارِ ریشهٔ پروژه.
 
 چه چیزهایی کنار هم‌اند
 =======================
@@ -54,6 +60,9 @@ _cache: dict = {}
 # ---------------------------------------------------------------- مسیر و کش
 
 def root_dir() -> Path:
+    """ریشهٔ پروژه (جایی که VERSION و CHANGELOG-fa.md هستند): از `NM_VERSION_DIR` اگر ست باشد، وگرنه سه
+    پوشه بالاتر از این فایل. خروجی Path.
+    """
     env = os.environ.get("NM_VERSION_DIR", "").strip()
     if env:
         return Path(env)
@@ -62,6 +71,7 @@ def root_dir() -> Path:
 
 
 def _stat(path: Path):
+    """امضای سادهٔ فایل `(زمانِ ویرایش، اندازه)` برای کشف تغییر؛ اگر فایل نبود None."""
     try:
         st = path.stat()
         return (st.st_mtime_ns, st.st_size)
@@ -87,11 +97,13 @@ def _cached(name: str, paths: list[Path], loader):
 
 
 def clear_cache() -> None:
+    """کشِ درون‌حافظه‌ای نسخه/تغییرات را پاک می‌کند (برای آزمون‌ها و بعد از تغییرِ فایل‌ها)."""
     with _lock:
         _cache.clear()
 
 
 def _read_text(path: Path) -> str:
+    """فایل را (حداکثر MAX_FILE_BYTES بایت) به‌صورت UTF-8 می‌خواند؛ نویسه‌های خراب جایگزین می‌شوند، خطا نمی‌دهد."""
     with open(path, "rb") as fh:
         raw = fh.read(MAX_FILE_BYTES)
     return raw.decode("utf-8-sig", errors="replace")
@@ -110,15 +122,20 @@ def clean_version(value) -> str:
 
 
 def read_version() -> str:
+    """نسخهٔ جاری (مثلاً «3.73») را از فایل VERSION برمی‌گرداند؛ اگر فایل نبود رشتهٔ خالی. نتیجه تا
+    تغییرِ فایل کش می‌شود.
+    """
     path = root_dir() / VERSION_FILE
 
     def load():
+        """تابعِ بارگذاریِ کش: اولین خطِ VERSION را تمیز می‌کند (یا خالی)."""
         return clean_version(_read_text(path).strip().splitlines()[0]) if path.exists() else ""
 
     return _cached("version", [path], load) or ""
 
 
 def _iso_from_mtime(path: Path) -> str:
+    """زمانِ آخرین ویرایشِ فایل را به‌صورت ISO-UTC (`YYYY-MM-DDTHH:MM:SSZ`) برمی‌گرداند؛ در خطا رشتهٔ خالی."""
     try:
         ts = path.stat().st_mtime
         return _dt.datetime.fromtimestamp(ts, _dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -132,6 +149,9 @@ def read_build() -> dict:
     vpath, bpath = d / VERSION_FILE, d / BUILD_FILE
 
     def load():
+        """تابعِ بارگذاریِ کشِ `read_build`: نسخه از VERSION، و `built_at`/`commit` از build.json (فقط
+        اگر مالِ همین نسخه باشد)؛ خروجی dict.
+        """
         version = clean_version(_read_text(vpath).strip().splitlines()[0]) if vpath.exists() else ""
         built_at, commit = "", ""
         try:
@@ -158,6 +178,7 @@ def read_build() -> dict:
 # ---------------------------------------------------------------- تقویمِ شمسی (برای راهنمای نشان)
 
 def gregorian_to_jalali(gy: int, gm: int, gd: int) -> tuple[int, int, int]:
+    """تبدیلِ تاریخِ میلادی `(gy, gm, gd)` به شمسی؛ خروجی `(jy, jm, jd)`."""
     g_d_m = (0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
     gy2 = gy + 1 if gm > 2 else gy
     days = 355666 + 365 * gy + (gy2 + 3) // 4 - (gy2 + 99) // 100 + (gy2 + 399) // 400 + gd + g_d_m[gm - 1]
@@ -216,6 +237,9 @@ _BULLET_RE = re.compile(r"^(\s*)(?:[-*+•]|\d{1,3}[.)])\s+(.*\S)\s*$")
 
 
 def _plain(text: str) -> str:
+    """نشانه‌گذاریِ Markdown (`**` و `` ` ``) را از یک سطرِ تغییرات برمی‌دارد و به سقفِ MAX_ITEM_CHARS
+    کوتاه می‌کند.
+    """
     text = text.replace("**", "").replace("`", "")
     return text.strip()[:MAX_ITEM_CHARS]
 
@@ -279,9 +303,13 @@ def parse_changelog(text) -> list[dict]:
 
 
 def read_changelog() -> list[dict]:
+    """فهرستِ «چه چیزی تازه است» را از CHANGELOG-fa.md می‌خواند و پارس می‌کند؛ خروجی لیستِ dict
+    (کش‌شده). فایل نبود ⇒ [].
+    """
     path = root_dir() / CHANGELOG_FILE
 
     def load():
+        """تابعِ بارگذاریِ کشِ `read_changelog`: متنِ فایل را با `parse_changelog` به ساختار تبدیل می‌کند."""
         return parse_changelog(_read_text(path)) if path.exists() else []
 
     value = _cached("changelog", [path], load)

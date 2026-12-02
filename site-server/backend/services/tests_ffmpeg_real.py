@@ -1,4 +1,8 @@
-"""The filtergraphs, run against a real ffmpeg. §7, §8
+"""آزمون‌های «services» — موضوع: ffmpeg real (7 آزمون در 1 کلاس).
+کلاس‌ها: RealRenderTests.
+اجرا: `python manage.py test services.tests_ffmpeg_real`
+
+The filtergraphs, run against a real ffmpeg. §7, §8
 
 Every other test in this repository checks the *command* we build. These check
 what the command does, and the difference is not academic: a filtergraph can be
@@ -28,6 +32,7 @@ from services.video.ffmpeg import FFMPEG, probe_duration
 
 
 def _has_ffmpeg() -> bool:
+    """ابزارِ کمکیِ آزمون: has ffmpeg."""
     binary = FFMPEG
     if Path(binary).exists():
         return True
@@ -43,6 +48,7 @@ GAP = (3.5, 4.5)
 
 
 def _run(args):
+    """ابزارِ کمکیِ آزمون: run."""
     result = subprocess.run(args, capture_output=True, text=True)
     if result.returncode:
         raise AssertionError(result.stderr[-600:])
@@ -66,6 +72,7 @@ class RealRenderTests(SimpleTestCase):
 
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ کلاسِ آزمون."""
         super().setUpClass()
         cls._dir = tempfile.TemporaryDirectory()
         work = cls.work = Path(cls._dir.name)
@@ -94,6 +101,7 @@ class RealRenderTests(SimpleTestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ کلاسِ آزمون."""
         cls._dir.cleanup()
         super().tearDownClass()
 
@@ -137,6 +145,7 @@ class RealRenderTests(SimpleTestCase):
         return flat, ducked
 
     def test_the_whole_mix_renders_and_keeps_the_video_length(self):
+        """آزمون: the whole mix renders and keeps the video length."""
         out = self.work / "mixed.mp4"
         M.under_narration(self.video, M.Track(path=self.track), out)
         self.assertAlmostEqual(probe_duration(out), 10.0, delta=0.3)
@@ -150,6 +159,7 @@ class RealRenderTests(SimpleTestCase):
         self.assertGreater(_level(out, 8.2, 9.2), -80.0)
 
     def test_sound_effects_land_without_breaking_the_mix(self):
+        """آزمون: sound effects land without breaking the mix."""
         sfx = self.work / "ding.mp3"
         _run([FFMPEG, "-y", "-f", "lavfi", "-i", "sine=f=880:d=1",
               "-c:a", "libmp3lame", str(sfx)])
@@ -174,6 +184,7 @@ class RealRenderTests(SimpleTestCase):
         self.assertAlmostEqual(found[1], 5.3, delta=0.3)
 
     def test_a_real_clip_produces_measured_timing_not_an_estimate(self):
+        """آزمون: a real clip produces measured timing not an estimate."""
         _, measured = sub.cues_for(
             "جمله‌ی اول. جمله‌ی دوم، و جمله‌ی سوم.",
             0.0, 8.0, audio_path=self.clip, work_dir=self.work,

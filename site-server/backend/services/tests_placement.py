@@ -1,4 +1,8 @@
-"""Where a quick draft is rendered (services/editing/placement.py): the estimate and the decision, with the numbers in one place.
+"""آزمون‌های «services» — موضوع: placement (19 آزمون در 2 کلاس).
+کلاس‌ها: EstimateTests، DecisionTests.
+اجرا: `python manage.py test services.tests_placement`
+
+Where a quick draft is rendered (services/editing/placement.py): the estimate and the decision, with the numbers in one place.
 
 No Django, no files, no node: pure functions. The end-to-end behaviour (a fake node, the fallback, the label) is in
 apps/content/tests_node_render.py.
@@ -15,6 +19,7 @@ def line(length, *, w=1080, h=1920, fps=30, color=None, extra_layers=0, mask=Non
     """A timeline of one `length`-second clip on the base track (plus `extra_layers` overlays of the same length, plus a
     `second` clip after the first that comes in with `transition`)."""
     def clip(**kw):
+        """ابزارِ کمکیِ درونیِ آزمون: clip."""
         return Clip(source="/x/a.mp4", at=0.0, start=0.0, end=float(length), color=dict(color or {}), mask=dict(mask or {}),
                     chroma=dict(chroma or {}), **kw)
 
@@ -26,17 +31,22 @@ def line(length, *, w=1080, h=1920, fps=30, color=None, extra_layers=0, mask=Non
 
 
 class EstimateTests(TestCase):
+    """مجموعهٔ آزمون‌های «Estimate Tests» (پایه: TestCase)."""
+
     def test_a_plain_draft_costs_about_half_a_second_per_second_at_the_reference_picture(self):
+        """آزمون: a plain draft costs about half a second per second at the reference picture."""
         est = pl.estimate_site_seconds(line(60, w=1280, h=720, fps=30))
         self.assertAlmostEqual(est, 30.0, delta=1.0)
 
     def test_the_picture_size_and_frame_rate_scale_the_cost(self):
+        """آزمون: the picture size and frame rate scale the cost."""
         small = pl.estimate_site_seconds(line(60, w=1280, h=720, fps=30))
         reel = pl.estimate_site_seconds(line(60, w=1080, h=1920, fps=30))
         self.assertAlmostEqual(reel / small, 2.25, delta=0.05)
         self.assertAlmostEqual(pl.estimate_site_seconds(line(60, w=1280, h=720, fps=60)) / small, 2.0, delta=0.05)
 
     def test_effects_make_it_heavier_and_a_keyframed_mask_most_of_all(self):
+        """آزمون: effects make it heavier and a keyframed mask most of all."""
         plain = pl.estimate_site_seconds(line(30, w=1280, h=720))
         looks = pl.estimate_site_seconds(line(30, w=1280, h=720, color=HEAVY_LOOK))
         chroma = pl.estimate_site_seconds(line(30, w=1280, h=720, chroma={"color": "#00ff00"}))
@@ -46,6 +56,7 @@ class EstimateTests(TestCase):
         self.assertGreater(masked, 6 * plain)
 
     def test_overlays_transitions_and_titles_count(self):
+        """آزمون: overlays transitions and titles count."""
         base = pl.estimate_site_seconds(line(30, w=1280, h=720))
         self.assertGreater(pl.estimate_site_seconds(line(30, w=1280, h=720, extra_layers=2)), 1.9 * base)
         t = line(30, w=1280, h=720)
@@ -56,6 +67,7 @@ class EstimateTests(TestCase):
         self.assertGreater(faded, cut)
 
     def test_a_default_colour_block_costs_nothing_extra(self):
+        """آزمون: a default colour block costs nothing extra."""
         base = pl.estimate_site_seconds(line(30, w=1280, h=720))
         self.assertAlmostEqual(pl.estimate_site_seconds(line(30, w=1280, h=720, color={"saturation": 100, "blur": 0, "denoise": 0})), base, delta=0.01)
 
@@ -66,6 +78,7 @@ class EstimateTests(TestCase):
         self.assertLess(pl.estimate_site_seconds(t), pl.HEAVY_SITE_SECONDS)
 
     def test_the_size_of_the_draft_file_follows_the_picture(self):
+        """آزمون: the size of the draft file follows the picture."""
         small = pl.estimate_output_bytes(60, 1280, 720, 30)
         self.assertAlmostEqual(small, 60 * 130_000, delta=1000)
         self.assertAlmostEqual(pl.estimate_output_bytes(60, 1080, 1920, 30) / small, 2.25, delta=0.05)
@@ -73,38 +86,48 @@ class EstimateTests(TestCase):
 
 
 class DecisionTests(TestCase):
+    """مجموعهٔ آزمون‌های «Decision Tests» (پایه: TestCase)."""
+
     HEAVY = 200.0
 
     def d(self, site=None, **kw):
+        """ابزارِ کمکیِ آزمون: d."""
         return pl.decide(self.HEAVY if site is None else site, **{"node_online": True, **kw})
 
     def test_no_node_online_means_the_site(self):
+        """آزمون: no node online means the site."""
         d = self.d(node_online=False)
         self.assertEqual((d.where, d.reason, d.on_node), ("server", "offline", False))
 
     def test_a_busy_node_is_not_sent_a_draft(self):
+        """آزمون: a busy node is not sent a draft."""
         self.assertEqual(self.d(node_busy=True).reason, "busy")
 
     def test_a_light_draft_stays_on_the_site_whatever_the_node_has(self):
+        """آزمون: a light draft stays on the site whatever the node has."""
         for site in (1.0, 20.0, pl.HEAVY_SITE_SECONDS):
             d = self.d(site, uncached_bytes=0, out_bytes=0)
             self.assertEqual((d.where, d.reason), ("server", "light"), site)
 
     def test_a_heavy_draft_whose_originals_the_node_already_has_goes_there(self):
+        """آزمون: a heavy draft whose originals the node already has goes there."""
         d = self.d(uncached_bytes=0, out_bytes=10_000_000)
         self.assertEqual((d.where, d.reason), ("node", "node"))
         self.assertLess(d.node_seconds, pl.NODE_MARGIN * self.HEAVY)
 
     def test_a_heavy_draft_with_a_big_upload_stays_because_the_transfer_is_the_bottleneck(self):
+        """آزمون: a heavy draft with a big upload stays because the transfer is the bottleneck."""
         d = self.d(uncached_bytes=400_000_000, out_bytes=10_000_000)
         self.assertEqual((d.where, d.reason), ("server", "transfer_bound"))
         self.assertGreater(d.uncached_bytes, 0)
 
     def test_a_heavy_draft_with_small_originals_goes_even_when_the_node_holds_none(self):
+        """آزمون: a heavy draft with small originals goes even when the node holds none."""
         d = self.d(uncached_bytes=5_000_000, out_bytes=10_000_000)
         self.assertEqual(d.where, "node")
 
     def test_the_result_coming_back_can_be_the_bottleneck_too(self):
+        """آزمون: the result coming back can be the bottleneck too."""
         d = self.d(60.0, uncached_bytes=0, out_bytes=30_000_000)
         self.assertEqual((d.where, d.reason), ("server", "transfer_bound"), "a 60 s plain draft: the upload of its file costs more than the render saves")
 
@@ -116,12 +139,14 @@ class DecisionTests(TestCase):
         self.assertEqual(pl.decide(site, node_online=True, out_bytes=out + 1_000_000).where, "server")
 
     def test_the_node_gets_a_bounded_budget_before_the_site_takes_over(self):
+        """آزمون: the node gets a bounded budget before the site takes over."""
         d = self.d(uncached_bytes=0, out_bytes=10_000_000)
         self.assertAlmostEqual(d.budget, max(pl.NODE_MIN_BUDGET, pl.BUDGET_FACTOR * d.node_seconds), delta=0.01)
         self.assertEqual(pl.Decision("node", "node", 1.0, 99999.0).budget, pl.NODE_MAX_BUDGET)
         self.assertEqual(pl.Decision("server", "light", 1.0).budget, pl.NODE_MIN_BUDGET)
 
     def test_the_knobs_are_in_one_place_and_move_the_decision(self):
+        """آزمون: the knobs are in one place and move the decision."""
         d = self.d(uncached_bytes=0, out_bytes=10_000_000)
         self.assertEqual(d.where, "node")
         with mock.patch.object(pl, "HEAVY_SITE_SECONDS", 1000.0):
@@ -132,6 +157,7 @@ class DecisionTests(TestCase):
             self.assertEqual(self.d(uncached_bytes=0, out_bytes=10_000_000).reason, "transfer_bound")
 
     def test_a_node_that_does_not_report_its_cache_counts_every_byte_as_a_download(self):
+        """آزمون: a node that does not report its cache counts every byte as a download."""
         files = {"f0": {"size": 400_000_000, "sha256": "a" * 64}, "f1": {"size": 3_000, "sha256": "b" * 64}}
         self.assertEqual(pl.uncached_bytes(files, None), 400_003_000)
         self.assertEqual(pl.uncached_bytes(files, []), 400_003_000)

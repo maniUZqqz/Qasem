@@ -1,4 +1,8 @@
-"""Multi-track timeline and proxy editing. §23.4
+"""خط زمانِ چندتراکه و ویرایشِ پروکسی (بند ۲۳٫۴): EDL یک عملیات روی یک منبع است؛ `Timeline` چند تراک،
+کلیپ، ترنزیشن، سرعت و کلیدفریم را نگه می‌دارد؛ `Clip`، `TextClip`، `Track`، `Timeline` +
+`cut_segments`، `ramp_speeds`.
+
+Multi-track timeline and proxy editing. §23.4
 
 The EDL in `edl.py` describes one operation applied to one source. That is the
 right shape for «کوتاهش کن، روشنش کن» and the wrong shape the moment a shop
@@ -94,6 +98,7 @@ _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
 def transitions_all() -> tuple[str, ...]:
+    """همهٔ نام‌های ترنزیشنِ مجاز (از transitions.py) به‌صورتِ tuple."""
     from . import transitions
 
     return LEGACY_TRANSITIONS + tuple(transitions.XFADE)
@@ -227,6 +232,7 @@ class Clip:
 
     @property
     def source_length(self) -> float:
+        """طولِ بخشِ استفاده‌شده از منبع (`end − start`؛ ۰ اگر `end` نامعلوم)."""
         return (self.end - self.start) if self.end is not None else 0.0
 
     def segments(self) -> list[tuple[float, float, float]]:
@@ -244,6 +250,7 @@ class Clip:
 
     @property
     def length(self) -> float:
+        """مدتِ نمایشِ کلیپ روی خط زمان (با سرعت، فریزِ ثابت یا تصویرِ ثابت حساب می‌شود)."""
         if self.freeze or self.kind == "image":
             return max(0.0, self.source_length)
         if self.segs or self.ramp:
@@ -252,13 +259,18 @@ class Clip:
 
     @property
     def ends_at(self) -> float:
+        """لحظهٔ پایانِ کلیپ روی خط زمان (`at + length`)."""
         return self.at + self.length
 
     @property
     def animated(self) -> bool:
+        """True اگر کلیدفریمی برای موقعیت/مقیاس/چرخش دارد."""
         return any(self.kf.get(k) for k in ("px", "py", "scale", "rot"))
 
     def validate(self, index: int) -> None:
+        """کلیپ را اعتبارسنجی می‌کند (بازه‌ها، سرعت، پارامترها)؛ ایراد ⇒ `TimelineError` با پیامِ فارسی
+        (شمارهٔ کلیپ `index`).
+        """
         where = self.label or f"قطعه‌ی {index + 1}"
         if self.at < 0:
             raise TimelineError(f"{where}: زمان شروع منفی است.")
@@ -313,18 +325,22 @@ class TextClip:
 
     @property
     def end(self) -> float:
+        """پایانِ بازهٔ متن = `duration`."""
         return self.duration
 
     @property
     def source_length(self) -> float:
+        """طولِ متن = `duration`."""
         return self.duration
 
     @property
     def length(self) -> float:
+        """مدتِ نمایشِ متن = `duration`."""
         return self.duration
 
     @property
     def ends_at(self) -> float:
+        """لحظهٔ پایانِ متن (`at + duration`)."""
         return self.at + self.duration
 
     def style(self) -> dict:
@@ -339,6 +355,7 @@ class TextClip:
         })
 
     def validate(self, index: int) -> None:
+        """متن را اعتبارسنجی می‌کند (مدت، محتوا)؛ خطا ⇒ `TimelineError` فارسی."""
         where = self.label or f"متن {index + 1}"
         if self.at < 0 or self.duration <= 0:
             raise TimelineError(f"{where}: زمان یا مدتِ متن درست نیست.")
@@ -367,6 +384,7 @@ class Track:
 
     @property
     def length(self) -> float:
+        """طولِ تراک = پایانِ آخرین کلیپ."""
         return max((c.ends_at for c in self.clips), default=0.0)
 
     def overlaps(self) -> list[tuple[Clip, Clip]]:
@@ -386,6 +404,10 @@ class Track:
 
 @dataclass
 class Timeline:
+    """خط زمانِ چندتراکه (dataclass): تراک‌ها، اندازهٔ قاب (پیش‌فرض ۱۰۸۰×۱۹۲۰)، fps، نشانگرها، محدودهٔ
+    in/out، تنظیمِ مستر و دَکینگ و خروجی؛ متدهای `length`، `clip_count`، `validate` و `as_dict`.
+    """
+
     tracks: list[Track] = field(default_factory=list)
     width: int = 1080
     height: int = 1920
@@ -399,10 +421,12 @@ class Timeline:
 
     @property
     def length(self) -> float:
+        """طولِ خط زمان = بلندترین تراک."""
         return max((t.length for t in self.tracks), default=0.0)
 
     @property
     def clip_count(self) -> int:
+        """شمارِ همهٔ کلیپ‌های همهٔ تراک‌ها."""
         n = 0
         for t in self.tracks:
             for c in t.clips:
@@ -410,6 +434,9 @@ class Timeline:
         return n
 
     def validate(self, *, need_base: bool = True) -> None:
+        """خط زمان را اعتبارسنجی می‌کند (تراک‌ها، کلیپ‌ها، وجودِ تراکِ پایه اگر `need_base`)؛ خطا ⇒
+        `TimelineError`.
+        """
         if not self.tracks:
             raise TimelineError("تایم‌لاین خالی است.")
         if len(self.tracks) > MAX_TRACKS:
@@ -472,7 +499,9 @@ class Timeline:
         return holes
 
     def as_dict(self) -> dict:
+        """خط زمان را به dict (JSON) تبدیل می‌کند."""
         def one(c):
+            """یک کلیپ (متنی یا رسانه) را به dict تبدیل می‌کند."""
             if c.kind == "text":
                 return {"text": c.text, "at": round(c.at, 2), "duration": round(c.duration, 2), "label": c.label,
                         "kind": "text"}
@@ -504,6 +533,7 @@ class Timeline:
 # -------------------------------------------------------------------- helpers
 
 def _f(value) -> str:
+    """عدد را کوتاه (۴ رقم) برای ffmpeg می‌نویسد."""
     return f"{float(value):.4f}".rstrip("0").rstrip(".") or "0"
 
 
@@ -540,6 +570,7 @@ def wrap_text(text: str, frame_width: int, frame_height: int, size_pct: float) -
 
 
 def _effect_fragment(effect: dict) -> str:
+    """تکهٔ فیلترِ یک افکت (از جعبه‌ابزارِ tools) برای قرار گرفتن در زنجیره."""
     from . import tools as tools_module
 
     key = str(effect.get("tool"))
@@ -582,6 +613,7 @@ PROGRAM_TOOLS = ("cut", "trim_silence", "brightness", "contrast", "saturation", 
 
 
 def _num(value, lo, hi, default):
+    """مقدار را به عدد در `[lo, hi]` درمی‌آورد؛ نامعتبر ⇒ `default`."""
     try:
         x = float(value)
     except (TypeError, ValueError):
@@ -592,10 +624,12 @@ def _num(value, lo, hi, default):
 
 
 def _bool(value, default=False) -> bool:
+    """مقدار را به بولی (None ⇒ default) می‌برد."""
     return default if value is None else bool(value)
 
 
 def _hex(value, default):
+    """رنگِ `#rrggbb` معتبر یا `default`."""
     return str(value) if _HEX.match(str(value or "")) else default
 
 
@@ -763,6 +797,9 @@ def _clean_audio_pro(au: dict) -> dict:
 
 
 def _clean_master(data: dict) -> tuple[dict, dict, dict, list, dict | None]:
+    """بخش‌های «مستر، دَکینگ، خروجی، نشانگرها و محدودهٔ in/out» را از دادهٔ ورودی تمیز می‌کند و
+    پنج‌تایی برمی‌گرداند.
+    """
     m = data.get("master") if isinstance(data.get("master"), dict) else {}
     master = {"gain_db": _num(m.get("gain_db"), -24, 12, 0.0), "limiter": _bool(m.get("limiter"), True)}
     loud = m.get("loudness") if isinstance(m.get("loudness"), dict) else {}
@@ -994,6 +1031,7 @@ def window(timeline: Timeline, t0: float, t1: float) -> Timeline:
 
 
 def _cut_clip(clip, t0: float, t1: float):
+    """کلیپ را به بازهٔ `[t0, t1]` خط زمان می‌برد (برش از منبع و جابه‌جاییِ کلیدفریم‌ها)؛ کلیپِ تازه یا None."""
     a, b = max(clip.at, t0), min(clip.ends_at, t1)
     lt0, lt1 = a - clip.at, b - clip.at
     whole_head, whole_tail = lt0 <= 1e-6, lt1 >= clip.length - 1e-6

@@ -16,6 +16,8 @@ import re
 
 
 class AiError(Exception):
+    """خطای عمومیِ ارتباط با AI (پیامِ فارسی برای کاربر)."""
+
     pass
 
 
@@ -41,22 +43,31 @@ def extract_json(text):
 
 
 class BaseProvider:
+    """پایهٔ ارائه‌دهنده‌ها: `complete(system, user, json_mode)` را زیرکلاس‌ها پیاده می‌کنند؛ `ping` و
+    `list_models` پیش‌فرض دارد.
+    """
+
     name = 'base'
 
     def __init__(self, cfg):
+        """تنظیمات (`AiSettings`) را نگه می‌دارد."""
         self.cfg = cfg
 
     def complete(self, system, user, json_mode=True):
+        """(پیاده‌سازیِ زیرکلاس) پرسش را به مدل می‌دهد و متنِ پاسخ را برمی‌گرداند."""
         raise NotImplementedError
 
     def ping(self):
+        """آزمونِ اتصال با یک پرسشِ کوتاه («فقط بنویس: OK»)."""
         return self.complete('پاسخِ خیلی کوتاه بده.', 'فقط بنویس: OK', json_mode=False)
 
     def list_models(self, limit=30):
+        """فهرستِ مدل‌های قابل‌استفاده (پیش‌فرض خالی)."""
         return []
 
 
 def _short(exc, n=300):
+    """پیامِ خطای ارائه‌دهنده را (از `message`/`body`) تا `n` نویسه کوتاه می‌کند."""
     msg = getattr(exc, 'message', None) or str(exc)
     body = getattr(exc, 'body', None)
     if isinstance(body, dict):
@@ -72,6 +83,7 @@ class OpenAIProvider(BaseProvider):
     fast_fail = False
 
     def _client(self):
+        """کلاینتِ کتابخانهٔ openai را با نشانی/کلیدِ تنظیمات می‌سازد؛ نبودِ کتابخانه یا کلید ⇒ `AiError` فارسی."""
         try:
             from openai import OpenAI
         except ImportError:
@@ -84,6 +96,9 @@ class OpenAIProvider(BaseProvider):
                       timeout=float(self.cfg.timeout_s or 120), max_retries=0 if getattr(self, 'fast_fail', False) else 1)
 
     def complete(self, system, user, json_mode=True):
+        """درخواستِ chat به سرویسِ سازگار با OpenAI می‌فرستد (در صورتِ ردِ پارامترها بدونِ آن‌ها
+        دوباره)، خطاها را به `AiError` فارسی تبدیل می‌کند و متنِ پاسخ را می‌دهد.
+        """
         import openai
         client = self._client()
         params = {
@@ -157,6 +172,7 @@ class MockProvider(BaseProvider):
     name = 'mock'
 
     def complete(self, system, user, json_mode=True):
+        """پاسخِ ساختگیِ آزمایشی (برای کارِ بدونِ کلید): در حالتِ JSON یک «پیشنهاد» نمونه می‌سازد."""
         if not json_mode:
             return 'OK'
         try:
@@ -223,12 +239,16 @@ class RoutedProvider(BaseProvider):
     name = 'routed'
 
     def __init__(self, cfg):
+        """ارائه‌دهندهٔ مسیریابی‌شده: ابتدا نودِ محلیِ GPU و بعد سرویسِ ابری (از
+        `services.ai.routing`)؛ `direct` همان OpenAIProvider است.
+        """
         super().__init__(cfg)
         from services.ai.routing import StudioRouted
         self.direct = OpenAIProvider(cfg)
         self.router = StudioRouted(self.direct)
 
     def complete(self, system, user, json_mode=True):
+        """از مسیریاب جواب می‌گیرد؛ اگر همهٔ مسیرها شکست خوردند `AiError`."""
         from services.ai.routing import AllProvidersFailed
         try:
             return self.router.complete(system, user, json_mode=json_mode, max_tokens=self.cfg.max_tokens, temperature=self.cfg.temperature)
@@ -237,25 +257,31 @@ class RoutedProvider(BaseProvider):
 
     @property
     def answered_by(self):
+        """نامِ ارائه‌دهنده‌ای که واقعاً جواب داد."""
         return self.router.answered_by
 
     @property
     def answered_via(self):
+        """مسیرِ پاسخ (محلی/ابری)."""
         return self.router.answered_via
 
     @property
     def answered_label(self):
+        """برچسبِ فارسیِ پاسخ‌دهنده برای نمایش."""
         return self.router.answered_label
 
     @property
     def fell_back(self):
+        """True اگر مسیرِ اول شکست خورد و به مسیرِ دوم رفت."""
         return self.router.fell_back
 
     @property
     def fallback_reason(self):
+        """دلیلِ رفتن به مسیرِ دوم."""
         return self.router.fallback_reason
 
     def list_models(self, limit=30):
+        """فهرستِ مدل‌ها را از ارائه‌دهندهٔ مستقیم می‌گیرد."""
         return self.direct.list_models(limit)
 
 

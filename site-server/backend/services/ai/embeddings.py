@@ -1,4 +1,8 @@
-"""Semantic (vector) product search on top of Ollama embeddings.
+"""جست‌وجوی معنایی (برداری) محصول با embeddingهای Ollama. پشتِ پرچمِ `EMBEDDINGS_ENABLED` (پیش‌فرض
+خاموش ⇒ هیچ تماسی گرفته نمی‌شود). توابع: `embed_texts`، `cosine`، `product_text`،
+`ensure_product_embedding`، `semantic_product_ids`.
+
+Semantic (vector) product search on top of Ollama embeddings.
 
 Feature-flagged: EMBEDDINGS_ENABLED=false (the default) means no embedding
 call is ever made and every consumer falls back to keyword retrieval — the
@@ -19,6 +23,9 @@ logger = logging.getLogger(__name__)
 
 
 def is_enabled() -> bool:
+    """آیا جست‌وجوی برداری روشن و ممکن است؟ (پرچمِ تنظیمات + اینکه Ollama مستقیم در دسترس باشد؛
+    embedding از صفِ پردازش رد نمی‌شود).
+    """
     if not settings.UPMARKET_AI.get("EMBEDDINGS_ENABLED"):
         return False
     # Embeddings are the one Ollama call not relayed through the processing
@@ -32,6 +39,7 @@ def is_enabled() -> bool:
 
 
 def embedding_model() -> str:
+    """نامِ مدلِ embedding از تنظیمات (پیش‌فرض `nomic-embed-text`)."""
     return settings.UPMARKET_AI.get("MODEL_EMBEDDING", "nomic-embed-text")
 
 
@@ -55,6 +63,7 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
 
 
 def cosine(a: list[float], b: list[float]) -> float:
+    """شباهتِ کسینوسیِ دو بردار (۰ اگر خالی یا هم‌اندازه نباشند)."""
     if not a or not b or len(a) != len(b):
         return 0.0
     dot = sum(x * y for x, y in zip(a, b))
@@ -70,6 +79,7 @@ def product_text(product) -> str:
 
 
 def source_hash(text: str) -> str:
+    """هشِ SHA-1 متنِ منبع تا بفهمیم embedding کهنه شده یا نه."""
     return hashlib.sha1(text.encode("utf-8")).hexdigest()
 
 

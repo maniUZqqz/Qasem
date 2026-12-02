@@ -1,4 +1,8 @@
-"""Who may READ billing, who may CHANGE it — and what the panel is told about it.
+"""آزمون‌های «billing» — موضوع: roles (10 آزمون در 1 کلاس).
+کلاس‌ها: BillingRoleTests.
+اجرا: `python manage.py test apps.billing.tests_roles`
+
+Who may READ billing, who may CHANGE it — and what the panel is told about it.
 
 The sidebar usage widget asks `GET /stores/<id>/usage/` on every page. That
 read went through `get_store(..., BILLING)` with `write=True`, so the table of
@@ -26,7 +30,10 @@ R = Membership.Role
 
 
 class BillingRoleTests(APITestCase):
+    """مجموعهٔ آزمون‌های «Billing Role Tests» (پایه: APITestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.owner = User.objects.create_user("owner", password="x")
         self.trial, self.pro = make_plans()
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه")
@@ -42,11 +49,13 @@ class BillingRoleTests(APITestCase):
         Membership.objects.create(store=self.store, user=self.ex, role=R.ADMIN, is_active=False)
 
     def as_(self, user):
+        """ابزارِ کمکیِ آزمون: as."""
         self.client.force_authenticate(user=user)
         return self.client
 
     # ------------------------------------------------------------------ read
     def test_owner_reads_usage_and_may_manage(self):
+        """آزمون: owner reads usage and may manage. وضعیتِ مورد انتظار: 200."""
         r = self.as_(self.owner).get(f"{self.base}/usage/")
         self.assertEqual(r.status_code, 200)
         self.assertIs(r.data["can_manage"], True)
@@ -60,12 +69,14 @@ class BillingRoleTests(APITestCase):
         self.assertEqual({m["metric"] for m in r.data["metrics"]} >= {"IMAGES"}, True)
 
     def test_admin_reads_history_subscription_and_invoices(self):
+        """آزمون: admin reads history subscription and invoices. وضعیتِ مورد انتظار: 200."""
         c = self.as_(self.people[R.ADMIN])
         self.assertEqual(c.get(f"{self.base}/usage/history/").status_code, 200)
         self.assertEqual(c.get(f"{self.base}/subscription/").status_code, 200)
         self.assertEqual(c.get(f"{self.base}/billing/").status_code, 200)
 
     def test_roles_without_billing_read_still_get_the_role_message(self):
+        """آزمون: roles without billing read still get the role message. وضعیتِ مورد انتظار: 403."""
         for role in (R.MARKETING, R.CONTENT_MANAGER, R.SUPPORT, R.VIEWER):
             c = self.as_(self.people[role])
             for suffix in ("usage/", "usage/history/", "subscription/", "billing/"):
@@ -74,6 +85,7 @@ class BillingRoleTests(APITestCase):
             self.assertIn("نقش شما", str(self.as_(self.people[role]).get(f"{self.base}/usage/").data))
 
     def test_outsiders_and_removed_members_do_not_learn_the_store_exists(self):
+        """آزمون: outsiders and removed members do not learn the store exists. وضعیتِ مورد انتظار: 404."""
         for user in (self.outsider, self.ex):
             c = self.as_(user)
             for suffix in ("usage/", "usage/history/", "subscription/", "billing/"):
@@ -81,6 +93,7 @@ class BillingRoleTests(APITestCase):
 
     # ---------------------------------------------------------------- change
     def test_admin_cannot_change_plan_or_pay_or_reject(self):
+        """آزمون: admin cannot change plan or pay or reject. وضعیتِ مورد انتظار: 403."""
         c = self.as_(self.people[R.ADMIN])
         self.assertEqual(c.post(f"{self.base}/subscription/", {"plan": "pro"}).status_code, 403)
         self.assertEqual(c.post(f"{self.base}/payments/", {"plan": "pro"}).status_code, 403)
@@ -90,12 +103,14 @@ class BillingRoleTests(APITestCase):
         self.assertEqual(sub.plan_id, self.trial.id)
 
     def test_owner_still_changes_plan(self):
+        """آزمون: owner still changes plan. وضعیتِ مورد انتظار: 200."""
         r = self.as_(self.owner).post(f"{self.base}/subscription/", {"plan": "pro"})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.data["status"], Subscription.Status.PAST_DUE)
 
     # ------------------------------------------------------- the store payload
     def test_store_payload_says_what_the_caller_may_do(self):
+        """آزمون: store payload says what the caller may do. وضعیتِ مورد انتظار: 200."""
         expect = {
             self.owner: ("OWNER", True, True),
             self.people[R.ADMIN]: ("ADMIN", True, False),
@@ -111,6 +126,7 @@ class BillingRoleTests(APITestCase):
             self.assertIs(r.data["can_manage_billing"], can_manage, user)
 
     def test_store_list_carries_the_same_flags(self):
+        """آزمون: store list carries the same flags. وضعیتِ مورد انتظار: 200."""
         r = self.as_(self.people[R.ADMIN]).get("/api/v1/stores/")
         self.assertEqual(r.status_code, 200)
         rows = r.data["results"] if isinstance(r.data, dict) else r.data

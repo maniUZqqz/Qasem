@@ -1,4 +1,9 @@
-"""Turning a payment into an active subscription.
+"""تبدیلِ «پرداخت» به «اشتراکِ فعال» — قواعدِ تغییرناپذیر یک‌جا: فعال‌سازی فقط پس از تأییدِ سمتِ سرور،
+هر پرداخت حداکثر یک‌بار فعال می‌شود، همهٔ رویدادها در BillingEvent ثبت می‌شود.
+توابعِ اصلی: `start_payment`، `verify_payment`، `activate`، `confirm_manual`، `refund`، `log_event`.
+فراخوان: apps/billing/payment_views.py.
+
+Turning a payment into an active subscription.
 
 The rules that must not bend, in one place:
 
@@ -28,6 +33,9 @@ logger = logging.getLogger(__name__)
 
 
 def log_event(store, kind, summary, *, actor=None, payment=None, **context):
+    """یک رویدادِ حسابرسی (`BillingEvent`) برای فروشگاه می‌سازد (نوع، خلاصه، عامل، پرداخت و زمینهٔ
+    اضافه) و برمی‌گرداند.
+    """
     return BillingEvent.objects.create(
         store=store, kind=kind, summary=summary,
         actor=actor, payment=payment, context=context,
@@ -44,6 +52,7 @@ def grace_days() -> int:
 
 
 def period_days() -> int:
+    """طولِ دورهٔ صورت‌حساب به روز (`PERIOD_DAYS` در تنظیمات، پیش‌فرض ۳۰)."""
     return int(getattr(settings, "UPMARKET_PAYMENT", {}).get("PERIOD_DAYS", 30))
 
 

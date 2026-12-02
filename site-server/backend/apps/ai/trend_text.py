@@ -1,4 +1,7 @@
-"""Word forms, so «ورزشی» and «ورزشکاران» are recognised as «ورزش».
+"""شکلِ‌های ریشه‌ای کلمه‌ها تا «ورزشی» و «ورزشکاران» هم «ورزش» شناخته شوند (فارسی و انگلیسی): `stems`،
+`stem_sequence`، `same_word`، `contains_phrase`.
+
+Word forms, so «ورزشی» and «ورزشکاران» are recognised as «ورزش».
 
 The first trend-relevance matcher compared whole tokens. Persian attaches
 endings to the word («ورزش» → «ورزشی»، «ورزشکار»، «ورزشکاران»، «ورزش‌ها») and a
@@ -41,6 +44,7 @@ _LATIN = re.compile(r"^[a-z0-9]+$")
 
 
 def _strip_persian(token: str) -> set[str]:
+    """همهٔ ریشه‌های ممکنِ یک واژهٔ فارسی (حذفِ پسوند/پیشوند و جمعِ عربی) را برمی‌گرداند."""
     found = {token}
     frontier = [token]
     for _ in range(2):  # «ورزشکاران» → «ورزشکار» → «ورزش»
@@ -59,6 +63,7 @@ def _strip_persian(token: str) -> set[str]:
 
 
 def _strip_english(token: str) -> set[str]:
+    """ریشه‌های ممکنِ واژهٔ انگلیسی با حذفِ پسوندهای رایج."""
     found = {token}
     for suffix in _ENGLISH_SUFFIXES:
         if token.endswith(suffix) and len(token) - len(suffix) >= MIN_STEM_EN:
@@ -89,6 +94,7 @@ def stem_sequence(folded_text: str) -> list[frozenset[str]]:
 
 
 def same_word(a: frozenset[str], b: frozenset[str]) -> bool:
+    """True اگر دو مجموعهٔ ریشه اشتراک داشته باشند (یعنی همان کلمه‌اند)."""
     return not a.isdisjoint(b)
 
 

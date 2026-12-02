@@ -1,4 +1,7 @@
-"""
+"""«این ماشین واقعاً چه مدل‌های Ollamaای دارد؟» — نامِ مدل در کد ثابت نیست؛ این ماژول مدل‌های نصب‌شده
+را می‌خواند و برای هر کار بهترین موجود را برمی‌گرداند: `installed`، `resolve_installed`،
+`candidates`.
+
 Which Ollama models does THIS machine actually have?
 
 The main system has a 12 GB card and a fixed set of pulled models. Hardcoding
@@ -44,6 +47,7 @@ TASK_MODEL_KEY = {
 
 
 def _preferred(task_type: str, conf) -> str:
+    """مدلِ ترجیحیِ یک نوعِ کار (از اولویت/تنظیمات)."""
     from . import priority
 
     kind = priority.TASK_KIND.get(task_type)
@@ -56,6 +60,7 @@ _lock = threading.Lock()
 
 
 def _base_url() -> str:
+    """نشانیِ پایهٔ Ollama از تنظیماتِ `UPMARKET_AI` (بدونِ «/» انتها)."""
     return settings.UPMARKET_AI["OLLAMA_BASE_URL"].rstrip("/")
 
 
@@ -131,10 +136,12 @@ def resolve_installed(preferred: str) -> str | None:
 
 
 def _is_embedding(name: str) -> bool:
+    """True اگر نامِ مدل نشانهٔ مدلِ embedding دارد."""
     return any(marker in name.lower() for marker in EMBEDDING_MARKERS)
 
 
 def _is_vision(name: str) -> bool:
+    """True اگر نامِ مدل نشانهٔ مدلِ بینایی (تصویر) دارد."""
     return any(marker in name.lower() for marker in VISION_MARKERS)
 
 

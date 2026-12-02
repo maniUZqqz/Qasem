@@ -68,6 +68,7 @@ _NUM_UNIT = re.compile(r"^(\d+(?:\.\d+)?)([a-z]+)$")
 
 
 def normalize(text: str) -> str:
+    """نامِ محصول را یکدست می‌کند (ارقام و حروفِ عربی/فارسی، حروفِ کوچک، علامت‌ها)."""
     text = (text or "").translate(_DIGITS).translate(_CHARS)
     text = _DIACRITICS.sub("", text).lower()
     text = _PUNCT.sub(" ", text)
@@ -102,6 +103,7 @@ def tokens(text: str) -> list[str]:
 
 
 def _num(value: str) -> str:
+    """عدد را به شکلِ استانداردِ رشته‌ای درمی‌آورد (۲٫۵ و ۲.۵ یکی)."""
     try:
         number = float(value)
     except ValueError:
@@ -110,6 +112,7 @@ def _num(value: str) -> str:
 
 
 def _is_size(token: str) -> bool:
+    """True اگر توکن «عدد + واحد» است (مثلاً 500ml)."""
     return bool(_NUM_UNIT.match(token))
 
 
@@ -140,9 +143,11 @@ class MatchResult:
 
     @property
     def confident(self) -> bool:
+        """True اگر حکمِ تطبیق «same» (همان محصول) باشد."""
         return self.verdict == "same"
 
     def as_dict(self) -> dict:
+        """نتیجه را به dict تبدیل می‌کند."""
         data = asdict(self)
         data["confident"] = self.confident
         return data
@@ -170,6 +175,7 @@ def match_product(
     shared = [t for t in dict.fromkeys(ours) if t in their_set]
 
     def weight(token: str) -> float:
+        """وزنِ توکن در امتیاز: ۲ برای توکنِ هویتی (نام/مدل/اندازه) و ۱ برای بقیه."""
         return 2.0 if _is_identifying(token) else 1.0
 
     total = sum(weight(t) for t in our_set)

@@ -1,4 +1,8 @@
-"""Capability → provider resolution.
+"""«هر قابلیت را چه کسی انجام می‌دهد؟» — منطقِ کسب‌وکار می‌پرسد «چه کسی می‌تواند TEXT را انجام دهد؟» و
+فهرستِ مرتبِ ارائه‌دهنده‌های حل‌شده (`Resolved`) را می‌گیرد؛ نمی‌داند جواب از ردیفِ دیتابیس آمد یا
+از پیش‌فرضِ `.env`. توابع: `candidates`، `primary`، `api_mode`، `summary`.
+
+Capability → provider resolution.
 
 Business logic asks "who can do TEXT?" and gets an ordered list of resolved
 providers. It never learns whether the answer came from the RTX 3060 in the
@@ -48,6 +52,7 @@ class Resolved:
 
 
 def _conf() -> dict:
+    """دیکشنریِ تنظیماتِ `settings.UPMARKET_AI`."""
     return settings.UPMARKET_AI
 
 
@@ -228,6 +233,9 @@ def _default_for(capability: str) -> Resolved | None:
 
 
 def _from_row(row) -> Resolved:
+    """یک ردیفِ `ModelProvider` را به شیِ `Resolved` تبدیل می‌کند؛ آدرسِ خالیِ ردیفِ Ollama یعنی «هر جا
+    Ollama هست» (روی سرورِ سایتِ بدونِ GPU = سرورِ پردازش).
+    """
     conf = _conf()
     # A blank address on an Ollama row means "wherever Ollama is" — which, on
     # a site server without a GPU, is the processing node, not 127.0.0.1.

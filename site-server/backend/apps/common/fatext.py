@@ -1,4 +1,8 @@
-"""Small Persian-text helpers shared by the checks that read Persian prose.
+"""ابزارهای متنِ فارسی: `en_digits`/`fa_digits` (تبدیلِ ارقام)، `fa_datetime` (تاریخ شمسی)، `normalize`
+(یکدست‌سازیِ نویسه‌ها)، `contains_phrase` (جست‌وجوی عبارت، با گزینهٔ نادیده‌گرفتنِ نفی).
+در بررسی‌های متنیِ فارسی (مثلاً کیفیتِ خروجیِ AI و آزمون‌ها) استفاده می‌شود.
+
+Small Persian-text helpers shared by the checks that read Persian prose.
 
 Why this exists: the same sentence can be typed in several byte-different
 ways — Persian or Arabic-Indic or Latin digits, with or without a half-space

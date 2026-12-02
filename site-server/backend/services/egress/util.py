@@ -1,4 +1,8 @@
-"""Reading what the owner types for a proxy: a URL, ``host:port``, ``user:pass@host:port`` or ``host:port:user:pass``."""
+"""خواندنِ آنچه مالک برای پراکسی می‌نویسد: نشانی (URL)، `host:port`، `user:pass@host:port` یا
+`host:port:user:pass`؛ توابع: `parse`، `clean_fields`، `valid_host`، `is_local_host`.
+
+Reading what the owner types for a proxy: a URL, ``host:port``, ``user:pass@host:port`` or ``host:port:user:pass``.
+"""
 from __future__ import annotations
 
 import ipaddress
@@ -33,6 +37,7 @@ def is_local_host(host: str) -> bool:
 
 
 def valid_host(host: str) -> bool:
+    """True اگر `host` یک نامِ میزبان/IP معتبر باشد (کروشه‌های IPv6 برداشته می‌شود)."""
     host = (host or "").strip().strip("[]")
     if not host or len(host) > 255:
         return False
@@ -44,6 +49,7 @@ def valid_host(host: str) -> bool:
 
 
 def clean_fields(scheme, host, port, username="", password="") -> dict:
+    """نوع، میزبان، پورت، کاربر و رمز را تمیز و اعتبارسنجی می‌کند؛ dict استاندارد یا `ProxyInputError`."""
     scheme = str(scheme or "").strip().lower()
     if scheme not in SCHEMES:
         raise ProxyInputError("نوعِ پراکسی باید یکی از http، https، socks5 یا socks5h باشد.")

@@ -78,14 +78,17 @@ def global_selectors(css, chrome_only=()):
 
 
 def _css_defined(css):
+    """مجموعهٔ نامِ کلاس‌های تعریف‌شده در یک CSS."""
     return set(re.findall(r'\.([A-Za-z][\w-]*)', re.sub(r'{[^{}]*}', '{}', css or '')))
 
 
 def _css_classes(css):
+    """فهرستِ مرتبِ کلاس‌های CSS (بدونِ کلاس‌های `b-…` بلوک‌ساز، حداکثر ۲۰۰)."""
     return sorted({m for m in re.findall(r'\.([a-zA-Z][\w-]*)', css or '') if not m.startswith('b-')})[:200]
 
 
 def _shared(project):
+    """بخش‌های مشترکِ پروژه (header/footer/css) را به dict برمی‌گرداند؛ مقدارِ خالی ⇒ پیش‌فرضِ تولیدکننده."""
     parts = {s.kind: s.content for s in project.shared_parts.all()}
     return {
         'header': parts.get('header') or generator.DEFAULT_HEADER,
@@ -95,6 +98,7 @@ def _shared(project):
 
 
 def _project_ctx(project):
+    """زمینهٔ قالب‌ها (عنوانِ سایت و بخش‌های مشترک) برای رندرِ پیش‌نمایش."""
     sh = _shared(project)
     return {
         'site_title': project.site_title or project.name,
@@ -111,6 +115,7 @@ _engine = None
 
 
 def _tpl_engine():
+    """موتورِ قالبِ جنگوی مستقل (تنبل/یک‌بار) برای اعتبارسنجیِ قالب‌های تولیدشده."""
     global _engine
     if _engine is None:
         _engine = Engine(libraries={'static': 'django.templatetags.static'}, builtins=['django.templatetags.static', 'apps.projects.builder.nb_filters'])
@@ -168,11 +173,15 @@ def validate_template(src, url_names=None, is_css=False, full_file=False):
 
 
 def unified_diff(old, new, label):
+    """Diffِ «قبل/بعد» را به قالبِ unified برای نمایش در پنل می‌سازد."""
     return ''.join(difflib.unified_diff((old or '').splitlines(True), (new or '').splitlines(True),
                                         fromfile='قبل/' + label, tofile='بعد/' + label, n=3))
 
 
 def _add_change(proposal, target, label, old, new, page=None, view=None, url_names=None, order=0, scope_note=False):
+    """یک `AiChange` به پیشنهاد اضافه می‌کند (Diff، اعتبارسنجی، یادداشتِ دامنه)؛ اگر محتوای تازه None
+    بود چیزی نمی‌سازد.
+    """
     if new is None:
         return None
     if isinstance(new, (dict, list)):
@@ -256,6 +265,7 @@ def _call(provider, proposal, system, payload):
 
 # ──────────────────────────────────────────────── اجرای پس‌زمینه
 def _new_proposal(project, task, title, prompt_text):
+    """یک `AiProposal` تازه با وضعیتِ `running` و تنظیماتِ فعلی می‌سازد."""
     cfg = AiSettings.get()
     return AiProposal.objects.create(project=project, task=task, title=title[:200], prompt_text=prompt_text,
                                      status='running',
@@ -263,6 +273,7 @@ def _new_proposal(project, task, title, prompt_text):
 
 
 def _finish(proposal, summary):
+    """پیشنهاد را بسته‌بندی می‌کند: بدونِ تغییر ⇒ `failed`، وگرنه `pending` برای تأییدِ کاربر."""
     proposal.summary = summary or ''
     if not proposal.changes.exists():
         proposal.status = 'failed'
@@ -274,6 +285,7 @@ def _finish(proposal, summary):
 
 
 def _fail(proposal, exc):
+    """پیشنهاد را با پیامِ خطا (حداکثر ۴۰۰۰ نویسه) به `failed` می‌برد."""
     proposal.status = 'failed'
     proposal.error = str(exc)[:4000]
     proposal.save()
@@ -281,7 +293,11 @@ def _fail(proposal, exc):
 
 
 def _launch(proposal, fn, *args):
+    """کارِ AI را در یک نخِ پس‌زمینه اجرا می‌کند؛ خطا ⇒ `_fail`؛ اگر AI در دسترس نبود پیشنهاد در صفِ
+    انتظار (`parking`) می‌ماند.
+    """
     def job():
+        """بدنهٔ نخِ پس‌زمینه: اجرای `fn(proposal, *args)` و پاک‌کردنِ بلیطِ انتظار؛ خطاها مدیریت می‌شوند."""
         try:
             fn(proposal, *args)
             parking.clear(proposal.pk)
@@ -353,6 +369,7 @@ DESIGN_SHELL_FA = """سبکِ طراحیِ انتخاب‌شده در design.sty
 
 
 def _design_style(design):
+    """سبکِ طراحیِ انتخاب‌شده را فقط اگر در فهرستِ سبک‌ها (`styles.STYLES`) باشد برمی‌گرداند."""
     if not design or not design.get('style'):
         return ''
     from apps.projects.builder import styles
@@ -385,6 +402,7 @@ def _rules_for(css, keywords, limit=9000):
 
 
 def _class_tags(text):
+    """نگاشتِ «کلاس ⇒ تگ‌های HTMLی» که از آن استفاده کرده‌اند را از متنِ HTML درمی‌آورد."""
     tags = {}
     for tag, cl in re.findall(r'<([a-zA-Z][\w-]*)\b[^>]*?\bclass="([^"]*)"', text or ''):
         for c in re.split(r'\s+', re.sub(r'{[%{].*?[%}]}', ' ', cl)):
@@ -428,6 +446,7 @@ def css_unknown_classes(added_css, known):
 
 
 def _base_root(css):
+    """بلوکِ `:root{…}` (متغیرهای رنگ) را از CSS جدا می‌کند."""
     m = re.search(r':root\s*{[^}]*}', css or '')
     return m.group(0) if m else ''
 
@@ -442,6 +461,7 @@ def fix_theme_contrast(theme, base):
     from apps.projects.builder.render import contrast
 
     def value(name):
+        """مقدارِ آخرِ یک متغیرِ CSS (`--name`) را از تم یا پایه برمی‌گرداند."""
         found = re.findall(_VAR_DECL % name, theme) or re.findall(_VAR_DECL % name, base)
         return found[-1] if found else None
     dropped = []
@@ -501,6 +521,9 @@ def generate_frontend(project, brief, include_shell=True, page_ids=None, include
 
 
 def _do_generate_frontend(proposal, brief, include_shell, page_ids, include_samples=False, design=None):
+    """کارِ اصلیِ «ساختِ فرانتِ کامل»: برای هر صفحه از AI HTML/CSS می‌گیرد و تغییرها را به `proposal`
+    اضافه می‌کند (در نخِ پس‌زمینه).
+    """
     project = proposal.project
     provider = get_provider()
     ctx = _project_ctx(project)
@@ -610,12 +633,16 @@ SYSTEM_EDIT_FILE = """تو ویرایشگرِ قالب‌های یک پروژه�
 
 
 def edit_page(page, instruction, section=None, design=None):
+    """شروعِ پیشنهادِ ویرایشِ یک صفحه با دستورِ کاربر؛ `AiProposal` را برمی‌گرداند و کار را در پس‌زمینه
+    می‌اندازد.
+    """
     title = ('ویرایشِ %s' % page.title) if page.is_imported else ('ویرایشِ «%s» (/%s)' % (page.title, page.slug))
     prop = _new_proposal(page.project, 'edit_page', title, instruction)
     return _launch(prop, _do_edit_page, page, instruction, section, design)
 
 
 def _do_edit_page(proposal, page, instruction, section, design=None):
+    """بدنهٔ ویرایشِ صفحه: زمینه را می‌سازد، از AI می‌پرسد، خروجی را اعتبارسنجی می‌کند و تغییرها را ثبت می‌کند."""
     project = page.project
     provider = get_provider()
     if page.is_imported:
@@ -656,12 +683,14 @@ def _do_edit_page(proposal, page, instruction, section, design=None):
 
 
 def edit_shared(project, kind, instruction):
+    """شروعِ پیشنهادِ ویرایشِ بخشِ مشترکِ سایت (`kind`) با دستورِ کاربر."""
     part, _ = SharedPart.objects.get_or_create(project=project, kind=kind)
     prop = _new_proposal(project, 'edit_shared', 'ویرایشِ %s' % part.get_kind_display(), instruction)
     return _launch(prop, _do_edit_shared, kind, instruction)
 
 
 def _do_edit_shared(proposal, kind, instruction):
+    """بدنهٔ ویرایشِ بخشِ مشترک؛ CSS همیشه «افزوده» می‌شود تا کلاسی از پایه گم نشود."""
     project = proposal.project
     part, _ = SharedPart.objects.get_or_create(project=project, kind=kind)
     current = part.content if part.content.strip() else _shared(project)[kind]
@@ -688,11 +717,13 @@ def _do_edit_shared(proposal, kind, instruction):
 
 
 def edit_view(view, instruction):
+    """شروعِ پیشنهادِ ویرایشِ قالبِ یک View."""
     prop = _new_proposal(view.app.project, 'edit_view', 'ویرایشِ قالبِ %s.%s' % (view.app.name, view.name), instruction)
     return _launch(prop, _do_edit_view, view, instruction)
 
 
 def _do_edit_view(proposal, view, instruction):
+    """بدنهٔ ویرایشِ قالبِ View با دانستنِ فیلدهای مدل."""
     project = view.app.project
     ctx = _project_ctx(project)
     fields = [{'name': f.name, 'label': f.verbose_name_fa, 'type': f.field_type}
@@ -724,11 +755,15 @@ SYSTEM_MODELS = """تو معمارِ دیتابیسِ یک پروژهٔ Django �
 
 
 def suggest_models(project, description):
+    """شروعِ «پیشنهادِ مدل‌های دیتابیس» بر اساسِ توضیحِ کاربر."""
     prop = _new_proposal(project, 'suggest_models', 'پیشنهادِ مدل', description)
     return _launch(prop, _do_suggest_models, description)
 
 
 def _do_suggest_models(proposal, description):
+    """بدنهٔ پیشنهادِ مدل: با دانستنِ مدل‌های موجودِ پروژه از AI می‌خواهد مدل‌های تازه را پیشنهاد کند؛
+    اگر چیزی نیامد `AiError`.
+    """
     project = proposal.project
     existing = [{'app': a.name, 'models': [{'name': m.name, 'fields': [f.name for f in m.fields.all()]}
                                            for m in a.models.all()]} for a in project.apps.all()]
@@ -853,6 +888,7 @@ def _write_change(change, content):
 
 
 def _current_content(change):
+    """محتوای فعلیِ هدفِ یک `AiChange` (بدنهٔ صفحه، CSS، بخشِ مشترک یا قالبِ View)."""
     t = change.target
     if t in ('page_body', 'page_file') and change.page_id:
         return change.page.body_html
@@ -870,6 +906,7 @@ def _current_content(change):
 
 
 def _regenerate(project, message):
+    """پس از اعمالِ تغییر پروژه را دوباره تولید می‌کند و پیش‌نمایشِ در حال اجرا را می‌بندد؛ `(موفق؟, توضیح)`."""
     ok, summary, detail = gen_services.generate(project, message=message)
     if preview_runner.status(project)[0]:
         preview_runner.stop(project)
@@ -924,6 +961,7 @@ def apply_proposal(proposal, change_ids=None):
 
 
 def reject_proposal(proposal):
+    """پیشنهادِ در انتظار/در حالِ ساخت را رد می‌کند (`rejected`)."""
     if proposal.status in ('pending', 'running'):
         proposal.status = 'rejected'
         proposal.save(update_fields=['status'])

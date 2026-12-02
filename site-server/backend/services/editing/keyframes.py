@@ -1,4 +1,8 @@
-"""Keyframes: easing, evaluation, and ffmpeg expressions.
+"""کلیدفریم: easing، ارزیابی و عبارت‌های ffmpeg. هر ویژگیِ متحرک فهرستی از کلیدهاست `{"t": ثانیه, "v":
+مقدار, "e": نوعِ easing}`؛ `value_at` مقدارِ لحظه‌ای، `expr` عبارتِ ffmpeg، `shifted`/`sliced`
+جابه‌جایی و برش.
+
+Keyframes: easing, evaluation, and ffmpeg expressions.
 
 A property that animates is a list of keys ``{"t": seconds, "v": value, "e": easing}`` — ``t`` counts from the clip's
 own start ON THE TIMELINE (so moving the clip moves its animation), ``e`` is the easing of the segment that LEAVES the
@@ -29,6 +33,9 @@ EASING_TITLES = {
 
 
 def ease(kind: str, u: float) -> float:
+    """تابعِ easing: `u` (۰ تا ۱) را بر اساسِ `kind` (linear، in، out، in-out، …) به مقدارِ هموارشده
+    تبدیل می‌کند.
+    """
     u = 0.0 if u < 0 else 1.0 if u > 1 else u
     if kind == "ease_in":
         return u * u
@@ -67,6 +74,7 @@ def clean_keys(raw, lo: float, hi: float, *, max_t: float = 86400.0) -> list[dic
 
 
 def value_at(keys: list[dict], t: float, default: float) -> float:
+    """مقدارِ ویژگی در لحظهٔ `t` با درون‌یابیِ بین کلیدها؛ بدونِ کلید ⇒ `default`."""
     if not keys:
         return default
     if t <= keys[0]["t"]:
@@ -79,6 +87,7 @@ def value_at(keys: list[dict], t: float, default: float) -> float:
 
 
 def _n(value: float) -> str:
+    """عدد را کوتاه (تا ۵ رقم اعشار، بدونِ صفرِ انتها) برای عبارتِ ffmpeg می‌نویسد."""
     text = f"{float(value):.5f}".rstrip("0").rstrip(".")
     return text if text not in ("", "-0") else "0"
 
@@ -112,6 +121,7 @@ def expr(keys: list[dict], default: float, var: str = "t") -> str:
     else:
         # a long path (motion tracking): a chain would nest 90 deep; a binary search over the segments nests ~7
         def tree(lo: int, hi: int) -> str:
+            """درختِ `if(lt(t,…),…)` دودویی را برای کلیدهای `[lo, hi]` می‌سازد."""
             if lo == hi:
                 return segments[lo][1]
             mid = (lo + hi) // 2
@@ -135,6 +145,7 @@ def sliced(keys: list[dict], t0: float, t1: float) -> list[dict]:
     pts: list[tuple[float, float, str]] = []
 
     def edge(t: float, kind: str) -> None:
+        """نقطهٔ مرزیِ برش (زمان، مقدارِ درون‌یابی‌شده، نوعِ easing) را اضافه می‌کند."""
         pts.append((t, value_at(keys, t, keys[0]["v"]), kind))
 
     def run(a: float, b: float, kind: str) -> None:
@@ -165,5 +176,6 @@ def sliced(keys: list[dict], t0: float, t1: float) -> list[dict]:
 
 
 def _inherit_ease(keys: list[dict], t: float) -> str:
+    """نوعِ easingِ آخرین کلیدِ پیش از `t` (پیش‌فرض linear)."""
     prev = [k for k in keys if k["t"] <= t]
     return prev[-1]["e"] if prev else "linear"

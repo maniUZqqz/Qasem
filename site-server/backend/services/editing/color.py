@@ -1,4 +1,7 @@
-"""Lumetri-style colour for one clip: parameters → ffmpeg filters, and the exact maths so a browser can mirror them.
+"""رنگ به سبکِ Lumetri برای یک کلیپ: پارامترها ⇒ فیلترهای ffmpeg و همان ریاضی تا مرورگر هم بتواند عینِ
+آن را بسازد (`build_filters`، `clean`، `neutral`، `is_neutral`)، با منحنیِ PCHIP و گیرهای نرم.
+
+Lumetri-style colour for one clip: parameters → ffmpeg filters, and the exact maths so a browser can mirror them.
 
 The panel shows sliders (exposure, contrast, highlights, shadows, whites, blacks, temperature, tint, saturation,
 vibrance), three colour wheels, RGB/master curves, six HSL ranges and ~15 looks. The server turns the same numbers into
@@ -161,6 +164,7 @@ LOOKS: dict[str, dict] = {
 
 
 def _num(value, lo, hi, default):
+    """مقدار را به عدد در `[lo, hi]` درمی‌آورد؛ نامعتبر ⇒ `default`."""
     try:
         x = float(value)
     except (TypeError, ValueError):
@@ -171,6 +175,7 @@ def _num(value, lo, hi, default):
 
 
 def _point(raw):
+    """یک نقطهٔ منحنی را از dict/زوج به `(x, y)` تمیز می‌کند."""
     if isinstance(raw, dict):
         raw = (raw.get("x"), raw.get("y"))
     if not isinstance(raw, (list, tuple)) or len(raw) < 2:
@@ -185,6 +190,7 @@ def _point(raw):
 
 
 def _clean_curve(raw) -> list[list[float]]:
+    """فهرستِ نقاطِ منحنی را تمیز، مرتب، بدونِ تکرار و با دو سرِ ثابت برمی‌گرداند."""
     pts: list[tuple[float, float]] = []
     if isinstance(raw, (list, tuple)):
         for item in raw[:24]:
@@ -214,6 +220,7 @@ def _clean_curve(raw) -> list[list[float]]:
 
 
 def neutral() -> dict:
+    """پارامترهای رنگِ خنثی (هیچ تغییری)."""
     return clean(None)
 
 
@@ -273,10 +280,12 @@ def effective(params) -> dict:
 
 
 def _sign(v: float) -> int:
+    """علامتِ عدد (−۱، ۰، ۱)."""
     return (v > 0) - (v < 0)
 
 
 def _edge_slope(h0: float, h1: float, d0: float, d1: float) -> float:
+    """شیبِ انتهایی PCHIP از اختلاف‌های دو بازهٔ مجاور."""
     s = ((2 * h0 + h1) * d0 - h0 * d1) / (h0 + h1)
     if _sign(s) != _sign(d0):
         return 0.0
@@ -308,6 +317,7 @@ def pchip(points):
         m[-1] = _edge_slope(h[-1], h[-2], d[-1], d[-2])
 
     def f(x: float) -> float:
+        """مقدارِ منحنیِ PCHIP در `x` (ثابت بیرونِ بازه)."""
         if x <= xs[0]:
             return ys[0]
         if x >= xs[-1]:
@@ -326,10 +336,12 @@ def pchip(points):
 
 
 def _clamp01(v: float) -> float:
+    """مقدار را در `[0, 1]` نگه می‌دارد."""
     return 0.0 if v < 0 else 1.0 if v > 1 else v
 
 
 def _smootherstep(y: float) -> float:
+    """تابعِ هموارِ درجه پنج ۰⇐۱ (smootherstep)."""
     return y * y * y * (y * (6 * y - 15) + 10)
 
 
@@ -337,11 +349,13 @@ _ZONE_NORM = 256.0 / 27.0
 
 
 def _gains(e: dict) -> tuple[float, float, float]:
+    """بهره‌های RGB را از دما و تینت (`temperature`، `tint`) محاسبه می‌کند."""
     t, n = e["temperature"] / 100.0, e["tint"] / 100.0
     return 1 + 0.20 * t + 0.05 * n, 1 - 0.15 * n, 1 - 0.20 * t + 0.05 * n
 
 
 def _is_identity(curve) -> bool:
+    """True اگر منحنی تقریباً قطر (بدونِ اثر) باشد."""
     return all(abs(p[0] - p[1]) < 1e-4 for p in curve)
 
 
@@ -349,6 +363,7 @@ class _Tone:
     """Prepared per-parameter-set state so 9 (or 256) evaluations do not rebuild the curves."""
 
     def __init__(self, e: dict):
+        """پارامترهای تونال (هایلایت/سایه/روشنایی/…) را نگه می‌دارد."""
         self.e = e
         self.gains = _gains(e)
         self.master = None if _is_identity(e["curves"]["m"]) else pchip(e["curves"]["m"])
@@ -359,6 +374,7 @@ class _Tone:
         self.look_chan = [pchip(lc[c]) if lc and not _is_identity(lc[c]) else None for c in "rgb"]
 
     def value(self, ci: int, x: float) -> float:
+        """مقدارِ خروجیِ کانالِ `ci` در ورودیِ `x` با ترکیبِ همهٔ تنظیم‌های تونال."""
         e = self.e
         y = _clamp01(x * 2.0 ** e["exposure"])
         y = _clamp01(y * self.gains[ci])
@@ -389,6 +405,7 @@ def tone_value(params, channel: str, x: float) -> float:
 
 
 def _tone_points_eff(e: dict) -> dict[str, list[tuple[float, float]]]:
+    """منحنیِ مؤثرِ هر کانال را با نمونه‌برداری از `_Tone` می‌سازد."""
     tone = _Tone(e)
     out = {}
     for ci, ch in enumerate("rgb"):
@@ -409,18 +426,22 @@ def tone_points(params) -> dict[str, list[tuple[float, float]]]:
 
 
 def _f(value) -> str:
+    """عدد را برای فیلترِ ffmpeg کوتاه می‌نویسد."""
     return f"{float(value):.4f}".rstrip("0").rstrip(".") or "0"
 
 
 def _curve_arg(points) -> str:
+    """نقاطِ منحنی را به آرگومانِ فیلترِ `curves` (`x/y x/y …`) تبدیل می‌کند."""
     return " ".join(f"{_f(x)}/{_f(y)}" for x, y in points)
 
 
 def _is_diagonal(points) -> bool:
+    """True اگر همهٔ نقاط روی قطر باشند (بدونِ اثر)."""
     return all(abs(x - y) < 0.0015 for x, y in points)
 
 
 def _nonzero(values) -> bool:
+    """True اگر یکی از مقدارها غیرِ صفر باشد."""
     return any(abs(v) > 1e-6 for v in values)
 
 
@@ -479,6 +500,7 @@ def build_filters(params) -> list[str]:
 
 
 def is_neutral(params) -> bool:
+    """True اگر پارامترها هیچ فیلتری تولید نکنند."""
     return not build_filters(params)
 
 

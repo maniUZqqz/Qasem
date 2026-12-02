@@ -1,4 +1,8 @@
-"""Everything in a video that is not somebody talking.
+"""هر چیزِ ویدیو که حرف‌زدنِ آدم نیست: فضاسازی (bed)، جلوه‌ها (sfx) و کتابخانهٔ صدا. کاتالوگِ
+`CATALOGUE` (انواع صدا)، انتخابِ صدا از کتابخانه/ElevenLabs/روشِ رویه‌ای، تراز بلندی (LUFS) و ساختِ
+`Soundscape` برای یک ویدیو.
+
+Everything in a video that is not somebody talking.
 
 A product video with a voice and nothing else sounds like a slideshow. Real
 footage has a place in it: rain on the window behind the coat, the street
@@ -55,6 +59,10 @@ SPOT = "spot"
 
 @dataclass(frozen=True)
 class SoundKind:
+    """تعریفِ یک نوعِ صدا در کاتالوگ (dataclass): کلید، برچسب، نوع، عبارت‌های جست‌وجو، کلمه‌های کلیدیِ
+    صحنه، حداکثر ثانیه و روشِ رویه‌ای.
+    """
+
     key: str
     label: str
     kind: str
@@ -132,6 +140,8 @@ SPOTS = [k for k, v in CATALOGUE.items() if v.kind == SPOT]
 
 
 class SoundError(Exception):
+    """خطای صدا (فایل ناموجود/ساخت ناموفق)."""
+
     pass
 
 
@@ -161,6 +171,7 @@ def measure_lufs(path) -> float | None:
 
 
 def _library_dir() -> Path:
+    """پوشهٔ کتابخانهٔ صدا (`MEDIA_ROOT/sound_library`)."""
     from django.conf import settings
 
     return Path(settings.MEDIA_ROOT) / "sound_library"
@@ -300,6 +311,7 @@ class Picked:
     loudness: float | None = REFERENCE_LUFS
 
     def credit(self) -> dict:
+        """اطلاعاتِ ذکرِ منبعِ صدای انتخاب‌شده (نامِ صدا، عنوان، موتور، مجوز)."""
         return {
             "sound": CATALOGUE[self.key].label, "title": self.title, "engine": self.engine,
             "licence": self.licence, "creator": self.creator, "source_url": self.source_url,
@@ -342,6 +354,9 @@ def _local_file(field, work: Path | None) -> Path | None:
 
 
 def _from_library(key: str, seed: str, work: Path | None = None) -> Picked | None:
+    """صدایی از کتابخانهٔ داخلی (`SoundClip`) برای دسته‌ی `key` به‌صورتِ تصادفیِ پایدار (با `seed`)
+    برمی‌دارد؛ نبود ⇒ None.
+    """
     from apps.ai.models import SoundClip
 
     rows = list(SoundClip.objects.filter(category=key, is_active=True).order_by("id"))
@@ -467,6 +482,7 @@ AVOID = {
 
 
 def _relevant(key: str, row: dict) -> bool:
+    """آیا ردیفِ نتیجهٔ جست‌وجو (عنوان/برچسب) به این نوعِ صدا مربوط است؟"""
     title = (row.get("title") or "").lower()
     tags = " ".join(str(t.get("name", "")) for t in (row.get("tags") or []) if isinstance(t, dict)).lower()
     text = f"{title} {tags}"
@@ -539,6 +555,7 @@ def fetch_openverse(key: str, *, limit: int = 2, work: Path | None = None) -> li
 
 
 def _elevenlabs(engine, key: str, seconds: float, work: Path) -> Picked | None:
+    """صدا/جلوه را با ElevenLabs (از طریقِ egress) می‌سازد؛ ناموفق/بدونِ کلید ⇒ None."""
     from services import egress
 
     kind = CATALOGUE[key]
@@ -637,6 +654,7 @@ _WORD = re.compile(r"[a-z]+(?: [a-z]+)?")
 
 
 def _scene_text(scene) -> str:
+    """متنِ صحنه (توضیحِ دیداری، حالت، گفتار) برای تطبیق با نوعِ صدا."""
     state = getattr(scene, "state", None) or {}
     parts = [
         getattr(scene, "visual_prompt", "") or "",
@@ -658,6 +676,7 @@ WEAK_WORDS = frozenset({
 
 
 def _score(text: str, kind: SoundKind) -> float:
+    """امتیازِ تطبیقِ متن با کلمه‌های کلیدیِ یک نوعِ صدا."""
     score = 0.0
     for word in kind.keywords:
         # "sprayed", "doors", "pouring" — prompts are written in running
@@ -729,16 +748,20 @@ def plan_scene(scene, *, ambience: bool = True, effects: bool = True) -> dict:
 
 @dataclass
 class Soundscape:
+    """نتیجهٔ ساختِ فضای صوتی: مسیرِ فایل، طرح، فهرستِ ذکرِ منبع و موارد ناموجود."""
+
     path: Path | None
     plan: list[dict] = field(default_factory=list)
     credits: list[dict] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict:
+        """طرح، منابع و ناموجودها را به dict تبدیل می‌کند."""
         return {"plan": self.plan, "credits": self.credits, "missing": self.missing}
 
 
 def _gain(picked: Picked, target_lufs: float) -> float:
+    """بهرهٔ لازم (دسی‌بل) تا صدای انتخاب‌شده به `target_lufs` برسد."""
     return target_lufs - (picked.loudness if picked.loudness is not None else REFERENCE_LUFS)
 
 

@@ -1,4 +1,7 @@
-"""Trends, and the content ideas made from them. §6 of `ایده‌ها پنل.md`.
+"""ترندها و ایده‌های محتوا که از آن‌ها ساخته می‌شود: `Trend` (جهانی)، `TrendIdea` (مخصوصِ فروشگاه)،
+`TrendRefreshState` (وضعیتِ به‌روزرسانی)، `StoreTrendGroups`.
+
+Trends, and the content ideas made from them. §6 of `ایده‌ها پنل.md`.
 
 **Trends are global; ideas are not.** What is trending in Iran today is a public
 fact and the same fact for every shop, so `Trend` rows are shared and fetched
@@ -35,6 +38,8 @@ class Trend(TimeStampedModel):
     seen_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: ترتیب ['-seen_at', 'title']؛ 1 ایندکس؛ 1 قید."""
+
         ordering = ["-seen_at", "title"]
         constraints = [
             models.UniqueConstraint(
@@ -44,6 +49,7 @@ class Trend(TimeStampedModel):
         indexes = [models.Index(fields=["region", "-seen_at"])]
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.title} ({self.region})'`."""
         return f"{self.title} ({self.region})"
 
     @property
@@ -54,6 +60,7 @@ class Trend(TimeStampedModel):
 
     @property
     def region_title(self) -> str:
+        """نامِ فارسیِ منطقهٔ ترند."""
         return trend_source.REGION_TITLES.get(self.region, self.region)
 
     @property
@@ -69,6 +76,7 @@ class Trend(TimeStampedModel):
 
     @property
     def age_hours(self) -> int:
+        """سنِ ترند به ساعت (از آخرین دیده‌شدن)."""
         return int((timezone.now() - self.seen_at).total_seconds() // 3600)
 
 
@@ -76,12 +84,16 @@ class TrendIdea(TimeStampedModel):
     """«با این ترند، برای این محصول، این را بساز». §6.2"""
 
     class Kind(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Kind`: VIDEO='VIDEO'، POST='POST'، STORY='STORY'، CAPTION='CAPTION'."""
+
         VIDEO = "VIDEO", "ویدیو"
         POST = "POST", "پست"
         STORY = "STORY", "استوری"
         CAPTION = "CAPTION", "متن و کپشن"
 
     class State(models.TextChoices):
+        """گزینه‌های ثابت (enum) `State`: OPEN='OPEN'، USED='USED'، DISMISSED='DISMISSED'."""
+
         OPEN = "OPEN", "پیشنهاد"
         USED = "USED", "ساخته شد"
         DISMISSED = "DISMISSED", "رد شد"
@@ -110,14 +122,18 @@ class TrendIdea(TimeStampedModel):
     job_id = models.IntegerField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: ترتیب ['-created_at']؛ 1 ایندکس."""
+
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["store", "state"])]
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.get_kind_display()} · {self.trend.title}'`."""
         return f"{self.get_kind_display()} · {self.trend.title}"
 
     @property
     def expired(self) -> bool:
+        """True اگر ترندِ مربوطه کهنه شده و ایده هنوز باز است."""
         return self.trend.is_stale and self.state == self.State.OPEN
 
 
@@ -137,6 +153,7 @@ class TrendRefreshState(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f"trend refresh ({self.last_trigger or '-'})"`."""
         return f"trend refresh ({self.last_trigger or '-'})"
 
 
@@ -151,4 +168,5 @@ class StoreTrendGroups(TimeStampedModel):
     groups = models.JSONField(default=list, blank=True)
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f"{self.store_id}: {', '.join(self.groups)}"`."""
         return f"{self.store_id}: {', '.join(self.groups)}"

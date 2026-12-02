@@ -1,4 +1,8 @@
-"""The shop's first background music, made by the site itself - so «موسیقیِ زمینه» works on the very first automatic edit, node on or off.
+"""نخستین موسیقیِ زمینهٔ فروشگاه که خودِ سایت می‌سازد (سنتز با numpy) تا «موسیقیِ زمینه» از اولین
+ویرایشِ خودکار کار کند، چه گره روشن باشد چه خاموش: `synthesize`، `write_wav`، `cached_file`،
+`enabled`.
+
+The shop's first background music, made by the site itself - so «موسیقیِ زمینه» works on the very first automatic edit, node on or off.
 
 Why this exists (1405/08/23): the owner's shop had no music in its library at all, so `pick_music` ended every automatic edit with «موسیقیِ هم‌خوان …
 پیدا نشد؛ از «ساخت موسیقی» یکی بساز» and the video was built without music, although he had asked for «a nice background music» and that
@@ -51,6 +55,7 @@ _MIN = (0, 3, 7)
 
 
 def _chord(root: int, shape: tuple[int, ...]) -> list[int]:
+    """نت‌های یک آکورد = ریشه + فاصله‌های شکل."""
     return [root + s for s in shape]
 
 
@@ -83,16 +88,19 @@ TRACKS: list[dict] = [
 
 
 def spec_by_key(key: str) -> dict | None:
+    """مشخصاتِ یک قطعهٔ آغازین را با کلید از `TRACKS` برمی‌گرداند یا None."""
     return next((t for t in TRACKS if t["key"] == key), None)
 
 
 # ------------------------------------------------------------------ synthesis
 
 def _hz(note: float) -> float:
+    """فرکانس (هرتز) نتِ MIDI."""
     return 440.0 * 2.0 ** ((note - 69.0) / 12.0)
 
 
 def _env(n: int, attack: float, release: float, sr: int = SR) -> np.ndarray:
+    """پوشهٔ دامنه (attack/release خطی) به طولِ `n` نمونه."""
     a = max(1, int(attack * sr))
     r = max(1, int(release * sr))
     e = np.ones(n, dtype=np.float32)
@@ -107,10 +115,12 @@ class _Buf:
     """A stereo buffer notes are added into (so no note allocates more than its own length)."""
 
     def __init__(self, seconds: float):
+        """بافرِ استریوِ صفر به طولِ `seconds` ثانیه."""
         self.n = int(seconds * SR)
         self.data = np.zeros((self.n, 2), dtype=np.float32)
 
     def add(self, start: float, sig_l: np.ndarray, sig_r: np.ndarray | None = None, gain: float = 1.0) -> None:
+        """سیگنالِ چپ/راست را از زمانِ `start` با بهرهٔ `gain` به بافر اضافه می‌کند (خارج از بازه نادیده)."""
         i = int(start * SR)
         if i >= self.n or i < 0:
             return
@@ -158,7 +168,9 @@ def _memo(key, make):
 
 
 def _pad_voice(buf: _Buf, start: float, dur: float, notes: list[int], amp: float, soft: bool = False) -> None:
+    """صدای «پد» (زمینهٔ نرم) نت‌های آکورد را در بافر می‌گذارد."""
     def make():
+        """موج پد را با پوشهٔ دامنه می‌سازد."""
         n = int(dur * SR)
         env = _env(n, min(1.6, dur * 0.4), min(2.0, dur * 0.5))
         harm = _PAD_SOFT if soft else _PAD_H[:4]
@@ -177,7 +189,9 @@ def _pad_voice(buf: _Buf, start: float, dur: float, notes: list[int], amp: float
 
 
 def _pluck(buf: _Buf, start: float, dur: float, note: float, amp: float, style: str, pan: float = 0.5) -> None:
+    """صدای «زخمه‌ای» یک نت را در بافر می‌گذارد."""
     def make():
+        """موجِ زخمه با پوشهٔ دامنهٔ کوتاه."""
         tone = _tone(_hz(note), dur, _PLUCKS[style])
         return tone * _env(len(tone), 0.004, min(0.12, dur * 0.4))
 
@@ -186,7 +200,9 @@ def _pluck(buf: _Buf, start: float, dur: float, note: float, amp: float, style: 
 
 
 def _bass(buf: _Buf, start: float, dur: float, note: float, amp: float, punchy: bool) -> None:
+    """صدای باس (ساده یا «پانچی») را در بافر می‌گذارد."""
     def make():
+        """موجِ باس."""
         f = _hz(note)
         n = int(dur * SR)
         t = np.arange(n, dtype=np.float32) / SR
@@ -198,6 +214,7 @@ def _bass(buf: _Buf, start: float, dur: float, note: float, amp: float, punchy: 
 
 
 def _kick(buf: _Buf, start: float, amp: float) -> None:
+    """ضربهٔ کیک را (۰٫۲۸ ثانیه، فرکانسِ نزولی) در بافر می‌گذارد."""
     n = int(0.28 * SR)
     t = np.arange(n, dtype=np.float32) / SR
     freq = 46.0 + 110.0 * np.exp(-t * 28.0)
@@ -208,6 +225,7 @@ def _kick(buf: _Buf, start: float, amp: float) -> None:
 
 
 def _noise_burst(rng: np.random.Generator, dur: float, decay: float, lo_cut: float) -> np.ndarray:
+    """انفجارِ نویز با افتِ نمایی و حذفِ بم‌ها (پایهٔ هت/کلپ)."""
     n = int(dur * SR)
     t = np.arange(n, dtype=np.float32) / SR
     x = rng.standard_normal(n).astype(np.float32)
@@ -218,11 +236,13 @@ def _noise_burst(rng: np.random.Generator, dur: float, decay: float, lo_cut: flo
 
 
 def _hat(buf: _Buf, rng, start: float, amp: float, open_: bool = False) -> None:
+    """صدای هایهت (باز/بسته) را در بافر می‌گذارد."""
     x = _noise_burst(rng, 0.16 if open_ else 0.05, 14.0 if open_ else 60.0, 6000.0)
     buf.add(start, x * 0.5, x * 0.4, amp * 0.5)
 
 
 def _clap(buf: _Buf, rng, start: float, amp: float) -> None:
+    """صدای کلپ را با چند انفجارِ نویز در بافر می‌گذارد."""
     x = _noise_burst(rng, 0.22, 20.0, 1200.0)
     n = len(x)
     t = np.arange(n, dtype=np.float32) / SR
@@ -355,6 +375,7 @@ def synthesize(spec: dict) -> np.ndarray:
 
 
 def write_wav(path: Path, x: np.ndarray, sr: int = SR) -> Path:
+    """آرایهٔ استریو را به WAV ۱۶بیتی می‌نویسد و مسیر را برمی‌گرداند."""
     with wave.open(str(path), "wb") as f:
         f.setnchannels(2)
         f.setsampwidth(2)
@@ -366,6 +387,7 @@ def write_wav(path: Path, x: np.ndarray, sr: int = SR) -> Path:
 # ------------------------------------------------------------------ the cache and the shop's library
 
 def cache_dir() -> Path:
+    """پوشهٔ کشِ موسیقیِ آغازین (`<audio_library>/_starter`)."""
     from services.audio import studio
 
     path = studio.root() / "_starter"
@@ -374,11 +396,13 @@ def cache_dir() -> Path:
 
 
 def cached_file(spec: dict) -> Path:
+    """مسیرِ فایلِ کش‌شدهٔ یک قطعه (`starter_<key>_v<نسخه>.m4a`)."""
     return cache_dir() / f"starter_{spec['key']}_v{STARTER_VERSION}.m4a"
 
 
 @contextmanager
 def _lock():
+    """قفلِ فایلیِ ساختِ هم‌زمان (`.lock` در پوشهٔ کش) تا دو فرآیند یک قطعه را هم‌زمان نسازند."""
     path = cache_dir() / ".lock"
     with open(path, "w") as fh:
         fcntl.flock(fh, fcntl.LOCK_EX)
@@ -407,6 +431,7 @@ def render_track(spec: dict, *, force: bool = False) -> Path:
 
 
 def enabled() -> bool:
+    """آیا موسیقیِ آغازین فعال است؟ (تنظیمات؛ خطا ⇒ False)"""
     try:
         from django.conf import settings
 

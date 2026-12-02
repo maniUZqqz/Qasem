@@ -1,4 +1,7 @@
-"""What went wrong with a proxy, said in Persian, without a single secret in it.
+"""خطای پراکسی به فارسی و بدونِ هیچ رازی: `EgressError`/`EgressTimeout`، `classify` (نوعِ خطا از
+استثنای requests/httpx/socks)، `message_for` (جملهٔ فارسی) و `from_exception`.
+
+What went wrong with a proxy, said in Persian, without a single secret in it.
 
 A ``requests`` / ``httpx`` error quotes the URL it was asking for - and for Telegram the URL contains the bot token - so the
 exception text is NEVER shown or logged by this layer. The only things that reach a message are the proxy's own NAME (chosen by
@@ -33,10 +36,12 @@ class EgressError(requests.RequestException):
     """A proxy-level failure. ``str(exc)`` is the safe Persian message."""
 
     def __init__(self, kind: str, message: str, *, service: str = "", proxy_name: str = ""):
+        """خطای مسیرِ خروج: نوع، پیامِ فارسی، سرویس و نامِ پراکسی."""
         super().__init__(message)
         self.kind, self.message, self.service, self.proxy_name = kind, message, service, proxy_name
 
     def __str__(self) -> str:
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `self.message`."""
         return self.message
 
 
@@ -45,10 +50,14 @@ class EgressTimeout(EgressError, requests.exceptions.Timeout):
 
 
 def _where(route) -> str:
+    """عبارتِ «نام (میزبان:پورت)» پراکسی برای پیام."""
     return f"«{route.name}» ({route.host}:{route.port})" if route.name else f"({route.host}:{route.port})"
 
 
 def message_for(kind: str, route, *, status: int | None = None, target: str = "", detail: str = "") -> str:
+    """جملهٔ فارسیِ دقیق برای هر نوعِ خطا (رد شدن اتصال، رمزِ غلط، زمان‌گذشتن، …) با ذکرِ پراکسی و
+    مقصد؛ هرگز رمز را نمی‌آورد.
+    """
     where = _where(route)
     if kind == "refused":
         return (f"اتصال به پراکسی {where} برقرار نشد (پورت بسته است یا برنامهٔ VPN/پراکسی روشن نیست). "
@@ -90,6 +99,7 @@ def socks_message(exc: socks.SocksError, route, target: str = "") -> tuple[str, 
 
 
 def _chain(exc: BaseException):
+    """زنجیرهٔ علتِ استثنا (`__cause__`/`__context__`) را بدونِ حلقه برمی‌شمارد."""
     seen = set()
     stack = [exc]
     while stack:

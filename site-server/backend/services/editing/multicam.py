@@ -1,4 +1,8 @@
-"""Multicam: line several recordings of the same event up by their sound. §23.4
+"""چندکاره (Multicam): چند ضبط از یک رویداد را با صدایشان هم‌تراز می‌کند — دوربین‌ها هیچ‌وقت هم‌زمان
+شروع نمی‌شوند؛ `offset_between` انحراف را با همبستگیِ متقاطعِ پوشهٔ انرژیِ صدا می‌یابد و `sync` برای
+یک مجموعه اجرا می‌کند.
+
+Multicam: line several recordings of the same event up by their sound. §23.4
 
 Cameras never start together. Each recording's audio is compared with the first one's: a coarse pass on the loudness
 envelope (200 Hz, any distance from the microphone looks alike there) finds the rough delay, a fine pass on the 8 kHz
@@ -21,6 +25,7 @@ MIN_CONFIDENCE = 0.3
 
 
 def _audio(path, max_seconds: float) -> np.ndarray:
+    """صدای فایل را (تا `max_seconds`) به آرایهٔ مونوی float می‌خواند."""
     chunks = []
     for chunk in media_cache._pcm(path, SR, max_seconds=max_seconds):
         chunks.append(chunk.astype(np.float32) / 32768.0)
@@ -30,6 +35,7 @@ def _audio(path, max_seconds: float) -> np.ndarray:
 
 
 def _envelope(x: np.ndarray) -> np.ndarray:
+    """پوشهٔ انرژیِ سیگنال (میانگین بلوک‌های `ENV_HOP`)."""
     n = (len(x) // ENV_HOP) * ENV_HOP
     env = np.abs(x[:n]).reshape(-1, ENV_HOP).mean(axis=1)
     # remove the slow level changes: what the cameras share is the *events*, not the room's hum
@@ -49,6 +55,7 @@ def _xcorr(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 
 def _confidence(c: np.ndarray, peak_idx: int) -> float:
+    """اطمینانِ قلهٔ همبستگی نسبت به پس‌زمینهٔ اطرافش."""
     lo, hi = max(0, peak_idx - 40), min(len(c), peak_idx + 40)
     rest = np.concatenate([c[:lo], c[hi:]]) if hi - lo < len(c) else c
     spread = float(np.std(rest)) + 1e-9

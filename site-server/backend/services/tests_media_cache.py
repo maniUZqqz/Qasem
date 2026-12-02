@@ -1,6 +1,11 @@
-"""Waveform / filmstrip / beats / speech spans (services/editing/media_cache.py) on tiny synthetic media with the real
+"""آزمون‌های «services» — موضوع: media cache (16 آزمون در 6 کلاس).
+کلاس‌ها: CacheTestCase، WaveformTests، FilmstripTests، BeatsTests، SpeechSpanTests، CleanupTests.
+اجرا: `python manage.py test services.tests_media_cache`
+
+Waveform / filmstrip / beats / speech spans (services/editing/media_cache.py) on tiny synthetic media with the real
 ffmpeg: known sines and silences for the waveform, a 120 bpm click track for the beats, tone bursts for the speech spans,
-testsrc2 for the filmstrip — plus the cache itself (hits, invalidation, concurrency, cleanup)."""
+testsrc2 for the filmstrip — plus the cache itself (hits, invalidation, concurrency, cleanup).
+"""
 import os
 import shutil
 import subprocess
@@ -26,6 +31,7 @@ HAVE_FFMPEG = bool(shutil.which(FFMPEG) or shutil.which("ffmpeg")) and np is not
 
 
 def write_wav(path, samples, sr=22050):
+    """ابزارِ کمکیِ آزمون: write wav."""
     data = (np.clip(samples, -1, 1) * 32767).astype("<i2")
     with wave.open(str(path), "wb") as w:
         w.setnchannels(1)
@@ -36,15 +42,18 @@ def write_wav(path, samples, sr=22050):
 
 
 def tone(seconds, amp, freq=440, sr=22050):
+    """ابزارِ کمکیِ آزمون: tone."""
     t = np.arange(int(seconds * sr)) / sr
     return amp * np.sin(2 * np.pi * freq * t)
 
 
 def silence(seconds, sr=22050):
+    """ابزارِ کمکیِ آزمون: silence."""
     return np.zeros(int(seconds * sr))
 
 
 def click_track(path, bpm, seconds, sr=22050, first=0.25):
+    """ابزارِ کمکیِ آزمون: click track."""
     out = np.zeros(int(seconds * sr))
     period = 60.0 / bpm
     rng = np.random.default_rng(7)
@@ -62,12 +71,16 @@ def click_track(path, bpm, seconds, sr=22050, first=0.25):
 
 
 def sh(*args):
+    """ابزارِ کمکیِ آزمون: sh."""
     subprocess.run(list(args), check=True, capture_output=True, stdin=subprocess.DEVNULL)
 
 
 class CacheTestCase(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Cache Test Case» (پایه: SimpleTestCase)."""
+
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ کلاسِ آزمون."""
         super().setUpClass()
         if not HAVE_FFMPEG:
             return
@@ -77,19 +90,24 @@ class CacheTestCase(SimpleTestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ کلاسِ آزمون."""
         if HAVE_FFMPEG:
             cls.override.disable()
             shutil.rmtree(cls.root, ignore_errors=True)
         super().tearDownClass()
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         if not HAVE_FFMPEG:
             self.skipTest("ffmpeg یا numpy نیست")
         mc._cleanup_at = time.monotonic()             # no housekeeping in the middle of an assertion
 
 
 class WaveformTests(CacheTestCase):
+    """مجموعهٔ آزمون‌های «Waveform Tests» (پایه: CacheTestCase)."""
+
     def test_known_sine_and_silence_gaps(self):
+        """آزمون: known sine and silence gaps."""
         wav = write_wav(self.root / "w.wav", np.concatenate([tone(1, 0.5), silence(1), tone(1, 0.25)]))
         result = mc.waveform(wav, per_second=20)
         self.assertAlmostEqual(result["duration"], 3.0, delta=0.1)
@@ -106,6 +124,7 @@ class WaveformTests(CacheTestCase):
         self.assertEqual(max(peaks[: int(0.9 * ps)]), loud)
 
     def test_max_bins_lowers_the_resolution_and_a_second_call_is_a_cache_hit(self):
+        """آزمون: max bins lowers the resolution and a second call is a cache hit."""
         wav = write_wav(self.root / "w2.wav", tone(4, 0.6))
         small = mc.waveform(wav, per_second=25, max_bins=40)
         self.assertLessEqual(len(small["peaks"]), 40)
@@ -119,6 +138,7 @@ class WaveformTests(CacheTestCase):
         self.assertEqual({f: f.stat().st_mtime_ns for f in mc.cache_dir().glob("*.wave.json") if f in before}.keys(), before.keys())
 
     def test_a_changed_file_gets_a_new_entry(self):
+        """آزمون: a changed file gets a new entry."""
         wav = self.root / "w3.wav"
         write_wav(wav, tone(2, 0.8))
         first = mc.waveform(wav)
@@ -130,6 +150,7 @@ class WaveformTests(CacheTestCase):
         self.assertLess(max(second["peaks"]), 0.3)
 
     def test_no_audio_or_missing_file_is_a_persian_error(self):
+        """آزمون: no audio or missing file is a persian error. خطای مورد انتظار: TimelineError."""
         silent = self.root / "novideo_audio.mp4"
         sh(FFMPEG, "-y", "-f", "lavfi", "-i", "color=c=red:s=64x64:r=10:d=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(silent))
         for call in (mc.waveform, mc.beats, mc.speech_spans):
@@ -140,16 +161,19 @@ class WaveformTests(CacheTestCase):
             mc.waveform(self.root / "nope.wav")
 
     def test_four_threads_decode_once(self):
+        """آزمون: four threads decode once."""
         wav = write_wav(self.root / "w4.wav", tone(3, 0.5))
         results, errors = [], []
         real = mc._pcm
         calls = []
 
         def counting(*a, **k):
+            """ابزارِ کمکیِ درونیِ آزمون: counting."""
             calls.append(1)
             return real(*a, **k)
 
         def work():
+            """ابزارِ کمکیِ درونیِ آزمون: work."""
             try:
                 results.append(mc.waveform(wav, per_second=30))
             except Exception as exc:  # noqa: BLE001
@@ -168,8 +192,11 @@ class WaveformTests(CacheTestCase):
 
 
 class FilmstripTests(CacheTestCase):
+    """مجموعهٔ آزمون‌های «Filmstrip Tests» (پایه: CacheTestCase)."""
+
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ کلاسِ آزمون."""
         super().setUpClass()
         if not HAVE_FFMPEG:
             return
@@ -183,6 +210,7 @@ class FilmstripTests(CacheTestCase):
         Image.new("RGB", (120, 80), (200, 40, 40)).save(cls.png)
 
     def test_sprite_count_interval_size_and_the_thumbs_differ_over_time(self):
+        """آزمون: sprite count interval size and the thumbs differ over time."""
         from PIL import Image
 
         s = mc.filmstrip(self.clip, height=40, max_thumbs=4, min_interval=1.0)
@@ -202,6 +230,7 @@ class FilmstripTests(CacheTestCase):
         self.assertGreater(float(first.std()), 10.0, "a real picture, not grey")
 
     def test_min_interval_limits_the_count_and_a_second_call_hits_the_cache(self):
+        """آزمون: min interval limits the count and a second call hits the cache."""
         s = mc.filmstrip(self.clip, height=32, max_thumbs=48, min_interval=2.0)
         self.assertEqual(s["count"], 3)
         self.assertAlmostEqual(s["interval"], 2.0, places=2)
@@ -211,6 +240,7 @@ class FilmstripTests(CacheTestCase):
         self.assertEqual((again["count"], again["w"]), (s["count"], s["w"]))
 
     def test_a_still_image_gives_one_thumbnail_and_audio_only_is_refused(self):
+        """آزمون: a still image gives one thumbnail and audio only is refused. خطای مورد انتظار: TimelineError."""
         s = mc.filmstrip(self.png, height=30)
         self.assertEqual(s["count"], 1)
         self.assertEqual(s["h"], 30)
@@ -220,7 +250,10 @@ class FilmstripTests(CacheTestCase):
 
 
 class BeatsTests(CacheTestCase):
+    """مجموعهٔ آزمون‌های «Beats Tests» (پایه: CacheTestCase)."""
+
     def check_clicks(self, bpm, seconds, tolerance):
+        """ابزارِ کمکیِ آزمون: check clicks."""
         wav = self.root / f"clicks_{bpm}.wav"
         truth = click_track(wav, bpm, seconds)
         result = mc.beats(wav)
@@ -235,18 +268,22 @@ class BeatsTests(CacheTestCase):
         return result
 
     def test_120_bpm_click_track(self):
+        """آزمون: 120 bpm click track."""
         self.check_clicks(120, 10, 3)
 
     def test_90_bpm_click_track(self):
+        """آزمون: 90 bpm click track."""
         self.check_clicks(90, 12, 4)
 
     def test_silence_has_no_beats_and_no_tempo(self):
+        """آزمون: silence has no beats and no tempo."""
         wav = write_wav(self.root / "quiet.wav", silence(5))
         result = mc.beats(wav)
         self.assertEqual(result["beats"], [])
         self.assertIsNone(result["bpm"])
 
     def test_max_beats_keeps_the_strongest_and_the_result_is_cached(self):
+        """آزمون: max beats keeps the strongest and the result is cached."""
         wav = self.root / "clicks_cap.wav"
         click_track(wav, 120, 10)
         capped = mc.beats(wav, max_beats=5)
@@ -257,7 +294,10 @@ class BeatsTests(CacheTestCase):
 
 
 class SpeechSpanTests(CacheTestCase):
+    """مجموعهٔ آزمون‌های «Speech Span Tests» (پایه: CacheTestCase)."""
+
     def test_spans_bridge_short_pauses_and_drop_blips(self):
+        """آزمون: spans bridge short pauses and drop blips."""
         wav = write_wav(self.root / "speech.wav", np.concatenate([
             silence(0.5), tone(1.0, 0.5), silence(1.0), tone(0.7, 0.5), silence(0.2), tone(0.6, 0.5),
             silence(0.4), tone(0.15, 0.5), silence(0.6)]))
@@ -274,6 +314,7 @@ class SpeechSpanTests(CacheTestCase):
         self.assertEqual(len(stricter), 1, "a longer min_gap bridges the one-second pause too")
 
     def test_silent_file_has_no_spans_and_continuous_sound_is_one_span(self):
+        """آزمون: silent file has no spans and continuous sound is one span."""
         self.assertEqual(mc.speech_spans(write_wav(self.root / "s0.wav", silence(2))), [])
         spans = mc.speech_spans(write_wav(self.root / "s1.wav", tone(3, 0.5)))
         self.assertEqual(len(spans), 1)
@@ -282,7 +323,10 @@ class SpeechSpanTests(CacheTestCase):
 
 
 class CleanupTests(CacheTestCase):
+    """مجموعهٔ آزمون‌های «Cleanup Tests» (پایه: CacheTestCase)."""
+
     def test_oldest_go_first_and_recent_entries_stay(self):
+        """آزمون: oldest go first and recent entries stay."""
         folder = mc.cache_dir()
         for p in folder.iterdir():
             p.unlink()
@@ -304,6 +348,7 @@ class CleanupTests(CacheTestCase):
         self.assertEqual([p.name for p in folder.iterdir()], [], "nothing fits in one byte")
 
     def test_cache_dir_lives_under_media_root_and_a_hit_refreshes_the_entry(self):
+        """آزمون: cache dir lives under media root and a hit refreshes the entry."""
         self.assertEqual(mc.cache_dir().parts[-3:], ("generated", "editing", "cache"), mc.cache_dir())
         wav = write_wav(self.root / "touch.wav", tone(1, 0.4))
         mc.waveform(wav)

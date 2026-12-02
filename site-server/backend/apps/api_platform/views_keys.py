@@ -1,4 +1,7 @@
-"""Managing API keys from the panel, and the documentation that goes with them.
+"""مدیریتِ کلیدهای API از پنل + مستنداتِ همان APIها: `APIKeyListView` (فهرست/ساخت)، `APIKeyDetailView`
+(ابطال)، `APIUsageView` (مصرفِ اخیر). دسترسی: SETTINGS فروشگاه.
+
+Managing API keys from the panel, and the documentation that goes with them.
 
 The docs live here rather than in a static page because they describe the
 endpoints this file's neighbours implement — a separate document drifts, and a
@@ -86,10 +89,18 @@ ENDPOINTS = [
 
 
 class APIKeySerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF برای مدلِ `APIKey`.
+    فیلدها: id، name، prefix، scopes، is_active، usable، is_test، is_expired، expires_at، last_used_at … (+2).
+    """
+
     is_expired = serializers.BooleanField(read_only=True)
     usable = serializers.BooleanField(read_only=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: مدلِ APIKey؛ فیلدها id، name، prefix، scopes، is_active، usable،
+        is_test، is_expired، expires_at، last_used_at … (+2).
+        """
+
         model = APIKey
         fields = [
             "id", "name", "prefix", "scopes", "is_active", "usable", "is_test",
@@ -103,6 +114,9 @@ class APIKeyListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """کلیدهای فروشگاه (با پیشوند، بدونِ مقدارِ کامل) + مستنداتِ endpointها (`endpoints`)، نشانیِ
+        پایه، نامِ هدر و توضیحِ محیطِ تست.
+        """
         store = access.get_store(request.user, store_id, access.SETTINGS, write=False)
         return Response({
             "keys": APIKeySerializer(store.api_keys.all(), many=True).data,
@@ -126,6 +140,9 @@ class APIKeyListView(APIView):
         })
 
     def post(self, request, store_id):
+        """کلیدِ تازه با نام/دامنه/انقضا می‌سازد؛ مقدارِ کاملِ کلید فقط همین یک‌بار برگردانده می‌شود
+        (در دیتابیس فقط هش می‌ماند).
+        """
         store = access.get_store(request.user, store_id, access.SETTINGS)
 
         name = str(request.data.get("name", "")).strip()
@@ -169,9 +186,12 @@ class APIKeyListView(APIView):
 
 
 class APIKeyDetailView(APIView):
+    """DELETE برای ابطالِ یک کلید (نه حذف)."""
+
     permission_classes = [IsAuthenticated]
 
     def delete(self, request, store_id, pk):
+        """کلید را ابطال می‌کند (حذف نمی‌شود تا لاگِ فراخوانی‌ها همچنان به آن اشاره کند)؛ پاسخ ۲۰۴."""
         store = access.get_store(request.user, store_id, access.SETTINGS)
         key = get_object_or_404(APIKey, pk=pk, store=store)
 
@@ -189,6 +209,9 @@ class APIUsageView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """۱۰۰ فراخوانیِ آخرِ APIِ فروشگاه (endpoint، وضعیت، مدت به میلی‌ثانیه، خطا، نامِ کلید، زمان)
+        به‌همراهِ شمارِ کل و شمارِ ناموفق‌ها.
+        """
         store = access.get_store(request.user, store_id, access.SETTINGS, write=False)
         rows = (
             APICall.objects.filter(store=store).select_related("key")[:100]

@@ -1,4 +1,8 @@
-"""The §23.4 effects: rotate, watermark, blur, sharpen, vignette, transition.
+"""آزمون‌های «services» — موضوع: effects (18 آزمون در 2 کلاس).
+کلاس‌ها: EffectBuildTests، EffectRenderTests.
+اجرا: `python manage.py test services.tests_effects`
+
+The §23.4 effects: rotate, watermark, blur, sharpen, vignette, transition.
 
 These are tested against **real ffmpeg**, not against the strings they build.
 Every bug they had was one a string comparison would have passed:
@@ -26,6 +30,7 @@ from services.video.ffmpeg import FFMPEG, VideoProcessingError, probe_duration
 
 
 def _ffmpeg_missing() -> bool:
+    """ابزارِ کمکیِ آزمون: ffmpeg missing."""
     try:
         subprocess.run([FFMPEG, "-version"], capture_output=True, check=True)
     except (OSError, subprocess.CalledProcessError):
@@ -37,12 +42,14 @@ class EffectBuildTests(unittest.TestCase):
     """The parts that need no ffmpeg: registration, clamping, refusals."""
 
     def test_every_new_effect_is_registered(self):
+        """آزمون: every new effect is registered."""
         for key in ("rotate", "watermark", "blur_region", "sharpen",
                     "vignette", "transition"):
             self.assertIn(key, tools.TOOLS)
             self.assertIn(key, [t["key"] for t in tools.catalogue()])
 
     def test_an_empty_watermark_is_refused_not_rendered_blank(self):
+        """آزمون: an empty watermark is refused not rendered blank. خطای مورد انتظار: ToolError."""
         with self.assertRaises(ToolError):
             tools.TOOLS["watermark"].build({
                 "text": "   ", "position": "br", "size": 28, "opacity": 0.5,
@@ -59,6 +66,7 @@ class EffectBuildTests(unittest.TestCase):
         self.assertNotIn("a:b,c[d]", out)
 
     def test_two_regions_get_different_pad_names(self):
+        """آزمون: two regions get different pad names."""
         build = tools.TOOLS["blur_region"].build
         base = {"width": 20, "height": 20, "strength": 6}
         first = build({**base, "x": 5, "y": 5})
@@ -69,6 +77,7 @@ class EffectBuildTests(unittest.TestCase):
         self.assertEqual(first, build({**base, "x": 5, "y": 5}))
 
     def test_a_region_outside_the_frame_is_refused(self):
+        """آزمون: a region outside the frame is refused. خطای مورد انتظار: ToolError."""
         with self.assertRaises(ToolError):
             tools.TOOLS["blur_region"].build({
                 "x": 100, "y": 0, "width": 20, "height": 20, "strength": 6,
@@ -83,10 +92,12 @@ class EffectBuildTests(unittest.TestCase):
         self.assertIn("crop=iw*0.6", out)
 
     def test_rotate_only_offers_quarter_turns(self):
+        """آزمون: rotate only offers quarter turns. خطای مورد انتظار: ToolError."""
         with self.assertRaises(ToolError):
             tools.validate_one({"tool": "rotate", "params": {"degrees": "45"}})
 
     def test_an_out_of_range_strength_is_clamped_and_noted(self):
+        """آزمون: an out of range strength is clamped and noted."""
         operation = tools.validate_one({
             "tool": "blur_region",
             "params": {"x": 0, "y": 0, "width": 20, "height": 20, "strength": 99},
@@ -101,6 +112,7 @@ class EffectRenderTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ کلاسِ آزمون."""
         cls.tmp = Path(tempfile.mkdtemp())
         cls.source = cls.tmp / "source.mp4"
         subprocess.run(
@@ -113,6 +125,7 @@ class EffectRenderTests(unittest.TestCase):
         )
 
     def render(self, raw, name):
+        """ابزارِ کمکیِ آزمون: render."""
         operations, refused = tools.validate(raw, duration=3.0, has_audio=True)
         self.assertEqual(refused, [])
         plan = edl_mod.build(self.source, operations, duration=3.0, has_audio=True)
@@ -122,14 +135,17 @@ class EffectRenderTests(unittest.TestCase):
         return out
 
     def test_rotate(self):
+        """آزمون: rotate."""
         self.render([{"tool": "rotate", "params": {"degrees": "90"}}], "rotate")
 
     def test_watermark(self):
+        """آزمون: watermark."""
         self.render(
             [{"tool": "watermark", "params": {"text": "آپ‌مارکت: تست"}}], "watermark",
         )
 
     def test_sharpen_and_vignette(self):
+        """آزمون: sharpen and vignette."""
         self.render(
             [{"tool": "sharpen", "params": {"amount": 1.0}},
              {"tool": "vignette", "params": {"strength": 0.5}}],
@@ -137,12 +153,14 @@ class EffectRenderTests(unittest.TestCase):
         )
 
     def test_transition(self):
+        """آزمون: transition."""
         self.render(
             [{"tool": "transition", "params": {"at": 1.5, "duration": 0.4}}],
             "transition",
         )
 
     def test_blur_region(self):
+        """آزمون: blur region."""
         self.render(
             [{"tool": "blur_region",
               "params": {"x": 10, "y": 10, "width": 30, "height": 30}}],
@@ -159,6 +177,7 @@ class EffectRenderTests(unittest.TestCase):
         )
 
     def test_two_blurs_in_one_plan(self):
+        """آزمون: two blurs in one plan."""
         self.render(
             [{"tool": "blur_region",
               "params": {"x": 5, "y": 5, "width": 20, "height": 20}},
@@ -188,6 +207,7 @@ class EffectRenderTests(unittest.TestCase):
         self.assertFalse(any("[" in f for f in plan.video_filters))
 
     def test_all_of_them_together(self):
+        """آزمون: all of them together."""
         self.render(
             [{"tool": "rotate", "params": {"degrees": "180"}},
              {"tool": "vignette", "params": {"strength": 0.3}},

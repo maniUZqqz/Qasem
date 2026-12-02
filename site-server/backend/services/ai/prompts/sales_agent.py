@@ -1,4 +1,6 @@
-"""
+"""پرامپتِ عاملِ فروش (فاز ۷): عامل فقط قیمت/موجودی/ارسال/قوانینی را بگوید که در دادهٔ داده‌شده هست؛
+ثبتِ سفارش فقط با تأیید. توابع: `build_sales_prompt`، `validate_sales`.
+
 Versioned prompt for the AI sales agent (Phase 7).
 
 Hard rule: the agent may only state prices, stock, shipping and policies that
@@ -130,6 +132,7 @@ def build_sales_prompt(
 
 
 def _coerce_int(value):
+    """مقدار را به int تبدیل می‌کند یا None اگر ممکن نبود."""
     try:
         return int(value)
     except (TypeError, ValueError):

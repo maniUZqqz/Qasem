@@ -1,4 +1,9 @@
-"""Competitors, real profit, and suggestions a shop can audit.
+"""آزمون‌های «ai» — موضوع: opportunities (31 آزمون در 7 کلاس).
+کلاس‌ها: ProfitMathTests، ProfitReportTests، CompetitorTests، SuggestionTests، RefreshTests،
+CompetitorAPITests، OpportunityAPITests.
+اجرا: `python manage.py test apps.ai.tests_opportunities`
+
+Competitors, real profit, and suggestions a shop can audit.
 
 The rule running through all of it: **a missing cost price is "unknown", never
 "free"**. Treating it as zero reports the whole selling price as margin, which
@@ -21,7 +26,10 @@ from .competitor_models import Competitor, CompetitorProduct, Opportunity
 
 
 class ProfitMathTests(TestCase):
+    """مجموعهٔ آزمون‌های «Profit Math Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.owner = User.objects.create_user("profit-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه سود")
 
@@ -33,6 +41,7 @@ class ProfitMathTests(TestCase):
         self.assertIsNone(product.margin_percent)
 
     def test_profit_and_margin_from_real_numbers(self):
+        """آزمون: profit and margin from real numbers."""
         product = Product.objects.create(
             store=self.store, name="کفش", price=1000, cost_price=600,
         )
@@ -40,12 +49,14 @@ class ProfitMathTests(TestCase):
         self.assertEqual(product.margin_percent, 40.0)
 
     def test_a_product_sold_below_cost_reports_a_negative_margin(self):
+        """آزمون: a product sold below cost reports a negative margin."""
         product = Product.objects.create(
             store=self.store, name="ضرر", price=500, cost_price=800,
         )
         self.assertLess(product.margin_percent, 0)
 
     def test_a_free_product_does_not_divide_by_zero(self):
+        """آزمون: a free product does not divide by zero."""
         product = Product.objects.create(
             store=self.store, name="هدیه", price=0, cost_price=100,
         )
@@ -53,12 +64,16 @@ class ProfitMathTests(TestCase):
 
 
 class ProfitReportTests(TestCase):
+    """مجموعهٔ آزمون‌های «Profit Report Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.owner = User.objects.create_user("report-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه گزارش")
         self.customer = Customer.objects.create(store=self.store, name="مشتری")
 
     def _sell(self, product, quantity):
+        """ابزارِ کمکیِ آزمون: sell."""
         order = Order.objects.create(
             store=self.store, customer=self.customer,
             status=Order.Status.CONFIRMED, total=product.price * quantity,
@@ -70,6 +85,7 @@ class ProfitReportTests(TestCase):
         return order
 
     def test_revenue_and_profit_are_separate_numbers(self):
+        """آزمون: revenue and profit are separate numbers."""
         product = Product.objects.create(
             store=self.store, name="کفش", price=1000, cost_price=600,
         )
@@ -105,6 +121,7 @@ class ProfitReportTests(TestCase):
         self.assertIsNone(report["total_profit"])
 
     def test_only_confirmed_orders_count(self):
+        """آزمون: only confirmed orders count."""
         product = Product.objects.create(
             store=self.store, name="کفش", price=1000, cost_price=500,
         )
@@ -135,11 +152,15 @@ class ProfitReportTests(TestCase):
 
 
 class CompetitorTests(TestCase):
+    """مجموعهٔ آزمون‌های «Competitor Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.owner = User.objects.create_user("comp-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه رقبا")
 
     def test_a_competitor_with_no_analysis_is_stale(self):
+        """آزمون: a competitor with no analysis is stale."""
         rival = Competitor.objects.create(store=self.store, name="رقیب")
         self.assertTrue(rival.is_stale)
 
@@ -153,12 +174,14 @@ class CompetitorTests(TestCase):
         self.assertTrue(rival.is_stale)
 
     def test_a_fresh_analysis_is_not_stale(self):
+        """آزمون: a fresh analysis is not stale."""
         rival = Competitor.objects.create(
             store=self.store, name="رقیب", analysed_at=timezone.now(),
         )
         self.assertFalse(rival.is_stale)
 
     def test_one_competitor_name_per_store(self):
+        """آزمون: one competitor name per store. خطای مورد انتظار: IntegrityError."""
         from django.db import IntegrityError
 
         Competitor.objects.create(store=self.store, name="دیجی‌کالا")
@@ -166,6 +189,7 @@ class CompetitorTests(TestCase):
             Competitor.objects.create(store=self.store, name="دیجی‌کالا")
 
     def test_two_shops_may_track_the_same_competitor(self):
+        """آزمون: two shops may track the same competitor."""
         other = Store.objects.create(owner=self.owner, name="فروشگاه دوم")
         Competitor.objects.create(store=self.store, name="دیجی‌کالا")
         Competitor.objects.create(store=other, name="دیجی‌کالا")
@@ -173,12 +197,16 @@ class CompetitorTests(TestCase):
 
 
 class SuggestionTests(TestCase):
+    """مجموعهٔ آزمون‌های «Suggestion Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.owner = User.objects.create_user("sugg-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه پیشنهاد")
         self.customer = Customer.objects.create(store=self.store, name="مشتری")
 
     def _sell(self, product, quantity):
+        """ابزارِ کمکیِ آزمون: sell."""
         order = Order.objects.create(
             store=self.store, customer=self.customer,
             status=Order.Status.CONFIRMED, total=product.price * quantity,
@@ -188,6 +216,7 @@ class SuggestionTests(TestCase):
         )
 
     def _kinds(self):
+        """ابزارِ کمکیِ آزمون: kinds."""
         return {s["kind"] for s in opportunities.suggest(self.store)}
 
     def test_a_missing_cost_price_is_the_highest_priority_suggestion(self):
@@ -198,6 +227,7 @@ class SuggestionTests(TestCase):
         self.assertEqual(top["kind"], Opportunity.Kind.INVENTORY)
 
     def test_being_priced_above_a_competitor_is_flagged_with_both_numbers(self):
+        """آزمون: being priced above a competitor is flagged with both numbers."""
         product = Product.objects.create(
             store=self.store, name="کفش", price=1500, cost_price=500,
         )
@@ -215,6 +245,7 @@ class SuggestionTests(TestCase):
         self.assertEqual(pricing[0]["evidence"]["our_price"], 1500)
 
     def test_a_small_price_gap_is_not_worth_mentioning(self):
+        """آزمون: a small price gap is not worth mentioning."""
         product = Product.objects.create(
             store=self.store, name="کفش", price=1050, cost_price=500,
         )
@@ -238,6 +269,7 @@ class SuggestionTests(TestCase):
         self.assertIn("اگر عمدی نیست", thin[0]["action"])
 
     def test_stock_that_does_not_move_suggests_content_not_a_discount(self):
+        """آزمون: stock that does not move suggests content not a discount."""
         Product.objects.create(
             store=self.store, name="خوابیده", price=1000, cost_price=500,
             stock_quantity=20,
@@ -262,11 +294,15 @@ class SuggestionTests(TestCase):
 
 
 class RefreshTests(TestCase):
+    """مجموعهٔ آزمون‌های «Refresh Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.owner = User.objects.create_user("refresh-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه بازسازی")
 
     def test_running_twice_does_not_duplicate(self):
+        """آزمون: running twice does not duplicate."""
         Product.objects.create(store=self.store, name="کفش", price=1000)
         opportunities.refresh(self.store)
         first = Opportunity.objects.filter(store=self.store).count()
@@ -311,13 +347,17 @@ class RefreshTests(TestCase):
 
 
 class CompetitorAPITests(TestCase):
+    """مجموعهٔ آزمون‌های «Competitor APITests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.owner = User.objects.create_user("capi-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه API رقبا")
         self.client.force_login(self.owner)
         self.url = f"/api/v1/stores/{self.store.id}/competitors/"
 
     def test_add_and_list_a_competitor(self):
+        """آزمون: add and list a competitor. وضعیتِ مورد انتظار: 201."""
         created = self.client.post(
             self.url, {"name": "دیجی‌کالا", "kind": "MARKETPLACE"},
             content_type="application/json",
@@ -327,6 +367,7 @@ class CompetitorAPITests(TestCase):
         self.assertEqual(listed[0]["name"], "دیجی‌کالا")
 
     def test_a_duplicate_name_is_refused_clearly(self):
+        """آزمون: a duplicate name is refused clearly. وضعیتِ مورد انتظار: 409."""
         self.client.post(self.url, {"name": "ترب"}, content_type="application/json")
         again = self.client.post(self.url, {"name": "ترب"}, content_type="application/json")
         self.assertEqual(again.status_code, 409)
@@ -355,13 +396,17 @@ class CompetitorAPITests(TestCase):
         self.assertFalse(Competitor.objects.get(pk=created["id"]).is_active)
 
     def test_a_stranger_sees_nothing(self):
+        """آزمون: a stranger sees nothing. وضعیتِ مورد انتظار: 404."""
         stranger = User.objects.create_user("capi-stranger", password="x")
         self.client.force_login(stranger)
         self.assertEqual(self.client.get(self.url).status_code, 404)
 
 
 class OpportunityAPITests(TestCase):
+    """مجموعهٔ آزمون‌های «Opportunity APITests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.owner = User.objects.create_user("oapi-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه فرصت")
         Product.objects.create(store=self.store, name="کفش", price=1000)
@@ -369,11 +414,13 @@ class OpportunityAPITests(TestCase):
         self.url = f"/api/v1/stores/{self.store.id}/opportunities/"
 
     def test_refreshing_produces_suggestions(self):
+        """آزمون: refreshing produces suggestions. وضعیتِ مورد انتظار: 200."""
         response = self.client.post(self.url, {}, content_type="application/json")
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["opportunities"])
 
     def test_dismissing_removes_it_from_the_open_list(self):
+        """آزمون: dismissing removes it from the open list."""
         self.client.post(self.url, {}, content_type="application/json")
         row = Opportunity.objects.filter(store=self.store).first()
         self.client.patch(
@@ -384,6 +431,7 @@ class OpportunityAPITests(TestCase):
         self.assertNotIn(row.pk, [r["id"] for r in open_rows])
 
     def test_the_profit_report_is_reachable(self):
+        """آزمون: the profit report is reachable. وضعیتِ مورد انتظار: 200."""
         response = self.client.get(f"/api/v1/stores/{self.store.id}/profit/")
         self.assertEqual(response.status_code, 200)
         self.assertIn("missing_cost", response.json())

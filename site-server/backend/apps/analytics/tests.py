@@ -1,3 +1,8 @@
+"""آزمون‌های «analytics» — موضوع: عمومی (4 آزمون در 1 کلاس).
+کلاس‌ها: AnalyticsTests.
+اجرا: `python manage.py test apps.analytics.tests`
+"""
+
 from decimal import Decimal
 
 from django.contrib.auth.models import User
@@ -10,7 +15,10 @@ from apps.stores.models import Store
 
 
 class AnalyticsTests(APITestCase):
+    """مجموعهٔ آزمون‌های «Analytics Tests» (پایه: APITestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Alice Shop")
         self.product = Product.objects.create(store=self.store, name="کفش", price=100)
@@ -31,6 +39,7 @@ class AnalyticsTests(APITestCase):
         self.client.force_authenticate(user=self.user)
 
     def test_overview_returns_real_counts(self):
+        """آزمون: overview returns real counts. وضعیتِ مورد انتظار: 200."""
         resp = self.client.get(f"/api/v1/stores/{self.store.id}/analytics/")
         self.assertEqual(resp.status_code, 200, resp.content)
         data = resp.data
@@ -44,6 +53,7 @@ class AnalyticsTests(APITestCase):
         self.assertEqual(data["ai"]["requests"], 0)
 
     def test_timeseries_covers_every_day(self):
+        """آزمون: timeseries covers every day. وضعیتِ مورد انتظار: 200."""
         resp = self.client.get(f"/api/v1/stores/{self.store.id}/analytics/timeseries/?days=7")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data["days"], 7)
@@ -53,12 +63,14 @@ class AnalyticsTests(APITestCase):
         self.assertEqual(today["orders"], 2)
 
     def test_tenancy(self):
+        """آزمون: tenancy. وضعیتِ مورد انتظار: 404."""
         bob = User.objects.create_user("bob", password="Str0ngPass!x")
         bob_store = Store.objects.create(owner=bob, name="Bob Shop")
         resp = self.client.get(f"/api/v1/stores/{bob_store.id}/analytics/")
         self.assertEqual(resp.status_code, 404)
 
     def test_sales_dashboard_returns_real_numbers(self):
+        """آزمون: sales dashboard returns real numbers. وضعیتِ مورد انتظار: 200."""
         from apps.customers.models import OrderItem, SupportTicket
 
         confirmed = Order.objects.filter(

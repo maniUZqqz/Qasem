@@ -1,4 +1,8 @@
-"""What the data policy actually does when a job asks for a provider.
+"""آزمون‌های «ai» — موضوع: gateway (29 آزمون در 3 کلاس).
+کلاس‌ها: PolicyResolutionTests، NarrationPolicyTests، PolicyAPITests.
+اجرا: `python manage.py test apps.ai.tests_gateway`
+
+What the data policy actually does when a job asks for a provider.
 
 The rule under test throughout: a store that said its data stays home gets a
 clear refusal, never a quiet external call. Every assertion here is the
@@ -14,6 +18,7 @@ from .models import ModelProvider, StoreAIPolicy
 
 
 def _local_row(**kwargs):
+    """ابزارِ کمکیِ آزمون: local row."""
     defaults = dict(
         capability=ModelProvider.Capability.TEXT,
         kind=ModelProvider.Kind.OLLAMA,
@@ -26,6 +31,7 @@ def _local_row(**kwargs):
 
 
 def _external_row(**kwargs):
+    """ابزارِ کمکیِ آزمون: external row."""
     defaults = dict(
         capability=ModelProvider.Capability.TEXT,
         kind=ModelProvider.Kind.OPENAI,
@@ -40,19 +46,24 @@ def _external_row(**kwargs):
 
 
 class PolicyResolutionTests(TestCase):
+    """مجموعهٔ آزمون‌های «Policy Resolution Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.user = User.objects.create_user("shopkeeper", password="x")
         self.store = Store.objects.create(owner=self.user, name="فروشگاه تست")
 
     # ---- defaults --------------------------------------------------------
 
     def test_store_without_a_row_uses_the_platform_default(self):
+        """آزمون: store without a row uses the platform default."""
         policy = gateway.policy_for(self.store)
         self.assertEqual(policy.mode, gateway.HYBRID)
         self.assertTrue(policy.is_default)
 
     @override_settings(UPMARKET_AI={**{}, "AI_DEFAULT_POLICY": "LOCAL_ONLY"})
     def test_platform_default_is_configurable(self):
+        """آزمون: platform default is configurable."""
         self.assertEqual(gateway.policy_for(self.store).mode, gateway.LOCAL_ONLY)
 
     @override_settings(UPMARKET_AI={"AI_DEFAULT_POLICY": "NONSENSE"})
@@ -63,6 +74,7 @@ class PolicyResolutionTests(TestCase):
     # ---- Local Only ------------------------------------------------------
 
     def test_local_only_refuses_an_external_provider(self):
+        """آزمون: local only refuses an external provider. خطای مورد انتظار: gateway.PolicyBlocked."""
         _external_row()
         StoreAIPolicy.objects.create(store=self.store, mode=StoreAIPolicy.Mode.LOCAL_ONLY)
         with self.assertRaises(gateway.PolicyBlocked) as caught:
@@ -70,6 +82,7 @@ class PolicyResolutionTests(TestCase):
         self.assertIn("فقط لوکال", str(caught.exception))
 
     def test_local_only_still_uses_a_local_provider(self):
+        """آزمون: local only still uses a local provider."""
         _local_row()
         _external_row()
         StoreAIPolicy.objects.create(store=self.store, mode=StoreAIPolicy.Mode.LOCAL_ONLY)
@@ -96,6 +109,7 @@ class PolicyResolutionTests(TestCase):
     # ---- Approved External -----------------------------------------------
 
     def test_approved_external_rejects_an_unvetted_provider(self):
+        """آزمون: approved external rejects an unvetted provider. خطای مورد انتظار: gateway.PolicyBlocked."""
         _external_row(is_approved=False)
         StoreAIPolicy.objects.create(
             store=self.store, mode=StoreAIPolicy.Mode.APPROVED_EXTERNAL
@@ -105,6 +119,7 @@ class PolicyResolutionTests(TestCase):
         self.assertIn("تأیید نشده", str(caught.exception))
 
     def test_approved_external_accepts_a_vetted_provider(self):
+        """آزمون: approved external accepts a vetted provider."""
         _external_row(
             is_approved=True,
             data_location=ModelProvider.DataLocation.EU,
@@ -135,12 +150,16 @@ class PolicyResolutionTests(TestCase):
         self.assertIn("پیام", str(caught.exception))
 
     def test_product_data_may_go_external_while_customer_data_may_not(self):
+        """آزمون: product data may go external while customer data may not. خطای مورد انتظار:
+        gateway.PolicyBlocked.
+        """
         _external_row(priority=1)
         self.assertFalse(gateway.resolve(providers.TEXT, self.store, gateway.PRODUCT).is_local)
         with self.assertRaises(gateway.PolicyBlocked):
             gateway.resolve(providers.TEXT, self.store, gateway.CUSTOMER)
 
     def test_owner_can_opt_in_to_sending_customer_messages(self):
+        """آزمون: owner can opt in to sending customer messages."""
         _external_row(
             priority=1,
             allowed_data=[
@@ -175,6 +194,7 @@ class PolicyResolutionTests(TestCase):
     # ---- defaults on a fresh provider row --------------------------------
 
     def test_blank_allow_list_is_narrow_for_external_and_wide_for_local(self):
+        """آزمون: blank allow list is narrow for external and wide for local."""
         external = _external_row()
         local = _local_row()
         self.assertNotIn(ModelProvider.DataClass.CUSTOMER, external.effective_allowed_data)
@@ -194,6 +214,7 @@ class PolicyResolutionTests(TestCase):
     # ---- explain ---------------------------------------------------------
 
     def test_explain_names_the_reason_instead_of_just_failing(self):
+        """آزمون: explain names the reason instead of just failing."""
         _external_row()
         StoreAIPolicy.objects.create(store=self.store, mode=StoreAIPolicy.Mode.LOCAL_ONLY)
         rows = {r["capability"]: r for r in gateway.explain(self.store)}
@@ -201,6 +222,7 @@ class PolicyResolutionTests(TestCase):
         self.assertIn("فقط لوکال", rows["TEXT"]["reason"])
 
     def test_explain_reports_where_an_external_provider_processes_data(self):
+        """آزمون: explain reports where an external provider processes data."""
         _external_row(
             is_approved=True,
             data_location=ModelProvider.DataLocation.US,
@@ -222,10 +244,12 @@ class NarrationPolicyTests(TestCase):
     """
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.user = User.objects.create_user("narrator", password="x")
         self.store = Store.objects.create(owner=self.user, name="فروشگاه صدا")
 
     def test_a_local_only_store_never_narrates_through_an_external_service(self):
+        """آزمون: a local only store never narrates through an external service."""
         from services.audio.tts import TTSError, get_tts_provider
 
         StoreAIPolicy.objects.create(store=self.store, mode=StoreAIPolicy.Mode.LOCAL_ONLY)
@@ -242,6 +266,7 @@ class NarrationPolicyTests(TestCase):
         )
 
     def test_hybrid_store_still_gets_narration(self):
+        """آزمون: hybrid store still gets narration."""
         from services.audio.tts import get_tts_provider
 
         self.assertEqual(get_tts_provider(language="fa", store=self.store).name, "edge")
@@ -256,13 +281,17 @@ class NarrationPolicyTests(TestCase):
 
 
 class PolicyAPITests(TestCase):
+    """مجموعهٔ آزمون‌های «Policy APITests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.user = User.objects.create_user("api-owner", password="x")
         self.other = User.objects.create_user("stranger", password="x")
         self.store = Store.objects.create(owner=self.user, name="فروشگاه API")
         self.url = f"/api/v1/stores/{self.store.id}/ai-policy/"
 
     def test_owner_sees_the_effective_policy(self):
+        """آزمون: owner sees the effective policy. وضعیتِ مورد انتظار: 200."""
         self.client.force_login(self.user)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
@@ -270,6 +299,7 @@ class PolicyAPITests(TestCase):
         self.assertTrue(response.json()["is_platform_default"])
 
     def test_owner_can_switch_to_local_only(self):
+        """آزمون: owner can switch to local only. وضعیتِ مورد انتظار: 200."""
         self.client.force_login(self.user)
         response = self.client.patch(
             self.url, {"mode": "LOCAL_ONLY"}, content_type="application/json"
@@ -279,6 +309,7 @@ class PolicyAPITests(TestCase):
         self.assertFalse(response.json()["is_platform_default"])
 
     def test_changing_the_policy_records_who_and_when(self):
+        """آزمون: changing the policy records who and when."""
         self.client.force_login(self.user)
         self.client.patch(self.url, {"mode": "LOCAL_ONLY"}, content_type="application/json")
         row = StoreAIPolicy.objects.get(store=self.store)
@@ -304,6 +335,7 @@ class PolicyAPITests(TestCase):
             self.assertIn("لوکال", narration["reason"])
 
     def test_invalid_mode_is_rejected(self):
+        """آزمون: invalid mode is rejected. وضعیتِ مورد انتظار: 400."""
         self.client.force_login(self.user)
         response = self.client.patch(
             self.url, {"mode": "WHATEVER"}, content_type="application/json"
@@ -311,8 +343,10 @@ class PolicyAPITests(TestCase):
         self.assertEqual(response.status_code, 400)
 
     def test_another_users_store_is_not_visible(self):
+        """آزمون: another users store is not visible. وضعیتِ مورد انتظار: 404."""
         self.client.force_login(self.other)
         self.assertEqual(self.client.get(self.url).status_code, 404)
 
     def test_anonymous_is_rejected(self):
+        """آزمون: anonymous is rejected."""
         self.assertIn(self.client.get(self.url).status_code, (401, 403))

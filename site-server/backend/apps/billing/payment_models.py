@@ -1,4 +1,7 @@
-"""Payments and the audit trail.
+"""مدل‌های پرداخت: `Payment` (هر «تلاشِ» پرداخت، حتی ناموفق، برای تحلیل) و `BillingEvent` (دفترِ
+حسابرسیِ رویدادهای مالی).
+
+Payments and the audit trail.
 
 A `Payment` is one attempt, not one success. Failed and abandoned attempts are
 kept on purpose: "why did this customer not subscribe" is answerable from the
@@ -23,6 +26,10 @@ class Payment(TimeStampedModel):
     """One attempt to pay for a plan."""
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Status`: PENDING='PENDING'، PAID='PAID'، FAILED='FAILED'،
+        ABANDONED='ABANDONED'، REFUNDED='REFUNDED'.
+        """
+
         PENDING = "PENDING", "در انتظار پرداخت"
         PAID = "PAID", "پرداخت‌شده"
         FAILED = "FAILED", "ناموفق"
@@ -69,6 +76,8 @@ class Payment(TimeStampedModel):
     error = models.CharField(max_length=300, blank=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «پرداخت»؛ ترتیب ['-created_at']؛ 2 ایندکس."""
+
         ordering = ["-created_at"]
         indexes = [
             models.Index(fields=["store", "-created_at"]),
@@ -78,9 +87,13 @@ class Payment(TimeStampedModel):
         verbose_name_plural = "پرداخت‌ها"
 
     def __str__(self) -> str:
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.invoice_number or self.pk} —
+        {self.amount_toman:,} تومان ({self.get_sta…`.
+        """
         return f"{self.invoice_number or self.pk} — {self.amount_toman:,} تومان ({self.get_status_display()})"
 
     def save(self, *args, **kwargs):
+        """اگر شمارهٔ فاکتور خالی است یکی می‌سازد (`_new_invoice_number`) و سپس ذخیره می‌کند."""
         if not self.invoice_number:
             self.invoice_number = self._new_invoice_number()
         super().save(*args, **kwargs)
@@ -106,6 +119,7 @@ class Payment(TimeStampedModel):
 
     @property
     def is_final(self) -> bool:
+        """True اگر وضعیتِ پرداخت پایانی است (پرداخت‌شده، ناموفق، رهاشده یا بازگشت‌خورده)."""
         return self.status in (
             self.Status.PAID, self.Status.FAILED,
             self.Status.ABANDONED, self.Status.REFUNDED,
@@ -123,6 +137,12 @@ class BillingEvent(TimeStampedModel):
     """
 
     class Kind(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Kind`: SUBSCRIPTION_CREATED='SUB_CREATED'،
+        PLAN_CHANGED='PLAN_CHANGED'، PAYMENT_STARTED='PAY_STARTED'، PAYMENT_PAID='PAY_PAID'،
+        PAYMENT_FAILED='PAY_FAILED'، PAYMENT_REFUNDED='PAY_REFUNDED'، ACTIVATED='ACTIVATED'،
+        RENEWED='RENEWED'، CANCELLED='CANCELLED'، EXPIRED='EXPIRED' … (+2).
+        """
+
         SUBSCRIPTION_CREATED = "SUB_CREATED", "ایجاد اشتراک"
         PLAN_CHANGED = "PLAN_CHANGED", "تغییر پلن"
         PAYMENT_STARTED = "PAY_STARTED", "شروع پرداخت"
@@ -154,10 +174,13 @@ class BillingEvent(TimeStampedModel):
     context = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «رویداد صورتحساب»؛ ترتیب ['-created_at']؛ 1 ایندکس."""
+
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["store", "-created_at"])]
         verbose_name = "رویداد صورتحساب"
         verbose_name_plural = "رویدادهای صورتحساب"
 
     def __str__(self) -> str:
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.get_kind_display()} — {self.summary}'`."""
         return f"{self.get_kind_display()} — {self.summary}"

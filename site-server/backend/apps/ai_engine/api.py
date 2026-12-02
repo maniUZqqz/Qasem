@@ -26,16 +26,22 @@ NOT_READY = 'اول در «تنظیماتِ هوشِ مصنوعی» کلید ر�
 
 
 def studio_api(*methods):
+    """دکوراتورِ ساخت endpoint: `@studio_api('GET','POST')` ⇒ تابع فقط برای کارکنان (IsAdminUser) و با
+    همان متدها.
+    """
     def deco(fn):
+        """تابعِ را با `api_view` و دسترسیِ `IsAdminUser` می‌پوشاند."""
         return api_view(list(methods))(permission_classes([permissions.IsAdminUser])(fn))
     return deco
 
 
 def _p(slug):
+    """پروژهٔ استودیو با slug را برمی‌گرداند (یا ۴۰۴)."""
     return get_object_or_404(Project, slug=slug)
 
 
 def bad(msg, field=None, code=400):
+    """پاسخِ خطای استاندارد: `{error, errors?}` با کدِ وضعیتِ `code` (پیش‌فرض ۴۰۰)."""
     body = {'error': str(msg)}
     if field:
         body['errors'] = {field: str(msg)}
@@ -43,6 +49,7 @@ def bad(msg, field=None, code=400):
 
 
 def settings_json(cfg):
+    """تنظیماتِ AI را به dict برای JSON تبدیل می‌کند (کلید فقط به‌صورت پوشیده)."""
     return {
         'provider': cfg.provider, 'provider_display': cfg.get_provider_display(),
         'base_url': cfg.base_url, 'model': cfg.model, 'temperature': cfg.temperature,
@@ -60,6 +67,9 @@ def _legacy_mode():
 
 
 def _set_priority_from_mode(mode):
+    """حالتِ اجرا (`metis_only` یا غیر) را به اولویتِ مسیریابی (`metis_first` / `local_first`) در
+    `AiPriority` می‌نویسد.
+    """
     from apps.ai.models import AiPriority
     row = AiPriority.get()
     row.priority = 'metis_first' if mode == 'metis_only' else 'local_first'
@@ -67,6 +77,7 @@ def _set_priority_from_mode(mode):
 
 
 def _route_json():
+    """وضعیتِ مسیریابیِ AI را برمی‌گرداند: حالت، اولویت، وضعیتِ گره و چند لاگِ اخیرِ مسیر."""
     from services.ai import priority, routing
     from .models import AiRouteLog
     state = routing.node_state(priority.CODE)
@@ -107,6 +118,7 @@ def ai_route_pull(request):
 # ──────────────────────────────────────────────── تنظیمات
 @studio_api('GET', 'POST', 'PUT')
 def ai_settings(request):
+    """GET/POST تنظیماتِ AI (فقط کارکنان): خواندن، یا ذخیره با اعتبارسنجیِ فیلدها؛ خطای عددها ⇒ ۴۰۰ فارسی."""
     cfg = AiSettings.get()
     if request.method != 'GET':
         post = FormData(request.data)
@@ -191,6 +203,9 @@ def design_options(request):
 # ──────────────────────────────────────────────── خانهٔ AI هر پروژه
 @studio_api('GET', 'POST')
 def ai_home(request, slug):
+    """ساختِ فرانتِ کاملِ پروژه با AI (فقط پروژه‌های ساخته‌شدهٔ استودیو) یا خواندنِ وضعیتِ آن؛ بدونِ
+    توضیحِ فروشگاه/آماده‌نبودنِ AI ⇒ ۴۰۰.
+    """
     p = _p(slug)
     cfg = AiSettings.get()
     if request.method == 'POST':
@@ -227,6 +242,9 @@ def ai_home(request, slug):
 
 
 def _instruction(request):
+    """دستورِ متنیِ ویرایش را از درخواست می‌گیرد؛ خروجی `(post, دستور, خطا)` — خطا اگر دستور خالی یا AI
+    آماده نباشد.
+    """
     post = FormData(request.data)
     instr = (post.get('instruction') or '').strip()
     if not instr:
@@ -238,6 +256,9 @@ def _instruction(request):
 
 @studio_api('POST')
 def ai_edit_page(request, slug, pk):
+    """POST: با دستورِ کاربر یک «پیشنهادِ تغییر» برای یک صفحه می‌سازد (کارِ پس‌زمینه) و ۲۰۱ با خلاصهٔ
+    پیشنهاد برمی‌گرداند.
+    """
     p = _p(slug)
     page = get_object_or_404(Page, pk=pk, project=p)
     post, instr, err = _instruction(request)
@@ -249,6 +270,7 @@ def ai_edit_page(request, slug, pk):
 
 @studio_api('POST')
 def ai_edit_shared(request, slug, kind):
+    """POST: پیشنهادِ تغییر برای بخشِ مشترکِ سایت (سربرگ/پاورقی/CSS) با نوعِ `kind`."""
     p = _p(slug)
     if kind not in dict(SharedPart.KIND):
         return bad('بخشِ ناشناخته.')
@@ -261,6 +283,7 @@ def ai_edit_shared(request, slug, kind):
 
 @studio_api('POST')
 def ai_edit_view(request, slug, pk):
+    """POST: پیشنهادِ تغییر برای قالبِ یک View در برنامهٔ ساخته‌شده."""
     p = _p(slug)
     view = get_object_or_404(View, pk=pk, app__project=p)
     _post, instr, err = _instruction(request)
@@ -272,6 +295,7 @@ def ai_edit_view(request, slug, pk):
 
 # ──────────────────────────────────────────────── پیشنهاد: Diff و تصمیم
 def _proposal_payload(p, prop):
+    """پاسخِ کاملِ یک پیشنهاد: تغییرها با Diff، پیش‌نمایش/نمونه‌ها و وضعیتِ اعمال/بازگردانی."""
     changes = list(prop.changes.select_related('page', 'view'))
     spec, samples = None, {}
     for ch in changes:
@@ -294,6 +318,7 @@ def _proposal_payload(p, prop):
 
 @studio_api('GET')
 def ai_proposal(request, slug, pk):
+    """GET جزئیاتِ یک پیشنهاد (و علامت‌زدنِ کهنه‌شدنش اگر محتوا بعداً عوض شده)."""
     p = _p(slug)
     prop = services.mark_stale(get_object_or_404(AiProposal, pk=pk, project=p))
     return Response(_proposal_payload(p, prop))
@@ -309,6 +334,7 @@ def ai_proposal_status(request, slug, pk):
 
 @studio_api('POST')
 def ai_apply(request, slug, pk):
+    """POST: تغییرهای انتخاب‌شدهٔ (`change` ids) یک پیشنهاد را اعمال می‌کند؛ نتیجه و پیام برمی‌گردد."""
     p = _p(slug)
     prop = get_object_or_404(AiProposal, pk=pk, project=p)
     ids = [int(x) for x in FormData(request.data).getlist('change') if x.isdigit()]
@@ -321,6 +347,7 @@ def ai_apply(request, slug, pk):
 
 @studio_api('POST')
 def ai_reject(request, slug, pk):
+    """POST: پیشنهاد را رد می‌کند؛ هیچ چیز تغییر نمی‌کند."""
     p = _p(slug)
     prop = get_object_or_404(AiProposal, pk=pk, project=p)
     services.reject_proposal(prop)
@@ -329,6 +356,7 @@ def ai_reject(request, slug, pk):
 
 @studio_api('POST')
 def ai_revert(request, slug, pk):
+    """POST: پیشنهادِ اعمال‌شده را به حالتِ پیش از آن برمی‌گرداند."""
     p = _p(slug)
     prop = get_object_or_404(AiProposal, pk=pk, project=p)
     ok, msg = services.revert_proposal(prop)

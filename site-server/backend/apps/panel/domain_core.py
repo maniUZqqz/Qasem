@@ -73,6 +73,7 @@ def run(cmd: list[str], timeout: int = 60, env: dict | None = None) -> tuple[int
 
 # ───────────────────────────────────────────────────────────── DNS
 def _ips(lines: list[str], v6: bool = False) -> list[str]:
+    """از خروجیِ خط‌به‌خطِ dig فقط نشانی‌های IPv4 (یا IPv6 اگر `v6=True`) را جدا می‌کند؛ لیستِ مرتب و بی‌تکرار."""
     out = []
     for line in lines:
         line = line.strip()
@@ -82,12 +83,18 @@ def _ips(lines: list[str], v6: bool = False) -> list[str]:
 
 
 def dig(name: str, rtype: str, server: str | None = None) -> list[str]:
+    """دستورِ `dig +short` را برای `name`/`rtype` (اختیاری روی سرورِ نام `server`) اجرا می‌کند؛ خطوطِ
+    پاسخ را برمی‌گرداند یا [] در خطا/زمان‌گذشته.
+    """
     cmd = ["dig", "+short", "+time=3", "+tries=1", rtype, name] + ([f"@{server}"] if server else [])
     rc, out = run(cmd, timeout=15)
     return [ln.strip() for ln in out.splitlines() if ln.strip()] if rc == 0 else []
 
 
 def authoritative_servers(name: str) -> list[str]:
+    """سرورهای نامِ معتبرِ دامنه را با بالا رفتن از برچسب‌ها پیدا می‌کند (NS اولین سطحی که پاسخ دهد)؛
+    لیستِ نام‌ها یا [].
+    """
     labels = name.split(".")
     for i in range(len(labels) - 1):
         ns = dig(".".join(labels[i:]), "NS")
@@ -97,6 +104,7 @@ def authoritative_servers(name: str) -> list[str]:
 
 
 def _fmt_sources(sources: dict[str, list[str]]) -> str:
+    """دیکشنریِ {منبع: [IPها]} را به یک جملهٔ خوانا برای گزارشِ DNS تبدیل می‌کند."""
     return "؛ ".join(f"{src}: {'، '.join(ips) if ips else '-'}" for src, ips in sources.items())
 
 
@@ -280,6 +288,7 @@ def env_values(text: str) -> dict[str, str]:
 
 
 def merge_csv(current: str, add: list[str]) -> str:
+    """موارد `add` را به رشتهٔ جداشده با کاما `current` اضافه می‌کند (بدونِ تکرار) و رشتهٔ تازه را برمی‌گرداند."""
     items = [x.strip() for x in (current or "").split(",") if x.strip()]
     for a in add:
         if a not in items:
@@ -339,6 +348,10 @@ def env_restore(text: str, prev: dict[str, str | None]) -> str:
 
 
 def env_updates(cur: dict[str, str], domain: str, aliases: list[str], strict_hosts: bool, server_ip: str) -> dict[str, str]:
+    """برای دامنهٔ تازه، مقدارهای لازم در `.env` را حساب می‌کند: PUBLIC_BASE_URL، PANEL_URL،
+    PAYMENT_CALLBACK_BASE، CSRF_TRUSTED_ORIGINS، USE_PROXY_SSL_HEADER و (اگر لازم)
+    DJANGO_ALLOWED_HOSTS/ALLOWED_HOSTS. خروجی: دیکشنریِ تغییرها؛ چیزی نمی‌نویسد.
+    """
     base = f"https://{domain}"
     origins = [base] + [f"https://{a}" for a in aliases]
     hosts = [domain, *aliases]
@@ -386,6 +399,9 @@ def url_plan(db: Path, table: str, col: str, new_url: str, previous: set[str], *
 
 
 def url_set(db: Path, table: str, col: str, values: dict[int, str]) -> None:
+    """در دیتابیسِ SQLite (مسیرِ `db`) ستونِ `col` جدولِ `table` را برای هر `{id: مقدار}` به‌روزرسانی
+    می‌کند (در یک تراکنش)؛ اگر `values` خالی بود کاری نمی‌کند.
+    """
     if not values:
         return
     con = sqlite3.connect(str(db), timeout=30)
@@ -403,6 +419,7 @@ def inbox_plan(db: Path, new_url: str, previous_urls: set[str]) -> tuple[list[tu
 
 
 def inbox_set(db: Path, values: dict[int, str]) -> None:
+    """نشانیِ عمومیِ تنظیماتِ صندوقِ ورودی (`inbox_inboxsettings.public_base_url`) را برای هر id عوض می‌کند."""
     url_set(db, "inbox_inboxsettings", "public_base_url", values)
 
 
@@ -412,4 +429,5 @@ def knowledge_plan(db: Path, new_url: str, previous_urls: set[str]) -> tuple[lis
 
 
 def knowledge_set(db: Path, values: dict[int, str]) -> None:
+    """نشانیِ آیتم‌های دانشِ جذبِ مشتری (`growth_knowledge_knowledgeitem.url`) را برای هر id عوض می‌کند."""
     url_set(db, "growth_knowledge_knowledgeitem", "url", values)

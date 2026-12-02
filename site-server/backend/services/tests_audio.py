@@ -1,4 +1,9 @@
-"""The audio engine: how a name is said, and whether the result is listenable.
+"""آزمون‌های «services» — موضوع: audio (51 آزمون در 13 کلاس).
+کلاس‌ها: PronunciationTests، StorePronunciationTests، AudibilityTests، ContinuityTests،
+DistortionTests، CompletenessTests، PaceTests، CombineTests ….
+اجرا: `python manage.py test services.tests_audio`
+
+The audio engine: how a name is said, and whether the result is listenable.
 
 Two halves, and the split is the point.
 
@@ -61,6 +66,7 @@ SENTENCE = "این کفش چرم طبیعی است و دو سال ضمانت د�
 
 
 def scores(samples, text=SENTENCE) -> dict:
+    """ابزارِ کمکیِ آزمون: scores."""
     return {a.name: a.score for a in qc.measure(samples, RATE, text=text)}
 
 
@@ -68,7 +74,10 @@ def scores(samples, text=SENTENCE) -> dict:
 
 
 class PronunciationTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Pronunciation Tests» (پایه: SimpleTestCase)."""
+
     def test_a_brand_is_said_not_spelled(self):
+        """آزمون: a brand is said not spelled."""
         self.assertIn("نایکی", lexicon.apply("کفش Nike اصل"))
 
     def test_the_written_form_is_left_alone(self):
@@ -79,6 +88,7 @@ class PronunciationTests(SimpleTestCase):
         self.assertEqual(original, "کفش Nike اصل")
 
     def test_a_longer_entry_wins(self):
+        """آزمون: a longer entry wins."""
         table = {"Galaxy": "گلکسی", "Galaxy Watch": "گلکسی واچ"}
         with patch.object(lexicon, "COMMON_BRANDS", table):
             spoken = lexicon.apply("Galaxy Watch جدید")
@@ -86,6 +96,7 @@ class PronunciationTests(SimpleTestCase):
         self.assertNotIn("Watch", spoken)
 
     def test_a_brand_inside_a_longer_word_is_not_touched(self):
+        """آزمون: a brand inside a longer word is not touched."""
         with patch.object(lexicon, "COMMON_BRANDS", {"Nik": "نیک"}):
             self.assertNotIn("نیک", lexicon.apply("Nike"))
 
@@ -94,11 +105,13 @@ class PronunciationTests(SimpleTestCase):
         self.assertIn("دویست و پنجاه هزار", lexicon.apply("۲۵۰۰۰۰ تومان"))
 
     def test_persian_and_arabic_digits_both_work(self):
+        """آزمون: persian and arabic digits both work."""
         self.assertEqual(
             lexicon.spell_numbers_in("۱۲۰۰۰"), lexicon.spell_numbers_in("١٢٠٠٠"),
         )
 
     def test_separators_do_not_break_a_price(self):
+        """آزمون: separators do not break a price."""
         self.assertEqual(
             lexicon.spell_numbers_in("1,250,000"), lexicon.spell_number(1_250_000),
         )
@@ -109,6 +122,7 @@ class PronunciationTests(SimpleTestCase):
         self.assertEqual(lexicon.spell_numbers_in("مدل 250"), "مدل 250")
 
     def test_numbers_across_every_scale(self):
+        """آزمون: numbers across every scale."""
         cases = {
             0: "صفر",
             15: "پانزده",
@@ -128,11 +142,15 @@ class PronunciationTests(SimpleTestCase):
         self.assertEqual(unknown, ["Hoka"])
 
     def test_a_word_is_reported_once_however_often_it_appears(self):
+        """آزمون: a word is reported once however often it appears."""
         self.assertEqual(lexicon.unresolved_latin("Hoka Hoka HOKA"), ["Hoka"])
 
 
 class StorePronunciationTests(TestCase):
+    """مجموعهٔ آزمون‌های «Store Pronunciation Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         from apps.stores.models import Store
 
         owner = User.objects.create_user("lex-owner", password="x")
@@ -145,9 +163,11 @@ class StorePronunciationTests(TestCase):
         self.assertIn("نایک ", lexicon.apply("Nike اصل", self.store) + " ")
 
     def test_a_shop_with_no_entries_still_gets_ours(self):
+        """آزمون: a shop with no entries still gets ours."""
         self.assertIn("سامسونگ", lexicon.apply("Samsung", self.store))
 
     def test_rubbish_in_the_field_does_not_break_narration(self):
+        """آزمون: rubbish in the field does not break narration."""
         self.store.profile.pronunciations = ["not", "a", "dict"]
         self.store.profile.save()
         self.assertIn("نایکی", lexicon.apply("Nike", self.store))
@@ -157,6 +177,8 @@ class StorePronunciationTests(TestCase):
 
 
 class AudibilityTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Audibility Tests» (پایه: SimpleTestCase)."""
+
     def test_a_silent_file_scores_zero_and_says_why(self):
         """The engine produced a file and no speech — the failure that would
         otherwise ship as a video with a silent gap in it."""
@@ -186,12 +208,15 @@ class AudibilityTests(SimpleTestCase):
 
 
 class ContinuityTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Continuity Tests» (پایه: SimpleTestCase)."""
+
     def test_ordinary_pauses_are_not_choppiness(self):
         """Speech is full of short silences — a /t/ closure is 50–100 ms. An
         axis that counts those flags every clip ever recorded."""
         self.assertEqual(scores(speech())[qc.CONTINUITY], 100.0)
 
     def test_holes_punched_in_loud_speech_are(self):
+        """آزمون: holes punched in loud speech are."""
         self.assertLess(scores(speech(dropouts=12))[qc.CONTINUITY], 30)
 
     def test_only_continuity_moves(self):
@@ -204,24 +229,34 @@ class ContinuityTests(SimpleTestCase):
 
 
 class DistortionTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Distortion Tests» (پایه: SimpleTestCase)."""
+
     def test_clipped_audio_is_caught(self):
+        """آزمون: clipped audio is caught."""
         self.assertLess(scores(speech(level=45000))[qc.DISTORTION], 30)
 
     def test_clean_audio_is_not(self):
+        """آزمون: clean audio is not."""
         self.assertEqual(scores(speech())[qc.DISTORTION], 100.0)
 
 
 class CompletenessTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Completeness Tests» (پایه: SimpleTestCase)."""
+
     def test_a_clip_ending_mid_word_is_caught(self):
         """§7: «وسط جمله قطع نمی‌شود»."""
         self.assertLess(scores(speech(tail_silence=0.0))[qc.COMPLETENESS], 50)
 
     def test_a_clip_that_finishes_its_sentence_is_not(self):
+        """آزمون: a clip that finishes its sentence is not."""
         self.assertEqual(scores(speech())[qc.COMPLETENESS], 100.0)
 
 
 class PaceTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Pace Tests» (پایه: SimpleTestCase)."""
+
     def test_speech_rushed_to_fit_a_scene_is_caught(self):
+        """آزمون: speech rushed to fit a scene is caught."""
         self.assertLess(scores(speech(1.5))[qc.PACE], 40)
 
     def test_pace_is_not_scored_without_the_text(self):
@@ -231,6 +266,8 @@ class PaceTests(SimpleTestCase):
 
 
 class CombineTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Combine Tests» (پایه: SimpleTestCase)."""
+
     def test_one_catastrophic_axis_is_not_averaged_away(self):
         """Same rule as video QC: loud, clean, well-paced and inaudible is not
         an 80."""
@@ -248,10 +285,13 @@ class CombineTests(SimpleTestCase):
         self.assertGreater(qc.combine(good + [qc.Axis(qc.LEVEL, 55.0)]), 60)
 
     def test_no_axes_is_zero_not_an_error(self):
+        """آزمون: no axes is zero not an error."""
         self.assertEqual(qc.combine([]), 0.0)
 
 
 class ReportTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Report Tests» (پایه: SimpleTestCase)."""
+
     def test_an_unreadable_file_is_not_a_bad_score(self):
         """A missing ffmpeg is a configuration problem. Reporting it as a
         quality collapse turns one broken install into a wall of prompts."""
@@ -276,10 +316,12 @@ class FakeTTS:
     """Records what it was asked to say. Writes a byte so the file exists."""
 
     def __init__(self, fail_times=0):
+        """سازندهٔ ابزارِ کمکیِ آزمون."""
         self.said = []
         self.fail_times = fail_times
 
     def synthesize(self, text, out_path):
+        """ابزارِ کمکیِ آزمون: synthesize."""
         self.said.append(text)
         if len(self.said) <= self.fail_times:
             from services.audio.tts import TTSError
@@ -292,10 +334,14 @@ class FakeTTS:
 
 
 class NarrationLengthTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Narration Length Tests» (پایه: SimpleTestCase)."""
+
     def test_a_line_that_fits_is_left_alone(self):
+        """آزمون: a line that fits is left alone."""
         self.assertTrue(narration.fits("سلام", 5))
 
     def test_a_line_far_too_long_does_not_fit(self):
+        """آزمون: a line far too long does not fit."""
         long_line = "این " * 60
         self.assertFalse(narration.fits(long_line, 5))
 
@@ -331,6 +377,7 @@ class NarrateSceneTests(TestCase):
     these tests are about the decisions, not about the filters."""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         from apps.stores.models import Store
 
         owner = User.objects.create_user("narr-owner", password="x")
@@ -339,6 +386,7 @@ class NarrateSceneTests(TestCase):
         self.tmp.mkdir(exist_ok=True)
 
     def tearDown(self):
+        """پاک‌سازیِ پس از هر آزمون."""
         import shutil
 
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -349,12 +397,14 @@ class NarrateSceneTests(TestCase):
         made = []
 
         def fake_silence(duration, out_path, **kwargs):
+            """ابزارِ کمکیِ درونیِ آزمون: fake silence."""
             Path(out_path).parent.mkdir(parents=True, exist_ok=True)
             Path(out_path).write_bytes(b"")
             made.append(("silence", duration))
             return Path(out_path)
 
         def fake_fit(audio_path, out_path, target_duration, **kwargs):
+            """ابزارِ کمکیِ درونیِ آزمون: fake fit."""
             Path(out_path).parent.mkdir(parents=True, exist_ok=True)
             Path(out_path).write_bytes(b"\0")
             return Path(out_path)
@@ -372,6 +422,7 @@ class NarrateSceneTests(TestCase):
         return result
 
     def _report(self, score, *, fixable=None, resynth=None):
+        """ابزارِ کمکیِ آزمون: report."""
         return qc.AudioQCReport(
             axes=[qc.Axis(qc.AUDIBLE, score)],
             overall=score,
@@ -392,11 +443,13 @@ class NarrateSceneTests(TestCase):
         self.assertIsNone(self._run("", reports=[]).report)
 
     def test_the_voice_is_given_the_spoken_form(self):
+        """آزمون: the voice is given the spoken form."""
         tts = FakeTTS()
         self._run("کفش Nike", reports=[self._report(95)], tts=tts)
         self.assertIn("نایکی", tts.said[0])
 
     def test_a_good_take_is_not_retried(self):
+        """آزمون: a good take is not retried."""
         tts = FakeTTS()
         self._run("سلام", reports=[self._report(95)], tts=tts)
         self.assertEqual(len(tts.said), 1)
@@ -446,12 +499,16 @@ class NarrateSceneTests(TestCase):
             self._run("سلام", reports=[], tts=FakeTTS(fail_times=1))
 
     def test_unknown_words_are_reported_to_the_shop(self):
+        """آزمون: unknown words are reported to the shop."""
         result = self._run("کفش Hoka", reports=[self._report(95)])
         self.assertTrue(any("Hoka" in w for w in result.warnings))
 
 
 class SummaryTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Summary Tests» (پایه: SimpleTestCase)."""
+
     def _scene(self, score=None, silent=False, attempts=1):
+        """ابزارِ کمکیِ آزمون: scene."""
         report = None
         if score is not None:
             report = qc.AudioQCReport(
@@ -469,19 +526,23 @@ class SummaryTests(SimpleTestCase):
         self.assertEqual(summary["overall"], 40)
 
     def test_it_names_the_scene_to_look_at(self):
+        """آزمون: it names the scene to look at."""
         summary = narration.summarize([self._scene(95), self._scene(40)])
         self.assertIn("weakest_scene", summary)
 
     def test_a_track_nobody_could_score_says_so(self):
+        """آزمون: a track nobody could score says so."""
         summary = narration.summarize([self._scene(silent=True), self._scene(silent=True)])
         self.assertEqual(summary["verdict"], "UNJUDGED")
         self.assertIsNone(summary["overall"])
 
     def test_silent_scenes_do_not_drag_the_score_down(self):
+        """آزمون: silent scenes do not drag the score down."""
         summary = narration.summarize([self._scene(90), self._scene(silent=True)])
         self.assertEqual(summary["overall"], 90)
         self.assertEqual(summary["silent"], 1)
 
     def test_retries_are_counted_for_the_shop_to_see(self):
+        """آزمون: retries are counted for the shop to see."""
         summary = narration.summarize([self._scene(90, attempts=2), self._scene(90)])
         self.assertEqual(summary["retries"], 1)

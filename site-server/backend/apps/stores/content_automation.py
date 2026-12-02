@@ -1,4 +1,8 @@
-"""How much of the content work runs without being asked.
+"""تنظیماتِ «اتوماسیونِ محتوا» (چقدر کارِ محتوا بدونِ درخواست انجام شود): مدلِ `ContentAutomation`
+(حالتِ اجرا، روزهای انتشار، تأیید، حالتِ تصویر، طولِ ویدیو) و `automation_for(store)`.
+فراخوان: apps/stores/views_automation.py و زمان‌بندِ انتشار.
+
+How much of the content work runs without being asked.
 
 `ایده‌ها پنل.md` §صفحه ۴ describes a content page whose first item is
 «تنظیم اتوماسیون و زمان‌بندی پست و همه‌ی محتواها» and whose last is a settings
@@ -62,6 +66,8 @@ class ContentAutomation(TimeStampedModel):
     """One store's standing instructions for content production."""
 
     class Approval(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Approval`: AUTO='AUTO'، APPROVE='APPROVE'، DRAFT='DRAFT'."""
+
         #: Generate, then publish on schedule without asking.
         AUTO = "AUTO", "خودکار منتشر شود"
         #: Generate, notify, wait. The default.
@@ -70,12 +76,16 @@ class ContentAutomation(TimeStampedModel):
         DRAFT = "DRAFT", "فقط بساز و در پیش‌نویس بگذار"
 
     class ImageMode(models.TextChoices):
+        """گزینه‌های ثابت (enum) `ImageMode`: POSTER='POSTER'، PRODUCT_SHOT='PRODUCT_SHOT'."""
+
         #: Text placed by code on a template the model made (§۱ پوستر تبلیغاتی).
         POSTER = "POSTER", "پوستر بیلبوردی — با متن"
         #: The product must survive untouched (§الف معرفی محصول).
         PRODUCT_SHOT = "PRODUCT_SHOT", "نمایش محصول — بدون تغییر محصول"
 
     class Mode(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Mode`: SIMPLE='SIMPLE'، ADVANCED='ADVANCED'."""
+
         SIMPLE = "SIMPLE", "ساده — از همان اطلاعات محصول"
         ADVANCED = "ADVANCED", "پیشرفته — با ورودی اضافه از من"
 
@@ -145,13 +155,19 @@ class ContentAutomation(TimeStampedModel):
     last_run_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «اتوماسیون تولید محتوا»."""
+
         verbose_name = "اتوماسیون تولید محتوا"
         verbose_name_plural = "اتوماسیون تولید محتوا"
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'اتوماسیون {self.store.name}'`."""
         return f"اتوماسیون {self.store.name}"
 
     def clean(self):
+        """اعتبارسنجیِ مدل: طولِ ویدیو باید مضربِ `SEGMENT_SECONDS` و در بازهٔ مجاز باشد و روزهای
+        انتشار معتبر؛ در غیرِ این صورت `ValidationError`.
+        """
         if self.video_seconds % SEGMENT_SECONDS:
             raise ValidationError(
                 {"video_seconds": f"باید مضرب {SEGMENT_SECONDS} باشد."}

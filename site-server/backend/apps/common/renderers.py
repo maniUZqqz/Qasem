@@ -1,4 +1,8 @@
-"""JSON rendering that never answers a request with an empty body."""
+"""رندرِ JSON که هرگز بدنهٔ خالی نمی‌دهد: `NullableJSONRenderer` مقدارِ `None` را به `null` تبدیل
+می‌کند (در REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] ثبت شده).
+
+JSON rendering that never answers a request with an empty body.
+"""
 from rest_framework.renderers import JSONRenderer
 
 # Responses that must NOT carry a body, per HTTP.
@@ -18,6 +22,9 @@ class NullableJSONRenderer(JSONRenderer):
     """
 
     def render(self, data, accepted_media_type=None, renderer_context=None):
+        """اگر `data` برابر None باشد و وضعیت بدنه‌دار باشد (نه ۲۰۴/۳۰۴/۱xx) رشتهٔ `null` را
+        برمی‌گرداند و برای وضعیت‌های بی‌بدنه بایتِ خالی؛ در غیرِ این صورت رندرِ معمولِ JSON.
+        """
         if data is None:
             response = (renderer_context or {}).get("response")
             status_code = getattr(response, "status_code", 200)

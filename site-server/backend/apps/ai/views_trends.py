@@ -1,4 +1,7 @@
-"""The trending page. §6 of `ایده‌ها پنل.md`.
+"""صفحهٔ ترندها: فهرستِ ترندها با رتبهٔ ربط به فروشگاه (`TrendListView`)، ساختنِ ایده از ترند
+(`TrendIdeaView`)، رتبه‌بندی با مدل، استفاده/ردِ ایده و ویرایشِ گروه‌های ترند.
+
+The trending page. §6 of `ایده‌ها پنل.md`.
 
 §6.3 is the part that shapes this file: «کاربر باید بتواند از همین صفحه یک Trend
 را انتخاب کند و مستقیماً وارد صفحه تولید محتوا شود». So `TrendIdeaUseView` does
@@ -27,6 +30,10 @@ logger = logging.getLogger(__name__)
 
 
 class TrendSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF برای مدلِ `Trend`.
+    فیلدها: id، title، region، region_title، traffic، context، image، source، seen_at، is_stale … (+4).
+    """
+
     region_title = serializers.CharField(read_only=True)
     is_stale = serializers.BooleanField(read_only=True)
     age_hours = serializers.IntegerField(read_only=True)
@@ -36,6 +43,10 @@ class TrendSerializer(serializers.ModelSerializer):
     also_in = serializers.SerializerMethodField()
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: مدلِ Trend؛ فیلدها id، title، region، region_title، traffic،
+        context، image، source، seen_at، is_stale … (+4).
+        """
+
         model = Trend
         fields = [
             "id", "title", "region", "region_title", "traffic", "context",
@@ -44,6 +55,7 @@ class TrendSerializer(serializers.ModelSerializer):
         ]
 
     def get_relevance(self, trend):
+        """ربطِ این ترند به واژگانِ فروشگاه (از `vocabulary` در context) یا None."""
         vocabulary = self.context.get("vocabulary")
         if vocabulary is None:
             return None
@@ -54,10 +66,15 @@ class TrendSerializer(serializers.ModelSerializer):
         return rel
 
     def get_also_in(self, trend):
+        """مناطقِ دیگری که همین ترند در آن‌ها هم هست."""
         return (self.context.get("also_in") or {}).get(trend.pk, [])
 
 
 class TrendIdeaSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF برای مدلِ `TrendIdea`.
+    فیلدها: id، trend، trend_title، product، product_name، kind، kind_label، idea، hook، why … (+4).
+    """
+
     trend_title = serializers.CharField(source="trend.title", read_only=True)
     product_name = serializers.CharField(
         source="product.name", read_only=True, default=None,
@@ -66,6 +83,10 @@ class TrendIdeaSerializer(serializers.ModelSerializer):
     expired = serializers.BooleanField(read_only=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: مدلِ TrendIdea؛ فیلدها id، trend، trend_title، product،
+        product_name، kind، kind_label، idea، hook، why … (+4).
+        """
+
         model = TrendIdea
         fields = [
             "id", "trend", "trend_title", "product", "product_name", "kind",
@@ -80,6 +101,9 @@ class TrendListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """ترندهای منطقه‌ها را با ربط/رتبه برمی‌گرداند؛ اگر داده بیش از نیم‌روز کهنه است یک
+        به‌روزرسانیِ پس‌زمینه صف می‌کند.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         regions = [
             r for r in request.query_params.get("regions", "").split(",") if r
@@ -103,6 +127,7 @@ class TrendListView(APIView):
         llm = engine.stored_llm_relevance(store)
 
         def rank(t):
+            """کلیدِ مرتب‌سازی: ترکیبِ ربطِ قاعده‌ای و ربطِ مدل؛ هر دو سیگنال روی کارت دیده می‌شوند."""
             rel = engine.relevance(t, vocabulary)
             llm_level = (llm.get(t.pk) or {}).get("relevance") or 0
             # Either signal can put a trend on top; both are shown on the card,
@@ -185,6 +210,9 @@ class TrendIdeaView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """از ترندِ انتخابی برای محصولاتِ فروشگاه ایده‌های محتوا می‌سازد؛ اگر هیچ مسیرِ AI جواب ندهد
+        کار صف می‌شود.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         trend_id = request.data.get("trend_id")
         regions = request.data.get("regions") or None
@@ -233,6 +261,7 @@ class TrendRelevanceView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """ربطِ ترندها را با مدل رتبه‌بندی می‌کند؛ بدونِ AI پیامِ «در صف تا روشن شدن» می‌دهد."""
         store = access.get_store(request.user, store_id, access.CONTENT)
         regions = request.data.get("regions") or None
         try:
@@ -249,6 +278,7 @@ class TrendRelevanceView(APIView):
         return Response(out)
 
     def _failure(self, exc):
+        """خطای رتبه‌بندی را به پاسخِ مناسب تبدیل می‌کند (در دسترس‌نبودنِ مدل در برابر خطای واقعی)."""
         from . import research_llm
 
         if isinstance(exc, research_llm.LLMUnavailable):
@@ -275,6 +305,7 @@ class TrendIdeaUseView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """یک ایده را به کارِ تولیدِ محتوا تبدیل می‌کند (با رد اگر لحظهٔ ترند گذشته است)."""
         store = access.get_store(request.user, store_id, access.CONTENT)
         idea = get_object_or_404(
             TrendIdea.objects.select_related("trend", "product"), pk=pk, store=store,
@@ -345,9 +376,12 @@ class TrendIdeaUseView(APIView):
 
 
 class TrendIdeaDismissView(APIView):
+    """ردِ یک ایده."""
+
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """ایده را «رد شده» علامت می‌زند و ایدهٔ به‌روز را برمی‌گرداند."""
         store = access.get_store(request.user, store_id, access.CONTENT)
         idea = get_object_or_404(TrendIdea, pk=pk, store=store)
         idea.state = TrendIdea.State.DISMISSED
@@ -366,6 +400,9 @@ class TrendGroupsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def put(self, request, store_id):
+        """گروه‌های ترندِ فروشگاه را با فهرستِ `groups` (فقط گروه‌های شناخته‌شده) جایگزین می‌کند یا با
+        `reset` به تشخیصِ خودکار برمی‌گرداند؛ واژگانِ تازه را برمی‌گرداند.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         if request.data.get("reset"):
             StoreTrendGroups.objects.filter(store=store).delete()

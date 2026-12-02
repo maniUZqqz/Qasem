@@ -1,4 +1,7 @@
-"""Payment endpoints.
+"""نقطه‌های API پرداخت: فهرستِ درگاه‌ها، شروعِ پرداخت، بازگشت از درگاه (callback؛ تنها نقطهٔ عمومی) و
+تاریخچهٔ پرداخت. درستیِ callback با تأییدِ سمتِ سرور ثابت می‌شود نه با آنچه مرورگر می‌گوید.
+
+Payment endpoints.
 
 The callback is the only public one — the gateway sends the customer's browser
 there, and it carries no authentication. That is fine, because it authenticates
@@ -27,6 +30,7 @@ logger = logging.getLogger(__name__)
 
 
 def _conf() -> dict:
+    """تنظیماتِ پرداخت (`UPMARKET_PAYMENT`) را به‌صورت dict برمی‌گرداند."""
     return getattr(settings, "UPMARKET_PAYMENT", {})
 
 
@@ -36,6 +40,7 @@ class PaymentProviderListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        """درگاه‌های قابل‌استفاده و درگاهِ پیش‌فرض را فهرست می‌کند."""
         return Response(
             {
                 "default": default_provider_key(),
@@ -53,6 +58,10 @@ class PaymentStartView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, pk):
+        """پلنِ انتخاب‌شده (`plan` = slug) و درگاه (`provider`، پیش‌فرض درگاهِ پیش‌فرض) را می‌گیرد، با
+        `start_payment` یک `Payment` می‌سازد و ۲۰۱ با شمارهٔ فاکتور، مبلغ، نشانیِ هدایت یا
+        دستورالعملِ واریز برمی‌گرداند. خطاها: پلنِ ناموجود ۴۰۰، بدونِ درگاه ۵۰۳، خطای درگاه ۵۰۲.
+        """
         store = _owned_store(request, pk)
 
         slug = str(request.data.get("plan") or "")
@@ -110,12 +119,17 @@ class PaymentCallbackView(APIView):
     authentication_classes: list = []
 
     def get(self, request):
+        """بازگشتِ مرورگر از درگاه (پارامترها در query) ⇒ `_handle`."""
         return self._handle(request.query_params)
 
     def post(self, request):
+        """همانندِ GET برای درگاه‌هایی که POST می‌کنند ⇒ `_handle`."""
         return self._handle(request.data)
 
     def _handle(self, data):
+        """توکن را از پارامترها می‌خواند، پرداخت را سمتِ سرور تأیید و در صورتِ موفقیت اشتراک را فعال
+        می‌کند؛ سپس کاربر را به پنل با `?payment=ok|failed|error|missing` هدایت می‌کند.
+        """
         # Gateways disagree on the parameter name; accept the common ones.
         token = (
             data.get("Authority")
@@ -149,6 +163,7 @@ class PaymentHistoryView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, pk):
+        """۵۰ پرداختِ آخر و ۵۰ رویدادِ مالیِ آخرِ فروشگاه (فقط خواندن؛ دسترسیِ BILLING)."""
         store = _owned_store(request, pk, write=False)
         payments = Payment.objects.filter(store=store).select_related("plan")[:50]
         events = BillingEvent.objects.filter(store=store)[:50]

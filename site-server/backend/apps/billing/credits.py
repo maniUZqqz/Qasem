@@ -1,4 +1,10 @@
-"""Quality-gated credit: a store pays for output it can use, not for output.
+"""«اعتبارِ مشروط به کیفیت»: فروشگاه برای خروجیِ قابل‌استفاده پول می‌دهد نه برای هر خروجی. اگر کنترلِ
+کیفیت (QC) رد کند، سهمیه برمی‌گردد (`refund`) و تلاشِ دوباره با سقفِ `max_attempts` ممکن است
+(`reserve_retry`).
+توابعِ اصلی: `refund`، `guarantee_status`، `attempt_chain`، `reserve_retry`. با
+apps/billing/services.py (رزرو/تأیید/آزادسازیِ سهمیه) کار می‌کند.
+
+Quality-gated credit: a store pays for output it can use, not for output.
 
 ROADMAP §9.9 draws it as:
 

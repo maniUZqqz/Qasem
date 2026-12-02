@@ -32,24 +32,29 @@ needs_bash = unittest.skipUnless(POSIX, "bash لازم است (لینوکس)")
 
 
 def run_script(name: str, *args: str, env: dict | None = None, timeout: int = 120) -> subprocess.CompletedProcess:
+    """ابزارِ کمکیِ آزمون: run script."""
     full = dict(os.environ)
     full.update(env or {})
     return subprocess.run(["bash", str(OPS / name), *args], capture_output=True, text=True, timeout=timeout, env=full)
 
 
 def age(path: Path, days: float) -> None:
+    """ابزارِ کمکیِ آزمون: age."""
     t = time.time() - days * 86400
     os.utime(path, (t, t))
 
 
 # ───────────────────────────────────────────────────────── ۱) پوشهٔ موقتِ آزمون‌ها
 class TestRunnerTempTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Test Runner Temp Tests» (پایه: SimpleTestCase)."""
+
     def test_this_run_is_inside_the_run_dir(self):
         """کلِ اجرای جاری (حتی کدِ سطحِ ماژول) در پوشهٔ nm-testrun-* است؛ آخرِ اجرا همه‌اش پاک می‌شود."""
         self.assertEqual(settings.TEST_RUNNER, "config.test_runner.NMTestRunner")
         self.assertIn(test_runner.RUN_PREFIX, tempfile.gettempdir())
 
     def test_enter_and_leave_restore_everything(self):
+        """آزمون: enter and leave restore everything."""
         runner = test_runner.NMTestRunner()
         before_dir, before_env = tempfile.tempdir, os.environ.get("TMPDIR")
         run_dir = runner._enter_tmp()
@@ -67,6 +72,7 @@ class TestRunnerTempTests(SimpleTestCase):
         self.assertEqual(os.environ.get("TMPDIR"), before_env)
 
     def test_keep_flag_keeps_the_folder_for_debugging(self):
+        """آزمون: keep flag keeps the folder for debugging."""
         runner = test_runner.NMTestRunner()
         os.environ["NM_KEEP_TEST_TMP"] = "1"
         try:
@@ -80,6 +86,7 @@ class TestRunnerTempTests(SimpleTestCase):
             shutil.rmtree(run_dir, ignore_errors=True)
 
     def test_the_settings_data_root_is_removed_with_the_run(self):
+        """آزمون: the settings data root is removed with the run."""
         runner = test_runner.NMTestRunner()
         run_dir = runner._enter_tmp()
         root = Path(os.path.dirname(run_dir)) / f"{test_runner.RUN_PREFIX}{os.getpid()}-root"
@@ -94,6 +101,7 @@ class TestRunnerTempTests(SimpleTestCase):
                 shutil.rmtree(root, ignore_errors=True)
 
     def test_dead_runs_are_swept_but_live_ones_are_not(self):
+        """آزمون: dead runs are swept but live ones are not."""
         with tempfile.TemporaryDirectory() as base:
             dead = Path(base, f"{test_runner.RUN_PREFIX}999999999-abc")
             live = Path(base, f"{test_runner.RUN_PREFIX}{os.getpid()}-abc")
@@ -112,7 +120,10 @@ class TestRunnerTempTests(SimpleTestCase):
 # ───────────────────────────────────────────────────────── ۲) nm-tmp-sweep
 @needs_bash
 class TmpSweepTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Tmp Sweep Tests» (پایه: SimpleTestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.base = Path(self.tmp.name)
@@ -135,6 +146,7 @@ class TmpSweepTests(SimpleTestCase):
         self.env = {"NM_SWEEP_DIR": str(self.base), "NM_SWEEP_LOG": str(self.log)}
 
     def test_dry_run_removes_nothing_and_counts(self):
+        """آزمون: dry run removes nothing and counts."""
         r = run_script("nm-tmp-sweep", "--dry-run", env=self.env)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("4 entries", r.stdout)
@@ -142,6 +154,7 @@ class TmpSweepTests(SimpleTestCase):
             self.assertTrue((self.base / name).exists())
 
     def test_only_old_nm_acestep_pip_entries_are_removed(self):
+        """آزمون: only old nm acestep pip entries are removed."""
         r = run_script("nm-tmp-sweep", env=self.env)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("removed 4 entries", r.stdout)
@@ -153,6 +166,7 @@ class TmpSweepTests(SimpleTestCase):
         self.assertIn("removed 4 entries", self.log.read_text(encoding="utf-8"))
 
     def test_refuses_dangerous_directories(self):
+        """آزمون: refuses dangerous directories."""
         for bad in ("/", "/root", "/home", "/usr", "/var", "/etc"):
             r = run_script("nm-tmp-sweep", "--dry-run", env={"NM_SWEEP_DIR": bad, "NM_SWEEP_LOG": str(self.log)})
             self.assertEqual(r.returncode, 2, bad)
@@ -160,20 +174,27 @@ class TmpSweepTests(SimpleTestCase):
 
 # ───────────────────────────────────────────────────────── ۳) nm-watchdog
 class _Handler(BaseHTTPRequestHandler):
+    """مجموعهٔ آزمون‌های «Handler» (پایه: BaseHTTPRequestHandler)."""
+
     code = 200
 
     def do_GET(self):  # noqa: N802
+        """ابزارِ کمکیِ آزمون: do GET."""
         self.send_response(type(self).code)
         self.end_headers()
         self.wfile.write(b"{}")
 
     def log_message(self, *a):  # silent
+        """ابزارِ کمکیِ آزمون: log message."""
         pass
 
 
 @needs_bash
 class WatchdogTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Watchdog Tests» (پایه: SimpleTestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         d = Path(self.tmp.name)
@@ -181,6 +202,7 @@ class WatchdogTests(SimpleTestCase):
         self.env = {"NM_WD_LOG": str(self.log), "NM_WD_STATE": str(self.state), "NM_WD_DRY": "1", "NM_WD_DEPLOY_LOCK": str(d / "no-such.lock")}
 
     def _serve(self, code: int):
+        """ابزارِ کمکیِ آزمون: serve."""
         _Handler.code = code
         srv = HTTPServer(("127.0.0.1", 0), _Handler)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -189,6 +211,7 @@ class WatchdogTests(SimpleTestCase):
         return f"http://127.0.0.1:{srv.server_address[1]}/healthz"
 
     def test_restarts_only_after_three_failures(self):
+        """آزمون: restarts only after three failures."""
         env = {**self.env, "NM_WD_URL": "http://127.0.0.1:9/healthz"}  # پورتِ بسته
         for n in (1, 2):
             run_script("nm-watchdog", env=env)
@@ -201,6 +224,7 @@ class WatchdogTests(SimpleTestCase):
         self.assertFalse(self.state.exists(), "پس از ری‌استارت شمارنده صفر می‌شود")
 
     def test_a_healthy_answer_resets_the_counter(self):
+        """آزمون: a healthy answer resets the counter."""
         self.state.write_text("2")
         run_script("nm-watchdog", env={**self.env, "NM_WD_URL": self._serve(200)})
         self.assertFalse(self.state.exists())
@@ -214,10 +238,12 @@ class WatchdogTests(SimpleTestCase):
         self.assertNotIn("DRY: restart", self.log.read_text(encoding="utf-8"))
 
     def test_a_500_counts_as_a_failure(self):
+        """آزمون: a 500 counts as a failure."""
         run_script("nm-watchdog", env={**self.env, "NM_WD_URL": self._serve(500)})
         self.assertEqual(self.state.read_text().strip(), "1")
 
     def test_deploy_lock_held_raises_the_limit_to_six(self):
+        """آزمون: deploy lock held raises the limit to six."""
         lock = Path(self.tmp.name, "deploy.lock")
         lock.write_text("")
         holder = subprocess.Popen(["flock", str(lock), "sleep", "30"])
@@ -234,7 +260,10 @@ class WatchdogTests(SimpleTestCase):
 # ───────────────────────────────────────────────────────── ۴) nm-backup
 @needs_bash
 class BackupTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Backup Tests» (پایه: SimpleTestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         d = Path(self.tmp.name)
@@ -257,6 +286,7 @@ class BackupTests(SimpleTestCase):
 
     @staticmethod
     def _db(path: Path, rows: int):
+        """ابزارِ کمکیِ آزمون: db."""
         con = sqlite3.connect(path)
         con.execute("PRAGMA journal_mode=WAL")
         con.execute("CREATE TABLE django_migrations (id integer primary key, app text)")
@@ -267,9 +297,11 @@ class BackupTests(SimpleTestCase):
         con.close()
 
     def _latest(self) -> Path:
+        """ابزارِ کمکیِ آزمون: latest."""
         return sorted((self.dest / "daily").iterdir())[-1]
 
     def test_backup_copies_databases_data_and_config_and_proves_restore(self):
+        """آزمون: backup copies databases data and config and proves restore."""
         r = run_script("nm-backup", env=self.env)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         b = self._latest()
@@ -294,6 +326,7 @@ class BackupTests(SimpleTestCase):
         self.assertEqual(oct((self.dest).stat().st_mode & 0o777), "0o700")
 
     def test_verify_detects_a_corrupt_copy(self):
+        """آزمون: verify detects a corrupt copy."""
         run_script("nm-backup", env=self.env)
         ok = run_script("nm-backup", "--verify", env=self.env)
         self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
@@ -303,6 +336,7 @@ class BackupTests(SimpleTestCase):
         self.assertNotEqual(bad.returncode, 0)
 
     def test_rotation_keeps_seven_daily_and_four_weekly(self):
+        """آزمون: rotation keeps seven daily and four weekly."""
         for sub, n in (("daily", 9), ("weekly", 6), ("media", 6)):
             for i in range(n):
                 (self.dest / sub / f"2020010{i}-0000").mkdir(parents=True)
@@ -317,6 +351,7 @@ class BackupTests(SimpleTestCase):
 
     @unittest.skipUnless(shutil.which("rsync"), "rsync لازم است")
     def test_weekly_media_snapshot_skips_caches_and_hardlinks_unchanged_files(self):
+        """آزمون: weekly media snapshot skips caches and hardlinks unchanged files."""
         self.env["NM_BACKUP_FORCE_WEEKLY"] = "1"
         self.assertEqual(run_script("nm-backup", env=self.env).returncode, 0)
         snaps = sorted((self.dest / "media").iterdir())
@@ -330,6 +365,7 @@ class BackupTests(SimpleTestCase):
         self.assertEqual((new / "generated" / "v.mp4").stat().st_ino, (self.dest / "media" / "20200101" / "generated" / "v.mp4").stat().st_ino)
 
     def test_a_missing_database_makes_the_status_a_failure_but_never_crashes(self):
+        """آزمون: a missing database makes the status a failure but never crashes."""
         shutil.rmtree(self.data / "studio-workspaces")
         (self.data / "db.sqlite3").unlink()
         r = run_script("nm-backup", env=self.env)
@@ -339,6 +375,7 @@ class BackupTests(SimpleTestCase):
         self.assertTrue(status["errors"])
 
     def test_low_disk_skips_media_but_keeps_the_database_backup(self):
+        """آزمون: low disk skips media but keeps the database backup."""
         self.env["NM_BACKUP_FORCE_WEEKLY"] = "1"
         self.env["NM_BACKUP_MIN_FREE_MB"] = "999999999"
         self.assertEqual(run_script("nm-backup", env=self.env).returncode, 0)
@@ -350,6 +387,8 @@ class BackupTests(SimpleTestCase):
 # ───────────────────────────────────────────────────────── ۵) nm-nightly-tests (با «پایتونِ» ساختگی)
 @needs_bash
 class NightlyTestsScript(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Nightly Tests Script» (پایه: SimpleTestCase)."""
+
     FAKE = """#!/bin/bash
 # پایتونِ ساختگی: وقتی «manage.py test <label>» صدا زده شود خروجیِ unittest را چاپ می‌کند.
 if [ "$1" = "-X" ]; then
@@ -364,6 +403,7 @@ exec python3 "$@"
 """
 
     def test_per_app_report_with_red_list(self):
+        """آزمون: per app report with red list."""
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
             (d / "backend").mkdir()
@@ -421,6 +461,7 @@ exec python3 "$@"
             self.assertEqual(rep["totals"]["red_apps"], 0)
 
     def test_skip_list_is_honoured(self):
+        """آزمون: skip list is honoured."""
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
             (d / "backend").mkdir()
@@ -436,7 +477,10 @@ exec python3 "$@"
 
 # ───────────────────────────────────────────────────────── ۶) logrotate، reload، unitها
 class DeployFilesTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Deploy Files Tests» (پایه: SimpleTestCase)."""
+
     def test_logrotate_config_is_valid_and_covers_every_nm_log(self):
+        """آزمون: logrotate config is valid and covers every nm log."""
         conf = (OPS / "nm-logrotate.conf").read_text(encoding="utf-8")
         for needle in ("celery.log", "celery-node.log", "beat.log", "web-access.log", "web-error.log", "nm-8040.log", "nm-8040.error.log",
                        "daily", "rotate 14", "compress", "copytruncate"):
@@ -451,6 +495,7 @@ class DeployFilesTests(SimpleTestCase):
                 self.assertNotIn("error:", (r.stdout + r.stderr).lower())
 
     def test_systemd_units_have_a_graceful_reload_and_quiet_beat(self):
+        """آزمون: systemd units have a graceful reload and quiet beat."""
         root = OPS.parents[2]
         for rel in ("deploy/nm/nm-web.service",):
             text = (root / rel).read_text(encoding="utf-8")
@@ -459,6 +504,7 @@ class DeployFilesTests(SimpleTestCase):
         self.assertIn("--loglevel=WARNING", beat)
 
     def test_cron_runs_every_job_as_root_and_nightly_tests_use_the_heavy_lock_via_the_script(self):
+        """آزمون: cron runs every job as root and nightly tests use the heavy lock via the script."""
         cron = (OPS / "nm-ops.cron").read_text(encoding="utf-8")
         for needle in ("nm-watchdog", "nm-backup", "nm-tmp-sweep", "nm-nightly-tests"):
             self.assertIn(needle, cron)
@@ -470,6 +516,7 @@ class DeployFilesTests(SimpleTestCase):
                 self.assertIn(" root ", line)
 
     def test_every_ops_script_has_a_shebang_and_parses(self):
+        """آزمون: every ops script has a shebang and parses."""
         for name in ("nm-tmp-sweep", "nm-reload", "nm-backup", "nm-watchdog", "nm-nightly-tests", "install-ops.sh"):
             path = OPS / name
             self.assertTrue(path.is_file(), name)
@@ -480,6 +527,7 @@ class DeployFilesTests(SimpleTestCase):
                 self.assertEqual(r.returncode, 0, f"{name}: {r.stderr}")
 
     def test_autopush_excludes_backups_and_previous_builds(self):
+        """آزمون: autopush excludes backups and previous builds."""
         text = (OPS.parent / "git-autopush.sh").read_text(encoding="utf-8")
         self.assertIn("--exclude='*.bak*'", text)
         self.assertIn("--exclude='frontend/dist.prev*'", text)
@@ -492,6 +540,7 @@ class InstallOpsTests(SimpleTestCase):
     """install-ops.sh روی پوشه‌های موقت (هرگز روی /etc یا /usr/local ِ واقعی)."""
 
     def test_installs_scripts_cron_logrotate_and_patches_units_idempotently(self):
+        """آزمون: installs scripts cron logrotate and patches units idempotently."""
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
             for sub in ("bin", "systemd", "logrotate.d", "cron.d"):
@@ -519,6 +568,7 @@ class InstallOpsTests(SimpleTestCase):
             self.assertEqual((d / "systemd" / "nm-web.service").read_text().count("ExecReload="), 1)
 
     def test_check_mode_changes_nothing(self):
+        """آزمون: check mode changes nothing."""
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
             for sub in ("bin", "systemd", "logrotate.d", "cron.d"):
@@ -533,24 +583,33 @@ class InstallOpsTests(SimpleTestCase):
 
 # ───────────────────────────────────────────────────────── ۷) لاگ
 class LoggingUtilsTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Logging Utils Tests» (پایه: SimpleTestCase)."""
+
     def _record(self, name="x", level=logging.INFO, args=None, **extra):
+        """ابزارِ کمکیِ آزمون: record."""
         rec = logging.LogRecord(name, level, __file__, 1, "Task %s[%s] received", args or ("apps.compute.tasks.maintenance", "abc"), None)
         for k, v in extra.items():
             setattr(rec, k, v)
         return rec
 
     def test_formatter_is_utc_with_z(self):
+        """آزمون: formatter is utc with z."""
         fmt = logging_utils.UtcFormatter("{asctime} {message}", style="{")
         rec = logging.LogRecord("x", logging.INFO, __file__, 1, "hi", None, None)
         rec.created = 0
         self.assertEqual(fmt.format(rec), "1970-01-01 00:00:00Z hi")
 
     def test_request_info_is_added(self):
+        """آزمون: request info is added."""
         class U:
+            """مجموعهٔ آزمون‌های «U»."""
+
             is_authenticated = True
             pk = 42
 
         class R:
+            """مجموعهٔ آزمون‌های «R»."""
+
             path, method, user = "/api/v1/x/", "POST", U()
 
         rec = self._record(request=R())
@@ -561,11 +620,15 @@ class LoggingUtilsTests(SimpleTestCase):
         self.assertEqual((plain.path, plain.user_id), ("-", "-"))
 
     def test_request_info_never_raises(self):
+        """آزمون: request info never raises."""
         class R:
+            """مجموعهٔ آزمون‌های «R»."""
+
             path, method = "/p", "GET"
 
             @property
             def user(self):
+                """ابزارِ کمکیِ آزمون: user."""
                 raise RuntimeError("db down")
 
         rec = self._record(request=R())
@@ -573,6 +636,7 @@ class LoggingUtilsTests(SimpleTestCase):
         self.assertEqual(rec.user_id, "-")
 
     def test_periodic_task_chatter_is_dropped_but_warnings_and_real_jobs_stay(self):
+        """آزمون: periodic task chatter is dropped but warnings and real jobs stay."""
         flt = logging_utils.QuietPeriodicTasksFilter(names={"apps.compute.tasks.maintenance"})
         self.assertFalse(flt.filter(self._record()), "maintenance received")
         succeeded = logging.LogRecord("celery.app.trace", logging.INFO, __file__, 1, "Task %(name)s[%(id)s] succeeded in %(runtime)ss: %(return_value)s",
@@ -588,6 +652,7 @@ class LoggingUtilsTests(SimpleTestCase):
         self.assertTrue(flt.filter(failed))
 
     def test_celery_handlers_are_switched_to_utc(self):
+        """آزمون: celery handlers are switched to utc."""
         handler = logging.StreamHandler()
         handler.setFormatter(logging.Formatter("[%(asctime)sZ: %(message)s]"))
         logger = logging.getLogger("nm-test-celery-utc")
@@ -599,15 +664,20 @@ class LoggingUtilsTests(SimpleTestCase):
         logging_utils.utc_celery_handlers(None)  # بی‌لاگر هم نمی‌ترکد
 
     def test_celery_log_format_carries_the_z_marker(self):
+        """آزمون: celery log format carries the z marker."""
         self.assertIn("%(asctime)sZ", settings.CELERY_WORKER_LOG_FORMAT)
         self.assertIn("%(asctime)sZ", settings.CELERY_WORKER_TASK_LOG_FORMAT)
 
     def test_noisy_names_come_from_the_beat_schedule(self):
+        """آزمون: noisy names come from the beat schedule."""
         from datetime import timedelta
         from django.test import override_settings
 
         class Every:
+            """مجموعهٔ آزمون‌های «Every»."""
+
             def __init__(self, seconds):
+                """سازندهٔ ابزارِ کمکیِ آزمون."""
                 self.run_every = timedelta(seconds=seconds)
 
         beat = {
@@ -620,6 +690,7 @@ class LoggingUtilsTests(SimpleTestCase):
             self.assertEqual(logging_utils.noisy_task_names(), {"t.fast", "t.obj"})
 
     def test_settings_wire_the_file_handler_and_the_filters(self):
+        """آزمون: settings wire the file handler and the filters."""
         cfg = settings.LOGGING
         self.assertIn("errors_file", cfg["handlers"])
         handler = cfg["handlers"]["errors_file"]
@@ -634,7 +705,12 @@ class LoggingUtilsTests(SimpleTestCase):
 
 # ───────────────────────────────────────────────────────── ۸) ۴۰۴ ِ JSON برای API
 class ApiNotFoundTests(TestCase):
+    """مجموعهٔ آزمون‌های «Api Not Found Tests» (پایه: TestCase)."""
+
     def test_unknown_api_path_is_persian_json_whatever_debug_is(self):
+        """آزمون: unknown api path is persian json whatever debug is. فراخوانی: GET
+        /api/v1/definitely-not-a-route/. وضعیتِ مورد انتظار: 404.
+        """
         for debug in (True, False):
             with self.settings(DEBUG=debug):
                 r = self.client.get("/api/v1/definitely-not-a-route/")
@@ -646,12 +722,16 @@ class ApiNotFoundTests(TestCase):
                 self.assertLess(len(r.content), 2000, "نه صفحهٔ ۱۱۹ کیلوبایتیِ HTML")
 
     def test_post_and_other_methods_get_json_not_a_csrf_page(self):
+        """آزمون: post and other methods get json not a csrf page. وضعیتِ مورد انتظار: 404."""
         for method in ("post", "put", "delete", "patch"):
             r = getattr(self.client, method)("/api/v1/no-such-thing/")
             self.assertEqual(r.status_code, 404, method)
             self.assertEqual(r.json()["error"]["code"], "not_found")
 
     def test_real_routes_still_answer(self):
+        """آزمون: real routes still answer. فراخوانی: GET /healthz، GET /api/v1/version/. وضعیتِ مورد
+        انتظار: 200.
+        """
         self.assertEqual(self.client.get("/healthz").status_code, 200)
         self.assertNotEqual(self.client.get("/api/v1/version/").status_code, 404)
 
@@ -667,7 +747,10 @@ class ApiNotFoundTests(TestCase):
 
 # ───────────────────────────────────────────────────────── ۹) آزمون‌ها بسته (hermetic) اجرا می‌شوند
 class HermeticSettingsTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Hermetic Settings Tests» (پایه: SimpleTestCase)."""
+
     def test_dotenv_values_do_not_leak_into_tests(self):
+        """آزمون: dotenv values do not leak into tests."""
         self.assertEqual(settings.UPMARKET_PUBLISHING["PUBLIC_BASE_URL"], "http://localhost:8000")
         self.assertEqual(settings.EMAIL_HOST, "")
         self.assertTrue(settings.CELERY_TASK_ALWAYS_EAGER)
@@ -678,6 +761,7 @@ class HermeticSettingsTests(SimpleTestCase):
         self.assertFalse(os.getenv("AI_API_KEY"))
 
     def test_the_broker_is_never_probed_in_tests(self):
+        """آزمون: the broker is never probed in tests."""
         from apps.jobs import services
 
         self.assertFalse(services.broker_reachable(force=True))

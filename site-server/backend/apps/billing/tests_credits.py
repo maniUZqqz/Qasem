@@ -1,4 +1,8 @@
-"""Credit is charged for usable output, not for attempts.
+"""آزمون‌های «billing» — موضوع: credits (21 آزمون در 5 کلاس).
+کلاس‌ها: CreditTestBase، RefundTests، GuaranteeTests، SnapshotTests، QualityAPITests.
+اجرا: `python manage.py test apps.billing.tests_credits`
+
+Credit is charged for usable output, not for attempts.
 
 The rule under test: a store that regenerates the same poster four times must
 not pay four times for one poster. Everything else here follows from that.
@@ -18,7 +22,10 @@ from .payment_models import BillingEvent
 
 
 class CreditTestBase(TestCase):
+    """مجموعهٔ آزمون‌های «Credit Test Base» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.user = User.objects.create_user("credit-owner", password="x")
         self.store = Store.objects.create(owner=self.user, name="فروشگاه اعتبار")
         self.plan = Plan.objects.create(
@@ -43,7 +50,10 @@ class CreditTestBase(TestCase):
 
 
 class RefundTests(CreditTestBase):
+    """مجموعهٔ آزمون‌های «Refund Tests» (پایه: CreditTestBase)."""
+
     def test_rejecting_output_returns_the_credit(self):
+        """آزمون: rejecting output returns the credit."""
         row = self.spend()
         before = services.used(services.subscription_for(self.store), Usage.Metric.IMAGES)
 
@@ -86,6 +96,7 @@ class RefundTests(CreditTestBase):
             credits.refund(row)
 
     def test_an_unfinished_job_cannot_be_refunded(self):
+        """آزمون: an unfinished job cannot be refunded. خطای مورد انتظار: credits.NotRefundable."""
         row = services.reserve(self.store, Usage.Metric.IMAGES, 1)
         with self.assertRaises(credits.NotRefundable):
             credits.refund(row)
@@ -101,6 +112,7 @@ class RefundTests(CreditTestBase):
         self.assertEqual(event.context["usage_id"], row.pk)
 
     def test_a_refund_without_a_reason_still_says_something(self):
+        """آزمون: a refund without a reason still says something."""
         row = self.spend()
         refunded = credits.refund(row)
         self.assertTrue(refunded.quality_reason)
@@ -122,8 +134,11 @@ class RefundTests(CreditTestBase):
 
 
 class GuaranteeTests(CreditTestBase):
+    """مجموعهٔ آزمون‌های «Guarantee Tests» (پایه: CreditTestBase)."""
+
     @override_settings(UPMARKET_AI={"QUALITY_MAX_ATTEMPTS": 3})
     def test_a_retry_costs_a_credit_while_attempts_remain(self):
+        """آزمون: a retry costs a credit while attempts remain."""
         first = self.spend()
         credits.refund(first, reason="بد")
         reservation, status = credits.reserve_retry(first)
@@ -190,6 +205,7 @@ class GuaranteeTests(CreditTestBase):
 
     @override_settings(UPMARKET_AI={"QUALITY_MAX_ATTEMPTS": 3})
     def test_status_counts_down_so_the_panel_can_warn_first(self):
+        """آزمون: status counts down so the panel can warn first."""
         row = self.spend()
         self.assertEqual(credits.guarantee_status(row)["attempts_left"], 2)
 
@@ -198,6 +214,7 @@ class GuaranteeTests(CreditTestBase):
 
     @override_settings(UPMARKET_AI={"QUALITY_MAX_ATTEMPTS": 2})
     def test_the_limit_is_configurable(self):
+        """آزمون: the limit is configurable."""
         row = self.spend()
         row, _ = credits.reserve_retry(row)
         services.commit(row)
@@ -206,6 +223,7 @@ class GuaranteeTests(CreditTestBase):
         self.assertTrue(status["free"])
 
     def test_attempt_chain_is_walkable_in_order(self):
+        """آزمون: attempt chain is walkable in order."""
         first = self.spend()
         second, _ = credits.reserve_retry(first)
         services.commit(second)
@@ -217,6 +235,8 @@ class GuaranteeTests(CreditTestBase):
 
 
 class SnapshotTests(CreditTestBase):
+    """مجموعهٔ آزمون‌های «Snapshot Tests» (پایه: CreditTestBase)."""
+
     def test_refunds_are_shown_next_to_usage(self):
         """A store that got credits back should see it, not merely notice its
         allowance lasting longer than expected."""
@@ -230,14 +250,19 @@ class SnapshotTests(CreditTestBase):
 
 
 class QualityAPITests(CreditTestBase):
+    """مجموعهٔ آزمون‌های «Quality APITests» (پایه: CreditTestBase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         super().setUp()
         self.client.force_login(self.user)
 
     def _reject_url(self, usage_id):
+        """ابزارِ کمکیِ آزمون: reject url."""
         return f"/api/v1/stores/{self.store.id}/usage/{usage_id}/reject/"
 
     def test_owner_rejects_an_output_and_the_credit_returns(self):
+        """آزمون: owner rejects an output and the credit returns. وضعیتِ مورد انتظار: 200."""
         row = self.spend()
         response = self.client.post(
             self._reject_url(row.pk),
@@ -250,6 +275,7 @@ class QualityAPITests(CreditTestBase):
         self.assertEqual(body["guarantee"]["attempts_left"], 2)
 
     def test_rejecting_a_crashed_job_is_refused_with_a_reason(self):
+        """آزمون: rejecting a crashed job is refused with a reason. وضعیتِ مورد انتظار: 409."""
         row = services.reserve(self.store, Usage.Metric.IMAGES, 1)
         services.release(row, reason="شکست")
         response = self.client.post(self._reject_url(row.pk))
@@ -257,6 +283,7 @@ class QualityAPITests(CreditTestBase):
         self.assertEqual(response.json()["error"]["code"], "not_refundable")
 
     def test_another_users_usage_is_invisible(self):
+        """آزمون: another users usage is invisible. وضعیتِ مورد انتظار: 404."""
         row = self.spend()
         stranger = User.objects.create_user("stranger-credit", password="x")
         self.client.force_login(stranger)

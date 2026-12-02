@@ -1,4 +1,7 @@
-"""
+"""الگوهای نسخه‌دارِ گردش‌کارِ ComfyUI: هر کدام `<name>_<version>.json` + مانیفستِ
+`<name>_<version>.manifest.json`؛ `load_workflow` بار می‌کند و `patch_workflow` ورودی‌ها (پرامپت،
+seed، تصویر) را جایگزین می‌کند.
+
 Versioned ComfyUI workflow templates.
 
 Each workflow ships as `<name>_<version>.json` (API format) plus a
@@ -13,6 +16,8 @@ WORKFLOWS_DIR = Path(__file__).resolve().parent / "workflows"
 
 
 class WorkflowError(Exception):
+    """خطای گردش‌کار (فایل/مانیفست ناموجود یا ورودیِ نامعتبر)."""
+
     pass
 
 

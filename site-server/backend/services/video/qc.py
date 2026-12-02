@@ -1,4 +1,7 @@
-"""Looking at what the video model actually produced, before the customer does.
+"""«دیدنِ آنچه مدلِ ویدیو واقعاً ساخت، پیش از مشتری» (نقشهٔ راه ۹٫۲): سنجشِ کدمحور (روشنایی، لرزش،
+ثابت‌ماندن، قطع) و (اختیاری) بازبینیِ بصری با مدل؛ خروجی `QCReport` با حکم و ایرادهای قابل‌اصلاح.
+
+Looking at what the video model actually produced, before the customer does.
 
 ROADMAP §9.2 calls this "یکی از اصلی‌ترین مزیت‌های فنی محصول". `_should_pause`
 reads a `quality_score` from segment metadata, Auto mode waits for one, and this
@@ -145,11 +148,16 @@ class Axis:
     note: str = ""
 
     def as_dict(self) -> dict:
+        """محورِ سنجش را به dict (امتیازِ گردشده) تبدیل می‌کند."""
         return {"name": self.name, "score": round(self.score, 1), "note": self.note}
 
 
 @dataclass
 class QCReport:
+    """گزارشِ کنترلِ کیفیتِ ویدیو (dataclass): محورها، امتیازِ کل، حکم (EXCELLENT/GOOD/REVIEW/…)،
+    ایرادهای قابل‌اصلاح با کد، نیازمندِ تولیدِ دوباره، نتیجهٔ بینایی و اندازه‌گیری‌ها.
+    """
+
     axes: list[Axis] = field(default_factory=list)
     overall: float = 0.0
     verdict: str = "REVIEW"
@@ -169,6 +177,7 @@ class QCReport:
     error: str = ""
 
     def as_dict(self) -> dict:
+        """گزارش را به dict برای API/ذخیره تبدیل می‌کند."""
         return {
             "overall": round(self.overall, 1),
             "verdict": self.verdict,
@@ -208,6 +217,7 @@ class QCReport:
         return self.overall / 100.0
 
     def axis(self, name: str) -> Axis | None:
+        """محورِ سنجش با نام یا None."""
         return next((a for a in self.axes if a.name == name), None)
 
 
@@ -310,6 +320,7 @@ def _clipping(image) -> float:
 
 
 def _mean_rgb(image) -> tuple[float, float, float]:
+    """میانگینِ رنگ RGB تصویر (روی نسخهٔ ۳۲×۳۲)."""
     small = image.convert("RGB").resize((32, 32))
     pixels = list(small.getdata())
     n = len(pixels) or 1
@@ -588,6 +599,7 @@ def sharpness(image) -> float | None:
 
 
 def _median(values: list[float]) -> float:
+    """میانهٔ فهرستِ عددی (۰ برای فهرستِ خالی)."""
     ordered = sorted(values)
     if not ordered:
         return 0.0
@@ -599,6 +611,10 @@ def _median(values: list[float]) -> float:
 
 @dataclass
 class CodeFindings:
+    """یافته‌های سنجشِ مبتنی بر کد (بدونِ مدل): محورها، قابل‌اصلاح با کد، نیازمندِ تولیدِ دوباره و
+    اندازه‌گیری‌ها.
+    """
+
     axes: list[Axis] = field(default_factory=list)
     code_fixable: list[str] = field(default_factory=list)
     regenerate: list[str] = field(default_factory=list)
@@ -818,6 +834,7 @@ _VERDICT_SCORE = {"ok": 100.0, "minor": 75.0, "unsure": 75.0, "severe": 35.0}
 
 
 def _vision_prompt(has_product_reference: bool, scene_note: str) -> str:
+    """پرامپتِ بازبینیِ بصری برای مدل بینایی (با یا بدونِ تصویرِ مرجعِ محصول و یادداشتِ صحنه)."""
     reference = (
         "The FIRST image is the customer's real product photo. The rest are "
         "frames from a generated video, in order from start to end.\n"
@@ -905,6 +922,7 @@ def validate_vision(parsed) -> tuple[bool, list[str]]:
 def _clean_observed(raw: dict) -> dict:
     """Trim the model's observations to a size a prompt can carry."""
     def words(value, limit):
+        """از مقدارِ خروجیِ مدل حداکثر `limit` واژهٔ تمیز را برمی‌دارد."""
         if isinstance(value, str):
             value = [value]
         if not isinstance(value, list):
@@ -930,6 +948,8 @@ def _clean_observed(raw: dict) -> dict:
 
 @dataclass
 class VisionResult:
+    """نتیجهٔ بازبینیِ بصری: محورها، موارد نیازمندِ تولیدِ دوباره، آیا بررسی شد، دلیل و مشاهدات."""
+
     axes: list[Axis] = field(default_factory=list)
     regenerate: list[str] = field(default_factory=list)
     checked: bool = False
@@ -946,6 +966,7 @@ def _vision_frames(video_path, work_dir) -> list[Path]:
 
 
 def _encode(path: Path) -> str:
+    """فایلِ تصویر را به base64 برای ارسال به مدل بینایی تبدیل می‌کند."""
     import base64
 
     return base64.b64encode(Path(path).read_bytes()).decode("ascii")
@@ -1097,6 +1118,7 @@ def combine(axes: list[Axis]) -> float:
 
 
 def verdict_for(score: float) -> str:
+    """امتیاز را با آستانه‌های `thresholds()` به حکم تبدیل می‌کند."""
     limits = thresholds()
     if score >= limits["excellent"]:
         return "EXCELLENT"

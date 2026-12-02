@@ -1,4 +1,7 @@
-"""The editing RUBRIC: a deterministic critique of a finished project, with fixes the director can apply by itself.
+"""«دستورالعملِ نقد» ویرایش: نقدِ قطعیِ یک پروژهٔ تمام‌شده با هشت وارسی و اصلاح‌های قابلِ‌اجرای خودکار:
+`critique(project, an, brief)` و `auto_fixes`.
+
+The editing RUBRIC: a deterministic critique of a finished project, with fixes the director can apply by itself.
 
 Eight things a pro editor checks, each as an item `{"key","title","ok","severity": info|warn|bad,"detail","fix": [steps]|None}`:
 
@@ -18,21 +21,25 @@ SEVERITY_COST = {"bad": 22, "warn": 10, "info": 3}
 
 
 def _item(key: str, title: str, ok: bool, severity: str, detail: str, fix: list | None = None) -> dict:
+    """یک سطرِ نقد (کلید، عنوان، ok، شدت، توضیح، اصلاحِ پیشنهادی) — اگر ok باشد شدت «info» است."""
     return {"key": key, "title": title, "ok": ok, "severity": "info" if ok else severity, "detail": detail, "fix": fix if not ok else None}
 
 
 def _main_clips(project: dict) -> list[dict]:
+    """کلیپ‌های رسانه‌ایِ تراکِ اصلی (بدونِ شکل‌های تزئینی) به‌ترتیبِ زمان."""
     t = ops.main_track(project)
     return sorted([c for c in t["clips"] if c.get("type") == "media" and not (c.get("ref") == "shape" and c.get("label") == "کارتِ پایانی")], key=lambda c: float(c["at"]))
 
 
 def _fa(x) -> str:
+    """عدد را فارسی می‌نویسد (از `tools.fa`)."""
     from .tools import fa
 
     return fa(x)
 
 
 def critique(project: dict, an: dict, brief: dict) -> dict:
+    """پروژه را با قواعدِ هشت‌گانه (طول، سکوت، زیرنویس، صدا، رنگ، …) می‌سنجد و `{items, score, …}` برمی‌گرداند."""
     plat = PLATFORMS.get(brief.get("platform") or "reels", PLATFORMS["reels"])
     total = ops.project_length(project)
     main = _main_clips(project)

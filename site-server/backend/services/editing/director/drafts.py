@@ -41,6 +41,7 @@ COST_NOTE = (
 
 
 def _profile(store, create: bool = False):
+    """پروفایلِ فروشگاه (و در صورتِ `create` ساختنش)."""
     from apps.stores.models import StoreProfile
 
     try:
@@ -63,6 +64,7 @@ def get_settings(store) -> dict:
 
 
 def _days(value) -> int:
+    """مقدارِ «روزهای نگه‌داری پیش‌نویس» را به عددِ صحیح در بازهٔ مجاز می‌برد."""
     try:
         return max(MIN_DAYS, min(MAX_DAYS, int(value)))
     except (TypeError, ValueError):
@@ -70,6 +72,7 @@ def _days(value) -> int:
 
 
 def _cap(value) -> int:
+    """سقفِ تعدادِ پیش‌نویس را به عددِ صحیح در بازهٔ مجاز می‌برد."""
     try:
         return max(MIN_DRAFTS, min(MAX_DRAFTS_LIMIT, int(value)))
     except (TypeError, ValueError):
@@ -94,6 +97,7 @@ def save_settings(store, *, ai_default=None, draft_days=None, max_drafts=None) -
 
 
 def public_settings(store) -> dict:
+    """تنظیماتِ فعلیِ پیش‌نویس‌ها به‌علاوهٔ حدودِ مجاز (برای رابط)."""
     s = get_settings(store)
     return {**s, "min_days": MIN_DAYS, "max_days": MAX_DAYS, "min_drafts": MIN_DRAFTS, "max_drafts_limit": MAX_DRAFTS_LIMIT, "cost_note": COST_NOTE}
 
@@ -102,14 +106,17 @@ def public_settings(store) -> dict:
 
 
 def editing_root() -> Path:
+    """ریشهٔ فایل‌های ویرایش (`MEDIA_ROOT/generated/editing`)."""
     return Path(settings.MEDIA_ROOT) / "generated" / "editing"
 
 
 def preview_dir(job_id) -> Path | None:
+    """پوشهٔ پیش‌نمایشِ یک کارِ کارگردان (`director_<id>`) یا None."""
     return editing_root() / f"director_{int(job_id)}" if job_id else None
 
 
 def create(store, *, run: str, job_id, key: str, title: str, data: dict, score: int, length: float):
+    """یک پیش‌نویسِ `DirectorDraft` برای اجرای کارگردان می‌سازد (کلید، عنوان، داده، امتیاز، طول)."""
     from apps.content.models import DirectorDraft
 
     return DirectorDraft.objects.create(
@@ -126,6 +133,7 @@ def replace(draft, *, title: str, data: dict, score: int, length: float):
 
 
 def row(draft) -> dict:
+    """پیش‌نویس را به dict برای رابط درمی‌آورد (شامل مانده‌روزهای انقضا)."""
     now = timezone.now()
     left = (draft.expires_at - now).total_seconds() / 86400 if draft.project_id is None else None
     d = draft.data or {}

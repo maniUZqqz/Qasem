@@ -33,6 +33,8 @@ ENCODERS = {"aac": "aac", "mp3": "libmp3lame", "opus": "libopus", "vorbis": "lib
 
 
 class AudioError(RuntimeError):
+    """خطای ویرایشِ صدای بازه."""
+
     pass
 
 
@@ -58,6 +60,7 @@ def stream_info(path) -> dict | None:
 
 
 def _raw_cmd_in(sr: int, ch: int, path) -> list:
+    """آرگومان‌های ورودیِ خامِ ffmpeg (f32le، نرخ، کانال) برای یک فایل."""
     return ["-f", "f32le", "-ar", str(sr), "-ac", str(ch), "-i", str(path)]
 
 
@@ -85,6 +88,7 @@ def fit_length(raw_path, n: int, ch: int, sr: int, duration: float) -> int:
 
 
 def silence(raw_path, n: int, ch: int) -> None:
+    """فایلِ خامِ صدا به طولِ `n` نمونه (صفر = سکوت) می‌سازد."""
     with open(raw_path, "wb") as fh:
         fh.truncate(n * ch * 4)
 
@@ -177,6 +181,7 @@ def cut_samples(raw_in, raw_out, n_total: int, ch: int, sr: int, s0: int, s1: in
 
 
 def _encoder(codec: str) -> str:
+    """رمزگذارِ صدا برای کدک (پیش‌فرض aac)."""
     enc = ENCODERS.get(codec, "aac")
     try:
         out = media.run([FFMPEG, "-hide_banner", "-encoders"], timeout=30, nice=False).stdout.decode()
@@ -204,6 +209,7 @@ def mux(video_src, raw_path, out_path, a: dict, *, offset: float) -> None:
 
 
 def video_md5(path) -> str:
+    """MD5 جریانِ ویدیو (برای اثباتِ اینکه صدا ویدیو را تغییر نداده)؛ خطا ⇒ رشتهٔ خالی."""
     try:
         return media.run([FFMPEG, "-v", "error", "-i", str(path), "-map", "0:v:0", "-c", "copy", "-f", "md5", "-"],
                          timeout=1800, nice=False).stdout.decode().strip()
@@ -217,6 +223,7 @@ def range_seconds(info: dict, start: int, end: int) -> tuple[float, float]:
 
 
 def load_clip(spec: dict, clip_path, raw_path, sr: int, ch: int, length: float) -> int:
+    """صدای یک کلیپ (با `offset`) را به نمونه‌های خام به طولِ `length` می‌خواند و تعدادِ نمونه را می‌دهد."""
     offset = max(0.0, float(spec.get("offset", 0.0)))
     return decode(clip_path, raw_path, sr, ch, seek=offset, length=length)
 

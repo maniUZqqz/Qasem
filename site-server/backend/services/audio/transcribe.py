@@ -1,4 +1,8 @@
-"""Speech to text, with per-word timing. §8 — «زیرنویس خودکار».
+"""تبدیلِ گفتار به متن با زمانِ هر واژه (بند ۸ «زیرنویسِ خودکار»): `transcribe(...)` ⇒ `Transcript` با
+`Segment`ها و `Word`ها؛ `align` و `cues_from_words` زیرنویس می‌سازند؛ خطا:
+`TranscriptionUnavailable`.
+
+Speech to text, with per-word timing. §8 — «زیرنویس خودکار».
 
 This is what makes subtitles possible for video the shop filmed themselves, and
 word-level timing possible for the video we made.
@@ -58,6 +62,8 @@ class TranscriptionUnavailable(Exception):
 
 @dataclass
 class Word:
+    """یک واژهٔ تشخیص‌داده‌شده: متن، آغاز، پایان (ثانیه) و احتمال."""
+
     text: str
     start: float
     end: float
@@ -66,6 +72,8 @@ class Word:
 
 @dataclass
 class Segment:
+    """یک بخشِ گفتار: متن، زمان‌ها، واژه‌ها و اطمینان."""
+
     text: str
     start: float
     end: float
@@ -75,9 +83,11 @@ class Segment:
 
     @property
     def uncertain(self) -> bool:
+        """True اگر اطمینانِ بخش کمتر از `LOW_CONFIDENCE` باشد."""
         return self.confidence < LOW_CONFIDENCE
 
     def as_dict(self) -> dict:
+        """بخش را به dict تبدیل می‌کند."""
         return {
             "text": self.text,
             "start": round(self.start, 3),
@@ -92,6 +102,8 @@ class Segment:
 
 @dataclass
 class Transcript:
+    """نتیجهٔ کاملِ تشخیصِ گفتار: بخش‌ها، زبان، مدل و مدت."""
+
     segments: list[Segment] = field(default_factory=list)
     language: str = DEFAULT_LANGUAGE
     model: str = DEFAULT_MODEL
@@ -99,17 +111,21 @@ class Transcript:
 
     @property
     def words(self) -> list[Word]:
+        """همهٔ واژه‌های همهٔ بخش‌ها به‌ترتیب."""
         return [word for segment in self.segments for word in segment.words]
 
     @property
     def text(self) -> str:
+        """متنِ کامل (بخش‌ها با فاصله به هم چسبیده)."""
         return " ".join(s.text.strip() for s in self.segments).strip()
 
     @property
     def uncertain_count(self) -> int:
+        """شمارِ بخش‌های کم‌اطمینان."""
         return sum(1 for s in self.segments if s.uncertain)
 
     def as_dict(self) -> dict:
+        """رونوشت را به dict تبدیل می‌کند."""
         return {
             "language": self.language,
             "model": self.model,
@@ -177,6 +193,7 @@ def _load(model: str, device: str):
 
 
 def _device() -> str:
+    """دستگاهِ اجرای Whisper (مثلاً cuda/cpu) از تنظیمِ `WHISPER_DEVICE` یا تشخیصِ خودکار."""
     from django.conf import settings
 
     chosen = settings.UPMARKET_AI.get("WHISPER_DEVICE", "auto")
@@ -249,6 +266,7 @@ _TOKEN = re.compile(r"[\w؀-ۿ‌]+")
 
 
 def _tokens(text: str) -> list[str]:
+    """متن را به توکن‌های واژه (با الگوی `_TOKEN`) می‌شکند."""
     return _TOKEN.findall(text or "")
 
 

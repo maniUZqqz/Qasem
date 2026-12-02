@@ -1,4 +1,7 @@
-"""Image and video generation over an HTTP API, as an alternative to ComfyUI.
+"""تولیدِ تصویر و ویدیو از طریقِ یک APIِ HTTP (جایگزینِ ComfyUI): `generate_image`، `generate_video`،
+`replicate_health`؛ درخواست را می‌فرستد، منتظرِ نتیجه می‌ماند و فایل را دانلود می‌کند.
+
+Image and video generation over an HTTP API, as an alternative to ComfyUI.
 
 ComfyUI patches a workflow graph and polls `/history`; a hosted API takes a
 prompt and returns a URL. This module hides that difference behind the same
@@ -57,6 +60,7 @@ def _dig(data, path: str, default=None):
 
 
 def _headers(resolved) -> dict:
+    """هدرهای درخواست (JSON + Authorization اگر کلید هست) از ارائه‌دهندهٔ حل‌شده."""
     headers = {"Content-Type": "application/json"}
     if resolved.api_key:
         scheme = (resolved.options or {}).get("auth_scheme", "Bearer")
@@ -66,6 +70,7 @@ def _headers(resolved) -> dict:
 
 
 def _save(content: bytes, dest_dir, suffix: str, filename=None) -> Path:
+    """بایت‌های دریافتی را در `dest_dir` (با پسوند) می‌نویسد و مسیر را برمی‌گرداند."""
     dest = Path(dest_dir)
     dest.mkdir(parents=True, exist_ok=True)
     path = dest / (filename or f"{uuid.uuid4().hex}{suffix}")
@@ -74,6 +79,7 @@ def _save(content: bytes, dest_dir, suffix: str, filename=None) -> Path:
 
 
 def _fetch(url: str, dest_dir, suffix: str, filename=None) -> Path:
+    """فایل را از یک نشانی دانلود و ذخیره می‌کند؛ خطا ⇒ `MediaAPIError`."""
     try:
         response = egress.get_for_url(url, timeout=DOWNLOAD_TIMEOUT)
         response.raise_for_status()
@@ -104,6 +110,7 @@ def _result_to_file(payload, resolved, dest_dir, suffix, filename) -> Path:
 
 
 def _submit(resolved, body: dict) -> dict:
+    """بدنهٔ درخواست را به نشانیِ ارائه‌دهنده می‌فرستد و پاسخِ JSON را برمی‌گرداند."""
     url = resolved.base_url
     try:
         response = egress.post_for_url(
@@ -162,6 +169,7 @@ def _poll(resolved, payload: dict) -> dict:
 
 
 def _run(resolved, body: dict, dest_dir, suffix: str, filename=None) -> Path:
+    """کلِ چرخه: ارسال، (در صورتِ نیاز) انتظار تا آماده شدن، و ذخیرهٔ خروجی؛ مسیرِ فایل."""
     options = resolved.options or {}
     payload = _submit(resolved, body)
     if options.get("mode", "sync") == "async":

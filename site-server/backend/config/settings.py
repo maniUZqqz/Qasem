@@ -1,4 +1,19 @@
-"""
+"""تنظیماتِ جنگوی NMarketing (UpMarket) — **یک فایل، هر چیزِ قابل‌تنظیم**.
+ترتیبِ بخش‌ها: core (SECRET_KEY، DEBUG، INSTALLED_APPS، MIDDLEWARE) ⇐ database (SQLite یا
+PostgreSQL) ⇐ i18n/static/media ⇐
+امنیتِ تولید ⇐ logging ⇐ DRF/JWT ⇐ CORS ⇐ Celery/Redis + برنامهٔ زمان‌بندی (CELERY_BEAT_SCHEDULE) ⇐
+پرداخت ⇐ پشتهٔ هوش مصنوعی (UPMARKET_AI) ⇐
+پژوهشِ وب ⇐ انتشار (n8n) ⇐ ایمیل ⇐ ذخیرهٔ رسانه ⇐ ابزارهای ادغام‌شدهٔ NMarketing (compute، پروژه‌ها،
+up3d، inbox، egress و …).
+مقدارها از متغیرهای محیطی می‌آیند: اول `backend/.env` و بعد `backend/.env.local` (مخصوصِ هر ماشین،
+برنده است). زیرِ `manage.py test` فایل‌های .env
+خوانده نمی‌شوند (آزمون‌ها بسته‌اند) مگر `NM_TEST_USE_DOTENV=1`.
+اگر خواستید: ⇒ اپِ تازه اضافه کنید: INSTALLED_APPS (+ مسیرش در config/urls.py)؛ تسکِ زمان‌بندی‌شده:
+CELERY_BEAT_SCHEDULE؛
+مدلِ هوش مصنوعی/آدرسِ سرویس: UPMARKET_AI؛ مسیرِ داده/لاگ: NM_DATA_DIR و NM_LOG_DIR؛ دیتابیس:
+DATABASE_URL یا SQLITE_PATH.
+همهٔ مقدارهای محرمانه (رمز، توکن) فقط در .env بمانند، نه در کد.
+
 UpMarket — Django settings.
 
 All infrastructure values are environment-driven (see ../.env.example) so the
@@ -43,10 +58,16 @@ else:
 
 
 def env_bool(name: str, default: bool = False) -> bool:
+    """متغیرِ محیطیِ `name` را به بولی می‌خواند: «1/true/yes/on» (بدونِ توجه به بزرگی/کوچکیِ حروف) ⇐
+    True، هر چیزِ دیگر ⇐ False؛ اگر متغیر نباشد `default` به‌کار می‌رود.
+    """
     return os.getenv(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
 
 
 def env_list(name: str, default: str = "") -> list[str]:
+    """متغیرِ محیطیِ `name` را به فهرستِ رشته‌ها می‌خواند (جداکننده «,»، فاصله‌ها و موارد خالی حذف
+    می‌شود)؛ اگر نباشد از `default` می‌خواند.
+    """
     raw = os.getenv(name, default)
     return [item.strip() for item in raw.split(",") if item.strip()]
 
@@ -79,6 +100,8 @@ def prefer_ipv4_localhost(url: str) -> str:
 
 
 # ---------------------------------------------------------------- core
+# هستهٔ جنگو: کلیدِ امنیتی، DEBUG، هاست‌های مجاز، فهرستِ اپ‌ها (INSTALLED_APPS)، میان‌افزارها و قالب‌ها.
+# در حالتِ تولید (DEBUG=false) بدونِ DJANGO_SECRET_KEY واقعی و بدونِ ALLOWED_HOSTS مشخص، برنامه عمداً بالا نمی‌آید.
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-insecure-key-change-on-main-system")
 DEBUG = env_bool("DJANGO_DEBUG", True)
 if not DEBUG and SECRET_KEY == "dev-insecure-key-change-on-main-system":
@@ -185,6 +208,7 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 # ---------------------------------------------------------------- database
+# دیتابیس: اگر DATABASE_URL پر باشد PostgreSQL، وگرنه SQLite (مسیر از SQLITE_PATH). روتر و دیتابیسِ جدای «studio» هم اینجا تعریف می‌شود (config/studio_router.py).
 # SQLite for development, PostgreSQL for production.
 #
 # SQLite takes a single writer at a time. That is fine for one developer and
@@ -277,6 +301,7 @@ if not DEBUG and not DATABASE_URL:
 AUTH_PASSWORD_VALIDATORS = []
 
 # ---------------------------------------------------------------- i18n / static / media
+# زبان (فارسی/راست‌به‌چپ)، منطقهٔ زمانی، فایل‌های استاتیک و مدیا (MEDIA_ROOT) و سقفِ حجمِ آپلود (MAX_UPLOAD_MB).
 # فارسی، چون کاربرِ این سیستم فارسی‌زبان است.
 #
 # این یک خط از هر تغییر دیگری در ادمین بیشتر اثر دارد: جنگو ترجمه‌ی کامل
@@ -303,6 +328,7 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_UPLOAD_MB * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = MAX_UPLOAD_MB * 1024 * 1024
 
 # ---------------------------------------------------------------- production security
+# سخت‌گیری‌های امنیتیِ خودکار وقتی DEBUG=false است (کوکیِ امن، HSTS و …).
 # Activated automatically when DJANGO_DEBUG=false on the deployment machine.
 if not DEBUG:
     SECURE_CONTENT_TYPE_NOSNIFF = True
@@ -313,6 +339,7 @@ if not DEBUG:
     X_FRAME_OPTIONS = "DENY"
 
 # ---------------------------------------------------------------- logging
+# پیکربندیِ لاگ: خروجی به کنسول (journal) با زمانِ UTC، و هشدار/خطاها (WARNING به بالا) در `<NM_LOG_DIR>/django-errors.log` (چرخشی، ۱۰ مگابایت × ۵ نسخه) به‌همراهِ مسیر/متد/کاربر؛ فیلتر و قالب‌ها در config/logging_utils.py.
 # (۱۴۰۵/۰۸/۲۳، nm_ops) قالبِ یکدست با زمانِ UTC («…Z»)؛ نویزِ تسک‌های هر‌چند‌دقیقه‌یک‌بار کم می‌شود؛ و هر WARNING به بالا (با نشانی و شناسهٔ کاربر)
 # در logs/django-errors.log هم می‌ماند — ردِ خطاهای ۵۰۰ دیگر با journal ِ مشترک نمی‌پرد. چرخشِ بقیهٔ لاگ‌ها: deploy/nm/ops/nm-logrotate.conf
 _LOG_DIR = Path(os.getenv("NM_LOG_DIR") or (BASE_DIR.parent / "logs"))
@@ -379,6 +406,7 @@ CELERY_WORKER_LOG_FORMAT = "[%(asctime)sZ: %(levelname)s/%(processName)s] %(mess
 CELERY_WORKER_TASK_LOG_FORMAT = "[%(asctime)sZ: %(levelname)s/%(processName)s] %(task_name)s[%(task_id)s]: %(message)s"
 
 # ---------------------------------------------------------------- DRF / auth
+# تنظیمِ Django REST Framework: احرازِ هویت با JWT یا نشست، دسترسیِ پیش‌فرض «واردشده»، خروجیِ JSON، سقفِ درخواست (throttle) و صفحه‌بندی؛ همچنین مستندِ OpenAPI (drf-spectacular).
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
@@ -454,6 +482,7 @@ SPECTACULAR_SETTINGS = {
 }
 
 # ---------------------------------------------------------------- CORS
+# CORS و CSRF: چه مبداهایی از مرورگر می‌توانند API را صدا بزنند و پشتِ پراکسیِ TLS چه چیزی مورد اعتماد است.
 # Note: the vite dev server proxies /api same-origin, so CORS is only relevant
 # when the frontend is served from a different origin.
 _cors_origins = env_list("CORS_ALLOWED_ORIGINS")
@@ -475,6 +504,7 @@ if env_bool("USE_PROXY_SSL_HEADER", not DEBUG):
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # ---------------------------------------------------------------- Celery / Redis
+# Celery و Redis: آدرسِ broker/result، و برنامهٔ زمان‌بندیِ تسک‌ها (CELERY_BEAT_SCHEDULE) — هر کارِ دوره‌ای اینجا ثبت می‌شود.
 # CELERY_BROKER_URL is what compose sets and what Celery's own docs use;
 # REDIS_URL is kept because start.bat and the dev machine already use it.
 # Reading only one of the two meant the deployed workers silently fell back to
@@ -583,6 +613,7 @@ CELERY_TASK_ROUTES = {
 }
 
 # ---------------------------------------------------------------- payments
+# تنظیمِ پرداخت و اشتراک (زرین‌پال، حواله‌ٔ دستی، دورهٔ صورت‌حساب و مهلتِ تأخیر).
 # Gateway credentials. With none of these set the product still runs: the only
 # offered method is a bank transfer a human confirms, which is what the
 # business does today.
@@ -601,6 +632,7 @@ UPMARKET_PAYMENT = {
 }
 
 # ---------------------------------------------------------------- UpMarket AI stack
+# پشتهٔ هوش مصنوعی: نشانیِ API سازگار با OpenAI (Metis و …) یا Ollama/ComfyUI محلی، نامِ مدل‌ها و زمان‌سنج‌ها — خوانده‌شده در `services/ai`.
 UPMARKET_AI = {
     # --- API mode ------------------------------------------------------
     # Setting AI_API_BASE_URL flips text+vision from the local Ollama box to
@@ -787,6 +819,7 @@ UPMARKET_AI = {
 }
 
 # ---------------------------------------------------------------- web research
+# جست‌وجوی وب برای پژوهشِ رقبا (SearXNG / Brave / هیچ‌کدام).
 # General web search for competitor sites — proper, non-blocking providers only:
 #   searxng = self-hosted metasearch (recommended; your own instance, never blocked)
 #   brave   = official Brave Search API (free-tier key)
@@ -800,6 +833,7 @@ UPMARKET_RESEARCH = {
 }
 
 # ---------------------------------------------------------------- publishing (n8n)
+# انتشار: NovinHub (اینستاگرام) و وب‌هوکِ n8n.
 UPMARKET_PUBLISHING = {
     # NovinHub — managed Instagram publishing (https://novinhub.com/developers).
     # A per-store token on StoreProfile overrides this shared one.
@@ -813,6 +847,7 @@ UPMARKET_PUBLISHING = {
 
 
 # ---------------------------------------------------------------- email
+# ایمیل (فقط برای بازیابیِ رمز): SMTP از متغیرهای EMAIL_*؛ بدونِ آن در تولید عمداً بالا نمی‌آید.
 #
 # There is exactly one thing email is used for: letting someone who forgot
 # their password back in. That makes it load-bearing rather than optional —
@@ -854,6 +889,7 @@ if not DEBUG and not EMAIL_HOST and not IS_TEST:
 
 
 # ---------------------------------------------------------------- media storage
+# ذخیرهٔ فایل‌ها: محلی (پیش‌فرض) یا S3 سازگار (آروان/لیارا/MinIO) با MEDIA_STORAGE=s3.
 #
 # Files live on a local volume by default and that is right for development.
 # It stops being right the moment there is more than one machine, or a deploy

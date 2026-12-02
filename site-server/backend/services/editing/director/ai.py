@@ -1,4 +1,8 @@
-"""The three questions the director asks a model — and ONLY these. Everything else is deterministic.
+"""سه پرسشی که کارگردان از مدل می‌پرسد — و فقط همین‌ها (بقیه قطعی است): `refine_brief` (پالایشِ خواست)،
+`extra_steps` (گام‌های اضافه)، `vision_review` (بازبینیِ بصری از چند فریم). همه از `call_json`
+می‌گذرند و خروجی‌شان اعتبارسنجی می‌شود.
+
+The three questions the director asks a model — and ONLY these. Everything else is deterministic.
 
 1. `refine_brief` — «what does this sentence mean?» → recipe, platform, length, pace, Persian title/CTA, discount, look.
 2. `extra_steps`  — «what else would you change?» → at most 6 catalogue tool calls on top of the recipe (validated).
@@ -64,15 +68,18 @@ def call_json(store, *, prompt: str, prompt_id: str, validate, system: str = SYS
 
 
 def _assets_for_prompt(assets: list[dict]) -> list[dict]:
+    """فهرستِ فشردهٔ رسانه‌ها (مرجع، نوع، عنوانِ ۴۰ نویسه‌ای، ثانیه، صدا) برای گذاشتن در پرامپت؛ حداکثر ۲۴ مورد."""
     return [{"ref": a["ref"], "kind": a.get("kind"), "title": str(a.get("title", ""))[:40], "seconds": round(float(a.get("duration") or 0), 1),
              "has_audio": bool(a.get("has_audio"))} for a in assets[:24]]
 
 
 def _dumps(x) -> str:
+    """JSONِ فشرده (فارسی‌دوست) برای پرامپت."""
     return json.dumps(x, ensure_ascii=False, separators=(",", ":"))
 
 
 def build_brief_prompt(request: str, assets: list[dict], an: dict, current: dict) -> str:
+    """پرامپتِ پالایشِ خواست: درخواست، رسانه‌ها، تحلیلِ فیلم‌ها و خواستِ فعلی."""
     facts = {"has_speech": an.get("has_speech"), "music_bpm": next((r.get("bpm") for r in an["by_ref"].values() if r.get("kind") == "audio" and r.get("bpm")), None)}
     return "\n".join([
         "Plan a short social-media video from the owner's request and assets.",
@@ -98,6 +105,7 @@ def build_brief_prompt(request: str, assets: list[dict], an: dict, current: dict
 
 
 def _validate_brief(parsed) -> tuple[bool, list[str]]:
+    """خروجیِ پالایشِ خواست را اعتبارسنجی می‌کند؛ `(معتبر؟, ایرادها)`."""
     if not isinstance(parsed, dict):
         return False, ["answer is not an object"]
     if parsed.get("recipe") not in brief_mod.RECIPES:
@@ -154,6 +162,7 @@ def refine_brief(store, request: str, assets: list[dict], an: dict, current: dic
 
 
 def build_steps_prompt(request: str, summary: dict, issues: list[str], an_notes: list[str]) -> str:
+    """پرامپتِ «گام‌های اضافه» با خلاصهٔ پروژه و ایرادهای نقد."""
     return "\n".join([
         "You are improving an existing edit. The project is already built; propose a FEW extra or changed tool calls.",
         "",
@@ -173,6 +182,7 @@ def build_steps_prompt(request: str, summary: dict, issues: list[str], an_notes:
 
 
 def extra_steps(store, request: str, summary: dict, issues: list[str], *, call=call_json, job=None) -> tuple[list[dict], dict]:
+    """از مدل گام‌های اضافهٔ ویرایش می‌خواهد؛ `(گام‌ها, اطلاعاتِ پاسخ‌دهنده)`."""
     parsed, info = call(store, prompt=build_steps_prompt(request, summary, issues, []), prompt_id="video_director_steps",
                         validate=lambda p: (isinstance((p or {}).get("steps"), list), ["steps must be a list"]), job=job)
     if not parsed:
@@ -183,6 +193,7 @@ def extra_steps(store, request: str, summary: dict, issues: list[str], *, call=c
 
 
 def build_vision_prompt(request: str, brief: dict) -> str:
+    """پرامپتِ بازبینیِ بصری (امتیازدهی به چند فریمِ خروجی) برای مدل بینایی."""
     return "\n".join([
         "These images are frames, in order, from a finished short social-media video (a low-resolution preview).",
         f"The owner asked for (Persian): {request or brief.get('title', '')}. Platform: {brief.get('platform')}.",
@@ -194,10 +205,12 @@ def build_vision_prompt(request: str, brief: dict) -> str:
 
 
 def _validate_vision(parsed) -> tuple[bool, list[str]]:
+    """خروجیِ بازبینیِ بصری را (باید `scores` داشته باشد) اعتبارسنجی می‌کند."""
     if not isinstance(parsed, dict) or not isinstance(parsed.get("scores"), dict):
         return False, ["scores missing"]
     return True, []
 
 
 def vision_review(store, request: str, brief: dict, frames_b64: list[str], *, call=call_json, job=None) -> tuple[dict | None, dict]:
+    """بازبینیِ بصریِ فریم‌های خروجی با مدل؛ `(نتیجه یا None, اطلاعات)`."""
     return call(store, prompt=build_vision_prompt(request, brief), prompt_id="video_director_vision", validate=_validate_vision, images=frames_b64, vision=True, job=job)

@@ -1,4 +1,7 @@
-"""Shapes (rectangle, ellipse, star, heart, arrow …): a vector description → one transparent PNG. §23.4
+"""شکل‌ها (مستطیل، بیضی، ستاره، قلب، پیکان، …): توصیفِ برداری ⇐ یک PNGِ شفاف: `clean`، `render_png`،
+`render_cached`، `catalogue`.
+
+Shapes (rectangle, ellipse, star, heart, arrow …): a vector description → one transparent PNG. §23.4
 
 A shape on the timeline is an ordinary «image» clip whose picture is made here, so everything a picture can do —
 position, scale, rotation, keyframes, fades, blend modes, masks, a motion track — works on it without a single new
@@ -32,6 +35,7 @@ CACHE_KEEP = 240
 
 
 def _num(value, lo, hi, default):
+    """مقدار را به عدد در `[lo, hi]` درمی‌آورد؛ نامعتبر ⇒ `default`."""
     try:
         x = float(value)
     except (TypeError, ValueError):
@@ -42,6 +46,7 @@ def _num(value, lo, hi, default):
 
 
 def _hex(value, default):
+    """رنگِ `#rrggbb` معتبر (حروف کوچک) یا `default`."""
     return str(value).lower() if _HEX.match(str(value or "")) else default
 
 
@@ -111,6 +116,7 @@ def unit_shapes(spec: dict) -> list[tuple]:
 
 
 def _rgb(color: str) -> tuple[int, int, int]:
+    """رنگِ `#rrggbb` را به `(r, g, b)` تبدیل می‌کند."""
     return int(color[1:3], 16), int(color[3:5], 16), int(color[5:7], 16)
 
 
@@ -127,6 +133,7 @@ def render_png(spec: dict, width: int, height: int, out_path) -> Path:
     x0, y0, x1, y1 = inset, inset, W - inset, H - inset
 
     def to_px(pt):
+        """نقطهٔ واحد (۰..۱) را به پیکسل در جعبهٔ شکل تبدیل می‌کند."""
         return (x0 + pt[0] * (x1 - x0), y0 + pt[1] * (y1 - y0))
 
     fill_mask = Image.new("L", (W, H), 0)
@@ -178,6 +185,7 @@ def render_png(spec: dict, width: int, height: int, out_path) -> Path:
 
 
 def shape_dir() -> Path:
+    """پوشهٔ PNGهای شکل (`MEDIA_ROOT/generated/editing/shapes`)."""
     return Path(settings.MEDIA_ROOT) / "generated" / "editing" / "shapes"
 
 
@@ -198,6 +206,7 @@ def render_cached(spec: dict, width: int, height: int) -> Path:
 
 
 def _trim_cache() -> None:
+    """اگر فایل‌های کش از سقف بیشتر شد قدیمی‌ترین‌ها را حذف می‌کند."""
     files = sorted(shape_dir().glob("*.png"), key=lambda p: p.stat().st_mtime)
     for old in files[:-CACHE_KEEP]:
         try:
@@ -207,4 +216,5 @@ def _trim_cache() -> None:
 
 
 def catalogue() -> dict:
+    """فهرستِ شکل‌های موجود با عنوانِ فارسی."""
     return {"shapes": [{"key": k, "title": SHAPE_TITLES[k]} for k in SHAPES]}

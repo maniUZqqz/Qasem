@@ -10,7 +10,11 @@ from .models import AiPriority, AiProviderState
 
 
 class AiPriorityForm(forms.ModelForm):
+    """فرمِ ادمینِ اولویتِ AI (لوکال/متیس) با اعتبارسنجیِ نامِ مدل‌ها."""
+
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: مدلِ AiPriority؛ فیلدها __all__."""
+
         model = AiPriority
         fields = "__all__"
         widgets = {
@@ -21,6 +25,7 @@ class AiPriorityForm(forms.ModelForm):
         }
 
     def clean(self):
+        """نامِ مدل‌های متن/پژوهش/کد/بینایی را تمیز و اعتبارسنجی می‌کند."""
         data = super().clean()
         for key in ("model_text", "model_research", "model_code", "model_vision"):
             value = (data.get(key) or "").strip()
@@ -32,6 +37,14 @@ class AiPriorityForm(forms.ModelForm):
 
 @admin.register(AiPriority)
 class AiPriorityAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ مدل «AiPriority».
+    هر کارِ هوش مصنوعیِ NM می‌تواند هم روی سرورِ پردازش (لوکال: gemma3:12b / qwq:32b / qwen3-coder /
+    qwen3-vl) و هم با متیس (API) انجام شود. این‌جا می‌گویی کدام اول باشد؛ اگر اولی در دسترس نبود
+    (گره خاموش، مدل نصب نیست، مهلت، اعتبار تمام (۴۰۲)، ۴۰۱/۴۰۳، ۵xx، قطعِ
+    ستون‌ها: __str__، priority_text، priority_research، priority_code، priority_vision، updated_at؛
+    اقدام‌ها: test_local، test_metis.
+    """
+
     name_en = "AI priority (local / Metis)"
     description = (
         "هر کارِ هوش مصنوعیِ NM می‌تواند هم روی سرورِ پردازش (لوکال: gemma3:12b / qwq:32b / qwen3-coder / qwen3-vl) و هم با متیس (API) "
@@ -54,20 +67,26 @@ class AiPriorityAdmin(admin.ModelAdmin):
     actions = ["test_local", "test_metis"]
 
     def has_add_permission(self, request):
+        """اجازهٔ «افزودن» را کنترل می‌کند."""
         try:
             return not AiPriority.objects.exists()
         except Exception:  # noqa: BLE001
             return False
 
     def has_delete_permission(self, request, obj=None):
+        """اجازهٔ «حذف» را کنترل می‌کند."""
         return False
 
     def changelist_view(self, request, extra_context=None):
+        """صفحهٔ فهرست را (با داده یا زمینهٔ اضافه) می‌سازد."""
         obj = AiPriority.get()
         return redirect(reverse("%s:ai_aipriority_change" % self.admin_site.name, args=[obj.pk]))
 
     @admin.display(description="وضعِ این لحظه")
     def live_status(self, obj):
+        """فیلدِ محاسبه‌ایِ فقط‌خواندنیِ ادمین «وضعِ این لحظه»: `format_html('لوکال: <b>{}</b><br>متیس:
+        <b>{}</b>', l_txt, m_txt)`.
+        """
         from services.ai import status
 
         try:
@@ -86,6 +105,9 @@ class AiPriorityAdmin(admin.ModelAdmin):
 
     @admin.action(description="آزمونِ لوکال (یک درخواستِ کوچک)")
     def test_local(self, request, queryset):
+        """اقدامِ دسته‌جمعیِ ادمین «آزمونِ لوکال (یک درخواستِ کوچک)»: روی رکوردهای انتخاب‌شده اعمال
+        می‌شود (پیام نتیجه به کاربر نمایش داده می‌شود).
+        """
         from services.ai import status
 
         res = status.run_test("local", "text")
@@ -93,6 +115,9 @@ class AiPriorityAdmin(admin.ModelAdmin):
 
     @admin.action(description="آزمونِ متیس (یک درخواستِ کوچک)")
     def test_metis(self, request, queryset):
+        """اقدامِ دسته‌جمعیِ ادمین «آزمونِ متیس (یک درخواستِ کوچک)»: روی رکوردهای انتخاب‌شده اعمال
+        می‌شود (پیام نتیجه به کاربر نمایش داده می‌شود).
+        """
         from services.ai import status
 
         res = status.run_test("metis", "text")
@@ -101,6 +126,12 @@ class AiPriorityAdmin(admin.ModelAdmin):
 
 @admin.register(AiProviderState)
 class AiProviderStateAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ مدل «AiProviderState».
+    حافظهٔ کوتاهِ شکست‌ها: مسیری که به‌تازگی خراب بوده چند دقیقه کنار گذاشته می‌شود تا هر درخواست
+    منتظرِ مهلتِ سرویسِ مرده نماند. فقط‌خواندنی؛ برای آزاد کردنِ زودتر، ردیف را حذف کن.
+    ستون‌ها: key، fail_kind، fail_message، last_ok_at، last_fail_at، open_until، fails.
+    """
+
     name_en = "AI path state"
     description = ("حافظهٔ کوتاهِ شکست‌ها: مسیری که به‌تازگی خراب بوده چند دقیقه کنار گذاشته می‌شود تا هر درخواست منتظرِ مهلتِ "
                    "سرویسِ مرده نماند. فقط‌خواندنی؛ برای آزاد کردنِ زودتر، ردیف را حذف کن.")
@@ -108,7 +139,9 @@ class AiProviderStateAdmin(admin.ModelAdmin):
     readonly_fields = [f.name for f in AiProviderState._meta.fields]
 
     def has_add_permission(self, request):
+        """اجازهٔ «افزودن» را کنترل می‌کند."""
         return False
 
     def has_change_permission(self, request, obj=None):
+        """اجازهٔ «ویرایش» را کنترل می‌کند."""
         return False

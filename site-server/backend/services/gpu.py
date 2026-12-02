@@ -1,4 +1,7 @@
-"""
+"""هماهنگیِ حافظهٔ GPU بینِ Ollama و ComfyUI روی یک کارت (به‌صورتِ best-effort): پیش از کارِ ComfyUI
+مدل‌های Ollama را خالی می‌کند و برعکس (`before_comfyui_work`، `before_ollama_work`،
+`free_comfyui_memory`، `unload_ollama_models`).
+
 Best-effort VRAM coordination between Ollama and ComfyUI on a single GPU.
 
 The main system runs 30B Ollama models AND FLUX/Wan 2.2 on the same card;
@@ -24,6 +27,7 @@ COORDINATION_TIMEOUT = 15
 
 
 def _enabled() -> bool:
+    """آیا هماهنگی روشن است؟ در آزمون‌ها خاموش و فقط روی ماشینِ پردازش فعال."""
     if getattr(settings, "IS_TEST", False):
         return False  # never make coordination network calls inside tests
     return bool(settings.UPMARKET_AI.get("GPU_AUTO_UNLOAD", True))

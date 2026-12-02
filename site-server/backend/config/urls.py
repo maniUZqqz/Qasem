@@ -1,3 +1,13 @@
+"""نقشهٔ مسیرهای (URL) کلِ پروژه — هر اپ مسیرهای خودش را در `apps/<app>/urls.py` دارد و اینجا زیرِ
+`/api/v1/` سوار می‌شود.
+بخش‌ها: پایشِ سلامت (/healthz /readyz /metrics)، ادمین (/admin/)، APIِ هر اپ، مستندِ API
+(/api/schema/ و /api/docs/)،
+و مسیرِ آخرِ `^api/.*$` که هر نشانیِ ناشناختهٔ API را ۴۰۴ِ JSON فارسی می‌کند.
+اگر اپِ تازه ساختید: `path("api/v1/", include("apps.<نام>.urls"))` را **قبل از** مسیرِ
+`api-not-found` بگذارید و اپ را در INSTALLED_APPS (settings.py) بیاورید.
+فایل‌های مدیا در DEBUG با static() و در تولید با `media_serve` از MEDIA_ROOT خدمت می‌شوند.
+"""
+
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin

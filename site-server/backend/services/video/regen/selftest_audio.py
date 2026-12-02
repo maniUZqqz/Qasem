@@ -23,6 +23,7 @@ FLASHES = [30, 90, 150, 210, 270]           # فریم‌ها (۱، ۳، ۵، ۷
 
 
 def make_clip(path: Path, seconds: float = 10.0, sei: bool = True) -> None:
+    """کلیپِ آزمایشی با فلش‌های مشخصِ تصویری و (اختیاری) SEI می‌سازد."""
     flash = "+".join(f"eq(n\\,{f})" for f in FLASHES)
     speech = ("0.22*(0.5+0.5*sin(2*PI*4*t))*(sin(2*PI*180*t)+0.5*sin(2*PI*360*t)+0.3*sin(2*PI*540*t))/1.8")
     beep = "+".join(f"0.85*sin(2*PI*1000*t)*between(t\\,{f / FPS:.4f}\\,{f / FPS + 0.1:.4f})" for f in FLASHES)
@@ -37,12 +38,14 @@ def make_clip(path: Path, seconds: float = 10.0, sei: bool = True) -> None:
 
 
 def make_tone(path: Path, freq: float = 2000.0, seconds: float = 3.0) -> None:
+    """یک بوقِ سینوسیِ آزمایشی با فرکانس/مدتِ داده‌شده می‌سازد."""
     media.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i",
                f"sine=frequency={freq}:sample_rate=44100:duration={seconds}", "-c:a", "libmp3lame", "-b:a", "128k",
                str(path)], timeout=120)
 
 
 def pcm(path: Path, sr: int = 48000) -> np.ndarray:
+    """صدای فایل را به آرایهٔ float32 (PCM) می‌خواند."""
     raw = Path(tempfile.mktemp(suffix=".f32"))
     audio.decode(path, raw, sr, 1)
     x = np.fromfile(raw, dtype=np.float32)
@@ -63,21 +66,27 @@ def beeps(x: np.ndarray, sr: int = 48000) -> list[float]:
 
 
 def flashes(path: Path, info: dict) -> list[int]:
+    """شمارهٔ فریم‌هایی که روشنایی‌شان از ۲۰۰ بیشتر است (فلش‌ها)."""
     frames = media.read_frames(path, info, 0, info["n_frames"], width=64, height=36)
     return [i for i, f in enumerate(frames) if f.mean() > 200]
 
 
 def rms_db(x: np.ndarray) -> float:
+    """ترازِ RMS سیگنال به دسی‌بل (−۱۲۰ برای سکوت)."""
     r = float(np.sqrt(np.mean(x.astype(np.float64) ** 2))) if x.size else 0.0
     return round(20 * math.log10(r), 1) if r > 1e-7 else -120.0
 
 
 def max_step(x: np.ndarray, at: float, sr: int = 48000, win: float = 0.03) -> float:
+    """بیشترین پرشِ نمونه‌به‌نمونه در پنجره‌ای دورِ `at` (برای کشفِ کلیک)."""
     a, b = max(1, int((at - win) * sr)), min(x.size, int((at + win) * sr))
     return float(np.abs(np.diff(x[a:b])).max()) if b > a + 1 else 0.0
 
 
 def check_op(work: Path, src: Path, info: dict, name: str, spec: dict, start: int, end: int, clip=None) -> dict:
+    """یک عملیاتِ صدای بازه را روی کلیپ اجرا و درستی‌اش را (تغییرِ بازه، یکسانیِ بیرون، بدونِ کلیک)
+    می‌سنجد؛ dict نتیجه.
+    """
     out = work / f"{name}.mp4"
     rep = audio.apply(src, info, spec, start, end, out, work / f"w_{name}", clip_path=clip)
     oi = media.probe(out)
@@ -105,6 +114,7 @@ def check_op(work: Path, src: Path, info: dict, name: str, spec: dict, start: in
 
 
 def check_cut(work: Path, src: Path, info: dict, start: int, end: int, name: str = "cut") -> dict:
+    """برشِ بازه را اجرا و می‌سنجد (طول، همگام‌بودنِ صدا/تصویر)؛ dict نتیجه."""
     vonly = work / f"{name}_v.mp4"
     out = work / f"{name}.mp4"
     asm = assemble.assemble(src, info, None, start, end, vonly, work / f"w_{name}", with_audio=False)
@@ -128,6 +138,7 @@ def check_cut(work: Path, src: Path, info: dict, start: int, end: int, name: str
 
 
 def main(argv=None) -> int:
+    """نقطهٔ ورودیِ آزمونِ سرتاسری: همهٔ موردها را اجرا و خلاصه چاپ می‌کند؛ کدِ خروج ۰ اگر همه درست."""
     argv = argv or sys.argv[1:]
     work = Path(tempfile.mkdtemp(prefix="nmregen-audiotest-"))
     out = {}

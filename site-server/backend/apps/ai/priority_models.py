@@ -63,14 +63,18 @@ class AiPriority(models.Model):
     updated_at = models.DateTimeField("آخرین تغییر", auto_now=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «اولویتِ هوش مصنوعی (لوکال / متیس)»."""
+
         verbose_name = "اولویتِ هوش مصنوعی (لوکال / متیس)"
         verbose_name_plural = "اولویتِ هوش مصنوعی (لوکال / متیس)"
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `self.get_priority_display()`."""
         return self.get_priority_display()
 
     @classmethod
     def get(cls):
+        """تنها ردیفِ تنظیمِ اولویت (`pk=1`) را می‌دهد؛ اگر نبود از تنظیماتِ قدیمی می‌سازد."""
         obj = cls.objects.filter(pk=1).first()
         if obj is not None:
             return obj
@@ -91,9 +95,12 @@ class AiProviderState(models.Model):
     updated_at = models.DateTimeField("آخرین تغییر", auto_now=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «حالتِ مسیرِ هوش مصنوعی»؛ ترتیب ['key']."""
+
         verbose_name = "حالتِ مسیرِ هوش مصنوعی"
         verbose_name_plural = "حالتِ مسیرهای هوش مصنوعی"
         ordering = ["key"]
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `self.key`."""
         return self.key

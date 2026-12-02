@@ -1,4 +1,8 @@
-"""Numbers typed by Persian speakers, and numbers shown back to them.
+"""تبدیلِ عددهای فارسی/عربی به عددِ قابل‌خواندن برای کد (`normalize_number_text`، `parse_decimal`) و
+نمایشِ عدد/پول به فارسی (`fa_digits`، `fa_money`).
+استفاده‌شده در ورودیِ قیمت/تعداد در API و فرم‌ها؛ هم‌تای سمتِ سرورِ `frontend/src/components/numberInput.ts`.
+
+Numbers typed by Persian speakers, and numbers shown back to them.
 
 A shop owner types «۳۰۰٬۰۰۰» — Persian digits, Persian thousands separator —
 because that is what their keyboard and their muscle memory produce. Python's
@@ -59,6 +63,7 @@ def parse_decimal(value) -> Decimal | None:
 
 
 def fa_digits(text) -> str:
+    """رقم‌های لاتین (۰–۹) در `text` را به رقم‌های فارسی تبدیل می‌کند و رشته برمی‌گرداند."""
     return str(text).translate({ord(str(i)): p for i, p in enumerate(_PERSIAN_DIGITS)})
 
 

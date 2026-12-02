@@ -26,10 +26,12 @@ _POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="nm-domain")
 
 
 def state_path() -> Path:
+    """مسیرِ فایلِ وضعیتِ دامنه (`<NM_DATA_DIR>/domain/domain.json`) که ابزارِ nm-domain.sh می‌نویسد."""
     return Path(settings.NM_DATA_DIR) / "domain" / "domain.json"
 
 
 def load_state() -> dict | None:
+    """وضعیتِ ذخیره‌شدهٔ دامنه را می‌خواند؛ اگر فایل نبود یا خراب بود None."""
     try:
         return json.loads(state_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -58,6 +60,7 @@ def server_ip(state: dict | None = None) -> str:
 
 
 def public_base_url() -> str:
+    """نشانیِ عمومیِ NM را از `UPMARKET_PUBLISHING["PUBLIC_BASE_URL"]` (بدونِ «/» انتها) برمی‌گرداند."""
     return str((getattr(settings, "UPMARKET_PUBLISHING", {}) or {}).get("PUBLIC_BASE_URL", "")).rstrip("/")
 
 
@@ -80,11 +83,13 @@ def tls_probe(domain: str, port: int = 443) -> dict | None:
 
 
 def _cert_file(state: dict) -> Path:
+    """مسیرِ فایلِ گواهی را از وضعیت می‌سازد (`fullchain.pem` برای خودامضا، وگرنه `cert.pem`)."""
     d = Path(state.get("cert_dir", ""))
     return d / ("fullchain.pem" if state.get("ca") == "selfsigned" else "cert.pem")
 
 
 def records_to_add(ip: str, www: bool = True) -> list[dict]:
+    """رکوردهای DNS که مالک باید بسازد: A برای `@` و (اختیاری) `www` با IP سرور."""
     rows = [{"type": "A", "name": "@", "value": ip, "ttl": "3600"}]
     if www:
         rows.append({"type": "A", "name": "www", "value": ip, "ttl": "3600"})
@@ -109,6 +114,10 @@ def check_dns(raw: str, www: bool = True) -> dict:
 
 
 def status() -> dict:
+    """وضعیتِ کاملِ «دامنه و SSL» برای کارتِ ادمین: تنظیم‌شده یا فقط IP، گواهی (از nginx یا فایل)، DNS
+    و فهرستِ هشدارها (انقضای نزدیک، گواهی آزمایشی/خودامضا، DNS نادرست، ناهماهنگیِ نشانیِ عمومی). فقط
+    خواندنی؛ چیزی را تغییر نمی‌دهد.
+    """
     state = load_state()
     ip = server_ip(state)
     out: dict = {

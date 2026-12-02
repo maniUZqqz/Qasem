@@ -1,4 +1,8 @@
-"""Shared AI-call helpers: every orchestrated call is audited in AIRequest/AIResponse."""
+"""کمک‌های مشترکِ فراخوانیِ AI: هر فراخوانیِ هماهنگ‌شده در `AIRequest/AIResponse` ثبت (حسابرسی) می‌شود؛
+تابعِ اصلی: `recorded_json_call`.
+
+Shared AI-call helpers: every orchestrated call is audited in AIRequest/AIResponse.
+"""
 import logging
 import time
 
@@ -24,6 +28,7 @@ _STATUS_FOR_ERROR = [
 
 
 def _status_for(exc) -> str:
+    """وضعیتِ AIRequest را از نوعِ خطا تعیین می‌کند (TIMEOUT یا PROVIDER_ERROR و …)."""
     hint = getattr(exc, "status_hint", None)
     if hint == "TIMEOUT":
         return AIRequest.Status.TIMEOUT

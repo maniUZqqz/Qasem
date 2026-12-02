@@ -56,6 +56,7 @@ class StudioError(Exception):
     """Said in Persian; status is the HTTP status the API answers with."""
 
     def __init__(self, message, status=400, code="bad_request"):
+        """خطای استودیوی صدا با پیام، کدِ وضعیت HTTP و کدِ ماشینی."""
         super().__init__(message)
         self.status, self.code = status, code
 
@@ -63,12 +64,14 @@ class StudioError(Exception):
 # ───────────────────────────── files
 
 def root() -> Path:
+    """ریشهٔ ذخیرهٔ کتابخانهٔ صدا (`<data_root>/audio_library`)."""
     from apps.compute.services import data_root
 
     return data_root() / "audio_library"
 
 
 def asset_path(asset) -> Path | None:
+    """مسیرِ فایلِ یک `AudioAsset` یا None اگر فایل ندارد."""
     if not asset.file_name:
         return None
     path = root() / asset.file_name
@@ -76,6 +79,7 @@ def asset_path(asset) -> Path | None:
 
 
 def _new_file(asset, suffix=".wav") -> tuple[str, Path]:
+    """نامِ فایلِ تازه (`store_<id>/<نوع>_<رندوم>.<پسوند>`) و مسیرِ کاملش را می‌سازد."""
     rel = f"store_{asset.store_id}/{asset.kind.lower()}_{uuid.uuid4().hex[:16]}{suffix}"
     path = root() / rel
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -83,6 +87,7 @@ def _new_file(asset, suffix=".wav") -> tuple[str, Path]:
 
 
 def _probe(path) -> float:
+    """مدتِ فایل را با ffprobe (ثانیه) برمی‌گرداند؛ خطا ⇒ ۰."""
     try:
         from services.video.ffmpeg import probe_duration
 
@@ -106,6 +111,7 @@ def _tempo(src: Path, dest: Path, speed: float) -> Path:
 
 
 def store_file(asset, src: Path, *, speed: float = 1.0) -> None:
+    """فایلِ تولیدشده را در کتابخانه ذخیره می‌کند (در صورتِ `speed` تغییرِ سرعت) و مدت را ثبت می‌کند."""
     src = Path(src)
     suffix = src.suffix.lower() if src.suffix.lower() in (".wav", ".mp3", ".m4a", ".ogg", ".flac") else ".wav"
     rel, dest = _new_file(asset, suffix)
@@ -123,10 +129,12 @@ def store_file(asset, src: Path, *, speed: float = 1.0) -> None:
 # ───────────────────────────── allowance
 
 def daily_limit() -> int:
+    """سقفِ ثانیه‌های صدای مجازِ هر روز (`NM_AUDIO_DAILY_SECONDS`، پیش‌فرض ۳۶۰۰)."""
     return int(getattr(settings, "NM_AUDIO_DAILY_SECONDS", None) or os.environ.get("NM_AUDIO_DAILY_SECONDS") or 3600)
 
 
 def seconds_of(asset) -> float:
+    """ثانیه‌هایی که این ساخت از سهمیه مصرف می‌کند (گفتار از متن، بقیه از پارامتر)."""
     p = asset.params or {}
     if asset.kind == asset.Kind.SPEECH:
         return max(1.0, len(asset.text or "") / SPEAKING_CPS)
@@ -134,6 +142,7 @@ def seconds_of(asset) -> float:
 
 
 def used_today(store) -> float:
+    """مجموعِ ثانیه‌های صدای ساخته‌شدهٔ فروشگاه در ۲۴ ساعتِ اخیر."""
     from apps.ai.models import AudioAsset
 
     since = timezone.now() - timedelta(hours=24)
@@ -142,6 +151,7 @@ def used_today(store) -> float:
 
 
 def check_allowance(store, seconds: float) -> None:
+    """اگر ساختِ `seconds` ثانیهٔ دیگر از سقفِ روزانهٔ فروشگاه بگذرد `StudioError` می‌دهد؛ وگرنه کاری نمی‌کند."""
     limit = daily_limit()
     used = used_today(store)
     if used + seconds > limit:
@@ -225,6 +235,7 @@ def voices(store) -> list[dict]:
 # ───────────────────────────── generators
 
 def _asset(store, user, kind, **fields):
+    """ردیفِ `AudioAsset` تازه می‌سازد (کاربرِ ناشناس ⇒ None)."""
     from apps.ai.models import AudioAsset
 
     return AudioAsset.objects.create(store=store, created_by=user if getattr(user, "is_authenticated", False) else None,
@@ -232,10 +243,14 @@ def _asset(store, user, kind, **fields):
 
 
 def _clean(text) -> str:
+    """فاصله‌های اضافه را یکی و دو سرِ متن را برش می‌دهد."""
     return re.sub(r"[ \t]+", " ", str(text or "")).strip()
 
 
 def create_speech(store, user, *, text, voice_id, speed=1.0, title="", seed=None):
+    """گویندگیِ یک متن: سهمیه را می‌سنجد، متن را با تلفظِ فارسی آماده و با موتورِ صدا می‌سازد (یا کار
+    را به گره می‌سپارد) و `AudioAsset` را برمی‌گرداند.
+    """
     from apps.ai.models import AudioAsset, ClonedVoice
     from . import lexicon
 
@@ -334,6 +349,7 @@ def _site_speech(store, user, engine, ref, spoken, speed, common):
 
 
 def create_sfx(store, user, *, description="", preset="", seconds=8, seed=None, title=""):
+    """جلوهٔ صوتی/فضاسازی از روی توضیح یا پیش‌تنظیم (`preset`) به طولِ `seconds`؛ `AudioAsset`."""
     from apps.ai.models import AudioAsset
     from .soundscape import BED, CATALOGUE
 
@@ -360,6 +376,7 @@ def create_sfx(store, user, *, description="", preset="", seconds=8, seed=None, 
 
 
 def create_music(store, user, *, description="", style="", seconds=30, bpm=None, seed=None, title=""):
+    """موسیقیِ زمینه از روی توضیح/سبک و `bpm` به طولِ `seconds` (معمولاً روی گره)؛ `AudioAsset`."""
     from apps.ai.models import AudioAsset
 
     try:
@@ -404,6 +421,7 @@ def _node_or_error(key):
 
 
 def _queue(asset, key, kind, payload, timeout_s=1200):
+    """کارِ ساختِ صدا را در صفِ گرهٔ پردازش می‌گذارد؛ ناموفق ⇒ دارایی «FAILED» می‌شود."""
     try:
         job = node_audio.enqueue(key, kind, payload, store=asset.store, origin="audio_studio", timeout_s=timeout_s,
                                  purpose={"voice.sfx": "sfx", "voice.music": "music"}.get(kind, "speech"), allow_pending=True,
@@ -419,6 +437,7 @@ def _queue(asset, key, kind, payload, timeout_s=1200):
 # ───────────────────────────── following a node job
 
 def job_of(asset):
+    """کارِ گرهٔ مربوط به یک دارایی (از `job_uid`) یا None."""
     from apps.compute.models import ComputeJob
 
     if not asset.job_uid:
@@ -466,6 +485,7 @@ def sync(asset):
 
 
 def job_progress(asset) -> dict | None:
+    """پیشرفتِ زندهٔ کارِ دارایی (مرحله و درصد) یا None اگر دارایی نهایی است."""
     if asset.final:
         return None
     job = job_of(asset)
@@ -539,6 +559,7 @@ def retry(asset, user):
 
 
 def delete(asset) -> None:
+    """دارایی و فایلش را حذف می‌کند."""
     path = asset_path(asset)
     if path is not None:
         path.unlink(missing_ok=True)
@@ -559,6 +580,7 @@ def _error_fa(asset) -> str:
 
 
 def asset_json(asset, *, progress=True) -> dict:
+    """دارایی را به dict برای API می‌سازد (شناسه، نوع، وضعیت، مدت، پیشرفت اختیاری و …)."""
     return {
         "id": asset.pk, "kind": asset.kind, "kind_label": asset.get_kind_display(), "status": asset.status,
         "status_label": asset.get_status_display(), "title": asset.title, "text": asset.text, "prompt": asset.prompt,

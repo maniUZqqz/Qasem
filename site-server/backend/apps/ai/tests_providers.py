@@ -1,4 +1,9 @@
-"""Switching a capability between our GPU and an API must be a data change."""
+"""آزمون‌های «ai» — موضوع: providers (17 آزمون در 5 کلاس).
+کلاس‌ها: ResolutionTests، FactoryTests، ValidationTests، OpenAICompatTests، ProviderContractTests.
+اجرا: `python manage.py test apps.ai.tests_providers`
+
+Switching a capability between our GPU and an API must be a data change.
+"""
 from unittest.mock import patch
 
 from django.conf import settings
@@ -35,14 +40,18 @@ LOCAL_GPU = {
 
 
 class ResolutionTests(TestCase):
+    """مجموعهٔ آزمون‌های «Resolution Tests» (پایه: TestCase)."""
+
     @override_settings(UPMARKET_AI=LOCAL_GPU)
     def test_no_rows_falls_back_to_env_defaults(self):
+        """آزمون: no rows falls back to env defaults."""
         chosen = providers.primary(providers.TEXT)
         self.assertIsNotNone(chosen)
         self.assertEqual(chosen.kind, "OLLAMA")
         self.assertTrue(chosen.is_local)
 
     def test_a_row_overrides_the_default(self):
+        """آزمون: a row overrides the default."""
         ModelProvider.objects.create(
             capability=ModelProvider.Capability.TEXT,
             kind=ModelProvider.Kind.OPENAI,
@@ -57,6 +66,7 @@ class ResolutionTests(TestCase):
         self.assertFalse(chosen.is_local)
 
     def test_priority_decides_the_order(self):
+        """آزمون: priority decides the order."""
         ModelProvider.objects.create(
             capability=ModelProvider.Capability.TEXT, kind=ModelProvider.Kind.OPENAI,
             name="پشتیبان", base_url="https://api.example.com/v1",
@@ -71,6 +81,7 @@ class ResolutionTests(TestCase):
 
     @override_settings(UPMARKET_AI=LOCAL_GPU)
     def test_inactive_rows_are_skipped(self):
+        """آزمون: inactive rows are skipped."""
         ModelProvider.objects.create(
             capability=ModelProvider.Capability.IMAGE, kind=ModelProvider.Kind.OPENAI,
             name="خاموش", base_url="https://api.example.com/v1",
@@ -81,6 +92,7 @@ class ResolutionTests(TestCase):
 
     @override_settings(UPMARKET_AI=LOCAL_GPU)
     def test_uses_own_gpu_reflects_the_choice(self):
+        """آزمون: uses own gpu reflects the choice."""
         self.assertTrue(providers.uses_own_gpu(providers.VIDEO))
         ModelProvider.objects.create(
             capability=ModelProvider.Capability.VIDEO, kind=ModelProvider.Kind.REPLICATE,
@@ -90,6 +102,7 @@ class ResolutionTests(TestCase):
         self.assertFalse(providers.uses_own_gpu(providers.VIDEO))
 
     def test_empty_base_url_inherits_from_env(self):
+        """آزمون: empty base url inherits from env."""
         ModelProvider.objects.create(
             capability=ModelProvider.Capability.TEXT, kind=ModelProvider.Kind.OLLAMA,
             name="لوکال", model_name="qwq:32b", base_url="",
@@ -103,6 +116,7 @@ class FactoryTests(TestCase):
     that is now the only way to get one — see apps/ai/tests_boundary.py."""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         from django.contrib.auth.models import User
 
         from apps.stores.models import Store
@@ -111,6 +125,7 @@ class FactoryTests(TestCase):
         self.store = Store.objects.create(owner=user, name="فروشگاه سازنده")
 
     def test_ollama_row_builds_the_local_client(self):
+        """آزمون: ollama row builds the local client."""
         ModelProvider.objects.create(
             capability=ModelProvider.Capability.TEXT, kind=ModelProvider.Kind.OLLAMA,
             name="لوکال", model_name="qwq:32b",
@@ -118,6 +133,7 @@ class FactoryTests(TestCase):
         self.assertIsInstance(gateway.text_provider(self.store), OllamaProvider)
 
     def test_api_row_builds_the_http_client(self):
+        """آزمون: api row builds the http client."""
         ModelProvider.objects.create(
             capability=ModelProvider.Capability.TEXT, kind=ModelProvider.Kind.OPENAI,
             name="ابری", base_url="https://api.example.com/v1",
@@ -130,6 +146,7 @@ class FactoryTests(TestCase):
 
     @override_settings(UPMARKET_AI=LOCAL_GPU)
     def test_vision_and_text_resolve_independently(self):
+        """آزمون: vision and text resolve independently."""
         ModelProvider.objects.create(
             capability=ModelProvider.Capability.TEXT, kind=ModelProvider.Kind.OPENAI,
             name="متن ابری", base_url="https://api.example.com/v1", model_name="gpt-4o-mini",
@@ -139,7 +156,10 @@ class FactoryTests(TestCase):
 
 
 class ValidationTests(TestCase):
+    """مجموعهٔ آزمون‌های «Validation Tests» (پایه: TestCase)."""
+
     def test_external_provider_requires_a_url(self):
+        """آزمون: external provider requires a url. خطای مورد انتظار: ValidationError."""
         from django.core.exceptions import ValidationError
 
         row = ModelProvider(
@@ -150,6 +170,7 @@ class ValidationTests(TestCase):
             row.full_clean()
 
     def test_comfyui_cannot_serve_text(self):
+        """آزمون: comfyui cannot serve text. خطای مورد انتظار: ValidationError."""
         from django.core.exceptions import ValidationError
 
         row = ModelProvider(
@@ -161,24 +182,32 @@ class ValidationTests(TestCase):
 
 
 class OpenAICompatTests(TestCase):
+    """مجموعهٔ آزمون‌های «Open AICompat Tests» (پایه: TestCase)."""
+
     def _reply(self, content):
+        """ابزارِ کمکیِ آزمون: reply."""
         class R:
+            """مجموعهٔ آزمون‌های «R»."""
+
             status_code = 200
 
             @staticmethod
             def json():
+                """ابزارِ کمکیِ آزمون: json."""
                 return {"choices": [{"message": {"content": content}}]}
 
         return R()
 
     @patch("services.ai.openai_compat.requests.post")
     def test_generate_returns_text(self, mock_post):
+        """آزمون: generate returns text."""
         mock_post.return_value = self._reply("سلام")
         client = OpenAICompatProvider("https://api.example.com/v1", "k", "m")
         self.assertEqual(client.generate("hi"), "سلام")
 
     @patch("services.ai.openai_compat.requests.post")
     def test_generate_json_parses_a_fenced_block(self, mock_post):
+        """آزمون: generate json parses a fenced block."""
         mock_post.return_value = self._reply('```json\n{"a": 1}\n```')
         client = OpenAICompatProvider("https://api.example.com/v1", "k", "m")
         parsed, raw = client.generate_json("m", "hi")
@@ -187,7 +216,10 @@ class OpenAICompatTests(TestCase):
 
     @patch("services.ai.openai_compat.requests.post")
     def test_bad_key_is_reported_not_retried(self, mock_post):
+        """آزمون: bad key is reported not retried. خطای مورد انتظار: Exception."""
         class R:
+            """مجموعهٔ آزمون‌های «R»."""
+
             status_code = 401
             text = "unauthorized"
 
@@ -199,6 +231,7 @@ class OpenAICompatTests(TestCase):
         self.assertEqual(mock_post.call_count, 1)  # no pointless retries
 
     def test_missing_url_fails_clearly(self):
+        """آزمون: missing url fails clearly. خطای مورد انتظار: Exception."""
         client = OpenAICompatProvider("", "k", "m")
         with self.assertRaises(Exception):
             client.generate("hi")
@@ -217,6 +250,7 @@ class ProviderContractTests(TestCase):
     """
 
     def test_generate_json_signatures_line_up(self):
+        """آزمون: generate json signatures line up."""
         import inspect
 
         local = inspect.signature(OllamaProvider.generate_json).parameters
@@ -236,11 +270,14 @@ class ProviderContractTests(TestCase):
         """The exact call `apps.ai.services._single_call` makes."""
 
         class R:
+            """مجموعهٔ آزمون‌های «R»."""
+
             status_code = 200
             text = ""
 
             @staticmethod
             def json():
+                """ابزارِ کمکیِ آزمون: json."""
                 return {"choices": [{"message": {"content": '{"ok": true}'}}]}
 
         mock_post.return_value = R()

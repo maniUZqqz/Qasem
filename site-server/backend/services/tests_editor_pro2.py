@@ -1,7 +1,13 @@
-"""Editor pro 2: shapes and stickers, .cube LUTs, free-form masks (with feather and motion), long keyframe paths, titles that
+"""آزمون‌های «services» — موضوع: editor pro2 (38 آزمون در 9 کلاس).
+کلاس‌ها: ShapeTests، StickerTests، LutTests، RealLutRenderTests، LongKeyframePathTests،
+TitlePathTests، RealPro2RenderTests، TrackingTests ….
+اجرا: `python manage.py test services.tests_editor_pro2`
+
+Editor pro 2: shapes and stickers, .cube LUTs, free-form masks (with feather and motion), long keyframe paths, titles that
 follow a motion track, nested sequences, background-removal mattes, motion tracking (OpenCV) and multicam sync.
 
-String-level tests are fast; the render tests run the real ffmpeg on tiny synthetic clips and look at the pixels."""
+String-level tests are fast; the render tests run the real ffmpeg on tiny synthetic clips and look at the pixels.
+"""
 import math
 import shutil
 import subprocess
@@ -28,10 +34,12 @@ MEDIA = tempfile.mkdtemp(prefix="nm-pro2-media-")
 
 
 def tearDownModule():
+    """ابزارِ کمکیِ آزمون: tear Down Module."""
     shutil.rmtree(MEDIA, ignore_errors=True)
 
 
 def cube_text(size=3, fn=lambda r, g, b: (r, g, b), title="t"):
+    """ابزارِ کمکیِ آزمون: cube text."""
     rows = []
     for b in range(size):
         for g in range(size):
@@ -44,7 +52,10 @@ def cube_text(size=3, fn=lambda r, g, b: (r, g, b), title="t"):
 
 @override_settings(MEDIA_ROOT=MEDIA)
 class ShapeTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Shape Tests» (پایه: SimpleTestCase)."""
+
     def test_clean_clamps_and_defaults(self):
+        """آزمون: clean clamps and defaults."""
         c = shapes.clean({"shape": "evil", "fill": "red", "stroke_w": 99, "points": 1, "inner": 5})
         self.assertEqual((c["shape"], c["fill"], c["stroke_w"], c["points"], c["inner"]), ("rect", "#ff3d71", 20.0, 3, 0.9))
         self.assertEqual(shapes.clean({"shape": "star"})["inner"], 0.45)
@@ -52,6 +63,7 @@ class ShapeTests(SimpleTestCase):
         self.assertEqual(sorted(shapes.SHAPE_TITLES), sorted(shapes.SHAPES))
 
     def test_the_outline_is_a_closed_polygon_inside_the_unit_box(self):
+        """آزمون: the outline is a closed polygon inside the unit box."""
         for key in shapes.SHAPES:
             for item in shapes.unit_shapes(shapes.clean({"shape": key})):
                 if item[0] != "poly":
@@ -66,6 +78,7 @@ class ShapeTests(SimpleTestCase):
         self.assertEqual(len(shapes.unit_shapes(shapes.clean({"shape": "star", "points": 6}))[0][1]), 12)
 
     def test_png_has_alpha_fill_stroke_and_a_transparent_corner(self):
+        """آزمون: png has alpha fill stroke and a transparent corner."""
         from PIL import Image
 
         out = shapes.render_png(shapes.clean({"shape": "ellipse", "fill": "#ff0000", "stroke": "#0000ff", "stroke_w": 8}), 200, 100,
@@ -79,6 +92,7 @@ class ShapeTests(SimpleTestCase):
         self.assertTrue(edge[2] > 150 and edge[0] < 100, f"the stroke is blue at the top edge: {edge}")
 
     def test_gradient_fill_and_opacity(self):
+        """آزمون: gradient fill and opacity."""
         from PIL import Image
 
         out = shapes.render_png(shapes.clean({"shape": "rect", "fill": "#000000", "fill2": "#ffffff", "angle": 0}), 100, 20, Path(MEDIA) / "g.png")
@@ -89,6 +103,7 @@ class ShapeTests(SimpleTestCase):
         self.assertTrue(120 <= half.getpixel((20, 20))[3] <= 135)
 
     def test_render_cached_is_made_once_and_the_cache_is_bounded(self):
+        """آزمون: render cached is made once and the cache is bounded."""
         spec = shapes.clean({"shape": "star"})
         a = shapes.render_cached(spec, 120, 120)
         stamp = a.stat().st_mtime_ns
@@ -98,12 +113,16 @@ class ShapeTests(SimpleTestCase):
         self.assertGreaterEqual(b.stat().st_mtime_ns, stamp)
 
     def test_catalogue_names(self):
+        """آزمون: catalogue names."""
         self.assertEqual([s["key"] for s in shapes.catalogue()["shapes"]], list(shapes.SHAPES))
 
 
 @override_settings(MEDIA_ROOT=MEDIA)
 class StickerTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Sticker Tests» (پایه: SimpleTestCase)."""
+
     def test_badges_and_emoji_are_drawn_as_512_png_with_alpha(self):
+        """آزمون: badges and emoji are drawn as 512 png with alpha."""
         from PIL import Image
 
         have = {s["key"] for s in stickers.available()}
@@ -115,11 +134,13 @@ class StickerTests(SimpleTestCase):
             self.assertGreater(sum(1 for a in im.getchannel("A").getdata() if a > 200), 4000, f"{key}: something is drawn")
 
     def test_unknown_or_hostile_keys_are_refused(self):
+        """آزمون: unknown or hostile keys are refused. خطای مورد انتظار: TimelineError."""
         for bad in ("nope", "../x", "a b", ""):
             with self.assertRaises(TimelineError):
                 stickers.path_of(bad)
 
     def test_a_persian_badge_has_text_pixels_in_a_different_colour_than_its_body(self):
+        """آزمون: a persian badge has text pixels in a different colour than its body."""
         from PIL import Image
 
         if "sale" not in {s["key"] for s in stickers.available()}:
@@ -135,7 +156,10 @@ class StickerTests(SimpleTestCase):
 
 @override_settings(MEDIA_ROOT=MEDIA)
 class LutTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Lut Tests» (پایه: SimpleTestCase)."""
+
     def test_parse_accepts_a_cube_and_refuses_the_broken_ones_in_persian(self):
+        """آزمون: parse accepts a cube and refuses the broken ones in persian. خطای مورد انتظار: TimelineError."""
         meta = luts.parse(cube_text(5, title="film"))
         self.assertEqual((meta["size"], meta["title"], meta["table"].shape), (5, "film", (125, 3)))
         for bad, word in ((cube_text(3).replace("LUT_3D_SIZE 3", "LUT_1D_SIZE 3"), "یک‌بعدی"), (cube_text(3).replace("LUT_3D_SIZE 3", "LUT_3D_SIZE 70"), "اندازهٔ"),
@@ -146,6 +170,7 @@ class LutTests(SimpleTestCase):
             self.assertIn(word, str(ctx.exception))
 
     def test_store_lists_removes_and_dedupes(self):
+        """آزمون: store lists removes and dedupes. خطای مورد انتظار: TimelineError."""
         data = cube_text(3, title="warm").encode()
         a = luts.store(7, data)
         b = luts.store(7, data)
@@ -160,6 +185,7 @@ class LutTests(SimpleTestCase):
         self.assertEqual(luts.listing(7), [])
 
     def test_blended_cube_is_halfway_between_identity_and_the_lut(self):
+        """آزمون: blended cube is halfway between identity and the lut."""
         invert = Path(MEDIA) / "invert.cube"
         invert.write_text(cube_text(3, fn=lambda r, g, b: (1 - r, 1 - g, 1 - b)))
         half = luts.blended(invert, 0.5)
@@ -172,8 +198,11 @@ class LutTests(SimpleTestCase):
 
 @override_settings(MEDIA_ROOT=MEDIA)
 class RealLutRenderTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Real Lut Render Tests» (پایه: SimpleTestCase)."""
+
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ کلاسِ آزمون."""
         super().setUpClass()
         if not HAVE_FFMPEG:
             return
@@ -184,15 +213,18 @@ class RealLutRenderTests(SimpleTestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ کلاسِ آزمون."""
         if HAVE_FFMPEG:
             shutil.rmtree(cls.dir, ignore_errors=True)
         super().tearDownClass()
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         if not HAVE_FFMPEG:
             self.skipTest("ffmpeg نیست")
 
     def render(self, amount):
+        """ابزارِ کمکیِ آزمون: render."""
         table = {"v": {"path": str(self.red), "kind": "video", "has_audio": False, "duration": 2.0},
                  "lut:k": {"path": str(self.invert), "kind": "lut"}}
         data = project({"kind": "video", "clips": [{"ref": "v", "at": 0, "start": 0, "end": 1.5, "lut": {"key": "k", "amount": amount}}]})
@@ -202,6 +234,7 @@ class RealLutRenderTests(SimpleTestCase):
         return out
 
     def test_a_lut_changes_the_picture_and_amount_blends_it(self):
+        """آزمون: a lut changes the picture and amount blends it."""
         full = pixel(self.render(1.0), 0.5, 100, 100)
         self.assertTrue(near(full, (0x37, 0xdf, 0xdf), 30), f"inverted red (200,32,32) -> (55,223,223): {full}")
         half = pixel(self.render(0.5), 0.5, 100, 100)
@@ -210,6 +243,7 @@ class RealLutRenderTests(SimpleTestCase):
         self.assertTrue(near(plain, (200, 32, 32), 30), f"amount 0 leaves the colour: {plain}")
 
     def test_a_missing_lut_is_a_clear_error(self):
+        """آزمون: a missing lut is a clear error. خطای مورد انتظار: TimelineError."""
         data = project({"kind": "video", "clips": [{"ref": "v", "at": 0, "end": 1, "lut": {"key": "gone"}}]})
         with self.assertRaises(TimelineError):
             T.from_project(data, resolver({"v": {"path": str(self.red), "kind": "video", "has_audio": False, "duration": 2.0}}))
@@ -218,7 +252,10 @@ class RealLutRenderTests(SimpleTestCase):
 # ------------------------------------------------------------------ keyframe tree + title path
 
 class LongKeyframePathTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Long Keyframe Path Tests» (پایه: SimpleTestCase)."""
+
     def test_a_long_path_nests_shallowly_and_equals_value_at(self):
+        """آزمون: a long path nests shallowly and equals value at."""
         keys = [{"t": round(i * 0.1, 3), "v": round(0.5 + 0.4 * math.sin(i / 3), 4), "e": "linear"} for i in range(90)]
         clean = keyframes.clean_keys(keys, -2, 2)
         self.assertEqual(len(clean), 90, "90 keys survive (the limit is no longer 24)")
@@ -229,15 +266,19 @@ class LongKeyframePathTests(SimpleTestCase):
             self.assertAlmostEqual(ffexpr(expr, t=t), keyframes.value_at(clean, t, 0.0), places=3, msg=t)
 
     def test_short_paths_keep_the_old_chain_shape(self):
+        """آزمون: short paths keep the old chain shape."""
         keys = [{"t": 0, "v": 0, "e": "linear"}, {"t": 1, "v": 1, "e": "ease_in"}, {"t": 2, "v": 0.5, "e": "linear"}]
         for t in (0, 0.5, 1, 1.5, 2, 3):
             self.assertAlmostEqual(ffexpr(keyframes.expr(keys, 0, "t"), t=t), keyframes.value_at(keys, t, 0), places=4)
 
 
 class TitlePathTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Title Path Tests» (پایه: SimpleTestCase)."""
+
     PATH = [{"t": 0, "dx": 0.0, "dy": 0.0}, {"t": 1, "dx": 0.2, "dy": 0.1}, {"t": 2, "dx": 0.2, "dy": 0.3}]
 
     def test_clean_keeps_a_sorted_clamped_path_and_drops_a_lone_point(self):
+        """آزمون: clean keeps a sorted clamped path and drops a lone point."""
         c = titles.clean({"text": "سلام", "duration": 2, "path": [{"t": 2, "dx": 9, "dy": 0}, {"t": 0, "dx": 0, "dy": 0}, "x"]})
         self.assertEqual([p["t"] for p in c["path"]], [0.0, 2.0])
         self.assertEqual(c["path"][1]["dx"], 2.0)
@@ -246,6 +287,7 @@ class TitlePathTests(SimpleTestCase):
         self.assertEqual(titles.path_at(self.PATH, 5), (0.2, 0.3))
 
     def test_the_ass_follows_the_path_with_move_segments(self):
+        """آزمون: the ass follows the path with move segments."""
         item = {"text": "برچسب", "at": 0, "duration": 2, "x": 0.5, "y": 0.5, "path": self.PATH, "box": False}
         ass = titles.build_ass([item], 400, 300)
         moves = [ln for ln in ass.splitlines() if ln.startswith("Dialogue") and "\\move(" in ln]
@@ -257,6 +299,7 @@ class TitlePathTests(SimpleTestCase):
         self.assertNotIn("\\move(", still)
 
     def test_a_cut_title_keeps_the_right_part_of_its_path(self):
+        """آزمون: a cut title keeps the right part of its path."""
         line = T.Timeline(width=400, height=300, fps=25, tracks=[T.Track(kind="text", clips=[T.TextClip(
             text="x", at=0, duration=2, spec=titles.clean({"text": "x", "duration": 2, "path": self.PATH}))])])
         part = T.window(line, 1.0, 2.0)
@@ -269,10 +312,13 @@ class TitlePathTests(SimpleTestCase):
 
 @override_settings(MEDIA_ROOT=MEDIA)
 class RealPro2RenderTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Real Pro2 Render Tests» (پایه: SimpleTestCase)."""
+
     counter = 0
 
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ کلاسِ آزمون."""
         super().setUpClass()
         if not HAVE_FFMPEG:
             return
@@ -290,21 +336,25 @@ class RealPro2RenderTests(SimpleTestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ کلاسِ آزمون."""
         if HAVE_FFMPEG:
             shutil.rmtree(cls.dir, ignore_errors=True)
         super().tearDownClass()
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         if not HAVE_FFMPEG:
             self.skipTest("ffmpeg نیست")
 
     def table(self):
+        """ابزارِ کمکیِ آزمون: table."""
         d = lambda p, **kw: {"path": str(p), "kind": "video", "has_audio": False, "duration": 4.0, "width": 320, "height": 240, **kw}  # noqa: E731
         return {"red": d(self.red), "blue": d(self.blue), "gray": d(self.gray), "rb": d(self.redblue),
                 "tone": d(self.tone, has_audio=True),
                 "matte:m1": {"path": str(self.halfmatte), "kind": "matte", "s0": 0.0}}
 
     def render(self, *tracks, sequences=None, **fmt):
+        """ابزارِ کمکیِ آزمون: render."""
         data = project(*tracks, **fmt)
         if sequences:
             data["sequences"] = sequences
@@ -315,10 +365,12 @@ class RealPro2RenderTests(SimpleTestCase):
         return out, line
 
     def clip(self, ref, at=0, start=0, end=3, **kw):
+        """ابزارِ کمکیِ آزمون: clip."""
         return {"ref": ref, "at": at, "start": start, "end": end, **kw}
 
     # ----------------------------------------------------------- shapes
     def test_a_shape_clip_is_drawn_on_top_and_moves_like_a_picture(self):
+        """آزمون: a shape clip is drawn on top and moves like a picture."""
         shape = {"shape": "ellipse", "fill": "#ff0000"}
         sc = self.clip("shape", end=2, x=0.35, y=0.35, width=0.3, height=0.3, shape=shape, kf={"px": [{"t": 0, "v": -0.25, "e": "linear"}, {"t": 2, "v": 0.25, "e": "linear"}]})
         out, line = self.render({"kind": "video", "clips": [self.clip("blue", end=2)]}, {"kind": "video", "clips": [sc]})
@@ -328,6 +380,7 @@ class RealPro2RenderTests(SimpleTestCase):
         self.assertTrue(near(pixel(out, 1.9, 160 + 70, 120), (255, 0, 0), 70), "it moved right")
 
     def test_a_sticker_is_a_plain_image_ref(self):
+        """آزمون: a sticker is a plain image ref."""
         png = stickers.path_of("arrow_right")
         table = self.table()
         table["sticker:arrow_right"] = {"path": str(png), "kind": "image", "has_audio": False, "duration": 0.0}
@@ -340,6 +393,7 @@ class RealPro2RenderTests(SimpleTestCase):
 
     # ----------------------------------------------------------- masks
     def test_a_bezier_mask_cuts_the_layer_and_feather_softens_the_edge(self):
+        """آزمون: a bezier mask cuts the layer and feather softens the edge."""
         left_half = [{"x": 0.0, "y": 0.0}, {"x": 0.5, "y": 0.0}, {"x": 0.5, "y": 1.0}, {"x": 0.0, "y": 1.0}]
         hard = self.clip("red", end=2, fit="stretch", mask={"shape": "bezier", "points": left_half, "feather": 0})
         out, line = self.render({"kind": "video", "clips": [self.clip("blue", end=2)]}, {"kind": "video", "clips": [hard]})
@@ -352,6 +406,7 @@ class RealPro2RenderTests(SimpleTestCase):
         self.assertTrue(mid[0] > 60 and mid[2] > 60, f"feathered edge is a blend: {mid}")
 
     def test_a_curved_handle_makes_a_round_hole(self):
+        """آزمون: a curved handle makes a round hole."""
         c = 0.5523 * 0.4                                   # a circle of radius 0.4 from four Bézier points
         pts = [{"x": 0.5, "y": 0.1, "ix": -c, "iy": 0, "ox": c, "oy": 0}, {"x": 0.9, "y": 0.5, "ix": 0, "iy": -c, "ox": 0, "oy": c},
                {"x": 0.5, "y": 0.9, "ix": c, "iy": 0, "ox": -c, "oy": 0}, {"x": 0.1, "y": 0.5, "ix": 0, "iy": c, "ox": 0, "oy": -c}]
@@ -365,6 +420,7 @@ class RealPro2RenderTests(SimpleTestCase):
         self.assertTrue(near(pixel(out, 1.0, 10, 10), (0, 0, 255), 50), "the corner is outside the circle")
 
     def test_a_motion_track_moves_a_rect_mask_and_a_bezier_mask(self):
+        """آزمون: a motion track moves a rect mask and a bezier mask."""
         kx = [{"t": 0, "v": -0.25, "e": "linear"}, {"t": 2, "v": 0.25, "e": "linear"}]
         rect = self.clip("red", end=2, fit="stretch", mask={"shape": "rect", "cx": 0.5, "cy": 0.5, "w": 0.2, "h": 0.4, "feather": 0, "kx": kx})
         out, _ = self.render({"kind": "video", "clips": [self.clip("blue", end=2)]}, {"kind": "video", "clips": [rect]})
@@ -384,6 +440,7 @@ class RealPro2RenderTests(SimpleTestCase):
 
     # ----------------------------------------------------------- matte
     def test_a_matte_makes_half_of_the_clip_transparent(self):
+        """آزمون: a matte makes half of the clip transparent."""
         c = self.clip("red", end=2, fit="stretch", matte={"key": "m1"})
         out, line = self.render({"kind": "video", "clips": [self.clip("blue", end=2)]}, {"kind": "video", "clips": [c]})
         self.assertTrue(line.tracks[1].clips[0].matte_file.endswith("halfmatte.mp4"))
@@ -391,6 +448,7 @@ class RealPro2RenderTests(SimpleTestCase):
         self.assertTrue(near(pixel(out, 1.0, 260, 120), (0, 0, 255), 60), "where it is black the clip is gone")
 
     def test_a_matte_follows_a_trimmed_clip_and_a_transform(self):
+        """آزمون: a matte follows a trimmed clip and a transform."""
         c = self.clip("red", at=0.5, start=1.0, end=3.0, fit="stretch", matte={"key": "m1"}, scale=0.5)
         out, _ = self.render({"kind": "video", "clips": [self.clip("blue", end=3)]}, {"kind": "video", "clips": [c]})
         self.assertTrue(near(pixel(out, 1.5, 120, 120), (255, 0, 0), 70), pixel(out, 1.5, 120, 120))
@@ -398,6 +456,7 @@ class RealPro2RenderTests(SimpleTestCase):
 
     # ----------------------------------------------------------- nested sequences
     def test_a_nested_sequence_plays_as_one_clip_with_its_picture_and_sound(self):
+        """آزمون: a nested sequence plays as one clip with its picture and sound."""
         seq = {"tracks": [{"kind": "video", "clips": [self.clip("red", at=0, end=1), self.clip("blue", at=1, end=1)]},
                           {"kind": "audio", "clips": [self.clip("tone", at=0, end=2)]}]}
         nested = {"ref": "seq:a", "at": 1.0, "start": 0, "end": 2, "fit": "stretch"}
@@ -411,6 +470,7 @@ class RealPro2RenderTests(SimpleTestCase):
         self.assertEqual(line.clip_count, 5, "the nested clips count against the limit too")
 
     def test_the_nested_clip_can_be_trimmed_slowed_and_scaled_like_any_clip(self):
+        """آزمون: the nested clip can be trimmed slowed and scaled like any clip."""
         seq = {"tracks": [{"kind": "video", "clips": [self.clip("red", at=0, end=1), self.clip("blue", at=1, end=1)]}]}
         nested = {"ref": "seq:a", "at": 0, "start": 1.0, "end": 2.0, "speed": 0.5, "fit": "stretch"}      # blue only, played at half speed: 2 s
         out, line = self.render({"kind": "video", "clips": [nested]}, sequences={"a": seq})
@@ -422,6 +482,7 @@ class RealPro2RenderTests(SimpleTestCase):
         self.assertTrue(near(pixel(out2, 0.5, 10, 10), (128, 128, 128), 30), "scaled to half: the base shows around it")
 
     def test_nested_sequences_inside_nested_sequences_and_their_limits(self):
+        """آزمون: nested sequences inside nested sequences and their limits. خطای مورد انتظار: TimelineError."""
         inner = {"tracks": [{"kind": "video", "clips": [self.clip("red", end=1)]}]}
         outer = {"tracks": [{"kind": "video", "clips": [{"ref": "seq:in", "at": 0, "start": 0, "end": 1, "fit": "stretch"}]}]}
         out, _ = self.render({"kind": "video", "clips": [{"ref": "seq:out", "at": 0, "start": 0, "end": 1, "fit": "stretch"}]},
@@ -436,6 +497,7 @@ class RealPro2RenderTests(SimpleTestCase):
             T.from_project({**project({"kind": "video", "clips": [{"ref": "seq:ghost", "at": 0, "end": 1}]}), "sequences": {}}, resolver(self.table()))
 
     def test_a_nested_sequence_survives_the_exact_range_window_and_a_transition(self):
+        """آزمون: a nested sequence survives the exact range window and a transition."""
         seq = {"tracks": [{"kind": "video", "clips": [self.clip("red", at=0, end=1), self.clip("blue", at=1, end=1)]}]}
         data = project({"kind": "video", "clips": [self.clip("gray", at=0, end=1), {"ref": "seq:a", "at": 1.0, "start": 0, "end": 2, "fit": "stretch", "transition": {"kind": "fade", "duration": 0.4}}]})
         data["sequences"] = {"a": seq}
@@ -450,6 +512,7 @@ class RealPro2RenderTests(SimpleTestCase):
 
     # ----------------------------------------------------------- portable graphs
     def test_a_portable_graph_uses_tokens_for_fonts_and_luts_and_lists_its_assets(self):
+        """آزمون: a portable graph uses tokens for fonts and luts and lists its assets."""
         lut = self.dir / "p.cube"
         lut.write_text(cube_text(3))
         table = self.table()
@@ -470,8 +533,11 @@ class RealPro2RenderTests(SimpleTestCase):
 # ------------------------------------------------------------------ tracking + multicam
 
 class TrackingTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Tracking Tests» (پایه: SimpleTestCase)."""
+
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ کلاسِ آزمون."""
         super().setUpClass()
         if not (HAVE_FFMPEG and HAVE_CV):
             return
@@ -499,15 +565,18 @@ class TrackingTests(SimpleTestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ کلاسِ آزمون."""
         if hasattr(cls, "dir"):
             shutil.rmtree(cls.dir, ignore_errors=True)
         super().tearDownClass()
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         if not (HAVE_FFMPEG and HAVE_CV):
             self.skipTest("ffmpeg یا OpenCV نیست")
 
     def test_a_moving_patch_is_followed_within_a_few_pixels(self):
+        """آزمون: a moving patch is followed within a few pixels."""
         out = tracking.track(self.video, 0.0, 4.0, {"x": 60 / 320, "y": 90 / 240, "w": 40 / 320, "h": 40 / 240}, src_size=(320, 240), fps=15, ffmpeg=FFMPEG)
         self.assertGreaterEqual(len(out["samples"]), 50)
         self.assertIsNone(out["lost_at"])
@@ -521,6 +590,9 @@ class TrackingTests(SimpleTestCase):
         self.assertAlmostEqual(out["samples"][-1]["scale"], 1.0, delta=0.15)
 
     def test_a_flat_region_and_a_tiny_range_are_refused_with_a_sentence(self):
+        """آزمون: a flat region and a tiny range are refused with a sentence. خطای مورد انتظار:
+        tracking.TrackError.
+        """
         with self.assertRaises(tracking.TrackError):
             tracking.track(self.video, 1.0, 1.1, {"x": 0.1, "y": 0.1, "w": 0.1, "h": 0.1}, src_size=(320, 240), ffmpeg=FFMPEG)
         flat = self.dir / "flat.mp4"
@@ -530,9 +602,11 @@ class TrackingTests(SimpleTestCase):
         self.assertIn("قابلِ ردیابی", str(ctx.exception))
 
     def test_cancel_stops_it(self):
+        """آزمون: cancel stops it. خطای مورد انتظار: tracking.TrackCancelled."""
         n = {"calls": 0}
 
         def cancel():
+            """ابزارِ کمکیِ درونیِ آزمون: cancel."""
             n["calls"] += 1
             return n["calls"] > 5
 
@@ -541,8 +615,11 @@ class TrackingTests(SimpleTestCase):
 
 
 class MulticamTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Multicam Tests» (پایه: SimpleTestCase)."""
+
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ کلاسِ آزمون."""
         super().setUpClass()
         if not HAVE_FFMPEG:
             return
@@ -581,15 +658,18 @@ class MulticamTests(SimpleTestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ کلاسِ آزمون."""
         if hasattr(cls, "dir"):
             shutil.rmtree(cls.dir, ignore_errors=True)
         super().tearDownClass()
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         if not HAVE_FFMPEG:
             self.skipTest("ffmpeg نیست")
 
     def test_offsets_are_found_to_a_few_milliseconds(self):
+        """آزمون: offsets are found to a few milliseconds."""
         out = multicam.sync([self.a, self.b, self.c])
         self.assertEqual(out[0]["offset"], 0.0)
         self.assertAlmostEqual(out[1]["offset"], 2.37, delta=0.01)
@@ -598,15 +678,18 @@ class MulticamTests(SimpleTestCase):
         self.assertGreater(out[1]["confidence"], 0.4)
 
     def test_a_recording_that_started_earlier_gets_a_negative_offset(self):
+        """آزمون: a recording that started earlier gets a negative offset."""
         out = multicam.sync([self.b, self.a])
         self.assertAlmostEqual(out[1]["offset"], -2.37, delta=0.01)
 
     def test_unrelated_sound_is_reported_as_not_found(self):
+        """آزمون: unrelated sound is reported as not found."""
         out = multicam.sync([self.a, self.noise])
         self.assertFalse(out[1]["ok"], out)
         self.assertLess(out[1]["confidence"], multicam.MIN_CONFIDENCE)
 
     def test_one_file_or_a_silent_file_is_refused(self):
+        """آزمون: one file or a silent file is refused. خطای مورد انتظار: TimelineError."""
         with self.assertRaises(TimelineError):
             multicam.sync([self.a])
         silent = self.dir / "silent.mp4"

@@ -1,4 +1,7 @@
-"""The «test» button: what does the world see, and which of the services can this route reach?
+"""دکمهٔ «آزمون»: «دنیا من را از کدام IP می‌بیند و این مسیر به کدام سرویس‌ها می‌رسد؟»؛ `run(route)` و
+`check_service(...)` با یک مسیر سه پرسش را جواب می‌دهند.
+
+The «test» button: what does the world see, and which of the services can this route reach?
 
 A test answers three questions through ONE route (a proxy, or direct):
 
@@ -36,6 +39,7 @@ IP_ECHO_URLS = (
 
 
 def _ip_urls() -> tuple[str, ...]:
+    """نشانی‌های «IP من چیست» (از تنظیمات یا پیش‌فرض)."""
     return tuple(getattr(settings, "EGRESS_IP_ECHO_URLS", None) or IP_ECHO_URLS)
 
 
@@ -45,6 +49,7 @@ def _probe_overrides() -> dict:
 
 
 def probes_of(service_key: str) -> list[tuple[str, str]]:
+    """فهرستِ `(برچسب, نشانی)` آزمونِ یک سرویس (با لغوِ تنظیمات)."""
     override = _probe_overrides().get(service_key)
     if override is not None:
         return [tuple(item) for item in override]
@@ -53,10 +58,12 @@ def probes_of(service_key: str) -> list[tuple[str, str]]:
 
 
 def now_iso() -> str:
+    """زمانِ فعلیِ UTC به قالبِ ISO (تا ثانیه)."""
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def _timeout():
+    """`(timeout اتصال, timeout خواندن)` آزمون."""
     return (CONNECT_TIMEOUT, READ_TIMEOUT)
 
 
@@ -78,6 +85,7 @@ def _failure_text(exc: BaseException, route: Route | None = None) -> str:
 
 
 def _one(route: Route, label: str, url: str) -> dict:
+    """یک نشانی را از مسیرِ داده‌شده امتحان می‌کند؛ `{ok, ms, status/خطا}`."""
     started = time.monotonic()
     row = {"label": label, "ok": False, "status": None, "ms": None, "error": ""}
     try:

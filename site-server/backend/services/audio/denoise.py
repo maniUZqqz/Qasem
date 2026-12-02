@@ -1,4 +1,8 @@
-"""Taking the noise out of a voice the shop recorded — on this machine.
+"""حذفِ نویز از صدایی که فروشگاه ضبط کرده، روی همین ماشین: موتورهای DeepFilter، RNNoise، طیفی
+(noisereduce) و `afftdn` ffmpeg. توابع: `clean` (ورودی ⇒ `DenoiseResult` با اندازه‌های پیش/پس)،
+`measure`، `is_noisy`، `speech_ratio`.
+
+Taking the noise out of a voice the shop recorded — on this machine.
 
 A shop films its product on a phone, in a shop, next to a fridge compressor
 and a street. The voice is the part that sells; the hum, the hiss and the
@@ -47,11 +51,15 @@ RATE = 48000
 
 
 class DenoiseError(Exception):
+    """خطای نویزگیری (موتور موجود نیست یا اجرا شکست خورد)."""
+
     pass
 
 
 @dataclass
 class DenoiseResult:
+    """نتیجهٔ نویزگیری (dataclass): فایلِ خروجی، موتور، اندازه‌های پیش و پس (SNR و …) و یادداشت‌ها."""
+
     path: Path
     engine: str
     before: dict = field(default_factory=dict)
@@ -60,12 +68,14 @@ class DenoiseResult:
 
     @property
     def improvement_db(self) -> float | None:
+        """بهبودِ نسبت سیگنال به نویز به دسی‌بل (پس − پیش)، یا None اگر اندازه‌ها نباشد."""
         a, b = self.after.get("snr_db"), self.before.get("snr_db")
         if a is None or b is None:
             return None
         return round(a - b, 1)
 
     def as_dict(self) -> dict:
+        """نتیجه را به dict برای API/ذخیره تبدیل می‌کند."""
         return {
             "engine": self.engine,
             "before": self.before,
@@ -79,6 +89,7 @@ class DenoiseResult:
 
 
 def _db(value: float) -> float:
+    """دامنهٔ خام (۱۶بیتی) را به دسی‌بلِ نسبت به حدِ کامل (dBFS) تبدیل می‌کند."""
     return 20 * math.log10(max(value, 1e-9) / 32768.0)
 
 
@@ -187,6 +198,7 @@ def _to_wav(source, out: Path, *, channels: int = 1) -> Path:
 
 
 def _source_channels(source) -> int:
+    """تعدادِ کانال‌های صوتیِ فایلِ منبع (با ffprobe)؛ اگر معلوم نشد ۱."""
     try:
         streams = probe(source).get("streams") or []
         audio = next((s for s in streams if s.get("codec_type") == "audio"), {})
@@ -196,6 +208,7 @@ def _source_channels(source) -> int:
 
 
 def _deepfilter(engine, wav: Path, out: Path, strength: float) -> Path:
+    """نویزگیری با برنامهٔ DeepFilter (با `strength`)؛ نبودِ برنامه ⇒ `DenoiseError`. خروجی مسیرِ فایل."""
     binary = engine_registry.deepfilter_binary()
     if binary is None:
         raise DenoiseError("DeepFilterNet دانلود نشده")
@@ -219,6 +232,7 @@ def _deepfilter(engine, wav: Path, out: Path, strength: float) -> Path:
 
 
 def _rnnoise(engine, wav: Path, out: Path, strength: float) -> Path:
+    """نویزگیری با مدلِ RNNoise ffmpeg؛ نبودِ مدل ⇒ `DenoiseError`."""
     model = engine_registry.rnnoise_model(engine.model_name or "sh")
     if not model.exists():
         raise DenoiseError(f"مدل RNNoise پیدا نشد: {model}")
@@ -232,6 +246,7 @@ def _rnnoise(engine, wav: Path, out: Path, strength: float) -> Path:
 
 
 def _spectral(engine, wav: Path, out: Path, strength: float) -> Path:
+    """نویزگیریِ طیفی با کتابخانهٔ noisereduce (پایتونی)."""
     import noisereduce
     import soundfile
 
@@ -245,6 +260,7 @@ def _spectral(engine, wav: Path, out: Path, strength: float) -> Path:
 
 
 def _afftdn(engine, wav: Path, out: Path, strength: float) -> Path:
+    """نویزگیریِ سبک با فیلترِ `afftdn` ffmpeg؛ مقدارِ کاهش از گزینه‌های موتور × strength (۳ تا ۳۰ دسی‌بل)."""
     reduction = max(3, min(30, int(float(engine.options.get("nr", 12)) * strength)))
     _run([FFMPEG, "-y", "-i", str(wav), "-af",
           f"afftdn=nr={reduction}:nf=-40:tn=1",

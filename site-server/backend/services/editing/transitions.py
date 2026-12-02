@@ -1,4 +1,7 @@
-"""The transition library: ffmpeg `xfade` kinds with Persian names, grouped for the panel.
+"""کتابخانهٔ ترنزیشن: انواعِ `xfade` ffmpeg با نامِ فارسی و گروه‌بندیِ پنل. `xfade_name` نامِ ffmpeg را
+می‌دهد و `catalogue` فهرستِ گروه‌بندی‌شده را برای رابط.
+
+The transition library: ffmpeg `xfade` kinds with Persian names, grouped for the panel.
 
 A transition sits on the CUT between two clips of a track (Premiere's «centered at cut»): the window is
 `[cut - d/2, cut + d/2]`, the outgoing clip plays its out-point handle (or holds its last frame when the source has
@@ -85,6 +88,7 @@ def xfade_name(kind: str) -> str:
 
 
 def catalogue() -> dict:
+    """فهرستِ ترنزیشن‌ها به تفکیکِ گروه با کلید و عنوانِ فارسی برای رابط."""
     return {
         "legacy": [{"key": "fade", "title": "محو به سیاه"}, {"key": "crossfade", "title": "محوشدنِ تدریجی"}],
         "groups": [{"key": k, "title": v} for k, v in GROUPS.items()],

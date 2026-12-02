@@ -1,4 +1,8 @@
-"""Turning "this is trending" into "make this, about this product". §6.2
+"""تبدیلِ «این ترند است» به «این را دربارهٔ این محصول بساز»: ربطِ ترند به فروشگاه (`relevance`)،
+گروه‌بندی (`detect_groups`)، رتبه‌بندی با مدل (`rank_with_llm`، `rank_for_store`) و ساختنِ پرامپتِ
+ایده (`build_idea_prompt`).
+
+Turning "this is trending" into "make this, about this product". §6.2
 
 The hard part is not fetching trends. It is that **most trends have nothing to
 do with most shops**, and a page that pairs every trend with every product
@@ -316,6 +320,7 @@ def relevance(trend, vocabulary: dict) -> dict:
     seen_as = {**news_hits, **title_hits}
 
     def shown(word: str) -> str:
+        """نمایشِ یک واژه با شکلی که در متن دیده شده و (اگر هست) مبدأ؛ مثلاً «ورزش (ورزشکاران)»."""
         token = seen_as.get(word, word)
         origin = words.get(word, "")
         body = f"«{token}»" if token == word else f"«{token}» ≈ «{word}»"
@@ -452,6 +457,7 @@ IDEA_SYSTEM = (
 
 
 def build_idea_prompt(store, products, trends) -> str:
+    """متنِ درخواست برای مدل: از محصولات و ترندهای مرتبط، ایده‌های محتوا (JSON) بخواهد."""
     import json
 
     dumps = lambda value: json.dumps(value, ensure_ascii=False, separators=(",", ":"))
@@ -481,6 +487,7 @@ def build_idea_prompt(store, products, trends) -> str:
 
 
 def _usable(reason: str) -> bool:
+    """True اگر «دلیل» مدل بلندتر از حدِ کمینه و فاقدِ عبارت‌های تهی باشد."""
     reason = (reason or "").strip()
     if len(reason) < MIN_REASON:
         return False

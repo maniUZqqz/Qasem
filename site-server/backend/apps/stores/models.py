@@ -1,3 +1,7 @@
+"""مدل‌های دیتابیسِ اپِ `stores`: Store، StoreProfile، Membership.
+فیلدها و قیدها همان‌جا تعریف شده؛ تغییرِ ساختار ⇒ `makemigrations` + فایلِ مهاجرت.
+"""
+
 from django.contrib.auth.models import User
 from django.db import models
 from django.db.models.signals import post_save
@@ -23,16 +27,20 @@ class Store(TimeStampedModel):
     is_active = models.BooleanField(default=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «فروشگاه»؛ ترتیب ['-created_at']."""
+
         verbose_name = "فروشگاه"
         verbose_name_plural = "فروشگاه‌ها"
         ordering = ["-created_at"]
 
     def save(self, *args, **kwargs):
+        """اگر `slug` خالی باشد از نامِ فروشگاه یک slugِ یکتا می‌سازد؛ سپس ذخیرهٔ معمولی."""
         if not self.slug:
             self.slug = unique_slug(Store, self.name)
         super().save(*args, **kwargs)
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `self.name`."""
         return self.name
 
 
@@ -112,11 +120,15 @@ class StoreProfile(models.Model):
     )
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'Profile of {self.store.name}'`."""
         return f"Profile of {self.store.name}"
 
 
 @receiver(post_save, sender=Store)
 def create_store_profile(sender, instance, created, **kwargs):
+    """سیگنالِ post_save برای `Store`: هنگامِ ساختِ فروشگاهِ تازه ردیفِ `StoreProfile` را هم می‌سازد
+    (`get_or_create`).
+    """
     if created:
         StoreProfile.objects.get_or_create(store=instance)
 
@@ -131,6 +143,10 @@ class Membership(TimeStampedModel):
     """
 
     class Role(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Role`: OWNER='OWNER'، ADMIN='ADMIN'، MARKETING='MARKETING'،
+        CONTENT_MANAGER='CONTENT'، SUPPORT='SUPPORT'، VIEWER='VIEWER'.
+        """
+
         OWNER = "OWNER", "مالک"
         ADMIN = "ADMIN", "مدیر"
         MARKETING = "MARKETING", "بازاریابی"
@@ -151,6 +167,8 @@ class Membership(TimeStampedModel):
     removed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «عضو فروشگاه»؛ ترتیب ['store', 'role', 'id']؛ 1 ایندکس؛ 1 قید."""
+
         constraints = [
             models.UniqueConstraint(fields=["store", "user"], name="one_seat_per_user_per_store"),
         ]
@@ -160,9 +178,11 @@ class Membership(TimeStampedModel):
         verbose_name_plural = "اعضای فروشگاه"
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.user} @ {self.store} ({self.get_role_display()})'`."""
         return f"{self.user} @ {self.store} ({self.get_role_display()})"
 
     def clean(self):
+        """اعتبارسنجی: مالکِ فروشگاه نمی‌تواند خودش «عضو» هم ثبت شود (`ValidationError`)."""
         from django.core.exceptions import ValidationError
 
         if self.store_id and self.user_id and self.store.owner_id == self.user_id:

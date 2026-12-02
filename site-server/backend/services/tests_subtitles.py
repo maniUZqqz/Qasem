@@ -1,4 +1,8 @@
-"""Subtitles from narration we wrote ourselves. §8
+"""آزمون‌های «services» — موضوع: subtitles (30 آزمون در 5 کلاس).
+کلاس‌ها: SplittingTests، TimingTests، TidyTests، SrtTests، WholeVideoTests.
+اجرا: `python manage.py test services.tests_subtitles`
+
+Subtitles from narration we wrote ourselves. §8
 
 The claim being defended: **for our own videos there is nothing to recognise.**
 The text is a database column. So none of these tests mock a speech-to-text
@@ -20,16 +24,20 @@ SENTENCE = "این کفش چرم طبیعی است. دو سال ضمانت دا�
 
 
 class SplittingTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Splitting Tests» (پایه: SimpleTestCase)."""
+
     def test_persian_clause_marks_split_lines(self):
         """Splitting only on «.» gives lines nobody can read — Persian
         narration is long sentences with clause breaks."""
         self.assertEqual(len(sub.phrases(SENTENCE)), 3)
 
     def test_empty_narration_produces_no_lines(self):
+        """آزمون: empty narration produces no lines."""
         self.assertEqual(sub.phrases(""), [])
         self.assertEqual(sub.phrases("   "), [])
 
     def test_a_long_clause_with_no_punctuation_is_still_split(self):
+        """آزمون: a long clause with no punctuation is still split."""
         runaway = "این " * 80
         for line in sub.phrases(runaway):
             self.assertLessEqual(len(line), sub.MAX_LINE * sub.MAX_LINES + 10)
@@ -43,18 +51,23 @@ class SplittingTests(SimpleTestCase):
         self.assertEqual(sub.wrap(line).replace("\n", " "), line)
 
     def test_wrapping_stops_at_two_lines(self):
+        """آزمون: wrapping stops at two lines."""
         long_line = "کلمه " * 40
         self.assertLessEqual(len(sub.wrap(long_line).split("\n")), sub.MAX_LINES)
 
 
 class TimingTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Timing Tests» (پایه: SimpleTestCase)."""
+
     def test_one_line_fills_the_scene(self):
+        """آزمون: one line fills the scene."""
         cues, measured = sub.cues_for("سلام", 0.0, 5.0)
         self.assertEqual(len(cues), 1)
         self.assertEqual((cues[0].start, cues[0].end), (0.0, 5.0))
         self.assertTrue(measured)
 
     def test_without_audio_the_split_is_proportional_and_says_so(self):
+        """آزمون: without audio the split is proportional and says so."""
         cues, measured = sub.cues_for(SENTENCE, 0.0, 12.0)
         self.assertFalse(measured)
         self.assertEqual(len(cues), 3)
@@ -88,6 +101,7 @@ class TimingTests(SimpleTestCase):
             self.assertLessEqual(earlier.end, later.start)
 
     def test_no_cue_runs_past_the_scene(self):
+        """آزمون: no cue runs past the scene."""
         with patch.object(sub, "pauses_in", return_value=[99.0, 100.0]):
             cues, _ = sub.cues_for(
                 SENTENCE, 0.0, 12.0, audio_path="x.m4a", work_dir=".",
@@ -95,12 +109,16 @@ class TimingTests(SimpleTestCase):
         self.assertLessEqual(cues[-1].end, 12.0)
 
     def test_unreadable_audio_is_not_an_error(self):
+        """آزمون: unreadable audio is not an error."""
         with patch("services.audio.qc.decode", side_effect=RuntimeError("no ffmpeg")):
             self.assertEqual(sub.pauses_in("x.m4a", ".", want=2), [])
 
 
 class TidyTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Tidy Tests» (پایه: SimpleTestCase)."""
+
     def test_a_cue_too_short_to_read_is_merged(self):
+        """آزمون: a cue too short to read is merged."""
         cues = [sub.Cue(1, 0.0, 0.3, "الف"), sub.Cue(2, 0.3, 4.0, "ب")]
         tidied = sub.tidy(cues)
         self.assertEqual(len(tidied), 1)
@@ -108,10 +126,12 @@ class TidyTests(SimpleTestCase):
         self.assertIn("ب", tidied[0].text)
 
     def test_a_cue_that_outstays_its_welcome_is_capped(self):
+        """آزمون: a cue that outstays its welcome is capped."""
         tidied = sub.tidy([sub.Cue(1, 0.0, 30.0, "سلام")])
         self.assertLessEqual(tidied[0].seconds, sub.MAX_CUE)
 
     def test_indexes_are_renumbered_after_merging(self):
+        """آزمون: indexes are renumbered after merging."""
         cues = [
             sub.Cue(1, 0.0, 0.2, "الف"),
             sub.Cue(2, 0.2, 3.0, "ب"),
@@ -120,15 +140,20 @@ class TidyTests(SimpleTestCase):
         self.assertEqual([c.index for c in sub.tidy(cues)], [1, 2])
 
     def test_no_cues_is_not_a_crash(self):
+        """آزمون: no cues is not a crash."""
         self.assertEqual(sub.tidy([]), [])
 
 
 class SrtTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Srt Tests» (پایه: SimpleTestCase)."""
+
     def test_the_stamp_format_is_what_players_expect(self):
+        """آزمون: the stamp format is what players expect."""
         srt = sub.to_srt([sub.Cue(1, 1.5, 3.25, "سلام")])
         self.assertIn("00:00:01,500 --> 00:00:03,250", srt)
 
     def test_an_hour_long_video_stamps_correctly(self):
+        """آزمون: an hour long video stamps correctly."""
         srt = sub.to_srt([sub.Cue(1, 3661.0, 3662.0, "x")])
         self.assertIn("01:01:01,000", srt)
 
@@ -145,13 +170,19 @@ class SrtTests(SimpleTestCase):
 
 
 class WholeVideoTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Whole Video Tests» (پایه: SimpleTestCase)."""
+
     class Scene:
+        """مجموعهٔ آزمون‌های «Scene»."""
+
         def __init__(self, index, narration, duration=5):
+            """سازندهٔ ابزارِ کمکیِ آزمون."""
             self.index = index
             self.narration = narration
             self.duration = duration
 
     def test_scenes_are_laid_out_end_to_end(self):
+        """آزمون: scenes are laid out end to end."""
         built = sub.build_for_scenes(
             [self.Scene(1, "اول."), self.Scene(2, "دوم.")], ".",
         )
@@ -169,6 +200,7 @@ class WholeVideoTests(SimpleTestCase):
         self.assertEqual(built["silent_scenes"], 1)
 
     def test_the_real_scene_length_wins_over_the_planned_one(self):
+        """آزمون: the real scene length wins over the planned one."""
         built = sub.build_for_scenes(
             [self.Scene(1, "اول.", duration=5)], ".",
             duration_for=lambda s: 7.5,
@@ -176,6 +208,7 @@ class WholeVideoTests(SimpleTestCase):
         self.assertEqual(built["seconds"], 7.5)
 
     def test_estimated_timing_says_it_is_estimated(self):
+        """آزمون: estimated timing says it is estimated."""
         built = sub.build_for_scenes(
             [self.Scene(1, "اول. دوم. سوم.")], ".",
         )
@@ -191,16 +224,19 @@ class WholeVideoTests(SimpleTestCase):
         self.assertEqual(built["word_level"], sub.word_level_available())
 
     def test_without_whisper_word_level_is_false(self):
+        """آزمون: without whisper word level is false."""
         with patch("services.audio.transcribe.available", return_value=(False, "x")):
             built = sub.build_for_scenes([self.Scene(1, "سلام.")], ".")
         self.assertFalse(built["word_level"])
 
     def test_with_whisper_word_level_is_true(self):
+        """آزمون: with whisper word level is true."""
         with patch("services.audio.transcribe.available", return_value=(True, "")):
             built = sub.build_for_scenes([self.Scene(1, "سلام.")], ".")
         self.assertTrue(built["word_level"])
 
     def test_an_uploaded_video_says_why_it_cannot_be_subtitled_for_free(self):
+        """آزمون: an uploaded video says why it cannot be subtitled for free."""
         reason = sub.transcribe_needed(None)
         self.assertIn("گفتار به متن", reason)
 
@@ -214,11 +250,13 @@ class WholeVideoTests(SimpleTestCase):
         self.assertEqual(tidied[0].end, 4.0)
 
     def test_a_short_last_cue_is_stretched_rather_than_flashed(self):
+        """آزمون: a short last cue is stretched rather than flashed."""
         cues = [sub.Cue(1, 0.0, 4.0, "الف"), sub.Cue(2, 4.0, 4.2, "ب")]
         tidied = sub.tidy(cues)
         self.assertGreaterEqual(tidied[-1].seconds, sub.MIN_CUE)
 
     def test_two_short_cues_in_a_row_become_one(self):
+        """آزمون: two short cues in a row become one."""
         cues = [
             sub.Cue(1, 0.0, 0.2, "الف"),
             sub.Cue(2, 0.2, 0.4, "ب"),

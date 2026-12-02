@@ -1,3 +1,7 @@
+"""ثبتِ مدل‌های اپِ `billing` در ادمینِ جنگو (ستون‌ها، فیلتر، جست‌وجو، اقدام‌ها): PlanAdmin،
+UsageInline، SubscriptionAdmin، UsageAdmin، PaymentAdmin، BillingEventAdmin.
+"""
+
 from django.contrib import admin
 from django.utils.html import format_html
 
@@ -10,6 +14,11 @@ from .payments import PaymentError
 
 @admin.register(Plan)
 class PlanAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ مدل «Plan».
+    پلن‌های فروختنی و سهمیه‌ی هرکدام. با دیتا/1-داده/data.json هم‌خوان نگه داشته می‌شود.
+    ستون‌ها: name، slug، price_toman، video_seconds، images، captions، is_public، is_trial … (+1).
+    """
+
     name_en = "Plans"
     description = (
         "پلن‌های فروختنی و سهمیه‌ی هرکدام. با دیتا/1-داده/data.json هم‌خوان نگه داشته "
@@ -33,6 +42,10 @@ class PlanAdmin(admin.ModelAdmin):
 
 
 class UsageInline(admin.TabularInline):
+    """نمایشِ درون‌خطیِ رکوردهای `Usage` داخلِ صفحهٔ والد در ادمین.
+    فیلدها: metric، quantity، state، external، detail، created_at.
+    """
+
     model = Usage
     extra = 0
     fields = ["metric", "quantity", "state", "external", "detail", "created_at"]
@@ -44,6 +57,12 @@ class UsageInline(admin.TabularInline):
 
 @admin.register(Subscription)
 class SubscriptionAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ مدل «Subscription».
+    هر فروشگاه الان روی چه پلنی است و دوره‌اش کی تمام می‌شود. یک ردیف به ازای هر فروشگاه.
+    ستون‌ها: store، plan، status، usage_bars، days_left، period_end؛ جست‌وجو: store__name؛ فیلتر:
+    status، plan؛ اقدام‌ها: roll_period، mark_active.
+    """
+
     name_en = "Subscriptions"
     description = (
         "هر فروشگاه الان روی چه پلنی است و دوره‌اش کی تمام می‌شود. یک ردیف به ازای هر "
@@ -66,6 +85,7 @@ class SubscriptionAdmin(admin.ModelAdmin):
 
     @admin.display(description="مصرف این دوره")
     def usage_bars(self, obj):
+        """ستونِ محاسبه‌ایِ ادمین «مصرف این دوره»: `format_html(''.join(parts) or '—')`."""
         parts = []
         for row in services.snapshot(obj.store)["metrics"]:
             color = "#c00" if row["percent"] >= 90 else "#e8a" if row["percent"] >= 70 else "#0a0"
@@ -77,22 +97,36 @@ class SubscriptionAdmin(admin.ModelAdmin):
 
     @admin.display(description="روز مانده")
     def days_left(self, obj):
+        """ستونِ محاسبه‌ایِ ادمین «روز مانده»: `obj.days_left`."""
         return obj.days_left
 
     @admin.action(description="شروع دوره‌ی بعد")
     def roll_period(self, request, queryset):
+        """اقدامِ دسته‌جمعیِ ادمین «شروع دوره‌ی بعد»: روی رکوردهای انتخاب‌شده اعمال می‌شود (پیام نتیجه
+        به کاربر نمایش داده می‌شود).
+        """
         for sub in queryset:
             sub.roll_period()
         self.message_user(request, f"{queryset.count()} اشتراک به دوره‌ی بعد رفت.")
 
     @admin.action(description="فعال کردن")
     def mark_active(self, request, queryset):
+        """اقدامِ دسته‌جمعیِ ادمین «فعال کردن»: روی رکوردهای انتخاب‌شده اعمال می‌شود (پیام نتیجه به
+        کاربر نمایش داده می‌شود).
+        """
         n = queryset.update(status=Subscription.Status.ACTIVE)
         self.message_user(request, f"{n} اشتراک فعال شد.")
 
 
 @admin.register(Usage)
 class UsageAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ مدل «Usage».
+    دفتر مصرف سهمیه: هر کپشن، تصویر و ویدیو یک ردیف. ردیف‌ها بعداً دست‌کاری نمی‌شوند، پس جمعِ
+    ردیف‌های یک دوره *همان* مصرف آن دوره است و قابل حسابرسی.
+    ستون‌ها: created_at، store، metric، quantity، state، external، detail؛ جست‌وجو: store__name،
+    detail؛ فیلتر: metric، state، external.
+    """
+
     name_en = "Usage"
     description = (
         "دفتر مصرف سهمیه: هر کپشن، تصویر و ویدیو یک ردیف. ردیف‌ها بعداً دست‌کاری "
@@ -106,6 +140,13 @@ class UsageAdmin(admin.ModelAdmin):
 
 @admin.register(Payment)
 class PaymentAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ مدل «Payment».
+    هر تلاش برای پرداخت یک پلن، موفق یا ناموفق.
+    ستون‌ها: invoice_number، created_at، store، plan، amount_toman، provider، status؛ جست‌وجو:
+    invoice_number، reference، token، store__name؛ فیلتر: status، provider، created_at؛ اقدام‌ها:
+    confirm_transfer.
+    """
+
     name_en = "Payments"
     description = (
         "هر تلاش برای پرداخت یک پلن، موفق یا ناموفق."
@@ -131,15 +172,20 @@ class PaymentAdmin(admin.ModelAdmin):
     )
 
     def has_add_permission(self, request):
+        """اجازهٔ «افزودن» را کنترل می‌کند."""
         return False
 
     def has_delete_permission(self, request, obj=None):
+        """اجازهٔ «حذف» را کنترل می‌کند."""
         # An invoice is a financial record. Correct it with a refund, not a
         # delete.
         return False
 
     @admin.action(description="تأیید واریز بانکی (فقط پرداخت دستی)")
     def confirm_transfer(self, request, queryset):
+        """اقدامِ دسته‌جمعیِ ادمین «تأیید واریز بانکی (فقط پرداخت دستی)»: روی رکوردهای انتخاب‌شده اعمال
+        می‌شود (پیام نتیجه به کاربر نمایش داده می‌شود).
+        """
         done = failed = 0
         for payment in queryset:
             try:
@@ -156,6 +202,12 @@ class PaymentAdmin(admin.ModelAdmin):
 
 @admin.register(BillingEvent)
 class BillingEventAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ مدل «BillingEvent».
+    تاریخچه‌ی تغییرات اشتراک، فقط-افزودنی. وقتی مشتری می‌گوید «من هیچ‌وقت ارتقا ندادم»، جوابِ مفید
+    یک ردیف است که می‌گوید کِی، توسط چه کسی و چرا.
+    ستون‌ها: created_at، store، kind، summary، actor؛ جست‌وجو: summary، store__name؛ فیلتر: kind، created_at.
+    """
+
     name_en = "Billing events"
     description = (
         "تاریخچه‌ی تغییرات اشتراک، فقط-افزودنی. وقتی مشتری می‌گوید «من هیچ‌وقت ارتقا "
@@ -170,10 +222,13 @@ class BillingEventAdmin(admin.ModelAdmin):
     readonly_fields = tuple(f.name for f in BillingEvent._meta.fields)
 
     def has_add_permission(self, request):
+        """اجازهٔ «افزودن» را کنترل می‌کند."""
         return False
 
     def has_change_permission(self, request, obj=None):
+        """اجازهٔ «ویرایش» را کنترل می‌کند."""
         return False
 
     def has_delete_permission(self, request, obj=None):
+        """اجازهٔ «حذف» را کنترل می‌کند."""
         return False

@@ -20,15 +20,20 @@ class Down:
     """مسیریابی که هر دو مسیر در آن خراب‌اند."""
 
     def __init__(self, exc):
+        """سازندهٔ ابزارِ کمکیِ آزمون."""
         self.exc, self.calls = exc, 0
 
     def complete(self, system, user, json_mode=True):
+        """ابزارِ کمکیِ آزمون: complete."""
         self.calls += 1
         raise self.exc
 
 
 class Parking(Base):
+    """مجموعهٔ آزمون‌های «Parking» (پایه: Base)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         super().setUp()
         self.data = Path(tempfile.mkdtemp(prefix="nm-parked-"))
         self.ov = override_settings(NM_DATA_DIR=self.data)
@@ -37,17 +42,22 @@ class Parking(Base):
         self.page = Page.objects.create(project=self.p, title="صفحه", slug="x", body_html="<p>قدیمی</p>")
 
     def tearDown(self):
+        """پاک‌سازیِ پس از هر آزمون."""
         self.ov.disable()
         shutil.rmtree(self.data, ignore_errors=True)
         super().tearDown()
 
     def edit(self, provider, instruction="عنوان را عوض کن"):
+        """ابزارِ کمکیِ آزمون: edit."""
         with mock.patch("apps.ai_engine.services.get_provider", return_value=provider):
             prop = ai.edit_page(self.page, instruction)
         prop.refresh_from_db()
         return prop
 
     def test_metis_without_credit_and_node_off_is_parked_with_a_clear_persian_message(self):
+        """آزمون: metis without credit and node off is parked with a clear persian message. وضعیتِ مورد
+        انتظار: 200.
+        """
         exc = AllProvidersFailed("سرورِ پردازش خاموش است؛ متیس: اعتبار حساب تمام شده است (۴۰۲)")
         prop = self.edit(Down(exc))
         self.assertEqual(prop.status, "failed")
@@ -62,20 +72,24 @@ class Parking(Base):
         self.assertTrue(r.json()["proposal"]["parked"])
 
     def test_a_bad_key_is_not_parked_but_is_friendly(self):
+        """آزمون: a bad key is not parked but is friendly."""
         prop = self.edit(Down(ai.AiError("کلید (توکن) پذیرفته نشد (401) — در جنگو ادمین کلید را وارسی کن.")))
         self.assertEqual(prop.status, "failed")
         self.assertIn("تنظیمات", prop.error)
         self.assertFalse(parking.is_parked(prop.pk), "waiting cannot fix a wrong key")
 
     def test_a_logic_error_stays_a_plain_failure(self):
+        """آزمون: a logic error stays a plain failure."""
         prop = self.edit(MockProvider(lambda req: "نه JSON"))
         self.assertEqual(prop.status, "failed")
         self.assertFalse(parking.is_parked(prop.pk))
 
     def good(self, req):
+        """ابزارِ کمکیِ آزمون: good."""
         return {"summary": "عنوان عوض شد", "body_html": "<h1>عنوانِ تازه</h1>", "css": ""}
 
     def test_resume_runs_when_the_ai_is_back_and_finishes_the_same_proposal(self):
+        """آزمون: resume runs when the ai is back and finishes the same proposal."""
         prop = self.edit(Down(AllProvidersFailed("متیس: اعتبار حساب تمام شده است (۴۰۲)")))
         self.assertTrue(parking.is_parked(prop.pk))
         # هنوز زود است (کمتر از ۵ دقیقه) ⇒ دست نمی‌زند
@@ -98,6 +112,7 @@ class Parking(Base):
         self.assertEqual(prop.changes.count() > 0, True)
 
     def test_retry_now_endpoint(self):
+        """آزمون: retry now endpoint. وضعیتِ مورد انتظار: 200، 400."""
         prop = self.edit(Down(AllProvidersFailed("اتصال برقرار نشد")))
         url = f"/api/v1/studio/projects/{self.p.slug}/ai/proposals/{prop.pk}/retry/"
         with mock.patch("apps.ai_engine.services.get_provider", return_value=MockProvider(self.good)):
@@ -108,6 +123,7 @@ class Parking(Base):
         self.assertEqual(again.status_code, 400, "nothing is parked any more")
 
     def test_old_and_exhausted_tickets_are_dropped_with_a_message(self):
+        """آزمون: old and exhausted tickets are dropped with a message."""
         prop = self.edit(Down(AllProvidersFailed("خاموش")))
         p = self.data / "ai-parked" / f"{prop.pk}.json"
         t = json.loads(p.read_text(encoding="utf-8"))
@@ -119,6 +135,7 @@ class Parking(Base):
         self.assertIn("۲۴ ساعت", prop.error)
 
     def test_a_deleted_page_does_not_crash_the_resume(self):
+        """آزمون: a deleted page does not crash the resume."""
         prop = self.edit(Down(AllProvidersFailed("خاموش")))
         self.page.delete()
         self.assertEqual(parking.resume_due(now=time.time() + 400), [])
@@ -127,6 +144,7 @@ class Parking(Base):
         self.assertIn("دیگر نیست", prop.error)
 
     def test_open_circuits_skip_the_attempt(self):
+        """آزمون: open circuits skip the attempt."""
         prop = self.edit(Down(AllProvidersFailed("خاموش")))
         down = Down(AllProvidersFailed("خاموش"))
         with mock.patch("services.ai.priority.open_failure", return_value={"until": "x"}), mock.patch("apps.ai_engine.services.get_provider", return_value=down):
@@ -135,6 +153,7 @@ class Parking(Base):
         self.assertTrue(parking.is_parked(prop.pk))
 
     def test_classification(self):
+        """آزمون: classification."""
         u = parking.unavailable_from(AllProvidersFailed("متیس: اعتبار حساب تمام شده است (۴۰۲)"))
         self.assertTrue(u.parkable)
         self.assertEqual(u.kind, "no_credit")

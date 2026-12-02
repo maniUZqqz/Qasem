@@ -1,4 +1,7 @@
-"""Where a quick draft (or a range preview) is rendered: on the site (the default) or on the processing node. §23.4
+"""«پیش‌نویسِ سریع (یا پیش‌نمایشِ بازه) کجا رندر شود؟» روی خودِ سایت (پیش‌فرض) یا روی گرهٔ پردازش:
+`decide(...)` ⇒ `Decision` با برآوردِ ثانیه‌ها و بایت‌ها.
+
+Where a quick draft (or a range preview) is rendered: on the site (the default) or on the processing node. §23.4
 
 The owner left this to us («خودتان تصمیم بگیرید») — so there is NO setting. The rule, in one place:
 
@@ -128,6 +131,10 @@ def estimate_output_bytes(length: float, width: int, height: int, fps: float) ->
 
 @dataclasses.dataclass
 class Decision:
+    """تصمیمِ مکانِ رندر (dataclass): `where` (node/server)، کدِ دلیل، ثانیه‌های برآوردیِ سایت و گره و
+    بایت‌های کش‌نشده.
+    """
+
     where: str                       # "node" | "server"
     reason: str                      # a short code: offline | busy | light | transfer_bound | node
     site_seconds: float = 0.0
@@ -136,6 +143,7 @@ class Decision:
 
     @property
     def on_node(self) -> bool:
+        """True اگر تصمیم «روی گره» است."""
         return self.where == "node"
 
     @property

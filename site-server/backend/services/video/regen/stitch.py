@@ -31,6 +31,8 @@ GAIN_MIN, GAIN_MAX = 0.75, 1.33
 
 
 class StitchError(RuntimeError):
+    """خطای ساختِ تکه از فریم‌های مدل."""
+
     pass
 
 
@@ -57,10 +59,12 @@ def from_model(frame: np.ndarray, plan: dict, width: int, height: int) -> np.nda
 # ───────────────────────────── اندازه‌گیری
 
 def _lab(img: np.ndarray) -> np.ndarray:
+    """تصویرِ RGB را به فضای رنگیِ Lab (float32) می‌برد."""
     return cv2.cvtColor(img.astype(np.float32) / 255.0, cv2.COLOR_RGB2Lab)
 
 
 def lab_stats(img: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """میانگین و انحراف‌معیارِ کانال‌های Lab (روی ناحیهٔ مرکزی)."""
     h, w = img.shape[:2]
     small = cv2.resize(img, (256, max(2, round(256 * h / w))), interpolation=cv2.INTER_AREA) if w > 256 else img
     lab = _lab(small).reshape(-1, 3)
@@ -80,6 +84,7 @@ def color_params(gen: np.ndarray, ref: np.ndarray) -> tuple[np.ndarray, np.ndarr
 
 
 def apply_color(img: np.ndarray, gain: np.ndarray, offset: np.ndarray) -> np.ndarray:
+    """بهره و انحراف‌ِ رنگ را به تصویر اعمال می‌کند (اگر تقریباً هویت باشد بدونِ تغییر)."""
     if np.allclose(gain, 1, atol=1e-3) and np.allclose(offset, 0, atol=1e-2):
         return img
     lab = _lab(img)
@@ -90,6 +95,7 @@ def apply_color(img: np.ndarray, gain: np.ndarray, offset: np.ndarray) -> np.nda
 
 
 def _luma(img: np.ndarray) -> np.ndarray:
+    """روشناییِ (خاکستریِ float32) تصویر."""
     return cv2.cvtColor(img, cv2.COLOR_RGB2GRAY).astype(np.float32)
 
 
@@ -113,6 +119,7 @@ def noise_sigma(img: np.ndarray) -> float:
 
 
 def sharpen(img: np.ndarray, amount: float) -> np.ndarray:
+    """تیزکردنِ نامتمرکز (unsharp) به‌اندازهٔ `amount`؛ مقدارِ کوچک بدونِ اثر."""
     if amount <= 0.02:
         return img
     f = img.astype(np.float32)
@@ -134,6 +141,7 @@ def match_sharpness(gen: np.ndarray, ref: np.ndarray) -> float:
 
 
 def add_grain(img: np.ndarray, sigma: float, rng: np.random.Generator) -> np.ndarray:
+    """دانهٔ فیلم (نویز گاوسی با `sigma`) اضافه می‌کند؛ `sigma` کوچک بدونِ اثر."""
     if sigma < 0.4:
         return img
     noise = rng.normal(0.0, sigma, img.shape[:2]).astype(np.float32)[..., None]
@@ -143,11 +151,15 @@ def add_grain(img: np.ndarray, sigma: float, rng: np.random.Generator) -> np.nda
 # ───────────────────────────── زمان: جریانِ نوری بینِ دو فریمِ مدل
 
 class Interpolator:
+    """میان‌یابِ فریم با جریانِ نوری DIS (برای ساختنِ فریم‌های بین دو فریمِ مدل)."""
+
     def __init__(self):
+        """DIS و کشِ جریان‌ها را می‌سازد."""
         self.dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
         self.cache: dict[int, tuple] = {}
 
     def flows(self, k: int, f0: np.ndarray, f1: np.ndarray):
+        """جریانِ نوریِ رفت و برگشتِ دو فریم را (کش‌شده با کلید `k`) می‌دهد."""
         if k not in self.cache:
             self.cache = {kk: v for kk, v in self.cache.items() if kk >= k - 1}
             g0 = cv2.cvtColor(f0, cv2.COLOR_RGB2GRAY)
@@ -156,6 +168,7 @@ class Interpolator:
         return self.cache[k]
 
     def between(self, k: int, f0: np.ndarray, f1: np.ndarray, t: float) -> np.ndarray:
+        """فریمِ میانیِ `t` (۰ تا ۱) بین `f0` و `f1` را با warp دوطرفه می‌سازد."""
         f01, f10 = self.flows(k, f0, f1)
         h, w = f0.shape[:2]
         gx, gy = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
@@ -191,12 +204,16 @@ def gen_index_files(plan: dict, files_by_chunk: dict) -> dict[int, Path]:
 
 
 class GenFrames:
+    """دسترسیِ اندیسی به فریم‌های تولیدشدهٔ مدل (با کشِ خواندن از فایل‌ها)، هم‌تراز با طرح."""
+
     def __init__(self, files: dict[int, Path], plan: dict):
+        """فایل‌ها و طرح را نگه می‌دارد."""
         self.files = files
         self.plan = plan
         self.cache: dict[int, np.ndarray] = {}
 
     def __getitem__(self, i: int) -> np.ndarray:
+        """فریمِ شمارهٔ `i` را (از کش یا فایل، نگاشته به اندیسِ مدل) برمی‌گرداند."""
         if i not in self.cache:
             if len(self.cache) > 6:
                 for k in sorted(self.cache)[:-4]:
@@ -210,6 +227,7 @@ class GenFrames:
 
 
 def smoothstep(x: float) -> float:
+    """تابعِ هموارِ ۰⇐۱ (۳x²−۲x³) با حصارِ ورودی."""
     x = min(1.0, max(0.0, x))
     return x * x * (3 - 2 * x)
 
@@ -240,6 +258,7 @@ def build_piece(plan: dict, gen: GenFrames, info: dict, base_path, out_path, *, 
     sh_e = sh_e if sh_e is not None else sh_s
 
     def grain_for(gen_img, ref):
+        """دانهٔ فیلم متناسب با مرجع (`ref`) را برای فریم می‌سازد؛ بدونِ مرجع نمی‌افزاید."""
         if ref is None:
             return None
         so, sg = noise_sigma(ref), noise_sigma(gen_img)
@@ -311,6 +330,7 @@ def model_inputs(plan: dict, info: dict, base_path, out_dir: Path, tag: str) -> 
     files: dict[str, str] = {}
 
     def save(indices, side):
+        """فریم‌های `indices` یک سمت را به‌صورتِ تصویر برای ورودیِ مدل ذخیره و نامشان را برمی‌گرداند."""
         names = []
         for k, i in enumerate(indices):
             frame = media.read_frame(base_path, info, i)

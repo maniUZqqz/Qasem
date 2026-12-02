@@ -1,4 +1,8 @@
-"""Speech language of the automatic edit and the subtitles (review of 2026-11-13): the brief asks for Persian AND English.
+"""آزمون‌های «services» — موضوع: editing language (15 آزمون در 4 کلاس).
+کلاس‌ها: LanguageChoiceTests، TranscribeRouteTests، PolishPayloadTests، CaptionLookTests.
+اجرا: `python manage.py test services.tests_editing_language`
+
+Speech language of the automatic edit and the subtitles (review of 2026-11-13): the brief asks for Persian AND English.
 
 The site used to send ``language: "fa"`` for every video, so an English talking video was forced through the Persian setting and its word cuts,
 fillers, retakes and subtitles came out wrong.  Now the editor's «زبانِ گفتار» (Persian default / English / auto) reaches the node's
@@ -13,25 +17,32 @@ from services.editing import captions
 
 
 def node(**caps):
+    """ابزارِ کمکیِ آزمون: node."""
     return SimpleNamespace(capabilities=caps)
 
 
 class LanguageChoiceTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Language Choice Tests» (پایه: SimpleTestCase)."""
+
     def test_unknown_values_fall_back_to_persian(self):
+        """آزمون: unknown values fall back to persian."""
         self.assertEqual([captions.clean_language(v) for v in ("fa", "en", "auto", "EN ", "", None, "de", "xx")],
                          ["fa", "en", "auto", "en", "fa", "fa", "fa", "fa"])
         for key in captions.LANGUAGES:
             self.assertTrue(captions.LANGUAGE_LABELS[key])
 
     def test_the_default_payload_is_the_old_persian_one(self):
+        """آزمون: the default payload is the old persian one."""
         self.assertEqual(captions.whisper_payload([node(asr_models=["small"])])["language"], "fa")
         self.assertEqual(captions.WHISPER_PAYLOAD["language"], "fa")
 
     def test_english_is_sent_to_any_whisper_node(self):
+        """آزمون: english is sent to any whisper node."""
         self.assertEqual(captions.whisper_payload([node(kinds=["asr.transcribe"])], "en")["language"], "en")
         self.assertEqual(captions.whisper_payload([node(asr_models=["small"])], "en")["language"], "en")
 
     def test_auto_is_an_empty_language_only_for_agents_that_understand_it(self):
+        """آزمون: auto is an empty language only for agents that understand it."""
         new = node(asr_models=["small"], asr_languages=["fa", "en", "auto"])
         old = node(asr_models=["small"])
         self.assertEqual(captions.whisper_payload([new], "auto")["language"], "")
@@ -40,6 +51,7 @@ class LanguageChoiceTests(SimpleTestCase):
         self.assertEqual(captions.whisper_payload([], "auto")["language"], "fa")
 
     def test_the_shared_constant_is_never_mutated(self):
+        """آزمون: the shared constant is never mutated."""
         captions.whisper_payload([node(asr_languages=["auto"])], "auto")
         captions.whisper_payload([node(asr_languages=["auto"])], "en")
         self.assertEqual(captions.WHISPER_PAYLOAD["language"], "fa")
@@ -49,9 +61,11 @@ class TranscribeRouteTests(SimpleTestCase):
     """What `transcribe_wav` sends for each language (the compute queue is replaced by a recorder)."""
 
     def run_route(self, language, whisper, voice_nodes, local=False, registered=True):
+        """ابزارِ کمکیِ آزمون: run route."""
         sent = []
 
         def enqueue(kind, payload, **kw):
+            """ابزارِ کمکیِ درونیِ آزمون: enqueue."""
             sent.append((kind, dict(payload)))
             return SimpleNamespace(kind=kind)
 
@@ -64,6 +78,7 @@ class TranscribeRouteTests(SimpleTestCase):
         return sent, result
 
     def test_persian_is_unchanged_whisper_first_then_the_voice_recogniser(self):
+        """آزمون: persian is unchanged whisper first then the voice recogniser."""
         n = node(asr_models=["small"], asr_languages=["fa", "en", "auto"])
         sent, result = self.run_route("fa", [n], [n])
         self.assertEqual([k for k, _p in sent], ["asr.transcribe"])
@@ -71,6 +86,7 @@ class TranscribeRouteTests(SimpleTestCase):
         self.assertEqual(result["language"], "fa")
 
     def test_english_goes_to_whisper_with_en(self):
+        """آزمون: english goes to whisper with en."""
         n = node(asr_models=["small"], asr_languages=["fa", "en", "auto"])
         sent, result = self.run_route("en", [n], [n])
         self.assertEqual(sent[0][0], "asr.transcribe")
@@ -78,6 +94,7 @@ class TranscribeRouteTests(SimpleTestCase):
         self.assertEqual(result["language"], "en")
 
     def test_auto_sends_an_empty_language_to_a_new_agent(self):
+        """آزمون: auto sends an empty language to a new agent."""
         n = node(asr_models=["small"], asr_languages=["fa", "en", "auto"])
         sent, result = self.run_route("auto", [n], [n])
         self.assertEqual(sent[0][1]["language"], "")
@@ -92,13 +109,17 @@ class TranscribeRouteTests(SimpleTestCase):
         self.assertEqual(getattr(result, "node_waiting", ""), "voice")                 # parked until the node has Whisper
 
     def test_persian_still_falls_back_to_the_voice_recogniser(self):
+        """آزمون: persian still falls back to the voice recogniser."""
         voice_only = node(kinds=["voice.asr"])
         sent, _result = self.run_route("fa", [], [voice_only])
         self.assertEqual([k for k, _p in sent], ["voice.asr"])
 
 
 class PolishPayloadTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Polish Payload Tests» (پایه: SimpleTestCase)."""
+
     def test_the_language_reaches_the_director_options_only_when_it_is_not_persian(self):
+        """آزمون: the language reaches the director options only when it is not persian."""
         from apps.content.views_autoedit import autoedit_payload
 
         self.assertNotIn("language", autoedit_payload(5)["options"])
@@ -112,6 +133,7 @@ class CaptionLookTests(SimpleTestCase):
     """The panel's «ظاهرِ زیرنویس» reaches the polish recipe: all seven looks are selectable (before, only karaoke or pop)."""
 
     def plan(self, brief):
+        """ابزارِ کمکیِ آزمون: plan."""
         from services.editing.director import brief as brief_mod
         from services.editing.director import recipes
 
@@ -121,6 +143,7 @@ class CaptionLookTests(SimpleTestCase):
         return recipes._polish(ctx)
 
     def test_every_look_is_chosen_by_the_panel_and_lands_in_the_captions_step(self):
+        """آزمون: every look is chosen by the panel and lands in the captions step."""
         from services.editing.director.tools import CAPTION_STYLES
 
         self.assertEqual(set(CAPTION_STYLES), {"pop", "box", "karaoke", "clean", "neon", "typewriter", "lower"})
@@ -129,12 +152,14 @@ class CaptionLookTests(SimpleTestCase):
             self.assertEqual([s["params"]["style"] for s in steps if s["tool"] == "add_captions"], [look], look)
 
     def test_without_a_choice_the_old_behaviour_stays(self):
+        """آزمون: without a choice the old behaviour stays."""
         steps = self.plan({"music": False})
         self.assertIn([s["params"]["style"] for s in steps if s["tool"] == "add_captions"][0], ("pop", "karaoke"))
         steps = self.plan({"music": False, "caption_style": "bogus"})
         self.assertIn([s["params"]["style"] for s in steps if s["tool"] == "add_captions"][0], ("pop", "karaoke"))
 
     def test_the_override_only_accepts_known_looks(self):
+        """آزمون: the override only accepts known looks."""
         from services.editing.director import loop
 
         good, bad = {"matched": [], "notes": []}, {"matched": [], "notes": []}
@@ -144,6 +169,7 @@ class CaptionLookTests(SimpleTestCase):
         self.assertNotIn("caption_style", bad)
 
     def test_the_endpoint_payload_carries_the_look_in_the_override(self):
+        """آزمون: the endpoint payload carries the look in the override."""
         from apps.content.views_autoedit import autoedit_payload
 
         self.assertEqual(autoedit_payload(5, caption_style="typewriter")["options"]["override"]["caption_style"], "typewriter")

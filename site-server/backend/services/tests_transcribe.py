@@ -1,4 +1,8 @@
-"""Speech to text, and the alignment that makes it useful. §8
+"""آزمون‌های «services» — موضوع: transcribe (20 آزمون در 5 کلاس).
+کلاس‌ها: AvailabilityTests، AlignmentTests، CueBreakingTests، ConfidenceTests، SubtitleIntegrationTests.
+اجرا: `python manage.py test services.tests_transcribe`
+
+Speech to text, and the alignment that makes it useful. §8
 
 The load-bearing idea: **for our own videos, Whisper is used for timing and its
 transcript is thrown away.** We wrote the narration, so the words are not in
@@ -31,6 +35,8 @@ def heard(*triples) -> asr.Transcript:
 
 
 class AvailabilityTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Availability Tests» (پایه: SimpleTestCase)."""
+
     def test_it_says_what_to_install_rather_than_returning_nothing(self):
         """An empty transcript would produce a video with no subtitles and no
         explanation."""
@@ -40,12 +46,15 @@ class AvailabilityTests(SimpleTestCase):
         self.assertIn("faster-whisper", why)
 
     def test_an_unknown_model_is_refused_by_name(self):
+        """آزمون: an unknown model is refused by name. خطای مورد انتظار: asr.TranscriptionUnavailable."""
         with self.assertRaises(asr.TranscriptionUnavailable) as caught:
             asr.transcribe("x.wav", model="enormous")
         self.assertIn("enormous", str(caught.exception))
 
 
 class AlignmentTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Alignment Tests» (پایه: SimpleTestCase)."""
+
     KNOWN = "کفش نایکی اصل با دو سال ضمانت"
 
     def test_our_spelling_survives_the_model_mangling_it(self):
@@ -60,6 +69,7 @@ class AlignmentTests(SimpleTestCase):
         self.assertEqual(" ".join(w.text for w in aligned), self.KNOWN)
 
     def test_the_mangled_word_lands_where_it_was_spoken(self):
+        """آزمون: the mangled word lands where it was spoken."""
         transcript = heard(
             ("کفش", 0.0, 0.4), ("نای", 0.4, 0.7), ("کی", 0.7, 0.9),
             ("اصل", 0.9, 1.3), ("با", 1.3, 1.5), ("دو", 1.5, 1.8),
@@ -77,6 +87,7 @@ class AlignmentTests(SimpleTestCase):
         self.assertEqual(len(aligned), len(self.KNOWN.split()))
 
     def test_words_come_back_in_order(self):
+        """آزمون: words come back in order."""
         transcript = heard(("کفش", 0.0, 0.4), ("ضمانت", 2.2, 2.9))
         aligned = asr.align(self.KNOWN, transcript)
         for earlier, later in zip(aligned, aligned[1:]):
@@ -91,13 +102,17 @@ class AlignmentTests(SimpleTestCase):
         self.assertLess(inferred[0].probability, 1.0)
 
     def test_an_empty_transcript_aligns_to_nothing(self):
+        """آزمون: an empty transcript aligns to nothing."""
         self.assertEqual(asr.align(self.KNOWN, asr.Transcript()), [])
 
     def test_empty_text_aligns_to_nothing(self):
+        """آزمون: empty text aligns to nothing."""
         self.assertEqual(asr.align("", heard(("x", 0, 1))), [])
 
 
 class CueBreakingTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Cue Breaking Tests» (پایه: SimpleTestCase)."""
+
     def test_a_pause_starts_a_new_line(self):
         """A gap is where a sentence ended; breaking there gives lines that
         match how it was actually spoken."""
@@ -109,20 +124,25 @@ class CueBreakingTests(SimpleTestCase):
         self.assertEqual(len(asr.cues_from_words(words)), 2)
 
     def test_a_long_line_is_broken_on_length(self):
+        """آزمون: a long line is broken on length."""
         words = [asr.Word("کلمه", i * 0.3, i * 0.3 + 0.3) for i in range(30)]
         for _, _, text in asr.cues_from_words(words, max_chars=42):
             self.assertLessEqual(len(text), 50)
 
     def test_a_long_stretch_is_broken_on_time(self):
+        """آزمون: a long stretch is broken on time."""
         words = [asr.Word("ا", i * 0.5, i * 0.5 + 0.5) for i in range(40)]
         for start, end, _ in asr.cues_from_words(words, max_seconds=6.0):
             self.assertLessEqual(end - start, 7.0)
 
     def test_no_words_is_no_lines(self):
+        """آزمون: no words is no lines."""
         self.assertEqual(asr.cues_from_words([]), [])
 
 
 class ConfidenceTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Confidence Tests» (پایه: SimpleTestCase)."""
+
     def test_a_shaky_segment_is_marked_not_dropped(self):
         """A shop can fix a word we got wrong. They cannot fix a line we
         quietly deleted."""
@@ -130,10 +150,12 @@ class ConfidenceTests(SimpleTestCase):
         self.assertTrue(segment.uncertain)
 
     def test_a_confident_segment_is_not_marked(self):
+        """آزمون: a confident segment is not marked."""
         segment = asr.Segment(text="چیزی", start=0, end=1, confidence=-0.2)
         self.assertFalse(segment.uncertain)
 
     def test_the_transcript_counts_the_shaky_lines_and_says_so(self):
+        """آزمون: the transcript counts the shaky lines and says so."""
         transcript = asr.Transcript(segments=[
             asr.Segment(text="الف", start=0, end=1, confidence=-1.5),
             asr.Segment(text="ب", start=1, end=2, confidence=-0.1),
@@ -143,6 +165,7 @@ class ConfidenceTests(SimpleTestCase):
         self.assertIn("اطمینان پایین", body["note"])
 
     def test_a_clean_transcript_says_nothing(self):
+        """آزمون: a clean transcript says nothing."""
         transcript = asr.Transcript(segments=[
             asr.Segment(text="الف", start=0, end=1, confidence=-0.1),
         ])
@@ -150,7 +173,10 @@ class ConfidenceTests(SimpleTestCase):
 
 
 class SubtitleIntegrationTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Subtitle Integration Tests» (پایه: SimpleTestCase)."""
+
     def test_our_own_video_gets_word_level_cues_with_our_words(self):
+        """آزمون: our own video gets word level cues with our words."""
         from services.video import subtitles
 
         transcript = heard(
@@ -163,6 +189,7 @@ class SubtitleIntegrationTests(SimpleTestCase):
         self.assertNotIn("نای کی", text)
 
     def test_an_uploaded_video_keeps_the_transcript_and_marks_the_shaky_lines(self):
+        """آزمون: an uploaded video keeps the transcript and marks the shaky lines."""
         from services.video import subtitles
 
         transcript = asr.Transcript(segments=[
@@ -178,6 +205,7 @@ class SubtitleIntegrationTests(SimpleTestCase):
         self.assertTrue(built["uncertain_lines"])
 
     def test_a_transcript_with_no_word_timings_still_produces_cues(self):
+        """آزمون: a transcript with no word timings still produces cues."""
         from services.video import subtitles
 
         transcript = asr.Transcript(segments=[

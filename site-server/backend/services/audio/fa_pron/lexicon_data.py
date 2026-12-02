@@ -1,4 +1,7 @@
-"""The shared pronunciation lexicon: words a Persian voice gets wrong without help.
+"""واژه‌نامهٔ مشترکِ تلفظ: واژه‌هایی که صدای فارسی بدونِ کمک غلط می‌خواند. قالب: هر خط یک مدخل `<واژه>
+<PN> [برچسب]`. این فایل دادهٔ متنی است و با `dictionary.py` پارس می‌شود.
+
+The shared pronunciation lexicon: words a Persian voice gets wrong without help.
 
 Format, one entry per line:   <word>  <PN>  [tag]
   * PN is the notation described in ``phones.py`` (a=æ  A=ā  S=ش  q=غ/ق  '=ع/ء ...)

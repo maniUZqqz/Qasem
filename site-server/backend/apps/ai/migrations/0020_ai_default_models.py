@@ -18,6 +18,9 @@ DEFAULTS = {
 
 
 def forwards(apps, schema_editor):
+    """گامِ رو‌به‌جلوی RunPython: دادهٔ جدول‌ها را (بذرگذاری/به‌روزرسانی) با مدل‌های «تاریخیِ» همین
+    مهاجرت تغییر می‌دهد.
+    """
     AiPriority = apps.get_model("ai", "AiPriority")
     row = AiPriority.objects.filter(pk=1).first()
     if row is None:
@@ -35,6 +38,10 @@ def forwards(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
+    """مهاجرتِ جنگو (کلاسِ استانداردِ `Migration`): فهرستِ `operations` ساختارِ دیتابیس را تغییر
+    می‌دهد؛ `dependencies` ترتیبِ اجرا را مشخص می‌کند.
+    عملیات: RunPython.
+    """
 
     dependencies = [
         ("ai", "0019_ai_priority_research"),

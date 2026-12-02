@@ -104,9 +104,11 @@ class Plan:
 
     @property
     def does_nothing(self) -> bool:
+        """True اگر طرحِ ویرایش هیچ عملیاتی ندارد."""
         return not self.edl.operations
 
     def as_dict(self) -> dict:
+        """طرح (پیام مدل، عملیات، پیش‌بینی‌ها و …) را به dict برای API تبدیل می‌کند."""
         return {
             "mode": self.mode,
             "summary": self.edl.summary(),
@@ -137,6 +139,7 @@ class Outcome:
     denoise: dict = field(default_factory=dict)
 
     def as_dict(self) -> dict:
+        """نتیجهٔ اجرای طرح (مدت پیش/پس، حذف‌شده‌ها، نتیجهٔ سنجش) را به dict تبدیل می‌کند."""
         return {
             "plan": self.plan.as_dict(),
             "before": self.before,
@@ -153,6 +156,7 @@ class Outcome:
 
 
 def _clamp(value: float, low: float, high: float) -> float:
+    """مقدار را در بازهٔ `[low, high]` نگه می‌دارد."""
     return max(low, min(high, value))
 
 
@@ -296,6 +300,7 @@ _PROMPT_FACTS = (
 
 
 def _profile_for(instruction: str, facts: dict) -> str:
+    """نوعِ پروفایلِ ویرایش (مثلاً سریع/ملایم/…) را از متنِ دستورِ کاربر و واقعیت‌های ویدیو انتخاب می‌کند."""
     text = (instruction or "").lower()
     for words, profile in _PROFILES:
         if any(word in text for word in words):
@@ -308,6 +313,9 @@ def _profile_for(instruction: str, facts: dict) -> str:
 
 def build_editor_prompt(facts: dict, findings: list[dict], instruction: str, *,
                         store=None, previous: list[dict] | None = None) -> str:
+    """پرامپتِ ادیتورِ هوشمند را از واقعیت‌های ویدیو، یافته‌های تحلیل، دستورِ کاربر، فروشگاه (لحن برند)
+    و ویرایش‌های قبلی می‌سازد.
+    """
     import json
 
     habits = preferences.habits(store)
@@ -404,6 +412,7 @@ class ModelAnswer:
     error: str = ""
 
     def info(self) -> dict:
+        """اطلاعاتِ «چه کسی جواب داد» (مسیر، مدل، آیا مسیرِ دوم بود) را به dict می‌دهد."""
         return {
             "asked": self.asked, "ok": self.ok, "via": self.via, "model": self.answered_by,
             "fell_back": self.fell_back, "fallback_reason": self.fallback_reason,
@@ -544,6 +553,7 @@ def ask_model(facts: dict, findings: list[dict], instruction: str, *,
 
 
 def _shape(facts: dict) -> dict | None:
+    """نسبتِ تصویر و جهت (افقی/عمودی/مربع) از واقعیت‌های ویدیو؛ بدونِ عرض/ارتفاع None."""
     if not facts.get("width") or not facts.get("height"):
         return None
     return {
@@ -756,6 +766,7 @@ def judge(before: dict, after: dict, operations) -> tuple[bool, list[dict]]:
     worse: list[str] = []
 
     def number(facts, key):
+        """مقدارِ عددیِ یک کلید از واقعیت‌ها یا None."""
         value = facts.get(key)
         try:
             return None if value is None else float(value)

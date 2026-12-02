@@ -1,4 +1,8 @@
-"""The store owner's own view of where their data goes, and their say in it.
+"""«داده‌هایم کجا می‌روند؟»: نمای مالکِ فروشگاه از سیاستِ داده و اختیارِ او در آن
+(`StoreAIPolicyView`). GET وضعیتِ فعلی و توضیحِ قابلیت‌ها؛ PATCH تغییرِ سیاست (که خودش رضایت است و
+زمان/کاربر ثبت می‌شود).
+
+The store owner's own view of where their data goes, and their say in it.
 
 A privacy setting the customer cannot read or change is not a privacy setting.
 This endpoint answers three questions for one store: which mode is in force,
@@ -22,6 +26,7 @@ from apps.stores import access
 
 
 def _payload(store) -> dict:
+    """پاسخِ مشترکِ GET/PATCH: سیاستِ فعلی، توضیحِ اینکه هر قابلیت کجا اجرا می‌شود و راوی ویدیو چه کسی خواهد بود."""
     policy = gateway.policy_for(store)
     capabilities = gateway.explain(store)
     # Who would narrate this shop's videos under this policy. With the offline
@@ -61,12 +66,15 @@ class StoreAIPolicyView(APIView):
     permission_classes = [IsAuthenticated]
 
     def _store(self, request, store_id):
+        """فروشگاه را با دسترسیِ SETTINGS برمی‌گرداند."""
         return access.get_store(request.user, store_id, access.SETTINGS)
 
     def get(self, request, store_id):
+        """سیاستِ داده و توضیحِ آن."""
         return Response(_payload(self._store(request, store_id)))
 
     def patch(self, request, store_id):
+        """سیاستِ داده را عوض می‌کند و چه‌کسی/کِی را ثبت می‌کند."""
         store = self._store(request, store_id)
         row, _ = StoreAIPolicy.objects.get_or_create(store=store)
 

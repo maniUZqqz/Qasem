@@ -1,4 +1,8 @@
-"""The real photo at the end. §26.
+"""آزمون‌های «services» — موضوع: trust (10 آزمون در 1 کلاس).
+کلاس‌ها: ChoosingTests.
+اجرا: `python manage.py test services.tests_trust`
+
+The real photo at the end. §26.
 
 Almost every test here is about one refusal: **a generated image may never be
 used as the real one.** That is the whole feature. A viewer's belief that this
@@ -32,7 +36,10 @@ def png() -> bytes:
 
 @override_settings(MEDIA_ROOT=TEMP_MEDIA)
 class ChoosingTests(TestCase):
+    """مجموعهٔ آزمون‌های «Choosing Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         owner = User.objects.create_user("trust-owner", password="x")
         self.store = Store.objects.create(owner=owner, name="فروشگاه اعتماد")
         self.product = Product.objects.create(
@@ -40,12 +47,14 @@ class ChoosingTests(TestCase):
         )
 
     def _owner_photo(self, caption="مهدی، صاحب فروشگاه"):
+        """ابزارِ کمکیِ آزمون: owner photo."""
         profile = self.store.profile
         profile.owner_photo = SimpleUploadedFile("me.png", png(), "image/png")
         profile.owner_caption = caption
         profile.save()
 
     def _product_photo(self, **kwargs):
+        """ابزارِ کمکیِ آزمون: product photo."""
         return ProductImage.objects.create(
             product=self.product,
             image=SimpleUploadedFile("real.png", png(), "image/png"),
@@ -53,16 +62,19 @@ class ChoosingTests(TestCase):
         )
 
     def test_the_owners_photo_is_used_when_there_is_one(self):
+        """آزمون: the owners photo is used when there is one."""
         self._owner_photo()
         photo = trust.choose(self.store, self.product)
         self.assertEqual(photo.kind, "owner")
         self.assertEqual(photo.caption, "مهدی، صاحب فروشگاه")
 
     def test_the_products_real_photo_is_the_fallback(self):
+        """آزمون: the products real photo is the fallback."""
         self._product_photo(is_main=True)
         self.assertEqual(trust.choose(self.store, self.product).kind, "product")
 
     def test_the_shop_can_ask_for_the_product_instead(self):
+        """آزمون: the shop can ask for the product instead."""
         self._owner_photo()
         self._product_photo(is_main=True)
         self.assertEqual(
@@ -70,6 +82,7 @@ class ChoosingTests(TestCase):
         )
 
     def test_the_main_photo_wins_over_the_others(self):
+        """آزمون: the main photo wins over the others."""
         self._product_photo(order=1)
         main = self._product_photo(is_main=True, order=9)
         chosen = trust.choose(self.store, self.product)
@@ -113,6 +126,7 @@ class ChoosingTests(TestCase):
             trust.choose(self.store, self.product)
 
     def test_the_caption_falls_back_to_the_shop_name(self):
+        """آزمون: the caption falls back to the shop name."""
         self._owner_photo(caption="")
         self.assertEqual(trust.choose(self.store).caption, "فروشگاه اعتماد")
 

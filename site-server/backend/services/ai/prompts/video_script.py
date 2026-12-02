@@ -1,4 +1,8 @@
-"""Versioned prompt for the structured advertising video script (Phase 11).
+"""پرامپتِ فیلم‌نامهٔ ساخت‌یافتهٔ ویدیوی تبلیغاتی (فاز ۱۱): `visual_prompt`/`motion_prompt` انگلیسی‌اند
+(برای FLUX/Wan) و گفتار به زبانِ انتخابی. توابع: `build_video_script_prompt`،
+`validate_video_script`.
+
+Versioned prompt for the structured advertising video script (Phase 11).
 
 visual_prompt / motion_prompt are ENGLISH (they feed FLUX / Wan 2.2 diffusion
 models); narration/concept/cta follow the chosen narration language (fa/en) —
@@ -35,6 +39,7 @@ MAX_SCENES = 12
 def build_video_script_prompt(
     product, intelligence, total_duration, segment_duration, objective, language="fa"
 ) -> str:
+    """پرامپت را می‌سازد: تعدادِ صحنه از مدتِ کل و مدتِ قطعه، زبانِ گفتار، هدف و دادهٔ محصول."""
     narration_lang = NARRATION_LANGUAGES.get(language, NARRATION_LANGUAGES["fa"])
     scene_count = max(1, min(MAX_SCENES, total_duration // segment_duration))
     intelligence_part = ""
@@ -125,6 +130,7 @@ def build_video_script_prompt(
 
 
 def _sound_keys(kind: str) -> list[str]:
+    """کلیدهای کاتالوگِ صدا (soundscape) از یک نوعِ مشخص."""
     from services.audio.soundscape import CATALOGUE
 
     return [k for k, v in CATALOGUE.items() if v.kind == kind]
@@ -212,6 +218,7 @@ def _first_text(scene: dict, keys) -> tuple[str, str]:
 
 
 def _ascii_share(text: str) -> float:
+    """نسبتِ حروفِ ASCII به کلِ حروفِ متن (برای تشخیصِ انگلیسی‌بودنِ پرامپت‌های دیداری)."""
     letters = [ch for ch in text if ch.isalpha()]
     return (sum(ch.isascii() for ch in letters) / len(letters)) if letters else 0.0
 

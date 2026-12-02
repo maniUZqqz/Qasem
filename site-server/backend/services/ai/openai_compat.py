@@ -1,4 +1,7 @@
-"""An OpenAI-compatible chat provider, shaped like OllamaProvider.
+"""ارائه‌دهندهٔ چتِ سازگار با OpenAI هم‌شکل با OllamaProvider (OpenAI، OpenRouter، Metis، Groq و …):
+`OpenAICompatProvider`، با تصویر به‌صورت data-URL و بازیابی از خطاهای موقت.
+
+An OpenAI-compatible chat provider, shaped like OllamaProvider.
 
 Almost every hosted model today speaks the OpenAI chat-completions dialect —
 OpenAI itself, OpenRouter, Groq, Together, vLLM, LM Studio, LiteLLM and most
@@ -40,6 +43,7 @@ BACKOFF = 2.0
 
 
 def _mime_from_bytes(head: bytes, fallback: str = "png") -> str:
+    """نوعِ تصویر (png/jpeg/…) را از بایت‌های ابتدایی تشخیص می‌دهد."""
     if head.startswith(b"\x89PNG"):
         return "png"
     if head.startswith(b"\xff\xd8"):
@@ -77,6 +81,7 @@ class OpenAICompatProvider:
     """Chat completions over any OpenAI-compatible endpoint."""
 
     def __init__(self, base_url, api_key="", model=None, timeout=None, options=None):
+        """نشانی، کلید، مدل، timeout و گزینه‌ها را نگه می‌دارد."""
         self.base_url = (base_url or "").rstrip("/")
         self.api_key = api_key or ""
         self.model = model
@@ -102,6 +107,7 @@ class OpenAICompatProvider:
         return [m for m in (candidates or []) if m]
 
     def _url(self) -> str:
+        """نشانیِ کاملِ `/chat/completions` را می‌سازد (با افزودنِ `/v1` در صورتِ نبود)."""
         # accept both ".../v1" and a bare host
         base = self.base_url
         if not base.endswith("/v1") and "/v1/" not in base:
@@ -109,12 +115,14 @@ class OpenAICompatProvider:
         return f"{base}/chat/completions"
 
     def _headers(self) -> dict:
+        """هدرهای درخواست: JSON و (اگر کلید هست) `Authorization: Bearer`."""
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         return headers
 
     def _messages(self, prompt, system=None, images=None) -> list[dict]:
+        """پیام‌ها را به قالبِ OpenAI می‌سازد (system، user و تصاویرِ اختیاری)."""
         messages = []
         if system:
             messages.append({"role": "system", "content": system})
@@ -203,6 +211,7 @@ class OpenAICompatProvider:
 
     @staticmethod
     def _text_from(data: dict) -> str:
+        """متنِ پاسخ را از ساختارِ `choices[0].message` درمی‌آورد؛ ساختارِ ناآشنا ⇒ `OllamaMalformedOutput`."""
         try:
             message = data["choices"][0]["message"]
         except (KeyError, IndexError, TypeError):

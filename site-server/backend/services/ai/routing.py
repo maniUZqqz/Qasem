@@ -59,6 +59,7 @@ class AllProvidersFailed(OllamaUnavailable):
     status_hint = None
 
     def __init__(self, message, failures=None):
+        """خطای «همهٔ مسیرها شکست خوردند»؛ پیام و دیکشنریِ شکستِ هر مسیر (`failures`)."""
         super().__init__(message)
         self.failures = failures or {}
         kinds = {f.kind for f in self.failures.values() if f is not None}
@@ -67,14 +68,17 @@ class AllProvidersFailed(OllamaUnavailable):
 
 
 def _conf(name, default):
+    """مقدارِ یک تنظیمِ جنگو با پیش‌فرض."""
     return getattr(settings, name, default)
 
 
 def claim_timeout():
+    """مهلتِ برداشته‌شدنِ کار توسطِ گره (ثانیه؛ `AI_NODE_CLAIM_TIMEOUT`، پیش‌فرض ۴۵)."""
     return int(_conf('AI_NODE_CLAIM_TIMEOUT', 45))
 
 
 def run_timeout():
+    """مهلتِ اجرای کار روی گره (ثانیه؛ `AI_NODE_RUN_TIMEOUT`، پیش‌فرض ۴۲۰)."""
     return int(_conf('AI_NODE_RUN_TIMEOUT', 420))
 
 
@@ -119,6 +123,7 @@ def wants_node():
 
 
 def _same_model(a, b):
+    """دو نامِ مدل را یکی می‌داند یا نه (از models_registry)."""
     from . import models_registry
     return models_registry._same_model(a, b)
 
@@ -132,6 +137,7 @@ def _first_installed(chain, names):
 
 
 def _missing_reason(wanted, chain):
+    """جملهٔ فارسی: «مدلِ X و جایگزین‌هایش روی سرورِ پردازش نصب نیست»."""
     others = [m for m in chain if m != wanted]
     if others:
         return 'مدلِ %s و جایگزین‌هایش (%s) روی سرورِ پردازش نصب نیست.' % (wanted, '، '.join(others))
@@ -238,6 +244,9 @@ def node_models():
 
 
 def log_route(task, model, via, fell_back=False, reason='', seconds=0.0):
+    """یک ردیفِ `AiRouteLog` (کار، مدل، مسیر، آیا به مسیرِ دوم رفت، دلیل، ثانیه) ثبت می‌کند؛ خطا را
+    قورت می‌دهد تا کارِ اصلی نخوابد.
+    """
     try:
         from apps.ai_engine.models import AiRouteLog
         AiRouteLog.objects.create(task=(task or '')[:60], model=(model or '')[:120], via=via, fell_back=bool(fell_back),
@@ -252,6 +261,7 @@ def log_route(task, model, via, fell_back=False, reason='', seconds=0.0):
 def _watch(state):
     """بازرسِ هر ۲ ثانیهٔ کار: برنداشته، قطع‌شده. compute.wait خودش مهلتِ اجرا را می‌سنجد."""
     def tick(job):
+        """هر چند ثانیه وضعیتِ کارِ گره را می‌سنجد؛ اگر کسی برنداشته یا گره مرده باشد `NodeFailed` می‌دهد."""
         from apps.compute import services as compute
         if not job.claimed_at:
             if time.monotonic() > state['claim_deadline']:
@@ -292,6 +302,7 @@ class _Router:
     DEFAULT_KIND = CODE
 
     def __init__(self, task='', kind=None):
+        """نامِ کار و نوعش را نگه می‌دارد و فیلدهای «چه کسی جواب داد» را خالی می‌گذارد."""
         self.task = task
         self.kind = kind or self.DEFAULT_KIND
         self.node_broken = None           # اگر گره در همین کار شکست خورد، دلیلش (نامِ قدیمی؛ ویرایشگرِ ویدیو می‌خواند)
@@ -307,9 +318,11 @@ class _Router:
     # ---- نمایش
     @property
     def answered_label(self):
+        """برچسبِ فارسیِ پاسخ‌دهنده (از `priority.answer_label`)."""
         return priority.answer_label(self.answered_via, self.answered_by, self.fell_back)
 
     def describe(self):
+        """خلاصهٔ پاسخ‌دهنده برای ثبت/نمایش: مسیر، مدل، آیا مسیرِ دوم بود، دلیل و برچسب."""
         return {'via': self.answered_via, 'model': self.answered_by, 'fell_back': self.fell_back,
                 'fallback_reason': self.fallback_reason, 'label': self.answered_label, 'model_note': self.model_note}
 
@@ -319,6 +332,7 @@ class _Router:
         return None
 
     def _metis_model_hint(self, candidates=None):
+        """نامِ مدلِ متیس برای این نوعِ کار."""
         return priority.metis_model(self.kind)
 
     # ---- پیش‌بررسی‌ها (فوری، بی‌شبکه)
@@ -332,6 +346,7 @@ class _Router:
         return None if state['ready'] else (state['reason'] or 'سرورِ پردازش آماده نیست.')
 
     def _precheck(self, provider):
+        """بررسیِ پیش از تلاش برای یک مسیر؛ اگر مسیر ناممکن است `Failure` برمی‌گرداند و گرنه None."""
         if provider == LOCAL:
             if not wants_node():
                 return Failure('offline', 'مسیریابی خاموش است.', provider=LOCAL)
@@ -352,6 +367,7 @@ class _Router:
 
     # ---- ترتیبِ عملی، بی‌اجرا (برای select_models)
     def _usable_order(self, cfg=None):
+        """ترتیبِ مسیرهای قابل‌استفاده (آنچه پیش‌بررسی را رد می‌کند و مدارش باز نیست)."""
         cfg = cfg or priority.config()
         order = cfg.order(self.kind)
         usable = [p for p in order if self._lifetime.get(p) is None and self._precheck(p) is None]
@@ -405,6 +421,7 @@ class _Router:
 
     # ---- اجرا
     def _call_local(self, local_call, cfg, has_alt=True):
+        """مسیرِ لوکال را اجرا می‌کند (آماده‌بودنِ گره، صف، انتظار)؛ ناآماده یا شکست ⇒ `NodeFailed`."""
         state = node_state(self.kind)
         if not state['ready']:
             raise NodeFailed(state['reason'] or 'سرورِ پردازش آماده نیست.')
@@ -501,6 +518,7 @@ class _Router:
         raise self._all_failed(order, failures)
 
     def _succeeded(self, provider, model, first, failures, seconds):
+        """پس از موفقیت «چه کسی جواب داد» را ثبت می‌کند و لاگِ مسیر می‌نویسد."""
         self.answered_by = model or ''
         self.answered_via = provider
         self.fell_back = provider != first
@@ -512,6 +530,9 @@ class _Router:
         log_route(self.task, model, 'node' if provider == LOCAL else 'metis', self.fell_back, reason, seconds)
 
     def _all_failed(self, order, failures):
+        """وقتی هر دو مسیر شکست خوردند پیامِ فارسیِ جامع می‌سازد (و اگر فقط گره خاموش است کار را در صفِ
+        ماندگار می‌گذارد) و `AllProvidersFailed` می‌دهد.
+        """
         parts = []
         for p in order:
             f = failures.get(p)
@@ -548,6 +569,9 @@ class RoutedTextProvider(_Router):
     `kind` = متن / کد / بینایی (مدلِ لوکال و اولویتِ همان نوع)؛ بی‌kind همان «کد» ِ قدیمی (qwen3-coder) است."""
 
     def __init__(self, fallback, task='', kind=None, no_fallback_reason=''):
+        """ارائه‌دهندهٔ متنیِ مسیریابی‌شده: `fallback` همان ارائه‌دهندهٔ متیس است (یا None) و
+        `no_fallback_reason` دلیلِ نبودنش.
+        """
         super().__init__(task, kind)
         self.fallback = fallback
         self.no_fallback_reason = no_fallback_reason
@@ -555,13 +579,16 @@ class RoutedTextProvider(_Router):
     # بیرونی‌ها (مثلاً برای شمارشِ GPU) این را می‌پرسند
     @property
     def is_remote(self):
+        """همیشه True؛ کار از طریقِ سرورِ پردازش یا API اجرا می‌شود."""
         return True
 
     @property
     def model(self):
+        """مدلِ لوکالِ تنظیم‌شده برای این نوعِ کار."""
         return priority.local_model(self.kind)
 
     def _metis_precheck(self):
+        """اگر متیس برای این کار ممکن نیست (تنظیم‌نشده یا سیاستِ داده) `Failure` برمی‌گرداند."""
         if self.fallback is None:
             kind = 'policy' if 'سیاست' in (self.no_fallback_reason or '') else 'unconfigured'
             return Failure(kind, self.no_fallback_reason or 'متیس برای این کار در دسترس نیست (تنظیم نشده یا سیاستِ داده اجازه نمی‌دهد).',
@@ -569,6 +596,7 @@ class RoutedTextProvider(_Router):
         return None
 
     def select_models(self, candidates):
+        """مدلی را که واقعاً اجرا می‌شود برمی‌گرداند (در مسیرِ لوکال مدلِ تنظیم‌شده/جایگزین)."""
         usable = self._usable_order()
         if usable and usable[0] == LOCAL:
             return [self._model_of(LOCAL)]            # the model that will really run (a stand-in when the chosen one is missing)
@@ -577,13 +605,19 @@ class RoutedTextProvider(_Router):
         return [m for m in (candidates or []) if m] or [priority.local_model(self.kind)]
 
     def last_model(self):
+        """مدلی که آخرین بار جواب داد."""
         return self.answered_by
 
     def _run(self, name, model, prompt, kw):
+        """اجرای یک متدِ ارائه‌دهنده (`generate`/`generate_json`) از طریقِ `_Router` با دو تابعِ مسیر
+        (`local` و `metis`)؛ `(نتیجه, مدلِ پاسخ‌دهنده)`.
+        """
         def local(prov, m):
+            """همان متد را روی ارائه‌دهندهٔ لوکال (گرهٔ پردازش) صدا می‌زند."""
             return getattr(prov, name)(m, prompt, **_node_kw(name, kw))
 
         def metis(has_alt):
+            """همان درخواست را به متیس (API) می‌فرستد؛ با تنظیمِ تلاشِ مجدد بسته به وجودِ مسیرِ جایگزین."""
             prov = self.fallback
             _tune_metis(prov, has_alt)
             chosen = prov.select_models([model] if model else [])
@@ -603,9 +637,11 @@ class RoutedTextProvider(_Router):
         return self._run('generate', model, prompt, kw)
 
     def generate_json(self, model, prompt, **kw):
+        """تولیدِ JSON با مسیریابی (`_run('generate_json', ...)`)."""
         return self._run('generate_json', model, prompt, kw)
 
     def health(self):
+        """`(سالم؟, پیامِ فارسی)`: آماده‌بودنِ سرورِ پردازش یا دلیلِ ناآماده‌بودن."""
         state = node_state(self.kind)
         if state['ready']:
             return True, 'سرورِ پردازش آماده است (%s).' % state['model']
@@ -650,6 +686,7 @@ def _api_kw(kw):
 
 
 def _api_json_kw(kw):
+    """فقط آرگومان‌هایی که برای API (متیس) معنا دارند را از `kw` جدا می‌کند."""
     return {k: kw[k] for k in ('system', 'images', 'options', 'repair_attempts', 'timeout', 'schema_keys') if kw.get(k) is not None}
 
 
@@ -659,27 +696,32 @@ class StudioRouted(_Router):
     DEFAULT_KIND = CODE
 
     def __init__(self, fallback, task='site-builder'):
+        """مسیریابِ چتِ سایت‌ساز (نوعِ کار = CODE) با `fallback` ارائه‌دهندهٔ ابری."""
         super().__init__(task, CODE)
         self.fallback = fallback
 
     def _metis_precheck(self):
+        """اگر کلیدِ APIِ سایت‌ساز خالی باشد `Failure('unconfigured')` برمی‌گرداند."""
         cfg = getattr(self.fallback, 'cfg', None)
         if cfg is not None and not (getattr(cfg, 'api_key', '') or '').strip():
             return Failure('unconfigured', 'کلیدِ API ِ متیس در تنظیماتِ سایت‌ساز (یا .env) وارد نشده است.', provider=METIS)
         return None
 
     def complete(self, system, user, json_mode=True, max_tokens=None, temperature=None):
+        """پرسشِ چتِ سایت‌ساز را از مسیریاب می‌گذراند؛ `(متنِ پاسخ)`؛ پاسخِ خالیِ گره ⇒ `NodeFailed`."""
         options = {'temperature': temperature if temperature is not None else 0.3}
         if max_tokens:
             options['num_predict'] = int(max_tokens)
 
         def local(prov, model):
+            """پرسش را به مدلِ گرهٔ پردازش می‌دهد؛ جوابِ خالی ⇒ `NodeFailed`."""
             text = prov.generate(model, user, system=system, format_json=json_mode, options=options)
             if not text:
                 raise NodeFailed('سرورِ پردازش جوابِ خالی داد.')
             return text
 
         def metis(has_alt):
+            """پرسش را به ارائه‌دهندهٔ ابری می‌دهد؛ خروجی `(متن, مدل)`."""
             if hasattr(self.fallback, 'fast_fail'):
                 self.fallback.fast_fail = has_alt
             text = self.fallback.complete(system, user, json_mode=json_mode)
@@ -708,26 +750,31 @@ class ChatRouted(_Router):
     DEFAULT_KIND = TEXT
 
     def __init__(self, metis_chat, metis_model='', metis_ready=True, task='chat', kind=TEXT):
+        """مسیریابِ چتِ عمومی با تابعِ `metis_chat` برای مسیرِ ابری."""
         super().__init__(task, kind)
         self.metis_chat = metis_chat
         self.metis_model = metis_model
         self.metis_ready = metis_ready
 
     def _metis_precheck(self):
+        """اگر کلیدِ متیس برای این بخش وارد نشده `Failure('unconfigured')`."""
         if not self.metis_ready:
             return Failure('unconfigured', 'کلیدِ API ِ متیس برای این بخش وارد نشده است.', provider=METIS)
         return None
 
     def chat(self, messages, temperature=0.7, json_mode=True):
+        """پیام‌ها را (system + user) به متنِ ساده تبدیل و از مسیریاب رد می‌کند؛ متنِ پاسخ را می‌دهد."""
         system, prompt = _flatten(messages)
 
         def local(prov, model):
+            """پیام را به گرهٔ پردازش می‌فرستد؛ جوابِ خالی ⇒ `NodeFailed`."""
             text = prov.generate(model, prompt, system=system or None, format_json=json_mode, options={'temperature': temperature})
             if not text:
                 raise NodeFailed('سرورِ پردازش جوابِ خالی داد.')
             return text, None
 
         def metis(has_alt):
+            """پیام‌ها را مستقیم به `metis_chat` می‌دهد؛ `(متن, مدلِ متیس)`."""
             return self.metis_chat(messages, temperature), self.metis_model
 
         return self._route(local, metis)

@@ -1,3 +1,7 @@
+"""مسیرهای تحلیل زیرِ `/api/v1/stores/<store_id>/analytics/`: خلاصه، `timeseries/` و `sales/`. ویوها در
+apps/analytics/views.py.
+"""
+
 from django.urls import path
 
 from .views import StoreAnalyticsView, StoreSalesView, StoreTimeseriesView

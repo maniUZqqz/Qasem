@@ -1,4 +1,8 @@
-"""Every audio engine, pre-filled in the admin, so switching is a tick box.
+"""مهاجرتِ دیتابیسِ اپِ `ai` (0013_seed_audio_engines.py) — تغییرِ ساختارِ جدول‌ها؛ خودکار توسطِ
+makemigrations ساخته شده و دستی ویرایش نمی‌شود.
+عملیات: RunPython.
+
+Every audio engine, pre-filled in the admin, so switching is a tick box.
 
 Order out of the box (lowest priority number is tried first):
 
@@ -75,6 +79,7 @@ ENGINES = [
 
 
 def seed(apps, schema_editor):
+    """بذرگذاریِ ردیف‌های پیش‌فرض (RunPython رو‌به‌جلو) با مدل‌های تاریخیِ همین مهاجرت."""
     AudioEngine = apps.get_model("ai", "AudioEngine")
     AudioMix = apps.get_model("ai", "AudioMix")
     for role in ("VOICE", "SOUND", "DENOISE"):
@@ -92,5 +97,10 @@ def unseed(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
+    """مهاجرتِ جنگو (کلاسِ استانداردِ `Migration`): فهرستِ `operations` ساختارِ دیتابیس را تغییر
+    می‌دهد؛ `dependencies` ترتیبِ اجرا را مشخص می‌کند.
+    عملیات: RunPython.
+    """
+
     dependencies = [("ai", "0012_audioengine_audiomix_soundclip")]
     operations = [migrations.RunPython(seed, unseed)]

@@ -1,9 +1,14 @@
-"""Every director caption look (CAPTION_STYLES) rendered for real (ASS + libass through ffmpeg, 480x854) at three moments.
+"""آزمون‌های «services» — موضوع: caption styles render (4 آزمون در 2 کلاس).
+کلاس‌ها: InkOnTests، RenderedStylesTests.
+اجرا: `python manage.py test services.tests_caption_styles_render`
+
+Every director caption look (CAPTION_STYLES) rendered for real (ASS + libass through ffmpeg, 480x854) at three moments.
 
 Why: the «karaoke» look painted the spoken word #111111 on a #111111 marker box - a solid black blob nobody could read - and
 no test ever looked at the pixels.  Here the word that is spoken is found by differencing the frame with a frame before the first
 word, and its region must be readable: the contrast between its brightest and darkest pixels is at least 4.5:1 (WCAG AA)
-and it is not uniformly dark."""
+and it is not uniformly dark.
+"""
 from django.test import SimpleTestCase
 
 from services.editing import titles
@@ -28,13 +33,17 @@ def _lum(img):
 
 
 def _item(key):
+    """ابزارِ کمکیِ آزمون: item."""
     style = dict(CAPTION_STYLES[key]["style"])
     style.pop("position", None)
     return {**style, "text": TEXT, "at": 0.0, "duration": 3.0, "words": WORDS, "x": 0.5, "y": 0.5, "align": "center"}
 
 
 class InkOnTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Ink On Tests» (پایه: SimpleTestCase)."""
+
     def test_letters_follow_the_box_colour(self):
+        """آزمون: letters follow the box colour."""
         self.assertEqual(titles.ink_on("#ffd400"), "#111111")       # the yellow marker
         self.assertEqual(titles.ink_on("#ffffff"), "#111111")
         self.assertEqual(titles.ink_on("#39ff88"), "#111111")
@@ -43,6 +52,7 @@ class InkOnTests(SimpleTestCase):
         self.assertEqual(titles.ink_on("#1d3fa6"), "#ffffff")
 
     def test_the_marker_word_is_never_painted_in_the_box_colour(self):
+        """آزمون: the marker word is never painted in the box colour."""
         for box in ("#111111", "#ffd400", "#ffffff", "#1d6fe0", "#e63946", "#39ff88", "#000000"):
             ass = titles.build_ass([{"text": "یک دو", "at": 0, "duration": 2, "hl_mode": "box", "hl_color": box,
                                      "words": [{"w": "یک", "s": 0.0, "e": 1.0}, {"w": "دو", "s": 1.0, "e": 2.0}]}], W, H)
@@ -51,16 +61,21 @@ class InkOnTests(SimpleTestCase):
             self.assertNotEqual(titles.ink_on(box), box)
 
     def test_karaoke_is_the_yellow_marker_now(self):
+        """آزمون: karaoke is the yellow marker now."""
         st = CAPTION_STYLES["karaoke"]["style"]
         self.assertEqual((st["hl_mode"], st["hl_color"]), ("box", "#ffd400"))
 
 
 class RenderedStylesTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Rendered Styles Tests» (پایه: SimpleTestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         if not HAVE_FFMPEG:
             self.skipTest("ffmpeg نیست")
 
     def test_the_spoken_word_is_readable_in_every_look(self):
+        """آزمون: the spoken word is readable in every look."""
         import numpy as np
 
         self.assertEqual(len(CAPTION_STYLES), 7)

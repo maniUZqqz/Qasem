@@ -1,3 +1,9 @@
+"""ویوهای تحلیلِ محصول و بازار: `ProductAnalyzeView` (شروعِ تحلیلِ هوشمندِ محصول)،
+`ProductIntelligenceView` (خواندنِ نتیجه)، `MarketAnalysisView` (تحلیلِ بازار)، `EmbeddingsView`
+(وضعیت/ساختِ embedding محصولات). دسترسی را از apps.stores.access می‌گیرند؛ کارِ سنگین به Celery
+(tasks.py) سپرده می‌شود.
+"""
+
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.response import Response
@@ -20,6 +26,9 @@ class ProductAnalyzeView(APIView):
     """POST /api/v1/products/{id}/analyze/ → 202 {job_id} (runs on Celery)."""
 
     def post(self, request, pk):
+        """تحلیلِ هوشمندِ یک محصول (از فروشگاه‌های کاربر) را به‌صورت کارِ Celery شروع می‌کند و ۲۰۲ با
+        `job_id` و وضعیتِ کار برمی‌گرداند؛ اگر صف‌کردن شکست خورد همان خطا برمی‌گردد.
+        """
         product = get_object_or_404(
             Product.objects.filter(store__in=access.stores_for(request.user)).select_related("store"), pk=pk
         )
@@ -46,6 +55,7 @@ class EmbeddingsView(APIView):
     """
 
     def get(self, request, store_id):
+        """وضعیتِ embeddingها: چند محصولِ موجود، چند‌تا embedding دارند و آیا قابلیت روشن است. دسترسی: CONTENT."""
         store = access.get_store(request.user, store_id, access.CONTENT)
         total = store.products.filter(is_available=True).count()
         embedded = ProductEmbedding.objects.filter(
@@ -61,6 +71,9 @@ class EmbeddingsView(APIView):
         )
 
     def post(self, request, store_id):
+        """ساختِ embedding همهٔ محصولاتِ فروشگاه را به‌صورت کار شروع می‌کند (۲۰۲ + `job_id`)؛ اگر
+        قابلیتِ embedding خاموش باشد ۴۰۰.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         if not embedding_service.is_enabled():
             return Response(
@@ -94,6 +107,7 @@ class ProductIntelligenceView(APIView):
     """
 
     def get(self, request, pk):
+        """آخرین «هوشِ محصول» (تحلیلِ AI) را می‌دهد یا `null` اگر هنوز ساخته نشده."""
         product = get_object_or_404(Product.objects.filter(store__in=access.stores_for(request.user)), pk=pk)
         intelligence = ProductIntelligence.objects.filter(product=product).first()
         if intelligence is None:
@@ -105,6 +119,7 @@ class MarketAnalysisView(APIView):
     """GET = latest market research; POST = run a new analysis (202 + job)."""
 
     def get(self, request, pk):
+        """آخرین تحلیلِ بازارِ یک محصول یا `null`."""
         # 200 + null when nothing has been researched yet — same reason as
         # ProductIntelligenceView: a normal empty state must not log as an error
         product = get_object_or_404(Product.objects.filter(store__in=access.stores_for(request.user)), pk=pk)
@@ -114,6 +129,9 @@ class MarketAnalysisView(APIView):
         return Response(MarketResearchSerializer(research).data)
 
     def post(self, request, pk):
+        """تحلیلِ بازارِ یک محصول را (با ورودی‌های پژوهش) به‌صورت کارِ Celery شروع می‌کند و ۲۰۲ با
+        `job_id` برمی‌گرداند.
+        """
         product = get_object_or_404(
             Product.objects.filter(store__in=access.stores_for(request.user)).select_related("store"), pk=pk
         )

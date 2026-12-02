@@ -1,4 +1,7 @@
-"""Which model is serving what, and what the analysis engine produces.
+"""«کدام مدل چه کاری می‌کند»: API کارتِ «موتور هوش مصنوعی» پنل — وضعیتِ ارائه‌دهنده‌ها (`AIStatusView`)
+و سنجشِ سلامتِ آن‌ها (`AIProviderHealthView`).
+
+Which model is serving what, and what the analysis engine produces.
 
 This is the endpoint behind the panel's «موتور هوش مصنوعی» card: it answers
 "is my content being made on your GPU or bought from an API, and with which
@@ -17,6 +20,7 @@ class AIStatusView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        """خلاصهٔ ارائه‌دهنده‌ها همراه با اولویتِ لوکال/متیس."""
         rows = _with_priority(providers.summary())
         return Response({
             "capabilities": rows,
@@ -62,6 +66,7 @@ class AIProviderHealthView(APIView):
     permission_classes = [IsAdminUser]
 
     def post(self, request):
+        """سلامتِ ارائه‌دهنده‌ها را فعالانه می‌سنجد و نتیجه (`checked` + `results`) را برمی‌گرداند."""
         from django.utils import timezone
 
         from services.ai import factory

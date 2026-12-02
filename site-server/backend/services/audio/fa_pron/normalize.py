@@ -1,4 +1,8 @@
-"""Text normaliser: written Persian -> text a voice can read.
+"""نرمال‌ساز: متنِ نوشته‌شدهٔ فارسی ⇒ متنی که صدا بتواند بخواند. `normalize(text)` آنچه مردم واقعاً
+تایپ می‌کنند (حروفِ عربی، نامِ برندِ لاتین، رقم، تاریخ، تلفن، نشانی وب، اختصار) را یکدست و گفتاری
+می‌کند.
+
+Text normaliser: written Persian -> text a voice can read.
 
 ``normalize(text)`` turns what people actually type (Arabic letters, Latin
 brand names, digits, dates, prices, phone numbers, emoji, markdown) into plain
@@ -63,6 +67,7 @@ def unify_letters(text: str) -> str:
 
 
 def strip_emoji(text: str) -> str:
+    """ایموجی‌ها را با فاصله جایگزین می‌کند."""
     return _EMOJI.sub(" ", text)
 
 
@@ -99,6 +104,7 @@ _WORD_THEN_DIGIT = re.compile(r"(?<=[" + _FA + "]{2})(?=\d)")
 
 
 def split_glued_digits(text: str) -> str:
+    """بینِ عدد و واژهٔ چسبیده به هم فاصله می‌گذارد (مثلاً «۱۰عدد» ⇒ «۱۰ عدد»)."""
     text = _DIGIT_THEN_WORD.sub(r"\1 ", text)
     return _WORD_THEN_DIGIT.sub(" ", text)
 
@@ -115,10 +121,12 @@ _DOT_THOUSANDS_ONE = re.compile(
 
 
 def _group(m) -> str:
+    """جداکنندهٔ هزارگان (نقطه یا ٫) را به «,» استاندارد می‌کند."""
     return m.group(1).replace(".", ",").replace("٫", ",")
 
 
 def fix_dot_thousands(text: str) -> str:
+    """عددهایی مثل «۱.۵۰۰.۰۰۰» را که نقطه جداکنندهٔ هزارگان است نه اعشار، به «,» اصلاح می‌کند."""
     text = _DOT_THOUSANDS_MULTI.sub(_group, text)
     text = _DOT_THOUSANDS_ZEROS.sub(_group, text)
     return _DOT_THOUSANDS_ONE.sub(_group, text)
@@ -134,6 +142,7 @@ _MONTH_ALT = "|".join(JALALI_MONTHS + GREGORIAN_MONTHS)
 
 
 def _jalali_days(month: int, year: int) -> int:
+    """شمارِ روزهای یک ماهِ شمسی (۳۱/۳۰/۲۹ یا ۳۰ با کبیسه)."""
     if month <= 6:
         return 31
     if month <= 11:
@@ -142,6 +151,7 @@ def _jalali_days(month: int, year: int) -> int:
 
 
 def _valid_date(y: int, m: int, d: int) -> str | None:
+    """اگر `(y, m, d)` تاریخِ شمسیِ معتبر (۱۳۰۰–۱۴۹۹) باشد نوعش را می‌دهد، وگرنه None."""
     if 1300 <= y <= 1499:
         if 1 <= m <= 12 and 1 <= d <= _jalali_days(m, y):
             return "j"
@@ -185,12 +195,15 @@ _DATE_DMY = re.compile(r"(?<![\d./])(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})(?![\d/
 
 
 def spell_dates(text: str) -> str:
+    """تاریخ‌ها (۱۴۰۵/۰۸/۲۳، ۲۳/۸/۱۴۰۵، «۲۳ آبان ۱۴۰۵») را به عبارتِ گفتاریِ فارسی تبدیل می‌کند."""
     def ymd(m):
+        """الگوی سال/ماه/روز ⇒ گفتاری (یا بدونِ تغییر اگر تاریخ معتبر نبود)."""
         y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
         kind = _valid_date(y, mo, d)
         return _say_date(y, mo, d, kind) if kind else m.group(0)
 
     def dmy(m):
+        """الگوی روز/ماه/سال ⇒ گفتاری."""
         d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
         kind = _valid_date(y, mo, d)
         return _say_date(y, mo, d, kind) if kind else m.group(0)
@@ -203,6 +216,7 @@ def spell_dates(text: str) -> str:
 
     # «۲۶ آبان ۱۴۰۵» and «۲۶ آبان»
     def textual(m):
+        """الگوی «روز + نامِ ماه + سال» ⇒ گفتاری."""
         d = int(m.group(1))
         year = m.group(3)
         out = f"{ordinal(d, first_as_aval=False)} {m.group(2)}"
@@ -220,7 +234,9 @@ _TIME = re.compile(r"(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?(?![\d:]
 
 
 def spell_times(text: str) -> str:
+    """ساعت‌ها (۱۴:۳۰) را به گفتارِ فارسی تبدیل می‌کند."""
     def rep(m):
+        """یک تطبیق را (با توجه به متنِ پیشین) به گفتار تبدیل می‌کند."""
         start = m.start()
         before = text[max(0, start - 6):start]
         h, mi, s = int(m.group(1)), int(m.group(2)), m.group(3)
@@ -245,11 +261,14 @@ _LONG_DIGITS = re.compile(r"(?<![\d.,])\d{11,}(?![\d])")
 
 
 def _three(s: str) -> str:
+    """عددِ سه‌رقمی را به حروف می‌نویسد."""
     return cardinal(int(s))
 
 
 def spell_phones(text: str) -> str:
+    """شماره‌های موبایل، ثابت، کارت و رشتهٔ رقمِ بلند را رقم‌به‌رقم/گروهی می‌خواند."""
     def mobile(m):
+        """موبایل: پیش‌شمارهٔ کشور («+98») به‌صورتِ عدد و شمارهٔ ملی با «صفر»."""
         a, b, c, d = m.group(1), m.group(2), m.group(3), m.group(4)
         # «+98 912 ...»: the country code is said as a number («نود و هشت»); only the national form starts with «صفر»
         head = "نود و هشت،" if re.match(r"(?:\+98|0098|98)", m.group(0)) else "صفر"
@@ -257,15 +276,18 @@ def spell_phones(text: str) -> str:
                f"{cardinal(int(d)) if d[0] != '0' else numwords.digits_one_by_one(d)}،"
 
     def landline(m):
+        """تلفنِ ثابت: پیش‌شماره + چهار جفت‌رقم."""
         area, num = m.group(1), m.group(2)
         pairs = [num[i:i + 2] for i in range(0, 8, 2)]
         spoken = "، ".join(cardinal(int(p)) if p[0] != "0" else numwords.digits_one_by_one(p) for p in pairs)
         return f"صفر {cardinal(int(area))}، {spoken}،"
 
     def card(m):
+        """شمارهٔ کارت: چهار گروهِ چهاررقمی با «،» بینشان."""
         return "، ".join(numwords.digits_one_by_one(g) for g in m.groups()) + "،"
 
     def long_digits(m):
+        """رشتهٔ رقمیِ بلند را چهارتا‌چهارتا می‌خواند."""
         return numwords.digits_one_by_one(m.group(0), group=4) + "،"
 
     text = _CARD.sub(card, text)
@@ -307,6 +329,7 @@ ABBREVIATIONS = {
 
 
 def spell_abbreviations(text: str) -> str:
+    """اختصارها (ABBREVIATIONS) را به شکلِ گفتاری کامل می‌کند."""
     for ab, full in ABBREVIATIONS.items():
         if re.search(r"[A-Za-z]", ab):
             text = re.sub(rf"(?<![A-Za-z]){re.escape(ab)}(?![A-Za-z])", full + " ", text)
@@ -368,6 +391,9 @@ _SLASH_DECIMAL = re.compile(
 
 
 def _slash_decimal(m) -> str:
+    """کسرِ «۱/۲» یا اعشارِ نوشته‌شده با اسلش را به گفتار (نیم، یک‌دوم، …) برمی‌گرداند؛ مواردِ نامعتبر
+    بدونِ تغییر.
+    """
     num, den = m.group(1), m.group(2)
     if int(num) >= int(den) or int(den) >= 5 or len(den) == 2:
         return f"{num}.{den}"
@@ -375,6 +401,7 @@ def _slash_decimal(m) -> str:
 
 
 def _half(n: str) -> str:
+    """«نیم» یا «n و نیم»."""
     return "نیم" if int(n) == 0 else f"{cardinal(int(n))} و نیم"
 
 
@@ -392,6 +419,7 @@ def spell_numbers(text: str) -> str:
     text = _PERCENT.sub(lambda m: f"{_num_to_words(m.group(1) or m.group(2))} درصد", text)
 
     def kmb(m):
+        """عددهای با پسوندِ K/M (مثل «۲k») را به هزار/میلیون تبدیل می‌کند."""
         n, suf = m.group(1), m.group(2).lower()
         mult = 1000 if suf == "k" else 1_000_000
         try:
@@ -405,6 +433,7 @@ def spell_numbers(text: str) -> str:
     text = _HALF_FA.sub(lambda m: _half(m.group(1)), text)
 
     def unit(m):
+        """عدد + واحد (kg، %، …) را به «عدد + نامِ فارسیِ واحد» تبدیل می‌کند."""
         n, u = m.group(1), m.group(2)
         word = SYMBOL_UNITS.get(u) or SYMBOL_UNITS.get(u.replace("2", "²")) or UNITS_EN.get(u.lower(), u)
         return f"{_num_to_words(n)} {word}"
@@ -441,6 +470,7 @@ _BARE_DOMAIN = re.compile(
 
 
 def _say_domain(host: str) -> str:
+    """نامِ دامنه را بخش‌به‌بخش (با «دات») قابل‌خواندن می‌کند."""
     parts = [p for p in re.split(r"[.]", host) if p]
     out = []
     for k, part in enumerate(parts):
@@ -456,7 +486,9 @@ def _say_domain(host: str) -> str:
 
 
 def spell_web(text: str) -> str:
+    """نشانیِ وب، ایمیل و دامنهٔ ساده را به گفتار تبدیل می‌کند."""
     def url(m):
+        """نشانیِ وب ⇒ دامنه + مسیر به‌صورتِ گفتاری."""
         u = re.sub(r"^(?:https?://)?(?:www\.)?", "", m.group(0), flags=re.I).rstrip("/.")
         host, _, path = u.partition("/")
         spoken = _say_domain(host)
@@ -467,12 +499,14 @@ def spell_web(text: str) -> str:
         return " " + spoken + " "
 
     def email(m):
+        """ایمیل ⇒ «نام» + «ات» + دامنه."""
         local, _, domain = m.group(0).partition("@")
         l = latin.speak_latin(local)[0] if re.fullmatch(r"[A-Za-z0-9\-]+", local) else \
             " ".join(latin.speak_latin(p)[0] for p in re.split(r"[._+\-]", local) if p)
         return f" {l} اَت {_say_domain(domain)} "
 
     def bare(m):
+        """دامنهٔ بدونِ پروتکل (مثل `nmarketing.ir`) ⇒ گفتاری."""
         spoken = _say_domain(m.group(1))
         if m.group(2):
             spoken += " اسلش " + " ".join(
@@ -501,7 +535,11 @@ class NormNotes:
 
 
 def spell_latin(text: str, notes: NormNotes | None = None) -> str:
+    """واژه‌های لاتین را با `latin.speak_latin` به تلفظِ فارسی می‌برد و (اگر `notes` داده شود) حدس‌ها
+    را یادداشت می‌کند.
+    """
     def rep(m):
+        """یک واژهٔ لاتین را جایگزین می‌کند و ثبتِ حدس‌ها در یادداشت."""
         spoken, guess = latin.speak_latin(m.group(0))
         if notes is not None:
             (notes.latin_guesses if guess else notes.latin_known).append(m.group(0))
@@ -545,6 +583,7 @@ def fix_punctuation(text: str) -> str:
     text = re.sub(r"([،.؟!])(?=[^\s\n،.؟!])", r"\1 ", text)
 
     def strongest(m):
+        """از بین چند نشانهٔ پایانی پشت‌سرهم (؟ ! .) قوی‌ترین را نگه می‌دارد."""
         s = m.group(0)
         for ch in "؟!.":
             if ch in s:
@@ -562,6 +601,8 @@ def fix_punctuation(text: str) -> str:
 
 @dataclass
 class NormResult:
+    """نتیجهٔ نرمال‌سازی: متنِ نهایی + یادداشت‌ها (`NormNotes`)."""
+
     text: str
     notes: NormNotes
 

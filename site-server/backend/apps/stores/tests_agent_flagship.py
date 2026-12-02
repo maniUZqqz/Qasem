@@ -1,4 +1,8 @@
-"""The sales agent must be able to answer «جای مربی رو می‌گیره؟».
+"""آزمون‌های «stores» — موضوع: agent flagship (3 آزمون در 1 کلاس).
+کلاس‌ها: FlagshipAnswerTests.
+اجرا: `python manage.py test apps.stores.tests_agent_flagship`
+
+The sales agent must be able to answer «جای مربی رو می‌گیره؟».
 
 Chagher's owner banned the CLAIMS «جایگزین مربی» and «تضمین». The brand's own
 answers (campaign templates, comment 3 and DM 1) say «چغر جایگزینِ مربی نیست»
@@ -37,22 +41,31 @@ FORBIDDEN_CLAIMS = [
 
 
 class FlagshipAnswerTests(TestCase):
+    """مجموعهٔ آزمون‌های «Flagship Answer Tests» (پایه: TestCase)."""
+
     def test_the_approved_answers_are_not_violations(self):
+        """آزمون: the approved answers are not violations."""
         for reply in APPROVED_ANSWERS:
             self.assertEqual(agent_settings.violations(reply, CHAGHER_NEVER_SAY), [], reply)
 
     def test_the_banned_claims_are_still_violations(self):
+        """آزمون: the banned claims are still violations."""
         for reply in FORBIDDEN_CLAIMS:
             self.assertNotEqual(agent_settings.violations(reply, CHAGHER_NEVER_SAY), [], reply)
 
     def test_the_prompt_tells_the_model_that_denying_a_banned_claim_is_fine(self):
+        """آزمون: the prompt tells the model that denying a banned claim is fine."""
         from services.ai.prompts import sales_agent
 
         class _Store:
+            """مجموعهٔ آزمون‌های «Store»."""
+
             name = "چغر"
             business_type = description = ""
 
         class _Profile:
+            """مجموعهٔ آزمون‌های «Profile»."""
+
             tone = brand_voice = shipping_policy = return_policy = ""
             refund_policy = payment_info = business_rules = ""
 

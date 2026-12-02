@@ -1,4 +1,8 @@
-"""The architecture rule, enforced by a test instead of a code review.
+"""آزمون‌های «ai» — موضوع: boundary (3 آزمون در 1 کلاس).
+کلاس‌ها: AIBoundaryTests.
+اجرا: `python manage.py test apps.ai.tests_boundary`
+
+The architecture rule, enforced by a test instead of a code review.
 
 ROADMAP §8.4: "هیچ Business Logic نباید مستقیم API Call بزند." A rule written
 only in a document holds until the first hurried afternoon. This scans the
@@ -44,6 +48,7 @@ EXEMPT = {
 
 
 def _python_files():
+    """ابزارِ کمکیِ آزمون: python files."""
     for path in sorted(APPS_DIR.rglob("*.py")):
         rel = path.relative_to(APPS_DIR).as_posix()
         if "__pycache__" in rel or "/migrations/" in rel:
@@ -65,6 +70,8 @@ def _imports(tree):
 
 
 class AIBoundaryTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «AIBoundary Tests» (پایه: SimpleTestCase)."""
+
     def test_apps_do_not_import_vendor_clients(self):
         """No app module builds its own AI client — everything goes via the gateway."""
         offences = []

@@ -1,4 +1,9 @@
-"""The fixes after the owner's own video went through the automatic edit (1405/08/23): shot detection that finds the selfie -> screen-recording cut,
+"""آزمون‌های «services» — موضوع: autoedit fixes (22 آزمون در 5 کلاس).
+کلاس‌ها: ShotDetectionTests، BackgroundPictureTests، WhisperModelChoiceTests، ParkedRunLogTests،
+NoMusicRunTests.
+اجرا: `python manage.py test services.tests_autoedit_fixes`
+
+The fixes after the owner's own video went through the automatic edit (1405/08/23): shot detection that finds the selfie -> screen-recording cut,
 the picture background choice, the Whisper model choice, and the quiet log line of a run that waits for the processing server.
 
 Pure-Python / ffmpeg tests (no database); the database ones live in apps/content/tests_autoedit_fixes.py.
@@ -43,11 +48,13 @@ class ShotDetectionTests(SimpleTestCase):
         return mad, dist
 
     def test_the_selfie_to_screen_cut_is_found_at_the_normal_sensitivity(self):
+        """آزمون: the selfie to screen cut is found at the normal sensitivity."""
         mad, dist = self.owner_like()
         cuts = [round(t, 1) for t, _m, _d in scenes.pick_cuts(mad, dist, "normal")]
         self.assertEqual(cuts, [8.7, 12.5, 92.7], "the face section must be split off from the app recording")
 
     def test_an_app_changing_page_is_not_a_cut_unless_asked_for(self):
+        """آزمون: an app changing page is not a cut unless asked for."""
         mad, dist = self.owner_like()
         for level in ("low", "normal", "high"):
             cuts = [round(t, 1) for t, _m, _d in scenes.pick_cuts(mad, dist, level)]
@@ -55,6 +62,7 @@ class ShotDetectionTests(SimpleTestCase):
                 self.assertNotIn(page, cuts, f"{level}: {page} is the app turning a page, not a shot change")
 
     def test_the_sensitivity_levels_are_ordered(self):
+        """آزمون: the sensitivity levels are ordered."""
         self.assertGreater(scenes.RULES["low"][0], scenes.RULES["normal"][0])
         self.assertGreater(scenes.RULES["normal"][0], scenes.RULES["high"][0])
         self.assertGreater(scenes.SENSITIVITY["low"], scenes.SENSITIVITY["normal"])
@@ -68,6 +76,7 @@ class ShotDetectionTests(SimpleTestCase):
         self.assertEqual(len(scenes.pick_cuts(mad, dist, "high")), 2)
 
     def test_a_flash_or_a_burst_of_frames_is_one_cut(self):
+        """آزمون: a flash or a burst of frames is one cut."""
         mad = np.zeros(300, dtype=np.float32)
         dist = np.zeros(300, dtype=np.float32)
         for i in (100, 101, 103):                       # one event, three frames in a row
@@ -86,12 +95,14 @@ class ShotDetectionTests(SimpleTestCase):
         self.assertEqual(scenes.pick_cuts(mad, dist, "normal"), [])
 
     def _two_shots(self, name, first, second, seconds=3):
+        """ابزارِ کمکیِ آزمون: two shots."""
         out = TEMP / name
         subprocess.run([FFMPEG, "-y", "-v", "error", "-f", "lavfi", "-i", first, "-f", "lavfi", "-i", second, "-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0",
                         "-pix_fmt", "yuv420p", str(out)], check=True, capture_output=True)
         return out
 
     def test_real_video_a_bright_camera_shot_then_a_bright_app_page(self):
+        """آزمون: real video a bright camera shot then a bright app page."""
         if not HAVE:
             self.skipTest("ffmpeg is not installed")
         camera = "color=c=0xC9A98F:s=320x180:r=25:d=3,noise=alls=22:allf=t,drawbox=x=100:y=30:w=120:h=130:c=0xB07860:t=fill"
@@ -103,6 +114,7 @@ class ShotDetectionTests(SimpleTestCase):
         self.assertAlmostEqual(got["cuts"][0], 3.0, delta=0.1)
 
     def test_real_video_one_app_page_to_another_is_no_cut(self):
+        """آزمون: real video one app page to another is no cut."""
         if not HAVE:
             self.skipTest("ffmpeg is not installed")
         one = "color=c=0xF4F4F6:s=320x180:r=25:d=3,drawbox=x=10:y=20:w=300:h=14:c=0xD8D8DE:t=fill,drawbox=x=10:y=80:w=220:h=40:c=0xCCD6F0:t=fill"
@@ -111,6 +123,7 @@ class ShotDetectionTests(SimpleTestCase):
         self.assertEqual(scenes.detect_cuts(path, 0.0, 6.0, "normal")["cuts"], [])
 
     def test_the_window_is_in_source_seconds_and_the_ends_are_not_cuts(self):
+        """آزمون: the window is in source seconds and the ends are not cuts."""
         if not HAVE:
             self.skipTest("ffmpeg is not installed")
         path = self._two_shots("window.mp4", "color=c=red:s=160x90:r=10:d=2", "color=c=blue:s=160x90:r=10:d=3")
@@ -119,6 +132,7 @@ class ShotDetectionTests(SimpleTestCase):
         self.assertEqual(scenes.detect_cuts(path, 2.5, 5.0)["cuts"], [])
 
     def test_a_failing_frame_path_falls_back_to_scdet(self):
+        """آزمون: a failing frame path falls back to scdet."""
         if not HAVE:
             self.skipTest("ffmpeg is not installed")
         path = self._two_shots("fallback.mp4", "color=c=red:s=160x90:r=10:d=2", "color=c=blue:s=160x90:r=10:d=3")
@@ -132,12 +146,14 @@ class BackgroundPictureTests(SimpleTestCase):
     """«پس‌زمینه: جایگزین با عکس» - the backend always supported it; the panel could not choose it."""
 
     def test_the_words_replace_the_background_with_a_picture(self):
+        """آزمون: the words replace the background with a picture."""
         for text in ("پس‌زمینه را با عکس عوض کن", "پس زمینه با تصویر فروشگاه باشد", "replace the background with a photo"):
             self.assertEqual(brief_mod.parse_prompt(text)["background"], "image", text)
         self.assertEqual(brief_mod.parse_prompt("پس‌زمینه را محو کن")["background"], "blur")
         self.assertEqual(brief_mod.parse_prompt("پس‌زمینه ساده باشد")["background"], "color")
 
     def test_the_chip_carries_the_picture_and_refuses_a_bad_reference(self):
+        """آزمون: the chip carries the picture and refuses a bad reference."""
         b = {"matched": [], "notes": []}
         loop._apply_override(b, {"background": "image", "background_ref": "image:12"})
         self.assertEqual((b["background"], b["background_ref"]), ("image", "image:12"))
@@ -150,6 +166,7 @@ class BackgroundPictureTests(SimpleTestCase):
         self.assertNotIn("background", b)
 
     def _plan(self, brief, assets):
+        """ابزارِ کمکیِ آزمون: plan."""
         an = {"by_ref": {a["ref"]: {"kind": a["kind"], "duration": a.get("duration", 10), "box": {}} for a in assets}, "has_speech": True, "has_words": False}
         ctx = {"an": an, "brief": brief, "assets": assets, "plat": brief_mod.PLATFORMS["reels"], "v": recipes.VARIANTS["a"], "pace": "normal", "music": ""}
         return recipes._polish(ctx)
@@ -158,22 +175,26 @@ class BackgroundPictureTests(SimpleTestCase):
     PHOTO = {"ref": "image:7", "kind": "image"}
 
     def test_the_polish_recipe_adds_the_background_step_with_the_chosen_picture(self):
+        """آزمون: the polish recipe adds the background step with the chosen picture."""
         steps = self._plan({"background": "image", "background_ref": "image:9", "music": False, "captions": False}, [self.VIDEO, self.PHOTO])
         bg = next(s for s in steps if s["tool"] == "background")
         self.assertEqual((bg["params"]["mode"], bg["params"]["ref"]), ("image", "image:9"))
 
     def test_without_a_chosen_picture_an_image_among_the_picked_media_is_used(self):
+        """آزمون: without a chosen picture an image among the picked media is used."""
         steps = self._plan({"background": "image", "music": False, "captions": False}, [self.VIDEO, self.PHOTO])
         bg = next(s for s in steps if s["tool"] == "background")
         self.assertEqual(bg["params"]["ref"], "image:7")
 
     def test_without_any_picture_there_is_a_note_and_no_broken_step(self):
+        """آزمون: without any picture there is a note and no broken step."""
         brief = {"background": "image", "music": False, "captions": False, "notes": []}
         steps = self._plan(brief, [self.VIDEO])
         self.assertFalse([s for s in steps if s["tool"] == "background"])
         self.assertTrue(any("عکسی انتخاب نشد" in n for n in brief["notes"]), brief["notes"])
 
     def test_blur_and_colour_are_as_before(self):
+        """آزمون: blur and colour are as before."""
         for mode in ("blur", "color"):
             steps = self._plan({"background": mode, "music": False, "captions": False}, [self.VIDEO])
             self.assertEqual(next(s for s in steps if s["tool"] == "background")["params"], {"mode": mode, "clip": "main"})
@@ -184,18 +205,22 @@ class WhisperModelChoiceTests(SimpleTestCase):
     list their models (agent 2.18+) and keeps the old "small" for an older agent, which would refuse "auto"."""
 
     def node(self, **caps):
+        """ابزارِ کمکیِ آزمون: node."""
         return SimpleNamespace(capabilities=caps)
 
     def test_a_node_that_lists_its_models_is_asked_for_the_best_one(self):
+        """آزمون: a node that lists its models is asked for the best one."""
         self.assertEqual(captions.whisper_payload([self.node(asr_models=["large-v3-turbo", "small"])])["model"], "auto")
         self.assertEqual(captions.whisper_payload([self.node(asr_models=["small"])])["model"], "auto")
 
     def test_an_older_agent_keeps_getting_the_model_it_knows(self):
+        """آزمون: an older agent keeps getting the model it knows."""
         self.assertEqual(captions.whisper_payload([self.node(kinds=["asr.transcribe"])])["model"], "small")
         self.assertEqual(captions.whisper_payload([])["model"], "small")
         self.assertEqual(captions.whisper_payload([self.node(asr_models=["small"]), self.node(kinds=[])])["model"], "small", "one old node is enough to stay safe")
 
     def test_the_rest_of_the_payload_is_unchanged_and_the_constant_is_not_mutated(self):
+        """آزمون: the rest of the payload is unchanged and the constant is not mutated."""
         p = captions.whisper_payload([self.node(asr_models=["small"])])
         self.assertEqual({k: v for k, v in p.items() if k != "model"}, {k: v for k, v in captions.WHISPER_PAYLOAD.items() if k != "model"})
         self.assertEqual(captions.WHISPER_PAYLOAD["model"], "small")
@@ -205,6 +230,7 @@ class ParkedRunLogTests(SimpleTestCase):
     """A run that waits for the processing server is parked by design: one INFO line, not an ERROR with a traceback."""
 
     def test_a_waiting_error_is_logged_quietly_and_a_real_failure_loudly(self):
+        """آزمون: a waiting error is logged quietly and a real failure loudly."""
         from apps.content import tasks_director
 
         log = logging.getLogger("nm.test.parked")
@@ -227,6 +253,7 @@ class NoMusicRunTests(SimpleTestCase):
     """The shop's music library is also where the site seeds its own starter tracks: a run that says «بدونِ موسیقی» must not go and look there."""
 
     def run_it(self, prompt="", override=None):
+        """ابزارِ کمکیِ آزمون: run it."""
         from services.tests_autoedit_quality import PolishRecipeTests
         from services.tests_director import FakeAI
 
@@ -234,6 +261,7 @@ class NoMusicRunTests(SimpleTestCase):
         looked = []
 
         def find_music(query):
+            """ابزارِ کمکیِ درونیِ آزمون: find music."""
             looked.append(query)
             return "audio:1"
 
@@ -242,15 +270,18 @@ class NoMusicRunTests(SimpleTestCase):
         return looked, res
 
     def test_a_normal_run_looks_in_the_library_for_music(self):
+        """آزمون: a normal run looks in the library for music."""
         looked, res = self.run_it()
         self.assertEqual(looked, [""])
         self.assertIn("pick_music", [s["tool"] for s in res["variants"][0]["plan"]])
 
     def test_the_chip_without_music_does_not(self):
+        """آزمون: the chip without music does not."""
         looked, res = self.run_it(override={"music": False})
         self.assertEqual(looked, [])
         self.assertNotIn("pick_music", [s["tool"] for s in res["variants"][0]["plan"]])
 
     def test_the_words_without_music_do_not_either(self):
+        """آزمون: the words without music do not either."""
         looked, _res = self.run_it("بدون موسیقی")
         self.assertEqual(looked, [])

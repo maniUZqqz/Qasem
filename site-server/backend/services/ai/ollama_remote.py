@@ -35,6 +35,7 @@ POLL_SECONDS = 2.0
 
 
 def is_agent_url(url: str) -> bool:
+    """True اگر نشانی با `agent://` شروع شود (یعنی از طریقِ سرورِ پردازش، نه مستقیم)."""
     return (url or "").startswith(SCHEME)
 
 
@@ -45,6 +46,7 @@ def node_name(url: str) -> str:
 
 
 def _is_loopback(url: str) -> bool:
+    """True اگر میزبانِ نشانی 127.0.0.1/::1/localhost باشد."""
     from urllib.parse import urlparse
 
     host = urlparse(url if "//" in (url or "") else f"http://{url}").hostname or ""
@@ -71,6 +73,7 @@ def ollama_nodes(url: str = "agent://any", online_only: bool = True) -> list:
 
 
 def available(url: str = "agent://any") -> bool:
+    """آیا دست‌کم یک گرهٔ Ollamaدارِ آنلاین برای این نشانی هست؟"""
     return bool(ollama_nodes(url))
 
 
@@ -115,6 +118,7 @@ def installed_models(url: str = "agent://any") -> list[dict]:
 
 
 def unavailable_message(url: str = "agent://any") -> str:
+    """پیامِ فارسیِ «سرورِ پردازشِ … در دسترس نیست» (با نامِ گره اگر معلوم باشد)."""
     who = node_name(url)
     where = f"سرورِ پردازشِ «{who}»" if who else "هیچ سرورِ پردازشی با Ollama"
     return (
@@ -126,6 +130,7 @@ def unavailable_message(url: str = "agent://any") -> str:
 # ─── تصویرها: base64 یا مسیرِ فایل ⇐ فایلِ ورودیِ کار
 
 def _sniff_ext(head: bytes) -> str:
+    """پسوندِ تصویر را از بایت‌های ابتدایی می‌شناسد (`.png` یا پیش‌فرض `.jpg`)."""
     if head.startswith(b"\x89PNG"):
         return ".png"
     if head.startswith(b"\xff\xd8"):

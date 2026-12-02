@@ -1,4 +1,7 @@
-"""Listening to the narration before the customer does. §7.
+"""شنیدنِ گویندگی پیش از مشتری (بند ۷): امتیازِ صدا با سه پرسش — تلفظ، مکث‌ها، هماهنگی؛ `measure`
+اندازه‌گیری می‌کند و `combine` حکمِ نهایی (`AudioQCReport`) را می‌سازد.
+
+Listening to the narration before the customer does. §7.
 
 §7 asks for a score on the audio, with three named questions: «تلفظ درست است؟
 مکث‌ها طبیعی‌اند؟ صدا بریده‌بریده یا فلزی نیست؟». Two of those three are
@@ -106,16 +109,23 @@ CODE_FIXABLE = {LEVEL, DISTORTION}
 
 @dataclass
 class Axis:
+    """یک محورِ سنجشِ کیفیتِ صدا (dataclass): نام، امتیاز و یادداشت."""
+
     name: str
     score: float
     note: str = ""
 
     def as_dict(self) -> dict:
+        """محور را به dict (امتیاز گردشده) تبدیل می‌کند."""
         return {"name": self.name, "score": round(self.score, 1), "note": self.note}
 
 
 @dataclass
 class AudioQCReport:
+    """گزارشِ کنترلِ کیفیتِ صدای گویندگی: محورها، امتیازِ کل، حکم (EXCELLENT/GOOD/REVIEW/…)، ایرادهای
+    قابل‌اصلاح با کد/نیازمندِ ساختِ دوباره، مدت و گفتار.
+    """
+
     axes: list[Axis] = field(default_factory=list)
     overall: float = 0.0
     verdict: str = "REVIEW"
@@ -129,6 +139,7 @@ class AudioQCReport:
     error: str = ""
 
     def as_dict(self) -> dict:
+        """گزارش را به dict برای API/ذخیره تبدیل می‌کند."""
         return {
             "overall": round(self.overall, 1),
             "verdict": self.verdict,
@@ -155,12 +166,14 @@ class AudioQCReport:
 
     @property
     def score_fraction(self) -> float | None:
+        """امتیازِ کل به‌صورتِ کسر (۰ تا ۱)؛ None اگر داوری نشده."""
         if not self.judged:
             return None
         return self.overall / 100.0
 
     @property
     def acceptable(self) -> bool:
+        """True اگر حکم EXCELLENT یا GOOD باشد."""
         return self.verdict in ("EXCELLENT", "GOOD")
 
 
@@ -226,6 +239,7 @@ def reference_level(levels: list[float]) -> float:
 
 
 def silence_floor(levels: list[float]) -> float:
+    """آستانهٔ سکوت = سطحِ مرجع × `SILENCE_RATIO`."""
     return reference_level(levels) * SILENCE_RATIO
 
 
@@ -448,6 +462,7 @@ def measure(samples: array.array, rate: int, *, text: str = "") -> list[Axis]:
 
 
 def thresholds() -> dict:
+    """آستانه‌های امتیاز (excellent/good/…) از تنظیماتِ `UPMARKET_AI`."""
     from django.conf import settings
 
     conf = settings.UPMARKET_AI
@@ -474,6 +489,7 @@ def combine(axes: list[Axis]) -> float:
 
 
 def verdict_for(score: float) -> str:
+    """امتیاز را به حکمِ متنی (EXCELLENT، GOOD، REVIEW، …) بر پایهٔ `thresholds` تبدیل می‌کند."""
     limits = thresholds()
     if score >= limits["excellent"]:
         return "EXCELLENT"

@@ -1,4 +1,7 @@
-"""Two URL sets: the public API, and the panel screens that manage its keys."""
+"""دو دسته مسیر: APIِ عمومی (کلید با `X-Api-Key`) و صفحه‌های مدیریتِ کلیدها در پنل (فهرست/ساخت/ابطال/مصرف).
+
+Two URL sets: the public API, and the panel screens that manage its keys.
+"""
 from django.urls import path
 
 from .views import (

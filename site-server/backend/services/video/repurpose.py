@@ -1,4 +1,7 @@
-"""One shoot, every platform. `ایده‌ها.md` §10.
+"""«یک فیلم‌برداری، همهٔ پلتفرم‌ها» (بند ۱۰): یک ویدیوی تمام‌شده را به نسبت و مدتِ هر پلتفرم (`Format`)
+برش می‌دهد با دنبال‌کردنِ سوژه: `available_formats`، `make`، `make_all`.
+
+One shoot, every platform. `ایده‌ها.md` §10.
 
 "مشتری یک بار فیلم می‌گیرد، ده جا منتشر می‌کند."
 
@@ -31,6 +34,8 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Format:
+    """یک قالبِ پلتفرم (dataclass): کلید، عنوان، نسبتِ تصویر، سقفِ ثانیه و محلِ انتشار."""
+
     key: str
     title: str
     #: width:height as integers, used to build the crop expression.
@@ -41,6 +46,7 @@ class Format:
 
     @property
     def label(self) -> str:
+        """برچسبِ نمایشی «عنوان (عرض:ارتفاع)»."""
         return f"{self.title} ({self.ratio[0]}:{self.ratio[1]})"
 
 

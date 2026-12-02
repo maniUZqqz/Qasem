@@ -1,9 +1,14 @@
-"""The «pro» timeline: keyframes, compositing (transforms, chroma key, blend, crop/mask), speed ramp / reverse / freeze,
+"""آزمون‌های «services» — موضوع: editor pro (31 آزمون در 4 کلاس).
+کلاس‌ها: KeyframeTests، ProjectProTests، GraphProTests، RealProRenderTests.
+اجرا: `python manage.py test services.tests_editor_pro`
+
+The «pro» timeline: keyframes, compositing (transforms, chroma key, blend, crop/mask), speed ramp / reverse / freeze,
 the xfade transition library with handles, the audio mixer (solo / mute / buses / pan / EQ / ducking), export presets,
 the range preview, progress and cancel.
 
 String-level tests are fast; the render tests run the real ffmpeg on tiny synthetic clips and look at the pixels and the
-loudness that come out — a filtergraph that merely parses proves nothing."""
+loudness that come out — a filtergraph that merely parses proves nothing.
+"""
 import shutil
 import subprocess
 import tempfile
@@ -22,16 +27,19 @@ DEVNULL = subprocess.DEVNULL
 
 
 def pixel(path, at, x, y):
+    """ابزارِ کمکیِ آزمون: pixel."""
     out = subprocess.run([FFMPEG, "-v", "error", "-ss", str(at), "-i", str(path), "-vf", f"crop=1:1:{x}:{y},format=rgb24",
                           "-frames:v", "1", "-f", "rawvideo", "-"], capture_output=True, stdin=DEVNULL).stdout
     return tuple(out[:3]) if len(out) >= 3 else (-1, -1, -1)
 
 
 def near(c, target, tol=40):
+    """ابزارِ کمکیِ آزمون: near."""
     return all(abs(a - b) <= tol for a, b in zip(c, target))
 
 
 def seg_volume(path, start, length):
+    """ابزارِ کمکیِ آزمون: seg volume."""
     r = subprocess.run([FFMPEG, "-ss", str(start), "-t", str(length), "-i", str(path), "-af", "volumedetect", "-vn", "-f", "null", "-"],
                        capture_output=True, text=True, stdin=DEVNULL)
     for line in r.stderr.splitlines():
@@ -47,10 +55,13 @@ def ffexpr(expr, **variables):
 
 
 class KeyframeTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Keyframe Tests» (پایه: SimpleTestCase)."""
+
     KEYS = [{"t": 0.0, "v": 0.0, "e": "ease_in"}, {"t": 1.0, "v": 1.0, "e": "ease_out"}, {"t": 2.0, "v": 0.2, "e": "ease_in_out"},
             {"t": 3.0, "v": 0.8, "e": "hold"}, {"t": 4.0, "v": 0.1, "e": "linear"}]
 
     def test_easings_and_edges(self):
+        """آزمون: easings and edges."""
         self.assertAlmostEqual(keyframes.ease("linear", 0.5), 0.5)
         self.assertAlmostEqual(keyframes.ease("ease_in", 0.5), 0.25)
         self.assertAlmostEqual(keyframes.ease("ease_out", 0.5), 0.75)
@@ -63,6 +74,7 @@ class KeyframeTests(SimpleTestCase):
         self.assertEqual(keyframes.value_at(self.KEYS, 3.5, 0), 0.8, "hold keeps the value until the next key")
 
     def test_the_ffmpeg_expression_equals_value_at(self):
+        """آزمون: the ffmpeg expression equals value at."""
         expr = keyframes.expr(self.KEYS, 0.0, "t")
         for t in (-0.5, 0, 0.3, 0.99, 1.0, 1.5, 2.2, 2.9, 3.0, 3.7, 4.0, 6.0):
             self.assertAlmostEqual(ffexpr(expr, t=t), keyframes.value_at(self.KEYS, t, 0.0), places=3, msg=f"t={t}")
@@ -72,6 +84,7 @@ class KeyframeTests(SimpleTestCase):
         self.assertEqual(keyframes.expr([{"t": 1, "v": 2, "e": "linear"}], 0.5), "2")
 
     def test_clean_keys_sorts_clamps_dedupes_and_caps(self):
+        """آزمون: clean keys sorts clamps dedupes and caps."""
         raw = [{"t": 2, "v": 9, "e": "bogus"}, {"t": 1, "v": -9}, {"t": 1.0004, "v": 0.5}, "x", {"t": "a", "v": 1}, {"t": 3, "v": float("nan")}]
         keys = keyframes.clean_keys(raw, 0, 1)
         self.assertEqual([(k["t"], k["v"], k["e"]) for k in keys], [(1.0, 0.5, "linear"), (2.0, 1.0, "linear")])
@@ -79,12 +92,15 @@ class KeyframeTests(SimpleTestCase):
         self.assertEqual(len(keyframes.clean_keys(many, 0, 1)), keyframes.MAX_KEYS)
 
     def test_slicing_a_clip_keeps_the_exact_values_at_the_cut(self):
+        """آزمون: slicing a clip keeps the exact values at the cut."""
         part = keyframes.sliced(self.KEYS, 0.5, 2.5)
         for t in (0.0, 0.4, 0.5, 1.0, 1.5, 2.0):
             self.assertAlmostEqual(keyframes.value_at(part, t, 0), keyframes.value_at(self.KEYS, t + 0.5, 0), delta=0.01, msg=t)
 
 
 class ProjectProTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Project Pro Tests» (پایه: SimpleTestCase)."""
+
     SRC = {
         "v": {"path": "a.mp4", "kind": "video", "has_audio": True, "duration": 10.0},
         "m": {"path": "m.wav", "kind": "audio", "has_audio": True, "duration": 30.0},
@@ -93,15 +109,18 @@ class ProjectProTests(SimpleTestCase):
     TOP = ("markers", "inout", "master", "ducking", "export")
 
     def build(self, *tracks, **extra):
+        """ابزارِ کمکیِ آزمون: build."""
         top = {k: extra.pop(k) for k in self.TOP if k in extra}
         data = project(*tracks, **extra)
         data.update(top)
         return T.from_project(data, resolver(self.SRC))
 
     def clip(self, **kw):
+        """ابزارِ کمکیِ آزمون: clip."""
         return self.build({"kind": "video", "clips": [{"ref": "v", "at": 0, "start": 0, "end": 4, **kw}]}).tracks[0].clips[0]
 
     def test_pro_fields_are_clamped_and_defaults_stay_plain(self):
+        """آزمون: pro fields are clamped and defaults stay plain."""
         plain = self.clip()
         self.assertEqual((plain.rot, plain.scale, plain.px, plain.blend, plain.kf, plain.chroma, plain.color, plain.ramp), (0.0, 1.0, 0.0, "normal", {}, {}, {}, []))
         c = self.clip(rot=999, scale=99, px=9, blend="evil", crop={"l": 0.9, "r": 0.9}, kf={"scale": [{"t": 2, "v": 50}, {"t": 1, "v": 0.001}],
@@ -121,6 +140,7 @@ class ProjectProTests(SimpleTestCase):
         self.assertEqual(self.clip(ramp=[{"p": 0, "v": 2}]).ramp, [], "one key is not a ramp")
 
     def test_tracks_markers_master_and_ducking_are_read(self):
+        """آزمون: tracks markers master and ducking are read."""
         line = self.build({"kind": "video", "role": "speech", "solo": True, "gain_db": -99, "pan": 7, "clips": [{"ref": "v", "at": 0, "end": 2}]},
                           {"kind": "audio", "role": "bogus", "clips": []},
                           markers=[{"id": "m1", "t": 3, "label": "x", "color": "zz", "kind": "beat"}, {"t": -4}],
@@ -135,6 +155,7 @@ class ProjectProTests(SimpleTestCase):
         self.assertEqual(line.export, {"preset": "reels"})
 
     def test_clip_length_follows_speed_ramp_freeze_and_stills(self):
+        """آزمون: clip length follows speed ramp freeze and stills."""
         self.assertAlmostEqual(self.clip(speed=2).length, 2.0)
         flat = self.clip(ramp=[{"p": 0, "v": 2}, {"p": 1, "v": 2}])
         self.assertAlmostEqual(flat.length, 2.0, places=3)
@@ -145,6 +166,7 @@ class ProjectProTests(SimpleTestCase):
         self.assertAlmostEqual(self.clip(freeze=True, start=1, end=3.5).length, 2.5)
 
     def test_window_cuts_clips_keyframes_fades_and_text(self):
+        """آزمون: window cuts clips keyframes fades and text."""
         line = self.build({"kind": "video", "clips": [{"ref": "v", "at": 2, "start": 1, "end": 7, "speed": 2, "fade_in": 0.5, "fade_out": 0.5,
                                                        "kf": {"opacity": [{"t": 0, "v": 0}, {"t": 3, "v": 1}]}}]},
                           {"kind": "text", "clips": [{"text": "سلام", "at": 3, "duration": 2, "words": [{"w": "الف", "s": 0, "e": 0.5}, {"w": "ب", "s": 1, "e": 1.5}]}]})
@@ -168,6 +190,7 @@ class ProjectProTests(SimpleTestCase):
         self.assertAlmostEqual((r.start, r.end), (3.0, 4.0), msg="the first second of a reversed clip is the LAST source second")
 
     def test_reverse_is_bounded_by_memory(self):
+        """آزمون: reverse is bounded by memory. خطای مورد انتظار: TimelineError."""
         big = self.build({"kind": "video", "clips": [{"ref": "v", "at": 0, "start": 0, "end": 10, "reverse": True}]}, width=1080, height=1920, fps=30)
         with self.assertRaises(TimelineError) as ctx:
             big.validate()
@@ -177,10 +200,14 @@ class ProjectProTests(SimpleTestCase):
 
 
 class GraphProTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Graph Pro Tests» (پایه: SimpleTestCase)."""
+
     def line(self, *tracks, **kw):
+        """ابزارِ کمکیِ آزمون: line."""
         return T.Timeline(tracks=list(tracks), width=320, height=240, fps=25, **kw)
 
     def test_layer_filters_for_every_pro_feature(self):
+        """آزمون: layer filters for every pro feature."""
         clip = T.Clip("a.mp4", at=1, start=0, end=4, width=0.5, height=0.5, x=0.25, y=0.25, rot=20, scale=1.5, blend="multiply",
                       chroma={"on": True, "color": "#00ff00", "similarity": 0.2, "blend": 0.1, "spill": 0.5}, crop={"l": 0.1},
                       mask={"shape": "ellipse", "cx": 0.5, "cy": 0.5, "w": 0.5, "h": 0.5, "feather": 0.1, "invert": False},
@@ -195,6 +222,7 @@ class GraphProTests(SimpleTestCase):
         self.assertIn("-w/2'", g)
 
     def test_animated_scale_uses_a_per_frame_expression_and_stays_inside_the_cap(self):
+        """آزمون: animated scale uses a per frame expression and stays inside the cap."""
         clip = T.Clip("a.mp4", at=0, end=3, kf={"scale": [{"t": 0, "v": 1, "e": "linear"}, {"t": 3, "v": 8, "e": "linear"}]})
         g = compose.build_graph(self.line(T.Track(clips=[clip]))).graph
         self.assertIn("eval=frame", g)
@@ -203,6 +231,7 @@ class GraphProTests(SimpleTestCase):
         self.assertNotIn("(7)*", g)
 
     def test_ramp_reverse_freeze_filters(self):
+        """آزمون: ramp reverse freeze filters."""
         ramp = T.Clip("a.mp4", at=0, start=0, end=4, ramp=[{"p": 0, "v": 1}, {"p": 1, "v": 3}], has_audio=True)
         g = compose.build_graph(self.line(T.Track(clips=[ramp]))).graph
         self.assertIn(f"split={T.RAMP_STEPS}", g)
@@ -221,6 +250,7 @@ class GraphProTests(SimpleTestCase):
         self.assertEqual(built.input_args[0], ["-ss", "1.500", "-t", "1.000"], "only one frame is read")
 
     def test_transition_window_uses_handles_and_holds_when_the_source_ends(self):
+        """آزمون: transition window uses handles and holds when the source ends."""
         a = T.Clip("a.mp4", at=0, start=1, end=3, src_len=10.0)
         b = T.Clip("b.mp4", at=2, start=0, end=3, src_len=3.0, transition={"kind": "wipeleft", "duration": 1.0})
         built = compose.build_graph(self.line(T.Track(clips=[a, b])))
@@ -235,6 +265,7 @@ class GraphProTests(SimpleTestCase):
         self.assertNotIn("xfade", compose.build_graph(self.line(T.Track(clips=[a, far]))).graph, "clips that do not touch have no transition")
 
     def test_audio_graph_mixer_buses_and_master(self):
+        """آزمون: audio graph mixer buses and master."""
         voice = T.Clip("v.mp4", at=0, start=0, end=4, has_audio=True, audio={"eq": "voice", "comp": 0.5, "pan": -0.5, "normalize": True})
         music = T.Clip("m.wav", at=0, start=0, end=4, kind="audio", kf={"volume": [{"t": 0, "v": 1, "e": "linear"}, {"t": 2, "v": 0.2, "e": "linear"}]})
         vt = T.Track(clips=[voice], role="speech", gain_db=-3, pan=0.4)
@@ -252,6 +283,7 @@ class GraphProTests(SimpleTestCase):
         self.assertNotIn("alimiter", compose.build_graph(no_limit).graph)
 
     def test_ducking_curve_in_ffmpeg_equals_the_python_curve(self):
+        """آزمون: ducking curve in ffmpeg equals the python curve."""
         spans = [(1.0, 2.0), (4.0, 4.5)]
         expr = audiofx.duck_gain_expr(spans, 12, 0.05, 0.4)
         for t in (0, 0.9, 0.96, 1.0, 1.5, 2.0, 2.2, 2.45, 3.0, 3.97, 4.2, 4.5, 4.8, 5.5):
@@ -260,6 +292,7 @@ class GraphProTests(SimpleTestCase):
         self.assertEqual(audiofx.duck_gain_at([], 12, 0.05, 0.4, 1.0), 1.0)
 
     def test_speech_spans_follow_speed_and_reverse(self):
+        """آزمون: speech spans follow speed and reverse."""
         c = T.Clip("v.mp4", at=10, start=2, end=6, speed=2.0)
         self.assertAlmostEqual(audiofx.src_to_timeline(c, 2), 10.0)
         self.assertAlmostEqual(audiofx.src_to_timeline(c, 4), 11.0)
@@ -269,6 +302,7 @@ class GraphProTests(SimpleTestCase):
         self.assertAlmostEqual(audiofx.src_to_timeline(r, 2), 14.0)
 
     def test_ducking_graph_is_built_from_injected_speech_spans(self):
+        """آزمون: ducking graph is built from injected speech spans."""
         voice = T.Clip("v.mp4", at=0, start=0, end=6, has_audio=True)
         music = T.Clip("m.wav", at=0, start=0, end=6, kind="audio")
         line = self.line(T.Track(clips=[voice], role="speech"), T.Track(kind="audio", clips=[music], role="music"),
@@ -280,21 +314,26 @@ class GraphProTests(SimpleTestCase):
         self.assertNotIn("volume=eval=frame:volume='1-", none.graph)
 
         def boom(path):
+            """ابزارِ کمکیِ درونیِ آزمون: boom."""
             raise TimelineError("خراب")
         broken = compose.build_graph(line, spans=boom)
         self.assertTrue(broken.notes, "an analysis failure becomes a note, not a failed render")
 
 
 def _eval_duck(expr, t):
+    """ابزارِ کمکیِ آزمون: eval duck."""
     env = {"t": t, "min": min, "max": max, "clip": lambda v, a, b: max(a, min(b, v))}
     return eval(expr, {}, env)  # noqa: S307
 
 
 class RealProRenderTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Real Pro Render Tests» (پایه: SimpleTestCase)."""
+
     counter = 0
 
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ کلاسِ آزمون."""
         super().setUpClass()
         if not HAVE_FFMPEG:
             return
@@ -316,15 +355,18 @@ class RealProRenderTests(SimpleTestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ کلاسِ آزمون."""
         if HAVE_FFMPEG:
             shutil.rmtree(cls.dir, ignore_errors=True)
         super().tearDownClass()
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         if not HAVE_FFMPEG:
             self.skipTest("ffmpeg نیست")
 
     def table(self):
+        """ابزارِ کمکیِ آزمون: table."""
         d = lambda p, **kw: {"path": str(p), "kind": "video", "has_audio": False, "duration": 4.0, **kw}  # noqa: E731
         return {"red": d(self.red), "blue": d(self.blue), "gray": d(self.gray), "green": d(self.green), "rb": d(self.redblue, duration=2.0),
                 "tone": {"path": str(self.tone), "kind": "audio", "has_audio": True, "duration": 6.0},
@@ -332,6 +374,7 @@ class RealProRenderTests(SimpleTestCase):
                 "speech": {"path": str(self.speech), "kind": "video", "has_audio": True, "duration": 6.0}}
 
     def render(self, *tracks, spans=None, **fmt):
+        """ابزارِ کمکیِ آزمون: render."""
         extra = {k: fmt.pop(k) for k in ("ducking", "master", "export") if k in fmt}
         data = project(*tracks, **fmt)
         data.update(extra)
@@ -342,10 +385,12 @@ class RealProRenderTests(SimpleTestCase):
         return out, line
 
     def clip(self, ref, at=0, start=0, end=3, **kw):
+        """ابزارِ کمکیِ آزمون: clip."""
         return {"ref": ref, "at": at, "start": start, "end": end, **kw}
 
     # ----------------------------------------------------------- compositing
     def test_keyframed_position_moves_the_layer_and_opacity_fades_it_in(self):
+        """آزمون: keyframed position moves the layer and opacity fades it in."""
         pip = self.clip("red", end=2, x=0.35, y=0.35, width=0.3, height=0.3, fit="stretch",
                         kf={"px": [{"t": 0, "v": -0.3, "e": "linear"}, {"t": 2, "v": 0.3, "e": "linear"}],
                             "opacity": [{"t": 0, "v": 0, "e": "linear"}, {"t": 1, "v": 1, "e": "linear"}]})
@@ -358,6 +403,7 @@ class RealProRenderTests(SimpleTestCase):
         self.assertTrue(left[2] > 150 and left[0] < 120, f"opacity 0 at the start keeps the base visible: {left}")
 
     def test_scale_and_rotation_are_applied_around_the_centre(self):
+        """آزمون: scale and rotation are applied around the centre."""
         pip = self.clip("red", end=2, x=0.4, y=0.4, width=0.2, height=0.2, fit="stretch", scale=3.0)
         out, _ = self.render({"kind": "video", "clips": [self.clip("blue", end=2)]}, {"kind": "video", "clips": [pip]})
         self.assertTrue(near(pixel(out, 1.0, 160 - 40, 120), (255, 0, 0), 50), "3x of a 64 px box is 192 px: reaches 40 px left of the centre")
@@ -369,6 +415,7 @@ class RealProRenderTests(SimpleTestCase):
         self.assertTrue(near(pixel(out, 1.0, 160 - 50, 120), (0, 0, 255), 60))
 
     def test_chroma_key_removes_the_screen_and_keeps_the_subject(self):
+        """آزمون: chroma key removes the screen and keeps the subject."""
         keyed = self.clip("green", end=2, chroma={"on": True, "color": "#00b140", "similarity": 0.2, "blend": 0.1, "spill": 0.3}, fit="stretch")
         out, _ = self.render({"kind": "video", "clips": [self.clip("blue", end=2)]}, {"kind": "video", "clips": [keyed]})
         self.assertTrue(near(pixel(out, 1.0, 20, 20), (0, 0, 255), 40), f"the green screen is gone: {pixel(out, 1.0, 20, 20)}")
@@ -378,6 +425,7 @@ class RealProRenderTests(SimpleTestCase):
         self.assertTrue(pixel(out, 1.0, 20, 20)[1] > 120, "without the key the screen stays green")
 
     def test_blend_multiply_crop_and_masks(self):
+        """آزمون: blend multiply crop and masks."""
         mult = self.clip("red", end=2, x=0.25, y=0.25, width=0.5, height=0.5, fit="stretch", blend="multiply")
         out, _ = self.render({"kind": "video", "clips": [self.clip("gray", end=2)]}, {"kind": "video", "clips": [mult]})
         centre, corner = pixel(out, 1.0, 160, 120), pixel(out, 1.0, 10, 10)
@@ -397,6 +445,7 @@ class RealProRenderTests(SimpleTestCase):
         self.assertTrue(near(pixel(out, 1.0, 10, 10), (255, 0, 0), 40))
 
     def test_colour_block_changes_the_picture(self):
+        """آزمون: colour block changes the picture."""
         grey = self.clip("gray", end=2, color={"exposure": 1.0})
         out, _ = self.render({"kind": "video", "clips": [grey]})
         self.assertGreater(pixel(out, 1.0, 100, 100)[0], 170, "one stop up")
@@ -407,6 +456,7 @@ class RealProRenderTests(SimpleTestCase):
 
     # ----------------------------------------------------------- time remap
     def test_reverse_plays_backwards_freeze_holds_and_a_ramp_has_the_computed_length(self):
+        """آزمون: reverse plays backwards freeze holds and a ramp has the computed length."""
         out, _ = self.render({"kind": "video", "clips": [self.clip("rb", end=2, reverse=True)]})
         self.assertTrue(near(pixel(out, 0.2, 100, 100), (0, 0, 255), 60), "reversed: blue first")
         self.assertTrue(near(pixel(out, 1.7, 100, 100), (255, 0, 0), 60), "…then red")
@@ -423,6 +473,7 @@ class RealProRenderTests(SimpleTestCase):
 
     # ----------------------------------------------------------- transitions
     def test_the_transition_library_blends_inside_the_window_only(self):
+        """آزمون: the transition library blends inside the window only."""
         for kind in ("wipeleft", "circleopen", "slideleft", "fadeblack"):
             a, b = self.clip("red", at=0, end=2), self.clip("blue", at=2, end=2, transition={"kind": kind, "duration": 1.0})
             out, _ = self.render({"kind": "video", "clips": [a, b]})
@@ -436,6 +487,7 @@ class RealProRenderTests(SimpleTestCase):
 
     # ----------------------------------------------------------- the mixer
     def test_track_gain_pan_eq_solo_and_master(self):
+        """آزمون: track gain pan eq solo and master."""
         base = {"kind": "video", "clips": [self.clip("gray", end=3)]}
         loud, _ = self.render(base, {"kind": "audio", "clips": [self.clip("tone", end=3)]})
         quiet, _ = self.render(base, {"kind": "audio", "gain_db": -12, "clips": [self.clip("tone", end=3)]})
@@ -457,6 +509,7 @@ class RealProRenderTests(SimpleTestCase):
         self.assertAlmostEqual(mean_volume(soloed), mean_volume(loud), delta=1.5, msg="only the solo track is heard")
 
     def test_music_ducks_under_speech_spans_and_comes_back(self):
+        """آزمون: music ducks under speech spans and comes back."""
         base = {"kind": "video", "clips": [self.clip("gray", end=5)]}
         # the speech clip is silent (volume 0) on purpose: only its SPANS matter, so the music level can be measured alone
         speech = {"kind": "audio", "role": "speech", "clips": [self.clip("speech", at=1, start=0, end=2, volume=0)]}
@@ -471,6 +524,7 @@ class RealProRenderTests(SimpleTestCase):
 
     # ----------------------------------------------------------- export, preview, progress, cancel
     def test_export_presets_set_size_codec_and_fps(self):
+        """آزمون: export presets set size codec and fps."""
         line = T.from_project(project({"kind": "video", "clips": [self.clip("red", end=2)]}, width=540, height=960, fps=30), resolver(self.table()))
         spec = export.resolve({"preset": "reels"}, line)
         self.assertEqual((spec.codec, spec.short_side, spec.fps), ("h264", 1080, 30))
@@ -487,6 +541,7 @@ class RealProRenderTests(SimpleTestCase):
         self.assertGreaterEqual(len(export.catalogue()["presets"]), 8)
 
     def test_a_real_h265_export_at_another_size_and_frame_rate(self):
+        """آزمون: a real h265 export at another size and frame rate."""
         line = T.from_project(project({"kind": "video", "clips": [self.clip("red", end=2)]}), resolver(self.table()))
         out = self.dir / "hevc.mp4"
         export.render(line, out, quality="final", export={"codec": "h265", "height": 480, "fps": 24, "quality": "small", "audio_kbps": 96})
@@ -497,6 +552,7 @@ class RealProRenderTests(SimpleTestCase):
         self.assertEqual(v["r_frame_rate"], "24/1")
 
     def test_range_preview_renders_only_the_window_at_a_small_size(self):
+        """آزمون: range preview renders only the window at a small size. خطای مورد انتظار: TimelineError."""
         tl = T.from_project(project({"kind": "video", "clips": [self.clip("rb", end=2), self.clip("blue", at=2, end=2)]}, width=640, height=480),
                             resolver(self.table()))
         out = self.dir / "preview.mp4"
@@ -510,6 +566,7 @@ class RealProRenderTests(SimpleTestCase):
             export.render_preview(tl, out, 50, 52)
 
     def test_progress_is_reported_and_cancel_stops_the_render(self):
+        """آزمون: progress is reported and cancel stops the render. خطای مورد انتظار: export.RenderCancelled."""
         line = T.from_project(project({"kind": "video", "clips": [self.clip("red", end=4)]}), resolver(self.table()))
         seen: list[float] = []
         export.render(line, self.dir / "p.mp4", quality="draft", progress=seen.append)
@@ -521,6 +578,7 @@ class RealProRenderTests(SimpleTestCase):
         self.assertLess(time.monotonic() - started, 10)
 
     def test_persian_titles_and_a_project_without_the_base_track_in_a_window(self):
+        """آزمون: persian titles and a project without the base track in a window."""
         data = project({"kind": "video", "clips": [self.clip("gray", end=3)]},
                        {"kind": "text", "clips": [{"text": "قهوهٔ تازه ۵۰٪ تخفیف", "at": 0.5, "duration": 2, "size": 12, "anim_in": "fade", "stroke": 20}]})
         line = T.from_project(data, resolver(self.table()))

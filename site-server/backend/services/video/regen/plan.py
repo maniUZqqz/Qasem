@@ -78,14 +78,18 @@ ENGINES = {
 
 
 class PlanError(ValueError):
+    """خطای طرحِ تولید (ورودی/مدل نامعتبر)."""
+
     pass
 
 
 def round16(x: float) -> int:
+    """عدد را به نزدیک‌ترین مضربِ ۱۶ (حداقل ۱۶) گرد می‌کند."""
     return max(16, int(round(x / 16.0)) * 16)
 
 
 def gen_size(width: int, height: int, area: int) -> tuple[int, int]:
+    """اندازهٔ تولید `(عرض, ارتفاع)` با حفظِ نسبت و مساحتِ هدف، گردشده به مضرب ۱۶."""
     aspect = width / height
     return round16(math.sqrt(area * aspect)), round16(math.sqrt(area / aspect))
 
@@ -103,6 +107,7 @@ def canvas(width: int, height: int, w: int, h: int) -> tuple[int, int, int, int]
 
 
 def model_fps(src_fps: float) -> float:
+    """نرخِ فریمِ مدل را از نرخِ ویدیوی اصلی (مضربی از نرخِ بومی) می‌گیرد."""
     k = max(1, round(src_fps / NATIVE_FPS))
     cand = src_fps / k
     return cand if abs(cand / NATIVE_FPS - 1) <= FPS_TOLERANCE else NATIVE_FPS
@@ -234,6 +239,7 @@ def _pick(names: list | None, wanted: str) -> str:
 
 
 def lora_mode(loras: list | None) -> str:
+    """حالتِ LoRA (نام‌هایی که فعال‌اند) را از فهرست تشخیص می‌دهد."""
     base = {str(n).replace("\\", "/").rsplit("/", 1)[-1] for n in (loras or [])}
     if WAN22["lora_high"] in base and WAN22["lora_low"] in base:
         return "wan22_4step"
@@ -245,11 +251,15 @@ def lora_mode(loras: list | None) -> str:
 
 
 class _G:
+    """سازندهٔ گرافِ ComfyUI: گره‌ها را با شناسهٔ خودکار جمع می‌کند."""
+
     def __init__(self):
+        """گراف خالی (گره‌ها و شمارنده)."""
         self.nodes: dict[str, dict] = {}
         self.n = 0
 
     def add(self, cls: str, **inputs) -> str:
+        """یک گره (`cls`، ورودی‌ها) اضافه و شناسه‌اش را برمی‌گرداند."""
         self.n += 1
         nid = str(self.n)
         self.nodes[nid] = {"class_type": cls, "inputs": inputs}
@@ -353,6 +363,7 @@ def build_graph(plan: dict, *, prompt: str, negative: str = NEGATIVE, seed: int 
 
 
 def required_files(engine: str, mode: str | None = None) -> dict:
+    """فایل‌های لازم (مدل/LoRA/…) برای موتور و حالتِ داده‌شده را از `ENGINES` برمی‌گرداند."""
     spec = ENGINES[engine]
     files = {k: list(v) for k, v in spec["files"].items()}
     if engine == "wan22_flf":

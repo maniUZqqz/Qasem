@@ -1,4 +1,6 @@
-"""
+"""بررسیِ سریعِ «آیا این سرویس اصلاً گوش می‌دهد؟» با اتصالِ TCP کوتاه (روی ویندوز رد شدنِ اتصال به
+localhost چند ثانیه طول می‌کشد): `is_listening(url)` و `clear_cache()`.
+
 Fast "is this service even listening?" probe.
 
 On Windows a refused HTTP connection to localhost costs several seconds
@@ -20,12 +22,14 @@ _cache: dict[str, tuple[float, bool]] = {}
 
 
 def _endpoint(base_url: str) -> tuple[str, int]:
+    """`(میزبان, پورت)` را از نشانی درمی‌آورد (پورتِ پیش‌فرض بر پایهٔ طرح)."""
     parsed = urlparse(base_url if "//" in base_url else f"http://{base_url}")
     port = parsed.port or (443 if parsed.scheme == "https" else 80)
     return parsed.hostname or "localhost", port
 
 
 def _is_loopback(host: str) -> bool:
+    """True اگر میزبان 127.0.0.1/::1/localhost باشد."""
     return host in {"127.0.0.1", "::1", "localhost"}
 
 

@@ -22,6 +22,7 @@ PARK_AFTER_S = 120
 
 
 def is_agent_url(url: str) -> bool:
+    """True اگر نشانی با `agent://` شروع شود."""
     return (url or "").startswith(SCHEME)
 
 
@@ -39,6 +40,7 @@ def node_name(url: str) -> str:
 
 
 def comfy_nodes_online(url: str = "agent://any") -> list:
+    """سرورهای پردازشِ آنلاینِ دارای ComfyUI برای این نشانی (`agent://<name|any>`)."""
     from apps.compute import services as compute
 
     nodes = compute.online_nodes("comfyui")
@@ -63,6 +65,7 @@ class RemoteTransport:
     """پشتِ ComfyUIClient وقتی base_url با agent:// شروع شود."""
 
     def __init__(self, client):
+        """انتقالِ «از طریقِ سرورِ پردازش» برای ComfyUIClient: کلاینت و نشانی را نگه می‌دارد."""
         self.client = client
         self.url = client.base_url
         self.node = node_name(self.url)
@@ -71,9 +74,11 @@ class RemoteTransport:
 
     # ─── وضعیت
     def available(self) -> bool:
+        """True اگر دست‌کم یک گرهٔ ComfyUIدارِ آنلاین هست."""
         return bool(comfy_nodes_online(self.url))
 
     def unavailable_error(self):
+        """خطای `ComfyUIUnavailable` با پیامِ فارسیِ مناسب (گره خاموش یا ComfyUI ندارد)."""
         from services.comfyui.client import ComfyUIUnavailable
 
         who = f"سرورِ پردازشِ «{self.node}»" if self.node else "هیچ سرورِ پردازشی با ComfyUI"
@@ -93,6 +98,9 @@ class RemoteTransport:
 
     # ─── IO
     def upload_image(self, image_path) -> str:
+        """تصویرِ ورودی را برای استفاده در گردش‌کار روی سرورِ پردازش در دسترس می‌گذارد و نامِ فایل را
+        برای گردش‌کار برمی‌گرداند.
+        """
         path = Path(image_path)
         if not path.is_file():
             from services.comfyui.client import ComfyUIError
@@ -110,6 +118,7 @@ class RemoteTransport:
         return name
 
     def submit(self, workflow: dict) -> str:
+        """گردش‌کار را از طریقِ صفِ پردازش (`apps.compute`) به گره می‌سپارد و شناسهٔ کار را برمی‌گرداند."""
         from apps.compute import services as compute
         from services.comfyui.client import ComfyUIError
 
@@ -137,6 +146,9 @@ class RemoteTransport:
         return str(job.uid)
 
     def wait_for_output(self, prompt_id: str, timeout=None) -> dict:
+        """تا پایانِ کارِ گره منتظر می‌ماند (با زمان‌سنج) و اطلاعاتِ خروجی را برمی‌گرداند؛
+        شکست/زمان‌گذشتن ⇒ خطای ComfyUI.
+        """
         from django.core.exceptions import ValidationError
 
         from apps.compute import services as compute
@@ -188,6 +200,7 @@ class RemoteTransport:
                 "path": str(compute.output_path(job, chosen["name"]))}
 
     def download(self, output_info: dict, dest_dir, filename=None) -> Path:
+        """فایلِ خروجی را از نتایجِ کارِ گره در `dest_dir` می‌گذارد و مسیر را برمی‌گرداند."""
         from services.comfyui.client import ComfyUIError
 
         src = Path(output_info.get("path") or "")
@@ -202,6 +215,7 @@ class RemoteTransport:
 
 
 def _dumps(obj) -> str:
+    """شیء را به JSON رشته‌ای (فارسی‌دوست) تبدیل می‌کند."""
     import json
 
     return json.dumps(obj, ensure_ascii=False, default=str)

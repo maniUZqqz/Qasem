@@ -1,4 +1,7 @@
-"""How a name should be *said*, which is not how it is written. §7.
+"""«اسم باید *گفته* شود نه آنطور که نوشته می‌شود» (بند ۷): واژه‌نامهٔ تلفظِ فروشگاه برای نامِ برندها و
+واژه‌های خاص (`build`، `store_entries`، `apply`) و خواندنِ عدد (`spell_number`، `spell_numbers_in`).
+
+How a name should be *said*, which is not how it is written. §7.
 
 The last line of §7 — «اسم برندها و کلمه‌های خاص را درست تلفظ می‌کنیم، نه حرف
 به حرف» — is a real failure, not a nicety. Persian TTS given "Nike" reads it as
@@ -96,6 +99,7 @@ def to_english_digits(text: str) -> str:
 
 
 def _under_thousand(number: int) -> str:
+    """عددِ کمتر از هزار را به حروف فارسی می‌نویسد."""
     parts = []
     if number >= 100:
         parts.append(_HUNDREDS[number // 100])
@@ -146,6 +150,7 @@ def spell_numbers_in(text: str) -> str:
     quantity already, and rewriting it only adds a chance of being wrong.
     """
     def replace(match: re.Match) -> str:
+        """یک عددِ تطبیق‌خورده (≥۴ رقم، با حذفِ جداکننده) را به حروف تبدیل می‌کند."""
         raw = match.group(1).replace(",", "").replace("،", "")
         if len(raw) < 4:
             return match.group(1)

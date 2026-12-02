@@ -1,4 +1,7 @@
-"""Lookup of pronunciations: store lexicon > global additions > shared lexicon.
+"""جست‌وجوی تلفظ: واژه‌نامهٔ فروشگاه > افزوده‌های سراسری > واژه‌نامهٔ مشترک (`lexicon_data.py`).
+کلاس‌ها: `Dictionary` (جست‌وجو)، `Entry`؛ توابع: `shared`، `phrases`، `canon`، `key_variants`.
+
+Lookup of pronunciations: store lexicon > global additions > shared lexicon.
 
 The shared lexicon is the curated text in ``lexicon_data.py``; ``store`` and
 ``extra`` are plain ``{word: pn}`` dicts supplied by the caller (the Django layer
@@ -22,6 +25,7 @@ _TANWIN = "ًٌٍ"
 
 
 def _nfc(word: str) -> str:
+    """حروفِ عربی را یکدست (`_ARABIC_FIX`) و کشیده (ـ) را حذف می‌کند."""
     return word.translate(_ARABIC_FIX).replace("ـ", "")
 
 
@@ -46,6 +50,10 @@ def key_variants(word: str) -> list[str]:
 
 @dataclass(frozen=True)
 class Entry:
+    """یک مدخل (dataclass): واژه، تلفظ (PN)، منبع (store/global/shared)، برچسب، دسته و `safe` (موتور
+    خودش درست می‌خواند).
+    """
+
     word: str
     pn: str
     source: str  # 'store' | 'global' | 'shared'
@@ -62,6 +70,7 @@ SAFE_WORDS = set("""من ما شما است هست بود شد را که از د
 
 
 def _parse_shared() -> tuple[dict[str, Entry], list[str]]:
+    """متنِ واژه‌نامهٔ مشترک را پارس می‌کند؛ `(دیکشنریِ مدخل‌ها, فهرستِ خطاهای قالب)`."""
     entries: dict[str, Entry] = {}
     errors: list[str] = []
     category = ""
@@ -101,6 +110,7 @@ def _parse_shared() -> tuple[dict[str, Entry], list[str]]:
 
 @lru_cache(maxsize=1)
 def shared() -> dict[str, Entry]:
+    """همهٔ مدخل‌های واژه‌نامهٔ مشترک (کش‌شده)."""
     entries, _ = _parse_shared()
     return entries
 
@@ -122,11 +132,13 @@ def shared_entries() -> tuple[Entry, ...]:
 
 
 def shared_errors() -> list[str]:
+    """خطاهای قالبِ واژه‌نامهٔ مشترک (برای آزمون‌ها)."""
     return _parse_shared()[1]
 
 
 @lru_cache(maxsize=1)
 def phrases() -> dict[tuple[str, ...], str]:
+    """عبارت‌های چندکلمه‌ایِ مشترک را به `{(کلمه‌ها…): تلفظ}` تبدیل می‌کند."""
     out: dict[tuple[str, ...], str] = {}
     for raw in PHRASES_TEXT.splitlines():
         line = raw.strip()
@@ -151,6 +163,7 @@ class Dictionary:
     """Layered lexicon. ``store``/``extra`` map written word -> PN."""
 
     def __init__(self, store: dict[str, str] | None = None, extra: dict[str, str] | None = None):
+        """دو لایهٔ دلخواه: `store` (واژه‌نامهٔ فروشگاه) و `extra` (سراسری)؛ فقط تلفظ‌های معتبر پذیرفته می‌شوند."""
         self._store = {canon(k): v for k, v in (store or {}).items() if P.is_valid(v)}
         self._extra = {canon(k): v for k, v in (extra or {}).items() if P.is_valid(v)}
         for table in (self._store, self._extra):
@@ -161,6 +174,7 @@ class Dictionary:
 
     # --- words
     def lookup(self, word: str) -> Entry | None:
+        """تلفظِ یک واژه را به‌ترتیبِ فروشگاه، افزوده‌ها، مشترک می‌یابد؛ `Entry` یا None."""
         for k in key_variants(word):
             if k in self._store:
                 return Entry(word, self._store[k], "store", "-")
@@ -182,6 +196,7 @@ class Dictionary:
         return bool(self._store or self._extra)
 
     def tag(self, word: str) -> str:
+        """برچسبِ نحویِ واژه از مدخلش یا «-»."""
         e = self.lookup(word)
         return e.tag if e else "-"
 
@@ -199,6 +214,7 @@ class Dictionary:
         return None
 
     def __len__(self) -> int:
+        """شمارِ کلِ مدخل‌های سه لایه."""
         return len(shared_entries()) + len(self._extra) + len(self._store)
 
 
@@ -230,4 +246,5 @@ _WORD_RE = re.compile(r"[؀-ۿ‌]+")
 
 
 def is_persian_word(token: str) -> bool:
+    """True اگر توکن یک واژهٔ فارسی است."""
     return bool(_WORD_RE.fullmatch(token))

@@ -1,4 +1,8 @@
-"""«بازتنظیمِ قاب»: the window inside a source picture that becomes the frame — and the auto-reframe that makes a
+"""«بازتنظیمِ قاب»: پنجره‌ای درونِ تصویرِ منبع که قابِ نهایی می‌شود + بازقاب‌گیریِ خودکار که سوژه را
+دنبال می‌کند: `aspect_value`، `window_size`، `centred`، `sample_subject` (چهره/برجستگی)،
+`camera...`، `simplify` (کاهشِ نقاط با RDP).
+
+«بازتنظیمِ قاب»: the window inside a source picture that becomes the frame — and the auto-reframe that makes a
 horizontal video a vertical one **following the subject**, deterministically and cheaply (no model, no network).
 
 A reframe is `{"w","h","cx","cy"}` (+ optional `"kx"`, `"ky"` keyframes of the centre; see `timeline.Clip.reframe`).
@@ -87,6 +91,7 @@ def centred(src_w: float, src_h: float, aspect, zoom: float = 1.0, cx: float = 0
 
 
 def _probe_size(path) -> tuple[int, int]:
+    """اندازهٔ `(عرض, ارتفاع)` ویدیو را با ffprobe می‌خواند (۰ در خطا)."""
     from services.video.ffmpeg import probe
 
     data = probe(path)
@@ -137,12 +142,14 @@ def _saliency(gray: np.ndarray) -> np.ndarray:
 
 
 def _resize(a: np.ndarray, w: int, h: int) -> np.ndarray:
+    """تصویر را با OpenCV به `(w, h)` تغییر اندازه می‌دهد."""
     import cv2
 
     return cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA)
 
 
 def _box(a: np.ndarray, k: int) -> np.ndarray:
+    """فیلترِ جعبه‌ایِ (میانگین) با هستهٔ `k`."""
     import cv2
 
     return cv2.blur(a, (k, k))
@@ -201,6 +208,7 @@ def sample_subject(frames: np.ndarray, *, faces_fn=None) -> list[dict]:
 
 
 def _faces_yunet(frame) -> list[tuple[float, float, float]]:
+    """چهره‌ها را با YuNet تشخیص می‌دهد؛ `[(x, y, اندازه)]` یا [] در خطا."""
     try:
         from services.video import faces
 
@@ -251,9 +259,11 @@ def simplify(times: list[float], values: list[float], tolerance: float = 0.008, 
     span = max(1e-6, t1 - t0)
 
     def pts(i):
+        """نقطهٔ نرمال‌شدهٔ `(زمان, مقدار)` شمارهٔ `i`."""
         return (times[i] - t0) / span, values[i]
 
     def rdp(lo: int, hi: int, tol: float, keep: set[int]) -> None:
+        """بازگشتیِ رامر–داگلاس–پویکر: نقاطِ مهم را در `keep` نگه می‌دارد."""
         if hi <= lo + 1:
             return
         (x0, y0), (x1, y1) = pts(lo), pts(hi)

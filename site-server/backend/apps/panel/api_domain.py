@@ -1,4 +1,8 @@
-"""GET /api/v1/panel/domain/ و POST /api/v1/panel/domain/check/ — کارتِ ادمینِ «دامنه و SSL» (فقط کارکنان، فقط خواندنی)."""
+"""دو ویویِ فقط‌کارکنان: `domain_state` (وضعیتِ دامنه/گواهی) و `domain_check` (سنجشِ DNS)؛ محاسبه در
+domain_status.py و domain_core.py.
+
+GET /api/v1/panel/domain/ و POST /api/v1/panel/domain/check/ — کارتِ ادمینِ «دامنه و SSL» (فقط کارکنان، فقط خواندنی).
+"""
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response

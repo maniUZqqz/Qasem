@@ -1,4 +1,6 @@
-"""
+"""پرامپت‌های تحلیلِ محصول: بینایی (فهمِ هر تصویر) و استدلال (ساختِ «هوشِ محصول»ِ ساخت‌یافته):
+`build_vision_prompt`، `build_reasoning_prompt`، `validate_intelligence`.
+
 Versioned prompts for the product-analysis pipeline.
 
 VISION (qwen3-vl): understand each product image.
@@ -43,6 +45,7 @@ LIST_KEYS = [
 
 
 def product_context(product) -> str:
+    """متنِ فشردهٔ مشخصاتِ محصول (نام، برند، ویژگی‌ها…) برای گذاشتن در پرامپت."""
     attributes = ", ".join(f"{a.key}: {a.value}" for a in product.attributes.all()) or "-"
     return (
         f"Store: {product.store.name} ({product.store.business_type or '-'})\n"
@@ -87,6 +90,7 @@ def brand_context(store) -> str:
 
 
 def build_vision_prompt(product) -> str:
+    """پرامپتِ تحلیلِ عکسِ محصول (انگلیسی) برای مدلِ بینایی."""
     return (
         "You are analyzing a product photo for an online store.\n\n"
         f"{product_context(product)}\n\n"
@@ -100,6 +104,7 @@ def build_vision_prompt(product) -> str:
 
 
 def build_reasoning_prompt(product, visual_analyses) -> str:
+    """پرامپتِ استدلال: دادهٔ محصول + تحلیلِ تصاویر ⇒ «هوشِ محصول» JSON؛ فشرده تا زمانِ prefill کم شود."""
     visual_part = ""
     if visual_analyses:
         import json as _json

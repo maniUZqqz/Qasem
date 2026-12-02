@@ -1,4 +1,7 @@
-"""Turn a ``Prepared`` text into what each engine takes.
+"""تبدیلِ `Prepared` به ورودیِ هر موتور: یک رندرکننده برای هر نوع — Piper (آوا/IPA)، Edge (SSML)،
+موتورهای متنی (متنِ بازنویسی‌شده): `render(prep, engine, **opts)` ⇒ `Rendered`.
+
+Turn a ``Prepared`` text into what each engine takes.
 
 Engines differ in what they let us control, so there is one renderer per kind:
 
@@ -35,6 +38,8 @@ BREAK_MS = {"short": 250, "long": 550, "para": 900}
 
 @dataclass
 class Rendered:
+    """نتیجهٔ رندر (dataclass): موتور، عمق، متن، SSML، IPA، جمله‌های IPA، جایگزینی‌ها و یادداشت‌ها."""
+
     engine: str
     depth: str
     text: str = ""                    # text for text engines / the "after" text for display
@@ -69,6 +74,7 @@ def respell_token(tok: Token, *, sukun: bool = False) -> str:
 
 
 def _surface_with_ezafe(tok: Token) -> str:
+    """ظاهرِ توکن را با نشانهٔ اضافه (ـِ / ـیِ) برمی‌گرداند."""
     text = tok.text
     if not tok.ezafe or tok.ezafe_inside:
         return text
@@ -83,10 +89,12 @@ def _surface_with_ezafe(tok: Token) -> str:
 
 
 def _pause_text(tok: Token) -> str:
+    """متنِ مکث: پاراگراف ⇒ خطِ جدید، وگرنه همان متن."""
     return "\n" if tok.pause == "para" else tok.text
 
 
 def _joined_text(tokens: list[Token], word_fn: Callable[[Token], str]) -> str:
+    """توکن‌ها را با تابعِ `word_fn` به متنِ نهایی می‌چسباند (با فاصله‌گذاریِ درستِ مکث‌ها)."""
     out: list[str] = []
     for t in tokens:
         if t.kind == "pause":
@@ -104,6 +112,7 @@ def _joined_text(tokens: list[Token], word_fn: Callable[[Token], str]) -> str:
 
 
 def _subs(prep: Prepared, *, glottal: str = "keep") -> list[dict]:
+    """ردیف‌های «پیش/پس» جایگزینی‌ها را برای نمایش در گزارش می‌سازد."""
     rows = []
     for t in prep.tokens:
         if t.kind == "word" and t.pn:
@@ -122,6 +131,7 @@ def render_text(prep: Prepared, *, engine: str = "plain", sukun: bool = False,
                 only_sources: set[str] | None = None, **_ignored) -> Rendered:
     """Plain text with known words respelled (MOSS-TTS and any text-in engine)."""
     def word(t: Token) -> str:
+        """متنِ یک توکن: بازنویسی‌شده اگر تلفظ دارد و مجاز است، وگرنه ظاهرش."""
         if t.pn and t.apply and (only_sources is None or t.source in only_sources):
             return respell_token(t, sukun=sukun)
         return _surface_with_ezafe(t) if t.ezafe else t.text
@@ -220,6 +230,7 @@ def render_piper(prep: Prepared, *, native_ipa: Callable[[str], str] | None = No
     rule_used = 0
 
     def flush():
+        """جملهٔ جاری را به فهرستِ جمله‌ها اضافه می‌کند."""
         if cur:
             sentences.append(" ".join(cur).strip())
             cur.clear()
@@ -267,6 +278,7 @@ def render_piper(prep: Prepared, *, native_ipa: Callable[[str], str] | None = No
 
 
 def render(prep: Prepared, engine: str, **opts) -> Rendered:
+    """بر حسب `engine` رندرکنندهٔ مناسب (piper/edge/متنی) را صدا می‌زند."""
     if engine == "piper":
         return render_piper(prep, **opts)
     if engine == "edge":

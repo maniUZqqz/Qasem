@@ -1,4 +1,6 @@
-"""Install lip-sync into the ComfyUI on this machine.
+"""دستورِ مدیریتیِ `manage.py lipsync_setup`: لب‌خوانی (LatentSync) را روی ComfyUI همین سیستم نصب می‌کند
+
+Install lip-sync into the ComfyUI on this machine.
 
     python manage.py lipsync_setup --comfyui-dir D:\\ComfyUI_windows_portable
     python manage.py lipsync_setup --check --comfyui-dir ...   # exit 1 + one line per missing piece
@@ -44,6 +46,7 @@ PROBE_IMPORTS = "import omegaconf, einops, decord, face_alignment, diffusers"
 
 
 def _comfy_root(given: str | None) -> Path | None:
+    """مسیرِ نصبِ ComfyUI را از گزینه یا متغیرِ `COMFYUI_DIR` می‌خواند؛ اگر وجود نداشت None."""
     raw = given or os.environ.get("COMFYUI_DIR") or ""
     return Path(raw) if raw and Path(raw).exists() else None
 
@@ -87,22 +90,28 @@ def _extract(archive: zipfile.ZipFile, target: Path) -> None:
 
 
 def _python(root: Path) -> Path | None:
+    """پایتونِ توکارِ ComfyUI (`python_embeded/python.exe`) یا None."""
     embedded = root / "python_embeded" / "python.exe"
     return embedded if embedded.exists() else None
 
 
 class Command(BaseCommand):
+    """دستورِ مدیریتیِ جنگو: لب‌خوانی (LatentSync) را روی ComfyUI همین سیستم نصب می‌کند."""
+
     help = "لب‌خوانی (LatentSync) را روی ComfyUI همین سیستم نصب می‌کند"
 
     def add_arguments(self, parser):
+        """گزینه‌ها و آرگومان‌های خطِ فرمانِ دستور را تعریف می‌کند: --comfyui-dir، --check، --english."""
         parser.add_argument("--comfyui-dir", help="پوشه‌ی ComfyUI (یا متغیر COMFYUI_DIR)")
         parser.add_argument("--check", action="store_true", help="فقط بررسی؛ کد خروج ۱ اگر چیزی کم است")
         parser.add_argument("--english", action="store_true", help="پیام‌ها به انگلیسی (برای start.bat)")
 
     def say(self, persian: str, english: str) -> None:
+        """پیام را فارسی یا انگلیسی چاپ می‌کند."""
         self.stdout.write(english if self.english else persian)
 
     def handle(self, *args, **options):
+        """بررسی یا نصبِ لب‌خوانی (LatentSync) روی ComfyUI؛ `--check` فقط می‌گوید چه چیزی کم است."""
         self.english = bool(options["english"] or options["check"])
         root = _comfy_root(options.get("comfyui_dir"))
         if root is None:
@@ -129,6 +138,7 @@ class Command(BaseCommand):
     # ------------------------------------------------------------ check
 
     def missing(self, root: Path) -> list[str]:
+        """فهرستِ چیزهای نصب‌نشدهٔ لازم برای لب‌خوانی (نود، مدل‌ها) را برمی‌گرداند."""
         node = _custom_nodes(root) / NODE_FOLDER
         lines = []
         if not (node / "nodes.py").exists():
@@ -147,6 +157,7 @@ class Command(BaseCommand):
     # ------------------------------------------------------------ install
 
     def install(self, root: Path) -> None:
+        """نودِ LatentSync و وابستگی‌هایش را در پوشهٔ custom_nodes نصب می‌کند."""
         nodes = _custom_nodes(root)
         node = nodes / NODE_FOLDER
         if not (node / "nodes.py").exists():

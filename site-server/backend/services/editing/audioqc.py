@@ -1,4 +1,7 @@
-"""Quality control of a RENDERED mix: is the same speech playing twice, is the music on top of the voice, is the left channel
+"""کنترلِ کیفیتِ میکسِ «رندرشده»: آیا یک گفتار دو بار پخش می‌شود (پژواک)؟ آیا موسیقی روی صدا نشسته؟ آیا
+کانال چپ وارونهٔ راست است؟ توابع: `echo_report`، `channel_report`، `loudness_stats`.
+
+Quality control of a RENDERED mix: is the same speech playing twice, is the music on top of the voice, is the left channel
 the right one's opposite?
 
 Why this exists (1405/08/22, the owner: «خروجی همزمان پخش می‌شود، صداها روی هم می‌افتند و چیزی نمی‌شود فهمید»).  Three different
@@ -78,6 +81,7 @@ def _whiten(x: np.ndarray) -> np.ndarray:
 
 
 def _acorr(x: np.ndarray, lo: int, hi: int) -> np.ndarray:
+    """خودهمبستگیِ سیگنال در بازهٔ تأخیر `[lo, hi]` (برای کشفِ پژواک/تکرار)."""
     n = len(x)
     size = 1 << int(np.ceil(np.log2(2 * n)))
     spec = np.fft.rfft(x, size)
@@ -128,6 +132,7 @@ def echo_report(x: np.ndarray, sr: int = SR) -> dict:
 
 
 def channel_report(left: np.ndarray, right: np.ndarray) -> dict:
+    """مقایسهٔ کانال چپ و راست (ترازِ هر کدام، همبستگی، یک‌طرفه‌بودن) به صورتِ dict."""
     n = min(len(left), len(right))
     if n < SR:
         return {"corr": None, "out_of_phase": False}
@@ -139,12 +144,14 @@ def channel_report(left: np.ndarray, right: np.ndarray) -> dict:
 
 
 def level_db(x: np.ndarray) -> float:
+    """ترازِ RMS به دسی‌بل (−۱۲۰ برای خالی)."""
     if not len(x):
         return -120.0
     return round(float(20 * np.log10(np.sqrt(np.mean(x.astype(np.float64) ** 2)) + 1e-9)), 1)
 
 
 def peak_db(x: np.ndarray) -> float:
+    """قله‌ٔ دامنه به دسی‌بل (−۱۲۰ برای خالی)."""
     if not len(x):
         return -120.0
     return round(float(20 * np.log10(np.max(np.abs(x)) + 1e-9)), 1)

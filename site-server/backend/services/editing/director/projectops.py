@@ -1,4 +1,9 @@
-"""Timeline operations on the project JSON — the Python twin of `frontend/.../manual/model.ts`.
+"""عملیاتِ خط زمان روی JSON پروژه — همتای پایتونیِ `frontend/.../manual/model.ts`: ساختِ پروژه
+(`new_project`)، تراک‌ها (`add_track`، `main_track`، …)، کلیپ‌ها (`text_clip`، `split_all`،
+`delete_clips`)، سرعت و کلیدفریم (`set_speed`، `set_keys`) و محاسبهٔ طول/برخورد. همهٔ ابزارهای
+کارگردان از این توابع استفاده می‌کنند.
+
+Timeline operations on the project JSON — the Python twin of `frontend/.../manual/model.ts`.
 
 The manual editor edits a project in the browser; the director edits the SAME JSON on the server, so what the AI builds is an
 ordinary, fully editable project (never a flattened render). These are the pure helpers; `tools.py` composes them into the
@@ -36,6 +41,7 @@ def uid(project: dict | None = None, prefix: str = "c") -> str:
 
 
 def ids_of(project: dict) -> set[str]:
+    """مجموعهٔ همهٔ شناسه‌های موجود در پروژه (تراک‌ها و کلیپ‌ها) برای ساختِ شناسهٔ یکتا."""
     out = {t.get("id") for t in project.get("tracks", [])}
     for t in project.get("tracks", []):
         out |= {c.get("id") for c in t.get("clips", [])}
@@ -43,6 +49,7 @@ def ids_of(project: dict) -> set[str]:
 
 
 def new_project(preset: str = "reel", fps: int | None = None) -> dict:
+    """پروژهٔ خالی با قابِ پیش‌تنظیمِ `preset` (پیش‌فرض reel) و fps اختیاری."""
     f = PRESETS.get(preset, PRESETS["reel"])
     p = {"format": {"width": f["width"], "height": f["height"], "fps": fps or f["fps"], "preset": preset if preset in PRESETS else "reel"},
          "tracks": [], "global_ops": [], "markers": [], "inout": None}
@@ -55,12 +62,16 @@ def new_project(preset: str = "reel", fps: int | None = None) -> dict:
 
 
 def set_format(project: dict, preset: str, fps: int | None = None) -> None:
+    """قابِ پروژه (عرض/ارتفاع/fps) را به پیش‌تنظیمِ داده‌شده تغییر می‌دهد."""
     f = PRESETS[preset]
     project["format"] = {"width": f["width"], "height": f["height"], "fps": fps or project.get("format", {}).get("fps", 30) or 30,
                          "preset": preset}
 
 
 def add_track(project: dict, kind: str, *, name: str | None = None, role: str = "", at_end: bool | None = None) -> dict:
+    """تراکِ تازه‌ای از نوعِ `kind` (نام و نقشِ اختیاری، در انتها یا ابتدا) به پروژه می‌افزاید و dict
+    آن را برمی‌گرداند.
+    """
     n = sum(1 for t in project["tracks"] if t["kind"] == kind) + 1
     default = {"video": f"تصویر {n}", "audio": f"صدا {n}", "text": f"متن {n}"}[kind]
     track = {"id": uid(project, "t"), "kind": kind, "name": name or default, "muted": False, "locked": False, "clips": []}
@@ -79,20 +90,24 @@ def add_track(project: dict, kind: str, *, name: str | None = None, role: str = 
 
 
 def video_tracks(project: dict) -> list[dict]:
+    """تراک‌های تصویریِ پروژه."""
     return [t for t in project["tracks"] if t["kind"] == "video"]
 
 
 def main_track(project: dict) -> dict:
+    """تراکِ تصویریِ اصلی (اولی؛ اگر نبود ساخته می‌شود)."""
     vt = video_tracks(project)
     return vt[0] if vt else add_track(project, "video")
 
 
 def overlay_track(project: dict) -> dict:
+    """تراکِ روکش (دومین تراکِ تصویری؛ اگر نبود ساخته می‌شود)."""
     vt = video_tracks(project)
     return vt[1] if len(vt) > 1 else add_track(project, "video")
 
 
 def text_track(project: dict, *, caption: bool = False) -> dict:
+    """تراکِ متن (یا زیرنویس اگر `caption=True`)؛ اگر نبود ساخته می‌شود."""
     for t in project["tracks"]:
         if t["kind"] == "text" and bool(t.get("caption")) == caption:
             return t
@@ -103,6 +118,7 @@ def text_track(project: dict, *, caption: bool = False) -> dict:
 
 
 def audio_track(project: dict, role: str) -> dict:
+    """تراکِ صوتی با نقشِ `role` (voice/music/sfx/…)؛ اگر نبود ساخته می‌شود."""
     for t in project["tracks"]:
         if t["kind"] == "audio" and t.get("role") == role:
             return t
@@ -114,6 +130,7 @@ def audio_track(project: dict, role: str) -> dict:
 
 
 def ramp_len(c: dict) -> float:
+    """طولِ کلیپ پس از اعمالِ تغییرِ سرعتِ پله‌ای (ramp)."""
     ramp = c.get("ramp") or []
     speeds = tl.ramp_speeds(ramp) if len(ramp) >= 2 else []
     span = float(c["end"]) - float(c["start"])
@@ -124,6 +141,7 @@ def ramp_len(c: dict) -> float:
 
 
 def clip_length(c: dict) -> float:
+    """مدتِ نمایشِ کلیپ (متن: duration؛ رسانه: با سرعت و ramp)."""
     if c.get("type") == "text":
         return float(c.get("duration") or 0)
     if c.get("freeze") or c.get("kind") == "image":
@@ -132,14 +150,17 @@ def clip_length(c: dict) -> float:
 
 
 def clip_end(c: dict) -> float:
+    """لحظهٔ پایانِ کلیپ روی خط زمان."""
     return float(c["at"]) + clip_length(c)
 
 
 def project_length(project: dict) -> float:
+    """طولِ پروژه = پایانِ آخرین کلیپِ همهٔ تراک‌ها."""
     return max([clip_end(c) for t in project["tracks"] for c in t["clips"]] or [0.0])
 
 
 def find(project: dict, cid: str):
+    """کلیپِ `cid` را در همهٔ تراک‌ها می‌یابد."""
     for t in project["tracks"]:
         for c in t["clips"]:
             if c.get("id") == cid:
@@ -148,10 +169,12 @@ def find(project: dict, cid: str):
 
 
 def sort_track(track: dict) -> None:
+    """کلیپ‌های تراک را بر اساسِ زمانِ شروع مرتب می‌کند."""
     track["clips"].sort(key=lambda c: float(c["at"]))
 
 
 def overlaps(track: dict, at: float, length: float, ignore: Iterable[str] = ()) -> bool:
+    """آیا بازهٔ `[at, at+length]` با کلیپی از تراک (به‌جز `ignore`) هم‌پوشانی دارد؟"""
     skip = set(ignore)
     return any(c["id"] not in skip and at < clip_end(c) - EPS and at + length > float(c["at"]) + EPS for c in track["clips"])
 
@@ -174,6 +197,7 @@ def free_spot(track: dict, at: float, length: float, ignore: Iterable[str] = ())
 
 
 def end_of(track: dict) -> float:
+    """پایانِ آخرین کلیپِ تراک."""
     return max([clip_end(c) for c in track["clips"]] or [0.0])
 
 
@@ -202,6 +226,7 @@ def media_clip(project: dict, item: dict, at: float, *, start: float = 0.0, end:
 
 
 def text_clip(project: dict, text: str, at: float, duration: float, **extra) -> dict:
+    """کلیپِ متنِ تازه (id یکتا، متن، آغاز، مدت و فیلدهای اضافه) می‌سازد."""
     c = {"id": uid(project, "x"), "type": "text", "text": text, "at": round(float(at), 3), "duration": round(float(duration), 3),
          "position": "bottom", "size": 6, "color": "#ffffff", "box": True, "opacity": 1, "label": text[:20]}
     c.update({k: v for k, v in extra.items() if v is not None})
@@ -311,6 +336,7 @@ def split(project: dict, cid: str, t: float, links: dict | None = None) -> str |
 
 
 def split_all(project: dict, ids: list[str], t: float) -> list[str]:
+    """کلیپ‌های `ids` (و پیوسته‌هایشان) را در لحظهٔ `t` می‌شکند؛ شناسهٔ تکه‌های تازه را برمی‌گرداند."""
     links: dict = {}
     made = []
     for cid in ids:
@@ -321,6 +347,7 @@ def split_all(project: dict, ids: list[str], t: float) -> list[str]:
 
 
 def linked_ids(project: dict, ids: Iterable[str]) -> list[str]:
+    """شناسه‌ها را با کلیپ‌های پیوسته (تصویر و صدای یک منبع) گسترش می‌دهد."""
     ids = list(ids)
     links = set()
     allc = [c for t in project["tracks"] for c in t["clips"]]
@@ -335,11 +362,13 @@ def linked_ids(project: dict, ids: Iterable[str]) -> list[str]:
 
 
 def linked_ids_clips(project: dict, ids: Iterable[str]) -> list[dict]:
+    """همان `linked_ids` ولی خودِ کلیپ‌ها."""
     keep = set(linked_ids(project, ids))
     return [c for t in project["tracks"] for c in t["clips"] if c["id"] in keep]
 
 
 def delete_clips(project: dict, ids: Iterable[str], ripple: bool = False) -> int:
+    """کلیپ‌ها (و پیوسته‌ها) را حذف می‌کند (در صورتِ `ripple` بقیه جلو می‌آیند)؛ تعدادِ حذف‌شده."""
     gone = set(linked_ids(project, ids))
     removed = []
     for t in project["tracks"]:
@@ -427,15 +456,18 @@ def close_gaps(track: dict, start_at: float = 0.0) -> None:
 
 
 def set_speed(c: dict, speed: float) -> None:
+    """سرعتِ کلیپ را (بین ۰٫۲۵ و ۴) می‌گذارد و ramp را پاک می‌کند."""
     c["speed"] = round(max(0.25, min(4.0, speed)), 3)
     c["ramp"] = []
 
 
 def timeline_to_source(c: dict, t: float) -> float:
+    """زمانِ خط زمان را به زمانِ منبعِ کلیپ تبدیل می‌کند."""
     return _src_time_at(c, t)
 
 
 def source_to_timeline(c: dict, s: float) -> float:
+    """زمانِ منبع را به زمانِ خط زمانِ کلیپ تبدیل می‌کند."""
     span = float(c["end"]) - float(c["start"])
     if span <= 0:
         return float(c["at"])
@@ -449,10 +481,12 @@ def source_to_timeline(c: dict, s: float) -> float:
 
 
 def key(t: float, v: float, e: str = "linear") -> dict:
+    """یک کلیدفریم `{t, v, e}` با گرد کردنِ مقدارها."""
     return {"t": round(float(t), 3), "v": round(float(v), 4), "e": e}
 
 
 def set_keys(c: dict, channel: str, keys: list[dict]) -> None:
+    """کلیدفریم‌های یک کانال (`px`، `py`، `scale`، …) را روی کلیپ می‌گذارد."""
     kf = c.setdefault("kf", {})
     if keys:
         kf[channel] = sorted(keys, key=lambda k: k["t"])

@@ -1,3 +1,8 @@
+"""آزمون‌های «ai» — موضوع: عمومی (18 آزمون در 4 کلاس).
+کلاس‌ها: AnalyzeEndpointTests، AnalyzeTaskTests، MarketAnalysisTests، EmbeddingsTests.
+اجرا: `python manage.py test apps.ai.tests`
+"""
+
 from django.test import override_settings
 from unittest.mock import MagicMock, patch
 
@@ -27,7 +32,10 @@ VALID_INTELLIGENCE = {
 
 
 class AnalyzeEndpointTests(APITestCase):
+    """مجموعهٔ آزمون‌های «Analyze Endpoint Tests» (پایه: APITestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Alice Shop")
         self.product = Product.objects.create(store=self.store, name="کفش اسپرت")
@@ -35,6 +43,7 @@ class AnalyzeEndpointTests(APITestCase):
 
     @patch("apps.ai.views.analyze_product_task")
     def test_analyze_returns_202_and_creates_job(self, mock_task):
+        """آزمون: analyze returns 202 and creates job. وضعیتِ مورد انتظار: 202."""
         mock_task.delay.return_value = MagicMock(id="celery-id-1")
         resp = self.client.post(f"/api/v1/products/{self.product.id}/analyze/")
         self.assertEqual(resp.status_code, 202, resp.content)
@@ -45,6 +54,7 @@ class AnalyzeEndpointTests(APITestCase):
 
     @patch("apps.ai.views.analyze_product_task")
     def test_broker_unavailable_marks_job_failed(self, mock_task):
+        """آزمون: broker unavailable marks job failed. وضعیتِ مورد انتظار: 503."""
         mock_task.delay.side_effect = OSError("connection refused")
         resp = self.client.post(f"/api/v1/products/{self.product.id}/analyze/")
         self.assertEqual(resp.status_code, 503)
@@ -52,6 +62,7 @@ class AnalyzeEndpointTests(APITestCase):
         self.assertEqual(job.state, Job.State.FAILED)
 
     def test_cannot_analyze_foreign_product(self):
+        """آزمون: cannot analyze foreign product. وضعیتِ مورد انتظار: 404."""
         bob = User.objects.create_user("bob", password="Str0ngPass!x")
         bob_store = Store.objects.create(owner=bob, name="Bob Shop")
         foreign = Product.objects.create(store=bob_store, name="B1")
@@ -59,6 +70,7 @@ class AnalyzeEndpointTests(APITestCase):
         self.assertEqual(resp.status_code, 404)
 
     def test_intelligence_is_empty_not_an_error_before_analysis(self):
+        """آزمون: intelligence is empty not an error before analysis. وضعیتِ مورد انتظار: 200."""
         # a product that was never analyzed is a normal state; 404 here used to
         # print a red error in the browser console on every page load
         resp = self.client.get(f"/api/v1/products/{self.product.id}/intelligence/")
@@ -66,13 +78,17 @@ class AnalyzeEndpointTests(APITestCase):
         self.assertIsNone(resp.data)
 
     def test_market_analysis_is_empty_not_an_error_before_research(self):
+        """آزمون: market analysis is empty not an error before research. وضعیتِ مورد انتظار: 200."""
         resp = self.client.get(f"/api/v1/products/{self.product.id}/market-analysis/")
         self.assertEqual(resp.status_code, 200)
         self.assertIsNone(resp.data)
 
 
 class AnalyzeTaskTests(APITestCase):
+    """مجموعهٔ آزمون‌های «Analyze Task Tests» (پایه: APITestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Alice Shop")
         self.product = Product.objects.create(
@@ -85,6 +101,7 @@ class AnalyzeTaskTests(APITestCase):
     @patch("apps.ai.tasks.vision_provider")
     @patch("apps.ai.tasks.text_provider")
     def test_successful_analysis_creates_intelligence(self, mock_text, mock_vision):
+        """آزمون: successful analysis creates intelligence. وضعیتِ مورد انتظار: 200."""
         provider = mock_text.return_value
         mock_vision.return_value = provider
         provider.generate_json.return_value = (VALID_INTELLIGENCE, "{}")
@@ -106,6 +123,7 @@ class AnalyzeTaskTests(APITestCase):
     @patch("apps.ai.tasks.vision_provider")
     @patch("apps.ai.tasks.text_provider")
     def test_malformed_output_fails_job(self, mock_text, mock_vision):
+        """آزمون: malformed output fails job."""
         provider = mock_text.return_value
         mock_vision.return_value = provider
         provider.generate_json.side_effect = OllamaMalformedOutput("not json")
@@ -122,6 +140,7 @@ class AnalyzeTaskTests(APITestCase):
     @patch("apps.ai.tasks.vision_provider")
     @patch("apps.ai.tasks.text_provider")
     def test_validation_failure_fails_job(self, mock_text, mock_vision):
+        """آزمون: validation failure fails job."""
         provider = mock_text.return_value
         mock_vision.return_value = provider
         provider.generate_json.return_value = ({"summary": "فقط خلاصه"}, "{}")
@@ -149,7 +168,10 @@ VALID_MARKET = {
 
 
 class MarketAnalysisTests(APITestCase):
+    """مجموعهٔ آزمون‌های «Market Analysis Tests» (پایه: APITestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Alice Shop")
         self.product = Product.objects.create(store=self.store, name="کفش اسپرت")
@@ -157,6 +179,7 @@ class MarketAnalysisTests(APITestCase):
 
     @patch("apps.ai.views.analyze_market_task")
     def test_market_analyze_returns_202_and_creates_job(self, mock_task):
+        """آزمون: market analyze returns 202 and creates job. وضعیتِ مورد انتظار: 202."""
         mock_task.delay.return_value = MagicMock(id="celery-id-2")
         resp = self.client.post(
             f"/api/v1/products/{self.product.id}/market-analysis/",
@@ -171,11 +194,13 @@ class MarketAnalysisTests(APITestCase):
         )
 
     def test_market_get_is_empty_not_an_error_before_analysis(self):
+        """آزمون: market get is empty not an error before analysis. وضعیتِ مورد انتظار: 200."""
         resp = self.client.get(f"/api/v1/products/{self.product.id}/market-analysis/")
         self.assertEqual(resp.status_code, 200)
         self.assertIsNone(resp.data)
 
     def test_cannot_analyze_foreign_product_market(self):
+        """آزمون: cannot analyze foreign product market. وضعیتِ مورد انتظار: 404."""
         bob = User.objects.create_user("bob", password="Str0ngPass!x")
         bob_store = Store.objects.create(owner=bob, name="Bob Shop")
         foreign = Product.objects.create(store=bob_store, name="B1")
@@ -199,6 +224,7 @@ class MarketAnalysisTests(APITestCase):
     @patch("services.research.web.research_product")
     @patch("apps.ai.tasks.text_provider")
     def test_market_task_creates_research(self, mock_provider_cls, mock_research):
+        """آزمون: market task creates research. وضعیتِ مورد انتظار: 200."""
         mock_research.return_value = dict(self.SAMPLE_WEB)
         provider = mock_provider_cls.return_value
         provider.generate_json.return_value = (dict(VALID_MARKET), "{}")
@@ -227,6 +253,7 @@ class MarketAnalysisTests(APITestCase):
     @patch("services.research.web.research_product")
     @patch("apps.ai.tasks.text_provider")
     def test_market_task_validation_failure(self, mock_provider_cls, mock_research):
+        """آزمون: market task validation failure."""
         mock_research.return_value = {"fetched_at": "x", "query": "q", "sources": [], "items": []}
         provider = mock_provider_cls.return_value
         provider.generate_json.return_value = ({"strategy_summary": "ناقص"}, "{}")
@@ -248,6 +275,7 @@ class EmbeddingsTests(APITestCase):
     """Semantic product search: OFF by default, transparent fallback on failure."""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Alice Shop")
         self.shoe = Product.objects.create(
@@ -259,6 +287,7 @@ class EmbeddingsTests(APITestCase):
         self.client.force_authenticate(user=self.user)
 
     def test_disabled_by_default_returns_empty_and_keyword_fallback(self):
+        """آزمون: disabled by default returns empty and keyword fallback."""
         from services.ai.embeddings import semantic_product_ids
         from apps.customers.agent import relevant_products
 
@@ -267,6 +296,7 @@ class EmbeddingsTests(APITestCase):
         self.assertEqual(products[0].id, self.shoe.id)  # keyword retrieval still works
 
     def test_rebuild_endpoint_rejected_when_disabled(self):
+        """آزمون: rebuild endpoint rejected when disabled. وضعیتِ مورد انتظار: 400."""
         resp = self.client.post(f"/api/v1/stores/{self.store.id}/embeddings/rebuild/")
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.data["error"]["code"], "embeddings_disabled")
@@ -275,12 +305,14 @@ class EmbeddingsTests(APITestCase):
         self.assertEqual(resp.data["embedded"], 0)
 
     def _enable(self):
+        """ابزارِ کمکیِ آزمون: enable."""
         from django.conf import settings
 
         return patch.dict(settings.UPMARKET_AI, {"EMBEDDINGS_ENABLED": True})
 
     @patch("services.ai.embeddings.requests.post")
     def test_semantic_search_ranks_by_cosine(self, mock_post):
+        """آزمون: semantic search ranks by cosine."""
         from services.ai.embeddings import ensure_product_embedding, semantic_product_ids
 
         vectors = {
@@ -289,6 +321,7 @@ class EmbeddingsTests(APITestCase):
         }
 
         def fake_post(url, json=None, timeout=None):
+            """ابزارِ کمکیِ درونیِ آزمون: fake post."""
             batch = []
             for text in json["input"]:
                 key = "کفش" if "کفش" in text else "کیف"
@@ -314,6 +347,7 @@ class EmbeddingsTests(APITestCase):
 
     @patch("services.ai.embeddings.requests.post")
     def test_embedding_failure_falls_back_to_keywords(self, mock_post):
+        """آزمون: embedding failure falls back to keywords."""
         import requests as requests_lib
 
         from apps.customers.agent import relevant_products
@@ -331,6 +365,7 @@ class EmbeddingsTests(APITestCase):
 
     @patch("services.ai.embeddings.requests.post")
     def test_unchanged_product_not_reembedded(self, mock_post):
+        """آزمون: unchanged product not reembedded."""
         from services.ai.embeddings import ensure_product_embedding
 
         mock_post.return_value = MagicMock(

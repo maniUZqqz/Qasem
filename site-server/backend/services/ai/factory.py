@@ -1,4 +1,8 @@
-"""Turn a resolved provider row into a usable client.
+"""ساختِ کلاینتِ قابل‌استفاده از یک ردیفِ ارائه‌دهنده: می‌داند «چگونه» با Ollama، ComfyUI یا API سازگار
+با OpenAI صحبت کند، ولی «آیا» اجازه دارد یا نه را gateway تعیین می‌کند. توابع: `build`، `unchecked`،
+`health`.
+
+Turn a resolved provider row into a usable client.
 
 This module knows *how* to speak to Ollama, ComfyUI or an OpenAI-compatible
 API. It deliberately does not decide *whether* a given store's data may go

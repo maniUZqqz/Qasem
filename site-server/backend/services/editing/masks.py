@@ -1,4 +1,7 @@
-"""Free-form (Bézier) masks. §23.4
+"""ماسک‌های آزاد (Bézier): مسیرِ بسته از نقاطی با لنگر و دو دسته؛ `clean_points`، `flatten`،
+`render_png`، `render_cached` ⇒ تصویرِ ماسک.
+
+Free-form (Bézier) masks. §23.4
 
 A mask is a closed path of points; each point has an anchor and two handles (offsets from the anchor), all as FRACTIONS
 of the clip's box:
@@ -28,6 +31,7 @@ CACHE_KEEP = 200
 
 
 def _num(value, lo, hi, default):
+    """مقدار را به عدد در `[lo, hi]` درمی‌آورد؛ نامعتبر ⇒ `default`."""
     try:
         x = float(value)
     except (TypeError, ValueError):
@@ -96,10 +100,12 @@ def render_png(mask: dict, width: int, height: int, out_path) -> Path:
 
 
 def mask_dir() -> Path:
+    """پوشهٔ ماسک‌های رندرشده (`MEDIA_ROOT/generated/editing/masks`)."""
     return Path(settings.MEDIA_ROOT) / "generated" / "editing" / "masks"
 
 
 def render_cached(mask: dict, width: int, height: int) -> Path:
+    """ماسک را (با کش بر پایهٔ محتوا) به PNG با اندازهٔ داده‌شده می‌سازد و مسیر را برمی‌گرداند."""
     w, h = max(8, min(MAX_SIDE, int(width))), max(8, min(MAX_SIDE, int(height)))
     key = hashlib.sha1(json.dumps([mask["points"], mask.get("feather", 0), bool(mask.get("invert")), w, h], sort_keys=True).encode()).hexdigest()[:20]
     path = mask_dir() / f"{key}.png"

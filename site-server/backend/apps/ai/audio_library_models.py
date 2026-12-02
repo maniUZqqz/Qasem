@@ -1,4 +1,7 @@
-"""The shop's audio library: every voice-over, ambience and music bed made in the «صدا» section.
+"""کتابخانهٔ صدای فروشگاه: مدلِ `AudioAsset` برای هر صدای ساخته‌شده (گویندگی، فضاسازی، موسیقی) با
+وضعیتِ PENDING/READY/FAILED.
+
+The shop's audio library: every voice-over, ambience and music bed made in the «صدا» section.
 
 A row is made the moment a generator is pressed (status PENDING), so a long job on a processing node survives
 a closed tab: the panel asks again later and the row picks up the node's output (services.audio.studio.sync).
@@ -12,12 +15,23 @@ from apps.common.models import TimeStampedModel
 
 
 class AudioAsset(TimeStampedModel):
+    """مدلِ «صدای کتابخانه‌ی فروشگاه» — جدولِ دیتابیس.
+    فیلدها: store→Store، created_by→AUTH_USER_MODEL، kind «نوع»، status «وضعیت»، title «عنوان»، text
+    «متن یا توضیح»، prompt «ورودیِ موتور»، params «تنظیمات»، engine «موتور»، voice_label «صدا»،
+    cloned_voice→ClonedVoice، license «مجوز»، commercial «استفادهٔ تجاری مجاز»، job_uid «کارِ سرورِ
+    پردازش» … (+6).
+    """
+
     class Kind(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Kind`: SPEECH='SPEECH'، SFX='SFX'، MUSIC='MUSIC'."""
+
         SPEECH = "SPEECH", "گفتار"
         SFX = "SFX", "صدای محیط و افکت"
         MUSIC = "MUSIC", "موسیقیِ زمینه"
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Status`: PENDING='PENDING'، RUNNING='RUNNING'، READY='READY'، FAILED='FAILED'."""
+
         PENDING = "PENDING", "در صف"
         RUNNING = "RUNNING", "در حالِ ساخت"
         READY = "READY", "آماده"
@@ -51,14 +65,20 @@ class AudioAsset(TimeStampedModel):
     used_in = models.JSONField(default=list, blank=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «صدای کتابخانه‌ی فروشگاه»؛ ترتیب ['-created_at']؛ 1 ایندکس."""
+
         verbose_name = "صدای کتابخانه‌ی فروشگاه"
         verbose_name_plural = "کتابخانه‌ی صداهای فروشگاه‌ها"
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["store", "kind", "saved"])]
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.get_kind_display()} · {self.title or
+        self.text[:40]} · {self.get_status…`.
+        """
         return f"{self.get_kind_display()} · {self.title or self.text[:40]} · {self.get_status_display()}"
 
     @property
     def final(self) -> bool:
+        """True اگر کار تمام شده (آماده یا ناموفق)."""
         return self.status in (self.Status.READY, self.Status.FAILED)

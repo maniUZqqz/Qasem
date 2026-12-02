@@ -1,4 +1,8 @@
-"""Persian pronunciation layer: normaliser + phonetic layer + per-engine output.
+"""لایهٔ تلفظِ فارسی پیش از هر موتورِ صدا: متن را نرمال می‌کند (اعداد، تاریخ، اختصارها)، تلفظِ واژه‌ها
+را از واژه‌نامه/قاعده می‌یابد، اضافه (ezafe) را تشخیص می‌دهد و برای موتورِ صدا آماده می‌کند. نقطهٔ
+ورود: pipeline.py.
+
+Persian pronunciation layer: normaliser + phonetic layer + per-engine output.
 
     from services.audio import fa_pron
     out = fa_pron.for_engine("قیمت ۲۵۰,۰۰۰ تومان", "piper", dictionary=store_dict)

@@ -34,6 +34,7 @@ SEARCH_LIMIT = 20
 
 
 def _search(channel: str, query: str) -> list[dict]:
+    """جست‌وجوی `query` در کانالِ `channel` (دیجی‌کالا/باسلام/ترب) با منبعِ مربوط در `web.SOURCES`."""
     return web.SOURCES[channel](query, SEARCH_LIMIT)
 
 
@@ -99,6 +100,7 @@ def check_products(products, channels=CHANNELS, workers: int = 6) -> dict:
     results: dict[int, dict[str, dict]] = {p.pk: {} for p in products}
 
     def run(pair):
+        """برای یک جفتِ (محصول، کانال) جست‌وجو و نتیجهٔ حضور را برمی‌گرداند."""
         product, channel = pair
         price = float(product.price) if getattr(product, "price", None) else None
         return product.pk, channel, presence(channel, product.name, price)

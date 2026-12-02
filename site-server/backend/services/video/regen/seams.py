@@ -21,10 +21,12 @@ WIDTH = 320
 
 
 def _gray(frames: list) -> list:
+    """فریم‌های RGB را به خاکستریِ float32 تبدیل می‌کند."""
     return [cv2.cvtColor(f, cv2.COLOR_RGB2GRAY).astype(np.float32) for f in frames]
 
 
 def ssim(a: np.ndarray, b: np.ndarray) -> float:
+    """شباهتِ ساختاری (SSIM) دو تصویرِ خاکستری."""
     c1, c2 = (0.01 * 255) ** 2, (0.03 * 255) ** 2
     mu_a, mu_b = cv2.GaussianBlur(a, (11, 11), 1.5), cv2.GaussianBlur(b, (11, 11), 1.5)
     saa = cv2.GaussianBlur(a * a, (11, 11), 1.5) - mu_a ** 2
@@ -35,11 +37,13 @@ def ssim(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def _flow_mag(dis, a: np.ndarray, b: np.ndarray) -> float:
+    """میانگینِ بزرگیِ جریانِ نوری (DIS) بین دو فریم."""
     f = dis.calc(a.astype(np.uint8), b.astype(np.uint8), None)
     return float(np.sqrt((f ** 2).sum(axis=2)).mean())
 
 
 def verdict(ratio: float, excess: float) -> str:
+    """حکمِ درز از نسبتِ جهش و مازادِ آن: دیده نمی‌شود/مرزی/دیده می‌شود."""
     if ratio <= 1.6 or excess < 2.0:
         return "invisible"
     if ratio <= 2.5 or excess < 3.0:
@@ -51,6 +55,9 @@ LABELS = {"invisible": "نامحسوس", "slight": "کمی محسوس", "visible
 
 
 def measure(base, base_info: dict, result, result_info: dict, start: int, end: int, *, window: int = 24) -> dict:
+    """درزهای ابتدا و انتهای تکهٔ جایگزین را با SSIM و جریان نوری می‌سنجد (پنجرهٔ `window` فریم) و dict
+    نتیجه می‌دهد.
+    """
     n = base_info["n_frames"]
     b, a = start - 1, end + 1
     lo, hi = max(0, b - window), min(n - 1, a + window)
@@ -60,6 +67,7 @@ def measure(base, base_info: dict, result, result_info: dict, start: int, end: i
     org = _gray(media.read_frames(base, base_info, lo, count, width=WIDTH, height=h))
 
     def diff(frames, i):  # گذارِ i-1 ⇐ i (اندیسِ مطلق)
+        """میانگینِ اختلافِ مطلقِ دو فریمِ متوالی (اندیسِ مطلق)."""
         return float(np.abs(frames[i - lo] - frames[i - 1 - lo]).mean())
 
     outside = [i for i in range(lo + 1, hi + 1) if i <= b or i > a]
@@ -71,6 +79,7 @@ def measure(base, base_info: dict, result, result_info: dict, start: int, end: i
     dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_FAST)
 
     def seam(i: int) -> dict:
+        """سنجشِ یک درز (اختلاف نسبت به همسایه‌ها و حکم)."""
         d = diff(res, i)
         s = ssim(res[i - lo], res[i - 1 - lo])
         near = [k for k in (i - 2, i - 1, i + 1, i + 2) if lo + 1 <= k <= hi]

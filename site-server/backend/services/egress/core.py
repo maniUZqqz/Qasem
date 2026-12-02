@@ -1,4 +1,8 @@
-"""Which way does a call to an outside service leave this server? One answer, in one place.
+"""«تماس با سرویسِ بیرونی از کدام راه خارج شود؟» — جایی واحد: `route_for(service)` می‌گوید مستقیم یا از
+کدام پراکسی؛ `session_for`/`get`/`post`/`request` تماس را از همان مسیر می‌زنند. وضعیتِ مسیرها از
+جدول‌های `apps.egress` (EgressRoute، EgressSwitch) با کشِ کوتاه می‌آید.
+
+Which way does a call to an outside service leave this server? One answer, in one place.
 
 ``route_for("telegram")`` says «direct» or «through proxy X». Everything below turns that answer into a working HTTP call:
 
@@ -38,6 +42,10 @@ DEFAULT_TIMEOUT = 30
 
 @dataclass(frozen=True)
 class Route:
+    """مسیرِ خروجِ یک سرویس (dataclass): سرویس، پراکسی (نام، نوع، میزبان، پورت، کاربر/رمز) یا مستقیم؛
+    رمز در repr نمی‌آید.
+    """
+
     service: str
     proxy_id: int | None = None
     name: str = ""
@@ -49,10 +57,12 @@ class Route:
 
     @property
     def proxied(self) -> bool:
+        """True اگر از پراکسی می‌گذرد (میزبان و نوع تنظیم شده)."""
         return bool(self.host and self.scheme)
 
     @property
     def is_socks(self) -> bool:
+        """True اگر نوعِ پراکسی socks باشد."""
         return self.scheme.startswith("socks")
 
     def url(self) -> str:
@@ -69,12 +79,14 @@ class Route:
         return f"{self.scheme}://{host}:{self.port}" if self.proxied else ""
 
     def __repr__(self) -> str:  # never the password, never the user name
+        """نمایشِ امن (بدونِ رمز و نامِ کاربری)."""
         return f"Route({self.service!r}, {self.public() or 'direct'})"
 
     __str__ = __repr__
 
 
 def direct(service: str = "") -> Route:
+    """مسیرِ «مستقیم» برای یک سرویس."""
     return Route(service=service or "")
 
 
@@ -85,6 +97,7 @@ _LOCK = threading.Lock()
 
 
 def _ttl() -> float:
+    """عمرِ کشِ مسیرها (ثانیه)؛ در آزمون‌ها صفر."""
     if getattr(settings, "IS_TEST", False):
         return 0.0                  # a rolled-back test row must never be remembered by the next test
     return float(getattr(settings, "EGRESS_CACHE_SECONDS", 5))
@@ -96,6 +109,7 @@ def invalidate() -> None:
 
 
 def _load() -> dict[str, Route]:
+    """همهٔ مسیرهای فعال را از دیتابیس می‌خواند: `{سرویس: Route}` با توجه به کلیدِ خاموش/روشنِ کلی."""
     from apps.egress.models import EgressRoute, EgressSwitch
 
     if EgressSwitch.objects.filter(pk=1, enabled=False).exists():
@@ -136,6 +150,7 @@ def route_for(service: str | None) -> Route:
 
 
 def service_for_url(url: str) -> str | None:
+    """میان‌بر برای `catalog.service_for_url`."""
     return catalog.service_for_url(url)
 
 
@@ -151,6 +166,7 @@ class EgressSession(requests.Session):
     """A ``requests.Session`` that leaves through ``route`` (or direct), ignores the process environment and says Persian."""
 
     def __init__(self, route: Route | None = None):
+        """نشستِ `requests` که از مسیرِ داده‌شده (پراکسی HTTP/SOCKS یا مستقیم) عبور می‌کند."""
         super().__init__()
         self.trust_env = False                      # HTTP_PROXY / NO_PROXY / .netrc of the process are NOT consulted
         self.egress_route = route or direct()
@@ -164,6 +180,7 @@ class EgressSession(requests.Session):
                 self.proxies = {"http": proxy, "https": proxy}
 
     def request(self, method, url, **kwargs):
+        """درخواست را با timeout پیش‌فرض می‌فرستد و خطای پراکسی را به `EgressError` فارسی تبدیل می‌کند."""
         kwargs.setdefault("timeout", DEFAULT_TIMEOUT)
         route = self.egress_route
         try:
@@ -183,10 +200,12 @@ class EgressSession(requests.Session):
 
 
 def session_for(service: str | None) -> EgressSession:
+    """`EgressSession` برای یک سرویس."""
     return EgressSession(route_for(service))
 
 
 def session_for_url(url: str) -> EgressSession:
+    """`EgressSession` برای مقصدِ یک نشانی."""
     return EgressSession(route_for_url(url))
 
 
@@ -199,22 +218,27 @@ def request(service: str | None, method: str, url: str, **kwargs) -> requests.Re
 
 
 def get(service: str | None, url: str, **kwargs) -> requests.Response:
+    """GET از طریقِ مسیرِ سرویس (`request(service, "get", ...)`)."""
     return request(service, "get", url, **kwargs)
 
 
 def post(service: str | None, url: str, **kwargs) -> requests.Response:
+    """POST از طریقِ مسیرِ سرویس."""
     return request(service, "post", url, **kwargs)
 
 
 def request_for_url(method: str, url: str, **kwargs) -> requests.Response:
+    """درخواست با تشخیصِ خودکارِ سرویس از نشانی."""
     return request(catalog.service_for_url(url), method, url, **kwargs)
 
 
 def get_for_url(url: str, **kwargs) -> requests.Response:
+    """GET با تشخیصِ سرویس از نشانی."""
     return request_for_url("get", url, **kwargs)
 
 
 def post_for_url(url: str, **kwargs) -> requests.Response:
+    """POST با تشخیصِ سرویس از نشانی."""
     return request_for_url("post", url, **kwargs)
 
 
@@ -239,6 +263,7 @@ def httpx_client(route: Route | None, **kwargs):
 
 
 def client_for(service: str | None, **kwargs):
+    """کلاینتِ httpx برای سرویس (از همان مسیر)."""
     return httpx_client(route_for(service), **kwargs)
 
 

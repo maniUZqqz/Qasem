@@ -1,4 +1,7 @@
-"""
+"""نوشتنِ متنِ فارسی روی پوسترهای تولیدشده (فاز ۹): مدل‌های انتشار نمی‌توانند خطِ فارسی را درست بسازند،
+پس متن را با PIL (و در صورتِ وجودِ raqm راست‌به‌چپ) روی تصویر می‌گذاریم: `add_poster_text`،
+`shape_rtl`، `format_price_fa`، `to_persian_digits`.
+
 Persian text overlay for generated posters (Phase 9 / beter.md #4).
 
 Diffusion models cannot render Persian script — they produce garbled
@@ -37,10 +40,13 @@ _HAS_RAQM = features.check("raqm")
 
 
 class OverlayError(Exception):
+    """خطای نوشتنِ متن روی تصویر (فونت/تصویر نامعتبر)."""
+
     pass
 
 
 def _find_font(candidates) -> str:
+    """اولین فونتِ موجود از فهرستِ مسیرها؛ نبودنِ همه ⇒ `OverlayError`."""
     for path in candidates:
         if path and Path(path).is_file():
             return path
@@ -58,10 +64,12 @@ def shape_rtl(text: str) -> str:
 
 
 def _draw_kwargs():
+    """آرگومان‌های رسم: جهتِ rtl و زبانِ fa اگر raqm در دسترس است، وگرنه خالی."""
     return {"direction": "rtl", "language": "fa"} if _HAS_RAQM else {}
 
 
 def _fit_font(draw, text, font_path, max_width, start_size, min_size=18):
+    """بزرگ‌ترین اندازهٔ فونت (از `start_size` تا `min_size`) که متن در `max_width` جا شود."""
     size = start_size
     while size > min_size:
         font = ImageFont.truetype(font_path, size)

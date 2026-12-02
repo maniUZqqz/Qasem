@@ -1,4 +1,8 @@
-"""Trends: freshness, honesty about sources, and the rule that kills most ideas.
+"""آزمون‌های «ai» — موضوع: trends (30 آزمون در 4 کلاس).
+کلاس‌ها: FetchTests، FreshnessTests، SuggestionTests، TrendAPITests.
+اجرا: `python manage.py test apps.ai.tests_trends`
+
+Trends: freshness, honesty about sources, and the rule that kills most ideas.
 
 Two properties carry the weight.
 
@@ -41,19 +45,27 @@ RSS = b"""<?xml version="1.0"?>
 
 
 class FetchTests(TestCase):
+    """مجموعهٔ آزمون‌های «Fetch Tests» (پایه: TestCase)."""
+
     def _response(self, content=RSS, status=200):
+        """ابزارِ کمکیِ آزمون: response."""
         class Fake:
+            """مجموعهٔ آزمون‌های «Fake»."""
+
             def __init__(self):
+                """سازندهٔ ابزارِ کمکیِ آزمون."""
                 self.content = content
                 self.status_code = status
 
             def raise_for_status(self):
+                """ابزارِ کمکیِ آزمون: raise for status."""
                 if self.status_code >= 400:
                     raise source.requests.HTTPError("boom")
 
         return Fake()
 
     def test_trends_are_read_from_the_published_feed(self):
+        """آزمون: trends are read from the published feed."""
         with patch.object(source.requests, "get", return_value=self._response()):
             rows = source.fetch_region("IR")
         self.assertEqual([r["title"] for r in rows], ["پاییز", "شب یلدا"])
@@ -73,9 +85,11 @@ class FetchTests(TestCase):
                 source.fetch_region("IR")
 
     def test_one_region_failing_does_not_lose_the_others(self):
+        """آزمون: one region failing does not lose the others."""
         calls = []
 
         def sometimes(*args, **kwargs):
+            """ابزارِ کمکیِ درونیِ آزمون: sometimes."""
             calls.append(kwargs.get("params", {}).get("geo"))
             if len(calls) == 1:
                 raise source.requests.RequestException("down")
@@ -87,6 +101,7 @@ class FetchTests(TestCase):
         self.assertEqual(len(result["problems"]), 1)
 
     def test_an_unknown_region_is_refused(self):
+        """آزمون: an unknown region is refused. خطای مورد انتظار: ValueError."""
         with self.assertRaises(ValueError):
             source.fetch_region("XX")
 
@@ -99,17 +114,22 @@ class FetchTests(TestCase):
 
 
 class FreshnessTests(TestCase):
+    """مجموعهٔ آزمون‌های «Freshness Tests» (پایه: TestCase)."""
+
     def test_a_trend_from_today_is_current(self):
+        """آزمون: a trend from today is current."""
         trend = Trend.objects.create(title="پاییز", seen_at=timezone.now())
         self.assertFalse(trend.is_stale)
 
     def test_a_trend_from_last_week_is_not(self):
+        """آزمون: a trend from last week is not."""
         old = Trend.objects.create(
             title="نوروز", seen_at=timezone.now() - timedelta(days=7),
         )
         self.assertTrue(old.is_stale)
 
     def test_stale_trends_are_not_returned_as_current(self):
+        """آزمون: stale trends are not returned as current."""
         Trend.objects.create(
             title="نوروز", seen_at=timezone.now() - timedelta(days=7),
         )
@@ -131,7 +151,10 @@ class FreshnessTests(TestCase):
 
 
 class SuggestionTests(TestCase):
+    """مجموعهٔ آزمون‌های «Suggestion Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         owner = User.objects.create_user("trend-owner", password="x")
         self.store = Store.objects.create(owner=owner, name="فروشگاه کفش")
         self.product = Product.objects.create(
@@ -140,12 +163,14 @@ class SuggestionTests(TestCase):
         self.trend = Trend.objects.create(title="دو ماراتن", seen_at=timezone.now())
 
     def _suggest(self, ideas):
+        """ابزارِ کمکیِ آزمون: suggest."""
         with patch(
             "apps.ai.services.recorded_json_call", return_value=({"ideas": ideas}, None),
         ):
             return engine.suggest(self.store)
 
     def _idea(self, **overrides):
+        """ابزارِ کمکیِ آزمون: idea."""
         return {
             "trend_id": self.trend.pk,
             "product_id": self.product.pk,
@@ -157,6 +182,7 @@ class SuggestionTests(TestCase):
         }
 
     def test_a_well_connected_idea_is_kept(self):
+        """آزمون: a well connected idea is kept."""
         result = self._suggest([self._idea()])
         self.assertEqual(len(result["ideas"]), 1)
 
@@ -168,15 +194,19 @@ class SuggestionTests(TestCase):
         self.assertEqual(result["dropped"], 1)
 
     def test_an_empty_reason_is_thrown_away(self):
+        """آزمون: an empty reason is thrown away."""
         self.assertEqual(self._suggest([self._idea(why="")])["ideas"], [])
 
     def test_a_trend_the_model_invented_is_thrown_away(self):
+        """آزمون: a trend the model invented is thrown away."""
         self.assertEqual(self._suggest([self._idea(trend_id=9999)])["ideas"], [])
 
     def test_an_empty_idea_is_thrown_away(self):
+        """آزمون: an empty idea is thrown away."""
         self.assertEqual(self._suggest([self._idea(idea="")])["ideas"], [])
 
     def test_an_unknown_kind_falls_back_rather_than_failing(self):
+        """آزمون: an unknown kind falls back rather than failing."""
         result = self._suggest([self._idea(kind="HOLOGRAM")])
         self.assertEqual(result["ideas"][0].kind, TrendIdea.Kind.VIDEO)
 
@@ -187,6 +217,7 @@ class SuggestionTests(TestCase):
         self.assertLessEqual(len(result["ideas"]), engine.MAX_IDEAS)
 
     def test_yesterdays_open_ideas_are_replaced_not_accumulated(self):
+        """آزمون: yesterdays open ideas are replaced not accumulated."""
         self._suggest([self._idea()])
         self._suggest([self._idea(idea="ایده‌ی تازه")])
         self.assertEqual(
@@ -203,12 +234,14 @@ class SuggestionTests(TestCase):
         self.assertTrue(TrendIdea.objects.filter(pk=used.pk).exists())
 
     def test_a_shop_with_no_products_is_told_what_to_do(self):
+        """آزمون: a shop with no products is told what to do."""
         Product.objects.all().delete()
         result = engine.suggest(self.store)
         self.assertEqual(result["ideas"], [])
         self.assertIn("محصول", result["note"])
 
     def test_no_fresh_trends_is_not_an_error(self):
+        """آزمون: no fresh trends is not an error."""
         Trend.objects.update(seen_at=timezone.now() - timedelta(days=7))
         result = engine.suggest(self.store)
         self.assertEqual(result["ideas"], [])
@@ -217,7 +250,10 @@ class SuggestionTests(TestCase):
 
 @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
 class TrendAPITests(TestCase):
+    """مجموعهٔ آزمون‌های «Trend APITests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.owner = User.objects.create_user("trend-api", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه ترند")
         self.product = Product.objects.create(
@@ -228,17 +264,20 @@ class TrendAPITests(TestCase):
         self.trend = Trend.objects.create(title="پاییز", seen_at=timezone.now())
 
     def _idea(self, **overrides):
+        """ابزارِ کمکیِ آزمون: idea."""
         return TrendIdea.objects.create(
             store=self.store, trend=self.trend, product=self.product,
             idea="ویدیوی پاییزی", why="کفش پاییزی می‌فروشید", **overrides,
         )
 
     def test_the_page_says_which_sources_it_could_reach(self):
+        """آزمون: the page says which sources it could reach."""
         body = self.client.get(self.base).json()
         self.assertTrue(body["sources"])
         self.assertIn("instagram", [s["key"] for s in body["sources"]])
 
     def test_stale_trends_are_not_shown(self):
+        """آزمون: stale trends are not shown."""
         Trend.objects.update(seen_at=timezone.now() - timedelta(days=7))
         self.assertEqual(self.client.get(self.base).json()["trends"], [])
 
@@ -261,6 +300,7 @@ class TrendAPITests(TestCase):
         self.assertEqual(response.status_code, 409)
 
     def test_an_idea_with_no_product_cannot_be_generated(self):
+        """آزمون: an idea with no product cannot be generated. وضعیتِ مورد انتظار: 400."""
         idea = self._idea()
         idea.product = None
         idea.save()
@@ -268,16 +308,19 @@ class TrendAPITests(TestCase):
         self.assertEqual(response.status_code, 400)
 
     def test_dismissing_an_idea_keeps_it_out_of_the_list(self):
+        """آزمون: dismissing an idea keeps it out of the list."""
         idea = self._idea()
         self.client.post(f"{self.base}ideas/{idea.pk}/dismiss/")
         self.assertEqual(self.client.get(self.base).json()["ideas"], [])
 
     def test_a_stranger_sees_nothing(self):
+        """آزمون: a stranger sees nothing. وضعیتِ مورد انتظار: 404."""
         stranger = User.objects.create_user("trend-stranger", password="x")
         self.client.force_login(stranger)
         self.assertEqual(self.client.get(self.base).status_code, 404)
 
     def test_another_shops_idea_is_invisible(self):
+        """آزمون: another shops idea is invisible. وضعیتِ مورد انتظار: 404."""
         other_owner = User.objects.create_user("trend-other", password="x")
         other = Store.objects.create(owner=other_owner, name="دیگری")
         foreign = TrendIdea.objects.create(
@@ -287,6 +330,7 @@ class TrendAPITests(TestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_a_dead_trend_source_reports_a_service_error_not_a_crash(self):
+        """آزمون: a dead trend source reports a service error not a crash. وضعیتِ مورد انتظار: 503."""
         with patch.object(engine, "refresh", side_effect=RuntimeError("down")):
             response = self.client.post(
                 self.base, {"regions": ["IR"]}, content_type="application/json",

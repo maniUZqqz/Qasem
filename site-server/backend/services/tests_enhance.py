@@ -1,4 +1,9 @@
-"""The finishing pass, and the product-only rule for generated scenes.
+"""آزمون‌های «services» — موضوع: enhance (26 آزمون در 8 کلاس).
+کلاس‌ها: FakeScene، TargetSizeTests، BuildFiltersTests، EnhanceSafetyTests، EnhanceRealTests،
+PeopleRuleTests، ScriptValidatorTests، StripReasoningTests.
+اجرا: `python manage.py test services.tests_enhance`
+
+The finishing pass, and the product-only rule for generated scenes.
 
 Two complaints about one video (script 1, «قهوه», 1405/07/29): "the quality
 is low" and "someone came out of nowhere — a woman with a man's hands grabbed
@@ -33,6 +38,7 @@ OWNER_SCENE_3 = (
 
 
 def _has_ffmpeg() -> bool:
+    """ابزارِ کمکیِ آزمون: has ffmpeg."""
     return Path(FFMPEG).exists() or shutil.which(FFMPEG) is not None
 
 
@@ -40,7 +46,10 @@ requires_ffmpeg = unittest.skipUnless(_has_ffmpeg(), "ffmpeg not installed")
 
 
 class FakeScene:
+    """مجموعهٔ آزمون‌های «Fake Scene»."""
+
     def __init__(self, **kwargs):
+        """سازندهٔ ابزارِ کمکیِ آزمون."""
         self.index = kwargs.pop("index", 2)
         self.visual_prompt = kwargs.pop("visual_prompt", "")
         self.motion_prompt = kwargs.pop("motion_prompt", "")
@@ -50,6 +59,7 @@ class FakeScene:
 
 
 def product(name, **extra):
+    """ابزارِ کمکیِ آزمون: product."""
     return SimpleNamespace(name=name, short_description=extra.get("short", ""),
                            category=None, tags=extra.get("tags", []))
 
@@ -59,26 +69,35 @@ SHOE = product("کفش اسپرت")
 
 
 class TargetSizeTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Target Size Tests» (پایه: SimpleTestCase)."""
+
     def test_wan_frame_covers_720p(self):
         """832×480 is within 3% of 16:9: cover 1280×720 and crop, no stretch."""
         self.assertEqual(enhance.target_size(832, 480), (1280, 720, "cover"))
 
     def test_portrait_is_kept_portrait(self):
+        """آزمون: portrait is kept portrait."""
         self.assertEqual(enhance.target_size(480, 832), (720, 1280, "cover"))
 
     def test_other_shapes_keep_their_aspect(self):
+        """آزمون: other shapes keep their aspect."""
         w, h, mode = enhance.target_size(480, 480)
         self.assertEqual((w, h, mode), (720, 720, "fit"))
 
     def test_already_big_enough_is_left_alone(self):
+        """آزمون: already big enough is left alone."""
         self.assertEqual(enhance.target_size(1920, 1080)[2], "none")
 
 
 class BuildFiltersTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Build Filters Tests» (پایه: SimpleTestCase)."""
+
     def cfg(self, **over):
+        """ابزارِ کمکیِ آزمون: cfg."""
         return {**enhance.config(), **over}
 
     def test_full_chain_for_a_wan_segment(self):
+        """آزمون: full chain for a wan segment."""
         chain, applied, shape = enhance.build_filters(
             {"width": 832, "height": 480, "fps": 16}, self.cfg(),
         )
@@ -98,6 +117,7 @@ class BuildFiltersTests(SimpleTestCase):
         self.assertEqual(applied, ["denoise", "deband", "interpolate_mci", "upscale", "sharpen"])
 
     def test_no_interpolation_when_already_smooth(self):
+        """آزمون: no interpolation when already smooth."""
         chain, applied, shape = enhance.build_filters(
             {"width": 832, "height": 480, "fps": 30}, self.cfg(fps=30),
         )
@@ -105,6 +125,7 @@ class BuildFiltersTests(SimpleTestCase):
         self.assertEqual(shape["fps"], 30)
 
     def test_interpolation_can_be_switched_off(self):
+        """آزمون: interpolation can be switched off."""
         _, applied, _ = enhance.build_filters(
             {"width": 832, "height": 480, "fps": 16}, self.cfg(interpolation="off"),
         )
@@ -113,11 +134,15 @@ class BuildFiltersTests(SimpleTestCase):
 
 
 class EnhanceSafetyTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Enhance Safety Tests» (پایه: SimpleTestCase)."""
+
     def test_disabled_keeps_the_source(self):
+        """آزمون: disabled keeps the source."""
         result = enhance.enhance("/nonexistent.mp4", "/tmp/x.mp4", cfg={"enabled": False})
         self.assertFalse(result.ok)
 
     def test_unreadable_source_never_raises(self):
+        """آزمون: unreadable source never raises."""
         with tempfile.TemporaryDirectory() as tmp:
             bad = Path(tmp) / "bad.mp4"
             bad.write_bytes(b"not a video")
@@ -131,6 +156,7 @@ class EnhanceRealTests(SimpleTestCase):
     """Run the real chain on a tiny clip shaped like a Wan segment."""
 
     def test_doubles_fps_upscales_keeps_length_and_audio(self):
+        """آزمون: doubles fps upscales keeps length and audio."""
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / "seg.mp4"
             subprocess.run(
@@ -158,12 +184,16 @@ class EnhanceRealTests(SimpleTestCase):
 
 
 class PeopleRuleTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «People Rule Tests» (پایه: SimpleTestCase)."""
+
     def test_coffee_is_not_worn_and_a_shoe_is(self):
+        """آزمون: coffee is not worn and a shoe is."""
         self.assertFalse(scene_state.people_fit(COFFEE))
         self.assertTrue(scene_state.people_fit(SHOE))
         self.assertTrue(scene_state.people_fit(product("کیف‌های چرمی")))
 
     def test_the_hand_and_the_smile_are_cut_out(self):
+        """آزمون: the hand and the smile are cut out."""
         two = scene_state.without_people_text(OWNER_SCENE_2)
         three = scene_state.without_people_text(OWNER_SCENE_3)
         for text in (two, three):
@@ -172,14 +202,17 @@ class PeopleRuleTests(SimpleTestCase):
             self.assertIn("no text", text)
 
     def test_a_coffee_scene_with_a_hand_is_product_only(self):
+        """آزمون: a coffee scene with a hand is product only."""
         scene = FakeScene(visual_prompt=OWNER_SCENE_2, state={"characters": ["hand"]})
         self.assertFalse(scene_state.people_allowed(scene, COFFEE))
 
     def test_a_scene_the_shop_marked_for_a_speaker_may_show_one(self):
+        """آزمون: a scene the shop marked for a speaker may show one."""
         scene = FakeScene(visual_prompt=OWNER_SCENE_3, speaker_on_camera=True)
         self.assertTrue(scene_state.people_allowed(scene, COFFEE))
 
     def test_a_worn_product_may_show_its_wearer(self):
+        """آزمون: a worn product may show its wearer."""
         scene = FakeScene(visual_prompt="A woman walks in the street wearing the shoe")
         self.assertTrue(scene_state.people_allowed(scene, SHOE))
 
@@ -204,6 +237,7 @@ class PeopleRuleTests(SimpleTestCase):
         self.assertIn("warm", positive)
 
     def test_allowed_people_keep_the_old_prompt(self):
+        """آزمون: allowed people keep the old prompt."""
         scene = FakeScene(visual_prompt="A runner wearing the shoe", state={"characters": ["runner"]})
         positive, negative = scene_state.compile_prompt(scene, None, allow_people=True)
         self.assertNotIn(scene_state.PRODUCT_ONLY, positive)
@@ -211,11 +245,13 @@ class PeopleRuleTests(SimpleTestCase):
         self.assertNotIn(scene_state.NO_PEOPLE_NEGATIVE, negative)
 
     def test_nothing_left_falls_back_to_the_product(self):
+        """آزمون: nothing left falls back to the product."""
         scene = FakeScene(visual_prompt="A smiling woman holds it")
         positive, _ = scene_state.compile_prompt(scene, None, allow_people=False, product=COFFEE)
         self.assertIn("product from the reference photo", positive)
 
     def test_continuity_carries_nobody_forward(self):
+        """آزمون: continuity carries nobody forward."""
         state = scene_state.without_people(SceneState(characters=["a woman"], clothing=["red coat"],
                                                       objects=["mug"]))
         self.assertEqual(state.characters, [])
@@ -224,10 +260,14 @@ class PeopleRuleTests(SimpleTestCase):
 
 
 class ScriptValidatorTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Script Validator Tests» (پایه: SimpleTestCase)."""
+
     def script(self, *scenes):
+        """ابزارِ کمکیِ آزمون: script."""
         return {"concept": "c", "cta": "x", "scenes": list(scenes)}
 
     def test_visual_under_another_key_is_used(self):
+        """آزمون: visual under another key is used."""
         parsed = self.script({"visual": "A red mug on a wooden table", "camera": "slow orbit",
                               "narration": "n"})
         ok, problems = script_prompts.validate_video_script(parsed, 5, product=COFFEE)
@@ -238,6 +278,7 @@ class ScriptValidatorTests(SimpleTestCase):
         self.assertTrue(parsed["repairs"])
 
     def test_missing_visual_is_built_from_the_product_not_dropped(self):
+        """آزمون: missing visual is built from the product not dropped."""
         parsed = self.script({"narration": "قهوه ما", "duration": 5},
                              {"narration": "همین حالا", "duration": 5})
         ok, problems = script_prompts.validate_video_script(parsed, 5, product=COFFEE)
@@ -248,6 +289,7 @@ class ScriptValidatorTests(SimpleTestCase):
             self.assertIn("camera only", scene["motion_prompt"])
 
     def test_owner_script_loses_its_person(self):
+        """آزمون: owner script loses its person."""
         parsed = self.script(
             {"visual_prompt": "A steaming cup of coffee on a wooden table", "motion_prompt": "slow push-in",
              "narration": "a", "transition": "NEW_SCENE"},
@@ -265,19 +307,25 @@ class ScriptValidatorTests(SimpleTestCase):
         self.assertEqual(parsed["scenes"][1]["motion_prompt"], "gentle orbit around the coffee cup")
 
     def test_a_worn_product_keeps_its_model(self):
+        """آزمون: a worn product keeps its model."""
         parsed = self.script({"visual_prompt": "A woman walks wearing the shoe", "people": True,
                               "motion_prompt": "tracking shot", "narration": "a"})
         script_prompts.validate_video_script(parsed, 5, product=SHOE)
         self.assertIn("woman", parsed["scenes"][0]["visual_prompt"])
 
     def test_the_prompt_forbids_invented_people(self):
+        """آزمون: the prompt forbids invented people."""
         self.assertEqual(script_prompts.VIDEO_SCRIPT_PROMPT_VERSION, "7")
 
 
 class StripReasoningTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Strip Reasoning Tests» (پایه: SimpleTestCase)."""
+
     def test_orphan_closing_tag_from_qwq_template(self):
+        """آزمون: orphan closing tag from qwq template."""
         text = 'Let me draft {"scenes": []} first... </think>\n{"concept": "c"}'
         self.assertEqual(strip_reasoning(text), '{"concept": "c"}')
 
     def test_full_block_still_removed(self):
+        """آزمون: full block still removed."""
         self.assertEqual(strip_reasoning('<think>x</think>{"a": 1}'), '{"a": 1}')

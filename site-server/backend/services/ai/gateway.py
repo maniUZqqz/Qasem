@@ -1,4 +1,8 @@
-"""The one door between business logic and any AI provider.
+"""تنها دروازهٔ بینِ منطقِ کسب‌وکار و هر ارائه‌دهندهٔ AI. کدِ زیرِ `apps/` خودش کلاینت نمی‌سازد؛ برای
+یک قابلیت «از طرفِ یک فروشگاه» از gateway می‌خواهد و gateway سیاستِ داده‌ٔ فروشگاه (`Policy`) را
+اجرا می‌کند. توابع: `policy_for`، `check`، `resolve`، `client`، `text_provider`.
+
+The one door between business logic and any AI provider.
 
 Nothing under `apps/` builds an AI client itself. It asks the gateway for a
 capability *on behalf of a store*, and the gateway decides which provider may
@@ -65,6 +69,7 @@ class PolicyBlocked(GatewayError):
     """
 
     def __init__(self, message: str, capability: str, reasons: list[str] | None = None):
+        """خطای «سیاستِ داده اجازه نداد»؛ پیام، قابلیتِ درخواستی و دلیل‌ها را نگه می‌دارد."""
         super().__init__(message)
         self.capability = capability
         self.reasons = reasons or []
@@ -80,6 +85,7 @@ class Policy:
 
     @property
     def label(self) -> str:
+        """برچسبِ فارسیِ حالتِ سیاست (مثلاً «فقط لوکال»)."""
         return _MODE_LABEL.get(self.mode, self.mode)
 
 
@@ -125,6 +131,9 @@ def _row_for(resolved: providers.Resolved):
 
 
 def _allowed_data_for(resolved: providers.Resolved) -> list[str]:
+    """انواعِ داده‌ای که این ارائه‌دهنده اجازهٔ دیدن دارد (از ردیفِ `ModelProvider`)؛ ارائه‌دهندهٔ
+    بی‌ردیف ⇒ پیش‌فرض.
+    """
     row = _row_for(resolved)
     if row is not None:
         return row.effective_allowed_data
@@ -136,6 +145,7 @@ def _allowed_data_for(resolved: providers.Resolved) -> list[str]:
 
 
 def _is_approved(resolved: providers.Resolved) -> bool:
+    """آیا ارائه‌دهنده تأییدشده است؟ ارائه‌دهندهٔ لوکال همیشه بله؛ بیرونی فقط اگر ردیفش `is_approved` باشد."""
     if resolved.is_local:
         return True
     row = _row_for(resolved)

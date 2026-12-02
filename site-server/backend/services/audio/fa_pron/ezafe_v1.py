@@ -1,4 +1,7 @@
-"""THE ROUND-3 ALGORITHM, KEPT ONLY SO THE "BEFORE" NUMBERS OF THE EZAFE CHECK CAN BE REPRODUCED (ezafe_gold.measure).
+"""الگوریتمِ دورِ ۳ اضافه — فقط نگه‌داشته شده تا اعدادِ «پیش» در سنجشِ اضافه (`ezafe_gold.measure`)
+بازتولید شود. هیچ‌چیزِ محصول آن را import نمی‌کند.
+
+THE ROUND-3 ALGORITHM, KEPT ONLY SO THE "BEFORE" NUMBERS OF THE EZAFE CHECK CAN BE REPRODUCED (ezafe_gold.measure).
 
 Nothing in the product imports this module any more: ezafe.py replaced it with a conservative one. It is the version that said
 «چغرِ برنامه» and «علیِ کتاب»; see docs/pronunciation/ezafe-fa.md.
@@ -79,10 +82,12 @@ COPULAS = {D.canon(w) for w in (
 
 
 def _is_verbish(w: str, tag: str) -> bool:
+    """True اگر واژه شبیهِ فعل است (برچسبِ V یا الگوی `_VERBISH`)."""
     return tag == "V" or bool(_VERBISH.match(w))
 
 
 def can_take(token_text: str, tag: str, source: str) -> bool:
+    """آیا واژه می‌تواند اضافه بگیرد؟ (برچسب‌های فعل/قید و فهرستِ «بدونِ اضافه» نه)"""
     key = D.canon(token_text)
     if key in _NO_EZAFE or tag in ("F", "V"):
         return False
@@ -94,6 +99,7 @@ def can_take(token_text: str, tag: str, source: str) -> bool:
 
 
 def can_follow(token_text: str, tag: str) -> bool:
+    """آیا واژهٔ بعدی می‌تواند بعد از اضافه بیاید؟ (ضمیرها نه)"""
     key = D.canon(token_text)
     if key in _PRONOUNS:
         return True

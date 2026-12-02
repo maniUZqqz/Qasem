@@ -1,4 +1,7 @@
-"""GET /api/v1/panel/flags/ — وضعیتِ دسته‌ها/صفحه‌ها/قابلیت‌های پنل برای کاربرِ واردشده.
+"""ویویِ `flags`: درختِ دسته‌ها ⇒ صفحه‌ها ⇒ قابلیت‌ها با وضعیتِ فعال برای کاربرِ جاری؛ پنلِ React با آن
+منو و قابلیت‌ها را نشان یا پنهان می‌کند.
+
+GET /api/v1/panel/flags/ — وضعیتِ دسته‌ها/صفحه‌ها/قابلیت‌های پنل برای کاربرِ واردشده.
 
 پاسخ هم درختی است (برای منو) و هم تخت (برای گِیت‌ها):
   {"sections": [...], "pages": {"analytics": true, ...}, "features": {"studio.video": false, ...}}
@@ -14,6 +17,10 @@ from .models import PanelSection
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def flags(request):
+    """GET (نیازمندِ ورود): همهٔ دسته‌ها/صفحه‌ها/قابلیت‌ها را برمی‌گرداند. هر مورد فقط وقتی `enabled`
+    است که خودش و والدش روشن باشند و (اگر `staff_only` است) کاربر از کارکنان باشد.
+    خروجی: {sections: [...درختی...], pages: {key: bool}, features: {key: bool}}.
+    """
     staff = bool(request.user.is_staff)
     sections, pages, features = [], {}, {}
     qs = PanelSection.objects.prefetch_related("pages__features").order_by("order", "key")

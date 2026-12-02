@@ -1,4 +1,7 @@
-"""Provider registry.
+"""ثبتِ درگاه‌ها: `get_provider(key)` تنها راهِ گرفتنِ یک درگاه است؛ `available_providers()` فقط
+درگاه‌های پیکربندی‌شده، و `default_provider_key()` درگاهِ پیش‌فرض.
+
+Provider registry.
 
 `get_provider()` is the only way the rest of the code obtains a gateway, so
 there is exactly one place that decides what is available and whether it is
@@ -17,6 +20,7 @@ _CLASSES = [ZarinPalProvider, ManualTransferProvider, SandboxProvider]
 
 
 def all_providers() -> list[PaymentProvider]:
+    """نمونه‌ای از هر درگاهِ ثبت‌شده (پیکربندی‌شده یا نه)."""
     return [cls() for cls in _CLASSES]
 
 
@@ -26,6 +30,7 @@ def available_providers() -> list[PaymentProvider]:
 
 
 def get_provider(key: str) -> PaymentProvider:
+    """درگاهِ `key` را برمی‌گرداند؛ ناشناخته یا پیکربندی‌نشده ⇒ `PaymentError` با پیامِ فارسی."""
     for provider in all_providers():
         if provider.key == key:
             if not provider.is_configured():

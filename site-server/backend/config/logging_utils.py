@@ -19,6 +19,9 @@ class UtcFormatter(logging.Formatter):
     converter = time.gmtime
 
     def formatTime(self, record, datefmt=None):  # noqa: N802 (API of logging)
+        """زمانِ هر خطِ لاگ را به‌صورت `YYYY-MM-DD HH:MM:SS` + `Z` (UTC) برمی‌گرداند؛ `datefmt` نادیده
+        گرفته می‌شود.
+        """
         text = time.strftime("%Y-%m-%d %H:%M:%S", self.converter(record.created))
         return f"{text}Z"
 
@@ -27,6 +30,9 @@ class RequestInfoFilter(logging.Filter):
     """به هر رکورد `path` و `user_id` و `method` می‌افزاید (از `record.request` که django.request می‌گذارد؛ وگرنه «-»)."""
 
     def filter(self, record: logging.LogRecord) -> bool:
+        """به هر رکوردِ لاگ فیلدهای `path`، `method` و `user_id` را از request (اگر هست) اضافه می‌کند
+        تا قالبِ لاگ بتواند آن‌ها را چاپ کند. همیشه True برمی‌گرداند (چیزی را حذف نمی‌کند).
+        """
         request = getattr(record, "request", None)
         record.path = getattr(request, "path", None) or "-"
         record.method = getattr(request, "method", None) or "-"
@@ -61,20 +67,28 @@ class QuietPeriodicTasksFilter(logging.Filter):
     """
 
     def __init__(self, names: frozenset[str] | set[str] | None = None, max_interval: float = 1800.0):
+        """`names` فهرستِ نامِ تسک‌های پرتکرار (اختیاری؛ پیش‌فرض از CELERY_BEAT_SCHEDULE) و
+        `max_interval` بیشینهٔ فاصلهٔ اجرا (ثانیه) برای «پرتکرار» حساب شدن.
+        """
         super().__init__()
         self._names = frozenset(names) if names is not None else None
         self.max_interval = max_interval
 
     @property
     def names(self) -> frozenset[str]:
+        """فهرستِ نامِ تسک‌های پرتکرار؛ در اولین استفاده از برنامهٔ beat محاسبه و ذخیره می‌شود (تنبل)."""
         if self._names is None:
             self._names = frozenset(noisy_task_names(self.max_interval))
         return self._names
 
     def is_noisy(self, task: str) -> bool:
+        """True اگر نامِ تسک در فهرستِ پرتکرارها باشد یا نامِ آخرش با `poll_` شروع شود."""
         return task in self.names or task.rsplit(".", 1)[-1].startswith("poll_")
 
     def filter(self, record: logging.LogRecord) -> bool:
+        """رکوردهای INFO مربوط به «دریافت/موفقیتِ» تسک‌های پرتکرار را حذف می‌کند (False)؛ هشدار/خطا و
+        تسک‌های دیگر همیشه می‌مانند.
+        """
         if record.levelno > logging.INFO:
             return True
         task = _task_name(record)
@@ -94,6 +108,9 @@ def _interval_seconds(schedule) -> float | None:
 
 
 def noisy_task_names(max_interval: float = 1800.0) -> set[str]:
+    """از `CELERY_BEAT_SCHEDULE` نامِ تسک‌هایی را برمی‌گرداند که هر `max_interval` ثانیه یا کمتر اجرا
+    می‌شوند (برای ساکت‌کردنِ لاگ‌شان)؛ خروجی یک مجموعهٔ رشته‌ها.
+    """
     from django.conf import settings
 
     names: set[str] = set()

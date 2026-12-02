@@ -1,4 +1,7 @@
-"""Composition for the automatic reframe: WHERE in the frame the subject should sit, not only whether the window follows it.
+"""ترکیب‌بندیِ بازقاب‌گیریِ خودکار: سوژه کجای کادر بنشیند (نه فقط اینکه پنجره دنبالش کند):
+`window_target`، `targets`، `lead_directions`، `describe`.
+
+Composition for the automatic reframe: WHERE in the frame the subject should sit, not only whether the window follows it.
 
 `reframe.plan` already follows a face / motion / saliency with a camera operator's discipline (dead zone, speed limit, low-pass).  What
 it aimed at was the subject's CENTRE — which puts a head in the middle of a vertical frame with a lot of ceiling above it and chops the
@@ -29,6 +32,7 @@ FULL_LEAD_SPEED = 0.12
 
 
 def clamp(v: float, lo: float, hi: float) -> float:
+    """مقدار را در `[lo, hi]` نگه می‌دارد."""
     return max(lo, min(hi, v))
 
 

@@ -1,4 +1,7 @@
-"""Versioned prompt for platform-specific caption generation (Phase 10)."""
+"""پرامپتِ نسخه‌دار برای کپشنِ ویژهٔ هر پلتفرم (فاز ۱۰): `build_captions_prompt` و `validate_captions`.
+
+Versioned prompt for platform-specific caption generation (Phase 10).
+"""
 import json
 
 from .product_analysis import brand_context, product_context
@@ -21,6 +24,9 @@ REQUIRED_CAPTION_KEYS = ["platform", "short", "medium", "long", "hashtags", "cta
 def build_captions_prompt(
     product, intelligence, platforms, tone, objective, subject=None, avoid_ctas=None,
 ) -> str:
+    """متنِ پرامپت را می‌سازد: اطلاعاتِ محصول و هوشِ محصول، پلتفرم‌ها، لحن، هدف، موضوعِ پستِ مشخص و
+    CTAهایی که نباید تکرار شوند. خروجیِ مورد انتظار: JSON.
+    """
     intelligence_part = ""
     if intelligence is not None:
         intelligence_part = "\n\nAI product intelligence:\n" + json.dumps(

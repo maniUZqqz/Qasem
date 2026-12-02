@@ -1,4 +1,7 @@
-"""From "a speech engine's output" to "a voice-over".
+"""از «خروجیِ موتورِ گفتار» تا «صدای گوینده»: صدای خامِ TTS نشانه‌هایی دارد (رامبل زیرِ صدا، تیزیِ
+بالا، ترازِ ناهمگون)؛ `voice_chain` زنجیرهٔ فیلتر و `polish_voice` آن را اعمال می‌کند.
+
+From "a speech engine's output" to "a voice-over".
 
 Raw TTS audio has tells that a listener hears without being able to name:
 rumble below the voice, harsh «س» and «ش», a level that jumps between
@@ -38,6 +41,9 @@ CHAIN = (
 
 
 def voice_chain(target_lufs: float = -16.0) -> str:
+    """زنجیرهٔ فیلترِ ffmpeg برای «صدای گوینده»: نمونه‌برداری ۴۸kHz، حذفِ رامبل، کاهشِ تیزی و تراز به
+    `target_lufs` (پیش‌فرض −۱۶).
+    """
     return ",".join((
         "aresample=48000:resampler=soxr",
         *CHAIN,

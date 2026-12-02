@@ -1,4 +1,7 @@
-"""The automatic look: exposure, contrast, white balance, noise and sharpness decided per shot from what was MEASURED, with skin kept safe.
+"""«ظاهرِ خودکار»: نوردهی، کنتراست، تعادلِ سفید، نویز و تیزی برای هر نما از روی اندازه‌گیری‌ها تعیین
+می‌شود (با حفظِ رنگِ پوست): `plan`، `merge_into_clip`، `summary_fa`.
+
+The automatic look: exposure, contrast, white balance, noise and sharpness decided per shot from what was MEASURED, with skin kept safe.
 
 The measurements already exist (`analysis.window_stats`: the 5th / 50th / 95th luma percentile, the share of burnt pixels, and the red-blue
 imbalance of the neutral pixels).  This module turns them into the clip's colour block (`color.py`: exposure in stops, contrast, highlights,
@@ -39,6 +42,7 @@ UNMEASURABLE_HIGH = 247.0
 
 
 def _clamp(v: float, lo: float, hi: float) -> float:
+    """مقدار را در `[lo, hi]` نگه می‌دارد."""
     return max(lo, min(hi, v))
 
 
@@ -126,5 +130,6 @@ def merge_into_clip(clip: dict, color: dict) -> dict:
 
 
 def summary_fa(report: list[dict]) -> str:
+    """یادداشت‌های گزارش را (بدونِ تکرار) با «،» به خلاصهٔ فارسی می‌چسباند."""
     notes = [r["note"] for r in report]
     return "، ".join(dict.fromkeys(notes)) if notes else ""

@@ -1,4 +1,10 @@
-"""Who may do what inside a store.
+"""«چه کسی در یک فروشگاه چه کاری می‌تواند بکند»: نقش‌ها (`Role`: مالک، مدیر، بازاریاب، محتوا، پشتیبان،
+بیننده) و کارها (BILLING، MEMBERS، SETTINGS، PRODUCTS، CONTENT، …).
+توابعِ اصلی: `role_of(user, store)`، `can(user, store, کار, write=)`، `stores_for(user)` و
+`get_store(user, pk, کار, write=)` که همهٔ ویوها باید به‌جای `get_object_or_404(owner=…)` صدا بزنند.
+خطای دسترسی = `NoAccess`.
+
+Who may do what inside a store.
 
 Until this module existed, every view asked the same question the same way:
 
@@ -40,6 +46,10 @@ ALL = (BILLING, MEMBERS, SETTINGS, PRODUCTS, CONTENT, CAMPAIGNS, ANALYTICS, CONV
 
 
 class Role:
+    """ثابت‌های نقشِ عضو در فروشگاه (OWNER، ADMIN، MARKETING، CONTENT، SUPPORT، VIEWER) و فهرستِ
+    انتخاب‌ها (`CHOICES`) با برچسبِ فارسی.
+    """
+
     OWNER = "OWNER"
     ADMIN = "ADMIN"
     MARKETING = "MARKETING"

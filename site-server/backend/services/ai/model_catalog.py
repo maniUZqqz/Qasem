@@ -76,6 +76,7 @@ TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,60}(/[A-Za-z0-9][A-Za-z0-9._-
 
 
 def valid_tag(tag: str) -> bool:
+    """True اگر `tag` شکلِ معتبرِ نامِ مدلِ Ollama دارد (الگوی TAG_RE و بدونِ `..`)."""
     return bool(tag) and isinstance(tag, str) and bool(TAG_RE.fullmatch(tag)) and ".." not in tag
 
 
@@ -96,6 +97,7 @@ def _extra() -> dict[str, dict]:
 
 
 def all_models() -> dict[str, dict]:
+    """همهٔ مدل‌های شناخته‌شده: کاتالوگِ داخلی + مدل‌های اضافهٔ تنظیمات."""
     return {**CATALOG, **_extra()}
 
 
@@ -105,6 +107,7 @@ def pullable() -> dict[str, dict]:
 
 
 def is_pullable(tag: str) -> bool:
+    """آیا این مدل در فهرستِ مجازِ دانلود از پنل هست؟"""
     return valid_tag(tag) and tag in pullable()
 
 

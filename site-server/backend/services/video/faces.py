@@ -1,4 +1,8 @@
-"""Where the people and the product are in the frame. §8.
+"""«آدم‌ها و محصول در کادر کجایند؟»: تشخیصِ چهره (YuNet/cascade) و جعبه‌ها (`Box`)،
+`in_image`/`in_video`، بهترین جای زیرنویس (`best_caption_position`)، پنجرهٔ زوم (`zoom_window`) و
+`safe_to_zoom`.
+
+Where the people and the product are in the frame. §8.
 
 Two jobs, both of which need the same answer — *what part of this frame must
 not be covered or cropped away*:
@@ -64,17 +68,21 @@ class Box:
 
     @property
     def bottom(self) -> float:
+        """لبهٔ پایینیِ جعبه (y + h)."""
         return self.y + self.h
 
     @property
     def centre(self) -> tuple[float, float]:
+        """مرکزِ جعبه `(x, y)`."""
         return self.x + self.w / 2, self.y + self.h / 2
 
     @property
     def area(self) -> float:
+        """مساحتِ جعبه."""
         return self.w * self.h
 
     def as_dict(self) -> dict:
+        """جعبه را به dict تبدیل می‌کند."""
         return {
             "x": round(self.x, 4), "y": round(self.y, 4),
             "w": round(self.w, 4), "h": round(self.h, 4),
@@ -83,6 +91,7 @@ class Box:
 
 
 def available() -> tuple[bool, str]:
+    """`(آماده؟, پیام)`: آیا OpenCV و مدل‌های تشخیصِ چهره در دسترس‌اند؟"""
     try:
         import cv2  # noqa: F401
     except ImportError:
@@ -94,6 +103,7 @@ def available() -> tuple[bool, str]:
 
 
 def _cascade(name: str = "haarcascade_frontalface_default.xml"):
+    """طبقه‌بندِ Haar را (کش‌شده) بار می‌کند."""
     import cv2
 
     path = Path(cv2.data.haarcascades) / name
@@ -129,6 +139,7 @@ def in_image(image_path) -> list[Box]:
     smallest = (int(width * 0.05), int(height * 0.05))
 
     def detect(cascade_name, image):
+        """با طبقه‌بندِ `cascade_name` روی تصویر چندمقیاسی تشخیص می‌دهد."""
         return _cascade(cascade_name).detectMultiScale(
             image, scaleFactor=1.1, minNeighbors=5, minSize=smallest,
         )
@@ -255,6 +266,7 @@ def _merge(boxes: list[Box], overlap: float = 0.3) -> list[Box]:
 
 
 def _overlap(a: Box, b: Box) -> float:
+    """نسبتِ هم‌پوشانیِ دو جعبه."""
     left = max(a.x, b.x)
     top = max(a.y, b.y)
     right = min(a.x + a.w, b.x + b.w)

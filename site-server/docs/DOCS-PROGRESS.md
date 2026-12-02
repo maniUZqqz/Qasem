@@ -24,9 +24,27 @@
 - جمله‌های برگرفته از نام ماشینی‌اند؛ اگر جایی مبهم بود، «ورودی/خروجی/اثر جانبی» زیرِ آن مرجعِ درست است. جاهایی که توضیحِ دستیِ قبلی بود دست نخورد.
 - بعد از هر تغییرِ بزرگ: `python tools/check_comments_only.py` (باید `fail=0` بدهد) و `npx tsc --noEmit -p frontend` .
 
+## دستهٔ ۱ — NM: backend/config، backend/services (همه)، backend/apps/{accounts, ai, ai_engine, common, panel, stores, billing, api_platform, analytics}
+
+وضعیت: **انجام شد** (۱۴۰۵/۰۹/۱۱). ثابت‌شده با `tools/check_comments_only.py`: فقط کامنت/docstring اضافه شده و AST بدونِ docstring با نسخهٔ پیشین یکسان است.
+
+| پوشه | وضع |
+|---|---|
+| `backend/config` | انجام شد |
+| `backend/services` | انجام شد |
+| `backend/apps/accounts` | انجام شد |
+| `backend/apps/ai` | انجام شد |
+| `backend/apps/ai_engine` | انجام شد |
+| `backend/apps/common` | انجام شد |
+| `backend/apps/panel` | انجام شد |
+| `backend/apps/stores` | انجام شد |
+| `backend/apps/billing` | انجام شد |
+| `backend/apps/api_platform` | انجام شد |
+| `backend/apps/analytics` | انجام شد |
+
 ## دسته‌های دیگر (هر دسته وضعیتِ خودش را در همین فایل ثبت می‌کند)
 
-- دستهٔ ۱: backend — config، services، accounts، ai، ai_engine، common، panel، stores، billing، api_platform، analytics.
+- دستهٔ ۱: انجام شد (بالا): backend — config، services، accounts، ai، ai_engine، common، panel، stores، billing، api_platform، analytics.
 - دستهٔ ۲: backend/apps — compute، jobs، content، motion، photoedit، thumbs، looks، mascot، brandchar، multiangle، shoot، regen، up3d، template_editor، code_generation.
 - دستهٔ ۳: backend/apps — customers، inbox، growth_engine، … و `processing/`.
 - هنوز در هیچ دسته‌ای کامنت‌گذاریِ سیستماتیک نشده: `up3d-engine/`، `motion/`، `backend/tools/`، `backend/templates/`

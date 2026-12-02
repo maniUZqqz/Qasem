@@ -1,4 +1,8 @@
-"""From written text to a list of tokens with pronunciations.
+"""از متنِ نوشته تا فهرستِ توکن‌ها با تلفظ: نرمال‌سازی ⇒ توکن‌بندی ⇒ واژه‌نامه/هم‌نویسه/ریخت‌شناسی ⇒
+تعیینِ اضافه. نقطهٔ ورود: `prepare(text, depth=…, dictionary=…, ezafe=…)` که `Prepared` برمی‌گرداند؛
+`tokenise` توکن‌ها را می‌سازد.
+
+From written text to a list of tokens with pronunciations.
 
     text --normalize--> clean text --tokenise--> words and pauses
          --lexicon / homograph / morphology / rules--> PN per word
@@ -37,6 +41,10 @@ _PERSIAN = re.compile(r"[؀-ۿ]")
 
 @dataclass
 class Token:
+    """یک توکن (dataclass): نوع (word/pause)، متنِ ظاهری، تلفظِ PN (None = موتور تصمیم بگیرد)، منبعِ
+    تلفظ، برچسب، اضافه، نوعِ مکث، شمارِ واژه‌ها و …
+    """
+
     kind: str                      # 'word' | 'pause'
     text: str                      # surface form
     pn: str | None = None          # pronunciation without ezafe, None = engine decides
@@ -71,6 +79,8 @@ class Token:
 
 @dataclass
 class Prepared:
+    """خروجیِ آماده‌سازی: متنِ اصلی و نرمال‌شده، توکن‌ها، عمقِ پردازش، یادداشت‌ها و واژه‌های ناشناخته."""
+
     original: str
     normalized: str
     tokens: list[Token]
@@ -80,6 +90,7 @@ class Prepared:
 
     @property
     def substitutions(self) -> list[Token]:
+        """توکن‌هایی که تلفظِ جایگزین دارند."""
         return [t for t in self.tokens if t.kind == "word" and t.pn]
 
 
@@ -138,6 +149,7 @@ _DIES_AFTER = {D.canon(w) for w in (
 
 
 def _window(words: list[str], i: int, span: int = 2) -> list[str]:
+    """واژه‌های اطرافِ واژهٔ `i` (تا `span` طرفین، بدونِ خودش) به شکلِ canon — زمینه برای تشخیصِ هم‌نویسه‌ها."""
     lo, hi = max(0, i - span), min(len(words), i + span + 1)
     return [D.canon(w) for j, w in enumerate(words[lo:hi], lo) if j != i]
 
@@ -153,6 +165,7 @@ def _mard_or_mord(words: list[str], i: int) -> str:
 
 
 def _homograph(word: str, words: list[str], i: int) -> str | None:
+    """اگر واژه هم‌نویسه است (مثلاً مرد/مَرد) از روی واژه‌های اطراف تلفظ درست را برمی‌گرداند؛ وگرنه None."""
     key = D.canon(word)
     entry = HOMOGRAPHS.get(key)
     if not entry:
@@ -198,6 +211,7 @@ _NO_SUFFIX_STEMS = {"به"}
 
 
 def _final_is_vowel(pn: str) -> bool:
+    """True اگر آخرین نمادِ تلفظ مصوت است."""
     toks = P.parse(pn)
     return bool(toks) and toks[-1] in P.VOWELS
 
@@ -269,6 +283,7 @@ def _glide_ezafe(t: Token) -> None:
 
 
 def _suffix_only(part: str) -> str | None:
+    """اگر قطعه فقط یک پسوندِ بعد از نیم‌فاصله است (می‌، ها، ی …) تلفظ آن را می‌دهد؛ وگرنه None."""
     if part in _ZWNJ_SUFFIXES:
         return _ZWNJ_SUFFIXES[part]
     for suf, pc, _ in _SUFFIXES:
@@ -280,6 +295,7 @@ def _suffix_only(part: str) -> str | None:
 # ------------------------------------------------------------------ tokeniser
 
 def tokenise(text: str) -> list[Token]:
+    """متن را خط‌به‌خط به توکن‌های واژه و مکث تقسیم می‌کند."""
     toks: list[Token] = []
     for line in text.split("\n"):
         if toks and toks[-1].kind == "word":
@@ -304,6 +320,7 @@ def tokenise(text: str) -> list[Token]:
 # ------------------------------------------------------------------ driver
 
 def _ends_in_vowel_letter(word: str) -> bool:
+    """True اگر واژه به یکی از حروفِ «ا آ و ی ه» ختم شود."""
     w = D.canon(word).rstrip(ZWNJ)
     return bool(w) and w[-1] in "اآویه"
 
@@ -393,6 +410,7 @@ def _owner_words_only(toks: list[Token], dic: D.Dictionary) -> list[Token]:
 
 
 def _rule_pn(word: str) -> str:
+    """تلفظ با قواعدِ پشتیبان (g2p) برای هر بخشِ جداشده با نیم‌فاصله."""
     parts = [p for p in word.split(ZWNJ) if p]
     return "".join(P.join(g2p.rules_to_pn(p)) for p in parts)
 
@@ -417,6 +435,7 @@ def explicit_ezafe(word: str) -> tuple[bool, str]:
 
 def _resolve_word(t: Token, words: list[str], i: int, dic: D.Dictionary, depth: str,
                   out: list[Token]) -> Token:
+    """تلفظِ یک توکنِ واژه را تعیین می‌کند (اضافهٔ نوشته‌شده، سپس هسته)."""
     ez, stem = explicit_ezafe(t.text)
     if ez and stem:
         tok = _resolve_core(Token("word", stem), stem, words, i, dic, depth, out)
@@ -429,6 +448,7 @@ def _resolve_word(t: Token, words: list[str], i: int, dic: D.Dictionary, depth: 
 
 def _resolve_core(t: Token, w: str, words: list[str], i: int, dic: D.Dictionary, depth: str,
                   out: list[Token]) -> Token:
+    """هستهٔ تعیینِ تلفظ: «و» (o/vo)، واژه‌نامه، هم‌نویسه، ریخت‌شناسی و در پایان قاعده؛ `Token` برمی‌گرداند."""
     key = D.canon(w)
     # the conjunction «و» is /o/ after a consonant and /vo/ after a vowel
     if key == "و":

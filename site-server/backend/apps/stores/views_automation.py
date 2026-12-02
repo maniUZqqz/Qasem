@@ -1,4 +1,7 @@
-"""The content page's settings, read and written.
+"""API تنظیماتِ «اتوماسیونِ محتوا» (`StoreContentAutomationView`): GET مقدارها + گزینه‌ها با برچسبِ
+فارسی، ترتیبِ روزهای هفته و محصولاتِ فروشگاه؛ PATCH ذخیره با اعتبارسنجی.
+
+The content page's settings, read and written.
 
 The response carries more than the row: the choices with their Persian labels,
 the weekday order the panel should show, the store's products, and a sentence
@@ -22,17 +25,24 @@ from .content_automation import (
 
 
 class ContentAutomationSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF برای مدلِ `ContentAutomation`."""
+
     segment_count = serializers.IntegerField(read_only=True)
     is_scheduled = serializers.BooleanField(read_only=True)
     summary = serializers.CharField(read_only=True)
     next_run = serializers.DateTimeField(read_only=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: مدلِ ContentAutomation؛ فقط‌خواندنی: last_run_at، created_at، updated_at."""
+
         model = ContentAutomation
         exclude = ["id", "store"]
         read_only_fields = ["last_run_at", "created_at", "updated_at"]
 
     def validate(self, attrs):
+        """ترکیبِ مقدارهای فعلی و تازه را در یک `ContentAutomation` می‌ریزد و `clean()` را اجرا می‌کند
+        تا قواعدِ بین‌فیلدی رعایت شود.
+        """
         # Runs the model's own `clean`, so the seconds-must-be-a-multiple-of-5
         # rule is stated once and enforced everywhere — admin, API and shell.
         row = ContentAutomation(**{**self._current(), **attrs})
@@ -40,6 +50,7 @@ class ContentAutomationSerializer(serializers.ModelSerializer):
         return attrs
 
     def _current(self) -> dict:
+        """مقدارهای فعلیِ فیلدهای رکوردِ موجود را به‌صورت dict برمی‌گرداند (یا {} برای رکوردِ تازه)."""
         if not self.instance:
             return {}
         fields = {f.name for f in ContentAutomation._meta.fields}
@@ -51,6 +62,7 @@ class ContentAutomationSerializer(serializers.ModelSerializer):
 
 
 def _choices(field) -> list[dict]:
+    """فهرستِ گزینه‌های Django را به [{value, label}] برای JSON تبدیل می‌کند."""
     return [{"value": v, "label": label} for v, label in field]
 
 
@@ -60,6 +72,9 @@ class StoreContentAutomationView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, pk):
+        """تنظیماتِ فعلی + گزینه‌ها (تأیید، حالتِ تصویر، حالتِ اجرا)، روزهای هفته، حدودِ طولِ ویدیو و
+        ۲۰۰ محصولِ آخرِ فروشگاه را برمی‌گرداند. دسترسی: CONTENT (فقط خواندن).
+        """
         # CONTENT, not SETTINGS: a content manager is exactly the person whose
         # job this page is, and making them ask the owner to change a posting
         # day is how the setting stops being used.
@@ -89,6 +104,7 @@ class StoreContentAutomationView(APIView):
         })
 
     def patch(self, request, pk):
+        """تنظیمات را جزئی (partial) ذخیره می‌کند؛ دسترسی CONTENT (نوشتن). خروجی: تنظیماتِ ذخیره‌شده."""
         store = access.get_store(request.user, pk, access.CONTENT)
         row = automation_for(store)
         serializer = ContentAutomationSerializer(row, data=request.data, partial=True)

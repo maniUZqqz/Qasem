@@ -1,3 +1,7 @@
+"""ویوهای اصلیِ فروشگاه: `StoreViewSet` (فهرست و ساخت و ویرایش و حذفِ فروشگاه‌هایی که کاربر به آن‌ها
+دسترسی دارد + `profile`). مجوزها همه از apps/stores/access.py می‌آیند.
+"""
+
 import logging
 
 from rest_framework import viewsets
@@ -19,6 +23,7 @@ class StoreViewSet(viewsets.ModelViewSet):
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def get_queryset(self):
+        """فقط فروشگاه‌هایی که کاربرِ جاری به آن‌ها دسترسی دارد (مالک یا عضو) — `access.stores_for`."""
         return access.stores_for(self.request.user)
 
     # Membership is what get_queryset enforces; WHAT a member may do is the
@@ -26,17 +31,20 @@ class StoreViewSet(viewsets.ModelViewSet):
     # could rename the store through PATCH and delete it through DELETE.
 
     def update(self, request, *args, **kwargs):
+        """ویرایشِ فروشگاه (PUT/PATCH) فقط برای کسی که دسترسیِ SETTINGS دارد؛ سپس ویرایشِ معمولیِ DRF."""
         store = self.get_object()
         access.get_store(request.user, store.pk, access.SETTINGS)
         return super().update(request, *args, **kwargs)
 
     def destroy(self, request, *args, **kwargs):
+        """حذفِ فروشگاه فقط برای مالک؛ غیرِ مالک ⇒ `NoAccess`."""
         store = self.get_object()
         if access.role_of(request.user, store) != access.Role.OWNER:
             raise access.NoAccess("فقط مالک فروشگاه می‌تواند آن را حذف کند.")
         return super().destroy(request, *args, **kwargs)
 
     def perform_create(self, serializer):
+        """فروشگاهِ تازه را با کاربرِ جاری به‌عنوانِ مالک می‌سازد و منبعِ آشناییِ او (attribution) را ثبت می‌کند."""
         store = serializer.save(owner=self.request.user)
         self._record_where_they_came_from(store)
 
@@ -71,6 +79,9 @@ class StoreViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["get", "put", "patch"], url_path="profile")
     def profile(self, request, pk=None):
+        """GET/PUT/PATCH روی `/stores/<id>/profile/`: خواندنِ پروفایلِ برند برای همهٔ اعضا، و ویرایش
+        فقط با دسترسیِ SETTINGS (مالک/مدیر).
+        """
         store = self.get_object()
         if request.method == "GET":
             # Every member reads it: the brand voice feeds every page they

@@ -1,4 +1,6 @@
-"""Create the sellable plans, matching the pitch deck's data.json.
+"""دستورِ مدیریتیِ `manage.py seed_plans`: پلن‌های فروش را از data.json می‌سازد یا به‌روز می‌کند
+
+Create the sellable plans, matching the pitch deck's data.json.
 
     python manage.py seed_plans
 
@@ -31,12 +33,18 @@ TRIAL = {
 
 
 class Command(BaseCommand):
+    """دستورِ مدیریتیِ جنگو: پلن‌های فروش را از data.json می‌سازد یا به‌روز می‌کند."""
+
     help = "پلن‌های فروش را از data.json می‌سازد یا به‌روز می‌کند"
 
     def add_arguments(self, parser):
+        """گزینه‌ها و آرگومان‌های خطِ فرمانِ دستور را تعریف می‌کند: --file."""
         parser.add_argument("--file", default=str(DATA), help="مسیر data.json")
 
     def handle(self, *args, **options):
+        """پلنِ آزمایشی (TRIAL) و بسته‌های فروش را از فایلِ داده (یا مقدارهای پیش‌فرضِ FALLBACK) با
+        `update_or_create` می‌سازد/به‌روز می‌کند و هر کدام را چاپ می‌کند؛ اجرای دوباره بی‌خطر است.
+        """
         packages = self._packages(Path(options["file"]))
 
         plan, created = Plan.objects.update_or_create(slug=TRIAL["slug"], defaults=TRIAL)
@@ -68,6 +76,9 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(f"{Plan.objects.count()} پلن آماده است."))
 
     def _packages(self, path: Path):
+        """فهرستِ بسته‌ها را از فایلِ JSON (کلیدِ `packages`) می‌خواند؛ اگر فایل نبود یا خراب بود از
+        `FALLBACK` استفاده می‌کند.
+        """
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             packages = data["packages"]

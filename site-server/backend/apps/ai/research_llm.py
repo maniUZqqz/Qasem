@@ -1,4 +1,7 @@
-"""The optional model step for competitor / trend research.
+"""گامِ اختیاریِ مدل در پژوهشِ رقبا/ترند: هر قابلیت اول بدونِ مدل (قاعده) کار می‌کند و مدل فقط تأیید
+می‌کند. توابعِ اصلی: `ask_json`، `status`، `outage`؛ خطا: `LLMUnavailable`.
+
+The optional model step for competitor / trend research.
 
 Every feature that uses this works **without** it (heuristics first); the model
 is asked only to *confirm* or *rank* what the heuristic already found, and only
@@ -26,6 +29,7 @@ class LLMUnavailable(Exception):
     شدنِ سرورِ پردازش» گذاشت (compute.deferred)؛ کلیدِ نادرست / «مدل نصب نیست» ⇒ False؛ نامعلوم ⇒ None."""
 
     def __init__(self, *args, parkable: bool | None = None):
+        """خطای «مدل در دسترس نیست»؛ `parkable` می‌گوید کار را می‌شود در صفِ انتظار گذاشت یا نه."""
         super().__init__(*args)
         self.parkable = None if parkable is None else bool(parkable)
 

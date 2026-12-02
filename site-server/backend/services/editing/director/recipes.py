@@ -1,4 +1,8 @@
-"""Edit RECIPES: the deterministic layer that gives the director a professional floor **without any AI**.
+"""«دستورِ پخت»‌های ویرایش: لایهٔ قطعی که کارگردان را بدونِ هیچ AI به سطحِ حرفه‌ای می‌رساند؛
+`build_plan(ctx, variant)` برای هر نوعِ ویدیو (نمایشِ محصول، جعبه‌گشایی، قبل/بعد، حراج، نظر مشتری،
+اسلایدشو) فهرستِ گام‌ها را می‌سازد؛ `step` ساختِ یک گام و `variant_keys` گونه‌هاست.
+
+Edit RECIPES: the deterministic layer that gives the director a professional floor **without any AI**.
 
 A recipe turns a *brief* (what the owner wants), the *assets* and the *analysis* into a plan — a list of catalogue tool
 calls (`tools.TOOLS`), so the result is an ordinary editable project. Six recipes: product showcase, unboxing, before/after,
@@ -27,6 +31,7 @@ BODY_TAIL = 2.5          # the end card
 
 
 def step(tool: str, params: dict | None = None, why: str = "", sid: str | None = None) -> dict:
+    """یک گامِ طرح می‌سازد: `{tool, params, why, id?}`."""
     out = {"tool": tool, "params": dict(params or {}), "why": why}
     if sid:
         out["id"] = sid
@@ -34,10 +39,12 @@ def step(tool: str, params: dict | None = None, why: str = "", sid: str | None =
 
 
 def variant_keys(brief: dict) -> list[str]:
+    """کلیدِ گونه‌های پیشنهادی (`a`، `b`، `c`)."""
     return ["a", "b", "c"]
 
 
 def _visual_refs(assets: list[dict]) -> list[str]:
+    """مرجعِ رسانه‌های تصویر/ویدیو."""
     return [a["ref"] for a in assets if a.get("kind") in ("video", "image")]
 
 
@@ -59,10 +66,12 @@ def build_plan(brief: dict, assets: list[dict], an: dict, *, variant: str = "a",
 
 
 def _body_target(ctx: dict) -> float:
+    """مدتِ هدفِ بدنهٔ ویدیو = مدتِ کل منهای دُم (حداقل ۵ ثانیه)."""
     return max(5.0, float(ctx["brief"]["duration"]) - BODY_TAIL)
 
 
 def _clip_steps(segs: list[dict], ctx: dict, *, why: str = "") -> list[dict]:
+    """برای فهرستِ بخش‌ها گام‌های افزودنِ کلیپ می‌سازد."""
     out = []
     for i, s in enumerate(segs):
         params = {"ref": s["ref"], "track": "main", "at": "end", "id": f"n{i + 1}"}
@@ -87,6 +96,7 @@ def _quiet_ambient(ctx: dict, segs: list[dict]) -> list[dict]:
 
 
 def _motion(ctx: dict, n: int, *, images: bool = False) -> list[dict]:
+    """یک صحنهٔ موشن‌گرافیک با اجزای آمادهٔ استودیوی موشن و به رنگِ برندِ فروشگاه می‌سازد و روی خط زمان می‌گذارد."""
     v = ctx["v"]
     out = []
     if v["zoom"] == "punch" and n >= 3:
@@ -99,16 +109,19 @@ def _motion(ctx: dict, n: int, *, images: bool = False) -> list[dict]:
 
 
 def _transitions(ctx: dict) -> list[dict]:
+    """گامِ ترنزیشنِ نرم میانِ نماها (نوع از گونه)."""
     kind = ctx["v"]["transition"]
     return [step("transition", {"clip": "all", "kind": kind, "duration": 0.35}, "گذارِ نرم میانِ نماها")] if kind else []
 
 
 def _look(ctx: dict) -> list[dict]:
+    """گامِ ظاهرِ رنگیِ یکدست از `brief.look`."""
     look = ctx["brief"].get("look")
     return [step("color_look", {"clip": "all", "look": look, "amount": 55}, "حال‌وهوای رنگیِ یکدست")] if look else []
 
 
 def _hook(ctx: dict, *, text: str | None = None, template: str | None = None, at: float = 0.25, dur: float = 2.4) -> list[dict]:
+    """گامِ «قلاب» (عنوانِ آغازین) با متن/قالب، زمانِ آغاز و مدت."""
     b = ctx["brief"]
     t = text or b["title"]
     if not t:
@@ -120,6 +133,7 @@ def _hook(ctx: dict, *, text: str | None = None, template: str | None = None, at
 
 
 def _speech_block(ctx: dict, *, silence: bool = True) -> list[dict]:
+    """گام‌های بخشِ گفتار: حذفِ سکوت، زیرنویس و … (اگر `silence`)."""
     an, b = ctx["an"], ctx["brief"]
     out = []
     if not an["has_speech"]:
@@ -135,6 +149,7 @@ def _speech_block(ctx: dict, *, silence: bool = True) -> list[dict]:
 
 
 def _end_and_mix(ctx: dict, *, beats_ref: str = "") -> list[dict]:
+    """گام‌های پایان‌بندی: کارتِ پایانی، موسیقی، دَکینگ و ترازِ بلندی."""
     b = ctx["brief"]
     out = [step("end_card", {"text": b["cta"], "text2": f"{b['discount']}٪ تخفیف" if b.get("discount") else "", "duration": BODY_TAIL}, "پایان با دعوت به خرید")]
     if ctx["music"] and b.get("music") is not False:
@@ -145,6 +160,7 @@ def _end_and_mix(ctx: dict, *, beats_ref: str = "") -> list[dict]:
 
 
 def _beat_cut(ctx: dict) -> list[dict]:
+    """گامِ برشِ روی ضرب‌های موسیقی (اگر موسیقی هست)."""
     row = ctx["an"]["by_ref"].get(ctx["music"]) if ctx["music"] else None
     if ctx["v"]["beats"] and row and len(row.get("beats", [])) >= 8 and ctx["brief"].get("music") is not False:
         every = 2 if ctx["pace"] == "fast" else 4
@@ -156,6 +172,7 @@ def _beat_cut(ctx: dict) -> list[dict]:
 
 
 def _showcase(ctx: dict) -> list[dict]:
+    """دستورِ پختِ «نمایشِ محصول»."""
     an, b, plat = ctx["an"], ctx["brief"], ctx["plat"]
     refs = _visual_refs(ctx["assets"])
     segs = analyze.pick_segments(an, refs, _body_target(ctx), plat["shot"], ctx["pace"])
@@ -172,6 +189,7 @@ def _showcase(ctx: dict) -> list[dict]:
 
 
 def _unboxing(ctx: dict) -> list[dict]:
+    """دستورِ پختِ «جعبه‌گشایی»."""
     an, plat = ctx["an"], ctx["plat"]
     refs = _visual_refs(ctx["assets"])
     segs = analyze.pick_segments(an, refs, max(_body_target(ctx), 12.0), plat["shot"], "normal", chronological=True)
@@ -186,6 +204,7 @@ def _unboxing(ctx: dict) -> list[dict]:
 
 
 def _before_after(ctx: dict) -> list[dict]:
+    """دستورِ پختِ «قبل/بعد»."""
     an = ctx["an"]
     refs = _visual_refs(ctx["assets"])[:2]
     if len(refs) == 1:
@@ -217,6 +236,7 @@ def _before_after(ctx: dict) -> list[dict]:
 
 
 def _sale(ctx: dict) -> list[dict]:
+    """دستورِ پختِ «حراج/تخفیف»."""
     an, b, plat = ctx["an"], ctx["brief"], ctx["plat"]
     refs = _visual_refs(ctx["assets"])
     segs = analyze.pick_segments(an, refs, _body_target(ctx), plat["shot"], "fast")
@@ -237,6 +257,7 @@ def _sale(ctx: dict) -> list[dict]:
 
 
 def _testimonial(ctx: dict) -> list[dict]:
+    """دستورِ پختِ «نظرِ مشتری»."""
     an, b = ctx["an"], ctx["brief"]
     refs = [r for r in _visual_refs(ctx["assets"]) if an["by_ref"][r]["kind"] == "video"]
     if not refs:
@@ -308,6 +329,7 @@ def _polish(ctx: dict) -> list[dict]:
 
 
 def _slideshow(ctx: dict) -> list[dict]:
+    """دستورِ پختِ «اسلایدشوِ تصاویر»."""
     an, plat = ctx["an"], ctx["plat"]
     refs = [r for r in _visual_refs(ctx["assets"]) if an["by_ref"][r]["kind"] == "image"] or _visual_refs(ctx["assets"])
     per = {"fast": 1.6, "normal": 2.4, "slow": 3.2}[ctx["pace"]]

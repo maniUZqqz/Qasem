@@ -1,4 +1,7 @@
-"""One edit, every network: the frame sizes an Iranian shop actually posts to, and how one finished project becomes each of them.
+"""«یک ویرایش، همهٔ شبکه‌ها»: اندازه‌های واقعاً مورد استفادهٔ فروشگاهِ ایرانی و تبدیلِ یک پروژهٔ
+تمام‌شده به هر کدام: `catalogue`، `for_platform`، `derive_steps`، `derive` ⇒ `Derived`.
+
+One edit, every network: the frame sizes an Iranian shop actually posts to, and how one finished project becomes each of them.
 
 A size is more than width × height.  Each carries the network's safe-zone set (where the app draws its own buttons, so captions and titles
 move), the export preset (bitrate, loudness-free limits, maximum length), and — when the picture's shape changes — the subject-following
@@ -30,6 +33,7 @@ DEFAULT_SET = ("ig_reel", "ig_post", "yt_wide")
 
 
 def catalogue() -> list[dict]:
+    """فهرستِ اندازه‌های شبکه‌ها (کلید، عنوان، شبکه، نسبت، عرض/ارتفاع، سقفِ ثانیه، ناحیهٔ امن، خروجی)."""
     return [{"key": k, "title": v["title"], "network": v["network"], "aspect": v["aspect"], "width": v["size"][0], "height": v["size"][1],
              "max_seconds": v["max_seconds"], "zone": v["zone"], "export": v["export"]} for k, v in SIZES.items()]
 
@@ -41,6 +45,7 @@ def for_platform(platform: str) -> str:
 
 
 def clean_keys(keys) -> list[str]:
+    """کلیدهای انتخابی را تمیز می‌کند (یکتا، فقط شناخته‌شده‌ها)."""
     out: list[str] = []
     for k in keys or []:
         k = str(k)
@@ -62,6 +67,8 @@ def derive_steps(key: str) -> list[dict]:
 
 @dataclass
 class Derived:
+    """نتیجهٔ اشتقاق یک اندازه (dataclass): کلید، عنوان، پروژهٔ مشتق، نتایج و یادداشت‌ها."""
+
     key: str
     title: str
     project: dict
@@ -93,6 +100,7 @@ def derive(project: dict, key: str, ctx=None) -> Derived:
 
 
 def _length(clip: dict) -> float:
+    """مدتِ یک کلیپ (کلیپِ متنی: end−start؛ رسانه: مدت نمایش)."""
     if clip.get("type") == "text":
         return float(clip.get("duration") or 0)
     sp = float(clip.get("speed") or 1) or 1.0

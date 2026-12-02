@@ -1,4 +1,7 @@
-"""Small helpers that put a quota check in front of a generation endpoint.
+"""نگهبانِ سهمیه پیش از هر ویوی تولیدی: `check(...)` و `check_feature(...)` یا `None` (ادامه بده)
+برمی‌گردانند یا پاسخِ آمادهٔ ۴۰۲ با دلیلِ دقیق.
+
+Small helpers that put a quota check in front of a generation endpoint.
 
 Views stay readable: one call that either returns `None` (go ahead) or a
 ready-made 402 response explaining exactly what ran out.
@@ -23,6 +26,7 @@ PAYMENT_REQUIRED = status.HTTP_402_PAYMENT_REQUIRED
 
 
 def _error(code: str, message: str, **extra) -> Response:
+    """پاسخِ استانداردِ خطای پرداخت/سهمیه (HTTP 402) با ساختارِ `{"error": {code, message, ...}}` می‌سازد."""
     return Response(
         {"error": {"code": code, "message": message, **extra}}, status=PAYMENT_REQUIRED
     )

@@ -1,4 +1,8 @@
-"""FFmpeg helpers: last-frame extraction, concatenation, audio mixing, probing."""
+"""ابزارهای پایهٔ FFmpeg: استخراجِ آخرین فریم، الحاق، میکسِ صدا و بررسی (`probe`، `probe_duration`) +
+اجرای امنِ دستورها (`_run`) و مسیرِ باینری‌ها (`FFMPEG`، `FFPROBE`).
+
+FFmpeg helpers: last-frame extraction, concatenation, audio mixing, probing.
+"""
 import json
 import os
 import re
@@ -37,6 +41,8 @@ FFPROBE = _resolve_binary("FFPROBE_BIN", "ffprobe")
 
 
 class VideoProcessingError(Exception):
+    """خطای پردازشِ ویدیو (ffmpeg/ffprobe شکست خورد)."""
+
     pass
 
 
@@ -92,6 +98,7 @@ _CAUSE = re.compile(
 
 
 def _is_ff(exe) -> bool:
+    """True اگر برنامه ffmpeg یا ffprobe باشد."""
     return Path(str(exe)).name.lower().startswith(("ffmpeg", "ffprobe"))
 
 
@@ -202,6 +209,7 @@ def fps_mode_args(mode: str = "passthrough") -> list:
 
 
 def _run(cmd, timeout=None):
+    """دستور را (بی‌صدا) اجرا می‌کند؛ کدِ خروج غیرصفر ⇒ `VideoProcessingError` با خلاصهٔ stderr."""
     cmd = _quiet(cmd)
     limit = FFMPEG_TIMEOUT_SECONDS if timeout is None else timeout
     try:
@@ -253,12 +261,14 @@ def extract_last_frame(video_path, out_path) -> Path:
 
 
 def probe(path) -> dict:
+    """مشخصاتِ فایل را با ffprobe (JSON) برمی‌گرداند."""
     result = _run([FFPROBE, "-v", "error", "-print_format", "json",
                    "-show_format", "-show_streams", str(path)])
     return json.loads(result.stdout)
 
 
 def probe_duration(path) -> float:
+    """مدتِ فایل به ثانیه از `probe` (۰ اگر معلوم نشد)."""
     info = probe(path)
     try:
         return float(info["format"]["duration"])

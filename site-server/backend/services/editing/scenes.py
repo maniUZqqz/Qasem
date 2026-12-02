@@ -1,4 +1,7 @@
-"""Scene-cut detection for the manual editor («تشخیصِ برش‌ها») and the automatic edit: where does a video change shot?
+"""تشخیصِ برشِ نما برای ادیتورِ دستی («تشخیصِ برش‌ها») و ویرایشِ خودکار: ویدیو کجا نما عوض می‌کند؟
+`detect_cuts`، `pick_cuts`، `measure`.
+
+Scene-cut detection for the manual editor («تشخیصِ برش‌ها») and the automatic edit: where does a video change shot?
 
 `analysis.shot_boundaries` answers a different question (at most 8 shots, each at least 1 s, to colour-correct per shot). The editor wants EVERY
 hard cut inside the part of the file a clip uses, as source seconds, with a sensitivity the person can change.

@@ -165,6 +165,7 @@ def picture(path, work_dir) -> dict:
     middle = len(stats) // 2
 
     def median_of(key):
+        """میانهٔ مقدارِ `key` در آمارِ پنجره‌ها."""
         ordered = sorted(s[key] for s in stats)
         return ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2
 

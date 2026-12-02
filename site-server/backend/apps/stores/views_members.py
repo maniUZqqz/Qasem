@@ -1,4 +1,7 @@
-"""Adding a colleague to a store, and taking the access away again.
+"""مدیریتِ همکاران و تنظیماتِ فروشگاه: اعضا (`StoreMembersView` افزودن/فهرست، `StoreMemberView` تغییرِ
+نقش/حذف)، تنظیماتِ کارمندِ فروش (`StoreAgentSettingsView`) و راهنمای شروع (`StoreOnboardingView`).
+
+Adding a colleague to a store, and taking the access away again.
 
 Kept deliberately small. There is no email invitation flow: Iranian shops run
 on people who already know each other, and a half-finished invite system would
@@ -19,11 +22,19 @@ from .models import Membership
 
 
 class MembershipSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF برای مدلِ `Membership`.
+    فیلدها: id، username، email، role، role_label، is_active، created_at.
+    """
+
     username = serializers.CharField(source="user.username", read_only=True)
     email = serializers.EmailField(source="user.email", read_only=True)
     role_label = serializers.CharField(source="get_role_display", read_only=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: مدلِ Membership؛ فیلدها id، username، email، role، role_label،
+        is_active، created_at.
+        """
+
         model = Membership
         fields = ["id", "username", "email", "role", "role_label", "is_active", "created_at"]
 
@@ -56,6 +67,7 @@ class StoreMembersView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, pk):
+        """فهرستِ اعضای فروشگاه (و نقش‌های قابل‌انتخاب) برای کسی که دسترسیِ MEMBERS دارد."""
         store = access.get_store(request.user, pk, access.MEMBERS, write=False)
         return Response({
             "members": _people(store),
@@ -64,6 +76,9 @@ class StoreMembersView(APIView):
         })
 
     def post(self, request, pk):
+        """عضوِ تازه را با نامِ کاربری/ایمیل و نقش اضافه می‌کند؛ اگر قبلاً حذف شده بود فعال‌اش می‌کند.
+        خطاها (کاربر نبود، مالک است، تکراری، نقشِ نامعتبر) صریح و فارسی‌اند.
+        """
         store = access.get_store(request.user, pk, access.MEMBERS)
 
         identifier = str(request.data.get("user", "")).strip()
@@ -123,6 +138,9 @@ class StoreMemberView(APIView):
     permission_classes = [IsAuthenticated]
 
     def _row(self, request, pk, member_id):
+        """فروشگاه و ردیفِ عضویتِ `member_id` را برمی‌گرداند (با دسترسیِ MEMBERS)؛ اگر عضو در این
+        فروشگاه نبود ۴۰۴.
+        """
         store = access.get_store(request.user, pk, access.MEMBERS)
         row = store.memberships.filter(pk=member_id).select_related("user").first()
         if row is None:
@@ -132,6 +150,7 @@ class StoreMemberView(APIView):
         return store, row
 
     def patch(self, request, pk, member_id):
+        """نقشِ یک عضو را عوض می‌کند (نقشِ نامعتبر ⇐ ۴۰۰)."""
         _store, row = self._row(request, pk, member_id)
         role = request.data.get("role")
         if role not in Membership.Role.values:
@@ -144,6 +163,9 @@ class StoreMemberView(APIView):
         return Response(MembershipSerializer(row).data)
 
     def delete(self, request, pk, member_id):
+        """عضو را غیرفعال می‌کند (حذفِ نرم تا ردِ «چه کسی و کِی» بماند؛ افزودنِ دوباره همان را فعال
+        می‌کند). پاسخ ۲۰۴.
+        """
         _store, row = self._row(request, pk, member_id)
         # Deactivated, not deleted: "who removed me, and when?" has to have an
         # answer, and re-adding someone should restore rather than duplicate.
@@ -154,12 +176,22 @@ class StoreMemberView(APIView):
 
 
 class SalesAgentSettingsSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF برای مدلِ `SalesAgentSettings`.
+    فیلدها: tone، tone_label، tone_instruction، custom_tone، always_say، never_say، sale_terms،
+    limits، can_offer_discount، discount_policy … (+2).
+    """
+
     tone_label = serializers.CharField(source="get_tone_display", read_only=True)
     #: What the model is actually told, so the owner can see the effect of the
     #: dropdown rather than trust it.
     tone_instruction = serializers.CharField(read_only=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: مدلِ SalesAgentSettings؛ فیلدها tone، tone_label، tone_instruction،
+        custom_tone، always_say، never_say، sale_terms، limits، can_offer_discount، discount_policy
+        … (+2)؛ فقط‌خواندنی: updated_at.
+        """
+
         model = SalesAgentSettings
         fields = [
             "tone", "tone_label", "tone_instruction", "custom_tone",
@@ -170,6 +202,7 @@ class SalesAgentSettingsSerializer(serializers.ModelSerializer):
         read_only_fields = ["updated_at"]
 
     def validate(self, attrs):
+        """اگر لحن «دلخواه» انتخاب شده ولی متنِ لحنِ دلخواه خالی است خطای اعتبارسنجی می‌دهد."""
         tone = attrs.get("tone", getattr(self.instance, "tone", None))
         custom = attrs.get("custom_tone", getattr(self.instance, "custom_tone", ""))
         if tone == SalesAgentSettings.Tone.CUSTOM and not (custom or "").strip():
@@ -185,6 +218,7 @@ class StoreAgentSettingsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, pk):
+        """تنظیماتِ کارمندِ فروش + توضیحِ اینکه کدام قواعد همیشه اجرا می‌شوند. دسترسی: SETTINGS (خواندن)."""
         store = access.get_store(request.user, pk, access.SETTINGS, write=False)
         row = agent_settings.settings_for(store)
         return Response({
@@ -201,6 +235,7 @@ class StoreAgentSettingsView(APIView):
         })
 
     def patch(self, request, pk):
+        """تنظیماتِ کارمندِ فروش را جزئی ذخیره می‌کند و ردیفِ تازه را برمی‌گرداند. دسترسی: SETTINGS."""
         store = access.get_store(request.user, pk, access.SETTINGS)
         row = agent_settings.settings_for(store)
         serializer = SalesAgentSettingsSerializer(row, data=request.data, partial=True)
@@ -215,6 +250,7 @@ class StoreOnboardingView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, pk):
+        """خلاصهٔ گام‌های شروعِ کارِ فروشگاه (`onboarding.summary`)."""
         # Any member may see the checklist: a content manager who cannot tell
         # that the brand voice is still empty will keep generating copy the
         # owner throws away.

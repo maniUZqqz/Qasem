@@ -1,3 +1,7 @@
+"""ابزارهای کوچکِ مشترک: `unique_slug` (slugِ یکتا با پشتیبانی از فارسی) و `with_tag` (فیلترِ رکوردهایی
+که فهرستِ JSONِ `tags`شان فلان برچسب را دارد، سازگار با SQLite و PostgreSQL).
+"""
+
 import uuid
 
 from django.utils.text import slugify

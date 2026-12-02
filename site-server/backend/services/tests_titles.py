@@ -1,7 +1,12 @@
-"""Titles: the cleaner, the ASS writer, and REAL libass renders of Persian / English / digits text.
+"""آزمون‌های «services» — موضوع: titles (25 آزمون در 3 کلاس).
+کلاس‌ها: CleanTests، AssWriterTests، RealRenderTests.
+اجرا: `python manage.py test services.tests_titles`
+
+Titles: the cleaner, the ASS writer, and REAL libass renders of Persian / English / digits text.
 
 The string-level tests are fast; the render tests run the server's ffmpeg on tiny flat frames and measure pixels —
-an ASS file that merely parses proves nothing about shaping, ordering, boxes or animation."""
+an ASS file that merely parses proves nothing about shaping, ordering, boxes or animation.
+"""
 import os
 import shutil
 import subprocess
@@ -19,11 +24,15 @@ BG = "0x202020"
 
 
 def hexrgb(color):
+    """ابزارِ کمکیِ آزمون: hexrgb."""
     return int(color[1:3], 16), int(color[3:5], 16), int(color[5:7], 16)
 
 
 class CleanTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Clean Tests» (پایه: SimpleTestCase)."""
+
     def test_old_clips_keep_their_look(self):
+        """آزمون: old clips keep their look."""
         d = titles.clean({"text": "سلام", "at": 1, "duration": 2})
         self.assertEqual((d["color"], d["box"], d["box_opacity"], d["size"], d["font"], d["bold"]),
                          ("#ffffff", True, 0.45, 6.0, "vazir", True))
@@ -31,6 +40,7 @@ class CleanTests(SimpleTestCase):
         self.assertEqual((d["stroke"], d["shadow"], d["anim_in"], d["anim_out"], d["words"]), (0, 0, "none", "none", []))
 
     def test_legacy_positions_and_explicit_xy(self):
+        """آزمون: legacy positions and explicit xy."""
         self.assertEqual(titles.clean({"text": "a", "position": "top"})["y"], 0.12)
         self.assertEqual(titles.clean({"text": "a", "position": "middle"})["y"], 0.5)
         d = titles.clean({"text": "a", "position": "top", "x": 0.2, "y": 0.3})
@@ -38,6 +48,7 @@ class CleanTests(SimpleTestCase):
         self.assertEqual(titles.clean({"text": "a", "x": 9, "y": -3})["y"], 0.0)
 
     def test_templates_set_defaults_but_the_clip_wins(self):
+        """آزمون: templates set defaults but the clip wins."""
         fa = titles.clean({"text": "رضا محمدی", "text2": "مدیر", "template": "lower_bar"})
         self.assertEqual((fa["align"], fa["anim_in"], fa["box"]), ("right", "slide_left", False))
         en = titles.clean({"text": "John Carter", "template": "lower_bar"})
@@ -51,6 +62,7 @@ class CleanTests(SimpleTestCase):
         self.assertEqual(again, fa)
 
     def test_values_are_clamped_and_bad_values_fall_back(self):
+        """آزمون: values are clamped and bad values fall back."""
         d = titles.clean({"text": "x", "size": 99, "duration": -5, "stroke": 500, "opacity": 0, "scale": 99, "rotation": 999,
                           "color": "red", "stroke_color": "#abc", "font": "comic", "anim_in": "explode", "align": "diagonal",
                           "hl_mode": "x", "box_opacity": 7})
@@ -60,6 +72,9 @@ class CleanTests(SimpleTestCase):
                          ("#ffffff", "#aabbcc", "vazir", "none", "center", "color", 1.0))
 
     def test_empty_text_is_refused_in_persian_but_a_second_line_alone_is_fine(self):
+        """آزمون: empty text is refused in persian but a second line alone is fine. خطای مورد انتظار:
+        TimelineError.
+        """
         with self.assertRaises(TimelineError) as ctx:
             titles.clean({"text": "   ", "label": "تیتر"})
         self.assertIn("متن خالی", str(ctx.exception))
@@ -68,12 +83,14 @@ class CleanTests(SimpleTestCase):
         self.assertEqual(titles.clean({"text": "", "text2": "زیرعنوان"})["text2"], "زیرعنوان")
 
     def test_text_is_sanitised(self):
+        """آزمون: text is sanitised."""
         d = titles.clean({"text": "a\x00b\r\nc\td" + "x" * 900, "text2": "y" * 900})
         self.assertNotIn("\x00", d["text"])
         self.assertIn("a" + "b\nc d", d["text"])
         self.assertEqual((len(d["text"]), len(d["text2"])), (400, 200))
 
     def test_words_are_cleaned_sorted_and_clamped_to_the_clip(self):
+        """آزمون: words are cleaned sorted and clamped to the clip."""
         d = titles.clean({"text": "a b c", "duration": 2, "words": [
             {"w": "b", "s": 1.0, "e": 1.4}, {"w": "a", "s": 0.0, "e": 0.9}, {"w": "", "s": 1, "e": 2},
             {"word": "c", "start": 1.5, "end": 9}, {"w": "bad"}, "junk"]})
@@ -81,12 +98,14 @@ class CleanTests(SimpleTestCase):
         self.assertEqual(d["words"][2], {"w": "c", "s": 1.5, "e": 2.0})
 
     def test_rtl_detection_follows_the_first_strong_letter(self):
+        """آزمون: rtl detection follows the first strong letter."""
         self.assertTrue(titles.is_rtl("سلام Hello"))
         self.assertFalse(titles.is_rtl("Hello سلام"))
         self.assertFalse(titles.is_rtl("۱۲۳ 456"))
         self.assertEqual(titles.plain_text({"text": "رضا\nمحمدی", "text2": "مدیر"}), "رضا محمدی — مدیر")
 
     def test_catalogue_and_preview_spec(self):
+        """آزمون: catalogue and preview spec."""
         cat = titles.catalogue()
         self.assertEqual({t["key"] for t in cat["templates"]}, set(titles.TEMPLATES))
         self.assertTrue(all(t["title"] for t in cat["templates"] + cat["fonts"] + cat["animations_in"]))
@@ -100,7 +119,10 @@ class CleanTests(SimpleTestCase):
 
 
 class AssWriterTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Ass Writer Tests» (پایه: SimpleTestCase)."""
+
     def test_document_shape_and_timing(self):
+        """آزمون: document shape and timing."""
         ass = titles.build_ass([{"text": "سلام", "at": 2.0, "duration": 3.0}, {"text": "بعدی", "at": 6.0, "duration": 1.0}], 540, 960)
         self.assertIn("PlayResX: 540", ass)
         self.assertIn("PlayResY: 960", ass)
@@ -112,6 +134,7 @@ class AssWriterTests(SimpleTestCase):
         self.assertTrue(dialogues[-1].split(",")[1].startswith("0:00:06.00"))
 
     def test_user_text_cannot_inject_ass_tags(self):
+        """آزمون: user text cannot inject ass tags."""
         ass = titles.build_ass([{"text": "a{\\fs300}B\\Nc{x}", "text2": "{\\an9}z", "at": 0, "duration": 2}], 540, 960)
         body = "\n".join(line for line in ass.splitlines() if line.startswith("Dialogue:"))
         self.assertNotIn("{\\fs300}", body)
@@ -122,7 +145,9 @@ class AssWriterTests(SimpleTestCase):
         self.assertIn("\\​Nc", body)
 
     def test_font_size_scales_with_the_frame_so_previews_match_exports(self):
+        """آزمون: font size scales with the frame so previews match exports."""
         def fontsize(h):
+            """ابزارِ کمکیِ درونیِ آزمون: fontsize."""
             ass = titles.build_ass([{"text": "x", "at": 0, "duration": 1, "size": 6}], h * 9 // 16, h)
             line = next(l for l in ass.splitlines() if l.startswith("Style: T0"))
             return float(line.split(",")[2])
@@ -131,12 +156,14 @@ class AssWriterTests(SimpleTestCase):
         self.assertAlmostEqual(fontsize(1000), 0.06 * 1000 * titles.FONTS["vazir"]["line"], delta=0.05)
 
     def test_ass_filter_names_the_bundled_fonts_dir(self):
+        """آزمون: ass filter names the bundled fonts dir."""
         f = titles.ass_filter("/tmp/x.ass")
         self.assertTrue(f.startswith("ass=filename="))
         self.assertIn("fontsdir=", f)
         self.assertIn("imaging/fonts", f)
 
     def test_every_template_and_animation_builds(self):
+        """آزمون: every template and animation builds."""
         items = []
         for tpl in titles.TEMPLATES:
             for anim in titles.ANIMATIONS_IN:
@@ -169,11 +196,13 @@ def render_frame(items, t, w=240, h=426, bg=BG):
 
 
 def near(img, color, tol=40):
+    """ابزارِ کمکیِ آزمون: near."""
     r, g, b = hexrgb(color) if isinstance(color, str) else color
     return (abs(img[..., 0] - r) < tol) & (abs(img[..., 1] - g) < tol) & (abs(img[..., 2] - b) < tol)
 
 
 def bright(img):
+    """ابزارِ کمکیِ آزمون: bright."""
     return img.min(axis=2) > 200
 
 
@@ -183,6 +212,7 @@ def ink_mask(img, tol=40):
 
 
 def centroid(mask):
+    """ابزارِ کمکیِ آزمون: centroid."""
     import numpy as np
 
     ys, xs = np.nonzero(mask)
@@ -193,11 +223,15 @@ FA = "تخفیف ویژه ۵۰٪ NMarketing 2026"
 
 
 class RealRenderTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Real Render Tests» (پایه: SimpleTestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         if not HAVE_FFMPEG:
             self.skipTest("ffmpeg نیست")
 
     def test_text_shows_only_inside_its_window_and_persian_orders_right_to_left(self):
+        """آزمون: text shows only inside its window and persian orders right to left."""
         item = {"text": "اول دوم سوم", "at": 1.0, "duration": 2.0, "box": False, "size": 9, "y": 0.5,
                 "words": [{"w": "اول", "s": 0.0, "e": 0.6}, {"w": "دوم", "s": 0.7, "e": 1.3}, {"w": "سوم", "s": 1.4, "e": 1.9}],
                 "hl_color": "#ff0000", "color": "#ffffff"}
@@ -215,6 +249,7 @@ class RealRenderTests(SimpleTestCase):
         self.assertGreater(xs[1], xs[2] + 10)
 
     def test_latin_text_reads_left_to_right(self):
+        """آزمون: latin text reads left to right."""
         item = {"text": "one two three", "at": 0.0, "duration": 2.0, "box": False, "size": 8, "y": 0.5,
                 "words": [{"w": "one", "s": 0.0, "e": 0.6}, {"w": "two", "s": 0.7, "e": 1.3}, {"w": "three", "s": 1.4, "e": 1.9}],
                 "hl_color": "#ff0000"}
@@ -223,6 +258,7 @@ class RealRenderTests(SimpleTestCase):
         self.assertLess(xs[1], xs[2] - 5)
 
     def test_karaoke_modes_all_paint_the_highlight(self):
+        """آزمون: karaoke modes all paint the highlight."""
         words = [{"w": w, "s": i * 0.5, "e": i * 0.5 + 0.45} for i, w in enumerate("قهوه تازه امروز".split())]
         for mode in ("color", "scale", "box"):
             item = {"text": "قهوه تازه امروز", "at": 0.0, "duration": 2.0, "words": words, "hl_color": "#00ff00",
@@ -232,6 +268,7 @@ class RealRenderTests(SimpleTestCase):
             self.assertGreater(int(near(render_frame([item], 1.5), "#00ff00").sum()), 40, mode + ": last word lit")
 
     def test_box_stroke_and_shadow_are_drawn_only_when_asked(self):
+        """آزمون: box stroke and shadow are drawn only when asked."""
         base = {"text": FA, "at": 0.0, "duration": 2.0, "y": 0.5, "size": 6}
         plain = render_frame([{**base, "box": False}], 1.0)
         self.assertEqual(int(near(plain, "#c80000").sum()), 0)
@@ -245,6 +282,7 @@ class RealRenderTests(SimpleTestCase):
         self.assertGreater(int(green.sum()), 40, "a coloured drop shadow")
 
     def test_size_and_position_follow_the_frame_not_the_pixels(self):
+        """آزمون: size and position follow the frame not the pixels."""
         item = {"text": "H", "at": 0.0, "duration": 2.0, "box": False, "size": 10, "x": 0.5, "y": 0.5, "font": "lato"}
         small = render_frame([item], 1.0, 200, 356)
         large = render_frame([item], 1.0, 400, 712)
@@ -261,6 +299,7 @@ class RealRenderTests(SimpleTestCase):
         self.assertAlmostEqual(int(bright(bigger).any(axis=1).sum()) / hs, 2.0, delta=0.3)
 
     def test_a_long_text_wraps_inside_the_frame_and_stays_in_it(self):
+        """آزمون: a long text wraps inside the frame and stays in it."""
         item = {"text": "قهوهٔ تازه با تخفیفِ ویژهٔ امروز و ارسالِ رایگان برای همهٔ سفارش‌ها در تهران و کرج و شیراز", "at": 0.0,
                 "duration": 2.0, "box": False, "size": 7, "y": 0.9}
         img = render_frame([item], 1.0)
@@ -273,11 +312,14 @@ class RealRenderTests(SimpleTestCase):
         self.assertGreater(len(set(ys.tolist())), 60, "several lines")
 
     def test_animations_change_the_picture_over_time(self):
+        """آزمون: animations change the picture over time."""
         def clip(kind, **kw):
+            """ابزارِ کمکیِ درونیِ آزمون: clip."""
             return {"text": "تخفیف ۵۰٪ NMarketing", "at": 1.0, "duration": 3.0, "box": False, "size": 7, "x": 0.5, "y": 0.5,
                     "anim_in": kind, "anim_dur": 1.0, **kw}
 
         def ink(item, t):
+            """ابزارِ کمکیِ درونیِ آزمون: ink."""
             return int(bright(render_frame([item], t)).sum())
 
         # fade: transparent at the start, solid after
@@ -319,6 +361,7 @@ class RealRenderTests(SimpleTestCase):
         self.assertLess(ink(out_tw, 3.9), ink(out_tw, 2.5) * 0.5)
 
     def test_lower_thirds_draw_their_accent_and_both_lines(self):
+        """آزمون: lower thirds draw their accent and both lines."""
         fa = {"text": "رضا محمدی", "text2": "مدیرعامل NMarketing", "at": 0.0, "duration": 4.0, "accent": "#00c8ff", "anim_in": "none"}
         for tpl in ("lower_bar", "lower_box", "lower_line"):
             img = render_frame([{**fa, "template": tpl}], 2.0, 360, 640)
@@ -336,6 +379,7 @@ class RealRenderTests(SimpleTestCase):
         self.assertLess(bar_en, 180)
 
     def test_other_templates_render(self):
+        """آزمون: other templates render."""
         for tpl in ("title_center", "title_big", "quote", "sticker", "bubble"):
             img = render_frame([{"text": "فروش ویژه شب یلدا", "text2": "فقط تا پایان هفته", "template": tpl, "at": 0.0,
                                  "duration": 4.0, "anim_in": "none"}], 2.0, 360, 640)
@@ -344,6 +388,7 @@ class RealRenderTests(SimpleTestCase):
         self.assertGreater(int(near(sticker, "#ffd400", 30).sum()), 500, "yellow sticker box")
 
     def test_hostile_text_renders_as_plain_characters(self):
+        """آزمون: hostile text renders as plain characters."""
         item = {"text": "x{\\fs300}B \\N {\\an9} 😀 ok", "at": 0.0, "duration": 2.0, "box": False, "size": 6, "y": 0.5}
         img = render_frame([item], 1.0)
         ys, xs = bright(img).nonzero()
@@ -352,6 +397,7 @@ class RealRenderTests(SimpleTestCase):
         self.assertLess(ys.max() - ys.min(), 426 * 0.3)
 
     def test_two_clips_do_not_interfere(self):
+        """آزمون: two clips do not interfere."""
         a = {"text": "اول", "at": 0.0, "duration": 1.0, "box": False, "y": 0.2, "size": 8}
         b = {"text": "دوم", "at": 2.0, "duration": 1.0, "box": False, "y": 0.8, "size": 8}
         cy_a = centroid(bright(render_frame([a, b], 0.5)))[1]

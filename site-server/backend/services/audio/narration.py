@@ -1,4 +1,8 @@
-"""Turning one scene's written narration into the audio that ships. §7.
+"""تبدیلِ گفتارِ نوشته‌شدهٔ یک صحنه به صدایی که منتشر می‌شود (بند ۷): سه قولِ بند ۷ — طولِ صدا با صحنه
+جور باشد (`estimate_seconds`، `fits`، `tighten`)، گفتار ساخته (`narrate_scene`) و منتشر (`_publish`)
+شود.
+
+Turning one scene's written narration into the audio that ships. §7.
 
 The three promises §7 makes, and where each one is kept:
 
@@ -72,11 +76,13 @@ class SceneAudio:
 
     @property
     def score(self) -> float:
+        """امتیازِ کیفیتِ صدای صحنه از گزارشِ QC؛ −۱ اگر داوری نشده."""
         if self.report is None or not self.report.judged:
             return -1.0
         return self.report.overall
 
     def as_dict(self) -> dict:
+        """نتیجهٔ صدای صحنه را به dict (برای API/ذخیره) تبدیل می‌کند."""
         return {
             "silent": self.silent,
             "attempts": self.attempts,
@@ -108,6 +114,7 @@ TIGHTEN_SYSTEM = (
 
 
 def build_tighten_prompt(text: str, max_seconds: float, max_letters: int) -> str:
+    """پرامپتِ «این جملهٔ گفتار را کوتاه کن تا در `max_seconds` ثانیه / `max_letters` حرف جا شود» برای مدل."""
     return (
         "Shorten this Persian narration line so it can be spoken calmly in "
         f"{max_seconds:.1f} seconds — at most about {max_letters} letters "
@@ -172,6 +179,7 @@ def tighten(text: str, target_duration: float, *, store=None, job=None) -> tuple
 
 
 def _synthesize(tts, text: str, out_path: Path) -> Path:
+    """با `tts` متن را در `out_path` به صدا تبدیل می‌کند (پوشهٔ مقصد را می‌سازد) و مسیر را برمی‌گرداند."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     return Path(tts.synthesize(text, out_path))
 

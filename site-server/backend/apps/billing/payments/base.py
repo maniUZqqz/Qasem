@@ -1,4 +1,7 @@
-"""Payment gateway abstraction.
+"""انتزاعِ درگاهِ پرداخت: هر درگاهِ ایرانی سه گام دارد (درخواستِ توکن، هدایتِ مشتری، تأییدِ سمتِ سرور).
+کلاس‌ها: `PaymentProvider` (پایه)، `StartResult`، `VerifyResult` و خطای `PaymentError`.
+
+Payment gateway abstraction.
 
 Every Iranian gateway this product is likely to use — ZarinPal, IDPay,
 NextPay, Zibal — has the same three-step shape:
@@ -67,9 +70,11 @@ class PaymentProvider:
 
     def start(self, *, amount_toman: int, description: str, callback_url: str,
               reference: str) -> StartResult:
+        """(باید در زیرکلاس پیاده شود) پرداخت را شروع می‌کند و `StartResult` (توکن/نشانیِ هدایت) می‌دهد."""
         raise NotImplementedError
 
     def verify(self, *, token: str, amount_toman: int) -> VerifyResult:
+        """(باید در زیرکلاس پیاده شود) پرداخت را سمتِ سرور تأیید می‌کند و `VerifyResult` می‌دهد."""
         raise NotImplementedError
 
     # ------------------------------------------------------------------

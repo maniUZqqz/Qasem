@@ -1,4 +1,8 @@
-"""The three GPU audio engines of the processing nodes, as the site sees them.
+"""سه موتورِ صدای GPU روی سرورهای پردازش آن‌طور که سایت می‌بیند: گویندگی و شبیه‌سازیِ صدا (MOSS)،
+جلوه/فضا (SFX) و …؛ پیدا کردنِ گره (`pick_node`)، صف‌کردنِ کار (`enqueue`)، خواندنِ خروجی
+(`output_file`)، `NodeMossProvider` برای گویندگی.
+
+The three GPU audio engines of the processing nodes, as the site sees them.
 
     moss   MOSS-TTS-Realtime + Persian LoRA   speech and voice cloning   Apache-2.0      voice.tts / voice.clone (engine moss-fa)
     sfx    MOSS-SoundEffect v2.0              ambience and effects       Apache-2.0      voice.sfx
@@ -49,6 +53,7 @@ class NodeAudioError(Exception):
     """Said in Persian; `code` is one of offline | missing | old_agent."""
 
     def __init__(self, message, code="offline"):
+        """خطای موتورِ صدای گره؛ `code` پیش‌فرض `offline`."""
         super().__init__(message)
         self.code = code
 
@@ -73,11 +78,13 @@ def presets() -> list[dict]:
 
 
 def preset(voice_id: str) -> dict | None:
+    """اطلاعاتِ یک صدای از پیش‌ساخته با شناسه (بدونِ پیشوندِ `preset:`/`moss:`) یا None."""
     voice_id = (voice_id or "").replace("preset:", "").replace("moss:", "")
     return next((p for p in presets() if p["id"] == voice_id), None)
 
 
 def default_preset(gender: str = "male") -> str:
+    """شناسهٔ صدای پیش‌فرض بر اساسِ جنسیت: «mana» برای زن، «arash» برای مرد."""
     return "mana" if gender == "female" else "arash"
 
 
@@ -107,10 +114,12 @@ def node_settings(desired) -> dict:
 
 
 def _purpose_for(key: str, purpose) -> str:
+    """هدفِ کار (`purpose`) را اگر معتبر است برمی‌گرداند، وگرنه از روی کلیدِ موتور."""
     return purpose if purpose in ROWS else next(r for r, k in ROWS.items() if k == key)
 
 
 def node_rows() -> list[dict]:
+    """وضعیتِ هر گرهٔ پردازش برای موتورهای صدا (آنلاین؟ مدل‌ها؟ در حال دانلود؟) به‌صورت فهرستِ dict."""
     from apps.compute.models import ComputeNode
 
     rows = []
@@ -161,6 +170,7 @@ def status() -> dict:
 
 
 def _gb(key):
+    """حجمِ مدلِ موتور به گیگابایت."""
     return ENGINES[key]["gb"]
 
 
@@ -207,6 +217,7 @@ def pick_node(key: str, prefer: str = "", rows=None, purpose=None, allow_pending
 
 
 def friendly(error: str) -> str:
+    """خطای خامِ گره را به جملهٔ فارسیِ قابل‌فهم تبدیل می‌کند (مثلاً `MODELS_MISSING`)."""
     text = (error or "").strip()
     if "MODELS_MISSING" in text:
         return text.split("|", 1)[1].strip() if "|" in text else text
@@ -233,6 +244,7 @@ def enqueue(key: str, kind: str, payload: dict, files: dict | None = None, *, st
 
 
 def output_file(job, suffix: str = ".wav") -> Path | None:
+    """فایلِ صوتیِ خروجیِ یک کارِ گره (با پسوندِ `suffix`) یا None."""
     from apps.compute import services as compute
 
     for out in job.outputs():
@@ -271,12 +283,16 @@ class NodeMossProvider(BaseTTSProvider):
     wait_s = 900
 
     def __init__(self, voice_id: str):
+        """صدا را از شناسه (preset/moss) می‌گیرد و تنظیمات پیش‌فرضِ آن را می‌خواند."""
         self.voice = (voice_id or "arash").replace("preset:", "").replace("moss:", "")
         row = preset(self.voice) or {}
         self.processor = f"MOSS-TTS فارسی روی سرورِ پردازش — صدای «{row.get('name') or self.voice}» (Apache-2.0)"
         self._takes: dict[str, int] = {}
 
     def synthesize(self, text: str, out_path) -> Path:
+        """متن را با MOSS روی گره به صدا تبدیل می‌کند و در `out_path` (`.wav`) می‌گذارد؛ ناموفق ⇒
+        `NodeAudioError`.
+        """
         out = Path(out_path).with_suffix(".wav")
         out.parent.mkdir(parents=True, exist_ok=True)
         takes = self._takes.get(text, 0)
@@ -294,6 +310,7 @@ class NodeMossProvider(BaseTTSProvider):
         return _require_output(out, "MOSS-TTS")
 
     def describe(self) -> dict:
+        """توصیفِ موتور (نام، مجوز Apache-2.0، تجاری‌بودن) برای رابط."""
         out = super().describe()
         out.update({"license": "Apache-2.0", "commercial": True})
         return out
@@ -309,6 +326,7 @@ def moss_ready() -> tuple[bool, str]:
 
 
 def sfx_ready() -> tuple[bool, str]:
+    """`(آماده؟, پیام)`: آیا گره‌ای برای جلوه‌های صوتی در دسترس است؟"""
     try:
         pick_node("sfx", purpose="sfx")
         return True, ""

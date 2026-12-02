@@ -1,4 +1,8 @@
-"""From a sentence to a *brief*: what the owner wants, as plain values the recipes can use.
+"""از یک جمله تا «خواست» (brief): آنچه مالک می‌خواهد به‌صورت مقدارهای ساده که دستورهای پخت (recipes)
+می‌توانند بخوانند. نیمهٔ قطعیِ کارگردان: `parse_prompt`، `phrase_from_prompt`، `pick_name`،
+`title_problem`، `looks_like_talking_video`.
+
+From a sentence to a *brief*: what the owner wants, as plain values the recipes can use.
 
 This is the deterministic half of "understanding the prompt" — Persian/English keywords, numbers and quotes — so that a
 shop with no AI available still gets what it asked for in the common cases. The model (`ai.refine_brief`) only improves on it.
@@ -46,6 +50,7 @@ _RECIPE_WORDS = (
 
 
 def digits(text: str) -> str:
+    """ارقامِ فارسی/عربی را به لاتین تبدیل می‌کند."""
     return (text or "").translate(_FA)
 
 

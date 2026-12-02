@@ -1,8 +1,13 @@
-"""Lumetri-style colour (services/editing/color.py): the parameter clamps, the tone maths a browser mirrors, the ffmpeg
+"""آزمون‌های «services» — موضوع: color (20 آزمون در 3 کلاس).
+کلاس‌ها: CleanTests، MathTests، RealFfmpegTests.
+اجرا: `python manage.py test services.tests_color`
+
+Lumetri-style colour (services/editing/color.py): the parameter clamps, the tone maths a browser mirrors, the ffmpeg
 filters — and REAL frames through the real ffmpeg, because a filter string that merely parses proves nothing.
 
 `REFERENCE` below pins `tone_points` (exact, pure Python) and the mean RGB of an SMPTE-bars frame after the real filters
-for six parameter sets: the TypeScript mirror of the tone chain can be checked against exactly these numbers."""
+for six parameter sets: the TypeScript mirror of the tone chain can be checked against exactly these numbers.
+"""
 import json
 import re
 import shutil
@@ -25,6 +30,7 @@ BARS = "smptebars=size=160x120:rate=1:d=1"
 
 
 def px(color_hex: str) -> str:
+    """ابزارِ کمکیِ آزمون: px."""
     return f"color=c={color_hex}:s=8x8:r=1:d=1"
 
 
@@ -41,10 +47,12 @@ def frame(vf_parts, src=RAMP):
 
 
 def ramp_at(arr, *xs):
+    """ابزارِ کمکیِ آزمون: ramp at."""
     return [float(arr[0, x].mean()) for x in xs]
 
 
 def mean_rgb(arr):
+    """ابزارِ کمکیِ آزمون: mean rgb."""
     flat = arr.reshape(-1, 3)
     return [float(flat[:, i].mean()) for i in range(3)]
 
@@ -85,7 +93,10 @@ REFERENCE = [
 
 
 class CleanTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Clean Tests» (پایه: SimpleTestCase)."""
+
     def test_neutral_defaults_and_no_filters(self):
+        """آزمون: neutral defaults and no filters."""
         p = color.clean(None)
         self.assertEqual((p["exposure"], p["contrast"], p["saturation"], p["look_amount"]), (0.0, 0.0, 100.0, 100.0))
         self.assertEqual(p["look"], "")
@@ -99,6 +110,7 @@ class CleanTests(SimpleTestCase):
         self.assertEqual(color.clean([1, 2]), color.neutral())
 
     def test_values_are_clamped_and_unknown_keys_dropped(self):
+        """آزمون: values are clamped and unknown keys dropped."""
         p = color.clean({"exposure": 99, "contrast": -999, "saturation": 9999, "temperature": "x", "tint": float("nan"),
                          "vibrance": None, "blur": 1000, "evil": "rm -rf", "look": "evil", "look_amount": 500,
                          "wheels": {"shadows": [5, -5, "q"], "mids": "no", "highs": [0.5]},
@@ -114,6 +126,7 @@ class CleanTests(SimpleTestCase):
         self.assertNotIn("purple", p["hsl"])
 
     def test_curves_are_sorted_padded_deduplicated_and_capped(self):
+        """آزمون: curves are sorted padded deduplicated and capped."""
         c = color.clean({"curves": {"m": [[0.8, 0.9], [0.25, 0.3], {"x": 0.5, "y": 0.6}, "junk", [2, 2]], "r": [[0, 0], [1, 1]],
                                     "g": [[0.5, 0.5]], "b": [[i / 20, 0.5] for i in range(21)]}})["curves"]
         xs = [p[0] for p in c["m"]]
@@ -128,11 +141,13 @@ class CleanTests(SimpleTestCase):
         self.assertEqual(color.clean({"curves": {"m": []}})["curves"]["m"], [[0.0, 0.0], [1.0, 1.0]])
 
     def test_clean_is_idempotent(self):
+        """آزمون: clean is idempotent."""
         once = color.clean({"exposure": 1.234567, "look": "bw", "look_amount": 55, "curves": {"m": [[0.3, 0.2]]},
                             "wheels": {"mids": [0.1, 0.2, 0.3]}})
         self.assertEqual(color.clean(once), once)
 
     def test_catalogue_is_json_and_every_look_is_wellformed(self):
+        """آزمون: catalogue is json and every look is wellformed."""
         cat = color.catalogue()
         json.dumps(cat, ensure_ascii=False)
         self.assertGreaterEqual(len(cat["looks"]), 12)
@@ -145,7 +160,10 @@ class CleanTests(SimpleTestCase):
 
 
 class MathTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Math Tests» (پایه: SimpleTestCase)."""
+
     def test_pchip_matches_scipy_reference_and_is_monotone(self):
+        """آزمون: pchip matches scipy reference and is monotone."""
         pts = [(0, 0), (0.125, 0.05), (0.25, 0.2), (0.375, 0.4), (0.5, 0.5), (0.625, 0.7), (0.75, 0.75), (0.875, 0.95), (1, 1)]
         f = color.pchip(pts)
         for x, y in pts:
@@ -163,6 +181,7 @@ class MathTests(SimpleTestCase):
         self.assertEqual(color.pchip([(0.2, 0.3), (0.6, 0.9)])(0.0), 0.3)      # clamped outside
 
     def test_tone_points_shape_neutral_and_monotone(self):
+        """آزمون: tone points shape neutral and monotone."""
         tp = color.tone_points(None)
         for ch in "rgb":
             self.assertEqual([x for x, _ in tp[ch]], [i / 8 for i in range(9)])
@@ -176,6 +195,7 @@ class MathTests(SimpleTestCase):
                 self.assertTrue(all(0.0 <= y <= 1.0 for y in ys))
 
     def test_each_slider_moves_the_curve_the_documented_way(self):
+        """آزمون: each slider moves the curve the documented way."""
         y = lambda p, ch="g": [v for _, v in color.tone_points(p)[ch]]      # noqa: E731
         base = y({})
         self.assertAlmostEqual(y({"exposure": 1})[2], 0.5, places=4)        # x=.25 → ×2
@@ -201,6 +221,7 @@ class MathTests(SimpleTestCase):
         self.assertAlmostEqual(color.tone_value({"exposure": 1}, "r", 0.2), 0.4, places=6)
 
     def test_look_amount_lerps_towards_the_preset(self):
+        """آزمون: look amount lerps towards the preset."""
         full = color.tone_points({"look": "faded_film", "look_amount": 100})["r"]
         half = color.tone_points({"look": "faded_film", "look_amount": 50})["r"]
         zero = color.tone_points({"look": "faded_film", "look_amount": 0})["r"]
@@ -214,6 +235,7 @@ class MathTests(SimpleTestCase):
         self.assertAlmostEqual(eff["vibrance"], 15.0)
 
     def test_filter_strings(self):
+        """آزمون: filter strings."""
         self.assertEqual(color.build_filters({"exposure": 0.0001}), [])
         fl = color.build_filters({"exposure": 1, "saturation": 0, "vibrance": 40, "sharpen": 50, "vignette": 30,
                                   "grain": 10, "denoise": 20, "blur": 10, "wheels": {"mids": [0.1, 0, -0.1]},
@@ -241,14 +263,19 @@ class MathTests(SimpleTestCase):
 
 
 class RealFfmpegTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Real Ffmpeg Tests» (پایه: SimpleTestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         if not HAVE_FFMPEG:
             self.skipTest("ffmpeg یا numpy نیست")
 
     def run_filters(self, params, src=RAMP):
+        """ابزارِ کمکیِ آزمون: run filters."""
         return frame(color.build_filters(params), src)
 
     def test_pchip_python_matches_ffmpegs_curves_on_a_ramp(self):
+        """آزمون: pchip python matches ffmpegs curves on a ramp."""
         for params in ({"curves": {"m": [[0.25, 0.15], [0.5, 0.55], [0.75, 0.9]]}}, {"contrast": 70, "exposure": 0.4},
                        {"curves": {"r": [[0, 0], [0.25, 0.18], [0.75, 0.86], [1, 1]], "b": [[0, 0.10], [0.5, 0.45], [1, 0.86]]}},
                        {"shadows": 60, "highlights": -60, "temperature": 30}):
@@ -262,6 +289,7 @@ class RealFfmpegTests(SimpleTestCase):
                     self.assertLessEqual(abs(got - want), 2, f"{params} {ch} x={x}: ffmpeg {got} vs pchip {want}")
 
     def test_exposure_contrast_zones_and_curves_on_a_ramp(self):
+        """آزمون: exposure contrast zones and curves on a ramp."""
         base = self.run_filters({})
         self.assertEqual(ramp_at(base, 64, 192), [64.0, 192.0])
         up = self.run_filters({"exposure": 1})
@@ -286,6 +314,7 @@ class RealFfmpegTests(SimpleTestCase):
         self.assertGreater(ramp_at(m, 128)[0], 185)
 
     def test_temperature_tint_and_saturation_on_colours(self):
+        """آزمون: temperature tint and saturation on colours."""
         grey = px("0x808080")
         warm = mean_rgb(self.run_filters({"temperature": 60}, grey))
         cold = mean_rgb(self.run_filters({"temperature": -60}, grey))
@@ -303,7 +332,9 @@ class RealFfmpegTests(SimpleTestCase):
         self.assertLess(max(faded) - min(faded), max(plain) - min(plain) - 20)
 
     def test_vibrance_boosts_dull_colours_more_than_vivid_ones(self):
+        """آزمون: vibrance boosts dull colours more than vivid ones."""
         def spread(hexc, v):
+            """ابزارِ کمکیِ درونیِ آزمون: spread."""
             m = mean_rgb(self.run_filters({"vibrance": v}, px(hexc)))
             return max(m) - min(m)
         dull_gain = spread("0x908070", 80) - spread("0x908070", 0)
@@ -313,6 +344,7 @@ class RealFfmpegTests(SimpleTestCase):
         self.assertLess(spread("0x908070", -80), spread("0x908070", 0))
 
     def test_wheels_hit_the_documented_zone_and_match_ffmpegs_weights(self):
+        """آزمون: wheels hit the documented zone and match ffmpegs weights."""
         shadows = self.run_filters({"wheels": {"shadows": [0.6, 0, 0]}})
         self.assertGreater(float(shadows[0, 16, 0] - 16), 60)
         self.assertEqual(float(shadows[0, 224, 0]), 224.0)
@@ -335,6 +367,7 @@ class RealFfmpegTests(SimpleTestCase):
         self.assertEqual(color.build_filters({"wheels": {"shadows": [0.5, 0, 0]}}), ["colorbalance=rs=0.5"])
 
     def test_hsl_range_only_moves_its_own_colour(self):
+        """آزمون: hsl range only moves its own colour."""
         red, green = px("0xe02020"), px("0x20c020")
         moved = mean_rgb(self.run_filters({"hsl": {"red": {"h": 60}}}, red))
         self.assertGreater(moved[1], 90, "red rotated towards yellow gains green")
@@ -346,6 +379,7 @@ class RealFfmpegTests(SimpleTestCase):
         self.assertGreater(sum(brighter), sum(mean_rgb(self.run_filters({}, red))) + 30)
 
     def test_detail_effects(self):
+        """آزمون: detail effects."""
         bars = BARS
         flat = px("0x808080")
         edges = "testsrc2=size=160x120:rate=1:d=1"
@@ -365,9 +399,11 @@ class RealFfmpegTests(SimpleTestCase):
 
     @staticmethod
     def _std(arr):
+        """ابزارِ کمکیِ آزمون: std."""
         return float(arr.reshape(-1, 3).mean(axis=1).std())
 
     def test_every_look_renders_and_differs_and_is_named_right(self):
+        """آزمون: every look renders and differs and is named right."""
         neutral = frame([], BARS)
         means = {}
         for key in color.LOOKS:
@@ -389,6 +425,7 @@ class RealFfmpegTests(SimpleTestCase):
         self.assertLess(self._std(frame(color.build_filters({"look": "matte"}), BARS)), self._std(neutral))
 
     def test_the_full_chain_parses_in_one_graph_and_reference_means_hold(self):
+        """آزمون: the full chain parses in one graph and reference means hold."""
         everything = {"exposure": .3, "contrast": 20, "temperature": 10, "saturation": 120, "vibrance": 30, "sharpen": 40,
                       "denoise": 30, "blur": 20, "vignette": 30, "grain": 20, "wheels": {"shadows": [.1, 0, -.1]},
                       "hsl": {"red": {"h": 20, "s": 10, "l": -10}}, "curves": {"b": [[0.5, 0.6]]}, "look": "moody",

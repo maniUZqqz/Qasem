@@ -1,4 +1,8 @@
-"""Authenticating a shop's own system, and metering what it uses.
+"""احرازِ هویتِ سیستمِ خودِ فروشگاه با کلیدِ API (هدرِ `X-Api-Key`) و اندازه‌گیریِ مصرف:
+`APIKeyAuthentication`، کاربرِ مجازیِ `APIKeyUser`، `record` (ثبتِ فراخوانی در APICall) و
+`quota_error` (پاسخِ تمام‌شدنِ سهمیه).
+
+Authenticating a shop's own system, and metering what it uses.
 
 The rule that shapes this: **an API call costs exactly what the same action
 costs in the panel**. A caption generated through the API spends the same
@@ -36,6 +40,9 @@ class APIKeyUser:
     is_active = True
 
     def __init__(self, key: APIKey):
+        """از روی `APIKey` شیِ کاربر را می‌سازد: `api_key`، `store` و نامِ `api:<prefix>`؛ فیلدهایی که
+        throttle و ابزارهای جنگو لازم دارند را هم پر می‌کند.
+        """
         self.api_key = key
         self.store = key.store
         self.username = f"api:{key.prefix}"
@@ -46,6 +53,7 @@ class APIKeyUser:
         self.id = key.pk
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `self.username`."""
         return self.username
 
 
@@ -58,6 +66,9 @@ class APIKeyAuthentication(authentication.BaseAuthentication):
     """
 
     def authenticate(self, request):
+        """اگر هدرِ کلید نبود None (احرازگرِ بعدی امتحان شود)؛ وگرنه کلید را می‌یابد و `(APIKeyUser,
+        key)` برمی‌گرداند. «کلیدِ ناموجود» و «کلیدِ ابطال‌شده» عمداً یک پیامِ یکسان می‌دهند.
+        """
         raw = request.META.get(HEADER, "").strip()
         if not raw:
             return None  # let other authenticators try
@@ -78,6 +89,7 @@ class APIKeyAuthentication(authentication.BaseAuthentication):
         return (APIKeyUser(key), key)
 
     def authenticate_header(self, request):
+        """مقدارِ هدرِ `WWW-Authenticate` (نامِ هدرِ کلید) برای پاسخ‌های ۴۰۱ — `X-Api-Key`."""
         return "X-Api-Key"
 
 

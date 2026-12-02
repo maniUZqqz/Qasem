@@ -1,4 +1,11 @@
-"""Store analytics — real aggregations over existing data. Nothing is fabricated."""
+"""محاسبهٔ آمارِ فروشگاه با تجمیعِ مستقیم روی جدول‌های موجود (محصول، گفت‌وگو، سفارش، درخواستِ AI، کار،
+انتشار، محتوا).
+توابعِ اصلی: `store_overview` (خلاصهٔ کل)، `store_timeseries` (روزبه‌روز)، `store_sales` (داشبوردِ
+فروش و پشتیبانی).
+فراخوان: apps/analytics/views.py. خواندنی است؛ چیزی نمی‌نویسد.
+
+Store analytics — real aggregations over existing data. Nothing is fabricated.
+"""
 from datetime import datetime, time, timedelta
 
 from django.db.models import Avg, Count, F, Sum
@@ -23,10 +30,14 @@ def _window(days: int):
 
 
 def _by_field(queryset, field):
+    """queryset را بر اساسِ ستونِ `field` گروه می‌کند و دیکشنریِ {مقدار: تعداد} برمی‌گرداند."""
     return {row[field]: row["n"] for row in queryset.values(field).annotate(n=Count("id"))}
 
 
 def store_overview(store) -> dict:
+    """خلاصهٔ کلِ یک فروشگاه: شمارِ محصول/گفت‌وگو/سفارش، توزیعِ وضعیتِ انتشار و کارها، تعدادِ محتوای
+    ساخته‌شده و میانگینِ تأخیرِ درخواست‌های AI. خروجی dict تو‌در‌تو.
+    """
     products = store.products.all()
     conversations = Conversation.objects.filter(store=store)
     orders = Order.objects.filter(store=store)
@@ -89,6 +100,9 @@ def store_timeseries(store, days: int = 14) -> dict:
     today, since = _window(days)
 
     def daily(queryset):
+        """شمارِ رکوردهای queryset را به‌تفکیکِ روز (از `since` به بعد) در قالبِ {«YYYY-MM-DD»: تعداد}
+        برمی‌گرداند.
+        """
         rows = (
             queryset.filter(created_at__gte=since)
             .annotate(day=TruncDate("created_at"))

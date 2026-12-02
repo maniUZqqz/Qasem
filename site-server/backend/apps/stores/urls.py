@@ -1,3 +1,8 @@
+"""مسیرهای `/api/v1/stores/…`: روترِ `StoreViewSet` (فهرست/ساخت/پروفایل) به‌علاوهٔ مسیرهای اتوماسیونِ
+محتوا، اتصال‌ها (حساب‌های اجتماعی)، اعضا، تنظیماتِ کارمندِ فروش و راهنمای شروع. در config/urls.py
+سوار می‌شود.
+"""
+
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 

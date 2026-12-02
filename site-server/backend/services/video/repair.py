@@ -1,4 +1,8 @@
-"""Fixing what can be fixed with code, so the GPU is the last resort.
+"""«هرچه با کد درست می‌شود با کد درست کن تا GPU آخرین گزینه باشد» (نقشهٔ راه ۹٫۳): از گزارشِ کنترلِ
+کیفیت `decide` تصمیم می‌گیرد، `filters_for` فیلترِ ffmpeg می‌سازد و `repair_with_code` تعمیر را اجرا
+می‌کند.
+
+Fixing what can be fixed with code, so the GPU is the last resort.
 
 ROADMAP §9.3: "این معماری باعث می‌شود AI گران‌قیمت آخرین گزینه باشد، نه اولین
 گزینه." The economics behind that sentence are the whole product: a segment
@@ -92,6 +96,8 @@ NAMES = {
 
 @dataclass
 class Decision:
+    """تصمیمِ تعمیر (dataclass): اقدام، علت‌ها، فیلترها، دلیل و هزینه."""
+
     action: str
     causes: list[str] = field(default_factory=list)
     #: Filter strings, in application order, when action is CODE_REPAIR.
@@ -100,6 +106,7 @@ class Decision:
     cost: str = ""
 
     def as_dict(self) -> dict:
+        """تصمیم را به dict تبدیل می‌کند."""
         return {
             "action": self.action,
             "causes": self.causes,
@@ -110,8 +117,11 @@ class Decision:
 
 
 class RepairResult:
+    """نتیجهٔ تعمیر با کد: آیا تعمیر شد، مسیر، کارهای اعمال‌شده، یادداشت و فیلترها."""
+
     def __init__(self, repaired: bool, path: Path, applied: list[str], note: str = "",
                  filters: list[str] | None = None):
+        """نتیجه را با فیلدهایش می‌سازد."""
         self.repaired = repaired
         self.path = path
         self.applied = applied
@@ -119,6 +129,7 @@ class RepairResult:
         self.filters = filters or []
 
     def as_dict(self) -> dict:
+        """نتیجه را به dict تبدیل می‌کند."""
         return {
             "repaired": self.repaired,
             "applied": self.applied,
@@ -131,10 +142,12 @@ class RepairResult:
 
 
 def _f(value: float) -> str:
+    """عددِ اعشاری را برای فیلترِ ffmpeg کوتاه و بدونِ صفرِ انتها می‌نویسد."""
     return f"{float(value):.4f}".rstrip("0").rstrip(".") or "0"
 
 
 def _clamp(value: float, low: float, high: float) -> float:
+    """مقدار را در بازهٔ `[low, high]` نگه می‌دارد."""
     return max(low, min(high, value))
 
 

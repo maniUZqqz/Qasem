@@ -1,4 +1,8 @@
-"""Persian letters -> PN (the fallback grapheme-to-phoneme rules).
+"""حروفِ فارسی ⇒ PN (قواعدِ پشتیبانِ تبدیلِ نوشتار به آوا). فارسی مصوتِ کوتاه نمی‌نویسد، پس این قواعد
+فقط بدیل‌اند و واژه‌نامه مقدم است. توابع: `rules_to_pn`، `respelling_to_pn`، `strip_marks`،
+`has_marks`.
+
+Persian letters -> PN (the fallback grapheme-to-phoneme rules).
 
 Persian script leaves the short vowels out, so no rule set can be right for every
 word; the shared lexicon (``lexicon.py``) is consulted first and these rules are
@@ -41,10 +45,12 @@ _MARK_VOWEL = {FATHA: "a", KASRA: "e", DAMMA: "o"}
 
 
 def strip_marks(word: str) -> str:
+    """اِعراب و علامت‌ها (فتحه، کسره، …) را از واژه حذف می‌کند."""
     return "".join(c for c in word if c not in MARKS)
 
 
 def has_marks(word: str) -> bool:
+    """True اگر واژه اِعراب یا تشدید دارد."""
     return any(c in MARKS for c in word if c not in (SHADDA,)) or SHADDA in word
 
 
@@ -53,6 +59,7 @@ class _U:
     __slots__ = ("ch", "vowel", "shadda", "sukun", "tan", "ezafe")
 
     def __init__(self, ch: str):
+        """«واحدِ» یک حرف با علامت‌هایش (مصوتِ کوتاه، تشدید) را می‌سازد."""
         self.ch = ch
         self.vowel: str | None = None  # 'a' 'e' 'o' from a short-vowel mark
         self.shadda = False
@@ -62,6 +69,7 @@ class _U:
 
 
 def _units(word: str) -> list[_U]:
+    """واژه را به فهرستِ واحدهای حرف+علامت تبدیل می‌کند."""
     units: list[_U] = []
     for ch in word:
         if ch in MARKS:
@@ -90,6 +98,7 @@ def _units(word: str) -> list[_U]:
 
 
 def _is_vowel_item(x: str) -> bool:
+    """True اگر نمادِ PN یک مصوت است."""
     return x in P.VOWELS
 
 
@@ -102,6 +111,7 @@ def rules_to_pn(word: str, *, trust_marks: bool = False) -> list[str]:
     ez_tail: list[str] = []
 
     def prev_item() -> str | None:
+        """آخرین نمادِ تولیدشده یا None."""
         return items[-1] if items else None
 
     i = 0
@@ -115,6 +125,7 @@ def rules_to_pn(word: str, *, trust_marks: bool = False) -> list[str]:
         prv_has_kasra = i > 0 and units[i - 1].vowel == "e"
 
         def emit_cons(sym: str, unit: _U = u):
+            """صامتِ `sym` را اضافه می‌کند (دو بار اگر تشدید داشته باشد)."""
             items.append(sym)
             if unit.shadda:
                 items.append(sym)
@@ -240,6 +251,7 @@ def _vowel_after_geminate(items: list[str]) -> list[str]:
 
 
 def _vav_role(units: list[_U], i: int, items: list[str]) -> str:
+    """نقشِ «و» را (صامت v یا مصوتِ بلند/کوتاه) از حرف‌های اطراف تعیین می‌کند."""
     prv = units[i - 1].ch if i > 0 else None
     nxt = units[i + 1].ch if i + 1 < len(units) else None
     if i == 0:

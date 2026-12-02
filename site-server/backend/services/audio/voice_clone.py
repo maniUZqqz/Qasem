@@ -1,4 +1,8 @@
-"""Voice cloning — the site's half. «کلونِ صدا»
+"""شبیه‌سازیِ صدا — نیمهٔ سایت: فرد چند جمله می‌خواند (ضبطِ مرورگر یا آپلود)، هر ضبط همین‌جا بررسی
+می‌شود (مدت، SNR، سطح) و ساختِ صدا روی گرهٔ پردازش انجام می‌شود. رضایت‌نامه و ضبط‌ها روی سایت
+می‌مانند؛ `provider_for` صدا را برای گویندگی می‌دهد.
+
+Voice cloning — the site's half. «کلونِ صدا»
 
 Someone reads a few sentences (recorded in the browser or uploaded), each clip
 is checked HERE right away — length, loudness, clipping, background noise —
@@ -63,6 +67,7 @@ MOSS_REF_MIN, MOSS_REF_MAX = 8.0, 20.0  # seconds of the reference MOSS clones f
 
 
 def engine_meta(voice) -> dict:
+    """اطلاعاتِ موتورِ شبیه‌سازیِ یک صدا (پیش‌فرض `pocket`)."""
     return ENGINES.get(getattr(voice, "engine", "") or "pocket") or ENGINES["pocket"]
 
 MIN_CLIPS = 3                  # the kit works from one; three gives it a choice of reference
@@ -133,6 +138,7 @@ def script() -> tuple:
 
 
 def script_text(index: int) -> str | None:
+    """متنِ جملهٔ شمارهٔ `index` (از ۱) از فهرستِ جمله‌های ضبط یا None."""
     rows = script()
     return rows[index - 1]["text"] if 1 <= index <= len(rows) else None
 
@@ -140,16 +146,19 @@ def script_text(index: int) -> str | None:
 # ───────────────────────────── where the audio lives (outside MEDIA_ROOT: it is a person's voice)
 
 def root() -> Path:
+    """ریشهٔ ذخیرهٔ صداهای شبیه‌سازی‌شده (`<data_root>/voice_clone`)."""
     from apps.compute.services import data_root
 
     return data_root() / "voice_clone"
 
 
 def voice_dir(voice) -> Path:
+    """پوشهٔ یک صدا (`store_<id>/voice_<pk>`)."""
     return root() / f"store_{voice.store_id}" / f"voice_{voice.pk}"
 
 
 def clip_wav(voice, index: int) -> Path:
+    """مسیرِ فایلِ WAVِ ضبطِ شمارهٔ `index` یک صدا."""
     return voice_dir(voice) / "clips" / f"{int(index):04d}.wav"
 
 
@@ -245,6 +254,7 @@ def clip_quality(a, sr: int) -> dict:
 
 
 def clean_text(text) -> str:
+    """فاصله‌های اضافه را یکی می‌کند و دو سر را می‌برد."""
     return re.sub(r"\s+", " ", str(text or "")).strip()
 
 
@@ -301,6 +311,7 @@ def save_clip(voice, *, index: int, text: str, upload, source: str = "record"):
 
 
 def delete_clip(voice, index: int) -> bool:
+    """ضبطِ شمارهٔ `index` را (ردیف و فایل) حذف می‌کند؛ True اگر وجود داشت."""
     clip = voice.clips.filter(index=index).first()
     if clip is None:
         return False
@@ -320,6 +331,7 @@ def signature(voice) -> str:
 # ───────────────────────────── processing nodes
 
 def _ago(when) -> str:
+    """«چند وقت پیش» به فارسی از یک زمان؛ ندیده ⇒ «هرگز»."""
     if not when:
         return "هرگز"
     seconds = (timezone.now() - when).total_seconds()
@@ -348,6 +360,7 @@ def voice_nodes() -> list:
 
 
 def offline_message(voice=None) -> str:
+    """پیامِ فارسیِ «سرورِ صدا آنلاین نیست» با آخرین دیدنِ گره‌ها."""
     nodes = voice_nodes()
     seen = "، ".join(f"«{n['name']}» آخرین بار {n['last_seen_text']}" for n in nodes[:2]) or "هیچ سروری ثبت نشده"
     who = f"صدای کلون‌شدهٔ «{voice.name}»" if voice is not None else "صدای کلون‌شده"
@@ -393,6 +406,7 @@ def pick_node(voice=None, allow_offline: bool = False) -> str:
 
 
 def nodes_status() -> dict:
+    """وضعیتِ سرورهای پردازشِ صدا: همه، آنلاین‌ها و پیام."""
     nodes = voice_nodes()
     online = [n for n in nodes if n["online"]]
     return {"online": bool(online), "nodes": nodes, "message": "" if online else offline_message()}
@@ -430,6 +444,7 @@ _PROGRESS_FA = [
 
 
 def progress_fa(message: str) -> str:
+    """پیامِ پیشرفتِ انگلیسیِ گره را به فارسی برمی‌گرداند (طبقِ جدولِ الگوها)."""
     for pattern, repl in _PROGRESS_FA:
         if re.match(pattern, message or ""):
             return re.sub(pattern, repl, message, count=1)
@@ -437,6 +452,7 @@ def progress_fa(message: str) -> str:
 
 
 def job_state(job) -> dict | None:
+    """وضعیتِ کارِ ساختِ صدا را به dict ساده برای رابط درمی‌آورد؛ None اگر کار نیست."""
     if job is None:
         return None
     return {"uid": str(job.uid), "state": job.state, "label": job.get_state_display(), "progress": round(job.progress, 3),
@@ -448,15 +464,18 @@ def job_state(job) -> dict | None:
 # ───────────────────────────── building
 
 def consent_text(person: str, purpose: str, store_name: str) -> str:
+    """متنِ رضایت‌نامهٔ استفاده از صدا (نامِ فرد، هدف، فروشگاه) از قالبِ ثابت."""
     return CONSENT_TEMPLATE.format(person=person, purpose=purpose or DEFAULT_PURPOSE, store=store_name)
 
 
 def _consent_payload(voice) -> dict:
+    """دادهٔ رضایت (متن، زمان، چه کسی، فروشگاه) برای ارسال به گره."""
     return {"given": True, "text": voice.consent_text, "at": voice.consent_at.isoformat() if voice.consent_at else "",
             "by": voice.consent_by_id, "store": voice.store_id}
 
 
 def _clip_rows(voice, clips) -> tuple[list, dict]:
+    """ردیف‌های ضبط‌ها و فایل‌هایشان را برای بستهٔ ارسال به گره می‌سازد."""
     rows, files = [], {}
     for clip in clips:
         name = f"clip_{clip.index:04d}.wav"
@@ -466,6 +485,7 @@ def _clip_rows(voice, clips) -> tuple[list, dict]:
 
 
 def usable_clips(voice) -> list:
+    """ضبط‌های تأییدشده‌ای که فایلشان وجود دارد، به‌ترتیبِ شماره."""
     return [c for c in voice.clips.filter(ok=True).order_by("index") if clip_wav(voice, c.index).is_file()]
 
 
@@ -508,6 +528,7 @@ def start_build(voice):
 
 
 def _rank(clip):
+    """کلیدِ مرتب‌سازیِ ضبط‌ها: بهتر بودنِ SNR (از گره یا سایت)."""
     node = clip.node or {}
     snr = node.get("snr") if node.get("snr") is not None else clip.snr
     return (bool(node.get("ok", True)), 3.0 <= (clip.seconds or 0) <= 10.0, snr or 0)
@@ -552,6 +573,7 @@ def build_moss_reference(voice, clips) -> tuple[Path, list]:
 
 
 def _start_moss_build(voice, clips):
+    """ساختِ صدای MOSS را روی گره شروع می‌کند (ارسال ضبط‌ها و رضایت)؛ کار را برمی‌گرداند."""
     from apps.compute import services as compute
 
     from . import node_audio
@@ -611,6 +633,9 @@ def sync(voice):
 
 
 def _build_failed(voice, message: str) -> None:
+    """پس از شکستِ ساخت وضعیت را تنظیم می‌کند: اگر نسخهٔ قبلی هست «آماده» می‌ماند (صدای قبلی کار
+    می‌کند)، وگرنه «ناموفق»؛ پیامِ فارسی.
+    """
     # a voice that was built before keeps narrating (the node rebuilds it from the clips if it lost it)
     voice.status = voice.Status.READY if voice.revision > 0 and voice.node_voice_id else voice.Status.FAILED
     voice.error = (("ساختِ دوباره نشد؛ صدای قبلی هنوز به کار می‌رود. " if voice.status == voice.Status.READY else "")
@@ -675,6 +700,7 @@ def restore_bundle(voice, limit: int = 3) -> tuple[dict, dict]:
     clips = usable_clips(voice)
 
     def rank(c):
+        """کلیدِ مرتب‌سازیِ ضبط‌ها هنگامِ بازیابیِ بسته."""
         node = c.node or {}
         snr = node.get("snr") if node.get("snr") is not None else c.snr
         in_range = 3.0 <= (c.seconds or 0) <= 10.0
@@ -734,6 +760,7 @@ def _enqueue_moss_tts(voice, text, *, seed=None, origin="voice_clone", durable=F
 
 
 def needs_restore(job) -> bool:
+    """True اگر کار با «VOICE_MISSING» شکست خورده و هنوز بازیابی نشده است."""
     return bool(job is not None and job.state == "FAILED" and "VOICE_MISSING" in (job.error or "")
                 and not (job.payload or {}).get("restore"))
 
@@ -751,6 +778,7 @@ def note_node_copy(voice, job) -> None:
 
 
 def speech_output(job) -> Path | None:
+    """فایلِ صوتیِ خروجیِ یک کارِ گفتار یا None."""
     from apps.compute import services as compute
 
     for out in job.outputs():
@@ -795,6 +823,7 @@ class ClonedVoiceProvider(BaseTTSProvider):
     wait_s = TTS_TIMEOUT_S
 
     def __init__(self, voice):
+        """ارائه‌دهندهٔ گویندگی با یک صدای شبیه‌سازی‌شده (ردیفِ `ClonedVoice`)."""
         self.row = voice
         self.voice = f"clone:{voice.name} r{voice.revision}"
         online = any(n["online"] for n in voice_nodes())
@@ -804,6 +833,7 @@ class ClonedVoiceProvider(BaseTTSProvider):
         self._takes: dict[str, int] = {}
 
     def synthesize(self, text: str, out_path) -> Path:
+        """متن را روی گره با صدای شبیه‌سازی‌شده می‌سازد و در `out_path` (`.wav`) می‌گذارد."""
         out = Path(out_path).with_suffix(".wav")
         out.parent.mkdir(parents=True, exist_ok=True)
         takes = self._takes.get(text, 0)
@@ -818,6 +848,7 @@ class ClonedVoiceProvider(BaseTTSProvider):
         return _require_output(out, "voice clone")
 
     def describe(self) -> dict:
+        """توصیفِ موتور (نام، مجوز، تجاری‌بودن) از متای موتورِ صدا."""
         out = super().describe()
         meta = engine_meta(self.row)
         out.update({"cloned_voice": self.row.pk, "license": meta["license"], "commercial": meta["commercial"]})
@@ -825,6 +856,7 @@ class ClonedVoiceProvider(BaseTTSProvider):
 
 
 def provider_for(store, clone_id) -> ClonedVoiceProvider:
+    """ارائه‌دهندهٔ صدای شبیه‌سازی‌شدهٔ این فروشگاه با شناسهٔ `clone_id`؛ پیدا نشد ⇒ خطا."""
     from apps.ai.models import ClonedVoice
 
     voice = ClonedVoice.objects.filter(pk=clone_id, store=store).first() if store is not None else None
@@ -839,6 +871,7 @@ def provider_for(store, clone_id) -> ClonedVoiceProvider:
 # ───────────────────────────── using / deleting
 
 def set_in_use(voice, use: bool) -> None:
+    """صدا را «صدای فعلیِ فروشگاه» می‌کند (یا برمی‌دارد) در `profile.voice_profile`."""
     profile = voice.store.profile
     saved = dict(profile.voice_profile or {})
     if use:
@@ -854,6 +887,7 @@ def set_in_use(voice, use: bool) -> None:
 
 
 def in_use_id(store):
+    """شناسهٔ صدای شبیه‌سازیِ در حال استفادهٔ فروشگاه یا None."""
     try:
         return (store.profile.voice_profile or {}).get("cloned_voice")
     except Exception:  # noqa: BLE001
@@ -881,12 +915,14 @@ def delete_voice(voice) -> None:
 # ───────────────────────────── what the panel sees
 
 def clip_json(clip) -> dict:
+    """یک ضبط را به dict برای API (متن، مدت، SNR، سطح، ok، …) تبدیل می‌کند."""
     return {"index": clip.index, "text": clip.text, "source": clip.source, "original_name": clip.original_name,
             "seconds": clip.seconds, "snr": clip.snr, "level": clip.level, "clipped": clip.clipped, "ok": clip.ok,
             "message": clip.message, "node": clip.node or {}, "updated_at": clip.updated_at}
 
 
 def voice_json(voice, *, with_clips: bool = False, job=None) -> dict:
+    """یک صدا را (با ضبط‌ها اختیاری و وضعیتِ کار) به dict برای API تبدیل می‌کند."""
     clips = list(voice.clips.all())
     ok = [c for c in clips if c.ok]
     report = voice.report or {}
@@ -926,6 +962,7 @@ def set_engine(voice, engine: str) -> None:
 
 
 def limits() -> dict:
+    """حدودِ ضبط: کمینهٔ جمله‌ها، توصیه‌شده، بازهٔ ثانیه و سقفِ حجمِ بارگذاری."""
     return {"min_clips": MIN_CLIPS, "recommended_clips": RECOMMENDED_CLIPS, "min_seconds": MIN_SECONDS,
             "max_seconds": MAX_SECONDS, "max_upload_mb": MAX_UPLOAD_BYTES // (1024 * 1024),
             "custom_index_base": CUSTOM_INDEX_BASE, "extensions": sorted(UPLOAD_EXTENSIONS)}

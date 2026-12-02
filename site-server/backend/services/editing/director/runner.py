@@ -1,4 +1,7 @@
-"""Run a plan against a project: validate each step, apply it, never let one bad step spoil the rest.
+"""اجرای یک طرح روی یک پروژه: هر گام اعتبارسنجی و اعمال می‌شود و یک گامِ بد بقیه را خراب نمی‌کند:
+`normalize_step`، `describe_step`، `validate_plan`، `apply_steps(project, steps, ctx, platform=)`.
+
+Run a plan against a project: validate each step, apply it, never let one bad step spoil the rest.
 
 `apply_steps` works on a deep copy and returns `(new_project, results)`. A result is a plain dict the UI shows next to the
 step: `{"id","tool","title","text","ok","skipped","message","notes"}`. Nothing here talks to the network except through
@@ -20,6 +23,7 @@ MAX_STEPS = 80
 
 
 def normalize_step(raw, index: int) -> dict | None:
+    """یک گامِ خام را به شکلِ استانداردِ `{tool, params, …}` درمی‌آورد؛ نامعتبر ⇒ None."""
     if not isinstance(raw, dict):
         return None
     tool = str(raw.get("tool") or "").strip()
@@ -70,6 +74,9 @@ def validate_plan(steps) -> tuple[list[dict], list[str]]:
 
 
 def apply_steps(project: dict, steps: list[dict], ctx: Ctx | None = None, *, platform: str | None = None) -> tuple[dict, list[dict]]:
+    """گام‌ها را به‌ترتیب با ابزارهای ثبت‌شده روی نسخهٔ کپی از پروژه اعمال می‌کند؛ هر خطا فقط همان گام
+    را رد می‌کند. خروجی: `(پروژهٔ تازه, نتیجهٔ هر گام)`.
+    """
     ctx = ctx or Ctx()
     new = copy.deepcopy(project)
     preset = (new.get("format") or {}).get("preset", "reel")

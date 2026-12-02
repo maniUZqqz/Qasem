@@ -1,4 +1,8 @@
-"""Admin for AI providers — the one screen where local ↔ API is switched."""
+"""ادمینِ ارائه‌دهنده‌های AI: `ModelProviderAdmin` (محلی ⇄ API) و `StoreAIPolicyAdmin` (سیاستِ داده هر
+فروشگاه) — جایی که مدیر تعیین می‌کند هر قابلیت با کدام موتور اجرا شود.
+
+Admin for AI providers — the one screen where local ↔ API is switched.
+"""
 from django.contrib import admin, messages
 from django.utils import timezone
 from django.utils.html import format_html
@@ -10,6 +14,14 @@ from .models import ModelProvider, StoreAIPolicy
 
 @admin.register(ModelProvider)
 class ModelProviderAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ مدل «ModelProvider».
+    هر توانایی هوش مصنوعی از کجا سرو می‌شود — کارت گرافیک خودمان یا API کسی دیگر. عوض کردنش تصمیم
+    مدیر است، نه تغییر کد: قابلیت را انتخاب کن، آدرس و کلید را بگذار.
+    ستون‌ها: capability، name، kind، model_name، where، priority، is_active، health_badge؛ جست‌وجو:
+    name، model_name، base_url؛ فیلتر: capability، kind، is_active، is_approved، data_location؛
+    اقدام‌ها: test_connection، activate، deactivate.
+    """
+
     name_en = "AI providers"
     description = (
         "هر توانایی هوش مصنوعی از کجا سرو می‌شود — کارت گرافیک خودمان یا API کسی دیگر. "
@@ -60,10 +72,14 @@ class ModelProviderAdmin(admin.ModelAdmin):
 
     @admin.display(description="اجرا روی")
     def where(self, obj):
+        """ستونِ محاسبه‌ایِ ادمین «اجرا روی»: `'🖥️ سخت\\u200cافزار ما' if obj.is_local else '☁️ سرویس بیرونی'`."""
         return "🖥️ سخت‌افزار ما" if obj.is_local else "☁️ سرویس بیرونی"
 
     @admin.display(description="وضعیت")
     def health_badge(self, obj):
+        """ستونِ محاسبه‌ایِ ادمین «وضعیت»: `format_html('<span style="color:#c00" title="{}">●
+        خطا</span>', obj.last_error[…`.
+        """
         if obj.is_healthy is None:
             return format_html('<span style="color:#888">آزمایش نشده</span>')
         if obj.is_healthy:
@@ -74,6 +90,9 @@ class ModelProviderAdmin(admin.ModelAdmin):
 
     @admin.action(description="تست اتصال")
     def test_connection(self, request, queryset):
+        """اقدامِ دسته‌جمعیِ ادمین «تست اتصال»: روی رکوردهای انتخاب‌شده اعمال می‌شود (پیام نتیجه به
+        کاربر نمایش داده می‌شود).
+        """
         for row in queryset:
             resolved = providers._from_row(row)
             ok, detail = factory.health(resolved)
@@ -88,15 +107,28 @@ class ModelProviderAdmin(admin.ModelAdmin):
 
     @admin.action(description="فعال کردن")
     def activate(self, request, queryset):
+        """اقدامِ دسته‌جمعیِ ادمین «فعال کردن»: روی رکوردهای انتخاب‌شده اعمال می‌شود (پیام نتیجه به
+        کاربر نمایش داده می‌شود).
+        """
         self.message_user(request, f"{queryset.update(is_active=True)} مورد فعال شد.")
 
     @admin.action(description="غیرفعال کردن")
     def deactivate(self, request, queryset):
+        """اقدامِ دسته‌جمعیِ ادمین «غیرفعال کردن»: روی رکوردهای انتخاب‌شده اعمال می‌شود (پیام نتیجه به
+        کاربر نمایش داده می‌شود).
+        """
         self.message_user(request, f"{queryset.update(is_active=False)} مورد غیرفعال شد.")
 
 
 @admin.register(StoreAIPolicy)
 class StoreAIPolicyAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ مدل «StoreAIPolicy».
+    چه مقدار از داده‌ی یک فروشگاه اجازه دارد از سرور ما بیرون برود. بدون این، یک تنظیم سراسری
+    می‌توانست پیام خصوصی مشتریانِ همه‌ی فروشگاه‌ها را به یک سرویس خارجی بفرستد.
+    ستون‌ها: store، mode، allow_customer_data_external، acknowledged_at؛ جست‌وجو: store__name،
+    store__slug؛ فیلتر: mode، allow_customer_data_external.
+    """
+
     name_en = "AI data policy"
     description = (
         "چه مقدار از داده‌ی یک فروشگاه اجازه دارد از سرور ما بیرون برود. بدون این، یک "

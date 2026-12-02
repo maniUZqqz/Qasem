@@ -1,4 +1,7 @@
-"""Black bars around the real picture: a phone screen recorded inside a landscape frame, a 4:3 clip inside 16:9, a letterboxed film.
+"""تشخیصِ نوارهای سیاهِ دورِ تصویرِ واقعی (فیلمِ گوشی داخلِ قابِ افقی، 4:3 در 16:9، …) و محاسبهٔ پنجرهٔ
+تصویرِ واقعی: `detect` و `window`.
+
+Black bars around the real picture: a phone screen recorded inside a landscape frame, a 4:3 clip inside 16:9, a letterboxed film.
 
 Seen on the owner's own upload (1405/08/22, `main.mp4`): the app of his product recorded on a phone, 1080 × 1920 content centred in a
 1920 × 1080 frame — three quarters of every frame is black.  Everything the automatic edit decides from the *whole* frame is then wrong:
@@ -29,6 +32,7 @@ _CROP = re.compile(r"crop=(\d+):(\d+):(\d+):(\d+)")
 
 
 def _boxes(path, duration: float, ffmpeg: str, limit: int, samples) -> list[tuple[int, int, int, int]]:
+    """چند نمونه از زمان‌های ویدیو را با `cropdetect` می‌سنجد و فهرستِ جعبه‌های تشخیص‌داده‌شده را برمی‌گرداند."""
     out = []
     for share in samples:
         t = max(0.0, min(max(0.0, float(duration) - 1.6), float(duration) * share))

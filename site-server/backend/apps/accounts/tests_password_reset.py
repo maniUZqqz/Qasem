@@ -1,4 +1,8 @@
-"""Getting back in after a forgotten password.
+"""آزمون‌های «accounts» — موضوع: password reset (27 آزمون در 5 کلاس).
+کلاس‌ها: RequestTests، CheckTests، ConfirmTests، EndToEndTests، RegistrationEmailTests.
+اجرا: `python manage.py test apps.accounts.tests_password_reset`
+
+Getting back in after a forgotten password.
 
 This path did not exist at all until now. Most of what follows is not about the
 happy case — that part is three lines — but about the ways a reset flow leaks
@@ -24,16 +28,21 @@ CONFIRM_URL = "/api/v1/auth/password-reset/confirm/"
 
 
 def uid_for(user):
+    """ابزارِ کمکیِ آزمون: uid for."""
     return urlsafe_base64_encode(force_bytes(user.pk))
 
 
 class RequestTests(TestCase):
+    """مجموعهٔ آزمون‌های «Request Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.user = User.objects.create_user(
             "shopkeeper", email="owner@shop.ir", password="OldPass!2024",
         )
 
     def test_a_link_is_emailed_to_a_real_account(self):
+        """آزمون: a link is emailed to a real account. وضعیتِ مورد انتظار: 200."""
         response = self.client.post(
             REQUEST_URL, {"email": "owner@shop.ir"}, content_type="application/json",
         )
@@ -58,6 +67,7 @@ class RequestTests(TestCase):
         self.assertEqual(len(mail.outbox), 0)
 
     def test_the_response_never_says_how_many_emails_went_out(self):
+        """آزمون: the response never says how many emails went out."""
         response = self.client.post(
             REQUEST_URL, {"email": "owner@shop.ir"}, content_type="application/json",
         )
@@ -71,6 +81,7 @@ class RequestTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
 
     def test_an_empty_email_is_accepted_quietly_and_sends_nothing(self):
+        """آزمون: an empty email is accepted quietly and sends nothing. وضعیتِ مورد انتظار: 200."""
         response = self.client.post(
             REQUEST_URL, {"email": ""}, content_type="application/json",
         )
@@ -78,6 +89,7 @@ class RequestTests(TestCase):
         self.assertEqual(len(mail.outbox), 0)
 
     def test_a_deactivated_account_gets_no_link(self):
+        """آزمون: a deactivated account gets no link."""
         self.user.is_active = False
         self.user.save()
         self.client.post(
@@ -105,6 +117,7 @@ class RequestTests(TestCase):
         self.assertEqual(response.json()["error"]["code"], "email_failed")
 
     def test_the_email_says_what_to_do_if_it_was_not_you(self):
+        """آزمون: the email says what to do if it was not you."""
         self.client.post(
             REQUEST_URL, {"email": "owner@shop.ir"}, content_type="application/json",
         )
@@ -143,7 +156,10 @@ class RequestTests(TestCase):
 
 
 class CheckTests(TestCase):
+    """مجموعهٔ آزمون‌های «Check Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.user = User.objects.create_user(
             "shopkeeper", email="owner@shop.ir", password="OldPass!2024",
         )
@@ -151,12 +167,14 @@ class CheckTests(TestCase):
         self.token = default_token_generator.make_token(self.user)
 
     def test_a_fresh_link_checks_out(self):
+        """آزمون: a fresh link checks out. وضعیتِ مورد انتظار: 200."""
         response = self.client.get(f"{CHECK_URL}?uid={self.uid}&token={self.token}")
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["valid"])
         self.assertEqual(response.json()["username"], "shopkeeper")
 
     def test_a_tampered_token_is_refused(self):
+        """آزمون: a tampered token is refused. وضعیتِ مورد انتظار: 400."""
         response = self.client.get(f"{CHECK_URL}?uid={self.uid}&token=not-a-token")
         self.assertEqual(response.status_code, 400)
         self.assertFalse(response.json()["valid"])
@@ -176,7 +194,10 @@ class CheckTests(TestCase):
 
 
 class ConfirmTests(TestCase):
+    """مجموعهٔ آزمون‌های «Confirm Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.user = User.objects.create_user(
             "shopkeeper", email="owner@shop.ir", password="OldPass!2024",
         )
@@ -184,6 +205,7 @@ class ConfirmTests(TestCase):
         self.token = default_token_generator.make_token(self.user)
 
     def _confirm(self, password="BrandNew!2026", token=None):
+        """ابزارِ کمکیِ آزمون: confirm."""
         return self.client.post(
             CONFIRM_URL,
             {"uid": self.uid, "token": token or self.token, "password": password},
@@ -191,11 +213,13 @@ class ConfirmTests(TestCase):
         )
 
     def test_the_new_password_works(self):
+        """آزمون: the new password works. وضعیتِ مورد انتظار: 200."""
         self.assertEqual(self._confirm().status_code, 200)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("BrandNew!2026"))
 
     def test_the_old_password_stops_working(self):
+        """آزمون: the old password stops working."""
         self._confirm()
         self.user.refresh_from_db()
         self.assertFalse(self.user.check_password("OldPass!2024"))
@@ -222,6 +246,7 @@ class ConfirmTests(TestCase):
         {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
     ])
     def test_a_weak_password_is_refused_with_the_real_reason(self):
+        """آزمون: a weak password is refused with the real reason. وضعیتِ مورد انتظار: 400."""
         response = self._confirm(password="1234")
         self.assertEqual(response.status_code, 400)
         self.assertTrue(response.json()["error"]["message"])
@@ -229,18 +254,22 @@ class ConfirmTests(TestCase):
         self.assertTrue(self.user.check_password("OldPass!2024"))
 
     def test_a_forged_token_changes_nothing(self):
+        """آزمون: a forged token changes nothing. وضعیتِ مورد انتظار: 400."""
         response = self._confirm(token="forged")
         self.assertEqual(response.status_code, 400)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("OldPass!2024"))
 
     def test_another_users_token_does_not_work_on_this_uid(self):
+        """آزمون: another users token does not work on this uid. وضعیتِ مورد انتظار: 400."""
         other = User.objects.create_user("other", email="o@x.ir", password="Pass!2024x")
         response = self._confirm(token=default_token_generator.make_token(other))
         self.assertEqual(response.status_code, 400)
 
 
 class EndToEndTests(TestCase):
+    """مجموعهٔ آزمون‌های «End To End Tests» (پایه: TestCase)."""
+
     def test_forgot_then_reset_then_log_in(self):
         """The whole path, through real HTTP."""
         User.objects.create_user("owner", email="e2e@shop.ir", password="OldPass!2024")
@@ -279,6 +308,7 @@ class RegistrationEmailTests(TestCase):
     URL = "/api/v1/auth/register/"
 
     def test_email_is_required(self):
+        """آزمون: email is required. وضعیتِ مورد انتظار: 400."""
         response = self.client.post(
             self.URL, {"username": "noemail", "password": "Str0ngPass!x"},
             content_type="application/json",
@@ -287,6 +317,7 @@ class RegistrationEmailTests(TestCase):
         self.assertIn("بازیابی", str(response.json()))
 
     def test_a_blank_email_is_refused(self):
+        """آزمون: a blank email is refused. وضعیتِ مورد انتظار: 400."""
         response = self.client.post(
             self.URL, {"username": "blank", "email": "", "password": "Str0ngPass!x"},
             content_type="application/json",
@@ -305,6 +336,7 @@ class RegistrationEmailTests(TestCase):
         self.assertIn("فراموش", str(response.json()))
 
     def test_a_duplicate_in_different_casing_is_still_a_duplicate(self):
+        """آزمون: a duplicate in different casing is still a duplicate. وضعیتِ مورد انتظار: 400."""
         User.objects.create_user("first", email="taken@shop.ir", password="Pass!2024x")
         response = self.client.post(
             self.URL,
@@ -314,6 +346,7 @@ class RegistrationEmailTests(TestCase):
         self.assertEqual(response.status_code, 400)
 
     def test_a_normal_registration_still_works(self):
+        """آزمون: a normal registration still works. وضعیتِ مورد انتظار: 201."""
         response = self.client.post(
             self.URL,
             {"username": "fine", "email": "fine@shop.ir", "password": "Str0ngPass!x"},

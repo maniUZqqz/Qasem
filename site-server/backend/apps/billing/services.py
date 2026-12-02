@@ -1,4 +1,9 @@
-"""Quota enforcement — the gate every expensive job passes through.
+"""دروازهٔ سهمیه: هر کارِ پرهزینه اول سهمیه را «رزرو» می‌کند (`reserve`)، پس از موفقیت «تأیید»
+(`commit`) و در شکست «آزاد» (`release`) تا رندرِ ناموفق از ماه کم نشود.
+توابعِ اصلی: `subscription_for`، `used`، `remaining`، `snapshot`، `reserved` (context manager)،
+`check_product_limit`، `feature_allowed`؛ خطاها: `QuotaExceeded`، `NoSubscription`.
+
+Quota enforcement — the gate every expensive job passes through.
 
 Two rules shape this module:
 
@@ -30,6 +35,7 @@ class QuotaExceeded(Exception):
     """The store has run out of this month's allowance."""
 
     def __init__(self, metric: str, need: int, left: int, plan: str):
+        """خطای «سهمیه تمام شد» با معیار، مقدارِ لازم، مقدارِ باقی‌مانده و نامِ پلن؛ پیامِ فارسی می‌سازد."""
         self.metric, self.need, self.left, self.plan = metric, need, left, plan
         label = dict(Usage.Metric.choices).get(metric, metric)
         super().__init__(
@@ -43,6 +49,7 @@ class NoSubscription(Exception):
     """The store cannot generate anything until it has a plan."""
 
     def __init__(self):
+        """خطای «این فروشگاه اشتراک فعالی ندارد» با پیامِ فارسیِ ثابت."""
         super().__init__(
             "این فروشگاه اشتراک فعالی ندارد. "
             "برای تولید محتوا ابتدا یک پلن انتخاب کن."
@@ -108,6 +115,7 @@ def used(sub: Subscription, metric: str) -> int:
 
 
 def remaining(sub: Subscription, metric: str) -> int:
+    """سهمیهٔ باقی‌مانده برای یک معیار = سهمیهٔ کل − مصرف (حداقل ۰)."""
     return max(0, sub.allowance(metric) - used(sub, metric))
 
 
@@ -228,15 +236,18 @@ class reserved:
     """
 
     def __init__(self, store, metric, quantity, *, job=None, detail="", external=False):
+        """مدیرِ زمینهٔ رزرو: فروشگاه، معیار و مقدار را نگه می‌دارد (اختیاری: کار، توضیح، external)."""
         self.args = (store, metric, quantity)
         self.kwargs = {"job": job, "detail": detail, "external": external}
         self.row: Usage | None = None
 
     def __enter__(self) -> Usage:
+        """سهمیه را رزرو می‌کند و ردیفِ `Usage` را برمی‌گرداند (در کمبود `QuotaExceeded`)."""
         self.row = reserve(*self.args, **self.kwargs)
         return self.row
 
     def __exit__(self, exc_type, exc, tb):
+        """بدونِ خطا ⇒ `commit` (تأیید)؛ با خطا ⇒ `release` (آزادسازی). خطا را هرگز قورت نمی‌دهد."""
         if exc_type is None:
             commit(self.row)
         else:

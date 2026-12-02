@@ -1,4 +1,8 @@
-"""Per-service proxy / VPN routing: the ONE helper every call to a filtered outside service goes through.
+"""بستهٔ پراکسی/VPN به‌ازای هر سرویس. استفاده: `from services import egress` ⇒ `egress.get("telegram",
+url)` یا `egress.session_for("novinhub")`. تنظیم‌ها از پنلِ «پراکسی و VPN» (apps/egress) می‌آید؛
+فایل‌ها: catalog، core، errors، probe، socks، tunnel، util.
+
+Per-service proxy / VPN routing: the ONE helper every call to a filtered outside service goes through.
 
     from services import egress
 

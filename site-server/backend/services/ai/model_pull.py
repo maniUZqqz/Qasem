@@ -31,34 +31,42 @@ _FA = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 
 
 class PullError(Exception):
+    """خطای دانلودِ مدل با کدِ وضعیتِ HTTP (`status`) برای پاسخِ API."""
+
     def __init__(self, message, status=400):
+        """پیام و کدِ وضعیت (پیش‌فرض ۴۰۰) را نگه می‌دارد."""
         super().__init__(message)
         self.status = status
 
 
 def _fa(value) -> str:
+    """ارقامِ لاتین را به فارسی تبدیل می‌کند."""
     return str(value).translate(_FA)
 
 
 def _gb_text(mb) -> str:
+    """حجمِ مگابایت را به «گیگابایتِ فارسی» (یک رقم اعشار) تبدیل می‌کند."""
     return _fa(("%.1f" % (float(mb) / 1000.0)).replace(".", "٫"))
 
 
 # ───────────────────────────── گره
 
 def _same(a, b):
+    """دو نامِ مدل را (با نادیده‌گرفتنِ تفاوتِ برچسبِ نسخه) یکی می‌داند یا نه (از models_registry)."""
     from . import models_registry
 
     return models_registry._same_model(a, b)
 
 
 def _nodes():
+    """سرورهای پردازشِ فعال که Ollama دارند."""
     from apps.compute.models import ComputeNode
 
     return [n for n in ComputeNode.objects.filter(enabled=True) if _ollama_capable(n)]
 
 
 def _ollama_capable(node) -> bool:
+    """True اگر گره Ollama دارد یا دانلودِ مدل (`ollama_pull`) را می‌شناسد."""
     caps = node.capabilities or {}
     return bool(node.has("ollama") or caps.get("ollama_pull") or caps.get("ollama_models"))
 
@@ -69,6 +77,7 @@ def pull_ready(node) -> bool:
 
 
 def node_has_model(node, tag) -> bool | None:
+    """آیا مدل روی گره هست؟ True/False یا None اگر گره فهرستِ مدل‌هایش را اعلام نکرده."""
     names = (node.capabilities or {}).get("ollama_models")
     if not names:
         return None
@@ -76,6 +85,7 @@ def node_has_model(node, tag) -> bool | None:
 
 
 def choose_node(tag: str, node_name: str = ""):
+    """گرهٔ مناسب برای دانلود را برمی‌گرداند (نامِ دلخواه یا بهترین گره)؛ پیدا نشد ⇒ `PullError` (۴۰۴)."""
     from apps.compute.models import ComputeNode
 
     if node_name:
@@ -102,6 +112,7 @@ def node_summary() -> list[dict]:
 
 
 def update_hint(node) -> str:
+    """پیامِ فارسی: «عاملِ این گره دانلودِ مدل را نمی‌شناسد؛ Update.bat را اجرا کنید»."""
     agent = (node.capabilities or {}).get("agent") or "نامعلوم"
     return ("عاملِ سرورِ پردازشِ «%s» (نسخهٔ %s) هنوز دانلودِ مدل را نمی‌شناسد. روی آن کامپیوتر فایلِ Update.bat را اجرا کنید "
             "(یا وقتی روشن شد در «سرورهای پردازش» دکمهٔ «به‌روزرسانی» را بزنید) و بعد دوباره «دانلود مدل» را بزنید."
@@ -111,6 +122,7 @@ def update_hint(node) -> str:
 # ───────────────────────────── شروع و لغو
 
 def active_job(tag: str, node_name: str):
+    """کارِ دانلودِ در حالِ اجرا (غیرِ نهایی) برای همین مدل و گره، یا None."""
     from apps.compute.models import ComputeJob
 
     for job in ComputeJob.objects.filter(kind=JOB_KIND, node_wanted=node_name).exclude(state__in=ComputeJob.FINAL):
@@ -190,6 +202,7 @@ def pull_completed(job) -> None:
 
 
 def cancel_pull(uid: str):
+    """دانلودی را با شناسهٔ `uid` لغو می‌کند؛ پیدا نشد ⇒ `PullError` (۴۰۴)."""
     from apps.compute import services as compute
     from apps.compute.models import ComputeJob
 
@@ -221,12 +234,14 @@ def friendly_error(error: str) -> str:
 
 
 def _scheduled_text(job) -> str:
+    """اگر کار در صف و زمان‌بندی‌شده است متنِ زمانِ شروع را می‌دهد، وگرنه رشتهٔ خالی."""
     from apps.compute import schedule
 
     return schedule.schedule_text(job.not_before, job.window) if job.state == "QUEUED" else ""
 
 
 def _live_text(live: dict, job, node_online: bool) -> str:
+    """متنِ فارسیِ وضعیتِ زندهٔ دانلود (مرحله، درصد، زمان‌بندی، آنلاین/آفلاین بودنِ گره)."""
     phase = live.get("phase") or ""
     if job.state == "QUEUED":
         scheduled = _scheduled_text(job)
@@ -262,6 +277,7 @@ def _live_text(live: dict, job, node_online: bool) -> str:
 
 
 def job_view(job) -> dict:
+    """کارِ دانلود را به dict برای پنل (وضعیت، درصد، متنِ فارسی، گره، …) تبدیل می‌کند."""
     from apps.compute.models import ComputeJob, ComputeNode
 
     live = (job.result or {}).get("live") or {}

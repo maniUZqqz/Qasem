@@ -1,4 +1,8 @@
-"""The narrator: text in, a human voice out — from whichever engine the admin chose.
+"""گوینده: متن ⇒ صدای انسان از موتوری که مدیر انتخاب کرده؛ شش موتور با یک رابط (`synthesize(text,
+out_path) -> Path`): Piper (آفلاین)، Edge، Azure، OpenAI، ElevenLabs، gTTS و زنجیرهٔ جایگزین
+(`ChainTTSProvider`). پیش از هر موتور لایهٔ تلفظِ فارسی (fa_pron) اجرا می‌شود.
+
+The narrator: text in, a human voice out — from whichever engine the admin chose.
 
 Six engines, one interface (`synthesize(text, out_path) -> Path`):
 
@@ -52,6 +56,8 @@ logger = logging.getLogger(__name__)
 
 
 class TTSError(Exception):
+    """خطای عمومیِ گویندگی."""
+
     pass
 
 
@@ -78,11 +84,16 @@ def is_speakable(text: str, language: str = "fa") -> bool:
 
 
 def require_speakable(text: str, language: str = "fa") -> None:
+    """اگر متن چیزی برای گفتن ندارد (فقط علامت/خالی) `NothingToSpeakError` می‌دهد."""
     if not is_speakable(text, language):
         raise NothingToSpeakError(NOTHING_TO_SPEAK)
 
 
 class BaseTTSProvider:
+    """پایهٔ موتورهای گویندگی: نام، محلی‌بودن، پردازنده، صدا، فروشگاه، زبان و گزینهٔ استفاده از لایهٔ
+    تلفظ؛ زیرکلاس‌ها `synthesize` را پیاده می‌کنند.
+    """
+
     name = "base"
     # Where the narration text goes. Every engine must answer this, because the
     # data policy layer asks it before the first byte is sent.
@@ -108,6 +119,9 @@ class BaseTTSProvider:
 
         @functools.wraps(inner)
         def guarded(self, text, out_path, *args, **kw):
+            """لفافِ `synthesize` هر زیرکلاس: نویسه‌های کنترلی را از متن حذف می‌کند (واج‌یابِ Piper را
+            می‌شکنند) و بعد متدِ اصلی را صدا می‌زند.
+            """
             if isinstance(text, str):
                 text = strip_controls(text)          # a NUL / control character is never speech and breaks Piper's phonemiser and SSML
             require_speakable(text, getattr(self, "language", "fa"))
@@ -125,9 +139,11 @@ class BaseTTSProvider:
         return pronounce.prepare(text, engine, store=self.store, language=self.language, **opts)
 
     def synthesize(self, text: str, out_path) -> Path:  # pragma: no cover - interface
+        """(رابط) متن را به فایلِ صوتی تبدیل می‌کند؛ باید در زیرکلاس پیاده شود."""
         raise NotImplementedError
 
     def describe(self) -> dict:
+        """توصیفِ موتور (نام، صدا، محلی/ابری، پردازنده) برای رابط و گزارش."""
         return {
             "engine": self.name, "voice": self.voice,
             "local": self.is_local, "processor": self.processor,
@@ -146,6 +162,7 @@ def voice_for_language(language: str) -> str:
 
 
 def _require_output(out: Path, engine: str) -> Path:
+    """اگر فایلِ خروجی نیست یا خالی است `TTSError` می‌دهد؛ وگرنه همان مسیر را برمی‌گرداند."""
     if not out.exists() or out.stat().st_size == 0:
         raise TTSError(f"{engine} produced no audio")
     return out
@@ -181,11 +198,13 @@ class PiperProvider(BaseTTSProvider):
     processor = "Piper روی همین سیستم (آفلاین)"
 
     def __init__(self, model: str, *, options: dict | None = None, rate: int = 0):
+        """مدلِ Piper (پیش‌فرض `fa_IR-gyro-medium`)، گزینه‌ها و سرعت را نگه می‌دارد."""
         self.voice = (model or "fa_IR-gyro-medium").removesuffix(".onnx")
         self.options = dict(options or {})
         self.rate = int(rate or 0)
 
     def _load(self):
+        """مدل و فایلِ تنظیمِ `.onnx.json` را بارگذاری می‌کند؛ نبودنشان ⇒ `TTSError` با راهنمای نصب."""
         path = engine_registry.piper_model_path(self.voice)
         if not path.exists() or not path.with_suffix(".onnx.json").exists():
             raise TTSError(
@@ -225,6 +244,7 @@ class PiperProvider(BaseTTSProvider):
             length = max(0.6, min(1.6, base / (1 + self.rate / 100.0)))
 
         def option(name):
+            """یک گزینهٔ عددی موتور (یا None) را برمی‌گرداند."""
             value = self.options.get(name)
             return None if value is None else float(value)
 
@@ -313,6 +333,7 @@ class _PhonemeChunk:
     sample_channels = 1
 
     def __init__(self, sample_rate: int, pcm: bytes):
+        """تکهٔ صدای PCM با نرخِ نمونه‌برداری (مطابقِ رابطِ Piper)."""
         self.sample_rate = sample_rate
         self.audio_int16_bytes = pcm
 
@@ -323,6 +344,7 @@ def _native_ipa(voice, word: str) -> str:
 
 
 def _phoneme_chunks(voice, config, sentences):
+    """برای هر جمله (آوا) صدای PCM را با Piper تولید می‌کند و تکه‌تکه برمی‌گرداند."""
     import numpy as np
 
     for sentence in sentences:
@@ -363,6 +385,7 @@ class EdgeTTSProvider(BaseTTSProvider):
     processor = "مایکروسافت (Edge TTS)"
 
     def __init__(self, voice=None, profile=None):
+        """صدای Edge (و پروفایلِ سرعت/زیر‌بمی) را تنظیم می‌کند."""
         #: A VoiceProfile overrides the voice, because the gender IS the voice —
         #: there are exactly two Persian voices and picking one is the setting.
         self.profile = profile
@@ -374,6 +397,7 @@ class EdgeTTSProvider(BaseTTSProvider):
             self.voice = settings.UPMARKET_AI.get("TTS_VOICE", "fa-IR-FaridNeural")
 
     def synthesize(self, text: str, out_path) -> Path:
+        """متن (SSML) را با Edge TTS به فایلِ صوتی تبدیل می‌کند؛ خطای شبکه ⇒ `TTSError`."""
         try:
             import asyncio
 
@@ -413,17 +437,20 @@ class AzureTTSProvider(BaseTTSProvider):
     processor = "مایکروسافت (Azure Speech)"
 
     def __init__(self, engine: engine_registry.Engine, voice: str, profile=None):
+        """موتورِ Azure و صدا (پیش‌فرض `fa-IR-FaridNeural`) را نگه می‌دارد."""
         self.engine = engine
         self.voice = voice or "fa-IR-FaridNeural"
         self.profile = profile
 
     def _endpoint(self) -> str:
+        """نشانیِ کاملِ سرویسِ گفتارِ Azure را از `base_url` موتور می‌سازد."""
         base = self.engine.base_url.strip().rstrip("/")
         if base.startswith("http"):
             return base if base.endswith("/v1") else f"{base}/cognitiveservices/v1"
         return f"https://{base}.tts.speech.microsoft.com/cognitiveservices/v1"
 
     def synthesize(self, text: str, out_path) -> Path:
+        """SSML را به Azure می‌فرستد و صدا را می‌نویسد؛ پاسخِ نامعتبر ⇒ `TTSError`."""
         import html
 
         import requests
@@ -478,11 +505,13 @@ class OpenAITTSProvider(BaseTTSProvider):
     processor = "API گفتار سازگار با OpenAI"
 
     def __init__(self, engine: engine_registry.Engine, voice: str, rate: int = 0):
+        """موتورِ OpenAI، صدا (پیش‌فرض `onyx`) و سرعت."""
         self.engine = engine
         self.voice = voice or "onyx"
         self.rate = int(rate or 0)
 
     def synthesize(self, text: str, out_path) -> Path:
+        """متن را به APIِ گفتارِ سازگار با OpenAI می‌فرستد و فایل را می‌نویسد."""
         import requests
 
         out = Path(out_path)
@@ -530,10 +559,12 @@ class ElevenLabsProvider(BaseTTSProvider):
     processor = "ElevenLabs"
 
     def __init__(self, engine: engine_registry.Engine, voice: str):
+        """موتورِ ElevenLabs و شناسهٔ صدا."""
         self.engine = engine
         self.voice = voice
 
     def synthesize(self, text: str, out_path) -> Path:
+        """متن را به ElevenLabs (با کلیدِ موتور) می‌فرستد؛ بدونِ صدا ⇒ `TTSError`."""
         import requests
 
         if not self.voice:
@@ -580,6 +611,7 @@ class GTTSProvider(BaseTTSProvider):
     processor = "گوگل (Google Translate TTS)"
 
     def __init__(self, language=None):
+        """زبانِ gTTS را از ورودی یا `TTS_LANGUAGE` تنظیم می‌کند."""
         self.language = language or settings.UPMARKET_AI.get("TTS_LANGUAGE", "fa")
         self.voice = f"gtts-{self.language}"
         try:
@@ -594,6 +626,7 @@ class GTTSProvider(BaseTTSProvider):
             )
 
     def synthesize(self, text: str, out_path) -> Path:
+        """با کتابخانهٔ gTTS متن را به mp3 می‌سازد."""
         from gtts import gTTS
 
         out = Path(out_path)
@@ -620,6 +653,7 @@ class ChainTTSProvider(BaseTTSProvider):
     name = "chain"
 
     def __init__(self, providers: list[BaseTTSProvider]):
+        """زنجیره‌ای از موتورها به‌ترتیبِ اولویت؛ خالی ⇒ `TTSError`."""
         if not providers:
             raise TTSError("هیچ موتور گوینده‌ای در دسترس نیست")
         self.providers = providers
@@ -632,6 +666,9 @@ class ChainTTSProvider(BaseTTSProvider):
         self.is_local = all(p.is_local for p in providers)
 
     def synthesize(self, text: str, out_path) -> Path:
+        """موتورها را به‌ترتیب امتحان می‌کند؛ پس از اولین موفقیت در همین کار همان موتور ادامه می‌دهد تا
+        صدای روایت یکدست بماند؛ اگر همه شکست خوردند خطای تجمیعی.
+        """
         errors = []
         # Once one engine has spoken in this job, stay with it: a narration
         # that switches voice between scenes is worse than a slower engine.
@@ -656,6 +693,7 @@ class ChainTTSProvider(BaseTTSProvider):
         raise TTSError(" | ".join(errors) or "هیچ موتوری صدا نساخت")
 
     def describe(self) -> dict:
+        """توصیفِ موتوری که واقعاً صحبت کرد (یا اولی)."""
         speaker = self.used or self.providers[0]
         out = speaker.describe()
         out["fallbacks"] = [p.name for p in self.providers[1:]]
@@ -667,6 +705,7 @@ class ChainTTSProvider(BaseTTSProvider):
 
 
 def _profile(store, language: str):
+    """پروفایلِ صدای ذخیره‌شدهٔ فروشگاه (`voice_profile`) برای زبان یا None."""
     if store is None:
         return None
     from services.audio.profile import VoiceProfile

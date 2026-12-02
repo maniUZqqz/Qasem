@@ -1,4 +1,9 @@
-"""How the sales agent should talk for one particular shop.
+"""تنظیماتِ «لحنِ کارمندِ فروش» برای هر فروشگاه: مدلِ `SalesAgentSettings` (لحن، لحنِ سفارشی، عبارت‌های
+ممنوع و …)، تابعِ `settings_for(store)` (ردیفِ تنظیمات را می‌دهد/می‌سازد) و `violations` (کدام
+عبارتِ ممنوعه در پاسخِ AI آمده است).
+فراخوان: apps/stores/views_members.py (API تنظیمات) و موتورِ گفت‌وگوی AI.
+
+How the sales agent should talk for one particular shop.
 
 ROADMAP §9.15 sets the bar: "این تنظیمات باید **واقعاً روی رفتار مدل اعمال
 شوند**، نه اینکه فقط ذخیره شوند." A settings page that writes rows nobody reads
@@ -29,6 +34,10 @@ class SalesAgentSettings(TimeStampedModel):
     """Brand voice and selling rules for one store's agent."""
 
     class Tone(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Tone`: FORMAL='FORMAL'، FRIENDLY='FRIENDLY'،
+        PROFESSIONAL='PROFESSIONAL'، WARM='WARM'، CUSTOM='CUSTOM'.
+        """
+
         FORMAL = "FORMAL", "رسمی"
         FRIENDLY = "FRIENDLY", "دوستانه"
         PROFESSIONAL = "PROFESSIONAL", "حرفه‌ای"
@@ -100,10 +109,13 @@ class SalesAgentSettings(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «تنظیمات ایجنت فروش»."""
+
         verbose_name = "تنظیمات ایجنت فروش"
         verbose_name_plural = "تنظیمات ایجنت فروش"
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'تنظیمات ایجنت {self.store.name}'`."""
         return f"تنظیمات ایجنت {self.store.name}"
 
     # ------------------------------------------------------------------

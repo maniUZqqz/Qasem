@@ -1,4 +1,7 @@
-"""Ezafe: the unwritten «-e» / «-ye» that links a noun to what follows it.
+"""اضافه (ezafe): «-ِ»/«-یِ» نانوشته که اسم را به آنچه بعدش می‌آید وصل می‌کند؛ این ماژول به‌صورتِ
+محافظه‌کارانه تصمیم می‌گیرد کجا اضافه بیاید (`_decide`، `can_follow`).
+
+Ezafe: the unwritten «-e» / «-ye» that links a noun to what follows it.
 
     کتابِ من   ketAb-e man        خانهٔ بزرگ   xAne-ye bozorg
     نامِ شما   nAm-e SomA         ورزشِ روزانه varzeS-e ruzAne
@@ -50,6 +53,7 @@ def _key(word: str) -> str:
 
 
 def _set(words) -> frozenset[str]:
+    """مجموعهٔ کلیدهای نرمال‌شدهٔ یک فهرستِ واژه (frozenset)."""
     return frozenset(_key(w) for w in words)
 
 
@@ -172,6 +176,7 @@ _AMBIG_OK = _set("و یا را که".split())
 # ------------------------------------------------------------------ small tests on one word
 
 def _plain(t) -> str:
+    """متنِ نرمال‌شدهٔ یک توکن."""
     return _key(t.text)
 
 
@@ -183,6 +188,7 @@ def _is_verbish(w: str, tag: str) -> bool:
 
 
 def _is_persian(t) -> bool:
+    """True اگر توکن «واژه» است و حرفِ فارسی دارد."""
     return t.kind == "word" and bool(_PERSIAN.search(t.text))
 
 
@@ -195,11 +201,13 @@ def _split_comparative(k: str) -> str:
 
 
 def _lexicon_category(t, dic: D.Dictionary) -> str:
+    """دستهٔ واژه در واژه‌نامه (مثلاً نام/صفت) یا رشتهٔ خالی."""
     e = dic.lookup(t.text)
     return e.category if e else ""
 
 
 def _is_proper(t, dic: D.Dictionary) -> bool:
+    """True اگر توکن اسمِ خاص/برند باشد (فهرستِ نام‌ها و برندها یا واژه‌نامه)."""
     k = _plain(t)
     if k in _NAMES or k in _BRANDS:
         return True
@@ -207,6 +215,7 @@ def _is_proper(t, dic: D.Dictionary) -> bool:
 
 
 def _is_adjective(k: str) -> bool:
+    """True اگر کلید صفت است (یا صفتِ تفضیلیِ شناخته‌شده)."""
     return k in _ADJ_ALL or _split_comparative(k) in _QUAL
 
 
@@ -313,6 +322,7 @@ def can_take(token_text: str, tag: str, source: str) -> bool:
 
 
 def can_follow(token_text: str, tag: str) -> bool:
+    """آیا بعد از این واژه (با برچسبِ `tag`) اضافه می‌تواند بیاید؟ (ضمیرها/بازتابی‌ها نه)"""
     key = _key(token_text)
     if key in _POSSESSOR or key in _REFLEXIVE:
         return True
@@ -340,6 +350,9 @@ def _after_ok(after, kind: str, dic: D.Dictionary) -> bool:
 
 
 def _decide(tokens, idx: int, dic: D.Dictionary, prev_linked: bool, round5: bool = True) -> bool:
+    """تصمیمِ اصلیِ اضافه: بین توکنِ `idx` و بعدی «-e/-ye» بیاید یا نه، با قواعدِ محافظه‌کارانه (نوع
+    واژه‌ها، فعل، اسمِ خاص، زنجیره‌ٔ پیشین)؛ True/False.
+    """
     t, nxt = tokens[idx], tokens[idx + 1]
     after = tokens[idx + 2] if idx + 2 < len(tokens) else None
     after_word = after is not None and after.kind == "word"

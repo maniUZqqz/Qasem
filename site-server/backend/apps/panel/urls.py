@@ -1,3 +1,7 @@
+"""مسیرهای `/api/v1/panel/`: `flags/` (وضعیتِ روشن/خاموشِ بخش‌های پنل برای کاربر)، `domain/` و
+`domain/check/` (کارتِ دامنه و SSLِ کارکنان).
+"""
+
 from django.urls import path
 
 from . import api, api_domain

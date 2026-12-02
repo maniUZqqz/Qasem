@@ -1,4 +1,7 @@
-"""Plans, subscriptions and usage — the layer that makes the packages real.
+"""مدل‌های دیتابیسِ اپِ `billing`: Plan، Subscription، Usage.
+فیلدها و قیدها همان‌جا تعریف شده؛ تغییرِ ساختار ⇒ `makemigrations` + فایلِ مهاجرت.
+
+Plans, subscriptions and usage — the layer that makes the packages real.
 
 Until this existed a store could generate for ever: the packages in the pitch
 deck had no technical backing at all. Everything here answers one question
@@ -53,14 +56,18 @@ class Plan(TimeStampedModel):
     allows_sales_agent = models.BooleanField(default=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «پلن»؛ ترتیب ['sort_order', 'price_toman']."""
+
         verbose_name = "پلن"
         verbose_name_plural = "پلن‌ها"
         ordering = ["sort_order", "price_toman"]
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.name} ({self.price_toman:,} تومان)'`."""
         return f"{self.name} ({self.price_toman:,} تومان)"
 
     def allowance(self, metric: str) -> int:
+        """سهمیهٔ این پلن برای یک معیار (`metric`: ثانیهٔ ویدیو، تصویر و …) به عدد."""
         return {
             Usage.Metric.VIDEO_SECONDS: self.video_seconds,
             Usage.Metric.IMAGES: self.images,
@@ -72,6 +79,10 @@ class Subscription(TimeStampedModel):
     """One store's current plan and billing period."""
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Status`: TRIALING='TRIALING'، ACTIVE='ACTIVE'، PAST_DUE='PAST_DUE'،
+        CANCELLED='CANCELLED'، EXPIRED='EXPIRED'.
+        """
+
         TRIALING = "TRIALING", "دوره آزمایشی"
         ACTIVE = "ACTIVE", "فعال"
         PAST_DUE = "PAST_DUE", "پرداخت‌نشده"
@@ -96,11 +107,16 @@ class Subscription(TimeStampedModel):
     note = models.CharField(max_length=200, blank=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «اشتراک»؛ ترتیب ['-created_at']."""
+
         verbose_name = "اشتراک"
         verbose_name_plural = "اشتراک‌ها"
         ordering = ["-created_at"]
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.store.name} — {self.plan.name}
+        ({self.get_status_display()})'`.
+        """
         return f"{self.store.name} — {self.plan.name} ({self.get_status_display()})"
 
     # ------------------------------------------------------------------
@@ -120,6 +136,7 @@ class Subscription(TimeStampedModel):
 
     @property
     def in_grace(self) -> bool:
+        """True اگر اشتراک فعال/معوق است و هنوز در مهلتِ تأخیر (`GRACE_DAYS`) پس از پایانِ دوره قرار دارد."""
         now = timezone.now()
         return (
             self.status in (self.Status.ACTIVE, self.Status.PAST_DUE)
@@ -128,6 +145,9 @@ class Subscription(TimeStampedModel):
 
     @property
     def is_usable(self) -> bool:
+        """آیا فروشگاه اکنون می‌تواند از سهمیه استفاده کند؟ اشتراکِ فعال/آزمایشی در دورهٔ معتبر، یا
+        اشتراکِ پرداخت‌شدهٔ قبلی در مهلتِ تأخیر؛ آزمایشیِ تمام‌شده نه.
+        """
         if self.status in (self.Status.ACTIVE, self.Status.TRIALING) and (
             self.period_end > timezone.now()
         ):
@@ -138,9 +158,11 @@ class Subscription(TimeStampedModel):
 
     @property
     def days_left(self) -> int:
+        """روزهای باقی‌مانده تا پایانِ دورهٔ جاری (حداقل ۰)."""
         return max(0, (self.period_end - timezone.now()).days)
 
     def bonus(self, metric: str) -> int:
+        """سهمیهٔ هدیه/اضافهٔ این اشتراک برای یک معیار."""
         return {
             Usage.Metric.VIDEO_SECONDS: self.bonus_video_seconds,
             Usage.Metric.IMAGES: self.bonus_images,
@@ -148,6 +170,7 @@ class Subscription(TimeStampedModel):
         }.get(metric, 0)
 
     def allowance(self, metric: str) -> int:
+        """سهمیهٔ کلِ این اشتراک برای یک معیار = سهمیهٔ پلن + هدیه."""
         return self.plan.allowance(metric) + self.bonus(metric)
 
     def roll_period(self) -> None:
@@ -169,11 +192,17 @@ class Usage(TimeStampedModel):
     """
 
     class Metric(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Metric`: VIDEO_SECONDS='VIDEO_SECONDS'، IMAGES='IMAGES'، CAPTIONS='CAPTIONS'."""
+
         VIDEO_SECONDS = "VIDEO_SECONDS", "ثانیه ویدیو"
         IMAGES = "IMAGES", "تصویر"
         CAPTIONS = "CAPTIONS", "کپشن"
 
     class State(models.TextChoices):
+        """گزینه‌های ثابت (enum) `State`: RESERVED='RESERVED'، COMMITTED='COMMITTED'،
+        RELEASED='RELEASED'، REFUNDED='REFUNDED'.
+        """
+
         RESERVED = "RESERVED", "رزرو‌شده"
         COMMITTED = "COMMITTED", "مصرف‌شده"
         RELEASED = "RELEASED", "آزاد‌شده"
@@ -218,6 +247,8 @@ class Usage(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «مصرف سهمیه»؛ ترتیب ['-created_at']؛ 3 ایندکس."""
+
         verbose_name = "مصرف سهمیه"
         verbose_name_plural = "مصرف سهمیه"
         ordering = ["-created_at"]
@@ -228,6 +259,7 @@ class Usage(TimeStampedModel):
         ]
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.store_id} {self.metric} {self.quantity} [{self.state}]'`."""
         return f"{self.store_id} {self.metric} {self.quantity} [{self.state}]"
 
 

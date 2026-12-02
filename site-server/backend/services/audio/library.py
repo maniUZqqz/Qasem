@@ -1,4 +1,7 @@
-"""Free music a shop can actually use. §7 (phase 22).
+"""موسیقیِ رایگانِ قابل‌استفادهٔ فروشگاه (فاز ۲۲): جست‌وجو و دریافت از منبعِ مجاز با ثبتِ مجوز/اسنادِ
+ذکرِ منبع. توابع: `search`، `fetch`، `available`؛ خطا: `LibraryUnavailable`.
+
+Free music a shop can actually use. §7 (phase 22).
 
 The engine to lay music under narration already exists in `music.py`. What was
 missing was the music, and shipping our own files was the thing not to do: a
@@ -91,6 +94,7 @@ def _attribution(row: dict) -> str:
 
 
 def _track(row: dict) -> dict:
+    """ردیفِ خامِ منبع را به dict استانداردِ آهنگ (با مجوز و حقِ ذکر) تبدیل می‌کند."""
     licence = str(row.get("license", "")).lower()
     return {
         "id": row.get("id"),

@@ -1,4 +1,8 @@
-"""Publish to Instagram through NovinHub.
+"""انتشار در اینستاگرام از طریقِ NovinHub (مستند: novinhub.com/developers): جریانِ دو مرحله‌ای
+فایل‌محور — `upload` سپس `create_post`؛ همچنین `post_status`، `post_insights`، `accounts`،
+`publish_campaign`. خطاها: `NovinHubError`، `NovinHubNotConfigured`.
+
+Publish to Instagram through NovinHub.
 
 Reference: https://novinhub.com/developers
 
@@ -31,7 +35,10 @@ class NovinHubError(Exception):
 
 
 class NovinHubNotConfigured(NovinHubError):
+    """خطای «توکنِ NovinHub تنظیم نشده است»."""
+
     def __init__(self):
+        """پیامِ فارسیِ ثابتِ نبودِ توکن را می‌سازد."""
         super().__init__(
             "توکن نوین‌هاب تنظیم نشده است. "
             "آن را در صفحهٔ «اتصال شبکه‌ها»ی همین فروشگاه وارد کنید."
@@ -52,10 +59,12 @@ def _config(store=None) -> tuple[str, str]:
 
 
 def _headers(token: str) -> dict:
+    """هدرِ `Authorization: Bearer <token>` و `Accept: application/json`."""
     return {"Authorization": f"Bearer {token}", "Accept": "application/json"}
 
 
 def _check(response: requests.Response, what: str) -> dict:
+    """پاسخِ HTTP را بررسی می‌کند (۴۰۱ و سایر خطاها ⇒ `NovinHubError` با پیامِ فارسی) و JSON را برمی‌گرداند."""
     if response.status_code == 401:
         raise NovinHubError("توکن نوین‌هاب پذیرفته نشد (۴۰۱).")
     if response.status_code == 429:
@@ -178,6 +187,7 @@ def post_insights(store, post_group_id) -> dict:
     flat: dict = {}
 
     def walk(node):
+        """ساختارِ تودرتوی پاسخ را می‌گردد و شاخص‌های عددی (بازدید، لایک و …) را جمع می‌کند."""
         if isinstance(node, dict):
             for key, value in node.items():
                 if isinstance(value, (int, float)) and key not in flat:

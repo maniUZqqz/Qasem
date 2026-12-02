@@ -37,6 +37,9 @@ class AiUnavailable(AiError):
     """هوش مصنوعی الان جواب نمی‌دهد؛ ``parkable`` یعنی با صبر درست می‌شود."""
 
     def __init__(self, message: str, kind: str = "", parkable: bool = True, reason: str = ""):
+        """خطای «هوشِ مصنوعی در دسترس نیست»: پیام، نوعِ کار (`kind`)، قابل‌صف‌شدن بودن (`parkable`) و
+        دلیلِ کوتاه.
+        """
         super().__init__(message)
         self.kind, self.parkable = kind, parkable
         self.reason = reason            # فقط «چرا»ی کوتاه (بی‌وعدهٔ «در صف ماند»)؛ کارهایی که صفِ انتظار ندارند (ترجمهٔ درجا) پیامِ خودشان را با آن می‌سازند
@@ -69,16 +72,19 @@ def unavailable_from(exc: Exception) -> AiUnavailable | None:
 # ───────────────────────────── برگهٔ پارک (فایل)
 
 def _dir() -> Path:
+    """پوشهٔ صفِ انتظار (`<NM_DATA_DIR>/ai-parked`)؛ در صورتِ نبودن ساخته می‌شود."""
     p = Path(settings.NM_DATA_DIR) / "ai-parked"
     p.mkdir(parents=True, exist_ok=True)
     return p
 
 
 def _path(pk) -> Path:
+    """مسیرِ فایلِ JSONِ بلیطِ یک پیشنهادِ در صف."""
     return _dir() / f"{int(pk)}.json"
 
 
 def _ser(value):
+    """مقدارِ دلخواه را برای ذخیره در JSON سریالایز می‌کند (مدل ⇒ برچسب + pk)."""
     if hasattr(value, "_meta") and hasattr(value, "pk"):
         return {"__model__": value._meta.label_lower, "pk": value.pk}
     if isinstance(value, (list, tuple)):
@@ -89,6 +95,7 @@ def _ser(value):
 
 
 def _de(value):
+    """عکسِ `_ser`: مدل‌ها را دوباره از دیتابیس برمی‌دارد."""
     from django.apps import apps
 
     if isinstance(value, dict) and "__model__" in value:
@@ -109,6 +116,7 @@ def clear(pk) -> None:
 
 
 def is_parked(pk) -> bool:
+    """True اگر برای این پیشنهاد بلیطِ انتظار وجود دارد."""
     try:
         return _path(pk).is_file()
     except (OSError, ValueError, TypeError):
@@ -146,6 +154,7 @@ def _circuits_open() -> bool:
 
 
 def _resume(pk, ticket) -> bool:
+    """یک پیشنهادِ در صف را دوباره اجرا می‌کند؛ نتیجه: موفق (True) یا باز هم ناموفق (False)."""
     from . import services
     from .models import AiProposal
 
@@ -170,6 +179,7 @@ def _resume(pk, ticket) -> bool:
 
 
 def resume_now(pk) -> bool:
+    """بلیطِ یک پیشنهاد را می‌خواند و همان لحظه ادامه می‌دهد."""
     try:
         ticket = json.loads(_path(pk).read_text(encoding="utf-8"))
     except (OSError, ValueError):

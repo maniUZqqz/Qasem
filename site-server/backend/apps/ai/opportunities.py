@@ -1,4 +1,8 @@
-"""Turning product, competitor and sales data into things to actually do.
+"""تبدیلِ داده‌های محصول، رقیب و فروش به «کارهای قابلِ‌اجرا»: گزارشِ سودِ واقعی (`profit_report`)،
+پیشنهادِ فرصت‌ها (`suggest`، `refresh`، `needs_refresh`)، بررسیِ کانال‌های فروش (`check_channels`) و
+آمادگیِ داده (`readiness`).
+
+Turning product, competitor and sales data into things to actually do.
 
 §4 asks for "Recommendation قابل اجرا", and §5 asks for real profit rather than
 revenue. Those are the same job: revenue tells a shop which product moves, and
@@ -66,6 +70,7 @@ def needs_refresh(store) -> bool:
 
 
 def _money(value) -> Decimal:
+    """عددِ پول را به دو رقمِ اعشار (Decimal) گرد می‌کند."""
     return Decimal(value).quantize(_CENTS)
 
 
@@ -476,6 +481,7 @@ def check_channels(store) -> dict:
 
 
 def last_channel_check(store) -> dict | None:
+    """نتیجهٔ آخرین بررسیِ کانال‌های فروشگاه (از آخرین Job) یا None."""
     from apps.jobs.models import Job
 
     job = (

@@ -1,4 +1,7 @@
-"""Background-removal mattes: the grey videos the processing node makes (white = the subject), kept per shop. §23.4
+"""مات‌های حذفِ پس‌زمینه: ویدیوهای خاکستری که گرهٔ پردازش می‌سازد (سفید = سوژه) و برای هر فروشگاه
+نگه‌داشته می‌شود: `store_file`، `get`، `path_of`، `listing`، `remove`.
+
+Background-removal mattes: the grey videos the processing node makes (white = the subject), kept per shop. §23.4
 
 A matte belongs to one source video and one stretch of it (`s0`..`s1`, source seconds) and is sampled at a low frame rate
 (the node runs a matting model per frame). A clip that points at one (`clip.matte = {"key": …}`) gets it merged into its
@@ -20,6 +23,7 @@ MAX_MATTES = 24
 
 
 def matte_dir(store_id) -> Path:
+    """پوشهٔ مات‌های یک فروشگاه."""
     return Path(settings.MEDIA_ROOT) / "generated" / "editing" / "mattes" / f"store_{int(store_id)}"
 
 
@@ -48,6 +52,7 @@ def store_file(store_id, src, meta: dict) -> dict:
 
 
 def get(store_id, key: str) -> dict | None:
+    """اطلاعاتِ یک مات با کلید یا None."""
     if not KEY_RE.match(str(key or "")):
         return None
     meta = matte_dir(store_id) / f"{key}.json"
@@ -61,10 +66,12 @@ def get(store_id, key: str) -> dict | None:
 
 
 def path_of(store_id, key: str) -> Path | None:
+    """مسیرِ فایلِ `<key>.mp4` اگر مات وجود دارد، وگرنه None."""
     return matte_dir(store_id) / f"{key}.mp4" if get(store_id, key) else None
 
 
 def listing(store_id) -> list[dict]:
+    """مات‌های فروشگاه را فهرست می‌کند."""
     rows = []
     for meta in matte_dir(store_id).glob("*.json"):
         row = get(store_id, meta.stem)
@@ -74,6 +81,7 @@ def listing(store_id) -> list[dict]:
 
 
 def remove(store_id, key: str) -> bool:
+    """مات را حذف می‌کند؛ True اگر وجود داشت."""
     if not get(store_id, key):
         return False
     for ext in (".mp4", ".json"):

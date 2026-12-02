@@ -1,4 +1,7 @@
-"""A hand-checked set of Persian marketing sentences for the EZAFE check (round 3 of the review).
+"""مجموعهٔ دست‌بررسی‌شدهٔ جمله‌های بازاریابیِ فارسی برای سنجشِ «اضافه» (دورِ ۳ بازبینی): `measure` دقتِ
+الگوریتمِ فعلی (و v1) را روی آن می‌سنجد؛ `report` و `docs_table` خروجی گزارش می‌دهند.
+
+A hand-checked set of Persian marketing sentences for the EZAFE check (round 3 of the review).
 
 The lead's rule was: the automatic ezafe must be conservative, and its two kinds of mistake must be counted on at least 150 real
 marketing sentences, before and after:
@@ -304,6 +307,7 @@ _EDGE = "،.؟!:؛,!?()«»\"'"
 
 
 def _norm(word: str) -> str:
+    """واژه را برای مقایسه نرمال می‌کند (canon و حذفِ نیم‌فاصله)."""
     return D.canon(word).replace(ZWNJ, "")
 
 
@@ -332,6 +336,7 @@ def parse_gold(text: str | None = None) -> list[tuple[str, str, list[tuple[str, 
 
 @functools.lru_cache(maxsize=4096)
 def _first_pass_tokens(text: str, depth: str = "lexicon"):
+    """متن را تا مرحلهٔ پیش از اضافه توکن‌بندی می‌کند (برای سنجشِ الگوریتم)."""
     from .pipeline import prepare
     return prepare(text, depth=depth, dictionary=D.Dictionary(), ezafe=False)
 
@@ -421,6 +426,7 @@ def docs_table() -> str:
     from .numwords import PERSIAN_DIGITS
 
     def to_fa_digits(value) -> str:
+        """ارقامِ یک مقدار را به فارسی تبدیل می‌کند."""
         return "".join(PERSIAN_DIGITS[int(c)] if c.isdigit() else c for c in str(value))
 
     names ={"before": "پیش (دورِ ۳ نسخهٔ اول)", "previous": "دورِ ۴ (تا امروز)", "after": "**پس (دورِ ۵)**"}

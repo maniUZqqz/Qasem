@@ -1,4 +1,9 @@
-"""Where the people are, and the two decisions that depend on it. §8
+"""آزمون‌های «services» — موضوع: faces (32 آزمون در 7 کلاس).
+کلاس‌ها: AvailabilityTests، CaptionPlacementTests، ZoomTests، ZoomSafetyTests، MergeTests،
+CouldNotLookTests، ProfileFaceTests.
+اجرا: `python manage.py test services.tests_faces`
+
+Where the people are, and the two decisions that depend on it. §8
 
 Both decisions have an obvious wrong answer that a system without this module
 takes by default:
@@ -28,17 +33,22 @@ from services.video.faces import Box
 
 
 class AvailabilityTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Availability Tests» (پایه: SimpleTestCase)."""
+
     def test_opencv_is_here(self):
+        """آزمون: opencv is here."""
         ok, why = faces.available()
         self.assertTrue(ok, why)
 
     def test_without_opencv_it_says_what_to_install(self):
+        """آزمون: without opencv it says what to install."""
         with patch.dict("sys.modules", {"cv2": None}):
             ok, why = faces.available()
         self.assertFalse(ok)
         self.assertIn("opencv", why.lower())
 
     def test_a_blank_frame_has_nobody_in_it(self):
+        """آزمون: a blank frame has nobody in it."""
         import cv2
         import numpy as np
 
@@ -54,15 +64,19 @@ class AvailabilityTests(SimpleTestCase):
 
 
 class CaptionPlacementTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Caption Placement Tests» (پایه: SimpleTestCase)."""
+
     def test_a_clear_frame_keeps_the_caption_where_it_belongs(self):
         """Bottom-centre is the right answer whenever it is free."""
         self.assertEqual(faces.best_caption_position([]), "bottom")
 
     def test_somebody_at_the_bottom_moves_the_caption_up(self):
+        """آزمون: somebody at the bottom moves the caption up."""
         person = [Box(0.3, 0.55, 0.4, 0.45)]
         self.assertNotEqual(faces.best_caption_position(person), "bottom")
 
     def test_somebody_at_the_top_leaves_the_caption_alone(self):
+        """آزمون: somebody at the top leaves the caption alone."""
         person = [Box(0.35, 0.02, 0.3, 0.30)]
         self.assertEqual(faces.best_caption_position(person), "bottom")
 
@@ -78,14 +92,19 @@ class CaptionPlacementTests(SimpleTestCase):
         self.assertEqual(faces.best_caption_position(everywhere), "bottom")
 
     def test_the_requested_default_is_tried_first(self):
+        """آزمون: the requested default is tried first."""
         self.assertEqual(faces.best_caption_position([], default="top"), "top")
 
 
 class ZoomTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Zoom Tests» (پایه: SimpleTestCase)."""
+
     def test_an_empty_frame_zooms_from_the_centre(self):
+        """آزمون: an empty frame zooms from the centre."""
         self.assertEqual(faces.zoom_window([], 1.3), (0.5, 0.5))
 
     def test_a_zoom_anchors_on_the_face(self):
+        """آزمون: a zoom anchors on the face."""
         face = [Box(0.55, 0.15, 0.2, 0.25)]
         x, _ = faces.zoom_window(face, 1.3)
         self.assertGreater(x, 0.5)
@@ -119,37 +138,48 @@ class ZoomTests(SimpleTestCase):
             self.assertGreaterEqual(round(y, 6), round(half, 6))
 
     def test_the_biggest_face_wins(self):
+        """آزمون: the biggest face wins."""
         boxes = [Box(0.05, 0.4, 0.08, 0.1), Box(0.7, 0.2, 0.25, 0.3)]
         x, _ = faces.zoom_window(boxes, 1.3)
         self.assertGreater(x, 0.5)
 
 
 class ZoomSafetyTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Zoom Safety Tests» (پایه: SimpleTestCase)."""
+
     def test_an_empty_frame_is_always_safe(self):
+        """آزمون: an empty frame is always safe."""
         self.assertTrue(faces.safe_to_zoom([], 2.0)[0])
 
     def test_a_gentle_zoom_on_a_small_face_is_safe(self):
+        """آزمون: a gentle zoom on a small face is safe."""
         self.assertTrue(faces.safe_to_zoom([Box(0.55, 0.15, 0.2, 0.25)], 1.15)[0])
 
     def test_a_hard_zoom_on_a_big_face_is_refused(self):
+        """آزمون: a hard zoom on a big face is refused."""
         ok, why = faces.safe_to_zoom([Box(0.15, 0.10, 0.70, 0.60)], 1.9)
         self.assertFalse(ok)
         self.assertIn("چهره", why)
 
     def test_two_people_far_apart_cannot_both_be_kept(self):
+        """آزمون: two people far apart cannot both be kept."""
         ok, _ = faces.safe_to_zoom(
             [Box(0.05, 0.2, 0.2, 0.3), Box(0.75, 0.2, 0.2, 0.3)], 1.5,
         )
         self.assertFalse(ok)
 
     def test_the_refusal_names_the_scale_and_says_what_to_do(self):
+        """آزمون: the refusal names the scale and says what to do."""
         _, why = faces.safe_to_zoom([Box(0.15, 0.10, 0.70, 0.60)], 1.9)
         self.assertIn("1.9", why)
         self.assertIn("کوچک‌تر", why)
 
 
 class MergeTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Merge Tests» (پایه: SimpleTestCase)."""
+
     def test_three_sightings_of_one_person_are_one_person(self):
+        """آزمون: three sightings of one person are one person."""
         sightings = [
             Box(0.30, 0.20, 0.20, 0.25),
             Box(0.31, 0.21, 0.20, 0.25),
@@ -165,6 +195,7 @@ class MergeTests(SimpleTestCase):
         self.assertGreater(merged.w, 0.20)
 
     def test_two_different_people_stay_two(self):
+        """آزمون: two different people stay two."""
         self.assertEqual(
             len(faces._merge([Box(0.05, 0.2, 0.15, 0.2), Box(0.75, 0.2, 0.15, 0.2)])),
             2,
@@ -172,6 +203,8 @@ class MergeTests(SimpleTestCase):
 
 
 class CouldNotLookTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Could Not Look Tests» (پایه: SimpleTestCase)."""
+
     def test_no_opencv_reports_that_it_did_not_look(self):
         """Not the same as "nobody is there" — one falls back to the default,
         the other is free rein."""
@@ -182,12 +215,14 @@ class CouldNotLookTests(SimpleTestCase):
         self.assertTrue(result["reason"])
 
     def test_no_frames_reports_that_it_did_not_look(self):
+        """آزمون: no frames reports that it did not look."""
         with patch("services.video.qc.sample_frames", return_value=[]):
             result = faces.in_video("x.mp4", ".")
         self.assertFalse(result["looked"])
         self.assertTrue(result["reason"])
 
     def test_a_readable_video_with_nobody_in_it_reports_that_it_looked(self):
+        """آزمون: a readable video with nobody in it reports that it looked."""
         import cv2
         import numpy as np
 
@@ -200,6 +235,7 @@ class CouldNotLookTests(SimpleTestCase):
         self.assertEqual(result["faces"], 0)
 
     def test_one_unreadable_frame_does_not_lose_the_others(self):
+        """آزمون: one unreadable frame does not lose the others."""
         import cv2
         import numpy as np
 
@@ -214,6 +250,7 @@ class CouldNotLookTests(SimpleTestCase):
 
 
 def _haar_shipped() -> bool:
+    """ابزارِ کمکیِ آزمون: haar shipped."""
     try:
         import cv2
 
@@ -235,6 +272,7 @@ class ProfileFaceTests(SimpleTestCase):
     a missed face means a subtitle lands on it and a zoom crops it."""
 
     def _frame(self, directory):
+        """ابزارِ کمکیِ آزمون: frame."""
         import cv2
         import numpy as np
 
@@ -244,6 +282,7 @@ class ProfileFaceTests(SimpleTestCase):
 
     @requires_haar
     def test_the_profile_cascade_is_shipped_with_opencv(self):
+        """آزمون: the profile cascade is shipped with opencv."""
         import cv2
 
         self.assertTrue(
@@ -263,9 +302,11 @@ class ProfileFaceTests(SimpleTestCase):
         flip.assert_called()
 
     def test_a_missing_profile_cascade_does_not_lose_frontal_faces(self):
+        """آزمون: a missing profile cascade does not lose frontal faces."""
         real = faces._cascade
 
         def only_frontal(name="haarcascade_frontalface_default.xml"):
+            """ابزارِ کمکیِ درونیِ آزمون: only frontal."""
             if "profile" in name:
                 raise RuntimeError("cascade missing")
             return real(name)

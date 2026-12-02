@@ -1,4 +1,7 @@
-"""The finishing pass: a generated video made smoother, sharper and bigger — with code.
+"""گذرِ پایانی: ویدیوی تولیدشده را با کد نرم‌تر، شفاف‌تر و بزرگ‌تر می‌کند (Wan ۸۳۲×۴۸۰ در ۱۶fps):
+`build_filters`، `enhance(...)` ⇒ `EnhanceResult`؛ با ffmpeg و اولویتِ پردازشِ پایین.
+
+The finishing pass: a generated video made smoother, sharper and bigger — with code.
 
 Wan 2.2 renders 832×480 at 16 fps, and the node saves it at about 400 kb/s.
 On a phone that reads as "low quality" before anyone looks at the content:
@@ -62,6 +65,7 @@ DEBAND = "deband=1thr=0.015:2thr=0.015:3thr=0.015:range=16:blur=1"
 
 
 def _conf(name: str, default):
+    """مقدارِ یک تنظیمِ بهبود (از settings با پیش‌فرض)؛ خطا ⇒ پیش‌فرض."""
     try:
         from django.conf import settings
 
@@ -172,6 +176,7 @@ def build_filters(info: dict, cfg: dict) -> tuple[list[str], list[str], dict]:
 
 
 def _describe(path: Path) -> dict:
+    """مشخصاتِ ویدیو (اندازه، fps، مدت) برای مقایسهٔ پیش/پس."""
     info = probe_video(path)
     return {
         "width": info["width"],
@@ -185,6 +190,8 @@ def _describe(path: Path) -> dict:
 
 @dataclass
 class EnhanceResult:
+    """نتیجهٔ بهبود (dataclass): موفق؟، مسیر، کارهای اعمال‌شده، ثانیه، مشخصاتِ پیش/پس، یادداشت و موتور."""
+
     ok: bool
     path: Path | None = None
     applied: list[str] = field(default_factory=list)
@@ -196,6 +203,7 @@ class EnhanceResult:
     settings: dict = field(default_factory=dict)
 
     def as_dict(self) -> dict:
+        """نتیجه را به dict تبدیل می‌کند."""
         return {
             "ok": self.ok,
             "file": self.path.name if self.path else None,
@@ -210,10 +218,12 @@ class EnhanceResult:
 
 
 def _lower_priority(level: int):
+    """تابعِ `preexec_fn` که اولویتِ پردازشِ فرزند را کم می‌کند (فقط posix)."""
     if os.name != "posix" or level <= 0:
         return None
 
     def apply():  # runs in the child between fork and exec
+        """در فرزند (بین fork و exec) `nice` را اعمال می‌کند؛ خطا نادیده."""
         try:
             os.nice(level)
         except OSError:
@@ -223,6 +233,7 @@ def _lower_priority(level: int):
 
 
 def _run_niced(cmd: list, *, timeout: float, nice: int) -> None:
+    """دستورِ ffmpeg را با اولویتِ پایین و مهلت اجرا می‌کند؛ شکست ⇒ `VideoProcessingError`."""
     cmd = _quiet(cmd)
     try:
         result = subprocess.run(

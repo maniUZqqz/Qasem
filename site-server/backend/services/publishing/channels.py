@@ -1,4 +1,7 @@
-"""One adapter per channel, so the inbox does not know what Instagram is.
+"""یک آداپتور برای هر کانال تا صندوقِ ورودی نداند اینستاگرام چیست (بند ۹٫۷): `Channel` (توانایی‌ها و
+نیازها)، `get`، `configured`، `status_for`، `send` و ارسال از طریقِ تلگرام/یکپارچه‌سازی.
+
+One adapter per channel, so the inbox does not know what Instagram is.
 
 §9.7 asks for a communication core with an independent adapter per channel.
 The reason it matters here specifically: NovinHub caps a token at three
@@ -25,6 +28,10 @@ from dataclasses import dataclass, field
 
 @dataclass(frozen=True)
 class Channel:
+    """تعریفِ یک کانال پیام‌رسانی (dataclass): کلید، عنوان، می‌تواند دریافت/ارسال کند، نیازها، یادداشت،
+    حداکثر نویسه و اینکه مدیریت‌شده است یا نه.
+    """
+
     key: str
     title: str
     #: Can messages arrive from this channel into our inbox?
@@ -332,6 +339,7 @@ def send(channel_key: str, store, *, to: str, text: str) -> dict:
 
 
 def _send_telegram(store, to: str, text: str) -> dict:
+    """متن را از طریقِ ربات تلگرامِ فروشگاه به `to` می‌فرستد؛ نتیجه dict؛ بدونِ ربات/خطا ⇒ پیام خطا در dict."""
     import requests
 
     from services import egress

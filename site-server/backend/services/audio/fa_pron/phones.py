@@ -1,4 +1,8 @@
-"""The phoneme layer: one internal notation («PN») and conversions to everything else.
+"""لایهٔ آوا: یک نمادگذاریِ داخلی (PN: ASCII، یک نویسه به‌ازای هر آوا برای فارسیِ تهرانی) و تبدیل به
+IPA، SSML، املاءِ لاتین و … توابع: `parse`، `to_ipa`، `to_ssml_ipa`، `to_respelling`،
+`syllable_count`.
+
+The phoneme layer: one internal notation («PN») and conversions to everything else.
 
 PN is a small ASCII notation for Tehrani Persian, one character per phoneme, so a
 lexicon can be written (and reviewed) by a person who does not read IPA:
@@ -53,6 +57,7 @@ def parse(pn: str) -> list[str]:
 
 
 def is_valid(pn: str) -> bool:
+    """True اگر رشتهٔ PN معتبر (قابلِ پارس) باشد."""
     try:
         parse(pn)
         return True
@@ -61,18 +66,22 @@ def is_valid(pn: str) -> bool:
 
 
 def join(tokens: list[str]) -> str:
+    """فهرستِ نمادها را به رشتهٔ PN می‌چسباند."""
     return "".join(tokens)
 
 
 def is_vowel(tok: str) -> bool:
+    """True اگر نماد مصوت باشد."""
     return tok in VOWELS
 
 
 def syllable_count(tokens: list[str]) -> int:
+    """شمارِ هجا = شمارِ مصوت‌ها."""
     return sum(1 for t in tokens if t in VOWELS)
 
 
 def strip_stress(tokens: list[str]) -> list[str]:
+    """نمادِ تکیه را از فهرست حذف می‌کند."""
     return [t for t in tokens if t != STRESS]
 
 
@@ -118,6 +127,7 @@ IPA_STANDARD.update({"a": "æ", "A": "ɒː", "i": "iː", "u": "uː", "ow": "ow",
 
 def _ipa(tokens: list[str], table: dict[str, str], *, glottal: str = "keep",
          geminate: str = "length") -> str:
+    """تبدیلِ نمادها به IPA با جدولِ داده‌شده (گزینه‌های glottal و geminate)."""
     out: list[str] = []
     prev: str | None = None
     for t in tokens:

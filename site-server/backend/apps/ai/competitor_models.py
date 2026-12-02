@@ -1,4 +1,7 @@
-"""Competitors as things the shop keeps, not as a fact about one product.
+"""رقبا به‌عنوانِ چیزی که فروشگاه نگه می‌دارد: `Competitor`، `CompetitorProduct` (محصولِ رقیب با قیمتِ
+مشاهده‌شده) و `Opportunity` (فرصتِ قابلِ‌اجرا).
+
+Competitors as things the shop keeps, not as a fact about one product.
 
 Research already existed, but it hung off a `Product`: ask about a shoe, get a
 paragraph about whoever was selling shoes that day. §3 asks for something
@@ -23,6 +26,8 @@ class Competitor(TimeStampedModel):
     """One business this shop competes with."""
 
     class Kind(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Kind`: DIRECT='DIRECT'، ADJACENT='ADJACENT'، MARKETPLACE='MARKETPLACE'."""
+
         DIRECT = "DIRECT", "رقیب مستقیم"
         ADJACENT = "ADJACENT", "رقیب غیرمستقیم"
         MARKETPLACE = "MARKETPLACE", "مارکت‌پلیس (دیجی‌کالا، ترب…)"
@@ -45,6 +50,8 @@ class Competitor(TimeStampedModel):
     is_active = models.BooleanField(default=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «رقیب»؛ ترتیب ['store', 'name']؛ 1 قید."""
+
         ordering = ["store", "name"]
         constraints = [
             models.UniqueConstraint(
@@ -55,6 +62,7 @@ class Competitor(TimeStampedModel):
         verbose_name_plural = "رقبا"
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.name} ({self.store.name})'`."""
         return f"{self.name} ({self.store.name})"
 
     @property
@@ -97,12 +105,15 @@ class CompetitorProduct(TimeStampedModel):
     raw = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «محصول رقیب»؛ ترتیب ['competitor', 'name']؛ 1 ایندکس."""
+
         ordering = ["competitor", "name"]
         indexes = [models.Index(fields=["competitor", "matches"])]
         verbose_name = "محصول رقیب"
         verbose_name_plural = "محصولات رقبا"
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.name} — {self.competitor.name}'`."""
         return f"{self.name} — {self.competitor.name}"
 
 
@@ -116,6 +127,10 @@ class Opportunity(TimeStampedModel):
     """
 
     class Kind(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Kind`: PRICING='PRICING'، NEW_PRODUCT='NEW_PRODUCT'، BUNDLE='BUNDLE'،
+        CHANNEL='CHANNEL'، CONTENT='CONTENT'، INVENTORY='INVENTORY'.
+        """
+
         PRICING = "PRICING", "قیمت‌گذاری"
         NEW_PRODUCT = "NEW_PRODUCT", "محصول جدید"
         BUNDLE = "BUNDLE", "فروش مکمل"
@@ -124,6 +139,8 @@ class Opportunity(TimeStampedModel):
         INVENTORY = "INVENTORY", "موجودی"
 
     class State(models.TextChoices):
+        """گزینه‌های ثابت (enum) `State`: OPEN='OPEN'، DONE='DONE'، DISMISSED='DISMISSED'."""
+
         OPEN = "OPEN", "باز"
         DONE = "DONE", "انجام شد"
         DISMISSED = "DISMISSED", "رد شد"
@@ -147,10 +164,13 @@ class Opportunity(TimeStampedModel):
     priority = models.PositiveSmallIntegerField(default=50)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «فرصت فروش»؛ ترتیب ['-priority', '-created_at']؛ 1 ایندکس."""
+
         ordering = ["-priority", "-created_at"]
         indexes = [models.Index(fields=["store", "state", "-priority"])]
         verbose_name = "فرصت فروش"
         verbose_name_plural = "فرصت‌های فروش"
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.get_kind_display()}: {self.title}'`."""
         return f"{self.get_kind_display()}: {self.title}"

@@ -42,14 +42,20 @@ class AiSettings(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «تنظیماتِ هوشِ مصنوعی»."""
+
         verbose_name = 'تنظیماتِ هوشِ مصنوعی'
         verbose_name_plural = 'تنظیماتِ هوشِ مصنوعی'
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `'%s / %s' % (self.get_provider_display(), self.model)`."""
         return '%s / %s' % (self.get_provider_display(), self.model)
 
     @classmethod
     def get(cls):
+        """تنها ردیفِ تنظیمات (`pk=1`) را می‌دهد/می‌سازد؛ اگر ارائه‌دهنده openai است و کلید خالی، از
+        کلیدِ سراسریِ `.env` (AI_API_*) استفاده می‌کند.
+        """
         obj, _ = cls.objects.get_or_create(pk=1)
         if obj.provider == 'openai' and not obj.api_key:
             # کلیدِ سراسریِ محصول (AI_API_* در .env) — تا سایت‌ساز بی‌تنظیمِ جداگانه کار کند
@@ -63,11 +69,13 @@ class AiSettings(models.Model):
 
     @property
     def masked_key(self):
+        """کلید را پوشیده نشان می‌دهد (چهار نویسهٔ اول … سه آخر)."""
         k = self.api_key or ''
         return (k[:4] + '…' + k[-3:]) if len(k) > 10 else ('•' * len(k))
 
     @property
     def is_ready(self):
+        """آماده است اگر ارائه‌دهنده `mock` باشد یا کلید ست باشد."""
         return self.provider == 'mock' or bool(self.api_key)
 
 
@@ -105,23 +113,29 @@ class AiProposal(models.Model):
     applied_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «پیشنهادِ AI»؛ ترتیب ['-created_at']."""
+
         verbose_name = 'پیشنهادِ AI'
         verbose_name_plural = 'پیشنهادهای AI'
         ordering = ['-created_at']
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `'%s — %s' % (self.get_task_display(), self.title or self.pk)`."""
         return '%s — %s' % (self.get_task_display(), self.title or self.pk)
 
     @property
     def is_running(self):
+        """True وقتی پیشنهاد هنوز در حالِ ساخت است."""
         return self.status == 'running'
 
     @property
     def can_apply(self):
+        """اعمال ممکن است اگر در انتظار تأیید، دارای تغییر و بدونِ تغییرِ نامعتبر باشد."""
         return self.status == 'pending' and self.changes.exists() and not self.changes.filter(valid=False).exists()
 
     @property
     def can_revert(self):
+        """بازگردانی فقط برای پیشنهادِ اعمال‌شده ممکن است."""
         return self.status == 'applied'
 
 
@@ -152,23 +166,29 @@ class AiChange(models.Model):
     order = models.PositiveIntegerField(default=0)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «تغییرِ AI»؛ ترتیب ['order', 'id']."""
+
         ordering = ['order', 'id']
         verbose_name = 'تغییرِ AI'
         verbose_name_plural = 'تغییرهای AI'
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `'%s: %s' % (self.get_target_display(), self.label)`."""
         return '%s: %s' % (self.get_target_display(), self.label)
 
     @property
     def is_css(self):
+        """True اگر هدفِ تغییر CSS است (صفحه/مشترک/View)."""
         return self.target in ('page_css', 'shared_css', 'view_css')
 
     @property
     def is_html(self):
+        """True اگر هدفِ تغییر HTML/قالب است."""
         return self.target in ('page_body', 'page_file', 'shared_header', 'shared_footer', 'view_template')
 
     @property
     def unchanged(self):
+        """True اگر محتوای تازه با قدیمی (بدونِ فاصله‌های دو سر) یکی باشد."""
         return (self.old_content or '').strip() == (self.new_content or '').strip()
 
 
@@ -183,6 +203,8 @@ class AiRouteLog(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «مسیرِ پاسخِ هوشِ مصنوعی»؛ ترتیب ['-id']."""
+
         ordering = ['-id']
         verbose_name = 'مسیرِ پاسخِ هوشِ مصنوعی'
         verbose_name_plural = 'مسیرِ پاسخ‌های هوشِ مصنوعی'

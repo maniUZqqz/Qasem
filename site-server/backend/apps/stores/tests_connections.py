@@ -1,4 +1,8 @@
-"""Connecting a shop's own social accounts (`ایده‌ها پنل.md` صفحه ۳، بند ۱).
+"""آزمون‌های «stores» — موضوع: connections (9 آزمون در 1 کلاس).
+کلاس‌ها: ConnectionsTests.
+اجرا: `python manage.py test apps.stores.tests_connections`
+
+Connecting a shop's own social accounts (`ایده‌ها پنل.md` صفحه ۳، بند ۱).
 
 The plumbing existed and no page ever asked for any of it, so the interesting
 cases are all about what a settings form does to a credential:
@@ -18,7 +22,10 @@ from .models import Membership, Store, StoreProfile
 
 
 class ConnectionsTests(TestCase):
+    """مجموعهٔ آزمون‌های «Connections Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.owner = User.objects.create_user("conn-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه")
         self.url = f"/api/v1/stores/{self.store.pk}/connections/"
@@ -26,6 +33,7 @@ class ConnectionsTests(TestCase):
         self.client.force_authenticate(self.owner)
 
     def test_the_token_never_comes_back(self):
+        """آزمون: the token never comes back."""
         self.client.patch(self.url, {"novinhub_token": "secret-123"}, format="json")
         body = self.client.get(self.url).json()
         self.assertTrue(body["has_token"])
@@ -33,6 +41,7 @@ class ConnectionsTests(TestCase):
         self.assertNotIn("secret-123", str(body))
 
     def test_saving_it_actually_stores_it(self):
+        """آزمون: saving it actually stores it."""
         self.client.patch(self.url, {"novinhub_token": " secret-123 "}, format="json")
         profile = StoreProfile.objects.get(store=self.store)
         self.assertEqual(profile.novinhub_token, "secret-123")
@@ -49,11 +58,13 @@ class ConnectionsTests(TestCase):
         )
 
     def test_an_explicit_empty_string_clears_it(self):
+        """آزمون: an explicit empty string clears it."""
         self.client.patch(self.url, {"novinhub_token": "gone"}, format="json")
         self.client.patch(self.url, {"novinhub_token": ""}, format="json")
         self.assertFalse(self.client.get(self.url).json()["has_token"])
 
     def test_account_ids_are_trimmed_and_blanks_dropped(self):
+        """آزمون: account ids are trimmed and blanks dropped."""
         res = self.client.patch(
             self.url, {"novinhub_account_ids": [" 12 ", "", "34"]}, format="json",
         )
@@ -67,17 +78,20 @@ class ConnectionsTests(TestCase):
         self.assertEqual(res.status_code, 400)
 
     def test_channel_status_comes_back_with_it(self):
+        """آزمون: channel status comes back with it."""
         body = self.client.get(self.url).json()
         self.assertTrue(body["channels"])
         self.assertIn("configured", body["channels"][0])
 
     def test_another_users_store_is_invisible(self):
+        """آزمون: another users store is invisible."""
         stranger = User.objects.create_user("conn-stranger", password="x")
         client = APIClient()
         client.force_authenticate(stranger)
         self.assertIn(client.get(self.url).status_code, (403, 404))
 
     def test_a_support_member_cannot_change_integrations(self):
+        """آزمون: a support member cannot change integrations."""
         member = User.objects.create_user("conn-support", password="x")
         Membership.objects.create(
             store=self.store, user=member, role=Membership.Role.SUPPORT,

@@ -1,4 +1,8 @@
-"""Continuity between five-second segments, beyond the last frame.
+"""پیوستگی بینِ قطعه‌های پنج‌ثانیه‌ای فراتر از آخرین فریم: `SceneState` (آدم‌ها، لباس، نور و …) از صحنه
+ساخته و در پرامپتِ قطعهٔ بعد وارد می‌شود (`from_scene`، `build_prompt`)، و قواعدِ «آدم مجاز است یا
+نه».
+
+Continuity between five-second segments, beyond the last frame.
 
 Wan 2.2 continues from an image. That image carries everything visible in one
 frame and nothing else, which is why stitched videos drift: the jacket was blue
@@ -52,6 +56,7 @@ class SceneState:
     action: str = ""
 
     def as_dict(self) -> dict:
+        """وضعیتِ صحنه را به dict تبدیل می‌کند."""
         return asdict(self)
 
     @classmethod
@@ -76,6 +81,7 @@ class SceneState:
 
     @property
     def is_empty(self) -> bool:
+        """True اگر هیچ‌کدام از فیلدهای وضعیت پر نیست."""
         return not any(getattr(self, name) for name in FIELDS)
 
     def carry_forward(self, action: str = "") -> SceneState:
@@ -299,6 +305,7 @@ _TOKEN = re.compile(r"[\w‌\-]+", re.UNICODE)
 
 
 def _product_words(product) -> list[str]:
+    """واژه‌های هویتیِ محصول (نام، نوع، رنگ، …) را از متن‌های محصول درمی‌آورد."""
     texts = [
         str(getattr(product, "name", "") or ""),
         str(getattr(product, "short_description", "") or ""),

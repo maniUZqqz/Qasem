@@ -32,16 +32,20 @@ class FakeMetis:
     model = 'gpt-4o-mini'
 
     def __init__(self):
+        """سازندهٔ ابزارِ کمکیِ آزمون."""
         self.calls = []
 
     def select_models(self, candidates):
+        """ابزارِ کمکیِ آزمون: select models."""
         return [self.model]
 
     def generate(self, prompt, *, model=None, **kw):       # همان امضای OpenAICompatProvider
+        """ابزارِ کمکیِ آزمون: generate."""
         self.calls.append(('generate', model))
         return 'پاسخ از Metis'
 
     def generate_json(self, model, prompt, **kw):
+        """ابزارِ کمکیِ آزمون: generate json."""
         self.calls.append(('generate_json', model))
         return {'ok': 'metis'}, '{"ok":"metis"}'
 
@@ -50,6 +54,7 @@ class FakeNode:
     """رفتارِ عاملِ گره روی همان توابعی که API گره صدا می‌زند؛ به‌جای time.sleep ِ حلقهٔ انتظار اجرا می‌شود."""
 
     def __init__(self, node, behaviour='ok', answer='سلام از Qwen'):
+        """سازندهٔ ابزارِ کمکیِ آزمون."""
         self.node = node
         self.behaviour = behaviour
         self.answer = answer
@@ -57,6 +62,7 @@ class FakeNode:
         self.ticks = 0
 
     def __call__(self, _seconds):
+        """ابزارِ کمکیِ آزمون: call."""
         self.ticks += 1
         if self.behaviour == 'ignore':
             return
@@ -79,9 +85,12 @@ class FakeNode:
 
 @override_settings(AI_ROUTE_FORCE=True)
 class Base(TestCase):
+    """مجموعهٔ آزمون‌های «Base» (پایه: TestCase)."""
+
     databases = {'default', 'studio'}
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self._o = override_settings(NM_DATA_DIR=Path(self.tmp), AI_NODE_CLAIM_TIMEOUT=30, AI_NODE_RUN_TIMEOUT=30)
@@ -90,6 +99,7 @@ class Base(TestCase):
         AiSettings.objects.update_or_create(pk=1, defaults={'route_mode': 'qwen_first', 'provider': 'openai', 'api_key': 'k'})
 
     def node(self, models=(CODER,), online=True, ollama=True, startable=False, name='gpu-1'):
+        """ابزارِ کمکیِ آزمون: node."""
         caps = {'ollama': ollama}
         if models is not None:
             caps['ollama_models'] = list(models)
@@ -99,9 +109,11 @@ class Base(TestCase):
                                           last_seen=timezone.now() if online else timezone.now() - timedelta(hours=3))
 
     def sleeping(self, fake):
+        """ابزارِ کمکیِ آزمون: sleeping."""
         return mock.patch('apps.compute.services.time.sleep', fake)
 
     def routed(self, metis=None):
+        """ابزارِ کمکیِ آزمون: routed."""
         return routing.RoutedTextProvider(metis, task='test')
 
 
@@ -109,10 +121,12 @@ class RealSignatureTests(Base):
     """جایگزینِ واقعی: امضای OpenAICompatProvider با generate ِ Ollama فرق دارد و نباید با mock پنهان شود."""
 
     def _prov(self):
+        """ابزارِ کمکیِ آزمون: prov."""
         from services.ai.openai_compat import OpenAICompatProvider
         return OpenAICompatProvider(base_url='http://x/v1', api_key='k', model='gpt-4o-mini', timeout=5)
 
     def test_generate_with_real_signature(self):
+        """آزمون: generate with real signature."""
         from services.ai.openai_compat import OpenAICompatProvider
         self.node(online=False)
         routed = self.routed(self._prov())
@@ -124,6 +138,7 @@ class RealSignatureTests(Base):
         self.assertEqual(routed.answered_by, 'gpt-4o-mini')
 
     def test_generate_json_with_real_signature(self):
+        """آزمون: generate json with real signature."""
         from services.ai.openai_compat import OpenAICompatProvider
         self.node(online=False)
         routed = self.routed(self._prov())
@@ -132,18 +147,23 @@ class RealSignatureTests(Base):
         self.assertEqual(g.call_args.args[1], 'gpt-4o-mini')
 
     def test_prompt_first_form_on_node(self):
+        """آزمون: prompt first form on node."""
         n = self.node()
         with self.sleeping(FakeNode(n)):
             self.assertEqual(self.routed(FakeMetis()).generate('سلام', model='qwq:32b', system='s', temperature=0.5), 'سلام از Qwen')
 
 
 class NodeStateTests(Base):
+    """مجموعهٔ آزمون‌های «Node State Tests» (پایه: Base)."""
+
     def test_no_node(self):
+        """آزمون: no node."""
         s = routing.node_state()
         self.assertFalse(s['ready'])
         self.assertIn('ثبت نشده', s['reason'])
 
     def test_offline(self):
+        """آزمون: offline."""
         self.node(online=False)
         s = routing.node_state()
         self.assertFalse(s['ready'])
@@ -152,6 +172,7 @@ class NodeStateTests(Base):
         self.assertTrue(s['has_model'])      # از آخرین باری که روشن بود
 
     def test_missing_model_no_silent_substitute(self):
+        """آزمون: missing model no silent substitute."""
         self.node(models=('qwq:32b', 'qwen3-vl:30b'))
         s = routing.node_state()
         self.assertFalse(s['ready'])
@@ -161,12 +182,14 @@ class NodeStateTests(Base):
         self.assertEqual(s['known_models'], ['qwq:32b', 'qwen3-vl:30b'])
 
     def test_ready(self):
+        """آزمون: ready."""
         self.node()
         s = routing.node_state()
         self.assertTrue(s['ready'])
         self.assertEqual(s['node'], 'gpu-1')
 
     def test_startable_with_unknown_models_is_tried(self):
+        """آزمون: startable with unknown models is tried."""
         self.node(models=None, ollama=False, startable=True)
         s = routing.node_state()
         self.assertTrue(s['ready'])
@@ -174,7 +197,10 @@ class NodeStateTests(Base):
 
 
 class GatewayRoutingTests(Base):
+    """مجموعهٔ آزمون‌های «Gateway Routing Tests» (پایه: Base)."""
+
     def test_node_answers_through_real_queue(self):
+        """آزمون: node answers through real queue."""
         n = self.node()
         metis = FakeMetis()
         prov = self.routed(metis)
@@ -196,6 +222,7 @@ class GatewayRoutingTests(Base):
         self.assertEqual((row.via, row.fell_back, row.model), ('node', False, CODER))
 
     def test_generate_json_on_node(self):
+        """آزمون: generate json on node."""
         n = self.node()
         prov = self.routed(FakeMetis())
         with self.sleeping(FakeNode(n, answer='{"a": 1}')):
@@ -203,6 +230,7 @@ class GatewayRoutingTests(Base):
         self.assertEqual(parsed, {'a': 1})
 
     def test_offline_never_queues_and_is_instant(self):
+        """آزمون: offline never queues and is instant."""
         self.node(online=False)
         metis = FakeMetis()
         prov = self.routed(metis)
@@ -217,6 +245,7 @@ class GatewayRoutingTests(Base):
         self.assertEqual((row.via, row.fell_back), ('metis', True))
 
     def test_missing_model_falls_back_without_job(self):
+        """آزمون: missing model falls back without job."""
         self.node(models=('qwq:32b',))
         metis = FakeMetis()
         prov = self.routed(metis)
@@ -225,6 +254,7 @@ class GatewayRoutingTests(Base):
         self.assertIn('نصب نیست', prov.fallback_reason)
 
     def test_job_failure_falls_back(self):
+        """آزمون: job failure falls back."""
         n = self.node()
         metis = FakeMetis()
         prov = self.routed(metis)
@@ -233,6 +263,7 @@ class GatewayRoutingTests(Base):
         self.assertTrue(prov.fell_back)
 
     def test_not_claimed_times_out_and_job_is_cancelled(self):
+        """آزمون: not claimed times out and job is cancelled."""
         n = self.node()
         metis = FakeMetis()
         prov = self.routed(metis)
@@ -242,6 +273,7 @@ class GatewayRoutingTests(Base):
         self.assertEqual(ComputeJob.objects.get().state, ComputeJob.State.CANCELLED)   # گره بعداً کارِ مرده نگیرد
 
     def test_node_dies_mid_job(self):
+        """آزمون: node dies mid job."""
         n = self.node()
         metis = FakeMetis()
         prov = self.routed(metis)
@@ -250,6 +282,7 @@ class GatewayRoutingTests(Base):
         self.assertIn('قطع شد', prov.fallback_reason)
 
     def test_run_timeout(self):
+        """آزمون: run timeout."""
         n = self.node()
         metis = FakeMetis()
         prov = self.routed(metis)
@@ -258,6 +291,7 @@ class GatewayRoutingTests(Base):
         self.assertIn('جواب', prov.fallback_reason)
 
     def test_after_first_failure_rest_goes_straight_to_metis(self):
+        """آزمون: after first failure rest goes straight to metis."""
         n = self.node()
         metis = FakeMetis()
         prov = self.routed(metis)
@@ -271,6 +305,7 @@ class GatewayRoutingTests(Base):
         self.assertEqual(len(metis.calls), 3)
 
     def test_no_fallback_raises_when_policy_forbids(self):
+        """آزمون: no fallback raises when policy forbids. خطای مورد انتظار: OllamaUnavailable."""
         self.node(online=False)
         from services.ai.ollama import OllamaUnavailable
         prov = self.routed(None)
@@ -297,7 +332,10 @@ class GatewayRoutingTests(Base):
         from services.ai.ollama import OllamaError
 
         class NoCredit(FakeMetis):
+            """مجموعهٔ آزمون‌های «No Credit» (پایه: FakeMetis)."""
+
             def generate(self, prompt, *, model=None, **kw):
+                """ابزارِ کمکیِ آزمون: generate."""
                 raise OllamaError('خطای سرویس 402: no credit')
 
         prov2 = self.routed(NoCredit())
@@ -308,6 +346,7 @@ class GatewayRoutingTests(Base):
         self.assertIn('۴۰۲', prov2.fallback_reason)
 
     def test_gateway_returns_routed_and_respects_policy(self):
+        """آزمون: gateway returns routed and respects policy."""
         prov = gateway.text_provider(None)
         self.assertIsInstance(prov, routing.RoutedTextProvider)
         # اگر API تعریف شده باشد برای داده‌ی محصول جایگزین هست؛ برای پیامِ مشتری (سیاستِ پیش‌فرض) نیست
@@ -323,14 +362,19 @@ class GatewayRoutingTests(Base):
 
 
 class StudioRoutingTests(Base):
+    """مجموعهٔ آزمون‌های «Studio Routing Tests» (پایه: Base)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         super().setUp()
         self.cfg = AiSettings.get()
 
     def _direct(self, text='{"from":"metis"}'):
+        """ابزارِ کمکیِ آزمون: direct."""
         return mock.patch.object(studio_providers.OpenAIProvider, 'complete', return_value=text)
 
     def test_get_provider_choice(self):
+        """آزمون: get provider choice."""
         self.assertIsInstance(studio_providers.get_provider(self.cfg), studio_providers.RoutedProvider)
         self.assertIsInstance(studio_providers.get_provider(self.cfg, direct=True), studio_providers.OpenAIProvider)
         # «اول متیس» هم مسیریابی را نگه می‌دارد (لوکال پشتیبان است)
@@ -343,6 +387,7 @@ class StudioRoutingTests(Base):
         self.assertIsInstance(studio_providers.get_provider(self.cfg), studio_providers.MockProvider)
 
     def test_node_answers(self):
+        """آزمون: node answers."""
         n = self.node()
         prov = studio_providers.get_provider(self.cfg)
         with self._direct() as m, self.sleeping(FakeNode(n, answer='{"from":"qwen"}')):
@@ -353,6 +398,7 @@ class StudioRoutingTests(Base):
         self.assertFalse(prov.fell_back)
 
     def test_falls_back_and_proposal_says_so(self):
+        """آزمون: falls back and proposal says so."""
         from apps.ai_engine import services as ai
         self.node(online=False)
         p = Project.objects.create(name='x', slug='routeproj')
@@ -366,6 +412,7 @@ class StudioRoutingTests(Base):
         self.assertIn('خاموش', prop.fallback_note)
 
     def test_node_success_note_on_proposal(self):
+        """آزمون: node success note on proposal."""
         from apps.ai_engine import services as ai
         n = self.node()
         p = Project.objects.create(name='x', slug='routeproj2')
@@ -379,10 +426,13 @@ class StudioRoutingTests(Base):
 
 
 class ThemeGuardTests(TestCase):
+    """مجموعهٔ آزمون‌های «Theme Guard Tests» (پایه: TestCase)."""
+
     databases = {'default', 'studio'}
     BASE = ':root { --brand: #be185d; --brand-ink: #ffffff; --ink: #111827; --ink-2: #374151; --ink-3: #6b7280; --bg: #f7f8fa; --card: #ffffff; }'
 
     def test_white_text_on_light_page_is_dropped(self):
+        """آزمون: white text on light page is dropped."""
         from apps.ai_engine import services as ai
         theme = ':root { --brand: #be185d; --ink: #ffffff; --ink-2: #ffffff; --ink-3: #ffffff; --bg: #f7f8fa; }'
         fixed, dropped = ai.fix_theme_contrast(theme, self.BASE)
@@ -391,6 +441,7 @@ class ThemeGuardTests(TestCase):
         self.assertIn('--brand: #be185d', fixed)
 
     def test_real_dark_theme_is_kept(self):
+        """آزمون: real dark theme is kept."""
         from apps.ai_engine import services as ai
         theme = ':root { --ink: #f8fafc; --ink-2: #cbd5e1; --ink-3: #94a3b8; --bg: #0f172a; --card: #1e293b; }'
         fixed, dropped = ai.fix_theme_contrast(theme, self.BASE)
@@ -398,6 +449,7 @@ class ThemeGuardTests(TestCase):
         self.assertEqual(fixed, theme)
 
     def test_with_theme_applies_the_guard(self):
+        """آزمون: with theme applies the guard."""
         from apps.ai_engine import services as ai
         out = ai._with_theme(self.BASE, ':root { --ink: #fff; } .x{color:red}', 'x')
         self.assertNotIn('--ink: #fff', out)
@@ -405,9 +457,12 @@ class ThemeGuardTests(TestCase):
 
 
 class VisualPagesKeepBlocksTests(TestCase):
+    """مجموعهٔ آزمون‌های «Visual Pages Keep Blocks Tests» (پایه: TestCase)."""
+
     databases = {'default', 'studio'}
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         import shutil as sh
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(sh.rmtree, self.tmp, True)
@@ -416,6 +471,7 @@ class VisualPagesKeepBlocksTests(TestCase):
         self.addCleanup(self._o.disable)
 
     def test_build_uses_edit_path_on_visual_pages_and_keeps_visual_header(self):
+        """آزمون: build uses edit path on visual pages and keeps visual header."""
         from apps.ai_engine import services as ai
         from apps.projects.models import Page, SharedPart
         p = Project.objects.create(name='v', slug='vp1')
@@ -425,6 +481,7 @@ class VisualPagesKeepBlocksTests(TestCase):
         seen = []
 
         def fake_call(provider, proposal, system, payload):
+            """ابزارِ کمکیِ درونیِ آزمون: fake call."""
             seen.append((system, payload))
             if payload['task'] == 'shell':
                 return {'summary': 's', 'header': '<header class="site-header"></header>', 'footer': '<footer class="site-footer"></footer>', 'theme_css': ':root{--ink:#111111}'}
@@ -442,23 +499,29 @@ class VisualPagesKeepBlocksTests(TestCase):
 
 
 class RouteApiTests(Base):
+    """مجموعهٔ آزمون‌های «Route Api Tests» (پایه: Base)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         super().setUp()
         U = get_user_model()
         self.c = APIClient()
         self.c.force_authenticate(U.objects.create_user(username='r1', email='r1@x.y', password='x', is_staff=True))
 
     def test_default_is_qwen_first(self):
+        """آزمون: default is qwen first."""
         AiSettings.objects.all().delete()
         AiSettings.get()
         self.assertEqual(self.c.get('/api/v1/studio/ai/route/').data['mode'], 'qwen_first')
 
     def test_switch(self):
+        """آزمون: switch. وضعیتِ مورد انتظار: 400."""
         r = self.c.post('/api/v1/studio/ai/route/', {'mode': 'metis_only'}, format='json')
         self.assertEqual(r.data['mode'], 'metis_only')
         self.assertEqual(self.c.post('/api/v1/studio/ai/route/', {'mode': 'x'}, format='json').status_code, 400)
 
     def test_missing_model_shown_and_download_offer(self):
+        """آزمون: missing model shown and download offer. وضعیتِ مورد انتظار: 400، 202."""
         n = self.node(models=('qwq:32b',))
         r = self.c.get('/api/v1/studio/ai/route/')
         self.assertIs(r.data['node']['has_model'], False)

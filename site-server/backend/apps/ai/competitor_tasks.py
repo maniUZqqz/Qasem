@@ -1,4 +1,7 @@
-"""Background crawl of a competitor's site.
+"""تسکِ پس‌زمینهٔ خزشِ سایتِ رقیب (`crawl_competitor_task`)؛ از `apps.ai.tasks` وارد می‌شود تا worker
+آن را بشناسد.
+
+Background crawl of a competitor's site.
 
 Registered through ``apps.ai.tasks`` (which imports this module) so the worker
 knows it. Its name is ``apps.ai.competitor_tasks.*``, which the ``apps.ai.tasks.*``
@@ -18,6 +21,9 @@ JOB_KIND = "competitor_crawl"
 
 @shared_task(bind=True)
 def crawl_competitor_task(self, job_id, competitor_id, max_pages=30):
+    """خزشِ سایتِ یک رقیب تا `max_pages` محصول؛ پیشرفت را روی `Job` ثبت می‌کند و نتیجه را با
+    `competitor_research.save_crawl` ذخیره می‌کند.
+    """
     from services.research import shop_crawler
 
     from . import competitor_research
@@ -30,6 +36,7 @@ def crawl_competitor_task(self, job_id, competitor_id, max_pages=30):
         job.mark_running(f"کرالِ {competitor.website}")
 
         def progress(done, total, label):
+            """پیشرفتِ خزش را (تعداد انجام‌شده از کل + برچسب) روی Job می‌نویسد."""
             job.mark_progress(done, f"{done} از حداکثر {total} محصول — {label}"[:200])
 
         report = shop_crawler.crawl(

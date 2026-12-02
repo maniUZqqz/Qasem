@@ -1,4 +1,7 @@
-"""Caption translation for the manual editor: the lines of a caption track go to the shop's text model (the processing server's Qwen when it is
+"""ترجمهٔ زیرنویس برای ادیتورِ دستی: خطوطِ یک تراکِ زیرنویس به مدلِ متنِ فروشگاه (سرورِ پردازش) می‌روند
+و ترجمه برمی‌گردد: `translate(...)`؛ خطا: `TranslateError`.
+
+Caption translation for the manual editor: the lines of a caption track go to the shop's text model (the processing server's Qwen when it is
 online, else the paid API — `services.ai.gateway.text_provider` decides) in small batches, and come back in the same order and count.
 
 Nothing here touches the clips: the panel puts the translated lines on a new caption track (or over the old ones) and the shop can undo it.

@@ -15,6 +15,9 @@ from django.test import RequestFactory
 
 
 def _request(host: str, secure: bool = True) -> HttpRequest:
+    """یک HttpRequestِ ساختگی با `Host` داده‌شده (و هدرِ `X-Forwarded-Proto: https` اگر `secure`)
+    می‌سازد تا نشانیِ عمومی را مثلِ درخواستِ واقعی محاسبه کنیم.
+    """
     extra = {"HTTP_HOST": host}
     if secure:
         extra["HTTP_X_FORWARDED_PROTO"] = "https"
@@ -22,9 +25,12 @@ def _request(host: str, secure: bool = True) -> HttpRequest:
 
 
 class Command(BaseCommand):
+    """دستورِ مدیریتیِ جنگو: ابزارِ کمکیِ nm-domain.sh: گزارشِ تنظیماتِ دامنه و ثبتِ دوبارهٔ وب‌هوک‌ها."""
+
     help = "ابزارِ کمکیِ nm-domain.sh: گزارشِ تنظیماتِ دامنه و ثبتِ دوبارهٔ وب‌هوک‌ها"
 
     def add_arguments(self, parser):
+        """گزینه‌ها و آرگومان‌های خطِ فرمانِ دستور را تعریف می‌کند: --domain، --dry-run، --rollback."""
         sub = parser.add_subparsers(dest="action")
         sub.required = True
         rep = sub.add_parser("report")
@@ -34,6 +40,7 @@ class Command(BaseCommand):
         hk.add_argument("--rollback", action="store_true")
 
     def handle(self, *args, **opts):
+        """بر اساسِ زیردستور: `report` ⇒ `_report(domain)`؛ در غیرِ این صورت ثبتِ دوبارهٔ وب‌هوک‌ها `_hooks`."""
         if opts["action"] == "report":
             self._report(opts["domain"])
         else:
@@ -41,6 +48,11 @@ class Command(BaseCommand):
 
     # ------------------------------------------------------------- report
     def _report(self, domain: str) -> None:
+        """برای `domain` یک خطِ JSON چاپ می‌کند: نشانیِ عمومیِ محاسبه‌شده، امن‌بودن، مجاز بودنِ Host،
+        وجودِ دامنه در CSRF_TRUSTED_ORIGINS، تنظیماتِ .env (PUBLIC_BASE_URL، PANEL_URL، CALLBACK) و
+        نمونهٔ وب‌هوک/ویجت — nm-domain.sh از آن برای درستی‌سنجیِ پس از اعمالِ دامنه استفاده می‌کند.
+        چیزی نمی‌نویسد.
+        """
         from apps.inbox import publicurl
         from apps.inbox.models import InboxSettings
 
@@ -76,6 +88,9 @@ class Command(BaseCommand):
 
     # -------------------------------------------------------------- hooks
     def _hooks(self, dry: bool, rollback: bool) -> None:
+        """وب‌هوکِ کانال‌های فعالِ صندوق را به نشانیِ https تازه دوباره ثبت می‌کند (`--dry-run` فقط
+        نشان می‌دهد، `--rollback` برمی‌گرداند)؛ نشانیِ http را پلتفرم‌ها نمی‌پذیرند.
+        """
         from apps.inbox import dispatch
         from apps.inbox.models import ChannelConnection
         from apps.inbox.views_channels import hook_url

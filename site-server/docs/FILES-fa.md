@@ -6,7 +6,7 @@
 
 **منبعِ توضیح‌ها:**
 
-- دستهٔ ۱ — backend/config + services + apps (accounts، ai، ai_engine، common، panel، stores، billing، api_platform، analytics): 415 مدخل
+- دستهٔ ۱ — backend/config + services + apps (accounts، ai، ai_engine، common، panel، stores، billing، api_platform، analytics): 441 مدخل
 - دستهٔ ۲ — apps (compute، jobs، content، motion، photoedit، thumbs، looks، mascot، brandchar، multiangle، shoot، regen، up3d، template_editor، code_generation): 564 مدخل
 - دستهٔ ۳ — apps (customers، inbox، growth_engine، … و processing): 922 مدخل
 - دستهٔ ۴ — frontend، website، deploy، tools: 933 مدخل

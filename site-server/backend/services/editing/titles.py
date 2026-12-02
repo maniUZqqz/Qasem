@@ -1,4 +1,8 @@
-"""Titles: Persian/English text clips rendered through libass. §23.4
+"""عنوان‌های فارسی/انگلیسی که با libass رندر می‌شوند (راست‌به‌چپ، شکل‌دهی، فونت): `clean`،
+`plain_text`، `is_rtl` و ساختِ فایلِ ASS (`_item_ass`) و حالت‌های ورود/خروج/برجسته‌سازیِ
+واژه‌به‌واژه.
+
+Titles: Persian/English text clips rendered through libass. §23.4
 
 The old text track drew with `drawtext`: no bidi, no wrapping, one style. Persian is the point of this panel, so
 every text clip is now an ASS dialogue — libass shapes Arabic-script text and reorders mixed Persian/English/digits
@@ -124,6 +128,7 @@ _STRONG = re.compile("[A-Za-z\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]")
 
 
 def _num(value, lo, hi, default):
+    """مقدار را به عدد در `[lo, hi]` درمی‌آورد؛ نامعتبر ⇒ `default`."""
     try:
         x = float(value)
     except (TypeError, ValueError):
@@ -134,6 +139,7 @@ def _num(value, lo, hi, default):
 
 
 def _hex(value, default):
+    """رنگِ `#rrggbb` معتبر یا `default` (سه‌رقمی گسترش می‌یابد)."""
     text = str(value or "").strip()
     if _HEX.match(text):
         return text.lower()
@@ -178,6 +184,7 @@ def clean(raw: dict, index: int = 0) -> dict:
     d.update(_TEMPLATE_DEFAULTS[template])
 
     def pick(key):
+        """مقدارِ کلید را از ورودی یا پیش‌فرض برمی‌دارد."""
         value = raw.get(key)
         return d[key] if value is None else value
 
@@ -240,6 +247,7 @@ def clean(raw: dict, index: int = 0) -> dict:
 
 
 def _clean_words(raw, duration: float) -> list[dict]:
+    """فهرستِ واژه‌های زمان‌دار را تمیز می‌کند (متن، آغاز و پایان در بازهٔ `duration`)."""
     words = []
     for item in (raw if isinstance(raw, list) else [])[:400]:
         if not isinstance(item, dict):
@@ -316,6 +324,7 @@ def _esc(text: str) -> str:
 
 
 def _c(color: str) -> str:
+    """رنگِ `#rrggbb` را به رنگِ ASS (`&HBBGGRR&`) تبدیل می‌کند."""
     r, g, b = int(color[1:3], 16), int(color[3:5], 16), int(color[5:7], 16)
     return f"&H{b:02X}{g:02X}{r:02X}&"
 
@@ -323,6 +332,7 @@ def _c(color: str) -> str:
 def _rel_luminance(color: str) -> float:
     """WCAG relative luminance (0 black … 1 white) of «#rrggbb»."""
     def lin(v: int) -> float:
+        """خطی‌سازیِ یک کانالِ sRGB برای محاسبهٔ روشناییِ نسبی."""
         s = v / 255.0
         return s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4
     return 0.2126 * lin(int(color[1:3], 16)) + 0.7152 * lin(int(color[3:5], 16)) + 0.0722 * lin(int(color[5:7], 16))
@@ -347,11 +357,13 @@ def _a(opacity: float) -> str:
 
 
 def _ts(seconds: float) -> str:
+    """ثانیه را به زمانِ ASS (`h:mm:ss.cc`) تبدیل می‌کند."""
     cs = max(0, int(round(seconds * 100)))
     return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
 
 
 def _f(value: float, digits: int = 2) -> str:
+    """عدد را کوتاه و بدونِ صفرِ انتها می‌نویسد."""
     text = f"{value:.{digits}f}".rstrip("0").rstrip(".")
     return text if text not in ("", "-0") else "0"
 
@@ -373,6 +385,7 @@ def ass_filter(path, *, portable: bool = False) -> str:
 
 @functools.lru_cache(maxsize=64)
 def _pil_font(path: str, size: int):
+    """فونتِ PIL را از مسیر و اندازه بار می‌کند."""
     from PIL import ImageFont
 
     return ImageFont.truetype(path, size)
@@ -448,14 +461,17 @@ def _block_height(it: dict, g: dict) -> float:
 # ----------------------------------------------------------------- animation
 
 def _ease_out(u: float) -> float:
+    """easing خروجی (۱−(۱−u)³)."""
     return 1 - (1 - u) ** 3
 
 
 def _ease_in(u: float) -> float:
+    """easing ورودی (u³)."""
     return u ** 3
 
 
 def _back_out(u: float) -> float:
+    """easing «برگشتیِ» خروج با اورشوت."""
     c1 = 1.70158
     c3 = c1 + 1
     return 1 + c3 * (u - 1) ** 3 + c1 * (u - 1) ** 2
@@ -509,6 +525,7 @@ def _windows(it: dict, n_chars: int) -> tuple[float, float]:
 
 
 def _state(it: dict, t: float, d_in: float, d_out: float, W: int, H: int) -> dict:
+    """وضعیتِ بصریِ عنوان در لحظهٔ `t` (آلفا، مقیاس، جابه‌جایی، بلر، آشکارشدن) با توجه به مدتِ ورود و خروج."""
     st = {"alpha": 1.0, "scale": 1.0, "dx": 0.0, "dy": 0.0, "blur": 0.0, "reveal": 1.0}
     dur = it["duration"]
     parts = []
@@ -628,6 +645,7 @@ _EVENTS = "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR,
 
 
 def _style(name: str, it: dict, g: dict, *, box_layer: bool) -> str:
+    """خطِ Style ASS برای یک نام (و لایهٔ جعبه یا متن) از مشخصاتِ آیتم و هندسه."""
     font = g["font"]
     bold = -1 if (it["bold"] and font["bold"]) else 0
     outline = g["em"] * it["stroke"] / 100.0
@@ -643,10 +661,14 @@ def _style(name: str, it: dict, g: dict, *, box_layer: bool) -> str:
 
 
 def _rect(x: float, y: float, w: float, h: float) -> str:
+    """مستطیلِ ASSِ برداری (`m … l …`) با عرض و ارتفاع."""
     return f"m 0 0 l {_f(w, 1)} 0 {_f(w, 1)} {_f(h, 1)} 0 {_f(h, 1)}"
 
 
 def _item_ass(n: int, it: dict, W: int, H: int) -> tuple[list[str], list[str]]:
+    """یک آیتمِ عنوان را به خطوطِ Style و Dialogue ASS تبدیل می‌کند (جعبه، سایه، حرکت و انیمیشن)؛
+    `(styles, dialogues)`.
+    """
     g = _geometry(it, W, H)
     em, font = g["em"], g["font"]
     dur = it["duration"]
@@ -815,11 +837,13 @@ _DIALOGUE = re.compile(r"^(Dialogue: \d+,)(\d+:\d\d:\d\d\.\d\d),(\d+:\d\d:\d\d\.
 
 
 def _parse_ts(text: str) -> float:
+    """زمانِ ASS را به ثانیه برمی‌گرداند."""
     h, m, s = text.split(":")
     return int(h) * 3600 + int(m) * 60 + float(s)
 
 
 def _shift_dialogue(line: str, seconds: float) -> str:
+    """زمان‌های یک خطِ Dialogue را به‌اندازهٔ `seconds` جابه‌جا می‌کند."""
     m = _DIALOGUE.match(line)
     if not m:
         return line

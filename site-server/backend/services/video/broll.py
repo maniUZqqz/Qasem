@@ -1,4 +1,7 @@
-"""B-roll — covering the moments where the main shot has nothing to show. §8
+"""B-roll — پوشاندنِ لحظه‌هایی که نمای اصلی چیزی برای نشان‌دادن ندارد (بند ۸): `plan` تصاویرِ کمکی را
+روی بازه‌های گفتار می‌چیند و `overlay_filters` فیلترِ ffmpeg آن را می‌دهد.
+
+B-roll — covering the moments where the main shot has nothing to show. §8
 
 The idea document asks the question this module answers: «اینجا چه تصویر کمکی
 بگذاریم؟» — what supporting image goes here.
@@ -64,9 +67,11 @@ class Shot:
 
     @property
     def seconds(self) -> float:
+        """مدتِ نما (ثانیه؛ حداقل ۰)."""
         return max(0.0, self.end - self.start)
 
     def as_dict(self) -> dict:
+        """نما را به dict تبدیل می‌کند."""
         return {
             "start": round(self.start, 2),
             "end": round(self.end, 2),
@@ -79,19 +84,24 @@ class Shot:
 
 @dataclass
 class Plan:
+    """طرحِ پوشش‌های B-roll: نماها، ردهایی که دلیل دارند و مدتِ کل."""
+
     shots: list[Shot] = field(default_factory=list)
     refusals: list[str] = field(default_factory=list)
     duration: float = 0.0
 
     @property
     def covered(self) -> float:
+        """مجموعِ ثانیه‌های پوشش‌داده‌شده."""
         return sum(s.seconds for s in self.shots)
 
     @property
     def share(self) -> float:
+        """سهمِ پوشش از مدتِ کل (۰ تا ۱)."""
         return self.covered / self.duration if self.duration else 0.0
 
     def as_dict(self) -> dict:
+        """طرح را به dict تبدیل می‌کند."""
         return {
             "shots": [s.as_dict() for s in self.shots],
             "count": len(self.shots),

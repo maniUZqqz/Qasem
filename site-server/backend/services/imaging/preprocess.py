@@ -1,4 +1,6 @@
-"""
+"""پاک‌سازیِ عکسِ محصولِ مالک پیش از دادنش به مدلِ انتشار: `prepare_source_image(source_path, out_path,
+width, height)` تصویر را با برشِ «پوشاننده» (cover) به اندازهٔ هدف درمی‌آورد.
+
 Clean up a store owner's product photo before it is handed to the diffusion
 model.
 

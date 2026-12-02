@@ -1,4 +1,7 @@
-"""Cloned voices — a shop's own narrator, made from someone reading a few sentences.
+"""صداهای شبیه‌سازی‌شده: راویِ اختصاصیِ فروشگاه که از چند جمله‌خوانی ساخته می‌شود. ضبط‌ها و رضایت‌نامه
+اینجا نگه می‌دارند و خودِ صدا روی گرهٔ پردازش ساخته می‌شود: `ClonedVoice` و `ClonedVoiceClip`.
+
+Cloned voices — a shop's own narrator, made from someone reading a few sentences.
 
 The recordings and the consent live HERE, on the site; the voice itself is built
 on a processing node (PersianAiKit Voice, `voice.clone` job) because the site
@@ -20,7 +23,16 @@ from apps.common.models import TimeStampedModel
 
 
 class ClonedVoice(TimeStampedModel):
+    """مدلِ «صدای کلون‌شده» — جدولِ دیتابیس.
+    فیلدها: store→Store، name «نامِ صدا»، person «صاحبِ صدا»، purpose «کاربرد»، consent_text «متنِ
+    رضایت‌نامه»، consent_at «زمانِ رضایت»، consent_by→AUTH_USER_MODEL، consent_ip «IP ِ ثبتِ رضایت»،
+    status «وضعیت»، engine «موتور»، engine_license «مجوزِ موتور»، node_name «سرورِ پردازش»،
+    node_voice_id «شناسه روی سرورِ پردازش»، build_job «کارِ ساخت» … (+4).
+    """
+
     class Status(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Status`: DRAFT='DRAFT'، BUILDING='BUILDING'، READY='READY'، FAILED='FAILED'."""
+
         DRAFT = "DRAFT", "ضبطِ نمونه‌ها"
         BUILDING = "BUILDING", "در حالِ ساخت"
         READY = "READY", "آماده"
@@ -53,11 +65,14 @@ class ClonedVoice(TimeStampedModel):
     built_at = models.DateTimeField("زمانِ ساخت", null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «صدای کلون‌شده»؛ ترتیب ['-created_at']."""
+
         verbose_name = "صدای کلون‌شده"
         verbose_name_plural = "صداهای کلون‌شده"
         ordering = ["-created_at"]
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.name} ({self.person}) · {self.get_status_display()}'`."""
         return f"{self.name} ({self.person}) · {self.get_status_display()}"
 
     @property
@@ -70,6 +85,8 @@ class ClonedVoiceClip(TimeStampedModel):
     """One sentence read aloud: the audio (normalised WAV on disk) and both checks — the site's and the node's."""
 
     class Source(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Source`: RECORD='record'، UPLOAD='upload'."""
+
         RECORD = "record", "ضبط در مرورگر"
         UPLOAD = "upload", "فایلِ آپلودی"
 
@@ -89,10 +106,13 @@ class ClonedVoiceClip(TimeStampedModel):
     node = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «نمونهٔ صدا»؛ ترتیب ['index']؛ یکتاییِ ترکیبی [('voice', 'index')]."""
+
         verbose_name = "نمونهٔ صدا"
         verbose_name_plural = "نمونه‌های صدا"
         ordering = ["index"]
         unique_together = [("voice", "index")]
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.voice_id}#{self.index}'`."""
         return f"{self.voice_id}#{self.index}"

@@ -1,4 +1,7 @@
-"""Stickers: a small built-in pack of transparent PNGs (emoji from Noto Color Emoji, badges and arrows drawn with `shapes.py`,
+"""استیکر: بستهٔ کوچکِ داخلیِ PNGهای شفاف (ایموجی از Noto Color Emoji، نشان‌ها و پیکان‌های ساخته‌شده با
+shapes): `path_of`، `title_of`، `available`.
+
+Stickers: a small built-in pack of transparent PNGs (emoji from Noto Color Emoji, badges and arrows drawn with `shapes.py`,
 Persian price/sale badges laid out with Pillow + libraqm and Vazirmatn). §23.4
 
 A sticker is an ordinary image on the timeline (`ref="sticker:<key>"`), so it moves, scales, fades, gets masks and follows a
@@ -50,10 +53,12 @@ BADGES: dict[str, tuple[str, dict, str | None, str, float]] = {
 
 
 def sticker_dir() -> Path:
+    """پوشهٔ PNGهای استیکر (`MEDIA_ROOT/generated/editing/stickers`)."""
     return Path(settings.MEDIA_ROOT) / "generated" / "editing" / "stickers"
 
 
 def _emoji_font_path() -> str | None:
+    """مسیرِ اولین فونتِ ایموجیِ موجود یا None."""
     for cand in EMOJI_FONT_CANDIDATES:
         if Path(cand).is_file():
             return cand
@@ -61,6 +66,7 @@ def _emoji_font_path() -> str | None:
 
 
 def _raqm() -> bool:
+    """آیا PIL با raqm (متنِ راست‌به‌چپ) ساخته شده است؟"""
     try:
         from PIL import features
 
@@ -82,6 +88,7 @@ def available() -> list[dict]:
 
 
 def _emoji_png(emoji: str, out: Path) -> None:
+    """ایموجی را به PNGِ شفاف رسم می‌کند."""
     from PIL import Image, ImageDraw, ImageFont
 
     font = ImageFont.truetype(_emoji_font_path(), 109)
@@ -99,6 +106,7 @@ def _emoji_png(emoji: str, out: Path) -> None:
 
 
 def _badge_png(spec: dict, text: str | None, color: str, size: float, out: Path) -> None:
+    """نشان (با متن، رنگ و اندازه) را به PNGِ شفاف رسم می‌کند."""
     from PIL import Image, ImageDraw, ImageFont
 
     cleaned = shapes.clean(spec)
@@ -149,4 +157,5 @@ def path_of(key: str) -> Path:
 
 
 def title_of(key: str) -> str:
+    """عنوانِ فارسیِ استیکر با کلید."""
     return (EMOJI.get(key) or BADGES.get(key) or (key,))[0]

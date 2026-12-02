@@ -1,4 +1,8 @@
-"""The final render — and, when it is heavy and cheap to move, the quick draft — on the processing node (the owner's GPU PC) when it is
+"""رندرِ نهایی (و پیش‌نویسِ سریع) روی سرورِ پردازش (GPUِ مالک) وقتی سنگین و ارزانِ حمل باشد: `build`
+بسته‌ٔ کار و فایل‌ها را آماده می‌کند، `queue_text` متن‌ها را می‌فرستد، `pick_node` گره را انتخاب
+می‌کند؛ خطاها: `NodeUnavailable`، `NodeFailed`.
+
+The final render — and, when it is heavy and cheap to move, the quick draft — on the processing node (the owner's GPU PC) when it is
 online. §23.4 (which drafts go there is decided by `placement.py`; a draft that is not worth the trip is rendered on the site)
 
 The site builds the SAME filtergraph it would run itself — `compose.build_graph(..., portable=True)` — and hands the node a
@@ -57,6 +61,7 @@ class NodeFailed(Exception):
 
 
 def _sha256(path: Path) -> str:
+    """SHA-256 فایل (کش‌شده بر پایهٔ اندازه و زمانِ تغییر)."""
     st = path.stat()
     key = (str(path), st.st_size, st.st_mtime_ns)
     if key not in _SHA_CACHE:
@@ -103,6 +108,7 @@ def pick_node():
 
 
 def status() -> dict:
+    """وضعیتِ رندرِ گره: `{ready, node, reason}` برای رابط."""
     node, why = pick_node()
     if node is None:
         return {"online": False, "message": why, "node": "", "nvenc": False}
@@ -193,6 +199,10 @@ def selftest() -> dict | None:
 
 @dataclasses.dataclass
 class Bundle:
+    """بسته‌ی رندر (dataclass): payload، فایل‌ها (روی سایت می‌مانند، فقط شناسه می‌رود)، طول، اندازه و
+    مشخصاتِ خروجی.
+    """
+
     payload: dict
     files: dict            # fid -> {"path", "size", "sha256", "name"}  (kept on the site, never sent)
     length: float
@@ -216,6 +226,7 @@ def build(timeline, export_block: dict | None, *, profile: str = "final") -> Bun
     by_path: dict[str, str] = {}
 
     def fid_for(path, *, name: str | None = None) -> str:
+        """شناسهٔ فایل (`fid`) برای یک مسیر؛ فایل را در `files` ثبت می‌کند (با هش و اندازه)."""
         key = str(path)
         if key in by_path:
             return by_path[key]

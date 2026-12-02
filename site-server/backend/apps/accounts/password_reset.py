@@ -1,4 +1,8 @@
-"""Letting someone who forgot their password back in.
+"""منطقِ «بازیابیِ رمز»: ساختِ لینکِ یک‌بارمصرف (uid + توکنِ جنگو)، فرستادنِ ایمیل، بررسیِ توکن و ثبتِ رمزِ تازه.
+توابعِ اصلی: `request_reset(email)`، `check_token(uid, token)`، `confirm_reset(uid, token, password)`.
+فراخوان: ویوهای `PasswordReset*View` در apps/accounts/views.py. خطای قابل‌نمایش به کاربر = `ResetFailed`.
+
+Letting someone who forgot their password back in.
 
 This was missing entirely — no "forgot password" anywhere, in the site or the
 panel. Until the first paying customer that costs nothing; from the first day
@@ -78,6 +82,9 @@ def reset_link(user: User) -> str:
 
 
 def _body(user: User, link: str) -> str:
+    """متنِ ایمیلِ بازیابیِ رمز (فارسی) را می‌سازد: سلام به نامِ کاربر، لینکِ `link` و مدتِ اعتبارِ آن
+    به ساعت (از PASSWORD_RESET_TIMEOUT). خروجی رشته است.
+    """
     hours = max(1, settings.PASSWORD_RESET_TIMEOUT // 3600)
     name = user.first_name or user.username
     return (
@@ -130,6 +137,9 @@ def request_reset(email: str) -> dict:
 
 
 def _user_from_uid(uid: str) -> User | None:
+    """شناسهٔ base64ِ کاربر (`uid`) را به کاربرِ فعال تبدیل می‌کند؛ اگر نامعتبر یا ناموجود یا غیرفعال
+    بود None برمی‌گرداند (خطا نمی‌دهد).
+    """
     try:
         pk = force_str(urlsafe_base64_decode(uid))
         return User.objects.get(pk=pk, is_active=True)

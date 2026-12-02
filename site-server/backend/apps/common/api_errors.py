@@ -1,4 +1,8 @@
-"""One place where an API error is turned into words a person can read.
+"""خطاهای API به فارسی: `exception_handler` (در REST_FRAMEWORK["EXCEPTION_HANDLER"] ثبت شده) متنِ
+انگلیسیِ ۴۰۴ را فارسی می‌کند؛
+`api_not_found` پاسخِ ۴۰۴ِ JSON برای هر نشانیِ ناشناختهٔ `api/…` است (آخرین مسیرِ config/urls.py).
+
+One place where an API error is turned into words a person can read.
 
 Django's `get_object_or_404` and DRF's `NotFound` answer in English
 («No AudioAsset matches the given query.») and that sentence reached the
@@ -35,6 +39,9 @@ def api_not_found(request, path=""):
 
 
 def exception_handler(exc, context):
+    """جایگزینِ کنترل‌کنندهٔ خطای DRF: همان رفتارِ پیش‌فرض، با این فرق که پیامِ ۴۰۴ِ استانداردِ انگلیسی
+    با متنِ فارسی عوض می‌شود. خروجی: Response یا None.
+    """
     response = drf_exception_handler(exc, context)
     if response is not None and response.status_code == 404 and isinstance(response.data, dict):
         detail = response.data.get("detail")

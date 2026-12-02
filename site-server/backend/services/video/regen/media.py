@@ -37,10 +37,13 @@ X264_PIX = {"yuv420p", "yuvj420p", "yuv422p", "yuv444p", "yuv420p10le", "yuv422p
 
 
 class MediaError(RuntimeError):
+    """خطای ffprobe/ffmpegِ بازسازی."""
+
     pass
 
 
 def _preexec():  # pragma: no cover — در فرزند، بینِ fork و exec
+    """در فرزند (بین fork و exec) اولویتِ پردازش را کم می‌کند."""
     try:
         os.nice(NICE)
     except OSError:
@@ -48,12 +51,14 @@ def _preexec():  # pragma: no cover — در فرزند، بینِ fork و exec
 
 
 def _tail(err: bytes | str, n: int = 900) -> str:
+    """`n` نویسهٔ آخرِ خطای stderr را برای پیام برمی‌گرداند."""
     text = err.decode("utf-8", "replace") if isinstance(err, bytes) else (err or "")
     lines = [ln for ln in text.strip().splitlines() if ln.strip()]
     return "\n".join(lines[-8:])[-n:]
 
 
 def run(cmd: list, *, timeout: float = 3600, input: bytes | None = None, nice: bool = True) -> subprocess.CompletedProcess:
+    """دستور را با مهلت اجرا می‌کند (پیش‌فرض با اولویتِ پایین)؛ خروجی `CompletedProcess`."""
     p = subprocess.run([str(c) for c in cmd], capture_output=True, timeout=timeout, input=input,
                        preexec_fn=_preexec if (nice and os.name == "posix") else None)
     if p.returncode != 0:
@@ -64,6 +69,7 @@ def run(cmd: list, *, timeout: float = 3600, input: bytes | None = None, nice: b
 # ───────────────────────────── probe
 
 def _frac(text, default=None):
+    """رشتهٔ کسری (مثل «30000/1001») را به Fraction درمی‌آورد؛ خطا ⇒ پیش‌فرض."""
     try:
         f = Fraction(str(text))
         return f if f > 0 else default
@@ -72,6 +78,7 @@ def _frac(text, default=None):
 
 
 def _rotation(stream: dict) -> int:
+    """چرخشِ ذخیره‌شدهٔ جریان (۰/۹۰/۱۸۰/۲۷۰) از متادیتا."""
     rot = 0
     for sd in stream.get("side_data_list") or []:
         if "rotation" in sd:
@@ -217,10 +224,12 @@ def summary(info: dict) -> dict:
 
 
 def save_index(info: dict, path) -> None:
+    """نمایهٔ فریم‌ها (pts و کلیدفریم‌ها) را در فایل JSON ذخیره می‌کند."""
     Path(path).write_text(json.dumps({"frame_pts": info["frame_pts"], "keyframes": info["keyframes"]}), "utf-8")
 
 
 def load_index(info: dict, path) -> dict:
+    """نمایهٔ ذخیره‌شده را می‌خواند و در `info` می‌گذارد."""
     data = json.loads(Path(path).read_text("utf-8"))
     out = dict(info)
     out["frame_pts"], out["keyframes"] = data["frame_pts"], data["keyframes"]
@@ -230,6 +239,7 @@ def load_index(info: dict, path) -> dict:
 # ───────────────────────────── زمان ⇐ شمارهٔ فریم
 
 def fps_of(info: dict) -> Fraction:
+    """نرخِ فریمِ دقیق (Fraction) از `info`."""
     return Fraction(info["fps_num"], info["fps_den"])
 
 
@@ -263,6 +273,7 @@ def index_at(info: dict, t: float) -> int:
 
 
 def _seek_args(info: dict, i: int) -> list:
+    """آرگومان‌های `-ss` برای رسیدن دقیق به فریمِ `i` (از نزدیک‌ترین کلیدفریم)."""
     if i <= 0:
         return []
     t = frame_time(info, i) - 0.5 / info["fps"]
@@ -298,10 +309,12 @@ def read_frames(path, info: dict, first: int, count: int, *, width: int | None =
 
 
 def read_frame(path, info: dict, i: int, **kw) -> np.ndarray:
+    """یک فریمِ شماره‌ی `i` را به‌صورتِ آرایهٔ RGB می‌خواند."""
     return read_frames(path, info, i, 1, **kw)[0]
 
 
 def jpeg(frame: np.ndarray, *, width: int | None = None, quality: int = 85) -> bytes:
+    """فریم را به بایت‌های JPEG (با عرضِ اختیاری و کیفیت) تبدیل می‌کند."""
     from PIL import Image
 
     img = Image.fromarray(frame)
@@ -313,12 +326,14 @@ def jpeg(frame: np.ndarray, *, width: int | None = None, quality: int = 85) -> b
 
 
 def png(frame: np.ndarray, path) -> None:
+    """فریم را به فایلِ PNG می‌نویسد."""
     from PIL import Image
 
     Image.fromarray(frame).save(str(path), "PNG", compress_level=3)
 
 
 def load_png(path) -> np.ndarray:
+    """یک PNG را به آرایهٔ RGB می‌خواند."""
     from PIL import Image
 
     with Image.open(str(path)) as im:
@@ -357,6 +372,7 @@ def filmstrip(path, info: dict, *, count: int = 24, height: int = 64) -> tuple[b
 # ───────────────────────────── نوشتنِ فریم‌ها
 
 def target_pix_fmt(info: dict) -> str:
+    """قالبِ پیکسلِ خروجی هم‌شکلِ منبع (پیش‌فرض yuv420p)."""
     pix = info.get("pix_fmt") or "yuv420p"
     if pix == "yuvj420p":
         return "yuvj420p"
@@ -383,6 +399,7 @@ class RawWriter:
     stderr به فایل می‌رود، نه pipe — وگرنه وقتی ffmpeg زیاد بنویسد هر دو طرف منتظرِ هم می‌مانند."""
 
     def __init__(self, out_path, info: dict, *, crf: int = 4, preset: str = "veryfast"):
+        """رشتهٔ ffmpeg را برای نوشتنِ فریم‌های خام (stdin) با CRF/preset داده‌شده راه می‌اندازد."""
         self.info = info
         self.W, self.H = info["width"], info["height"]
         self.count = 0
@@ -403,6 +420,7 @@ class RawWriter:
                                      stderr=self.err, preexec_fn=_preexec if os.name == "posix" else None)
 
     def write(self, frame: np.ndarray) -> None:
+        """یک فریمِ RGB (هم‌اندازهٔ ویدیو) را به ffmpeg می‌فرستد؛ اندازهٔ نادرست ⇒ خطا."""
         if frame.shape != (self.H, self.W, 3) or frame.dtype != np.uint8:
             raise MediaError(f"اندازهٔ فریم {frame.shape} با ویدیو ({self.H}×{self.W}) نمی‌خواند.")
         try:
@@ -413,6 +431,7 @@ class RawWriter:
         self.count += 1
 
     def close(self) -> None:
+        """ورودی را می‌بندد و منتظرِ پایانِ ffmpeg می‌ماند؛ شکست ⇒ `MediaError`."""
         if self.proc.stdin and not self.proc.stdin.closed:
             try:
                 self.proc.stdin.close()
@@ -426,6 +445,7 @@ class RawWriter:
 
 
 def count_frames(path) -> int:
+    """شمارِ فریم‌ها را با شمارشِ packetها (دقیق) برمی‌گرداند."""
     out = run([FFPROBE, "-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries",
                "stream=nb_read_packets", "-of", "csv=p=0", str(path)], timeout=600, nice=False).stdout
     try:
@@ -452,6 +472,7 @@ def audio_md5(path) -> str:
 
 
 def stream_pts(path, stream: str = "v:0") -> list:
+    """pts تمامِ packetهای یک جریان."""
     out = run([FFPROBE, "-v", "error", "-select_streams", stream, "-show_entries", "packet=pts", "-of", "csv=p=0",
                str(path)], timeout=600, nice=False).stdout.decode()
     vals = [int(x.split(",")[0]) for x in out.split() if x.split(",")[0].lstrip("-").isdigit()]

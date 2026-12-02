@@ -1,4 +1,8 @@
-"""n8n webhook delivery — the only place that talks to the automation layer."""
+"""تحویل به وب‌هوکِ n8n — تنها جایی که با لایهٔ اتوماسیون حرف می‌زند: `send_to_n8n`، `send_message`؛
+خطا: `PublishError`.
+
+n8n webhook delivery — the only place that talks to the automation layer.
+"""
 import logging
 import time
 
@@ -9,6 +13,8 @@ logger = logging.getLogger(__name__)
 
 
 class PublishError(Exception):
+    """خطای انتشار/ارسال به n8n."""
+
     pass
 
 

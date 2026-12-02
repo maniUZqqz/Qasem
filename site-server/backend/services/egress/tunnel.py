@@ -1,4 +1,7 @@
-"""A raw TCP socket to ``host:port`` opened THROUGH a route's proxy - for clients that speak their own protocol (Telegram's MTProto).
+"""سوکتِ خامِ TCP به `host:port` از «درونِ» پراکسیِ یک مسیر، برای کلاینت‌هایی با پروتکلِ خودشان (مثل
+MTProtoِ تلگرام): `open_socket` و `telethon_kwargs`.
+
+A raw TCP socket to ``host:port`` opened THROUGH a route's proxy - for clients that speak their own protocol (Telegram's MTProto).
 
 ``requests`` / ``httpx`` have their own proxy support (``core.py``); this is for everything else:
 
@@ -27,11 +30,15 @@ class TunnelError(OSError):
     """The HTTP proxy refused the CONNECT (``status`` is its answer)."""
 
     def __init__(self, status: int, text: str = ""):
+        """خطای تونل با کدِ پاسخ و متنِ پراکسی."""
         super().__init__(f"proxy answered {status} {text}".strip())
         self.status = status
 
 
 def _http_connect(route: Route, host: str, port: int, timeout: float) -> socket.socket:
+    """با دستورِ HTTP `CONNECT` از طریقِ پراکسی به `host:port` وصل می‌شود و سوکت را برمی‌گرداند؛ پاسخِ
+    غیرِ ۲۰۰ ⇒ `TunnelError`.
+    """
     sock = socket.create_connection((route.host, int(route.port)), timeout)
     try:
         sock.settimeout(timeout)
@@ -109,6 +116,7 @@ def telethon_kwargs(service: str = "telegram") -> dict:
         proxy is set; the tuple passed as ``proxy`` below is only what makes it do so - the real route is read here)."""
 
         async def _proxy_connect(self, timeout=None, local_addr=None):
+            """اتصالِ ناهمگامِ Telethon از طریقِ پراکسیِ مسیر."""
             loop = asyncio.get_running_loop()
             sock = await loop.run_in_executor(None, functools.partial(open_socket, route, self._ip, self._port, timeout=timeout or CONNECT_TIMEOUT))
             sock.setblocking(False)

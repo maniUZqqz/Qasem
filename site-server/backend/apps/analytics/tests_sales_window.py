@@ -1,4 +1,8 @@
-"""ب۴ — the sales numbers must mean what the page says they mean.
+"""آزمون‌های «analytics» — موضوع: sales window (5 آزمون در 1 کلاس).
+کلاس‌ها: SalesWindowTests.
+اجرا: `python manage.py test apps.analytics.tests_sales_window`
+
+ب۴ — the sales numbers must mean what the page says they mean.
 
 Synthetic data with an answer worked out by hand: one sale inside the window,
 one outside it, one cancelled order and one draft. Before the fix the panel
@@ -20,7 +24,10 @@ from .services import store_sales
 
 
 class SalesWindowTests(TestCase):
+    """مجموعهٔ آزمون‌های «Sales Window Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Alice Shop")
         self.product = Product.objects.create(
@@ -30,6 +37,7 @@ class SalesWindowTests(TestCase):
         self.now = timezone.now()
 
     def an_order(self, *, status, created_days_ago=0, confirmed_days_ago=None, quantity=1):
+        """ابزارِ کمکیِ آزمون: an order."""
         conversation = Conversation.objects.create(
             store=self.store, customer=self.customer,
             external_id=f"c{Conversation.objects.count()}",
@@ -52,6 +60,7 @@ class SalesWindowTests(TestCase):
         return Order.objects.get(pk=order.pk)
 
     def test_only_confirmed_orders_inside_the_window_are_revenue(self):
+        """آزمون: only confirmed orders inside the window are revenue."""
         self.an_order(status=Order.Status.CONFIRMED, confirmed_days_ago=2, quantity=2)
         self.an_order(status=Order.Status.CONFIRMED, created_days_ago=40, confirmed_days_ago=40)
         self.an_order(status=Order.Status.CANCELLED)
@@ -63,6 +72,7 @@ class SalesWindowTests(TestCase):
         self.assertEqual(Decimal(sales["revenue"]["avg_order_value"]), Decimal("200000"))
 
     def test_the_all_time_figures_are_still_there_but_kept_apart(self):
+        """آزمون: the all time figures are still there but kept apart."""
         self.an_order(status=Order.Status.CONFIRMED, confirmed_days_ago=2)
         self.an_order(status=Order.Status.CONFIRMED, created_days_ago=40, confirmed_days_ago=40)
 
@@ -71,6 +81,7 @@ class SalesWindowTests(TestCase):
         self.assertEqual(sales["lifetime"]["confirmed_orders"], 2)
 
     def test_conversion_counts_sales_not_attempts(self):
+        """آزمون: conversion counts sales not attempts."""
         self.an_order(status=Order.Status.CONFIRMED, confirmed_days_ago=1)
         self.an_order(status=Order.Status.DRAFT)
         self.an_order(status=Order.Status.CANCELLED)
@@ -82,6 +93,7 @@ class SalesWindowTests(TestCase):
         self.assertEqual(sales["conversion"]["rate_percent"], 25.0)
 
     def test_revenue_lands_on_the_day_it_was_confirmed(self):
+        """آزمون: revenue lands on the day it was confirmed."""
         self.an_order(
             status=Order.Status.CONFIRMED, created_days_ago=5, confirmed_days_ago=0
         )
@@ -96,6 +108,7 @@ class SalesWindowTests(TestCase):
         self.assertEqual(by_date[creation_day]["orders"], 1)
 
     def test_best_sellers_use_the_same_window_as_the_chart(self):
+        """آزمون: best sellers use the same window as the chart."""
         self.an_order(status=Order.Status.CONFIRMED, confirmed_days_ago=3, quantity=2)
         self.an_order(
             status=Order.Status.CONFIRMED, created_days_ago=60, confirmed_days_ago=60,

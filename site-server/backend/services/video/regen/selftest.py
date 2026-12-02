@@ -43,6 +43,7 @@ def make_index_clip(path: Path, fps: str = "30", seconds: float = 6) -> None:
 
 
 def read_index(frame: np.ndarray) -> int:
+    """شمارهٔ فریم را از پیکسل‌های کدگذاری‌شده می‌خواند."""
     y = frame.mean(axis=2)
     w = y.shape[1]
     return sum((1 << i) for i in range(9) if y[:, int((i + 0.5) * w / 9)].mean() > 128)
@@ -55,11 +56,13 @@ class FakeModel:
 
     def __init__(self, base: Path, info: dict, plan: dict, *, bias=(1.06, 0.97, 0.92), blur=1.2, change=True,
                  drift=0.0):
+        """مدلِ ساختگی (بدونِ GPU) که با سوگیریِ رنگ، تاری و تغییر خروجی می‌سازد."""
         self.base, self.info, self.plan = base, info, plan
         self.bias, self.blur, self.change = np.array(bias, np.float32), blur, change
         self.drift = drift   # مدلِ بد: تا انتهای تکه این‌قدر پیکسل جابه‌جا ⇐ به فریمِ a نمی‌رسد
 
     def render(self, out_dir: Path) -> dict:
+        """فریم‌های خروجیِ مدل ساختگی را در `out_dir` می‌نویسد و اطلاعات را برمی‌گرداند."""
         out_dir.mkdir(parents=True, exist_ok=True)
         p = self.plan
         files = {}
@@ -91,6 +94,7 @@ class FakeModel:
 
 def run_case(work: Path, name: str, *, fps="30", sei=True, start_s=4.0, end_s=6.5, context=1, keep=False,
              seconds=12, model_kw=None) -> dict:
+    """یک سناریوی کامل بازسازی (طرح ⇐ مدل ساختگی ⇐ چسباندن ⇐ وارسی) را اجرا و نتیجه را برمی‌گرداند."""
     case = work / name
     case.mkdir(parents=True, exist_ok=True)
     src = case / "src.mp4"
@@ -133,6 +137,7 @@ def run_case(work: Path, name: str, *, fps="30", sei=True, start_s=4.0, end_s=6.
 
 
 def check_index(work: Path) -> dict:
+    """درستیِ نمایهٔ فریم‌ها را روی کلیپِ نمایه‌دار می‌سنجد."""
     src = work / "index.mp4"
     make_index_clip(src)
     info = media.probe(src)
@@ -148,6 +153,7 @@ def check_index(work: Path) -> dict:
 
 
 def main(argv=None) -> int:
+    """نقطهٔ ورودیِ آزمونِ سرتاسریِ بازسازی؛ کدِ خروج ۰ اگر همه درست."""
     argv = argv or sys.argv[1:]
     keep = "--keep" in argv
     work = Path(tempfile.mkdtemp(prefix="nmregen-selftest-"))

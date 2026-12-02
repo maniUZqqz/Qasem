@@ -13,6 +13,11 @@ def seed_priority(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
+    """مهاجرتِ جنگو (کلاسِ استانداردِ `Migration`): فهرستِ `operations` ساختارِ دیتابیس را تغییر
+    می‌دهد؛ `dependencies` ترتیبِ اجرا را مشخص می‌کند.
+    عملیات: AddField airequest.via، AddField airequest.fell_back، AddField
+    airequest.fallback_reason، CreateModel AiPriority، CreateModel AiProviderState، RunPython.
+    """
 
     dependencies = [
         ("ai", "0017_seed_node_audio_engines"),

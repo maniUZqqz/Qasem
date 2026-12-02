@@ -45,6 +45,7 @@ AI_CONF = {
 
 
 def with_conf(extra=None):
+    """ابزارِ کمکیِ آزمون: with conf."""
     from django.conf import settings
     return {**settings.UPMARKET_AI, **AI_CONF, **(extra or {})}
 
@@ -53,16 +54,19 @@ class FakeLocal:
     """جای OllamaProvider روی گره: همان امضا، بی‌شبکه."""
 
     def __init__(self, answer=None, exc=None):
+        """سازندهٔ ابزارِ کمکیِ آزمون."""
         self.answer, self.exc = answer, exc
         self.calls = []
 
     def generate(self, model, prompt, **kw):
+        """ابزارِ کمکیِ آزمون: generate."""
         self.calls.append(("generate", model, kw))
         if self.exc:
             raise self.exc
         return self.answer if self.answer is not None else "جواب لوکال"
 
     def generate_json(self, model, prompt, **kw):
+        """ابزارِ کمکیِ آزمون: generate json."""
         self.calls.append(("generate_json", model, kw))
         if self.exc:
             raise self.exc
@@ -75,19 +79,23 @@ class FakeMetis:
     model = "gpt-4o-mini"
 
     def __init__(self, exc=None):
+        """سازندهٔ ابزارِ کمکیِ آزمون."""
         self.exc = exc
         self.calls = []
 
     def select_models(self, candidates):
+        """ابزارِ کمکیِ آزمون: select models."""
         return [self.model]
 
     def generate(self, prompt, *, model=None, **kw):
+        """ابزارِ کمکیِ آزمون: generate."""
         self.calls.append(("generate", model, kw))
         if self.exc:
             raise self.exc
         return "جواب متیس"
 
     def generate_json(self, model, prompt, **kw):
+        """ابزارِ کمکیِ آزمون: generate json."""
         self.calls.append(("generate_json", model, kw))
         if self.exc:
             raise self.exc
@@ -98,25 +106,32 @@ class Resp:
     """جوابِ ساختگیِ requests برای OpenAICompatProvider ِ واقعی."""
 
     def __init__(self, status_code=200, text="", payload=None):
+        """سازندهٔ ابزارِ کمکیِ آزمون."""
         self.status_code, self.text, self._payload = status_code, text, payload
 
     def json(self):
+        """ابزارِ کمکیِ آزمون: json."""
         return self._payload
 
 
 def ok_payload(text="سلام از متیس"):
+    """ابزارِ کمکیِ آزمون: ok payload."""
     return Resp(200, "", {"choices": [{"message": {"content": text}}]})
 
 
 @override_settings(AI_ROUTE_FORCE=True)
 class Base(TestCase):
+    """مجموعهٔ آزمون‌های «Base» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         # آزمون هرگز نباید بخوابد: پشتیبانی از backoff ِ متیس یعنی خطا
         p = mock.patch("services.ai.openai_compat.time.sleep", side_effect=AssertionError("نباید بخوابد"))
         p.start()
         self.addCleanup(p.stop)
 
     def node(self, models=ALL_MODELS, online=True, name="gpu-1"):
+        """ابزارِ کمکیِ آزمون: node."""
         return ComputeNode.objects.create(
             name=name, enabled=True,
             capabilities={"ollama": True, "ollama_models": list(models)},
@@ -124,6 +139,7 @@ class Base(TestCase):
         )
 
     def setting(self, **fields):
+        """ابزارِ کمکیِ آزمون: setting."""
         row = AiPriority.get()
         for k, v in fields.items():
             setattr(row, k, v)
@@ -131,19 +147,25 @@ class Base(TestCase):
         return row
 
     def routed(self, metis, kind=None, task="t", no_fallback_reason=""):
+        """ابزارِ کمکیِ آزمون: routed."""
         return routing.RoutedTextProvider(metis, task=task, kind=kind or routing.TEXT, no_fallback_reason=no_fallback_reason)
 
     def local_patch(self, fake):
+        """ابزارِ کمکیِ آزمون: local patch."""
         return mock.patch("services.ai.routing.node_provider", return_value=fake)
 
 
 # ──────────────────────────────────────────────────────── دسته‌بندیِ خطا
 
 class ClassifyTests(TestCase):
+    """مجموعهٔ آزمون‌های «Classify Tests» (پایه: TestCase)."""
+
     def kind(self, exc, provider=priority.METIS):
+        """ابزارِ کمکیِ آزمون: kind."""
         return priority.classify(exc, provider).kind
 
     def test_each_failure_class(self):
+        """آزمون: each failure class."""
         cases = [
             (OllamaError("خطای سرویس 402: {\"error\":\"Payment Required\"}"), "no_credit"),
             (OllamaError("خطای سرویس ۴۰۲: اعتبار تمام"), "no_credit"),
@@ -164,6 +186,7 @@ class ClassifyTests(TestCase):
                 self.assertEqual(self.kind(exc), expected)
 
     def test_local_failures(self):
+        """آزمون: local failures."""
         busy = routing.NodeFailed("سرورِ پردازش کار را در 45 ثانیه برنداشت (احتمالاً سرگرمِ کارِ دیگری است).")
         died = routing.NodeFailed("سرورِ پردازش وسطِ کار قطع شد.")
         self.assertEqual(self.kind(busy, priority.LOCAL), "busy")
@@ -172,11 +195,13 @@ class ClassifyTests(TestCase):
         self.assertEqual(self.kind(OllamaUnavailable("Ollama روی سرورِ پردازش پاسخ نداد"), priority.LOCAL), "offline")
 
     def test_messages_are_persian_and_keep_the_status_code(self):
+        """آزمون: messages are persian and keep the status code."""
         f = priority.classify(OllamaError("خطای سرویس 402: x"), priority.METIS)
         self.assertIn("۴۰۲", f.message)
         self.assertIn("402", f.sentence())            # ویرایشگرِ ویدیو «402» را در متن می‌جوید
 
     def test_which_failures_open_the_circuit(self):
+        """آزمون: which failures open the circuit."""
         self.assertTrue(priority.classify(OllamaError("خطای سرویس 402"), priority.METIS).trips)
         self.assertTrue(priority.classify(OllamaTimeout("x"), priority.LOCAL).trips)
         self.assertFalse(priority.classify(OllamaMalformedOutput("x"), priority.METIS).trips)
@@ -186,7 +211,10 @@ class ClassifyTests(TestCase):
 # ──────────────────────────────────────────────────────── ترتیب و جایگزینی
 
 class OrderTests(Base):
+    """مجموعهٔ آزمون‌های «Order Tests» (پایه: Base)."""
+
     def test_default_is_local_first_and_local_answers(self):
+        """آزمون: default is local first and local answers."""
         self.node()
         local, metis = FakeLocal(), FakeMetis()
         p = self.routed(metis)
@@ -197,6 +225,7 @@ class OrderTests(Base):
         self.assertEqual(p.answered_label, "لوکال (qwq:32b)")
 
     def test_metis_first_and_metis_answers(self):
+        """آزمون: metis first and metis answers."""
         self.node()
         self.setting(priority="metis_first")
         local, metis = FakeLocal(), FakeMetis()
@@ -208,6 +237,7 @@ class OrderTests(Base):
         self.assertEqual(p.answered_label, "متیس (gpt-4o-mini)")
 
     def test_local_first_node_offline_uses_metis(self):
+        """آزمون: local first node offline uses metis."""
         self.node(online=False)
         metis = FakeMetis()
         p = self.routed(metis)
@@ -219,6 +249,7 @@ class OrderTests(Base):
         self.assertIn("خاموش", p.fallback_reason)
 
     def test_local_first_model_missing_uses_metis(self):
+        """آزمون: local first model missing uses metis."""
         self.node(models=("llama3:8b",))
         p = self.routed(FakeMetis())
         with self.local_patch(FakeLocal()) as m:
@@ -227,6 +258,7 @@ class OrderTests(Base):
         self.assertIn("نصب نیست", p.fallback_reason)
 
     def test_metis_first_unconfigured_goes_local(self):
+        """آزمون: metis first unconfigured goes local."""
         self.node()
         self.setting(priority="metis_first")
         p = self.routed(None, no_fallback_reason="متیس (API) تنظیم نشده است.")
@@ -237,6 +269,7 @@ class OrderTests(Base):
         self.assertIn("تنظیم نشده", p.fallback_reason)
 
     def test_local_failures_all_fall_to_metis(self):
+        """آزمون: local failures all fall to metis."""
         failures = [
             OllamaTimeout("سرورِ پردازش در 420 ثانیه جوابِ مدل را نداد."),
             OllamaUnavailable("Ollama روی سرورِ پردازش پاسخ نداد"),
@@ -259,6 +292,7 @@ class OrderTests(Base):
                 self.assertEqual(len(metis.calls), 1)
 
     def test_metis_failures_all_fall_to_local(self):
+        """آزمون: metis failures all fall to local."""
         failures = [
             OllamaError("خطای سرویس 402: Payment Required"),
             OllamaUnavailable("کلید API پذیرفته نشد (۴۰۱)."),
@@ -283,6 +317,7 @@ class OrderTests(Base):
                 self.assertTrue(p.fallback_reason)
 
     def test_json_path_and_images_reach_the_local_vision_model(self):
+        """آزمون: json path and images reach the local vision model."""
         self.node()
         local = FakeLocal()
         p = self.routed(FakeMetis(), kind=routing.VISION)
@@ -294,6 +329,7 @@ class OrderTests(Base):
         self.assertEqual(kw["images"], ["aGk="])
 
     def test_select_models_follows_the_order(self):
+        """آزمون: select models follows the order."""
         self.node()
         p = self.routed(FakeMetis())
         self.assertEqual(p.select_models(["z"]), [TEXT_MODEL])
@@ -304,6 +340,7 @@ class OrderTests(Base):
         self.assertEqual(self.routed(FakeMetis()).select_models(["z"]), ["gpt-4o-mini"])
 
     def test_per_task_override_beats_the_global_order(self):
+        """آزمون: per task override beats the global order."""
         self.node()
         self.setting(priority="local_first", priority_vision="metis_first")
         local, metis = FakeLocal(), FakeMetis()
@@ -312,6 +349,7 @@ class OrderTests(Base):
             self.assertEqual(self.routed(metis, kind=routing.VISION).generate("x", "y"), "جواب متیس")
 
     def test_local_model_follows_the_kind_mapping(self):
+        """آزمون: local model follows the kind mapping."""
         self.node()
         local = FakeLocal()
         with self.local_patch(local):
@@ -320,6 +358,7 @@ class OrderTests(Base):
                 self.assertEqual(local.calls[-1][1], expected, kind)
 
     def test_owner_picked_model_is_used_and_must_be_installed(self):
+        """آزمون: owner picked model is used and must be installed."""
         self.node(models=(TEXT_MODEL, "gemma3:27b"))
         self.setting(model_text="gemma3:27b")
         local = FakeLocal()
@@ -344,6 +383,7 @@ class OrderTests(Base):
         self.assertEqual(models_for(TASK_REASONING)[0], "not-installed:1b")
 
     def test_models_for_keeps_the_old_behaviour_without_a_pick(self):
+        """آزمون: models for keeps the old behaviour without a pick."""
         for task in (TASK_REASONING, TASK_VISION, TASK_CODE):
             self.assertTrue(models_for(task))
         self.assertNotEqual(models_for(TASK_VISION)[0], "")
@@ -352,7 +392,10 @@ class OrderTests(Base):
 # ──────────────────────────────────────────────────────── کلیدِ مدار
 
 class BreakerTests(Base):
+    """مجموعهٔ آزمون‌های «Breaker Tests» (پایه: Base)."""
+
     def test_a_timeout_is_remembered_and_the_next_call_skips_the_dead_path(self):
+        """آزمون: a timeout is remembered and the next call skips the dead path."""
         self.node()
         local = FakeLocal(exc=OllamaTimeout("سرورِ پردازش در 420 ثانیه جوابِ مدل را نداد."))
         metis = FakeMetis()
@@ -370,6 +413,7 @@ class BreakerTests(Base):
         self.assertGreater(state.open_until, timezone.now())
 
     def test_no_credit_is_remembered_for_metis(self):
+        """آزمون: no credit is remembered for metis."""
         self.node()
         self.setting(priority="metis_first")
         metis = FakeMetis(exc=OllamaError("خطای سرویس 402: Payment Required"))
@@ -381,6 +425,7 @@ class BreakerTests(Base):
         self.assertEqual(row.fail_kind, "no_credit")
 
     def test_circuit_closes_after_the_minutes(self):
+        """آزمون: circuit closes after the minutes."""
         self.node()
         self.setting(priority="metis_first")
         metis = FakeMetis(exc=OllamaError("خطای سرویس 500: boom"))
@@ -391,6 +436,7 @@ class BreakerTests(Base):
         self.assertEqual(len(metis.calls), 2)
 
     def test_a_success_closes_the_circuit(self):
+        """آزمون: a success closes the circuit."""
         self.node()
         self.setting(priority="metis_first")
         priority.trip("metis", priority.classify(OllamaError("خطای سرویس 500: x"), "metis"))
@@ -399,6 +445,7 @@ class BreakerTests(Base):
         self.assertIsNone(priority.open_failure("metis"))
 
     def test_when_both_paths_are_open_both_are_still_tried(self):
+        """آزمون: when both paths are open both are still tried."""
         self.node()
         priority.trip("metis", priority.classify(OllamaError("خطای سرویس 500: x"), "metis"))
         priority.trip("local", priority.classify(OllamaTimeout("x"), "local", TEXT_MODEL), TEXT_MODEL)
@@ -408,12 +455,14 @@ class BreakerTests(Base):
         self.assertEqual(len(local.calls), 1)
 
     def test_malformed_output_does_not_open_the_circuit(self):
+        """آزمون: malformed output does not open the circuit."""
         self.node()
         with self.local_patch(FakeLocal(exc=OllamaMalformedOutput("junk"))):
             self.routed(FakeMetis()).generate("x", "y")
         self.assertIsNone(priority.open_failure("local", TEXT_MODEL))
 
     def test_after_the_first_failure_the_rest_of_the_job_skips_the_dead_path(self):
+        """آزمون: after the first failure the rest of the job skips the dead path."""
         self.node(models=(TEXT_MODEL,))
         local = FakeLocal(exc=OllamaError("model not found (404)"))
         metis = FakeMetis()
@@ -430,7 +479,10 @@ class BreakerTests(Base):
 # ──────────────────────────────────────────────────────── هر دو شکست
 
 class BothFailTests(Base):
+    """مجموعهٔ آزمون‌های «Both Fail Tests» (پایه: Base)."""
+
     def test_message_names_both_reasons_in_persian(self):
+        """آزمون: message names both reasons in persian. خطای مورد انتظار: routing.AllProvidersFailed."""
         self.node(online=False)
         p = self.routed(FakeMetis(exc=OllamaError("خطای سرویس 402: Payment Required")))
         with self.assertRaises(routing.AllProvidersFailed) as caught:
@@ -446,6 +498,7 @@ class BothFailTests(Base):
         self.assertEqual(set(caught.exception.failures), {"local", "metis"})
 
     def test_policy_blocking_metis_is_named(self):
+        """آزمون: policy blocking metis is named. خطای مورد انتظار: OllamaUnavailable."""
         self.node(online=False)
         p = self.routed(None, no_fallback_reason="سیاستِ داده‌ی این فروشگاه اجازه نمی‌دهد.")
         with self.assertRaises(OllamaUnavailable) as caught:
@@ -454,6 +507,7 @@ class BothFailTests(Base):
         self.assertIn("خاموش", str(caught.exception))
 
     def test_two_timeouts_are_recorded_as_a_timeout(self):
+        """آزمون: two timeouts are recorded as a timeout. خطای مورد انتظار: routing.AllProvidersFailed."""
         self.node()
         p = self.routed(FakeMetis(exc=OllamaTimeout("سرویس در 180 ثانیه پاسخ نداد.")))
         with self.local_patch(FakeLocal(exc=OllamaTimeout("سرورِ پردازش در 420 ثانیه جوابِ مدل را نداد."))):
@@ -468,9 +522,11 @@ class RealMetisClientTests(Base):
     """کدِ واقعیِ OpenAICompatProvider + دسته‌بندی، فقط requests.post ساختگی: ۴۰۲، ۴۰۱، ۴۰۳، ۵xx، مهلت، قطعِ اتصال."""
 
     def provider(self):
+        """ابزارِ کمکیِ آزمون: provider."""
         return OpenAICompatProvider("https://api.example.ir/openai/v1", "k", model="gpt-4o-mini", timeout=5)
 
     def run_with(self, post_effect):
+        """ابزارِ کمکیِ آزمون: run with."""
         self.node()
         self.setting(priority="metis_first")
         local = FakeLocal()
@@ -480,6 +536,7 @@ class RealMetisClientTests(Base):
         return p, local, post, result
 
     def test_http_status_failures_fall_to_local_with_one_attempt(self):
+        """آزمون: http status failures fall to local with one attempt."""
         for code in (402, 401, 403, 429, 500, 502, 503):
             with self.subTest(code):
                 AiProviderState.objects.all().delete()
@@ -490,6 +547,7 @@ class RealMetisClientTests(Base):
                 self.assertTrue(p.fell_back)
 
     def test_timeout_and_connection_errors_fall_to_local(self):
+        """آزمون: timeout and connection errors fall to local."""
         for exc in (requests.Timeout("slow"), requests.ConnectionError("refused")):
             with self.subTest(type(exc).__name__):
                 AiProviderState.objects.all().delete()
@@ -499,11 +557,13 @@ class RealMetisClientTests(Base):
                 self.assertEqual(post.call_count, 1)
 
     def test_402_reason_is_the_credit_sentence(self):
+        """آزمون: 402 reason is the credit sentence."""
         p, *_ = self.run_with({"return_value": Resp(402, "Payment Required")})
         self.assertIn("اعتبار", p.fallback_reason)
         self.assertIn("402", p.fallback_reason)
 
     def test_metis_answers_when_healthy(self):
+        """آزمون: metis answers when healthy."""
         self.node()
         self.setting(priority="metis_first")
         p = self.routed(self.provider())
@@ -526,17 +586,22 @@ class RealMetisClientTests(Base):
 # ──────────────────────────────────────────────────────── ثبت در AIRequest و برچسب
 
 class RecordingTests(Base):
+    """مجموعهٔ آزمون‌های «Recording Tests» (پایه: Base)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         super().setUp()
         self.user = get_user_model().objects.create_user("rec", password="x")
         self.store = Store.objects.create(owner=self.user, name="ثبت")
 
     def call(self, provider, **kw):
+        """ابزارِ کمکیِ آزمون: call."""
         return recorded_json_call(
             store=self.store, task_type=AIRequest.TaskType.REASONING, prompt_id="p", prompt_version="1",
             provider=provider, models=["whatever"], prompt="hi", **kw)
 
     def test_local_answer_is_recorded(self):
+        """آزمون: local answer is recorded."""
         self.node()
         with self.local_patch(FakeLocal()):
             parsed, row = self.call(self.routed(FakeMetis()))
@@ -546,6 +611,7 @@ class RecordingTests(Base):
         self.assertEqual(row.answer_info()["label"], "لوکال (qwq:32b)")
 
     def test_backup_answer_is_recorded_with_the_reason(self):
+        """آزمون: backup answer is recorded with the reason."""
         self.node(online=False)
         parsed, row = self.call(self.routed(FakeMetis()))
         self.assertEqual(parsed, {"from": "metis"})
@@ -556,12 +622,14 @@ class RecordingTests(Base):
         self.assertEqual(row.via, "metis")
 
     def test_metis_first_primary_is_not_marked_as_backup(self):
+        """آزمون: metis first primary is not marked as backup."""
         self.node()
         self.setting(priority="metis_first")
         _, row = self.call(self.routed(FakeMetis()))
         self.assertEqual((row.via, row.fell_back, row.answer_label), ("metis", False, "متیس (gpt-4o-mini)"))
 
     def test_failure_row_keeps_both_reasons(self):
+        """آزمون: failure row keeps both reasons. خطای مورد انتظار: routing.AllProvidersFailed."""
         self.node(online=False)
         with self.assertRaises(routing.AllProvidersFailed):
             self.call(self.routed(FakeMetis(exc=OllamaError("خطای سرویس 402: x"))))
@@ -571,6 +639,7 @@ class RecordingTests(Base):
         self.assertIn("متیس", row.error)
 
     def test_plain_clients_are_labelled_by_type(self):
+        """آزمون: plain clients are labelled by type."""
         provider = OpenAICompatProvider("https://api.example.ir/openai/v1", "k", model="gpt-4o-mini")
         with mock.patch.object(provider, "generate", return_value='{"a": 1}'):
             _, row = self.call(provider)
@@ -581,6 +650,7 @@ class RecordingTests(Base):
         self.assertEqual(row.via, "local")
 
     def test_a_mock_provider_leaves_the_fields_blank(self):
+        """آزمون: a mock provider leaves the fields blank."""
         provider = mock.MagicMock()
         provider.generate_json.return_value = ({"ok": 1}, "{}")
         _, row = self.call(provider)
@@ -591,12 +661,16 @@ class RecordingTests(Base):
 
 @override_settings(UPMARKET_AI=with_conf())
 class GatewayTests(Base):
+    """مجموعهٔ آزمون‌های «Gateway Tests» (پایه: Base)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         super().setUp()
         self.user = get_user_model().objects.create_user("gw", password="x")
         self.store = Store.objects.create(owner=self.user, name="درگاه")
 
     def test_text_vision_and_task_providers_are_all_two_path(self):
+        """آزمون: text vision and task providers are all two path."""
         text = gateway.text_provider(self.store)
         vision = gateway.vision_provider(self.store)
         code = gateway.provider_for_task("CODE", self.store)
@@ -609,12 +683,14 @@ class GatewayTests(Base):
         self.assertEqual(vision.fallback.model, "gpt-4o-mini")
 
     def test_local_only_store_has_no_metis_path(self):
+        """آزمون: local only store has no metis path."""
         StoreAIPolicy.objects.create(store=self.store, mode=StoreAIPolicy.Mode.LOCAL_ONLY)
         for provider in (gateway.text_provider(self.store), gateway.vision_provider(self.store)):
             self.assertIsNone(provider.fallback)
             self.assertIn("سیاست", provider.no_fallback_reason)
 
     def test_customer_data_never_reaches_metis(self):
+        """آزمون: customer data never reaches metis. خطای مورد انتظار: OllamaUnavailable."""
         provider = gateway.text_provider(self.store, gateway.CUSTOMER)
         self.assertIsNone(provider.fallback)
         self.setting(priority="metis_first")
@@ -629,6 +705,7 @@ class GatewayTests(Base):
 
     @override_settings(UPMARKET_AI=with_conf({"AI_API_BASE_URL": "", "AI_API_KEY": ""}))
     def test_without_metis_configured_it_says_so(self):
+        """آزمون: without metis configured it says so. خطای مورد انتظار: OllamaUnavailable."""
         self.node(online=False)
         with self.assertRaises(OllamaUnavailable) as caught:
             gateway.text_provider(self.store).generate("x", "y")
@@ -639,7 +716,10 @@ class GatewayTests(Base):
 
 @override_settings(UPMARKET_AI=with_conf())
 class AvailabilityTests(Base):
+    """مجموعهٔ آزمون‌های «Availability Tests» (پایه: Base)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         super().setUp()
         from django.core.cache import cache
         cache.clear()
@@ -647,6 +727,7 @@ class AvailabilityTests(Base):
         self.store = Store.objects.create(owner=self.user, name="در دسترس")
 
     def test_either_path_is_enough(self):
+        """آزمون: either path is enough."""
         self.node()
         ok, note = self.routed(FakeMetis()).availability()
         self.assertTrue(ok)
@@ -657,6 +738,7 @@ class AvailabilityTests(Base):
         self.assertEqual(note, "متیس")
 
     def test_neither_path_names_both_reasons(self):
+        """آزمون: neither path names both reasons."""
         self.node(online=False)
         priority.trip("metis", priority.classify(OllamaError("خطای سرویس 402: x"), "metis"))
         ok, note = self.routed(FakeMetis()).availability()
@@ -665,6 +747,7 @@ class AvailabilityTests(Base):
         self.assertIn("متیس: چند لحظه پیش خطا داد", note)
 
     def test_research_status_uses_the_router_and_never_the_network(self):
+        """آزمون: research status uses the router and never the network."""
         from apps.ai import research_llm
         self.node()
         with mock.patch("services.ai.openai_compat.requests.post", side_effect=AssertionError("no network")),                 mock.patch("services.ai.factory.health", side_effect=AssertionError("no health probe")):
@@ -672,6 +755,7 @@ class AvailabilityTests(Base):
         self.assertTrue(ok, note)
 
     def test_research_status_is_false_when_both_are_down(self):
+        """آزمون: research status is false when both are down."""
         from apps.ai import research_llm
         self.node(online=False)
         priority.trip("metis", priority.classify(OllamaError("خطای سرویس 402: x"), "metis"))
@@ -683,12 +767,17 @@ class AvailabilityTests(Base):
 # ──────────────────────────────────────────────────────── سایت‌ساز و کارگردانِ سه‌بعدی
 
 class StudioAndChatTests(Base):
+    """مجموعهٔ آزمون‌های «Studio And Chat Tests» (پایه: Base)."""
+
     databases = {"default", "studio"}
 
     def test_studio_router_obeys_the_order_and_the_backup(self):
+        """آزمون: studio router obeys the order and the backup."""
         from apps.ai_engine import providers as studio
 
         class Cfg:
+            """مجموعهٔ آزمون‌های «Cfg»."""
+
             api_key, model, base_url, temperature, max_tokens, timeout_s, provider = "k", "gpt-4o-mini", "", 0.3, 1000, 30, "openai"
 
         self.node()
@@ -710,9 +799,12 @@ class StudioAndChatTests(Base):
         self.assertEqual(local.calls[0][1], CODER)           # سایت‌ساز = کد ⇒ qwen3-coder
 
     def test_studio_openai_client_fails_fast_only_when_there_is_a_backup(self):
+        """آزمون: studio openai client fails fast only when there is a backup."""
         from apps.ai_engine.providers import OpenAIProvider
 
         class Cfg:
+            """مجموعهٔ آزمون‌های «Cfg»."""
+
             api_key, base_url, timeout_s, model, temperature, max_tokens = "k", "https://x.example/v1", 5, "m", 0.3, 100
 
         prov = OpenAIProvider(Cfg())
@@ -722,9 +814,12 @@ class StudioAndChatTests(Base):
         self.assertEqual(prov._client().max_retries, 0)
 
     def test_studio_router_sets_fast_fail_on_the_real_provider(self):
+        """آزمون: studio router sets fast fail on the real provider."""
         from apps.ai_engine.providers import OpenAIProvider
 
         class Cfg:
+            """مجموعهٔ آزمون‌های «Cfg»."""
+
             api_key, base_url, timeout_s, model, temperature, max_tokens = "k", "https://x.example/v1", 5, "m", 0.3, 100
 
         self.node()
@@ -733,6 +828,7 @@ class StudioAndChatTests(Base):
         seen = []
 
         def complete(self, system, user, json_mode=True):
+            """ابزارِ کمکیِ درونیِ آزمون: complete."""
             seen.append(self.fast_fail)
             return "{}"
 
@@ -744,7 +840,12 @@ class StudioAndChatTests(Base):
         self.assertEqual(seen, [True, False])
 
     def test_studio_without_a_key_skips_metis_without_calling_it(self):
+        """آزمون: studio without a key skips metis without calling it. خطای مورد انتظار:
+        routing.AllProvidersFailed.
+        """
         class Cfg:
+            """مجموعهٔ آزمون‌های «Cfg»."""
+
             api_key, model = "", "gpt-4o-mini"
 
         direct = mock.MagicMock()
@@ -756,6 +857,7 @@ class StudioAndChatTests(Base):
         self.assertIn("کلید", str(caught.exception))
 
     def test_studio_provider_turns_the_combined_error_into_AiError(self):
+        """آزمون: studio provider turns the combined error into Ai Error. خطای مورد انتظار: studio.AiError."""
         from apps.ai_engine import providers as studio
         from apps.ai_engine.models import AiSettings
 
@@ -768,10 +870,12 @@ class StudioAndChatTests(Base):
         self.assertIn("لوکال", str(caught.exception))
 
     def test_chat_router_for_the_3d_director(self):
+        """آزمون: chat router for the 3d director."""
         self.node()
         metis_calls = []
 
         def metis_chat(messages, temperature):
+            """ابزارِ کمکیِ درونیِ آزمون: metis chat."""
             metis_calls.append(messages)
             return '{"scene": "metis"}', None
 
@@ -793,30 +897,43 @@ class StudioAndChatTests(Base):
 # ──────────────────────────────────────────────────────── تنظیم، API و مهاجرت
 
 class SettingTests(TestCase):
+    """مجموعهٔ آزمون‌های «Setting Tests» (پایه: TestCase)."""
+
     def test_singleton_defaults_to_local_first(self):
+        """آزمون: singleton defaults to local first."""
         self.assertEqual(AiPriority.get().priority, "local_first")
         self.assertEqual(AiPriority.objects.count(), 1)
         self.assertEqual(priority.config().order(priority.TEXT), ["local", "metis"])
 
     def test_old_route_mode_is_migrated(self):
+        """آزمون: old route mode is migrated."""
         from apps.ai.priority_models import _legacy_priority
         self.assertEqual(_legacy_priority(), "local_first")      # (جدولِ استودیو در این آزمون نیست ⇒ پیش‌فرض)
 
         class FakeCursor:
+            """مجموعهٔ آزمون‌های «Fake Cursor»."""
+
             def __enter__(self):
+                """ابزارِ کمکیِ آزمون: enter."""
                 return self
 
             def __exit__(self, *a):
+                """ابزارِ کمکیِ آزمون: exit."""
                 return False
 
             def execute(self, sql):
+                """ابزارِ کمکیِ آزمون: execute."""
                 pass
 
             def fetchone(self):
+                """ابزارِ کمکیِ آزمون: fetchone."""
                 return ("metis_only",)
 
         class FakeConn:
+            """مجموعهٔ آزمون‌های «Fake Conn»."""
+
             def cursor(self):
+                """ابزارِ کمکیِ آزمون: cursor."""
                 return FakeCursor()
 
         with mock.patch("django.db.connections", {"studio": FakeConn()}):
@@ -825,12 +942,14 @@ class SettingTests(TestCase):
             self.assertEqual(AiPriority.get().priority, "metis_first")
 
     def test_env_defaults_when_no_model_is_picked(self):
+        """آزمون: env defaults when no model is picked."""
         self.assertEqual(priority.local_model(priority.CODE), CODER)
         self.assertEqual(priority.local_model(priority.TEXT), "gemma3:12b")        # everyday text: fast, good Persian
         self.assertEqual(priority.local_model(priority.RESEARCH), TEXT_MODEL)      # research keeps qwq:32b
         self.assertEqual(priority.local_model(priority.VISION), VISION_MODEL)
 
     def test_owner_confirmed_tags_are_the_defaults_even_if_env_is_silent(self):
+        """آزمون: owner confirmed tags are the defaults even if env is silent."""
         from django.conf import settings
         silent = {**settings.UPMARKET_AI, "MODEL_CODER": "", "MODEL_REASONING": "", "MODEL_VISION": "", "MODEL_TEXT": ""}
         with override_settings(UPMARKET_AI=silent):
@@ -842,6 +961,7 @@ class SettingTests(TestCase):
                                                    "vision": "qwen3-vl:30b"})
 
     def test_answer_labels(self):
+        """آزمون: answer labels."""
         self.assertEqual(priority.answer_label("local", "qwq:32b"), "لوکال (qwq:32b)")
         self.assertEqual(priority.answer_label("metis", "gpt-4o-mini", True), "متیس (پشتیبان)")
         self.assertEqual(priority.answer_label("local", "qwq:32b", True), "لوکال (پشتیبان: qwq:32b)")
@@ -850,7 +970,10 @@ class SettingTests(TestCase):
 
 @override_settings(UPMARKET_AI=with_conf())
 class ApiTests(TestCase):
+    """مجموعهٔ آزمون‌های «Api Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         U = get_user_model()
         self.staff = U.objects.create_user("st", password="x", is_staff=True)
         self.plain = U.objects.create_user("pl", password="x")
@@ -858,6 +981,9 @@ class ApiTests(TestCase):
         self.c.force_authenticate(self.staff)
 
     def test_staff_only(self):
+        """آزمون: staff only. فراخوانی: GET /api/v1/ai/priority/، POST /api/v1/ai/priority/. وضعیتِ
+        مورد انتظار: 403.
+        """
         c = APIClient()
         c.force_authenticate(self.plain)
         self.assertEqual(c.get("/api/v1/ai/priority/").status_code, 403)
@@ -865,6 +991,7 @@ class ApiTests(TestCase):
         self.assertEqual(c.post("/api/v1/ai/priority/test/", {"provider": "metis"}, format="json").status_code, 403)
 
     def test_snapshot_shape_without_any_network(self):
+        """آزمون: snapshot shape without any network. وضعیتِ مورد انتظار: 200."""
         ComputeNode.objects.create(name="gpu-1", capabilities={"ollama": True, "ollama_models": list(ALL_MODELS)}, last_seen=timezone.now())
         with mock.patch("services.ai.openai_compat.requests.post", side_effect=AssertionError("no network")):
             r = self.c.get("/api/v1/ai/priority/")
@@ -884,6 +1011,7 @@ class ApiTests(TestCase):
         self.assertNotIn("api_key", json.dumps(d), "کلید هرگز بیرون نمی‌آید")
 
     def test_save_priority_overrides_and_models(self):
+        """آزمون: save priority overrides and models. وضعیتِ مورد انتظار: 200."""
         r = self.c.post("/api/v1/ai/priority/", {
             "priority": "metis_first", "priority_vision": "local_first", "model_text": "gemma3:27b",
             "model_code": "", "breaker_minutes": 9}, format="json")
@@ -895,12 +1023,14 @@ class ApiTests(TestCase):
         self.assertEqual(r.data["kinds"]["text"]["model"], "gemma3:27b")
 
     def test_validation_errors_are_persian(self):
+        """آزمون: validation errors are persian. وضعیتِ مورد انتظار: 400."""
         r = self.c.post("/api/v1/ai/priority/", {"priority": "both", "model_text": "a b", "breaker_minutes": 0}, format="json")
         self.assertEqual(r.status_code, 400)
         self.assertEqual(set(r.data["errors"]), {"priority", "model_text", "breaker_minutes"})
         self.assertEqual(AiPriority.get().priority, "local_first")
 
     def test_test_endpoint_metis_makes_one_tiny_call_and_records_the_error(self):
+        """آزمون: test endpoint metis makes one tiny call and records the error."""
         with mock.patch("services.ai.openai_compat.requests.post", return_value=Resp(402, "Payment Required")) as post:
             r = self.c.post("/api/v1/ai/priority/test/", {"provider": "metis"}, format="json")
         self.assertEqual(post.call_count, 1)
@@ -919,6 +1049,7 @@ class ApiTests(TestCase):
         self.assertEqual(r.data["status"]["metis"]["circuit_minutes_left"], 0)
 
     def test_test_endpoint_local_reports_offline_without_queueing(self):
+        """آزمون: test endpoint local reports offline without queueing."""
         r = self.c.post("/api/v1/ai/priority/test/", {"provider": "local", "kind": "vision"}, format="json")
         self.assertFalse(r.data["ok"])
         self.assertTrue(r.data["message"])
@@ -926,12 +1057,14 @@ class ApiTests(TestCase):
         self.assertEqual(ComputeJob.objects.count(), 0)
 
     def test_test_endpoint_local_missing_model(self):
+        """آزمون: test endpoint local missing model."""
         ComputeNode.objects.create(name="gpu-1", capabilities={"ollama": True, "ollama_models": ["llama3:8b"]}, last_seen=timezone.now())
         r = self.c.post("/api/v1/ai/priority/test/", {"provider": "local", "kind": "text"}, format="json")
         self.assertFalse(r.data["ok"])
         self.assertIn("نصب نیست", r.data["message"])
 
     def test_test_endpoint_local_ok_uses_a_fake_node(self):
+        """آزمون: test endpoint local ok uses a fake node."""
         ComputeNode.objects.create(name="gpu-1", capabilities={"ollama": True, "ollama_models": list(ALL_MODELS)}, last_seen=timezone.now())
         fake = FakeLocal()
         with mock.patch("services.ai.routing.node_provider", return_value=fake):
@@ -941,15 +1074,18 @@ class ApiTests(TestCase):
         self.assertTrue(fake.calls[0][2]["images"])
 
     def test_unknown_provider(self):
+        """آزمون: unknown provider. وضعیتِ مورد انتظار: 400."""
         self.assertEqual(self.c.post("/api/v1/ai/priority/test/", {"provider": "x"}, format="json").status_code, 400)
 
     def test_reset_closes_open_circuits(self):
+        """آزمون: reset closes open circuits. وضعیتِ مورد انتظار: 200."""
         priority.trip("metis", priority.classify(OllamaError("خطای سرویس 500: x"), "metis"))
         r = self.c.post("/api/v1/ai/priority/reset/", {}, format="json")
         self.assertEqual(r.status_code, 200)
         self.assertIsNone(priority.open_failure("metis"))
 
     def test_history_seeds_the_last_metis_error_without_calling_it(self):
+        """آزمون: history seeds the last metis error without calling it."""
         from apps.stores.models import Store
         store = Store.objects.create(owner=self.staff, name="s")
         AIRequest.objects.create(store=store, task_type="REASONING", model="gpt-4o-mini", prompt_id="p", prompt_version="1",
@@ -960,6 +1096,7 @@ class ApiTests(TestCase):
 
     @override_settings(AI_ROUTE_FORCE=True)
     def test_ai_status_card_names_both_paths_for_text_and_vision(self):
+        """آزمون: ai status card names both paths for text and vision."""
         rows = {x["capability"]: x for x in self.c.get("/api/v1/ai/status/").data["capabilities"]}
         for cap, model in (("TEXT", "gemma3:12b"), ("VISION", VISION_MODEL)):
             self.assertEqual(rows[cap]["kind"], "ROUTED")
@@ -976,6 +1113,7 @@ class ApiTests(TestCase):
         self.assertTrue(rows["TEXT"]["provider"].startswith("متیس"))
 
     def test_serializers_carry_the_answer(self):
+        """آزمون: serializers carry the answer."""
         from apps.ai.serializers import AIRequestSerializer
         from apps.stores.models import Store
         store = Store.objects.create(owner=self.staff, name="s2")

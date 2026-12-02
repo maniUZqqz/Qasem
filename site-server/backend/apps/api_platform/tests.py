@@ -1,4 +1,9 @@
-"""The public API: keys, scopes, and the rule that it costs the same.
+"""آزمون‌های «api_platform» — موضوع: عمومی (43 آزمون در 7 کلاس).
+کلاس‌ها: KeyGenerationTests، KeyStateTests، AuthenticationTests، KeyManagementTests،
+DocumentedShapeTests، ThrottleTests، SandboxTests.
+اجرا: `python manage.py test apps.api_platform.tests`
+
+The public API: keys, scopes, and the rule that it costs the same.
 
 Two things carry most of the weight here:
 
@@ -23,26 +28,35 @@ from .models import APICall, APIKey, generate_key, hash_key
 
 
 class KeyGenerationTests(TestCase):
+    """مجموعهٔ آزمون‌های «Key Generation Tests» (پایه: TestCase)."""
+
     def test_the_plaintext_is_never_the_stored_value(self):
+        """آزمون: the plaintext is never the stored value."""
         raw, prefix, hashed = generate_key()
         self.assertNotEqual(raw, hashed)
         self.assertEqual(hashed, hash_key(raw))
 
     def test_the_prefix_is_visible_so_four_keys_can_be_told_apart(self):
+        """آزمون: the prefix is visible so four keys can be told apart."""
         raw, prefix, _ = generate_key()
         self.assertTrue(raw.startswith(prefix))
         self.assertTrue(prefix.startswith("up_live_"))
 
     def test_two_keys_are_never_the_same(self):
+        """آزمون: two keys are never the same."""
         self.assertNotEqual(generate_key()[0], generate_key()[0])
 
     def test_a_key_is_long_enough_that_guessing_is_hopeless(self):
+        """آزمون: a key is long enough that guessing is hopeless."""
         raw, _, _ = generate_key()
         self.assertGreater(len(raw), 40)
 
 
 class KeyStateTests(TestCase):
+    """مجموعهٔ آزمون‌های «Key State Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         owner = User.objects.create_user("key-owner", password="x")
         self.store = Store.objects.create(owner=owner, name="فروشگاه کلید")
         self.raw, prefix, hashed = generate_key()
@@ -51,14 +65,17 @@ class KeyStateTests(TestCase):
         )
 
     def test_a_fresh_key_is_usable(self):
+        """آزمون: a fresh key is usable."""
         self.assertTrue(self.key.usable)
 
     def test_a_revoked_key_is_not(self):
+        """آزمون: a revoked key is not."""
         self.key.is_active = False
         self.key.revoked_at = timezone.now()
         self.assertFalse(self.key.usable)
 
     def test_an_expired_key_is_not(self):
+        """آزمون: an expired key is not."""
         self.key.expires_at = timezone.now() - timedelta(days=1)
         self.assertTrue(self.key.is_expired)
         self.assertFalse(self.key.usable)
@@ -69,13 +86,17 @@ class KeyStateTests(TestCase):
         self.assertTrue(self.key.allows("video"))
 
     def test_a_narrowed_key_allows_only_what_it_lists(self):
+        """آزمون: a narrowed key allows only what it lists."""
         self.key.scopes = ["caption"]
         self.assertTrue(self.key.allows("caption"))
         self.assertFalse(self.key.allows("video"))
 
 
 class AuthenticationTests(TestCase):
+    """مجموعهٔ آزمون‌های «Authentication Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.owner = User.objects.create_user("auth-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه احراز")
         self.product = Product.objects.create(store=self.store, name="کفش", price=1000)
@@ -86,6 +107,7 @@ class AuthenticationTests(TestCase):
         self.url = "/api/v1/public/caption/"
 
     def _call(self, key=None, **body):
+        """ابزارِ کمکیِ آزمون: call."""
         headers = {"HTTP_X_API_KEY": key} if key else {}
         return self.client.post(
             self.url, body or {"product_id": self.product.pk},
@@ -93,13 +115,16 @@ class AuthenticationTests(TestCase):
         )
 
     def test_a_valid_key_is_accepted(self):
+        """آزمون: a valid key is accepted."""
         response = self._call(self.raw)
         self.assertIn(response.status_code, (202, 503))  # 503 when the queue is down
 
     def test_no_key_is_rejected(self):
+        """آزمون: no key is rejected."""
         self.assertIn(self._call().status_code, (401, 403))
 
     def test_a_wrong_key_is_rejected(self):
+        """آزمون: a wrong key is rejected. وضعیتِ مورد انتظار: 401."""
         self.assertEqual(self._call("up_live_totallywrong").status_code, 401)
 
     def test_a_revoked_key_gets_the_same_message_as_a_wrong_one(self):
@@ -113,6 +138,7 @@ class AuthenticationTests(TestCase):
         self.assertEqual(wrong.json()["detail"], revoked.json()["detail"])
 
     def test_a_narrowed_key_cannot_call_outside_its_scope(self):
+        """آزمون: a narrowed key cannot call outside its scope. وضعیتِ مورد انتظار: 403."""
         self.key.scopes = ["sales_agent"]
         self.key.save()
         response = self._call(self.raw)
@@ -127,10 +153,12 @@ class AuthenticationTests(TestCase):
         self.assertGreaterEqual(self.key.call_count, 1)
 
     def test_a_call_is_logged_for_debugging(self):
+        """آزمون: a call is logged for debugging."""
         self._call(self.raw)
         self.assertTrue(APICall.objects.filter(store=self.store).exists())
 
     def test_another_shops_product_is_invisible(self):
+        """آزمون: another shops product is invisible. وضعیتِ مورد انتظار: 404."""
         other_owner = User.objects.create_user("auth-other", password="x")
         other = Store.objects.create(owner=other_owner, name="فروشگاه دیگر")
         foreign = Product.objects.create(store=other, name="کفش", price=1)
@@ -140,13 +168,17 @@ class AuthenticationTests(TestCase):
 
 
 class KeyManagementTests(TestCase):
+    """مجموعهٔ آزمون‌های «Key Management Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.owner = User.objects.create_user("mgmt-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه مدیریت")
         self.client.force_login(self.owner)
         self.url = f"/api/v1/stores/{self.store.pk}/api-keys/"
 
     def test_creating_a_key_shows_the_secret_exactly_once(self):
+        """آزمون: creating a key shows the secret exactly once. وضعیتِ مورد انتظار: 201."""
         created = self.client.post(
             self.url, {"name": "سایت"}, content_type="application/json",
         )
@@ -195,11 +227,13 @@ class KeyManagementTests(TestCase):
             self.assertTrue(endpoint["note"])
 
     def test_a_stranger_cannot_see_the_keys(self):
+        """آزمون: a stranger cannot see the keys. وضعیتِ مورد انتظار: 404."""
         stranger = User.objects.create_user("mgmt-stranger", password="x")
         self.client.force_login(stranger)
         self.assertEqual(self.client.get(self.url).status_code, 404)
 
     def test_a_support_member_cannot_create_keys(self):
+        """آزمون: a support member cannot create keys. وضعیتِ مورد انتظار: 403."""
         from apps.stores.models import Membership
 
         colleague = User.objects.create_user("mgmt-support", password="x")
@@ -217,6 +251,7 @@ class DocumentedShapeTests(TestCase):
     """The poster and showcase endpoints make opposite promises."""
 
     def test_poster_and_showcase_are_separate_endpoints(self):
+        """آزمون: poster and showcase are separate endpoints."""
         from .views_keys import ENDPOINTS
 
         paths = {e["scope"]: e["path"] for e in ENDPOINTS}
@@ -241,6 +276,7 @@ class ThrottleTests(TestCase):
     """
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         owner = User.objects.create_user("throttle-owner", password="x")
         self.store = Store.objects.create(owner=owner, name="فروشگاه سقف")
         raw, prefix, hashed = generate_key()
@@ -249,6 +285,7 @@ class ThrottleTests(TestCase):
         )
 
     def _request(self, key=None):
+        """ابزارِ کمکیِ آزمون: request."""
         from types import SimpleNamespace
 
         from apps.api_platform.auth import APIKeyUser
@@ -259,6 +296,7 @@ class ThrottleTests(TestCase):
         )
 
     def test_the_cache_key_does_not_need_a_person(self):
+        """آزمون: the cache key does not need a person."""
         from apps.api_platform.views import APIThrottle
 
         cache_key = APIThrottle().get_cache_key(self._request(self.key), None)
@@ -281,6 +319,7 @@ class ThrottleTests(TestCase):
         )
 
     def test_the_api_user_has_the_attributes_django_assumes(self):
+        """آزمون: the api user has the attributes django assumes."""
         from apps.api_platform.auth import APIKeyUser
 
         user = APIKeyUser(self.key)
@@ -309,6 +348,7 @@ class SandboxTests(TestCase):
     """
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         owner = User.objects.create_user("sandbox-owner", password="x")
         self.store = Store.objects.create(owner=owner, name="فروشگاه تست")
         self.product = Product.objects.create(
@@ -321,6 +361,7 @@ class SandboxTests(TestCase):
         )
 
     def _call(self, path, **body):
+        """ابزارِ کمکیِ آزمون: call."""
         return self.client.post(
             path, body, content_type="application/json",
             HTTP_X_API_KEY=self.raw,
@@ -332,6 +373,7 @@ class SandboxTests(TestCase):
         self.assertTrue(self.raw.startswith("up_test_"))
 
     def test_an_async_call_answers_without_queueing_anything(self):
+        """آزمون: an async call answers without queueing anything. وضعیتِ مورد انتظار: 202."""
         response = self._call("/api/v1/public/caption/", product_id=self.product.pk)
         self.assertEqual(response.status_code, 202)
         self.assertTrue(response.json()["sandbox"])
@@ -380,10 +422,12 @@ class SandboxTests(TestCase):
     # --- what the sandbox must NOT skip ---------------------------------
 
     def test_a_missing_product_still_404s(self):
+        """آزمون: a missing product still 404s. وضعیتِ مورد انتظار: 404."""
         response = self._call("/api/v1/public/caption/", product_id=999999)
         self.assertEqual(response.status_code, 404)
 
     def test_another_shops_product_is_still_invisible(self):
+        """آزمون: another shops product is still invisible. وضعیتِ مورد انتظار: 404."""
         other_owner = User.objects.create_user("sandbox-other", password="x")
         other = Store.objects.create(owner=other_owner, name="فروشگاه دیگر")
         foreign = Product.objects.create(store=other, name="کفش", price=1)
@@ -393,17 +437,20 @@ class SandboxTests(TestCase):
         )
 
     def test_scopes_are_still_enforced(self):
+        """آزمون: scopes are still enforced. وضعیتِ مورد انتظار: 403."""
         self.key.scopes = ["sales_agent"]
         self.key.save()
         response = self._call("/api/v1/public/caption/", product_id=self.product.pk)
         self.assertEqual(response.status_code, 403)
 
     def test_an_empty_message_is_still_refused(self):
+        """آزمون: an empty message is still refused. وضعیتِ مورد انتظار: 400."""
         self.assertEqual(
             self._call("/api/v1/public/sales-agent/", message="  ").status_code, 400,
         )
 
     def test_a_revoked_test_key_is_still_revoked(self):
+        """آزمون: a revoked test key is still revoked. وضعیتِ مورد انتظار: 401."""
         self.key.is_active = False
         self.key.save()
         self.assertEqual(
@@ -412,6 +459,7 @@ class SandboxTests(TestCase):
         )
 
     def test_a_live_key_never_gets_a_sandbox_response(self):
+        """آزمون: a live key never gets a sandbox response. فراخوانی: POST /api/v1/public/caption/."""
         raw, prefix, hashed = generate_key()
         APIKey.objects.create(
             store=self.store, name="واقعی", prefix=prefix, key_hash=hashed,
@@ -423,6 +471,7 @@ class SandboxTests(TestCase):
         self.assertNotIn("sandbox", response.json())
 
     def test_the_panel_explains_how_to_get_one(self):
+        """آزمون: the panel explains how to get one."""
         self.client.force_login(self.store.owner)
         body = self.client.get(
             f"/api/v1/stores/{self.store.pk}/api-keys/",

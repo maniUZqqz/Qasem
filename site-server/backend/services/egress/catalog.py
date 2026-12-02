@@ -1,4 +1,8 @@
-"""The closed list of outside services that may be sent through a proxy / VPN.
+"""فهرستِ بستهٔ سرویس‌های بیرونی که اجازهٔ عبور از پراکسی/VPN دارند؛ هر چیزِ بیرون از این فهرست همیشه
+مستقیم می‌رود. `Service` یک سرویس را تعریف می‌کند؛ `service_for_url`/`service_for_host` سرویس را از
+نشانی پیدا می‌کنند.
+
+The closed list of outside services that may be sent through a proxy / VPN.
 
 **Everything that is not in this list ALWAYS goes direct** (the site itself, Iranian services such as Bale / Eitaa / Rubika /
 Zarinpal / Novinhub / Metis, the GPU node, local services, package mirrors ...). A route can only be attached to a service
@@ -14,6 +18,10 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Service:
+    """تعریفِ یک سرویسِ بیرونی (dataclass): کلید، عنوان، گروه، خلاصهٔ فارسی، قابلیت‌های استفاده‌کننده،
+    میزبان‌ها، نشانی‌های آزمون و اینکه گرهٔ GPU هم می‌تواند از پراکسیِ آن استفاده کند.
+    """
+
     key: str
     title: str
     group: str
@@ -109,6 +117,7 @@ _HOST_TABLE: tuple[tuple[str, str], ...] = tuple(
 
 
 def get(key: str) -> Service | None:
+    """سرویس با کلید یا None."""
     return CATALOG.get(key or "")
 
 
@@ -124,6 +133,7 @@ def service_for_host(host: str) -> str | None:
 
 
 def service_for_url(url: str) -> str | None:
+    """کلیدِ سرویسِ مربوط به یک نشانی (از میزبانش) یا None."""
     from urllib.parse import urlsplit
 
     try:

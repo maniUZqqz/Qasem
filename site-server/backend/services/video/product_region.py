@@ -1,4 +1,7 @@
-"""Where the shop's product is in a frame — from the shop's own product photo.
+"""جای محصولِ فروشگاه در فریم از روی عکسِ خودِ محصول: آفلاین و فقط CPU، با ویژگی‌های ORB و RANSAC
+(`Matcher`، `Found`)؛ `mask_for`، `colour_distance`، `aspect`.
+
+Where the shop's product is in a frame — from the shop's own product photo.
 
 Offline and CPU-only: ORB features of the product photo are matched against
 the frame (Lowe's ratio test), and a RANSAC homography keeps only the matches
@@ -47,6 +50,7 @@ class Found:
 
     @property
     def seen(self) -> bool:
+        """True اگر محصول با inlierهای کافی و چندضلعیِ چهارگوش پیدا شده است."""
         return self.inliers >= MIN_INLIERS and len(self.polygon) == 4
 
 
@@ -54,6 +58,7 @@ class Matcher:
     """The product photo, prepared once, matched against many frames."""
 
     def __init__(self, product_image):
+        """ویژگی‌های ORB عکسِ محصول را یک‌بار استخراج می‌کند."""
         import cv2
 
         photo = cv2.imread(str(product_image), cv2.IMREAD_GRAYSCALE)

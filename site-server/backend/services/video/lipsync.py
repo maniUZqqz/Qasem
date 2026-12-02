@@ -1,4 +1,8 @@
-"""Lip-sync: the person on screen says the narration with their own mouth.
+"""لب‌خوانی: فردِ روی صحنه گفتارِ راوی را با دهانِ خودش می‌گوید؛ برای صحنه‌های «گوینده در تصویر» رندر
+به مدلِ لب‌خوانی (LatentSync) روی گره سپرده می‌شود: `enabled`، `node_available`، `sync_segment`،
+`apply`.
+
+Lip-sync: the person on screen says the narration with their own mouth.
 
 For a scene marked «گوینده در تصویر» (`VideoScene.speaker_on_camera`), the
 rendered segment and that scene's fitted narration go to ComfyUI, where
@@ -44,14 +48,18 @@ MODEL_FPS = 25
 
 
 class LipSyncError(Exception):
+    """خطای لب‌خوانی."""
+
     pass
 
 
 def _conf(name: str, default):
+    """مقدارِ تنظیمِ لب‌خوانی از `UPMARKET_AI`."""
     return settings.UPMARKET_AI.get(name, default)
 
 
 def enabled() -> bool:
+    """آیا لب‌خوانی روشن است؟ (`LIPSYNC_ENABLED`، پیش‌فرض بله)"""
     return bool(_conf("LIPSYNC_ENABLED", True))
 
 
@@ -74,6 +82,7 @@ def node_available(client) -> tuple[bool, str]:
 
 
 def _to_rate(source: Path, out: Path, fps: float, duration: float | None = None) -> Path:
+    """ویدیو را با `ffmpeg` به fps (و مدتِ) داده‌شده می‌برد تا با مدل هم‌خوان شود."""
     from services.video.ffmpeg import FFMPEG, _run
 
     chain = f"fps={fps}"

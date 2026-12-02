@@ -45,6 +45,10 @@ class ToolError(Exception):
 
 @dataclass(frozen=True)
 class Param:
+    """توصیفِ یک پارامترِ ابزار (dataclass): نام، عنوان، نوع (number/seconds/text/choice/bool)،
+    پیش‌فرض، حدود، گزینه‌ها و اجباری‌بودن؛ `coerce` مقدار را به نوعِ درست و در حدود می‌برد.
+    """
+
     name: str
     title: str
     kind: str = "number"        # number | seconds | text | choice | bool
@@ -86,6 +90,10 @@ class Param:
 
 @dataclass(frozen=True)
 class Tool:
+    """تعریفِ یک ابزارِ ویرایش (dataclass): کلید، عنوان، نوع، دلیلِ وجود، پارامترها، تابعِ ساختِ فیلتر
+    و پرچم‌های idempotent/نیازِ صدا؛ `describe` برای مدل و رابط.
+    """
+
     key: str
     title: str
     kind: str
@@ -100,6 +108,7 @@ class Tool:
     needs_audio: bool = False
 
     def describe(self) -> dict:
+        """ابزار را برای مدل/رابط توصیف می‌کند (کلید، عنوان، دلیل، پارامترها با حدود)."""
         return {
             "key": self.key,
             "title": self.title,
@@ -173,6 +182,7 @@ FONT_FILE = str(FONT_DIR / "Vazirmatn-Bold.ttf")
 
 
 def _watermark(params: dict) -> str:
+    """فیلترِ واترمارکِ متنی (drawtext) از پارامترها؛ بدونِ متن خالی."""
     if not str(params.get("text", "")).strip():
         raise ToolError("«متن» واترمارک خالی است")
     from services.video.ffmpeg import filter_path
@@ -243,6 +253,7 @@ TOOLS: dict[str, Tool] = {}
 
 
 def register(tool: Tool) -> Tool:
+    """ابزار را در `TOOLS` ثبت می‌کند و همان را برمی‌گرداند."""
     TOOLS[tool.key] = tool
     return tool
 
@@ -576,9 +587,11 @@ class Operation:
 
     @property
     def spec(self) -> Tool:
+        """تعریفِ ابزارِ این عملیات از `TOOLS`."""
         return TOOLS[self.tool]
 
     def as_dict(self) -> dict:
+        """عملیات (ابزار و پارامترها) را به dict تبدیل می‌کند."""
         return {
             "tool": self.tool,
             "title": TOOLS[self.tool].title,

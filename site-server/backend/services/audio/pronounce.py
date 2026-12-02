@@ -1,4 +1,8 @@
-"""The one door the voice providers use to reach the pronunciation layer.
+"""تنها دروازهٔ ارائه‌دهنده‌های صدا به لایهٔ تلفظ (`fa_pron`، پایتونِ خالص که روی گرهٔ GPU هم اجرا
+می‌شود): `prepare` و `text_for` متن را برای یک موتور آماده می‌کنند، `spoken_form` شکلِ گفتاری را
+می‌دهد و `fingerprint` اثرِ انگشتِ تنظیماتِ تلفظِ فروشگاه را برای کلیدِ کش.
+
+The one door the voice providers use to reach the pronunciation layer.
 
 ``fa_pron`` is pure Python (it also runs on the GPU node). This module is the
 Django-aware wrapper: it knows the store (its on/off switch and its lexicon) and it

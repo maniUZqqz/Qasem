@@ -1,4 +1,7 @@
-"""Latin-script words inside Persian text: say them the way an Iranian would.
+"""واژه‌های لاتین داخلِ متنِ فارسی را آنطور که ایرانی می‌گوید بخوان (مثلاً «Instagram»): املاءِ حروف،
+تبدیلِ تقریبیِ انگلیسی به PN و `speak_latin`.
+
+Latin-script words inside Persian text: say them the way an Iranian would.
 
 A voice engine given «Instagram» either spells it letter by letter or reads it
 with English phonetics, and neither is what an Iranian listener expects. Three
@@ -245,6 +248,7 @@ def english_to_pn(word: str) -> str:
 
 
 def _safe_parse(pn: str) -> list[str]:
+    """رشتهٔ PN را به فهرستِ نمادها می‌شکند؛ نمادِ ناشناخته را رد می‌کند."""
     toks: list[str] = []
     i = 0
     while i < len(pn):

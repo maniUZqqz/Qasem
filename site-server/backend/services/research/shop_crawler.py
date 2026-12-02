@@ -1,4 +1,7 @@
-"""Read a competitor's own shop site: which products, at what price.
+"""خواندنِ سایتِ خودِ رقیب: کدام محصول و چه قیمت. استخراج از JSON-LD، OpenGraph و microdata؛ رعایتِ
+robots.txt و فاصلهٔ مؤدبانه؛ `crawl(website, ...)` ⇒ `CrawlReport` با فهرستِ `ExtractedProduct`.
+
+Read a competitor's own shop site: which products, at what price.
 
 The shop owner asked for this directly: «خودش بره کرال کنه محصولات رو». Until
 now every competitor product was typed in by hand, so the competitor list was
@@ -65,10 +68,12 @@ _SPACE = re.compile(r"\s+")
 
 
 def to_ascii_digits(text: str) -> str:
+    """ارقامِ فارسی/عربی را به لاتین تبدیل می‌کند."""
     return (text or "").translate(_FA_DIGITS)
 
 
 def clean_text(text: str | None) -> str:
+    """برچسب‌های HTML را حذف، موجودیت‌ها را برمی‌گرداند و فاصله‌ها را یکی می‌کند."""
     text = html_lib.unescape(_TAG.sub(" ", text or ""))
     return _SPACE.sub(" ", text).strip()
 
@@ -107,6 +112,7 @@ _CURRENCY = {
 
 
 def currency_divisor(declared: str | None) -> int | None:
+    """از واحدِ پولِ اعلام‌شدهٔ صفحه (IRR/IRT/…) مقسوم‌علیهِ تبدیل به تومان را می‌دهد؛ نامعلوم ⇒ None."""
     if not declared:
         return None
     key = str(declared).strip().upper()
@@ -140,6 +146,10 @@ def to_toman(amount, declared_currency: str | None = None, context_text: str = "
 
 @dataclass
 class ExtractedProduct:
+    """محصولِ استخراج‌شده از صفحهٔ رقیب (dataclass): نام، نشانی، قیمت به تومان، تصویر، توضیحِ نحوهٔ
+    تبدیل واحد، روشِ استخراج، موجودی، برند، SKU و قیمتِ خام.
+    """
+
     name: str
     url: str
     price_toman: int | None = None
@@ -152,6 +162,7 @@ class ExtractedProduct:
     raw_price: str = ""
 
     def as_dict(self) -> dict:
+        """محصول را به dict تبدیل می‌کند."""
         return {
             "name": self.name, "url": self.url, "price_toman": self.price_toman,
             "image": self.image, "currency_how": self.currency_how,
@@ -167,6 +178,7 @@ _JSONLD = re.compile(
 
 
 def _iter_jsonld(html: str):
+    """گره‌های JSON-LDِ صفحه را (حتی تودرتو/@graph) یکی‌یکی می‌دهد."""
     for block in _JSONLD.findall(html or ""):
         text = block.strip()
         if not text:
@@ -192,6 +204,7 @@ def _iter_jsonld(html: str):
 
 
 def _is_type(node: dict, wanted: str) -> bool:
+    """True اگر `@type` گره برابر `wanted` (یا شاملِ آن) باشد."""
     kind = node.get("@type")
     if isinstance(kind, list):
         return any(str(k).lower() == wanted.lower() for k in kind)
@@ -199,12 +212,14 @@ def _is_type(node: dict, wanted: str) -> bool:
 
 
 def _first(value):
+    """اگر مقدار لیست بود اولین عنصر، وگرنه خودش."""
     if isinstance(value, list):
         return value[0] if value else None
     return value
 
 
 def _image_of(value) -> str:
+    """نشانیِ تصویر را از مقدارِ JSON-LD (رشته/لیست/شیء) درمی‌آورد."""
     value = _first(value)
     if isinstance(value, dict):
         return str(value.get("url") or value.get("contentUrl") or "")
@@ -236,6 +251,7 @@ def _offer_price(offers) -> tuple[str | None, str | None, bool | None]:
 
 
 def extract_jsonld(html: str, url: str) -> ExtractedProduct | None:
+    """محصول را از JSON-LD (schema.org Product و Offer) استخراج می‌کند؛ نبود ⇒ None."""
     for node in _iter_jsonld(html):
         if not _is_type(node, "Product"):
             continue
@@ -257,6 +273,7 @@ def extract_jsonld(html: str, url: str) -> ExtractedProduct | None:
 
 
 def _meta(html: str, prop: str) -> str:
+    """مقدارِ یک تگِ `<meta property=…>` را برمی‌گرداند."""
     pattern = (
         r'<meta[^>]+(?:property|name|itemprop)=["\']' + re.escape(prop)
         + r'["\'][^>]*content=["\']([^"\']*)["\']'
@@ -273,6 +290,7 @@ def _meta(html: str, prop: str) -> str:
 
 
 def extract_opengraph(html: str, url: str) -> ExtractedProduct | None:
+    """محصول را از متای OpenGraph/محصول (`product:price:amount`) استخراج می‌کند."""
     amount = _meta(html, "product:price:amount") or _meta(html, "og:price:amount")
     og_type = _meta(html, "og:type").lower()
     if not amount and "product" not in og_type:
@@ -292,6 +310,7 @@ def extract_opengraph(html: str, url: str) -> ExtractedProduct | None:
 
 
 def extract_microdata(html: str, url: str) -> ExtractedProduct | None:
+    """محصول را از microdataی schema.org استخراج می‌کند."""
     if not re.search(r'itemtype=["\']https?://schema\.org/Product["\']', html, re.I):
         return None
     price = _meta(html, "price")
@@ -353,6 +372,7 @@ def extract_woocommerce(html: str, url: str) -> ExtractedProduct | None:
 
 
 def _h1(html: str) -> str:
+    """متنِ اولین `<h1>`."""
     m = re.search(r"<h1[^>]*>(.*?)</h1>", html or "", re.S | re.I)
     return clean_text(m.group(1)) if m else ""
 
@@ -410,6 +430,7 @@ _LISTING_PATH = re.compile(
 
 
 def looks_like_listing_url(url: str) -> bool:
+    """True اگر نشانی شبیهِ صفحهٔ فهرست/دسته است."""
     path = unquote(urlparse(url).path)
     return bool(_LISTING_PATH.search(path)) and not re.search(
         r"/(feed|wp-json|embed)(/|$)|\.(php|xml|json)$", path, re.I,
@@ -417,11 +438,13 @@ def looks_like_listing_url(url: str) -> bool:
 
 
 def looks_like_product_url(url: str) -> bool:
+    """True اگر مسیرِ نشانی شبیهِ صفحهٔ محصول است و در فهرستِ رد (`_SKIP_PATH`) نیست."""
     path = unquote(urlparse(url).path)
     return bool(_PRODUCT_PATH.search(path)) and not _SKIP_PATH.search(path)
 
 
 def normalise_site(website: str) -> str:
+    """نشانیِ سایت را استاندارد می‌کند (طرح https و بدونِ مسیر)؛ نامعتبر ⇒ خطا."""
     website = (website or "").strip()
     if not website:
         raise ValueError("سایتِ این رقیب ثبت نشده است.")
@@ -434,6 +457,7 @@ def normalise_site(website: str) -> str:
 
 
 def same_site(url: str, base: str) -> bool:
+    """True اگر دو نشانی میزبانِ یکسان (بدونِ www) دارند."""
     a = urlparse(url).netloc.lower().removeprefix("www.")
     b = urlparse(base).netloc.lower().removeprefix("www.")
     return bool(a) and a == b
@@ -448,6 +472,7 @@ def parse_sitemap(xml: str) -> tuple[list[str], list[str]]:
 
 
 def links_in(html: str, base_url: str) -> list[str]:
+    """پیوندهای هم‌سایتِ یک صفحه را (مطلق، بدونِ تکرار) برمی‌گرداند."""
     out, seen = [], set()
     for href in re.findall(r'href=["\']([^"\'#]+)["\']', html or "", re.I):
         url = urljoin(base_url, html_lib.unescape(href.strip()))
@@ -481,6 +506,10 @@ def rank_child_sitemaps(children: list[str]) -> list[str]:
 
 @dataclass
 class CrawlReport:
+    """گزارشِ یک خزش (dataclass): سایت، محصولات، صفحه‌های دریافت‌شده، نامزدها، وضعیتِ robots،
+    sitemapها، روشِ کشف، خطاها و …
+    """
+
     site: str
     products: list[dict] = field(default_factory=list)
     pages_fetched: int = 0
@@ -494,6 +523,7 @@ class CrawlReport:
     stopped: str = ""
 
     def as_dict(self) -> dict:
+        """گزارش را به dict تبدیل می‌کند."""
         return {
             "site": self.site, "products_found": len(self.products),
             "pages_fetched": self.pages_fetched, "candidates": self.candidates,
@@ -508,6 +538,7 @@ class _Fetcher:
     """One session, one politeness clock, robots checked before every GET."""
 
     def __init__(self, base: str, delay: float, timeout: int, session=None):
+        """دریافت‌کنندهٔ مؤدب (پایه، تأخیر، timeout و نشستِ اختیاری)."""
         self.base = base
         self.delay = delay
         self.timeout = timeout
@@ -524,12 +555,14 @@ class _Fetcher:
         self.robots_sitemaps: list[str] = []
 
     def _wait(self):
+        """بینِ درخواست‌ها فاصلهٔ مؤدبانه (`delay`) را رعایت می‌کند."""
         gap = time.monotonic() - self._last
         if gap < self.delay:
             time.sleep(self.delay - gap)
         self._last = time.monotonic()
 
     def load_robots(self):
+        """robots.txt را می‌خواند و پارس می‌کند؛ نبودن/خطا ⇒ وضعیت «unknown»."""
         url = urljoin(self.base, "/robots.txt")
         try:
             self._wait()
@@ -558,12 +591,14 @@ class _Fetcher:
         ]
 
     def allowed(self, url: str) -> bool:
+        """آیا robots.txt اجازهٔ دریافتِ این نشانی را می‌دهد؟"""
         try:
             return self.robots.can_fetch(USER_AGENT, url) and self.robots.can_fetch("*", url)
         except Exception:  # noqa: BLE001
             return True
 
     def crawl_delay(self) -> float | None:
+        """تأخیرِ درخواستیِ robots.txt (ثانیه) یا None."""
         try:
             value = self.robots.crawl_delay(USER_AGENT) or self.robots.crawl_delay("*")
             return float(value) if value else None
@@ -571,6 +606,7 @@ class _Fetcher:
             return None
 
     def get(self, url: str) -> requests.Response | None:
+        """صفحه را (با رعایتِ تأخیر) می‌گیرد؛ خطا ⇒ None."""
         self._wait()
         response = self.session.get(url, timeout=self.timeout, stream=True)
         content = response.raw.read(MAX_BYTES + 1, decode_content=True)
@@ -606,6 +642,7 @@ def crawl(
         fetch.delay = max(fetch.delay, min(fetch.crawl_delay(), 10.0))
 
     def note(label):
+        """پیشرفتِ خزش را (تعداد محصول، سقف، برچسب) به `progress` گزارش می‌دهد."""
         if progress:
             progress(len(report.products), max_pages, label)
 

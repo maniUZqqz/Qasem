@@ -1,4 +1,8 @@
-"""Payment tests.
+"""آزمون‌های «billing» — موضوع: payments (24 آزمون در 2 کلاس).
+کلاس‌ها: PaymentFlowTests، ProviderAvailabilityTests.
+اجرا: `python manage.py test apps.billing.tests_payments`
+
+Payment tests.
 
 Weighted toward the ways money code goes wrong rather than the happy path:
 double callbacks, amount tampering, a gateway that says paid for the wrong
@@ -34,7 +38,10 @@ CALLBACK = "http://testserver/api/v1/payments/callback/"
     },
 )
 class PaymentFlowTests(TestCase):
+    """مجموعهٔ آزمون‌های «Payment Flow Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.user = User.objects.create_user("shopkeeper", password="x")
         self.store = Store.objects.create(owner=self.user, name="فروشگاه تست")
         self.plan = Plan.objects.create(
@@ -45,6 +52,7 @@ class PaymentFlowTests(TestCase):
         )
 
     def _start(self, plan=None):
+        """ابزارِ کمکیِ آزمون: start."""
         return start_payment(
             store=self.store, plan=plan or self.plan,
             provider_key="sandbox", callback_url=CALLBACK, actor=self.user,
@@ -53,6 +61,7 @@ class PaymentFlowTests(TestCase):
     # ------------------------------------------------------------- basics
 
     def test_start_creates_pending_payment_with_plan_price(self):
+        """آزمون: start creates pending payment with plan price."""
         payment, url = self._start()
         self.assertEqual(payment.status, Payment.Status.PENDING)
         self.assertEqual(payment.amount_toman, self.plan.price_toman)
@@ -65,11 +74,13 @@ class PaymentFlowTests(TestCase):
         self.assertEqual(payment.amount_toman, 1_490_000)
 
     def test_free_plan_cannot_be_paid_for(self):
+        """آزمون: free plan cannot be paid for. خطای مورد انتظار: PaymentError."""
         free = Plan.objects.create(slug="free", name="رایگان", price_toman=0, is_public=True)
         with self.assertRaises(PaymentError):
             self._start(free)
 
     def test_successful_payment_activates_subscription(self):
+        """آزمون: successful payment activates subscription."""
         payment, _ = self._start()
         verified = verify_payment(token=payment.token)
 
@@ -101,12 +112,14 @@ class PaymentFlowTests(TestCase):
         )
 
     def test_unknown_token_is_rejected(self):
+        """آزمون: unknown token is rejected. خطای مورد انتظار: PaymentError."""
         with self.assertRaises(PaymentError):
             verify_payment(token="never-existed")
 
     # ---------------------------------------------------------- failure
 
     def test_declined_payment_does_not_activate(self):
+        """آزمون: declined payment does not activate."""
         payment, _ = self._start()
         # the sandbox treats a -fail suffix as a decline
         payment.token = payment.token + "-fail"
@@ -131,6 +144,7 @@ class PaymentFlowTests(TestCase):
         self.assertFalse(Subscription.objects.filter(store=self.store).exists())
 
     def test_failed_payment_is_not_retried_into_success(self):
+        """آزمون: failed payment is not retried into success."""
         payment, _ = self._start()
         payment.status = Payment.Status.FAILED
         payment.save(update_fields=["status"])
@@ -155,6 +169,7 @@ class PaymentFlowTests(TestCase):
         )
 
     def test_upgrade_records_the_plan_change(self):
+        """آزمون: upgrade records the plan change."""
         first, _ = self._start(self.cheap)
         verify_payment(token=first.token)
         second, _ = self._start(self.plan)
@@ -170,6 +185,7 @@ class PaymentFlowTests(TestCase):
     # ------------------------------------------------------------- grace
 
     def test_expired_subscription_still_works_during_grace(self):
+        """آزمون: expired subscription still works during grace."""
         payment, _ = self._start()
         verify_payment(token=payment.token)
         sub = Subscription.objects.get(store=self.store)
@@ -182,6 +198,7 @@ class PaymentFlowTests(TestCase):
         self.assertTrue(sub.is_usable)
 
     def test_grace_eventually_runs_out(self):
+        """آزمون: grace eventually runs out."""
         payment, _ = self._start()
         verify_payment(token=payment.token)
         sub = Subscription.objects.get(store=self.store)
@@ -205,6 +222,7 @@ class PaymentFlowTests(TestCase):
     # ------------------------------------------------------------ manual
 
     def test_manual_transfer_never_self_confirms(self):
+        """آزمون: manual transfer never self confirms."""
         payment, url = start_payment(
             store=self.store, plan=self.plan, provider_key="manual",
             callback_url=CALLBACK, actor=self.user,
@@ -216,6 +234,7 @@ class PaymentFlowTests(TestCase):
         self.assertFalse(Subscription.objects.filter(store=self.store).exists())
 
     def test_manual_transfer_activates_when_a_human_confirms(self):
+        """آزمون: manual transfer activates when a human confirms."""
         payment, _ = start_payment(
             store=self.store, plan=self.plan, provider_key="manual",
             callback_url=CALLBACK, actor=self.user,
@@ -231,11 +250,13 @@ class PaymentFlowTests(TestCase):
     # ------------------------------------------------------------ refund
 
     def test_refund_requires_a_paid_payment(self):
+        """آزمون: refund requires a paid payment. خطای مورد انتظار: PaymentError."""
         payment, _ = self._start()
         with self.assertRaises(PaymentError):
             refund(payment, actor=self.user, reason="nope")
 
     def test_refund_is_recorded_with_a_reason(self):
+        """آزمون: refund is recorded with a reason."""
         payment, _ = self._start()
         # verify_payment returns the fresh row; the local one is now stale
         paid = verify_payment(token=payment.token)
@@ -269,6 +290,7 @@ class PaymentFlowTests(TestCase):
         self.assertNotIn(BillingEvent.Kind.RENEWED, kinds)
 
     def test_second_payment_reads_as_renewal(self):
+        """آزمون: second payment reads as renewal."""
         first, _ = self._start()
         verify_payment(token=first.token)
         second, _ = self._start()
@@ -295,6 +317,7 @@ class PaymentFlowTests(TestCase):
         self.assertGreaterEqual(sub.days_left, 38)
 
     def test_every_step_leaves_an_audit_trail(self):
+        """آزمون: every step leaves an audit trail."""
         payment, _ = self._start()
         verify_payment(token=payment.token)
         kinds = set(
@@ -307,11 +330,14 @@ class PaymentFlowTests(TestCase):
 
 @override_settings(DEBUG=False, UPMARKET_PAYMENT={"MANUAL_ACCOUNT_INFO": "IR-X"})
 class ProviderAvailabilityTests(TestCase):
+    """مجموعهٔ آزمون‌های «Provider Availability Tests» (پایه: TestCase)."""
+
     def test_sandbox_is_not_offered_in_production(self):
         """A test gateway reachable in production is a way to get free plans."""
         keys = {p.key for p in available_providers()}
         self.assertNotIn("sandbox", keys)
 
     def test_unconfigured_gateway_is_refused_rather_than_half_working(self):
+        """آزمون: unconfigured gateway is refused rather than half working. خطای مورد انتظار: PaymentError."""
         with self.assertRaises(PaymentError):
             get_provider("zarinpal")

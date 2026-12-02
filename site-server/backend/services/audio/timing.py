@@ -1,4 +1,8 @@
-"""Say the product's name when the product is on screen.
+"""«نامِ محصول را وقتی بگو که محصول روی صحنه است»: گفتارِ هر صحنه از اولین فریم شروع می‌شود ولی ویدیو
+محصول را دیرتر نشان می‌دهد؛ `plan` شیفتِ لازم را می‌یابد (`appearance`، `name_time`، `speech_span`)
+و `shift_clip` اعمال می‌کند.
+
+Say the product's name when the product is on screen.
 
 Each scene's narration starts at the scene's first frame. Wan, meanwhile,
 reveals the product whenever the camera move gets there — often a second or
@@ -53,12 +57,15 @@ MIN_INLIERS = 12
 
 @dataclass
 class Alignment:
+    """نتیجهٔ همترازی: چقدر گفتار شیفت شود، لحظهٔ ظاهرشدنِ محصول، لحظهٔ گفتنِ نام و یادداشت."""
+
     shift: float = 0.0
     appear: float | None = None
     said: float | None = None
     note: str = ""
 
     def as_dict(self) -> dict:
+        """نتیجهٔ همترازی را به dict (گردشده) تبدیل می‌کند."""
         return {
             "shift": round(self.shift, 2),
             "appear": None if self.appear is None else round(self.appear, 2),
@@ -120,6 +127,7 @@ _WORD = re.compile(r"[\w‌]+", re.UNICODE)
 
 
 def _norm(word: str) -> str:
+    """واژه را برای مقایسه یکدست می‌کند (ك/ي/ى ⇒ ک/ی، حذفِ نیم‌فاصله، حروفِ کوچک)."""
     table = str.maketrans({"ك": "ک", "ي": "ی", "ى": "ی", "‌": ""})
     return word.translate(table).lower()
 

@@ -1,4 +1,8 @@
-"""The checklist has to describe reality, or it is worse than nothing.
+"""آزمون‌های «stores» — موضوع: onboarding (19 آزمون در 2 کلاس).
+کلاس‌ها: ChecklistTests، OnboardingAPITests.
+اجرا: `python manage.py test apps.stores.tests_onboarding`
+
+The checklist has to describe reality, or it is worse than nothing.
 
 A store that already added products and then sees "add your first product"
 learns that the checklist is decoration and stops reading it — which is the
@@ -19,14 +23,19 @@ NO_PUBLISHING = {"NOVINHUB_TOKEN": "", "N8N_WEBHOOK_URL": ""}
 
 @override_settings(UPMARKET_AI=NO_PUBLISHING)
 class ChecklistTests(TestCase):
+    """مجموعهٔ آزمون‌های «Checklist Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.owner = User.objects.create_user("onboard-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه تازه")
 
     def _keys_done(self):
+        """ابزارِ کمکیِ آزمون: keys done."""
         return {s.key for s in onboarding.steps(self.store) if s.done}
 
     def test_a_brand_new_store_has_nothing_done(self):
+        """آزمون: a brand new store has nothing done."""
         self.assertEqual(self._keys_done(), set())
 
     def test_the_first_suggestion_is_something_you_can_actually_finish(self):
@@ -35,10 +44,12 @@ class ChecklistTests(TestCase):
         self.assertEqual(nxt["blocked_by"], [])
 
     def test_adding_a_product_ticks_exactly_that_step(self):
+        """آزمون: adding a product ticks exactly that step."""
         Product.objects.create(store=self.store, name="کفش", price=100)
         self.assertEqual(self._keys_done(), {"first_product"})
 
     def test_writing_a_brand_voice_counts(self):
+        """آزمون: writing a brand voice counts."""
         self.store.profile.tone = "دوستانه"
         self.store.profile.save()
         self.assertIn("brand_voice", self._keys_done())
@@ -50,6 +61,7 @@ class ChecklistTests(TestCase):
         self.assertEqual(rows["analysis"].blocked_by, ["product_photo"])
 
     def test_a_photo_unblocks_analysis(self):
+        """آزمون: a photo unblocks analysis."""
         from django.core.files.uploadedfile import SimpleUploadedFile
 
         from apps.products.models import ProductImage
@@ -64,11 +76,13 @@ class ChecklistTests(TestCase):
         self.assertEqual(rows["analysis"].blocked_by, [])
 
     def test_analysis_of_any_product_counts(self):
+        """آزمون: analysis of any product counts."""
         product = Product.objects.create(store=self.store, name="کفش", price=100)
         ProductIntelligence.objects.create(product=product)
         self.assertIn("analysis", self._keys_done())
 
     def test_content_counts_whichever_kind_it_is(self):
+        """آزمون: content counts whichever kind it is."""
         Caption.objects.create(
             store=self.store,
             product=Product.objects.create(store=self.store, name="کفش", price=100),
@@ -97,6 +111,7 @@ class ChecklistTests(TestCase):
         self.assertNotIn("data_policy", self._keys_done())
 
     def test_acknowledging_the_policy_counts(self):
+        """آزمون: acknowledging the policy counts."""
         from django.utils import timezone
 
         StoreAIPolicy.objects.create(
@@ -112,11 +127,13 @@ class ChecklistTests(TestCase):
             self.assertIn("publishing", self._keys_done())
 
     def test_a_store_specific_token_counts_too(self):
+        """آزمون: a store specific token counts too."""
         self.store.profile.novinhub_token = "own-token"
         self.store.profile.save()
         self.assertIn("publishing", self._keys_done())
 
     def test_progress_is_counted_from_rows_not_from_clicks(self):
+        """آزمون: progress is counted from rows not from clicks."""
         summary = onboarding.summary(self.store)
         self.assertEqual(summary["done_count"], 0)
         self.assertEqual(summary["total"], len(summary["steps"]))
@@ -131,12 +148,16 @@ class ChecklistTests(TestCase):
 
 @override_settings(UPMARKET_AI=NO_PUBLISHING)
 class OnboardingAPITests(TestCase):
+    """مجموعهٔ آزمون‌های «Onboarding APITests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.owner = User.objects.create_user("ob-api-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه API")
         self.url = f"/api/v1/stores/{self.store.id}/onboarding/"
 
     def test_the_owner_sees_the_checklist(self):
+        """آزمون: the owner sees the checklist."""
         self.client.force_login(self.owner)
         body = self.client.get(self.url).json()
         self.assertEqual(body["done_count"], 0)
@@ -153,9 +174,11 @@ class OnboardingAPITests(TestCase):
         self.assertEqual(self.client.get(self.url).status_code, 200)
 
     def test_a_stranger_gets_404(self):
+        """آزمون: a stranger gets 404. وضعیتِ مورد انتظار: 404."""
         stranger = User.objects.create_user("ob-stranger", password="x")
         self.client.force_login(stranger)
         self.assertEqual(self.client.get(self.url).status_code, 404)
 
     def test_anonymous_is_rejected(self):
+        """آزمون: anonymous is rejected."""
         self.assertIn(self.client.get(self.url).status_code, (401, 403))

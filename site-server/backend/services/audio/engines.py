@@ -1,4 +1,8 @@
-"""Which engine answers, for voice, sound and noise removal.
+"""«کدام موتور جواب می‌دهد» برای سه نقش: گویندگی، فضاسازی/صدا و نویزگیری. کدِ کسب‌وکار فقط نقش را
+می‌خواهد و `resolve`/`require` موتورِ مناسب (محلی یا API، به‌ترتیبِ اولویت و سیاستِ داده) را می‌دهد؛
+خطا: `NoEngine`.
+
+Which engine answers, for voice, sound and noise removal.
 
 Business code asks for a role — "I need a voice", "I need rain", "clean this
 recording" — and gets an ordered list of engines to try. It never learns
@@ -66,6 +70,7 @@ class Engine:
 
     @property
     def is_local(self) -> bool:
+        """True اگر نوعِ موتور محلی (روی همین ماشین) باشد."""
         return self.kind in LOCAL_KINDS
 
     def voice(self, language: str = "fa", gender: str = "male") -> str:
@@ -77,6 +82,7 @@ class Engine:
         return chosen or self.voice_fa or self.voice_fa_female
 
     def has_voice(self, language: str, gender: str) -> bool:
+        """آیا این موتور برای زبان و جنسیتِ خواسته صدا تعریف کرده است؟"""
         if language == "en":
             return bool(self.voice_en_female if gender == "female" else self.voice_en)
         return bool(self.voice_fa_female if gender == "female" else self.voice_fa)
@@ -99,11 +105,13 @@ def models_dir() -> Path:
 
 
 def piper_model_path(name: str) -> Path:
+    """مسیرِ فایلِ مدلِ Piper (`models/piper/<name>.onnx`)؛ نامِ پیش‌فرض `fa_IR-gyro-medium`."""
     name = (name or "fa_IR-gyro-medium").removesuffix(".onnx")
     return models_dir() / "piper" / f"{name}.onnx"
 
 
 def deepfilter_binary() -> Path | None:
+    """مسیرِ برنامهٔ DeepFilter (از تنظیمات یا پوشهٔ مدل‌ها) یا None اگر نصب نیست."""
     configured = settings.UPMARKET_AI.get("DEEPFILTER_BIN")
     if configured and Path(configured).is_file():
         return Path(configured)
@@ -253,6 +261,7 @@ def _defaults(role: str) -> list[Engine]:
 
 
 def _from_row(row) -> Engine:
+    """ردیفِ `AudioEngine` دیتابیس را به شیِ سبکِ `Engine` تبدیل می‌کند."""
     return Engine(
         role=row.role, kind=row.kind, name=row.name, priority=row.priority,
         base_url=row.base_url, api_key=row.api_key, model_name=row.model_name,
@@ -304,6 +313,7 @@ class Resolution:
     skipped: list[tuple[Engine, str]]
 
     def explain(self) -> str:
+        """دلیلِ کنارگذاشتنِ موتورهای ردشده را به یک جملهٔ فارسی می‌آورد (نامِ موتور: دلیل)."""
         return "؛ ".join(f"{e.name}: {why}" for e, why in self.skipped)
 
 

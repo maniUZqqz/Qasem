@@ -1,4 +1,7 @@
-"""Choosing the background music by what the video IS — mood, tempo, energy — instead of "the newest track in the library".
+"""انتخابِ موسیقیِ زمینه بر اساسِ «آنچه ویدیو هست» (حال‌وهوا، تمپو، انرژی) نه «تازه‌ترین آهنگِ
+کتابخانه»: `mood_scores`، `target_for`، `describe_track`، `score`، `rank`، `loop_plan`.
+
+Choosing the background music by what the video IS — mood, tempo, energy — instead of "the newest track in the library".
 
 The same words an editor uses: a calm talking video wants a quiet instrumental that stays out of the way; a fast sale reel wants an
 up-tempo energetic track whose beats the cuts can land on; a luxury product film wants slow and dramatic.  The target comes from facts the

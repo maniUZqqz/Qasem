@@ -1,4 +1,7 @@
-"""The director's vocabulary: what a tool is, how its parameters are checked, and what a tool may ask of the world.
+"""واژگانِ کارگردان: «ابزار» چیست، پارامترهایش چگونه سنجیده می‌شود و ابزار از دنیا چه می‌تواند بخواهد:
+`Param`، `ToolSpec`، `StepError`، `clean_params`، `Ctx`.
+
+The director's vocabulary: what a tool is, how its parameters are checked, and what a tool may ask of the world.
 
 A **tool call** is `{"tool": "<name>", "params": {...}, "why": "<one Persian sentence>"}`. A **plan** is a list of them. The
 catalogue (`tools.TOOLS`) is *exactly the timeline operations the manual editor has*, so whatever the director does, a person
@@ -18,6 +21,10 @@ KINDS = ("num", "int", "bool", "choice", "text", "ref", "clip", "list")
 
 @dataclass
 class Param:
+    """توصیفِ یک پارامترِ ابزار (dataclass): نام، عنوانِ فارسی، نوع، پیش‌فرض، حدود، گزینه‌ها،
+    اجباری‌بودن، یک‌خطیِ انگلیسی برای مدل و واحد.
+    """
+
     name: str
     title: str                     # Persian label shown in the plan editor
     kind: str = "num"
@@ -31,6 +38,7 @@ class Param:
     max_len: int = 200
 
     def as_dict(self) -> dict:
+        """پارامتر را به dict برای کاتالوگ و رابط درمی‌آورد."""
         out = {"name": self.name, "title": self.title, "kind": self.kind, "required": self.required, "unit": self.unit}
         if self.default is not None:
             out["default"] = self.default
@@ -45,6 +53,10 @@ class Param:
 
 @dataclass
 class ToolSpec:
+    """مشخصاتِ یک ابزارِ کارگردان (dataclass): نام، عنوانِ فارسی، گروه (ساختار/متن/تصویر/صدا)،
+    پارامترها، یک‌خطیِ مدل، تابعِ توصیفِ جملهٔ گام و تابعِ اجرا.
+    """
+
     name: str
     title: str                     # Persian
     group: str                     # structure | text | visual | audio
@@ -54,6 +66,7 @@ class ToolSpec:
     fn: Callable | None = None
 
     def as_dict(self) -> dict:
+        """ابزار را به dict برای رابط (نام، عنوان، گروه، پارامترها) درمی‌آورد."""
         return {"tool": self.name, "title": self.title, "group": self.group, "does": self.does,
                 "params": [p.as_dict() for p in self.params]}
 

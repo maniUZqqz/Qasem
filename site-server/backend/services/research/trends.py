@@ -1,4 +1,7 @@
-"""What people are talking about right now. §6 of `ایده‌ها پنل.md`.
+"""«الان مردم دربارهٔ چه حرف می‌زنند؟» (بند ۶ ایده‌ها): منبعِ ترندها (RSS گوگل‌ترندز و …) و آنچه عمداً
+وانمود نمی‌کنیم؛ `fetch`، `fetch_region`، `parse_rss`، `expand`؛ خطا: `TrendsUnavailable`.
+
+What people are talking about right now. §6 of `ایده‌ها پنل.md`.
 
 **Where these actually come from, and what we refuse to pretend.**
 
@@ -95,6 +98,7 @@ class TrendsUnavailable(Exception):
 
 
 def _clean(text: str | None) -> str:
+    """برچسب‌های HTML را از متن حذف می‌کند و دو سر را می‌برد."""
     return _TAG.sub("", text or "").strip()
 
 

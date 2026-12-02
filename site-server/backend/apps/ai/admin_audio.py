@@ -1,4 +1,7 @@
-"""Admin for sound — the one place voice, ambience and noise removal are switched.
+"""ادمینِ «صدا»: انتخابِ موتورِ صدا برای هر نقش (راوی، فضاسازی، نویزگیر)، ترکیبِ صدا (AudioMix) و
+کتابخانهٔ صداهای واقعی (SoundClip)؛ دکمهٔ «آزمون» هر موتور را با یک نمونهٔ صوتی می‌سنجد.
+
+Admin for sound — the one place voice, ambience and noise removal are switched.
 
 Three screens:
 
@@ -34,18 +37,21 @@ SAMPLE_TEXT_EN = "Hello! This is a sample of the UpMarket narrator. Free deliver
 
 
 def _media_url(path: Path) -> str:
+    """نشانیِ وبِ یک فایلِ رسانه‌ای (`MEDIA_URL` + مسیرِ نسبی)."""
     from services.media import files as media
 
     return f"{settings.MEDIA_URL}{media.media_rel(path)}"
 
 
 def _test_dir() -> Path:
+    """پوشهٔ فایل‌های آزمونِ صدا (`MEDIA_ROOT/audio_tests`)؛ اگر نبود ساخته می‌شود."""
     folder = Path(settings.MEDIA_ROOT) / "audio_tests"
     folder.mkdir(parents=True, exist_ok=True)
     return folder
 
 
 def _player(url: str) -> str:
+    """تگِ `<audio controls>` امن (format_html) برای پخشِ یک نمونه در ادمین."""
     return format_html(
         '<audio controls preload="none" src="{}" style="height:28px;vertical-align:middle"></audio> '
         '<a href="{}" target="_blank">دانلود</a>', url, url,
@@ -67,10 +73,13 @@ class AudioEngineForm(forms.ModelForm):
     )
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: مدلِ AudioEngine؛ فیلدها __all__."""
+
         model = AudioEngine
         fields = "__all__"
 
     def clean_api_key(self):
+        """کلیدِ API: اگر خالی بماند کلیدِ قبلی حفظ می‌شود و مقدارِ `-` یعنی «پاک کن»."""
         value = (self.cleaned_data.get("api_key") or "").strip()
         if value == "-":
             return ""
@@ -81,6 +90,15 @@ class AudioEngineForm(forms.ModelForm):
 
 @admin.register(AudioEngine)
 class AudioEngineAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ مدل «AudioEngine».
+    گوینده، صدای محیط و افکت، و حذف نویز — هرکدام از کجا می‌آید. «فعال» را تیک بزنید و «اولویت» را
+    بدهید: کمترین عدد اول امتحان می‌شود و اگر کار نکرد، بعدی جایش را می‌گیرد. «آزمایش» یک نمونه‌ی
+    واقعی می‌سازد تا با گوش انتخاب کنید.
+    ستون‌ها: role، name، kind، where، priority، is_active، readiness_badge، health_badge؛ جست‌وجو:
+    name، model_name، voice_fa؛ فیلتر: role، kind، is_active؛ اقدام‌ها: test_engine، make_primary،
+    activate، deactivate.
+    """
+
     name_en = "Audio engines"
     description = (
         "گوینده، صدای محیط و افکت، و حذف نویز — هرکدام از کجا می‌آید. «فعال» را تیک بزنید "
@@ -142,15 +160,20 @@ class AudioEngineAdmin(admin.ModelAdmin):
 
     @admin.display(description="اجرا روی")
     def where(self, obj):
+        """ستونِ محاسبه‌ایِ ادمین «اجرا روی»: `'🖥️ همین سیستم (آفلاین)' if obj.is_local else '☁️ سرویس بیرونی'`."""
         return "🖥️ همین سیستم (آفلاین)" if obj.is_local else "☁️ سرویس بیرونی"
 
     def _readiness(self, obj):
+        """آمادگیِ موتور (نصب بودنِ مدل/کلید/ماشین) را از `services.audio.engines.readiness` می‌گیرد."""
         from services.audio import engines
 
         return engines.readiness(engines._from_row(obj))
 
     @admin.display(description="آماده؟")
     def readiness_badge(self, obj):
+        """ستونِ محاسبه‌ایِ ادمین «آماده؟»: `format_html('<span style="color:#b26b00" title="{}">●
+        {}</span>', why, why[:60])`.
+        """
         ok, why = self._readiness(obj)
         if ok:
             return format_html('<span style="color:#0a0">● آماده</span>')
@@ -158,6 +181,7 @@ class AudioEngineAdmin(admin.ModelAdmin):
 
     @admin.display(description="آمادگی")
     def readiness_detail(self, obj):
+        """فیلدِ محاسبه‌ایِ فقط‌خواندنیِ ادمین «آمادگی»: `'آماده است.' if ok else why`."""
         if not obj.pk:
             return "بعد از ذخیره نشان داده می‌شود."
         ok, why = self._readiness(obj)
@@ -165,6 +189,9 @@ class AudioEngineAdmin(admin.ModelAdmin):
 
     @admin.display(description="آخرین آزمایش")
     def health_badge(self, obj):
+        """ستونِ محاسبه‌ایِ ادمین «آخرین آزمایش»: `format_html('<span style="color:#c00" title="{}">●
+        خطا</span>', obj.last_error[…`.
+        """
         if obj.is_healthy is None:
             return format_html('<span style="color:#888">آزمایش نشده</span>')
         if obj.is_healthy:
@@ -175,6 +202,9 @@ class AudioEngineAdmin(admin.ModelAdmin):
 
     @admin.action(description="آزمایش — یک نمونه‌ی واقعی بساز")
     def test_engine(self, request, queryset):
+        """اقدامِ دسته‌جمعیِ ادمین «آزمایش — یک نمونه‌ی واقعی بساز»: روی رکوردهای انتخاب‌شده اعمال
+        می‌شود (پیام نتیجه به کاربر نمایش داده می‌شود).
+        """
         for row in queryset:
             try:
                 detail = self._run_test(row)
@@ -187,6 +217,9 @@ class AudioEngineAdmin(admin.ModelAdmin):
             row.save(update_fields=["is_healthy", "last_error", "checked_at"])
 
     def _run_test(self, row) -> str:
+        """موتور را آزمایش می‌کند (راوی یا فضاسازی) و پیامِ نتیجه (HTML) را برمی‌گرداند؛ ناآماده بودن ⇒
+        `RuntimeError` با دلیل.
+        """
         from services.audio import engines
 
         engine = engines._from_row(row)
@@ -201,6 +234,7 @@ class AudioEngineAdmin(admin.ModelAdmin):
         return self._test_denoise(engine, folder)
 
     def _test_voice(self, engine, folder: Path) -> str:
+        """یک جملهٔ نمونه را با صدای موتور می‌سازد (پس‌پردازش + زمان‌سنجی) و پخش‌کننده را در پیام می‌گذارد."""
         import time
 
         from services.audio import polish, tts
@@ -223,6 +257,7 @@ class AudioEngineAdmin(admin.ModelAdmin):
         return format_html(" · ".join(["{}"] * len(parts)), *parts)
 
     def _test_sound(self, engine, folder: Path) -> str:
+        """یک صدای فضاسازی نمونه از موتور/کتابخانه می‌سازد یا پیدا می‌کند و نتیجه را نشان می‌دهد."""
         from services.audio import soundscape
 
         work = folder / f"sound{engine.row_id}"
@@ -284,6 +319,9 @@ class AudioEngineAdmin(admin.ModelAdmin):
 
     @admin.action(description="این را اول کن (اولویت اول در نقش خودش)")
     def make_primary(self, request, queryset):
+        """اقدامِ دسته‌جمعیِ ادمین «این را اول کن (اولویت اول در نقش خودش)»: روی رکوردهای انتخاب‌شده
+        اعمال می‌شود (پیام نتیجه به کاربر نمایش داده می‌شود).
+        """
         for row in queryset:
             others = AudioEngine.objects.filter(role=row.role).exclude(pk=row.pk).order_by("priority", "id")
             row.priority, row.is_active = 1, True
@@ -296,15 +334,27 @@ class AudioEngineAdmin(admin.ModelAdmin):
 
     @admin.action(description="فعال کردن")
     def activate(self, request, queryset):
+        """اقدامِ دسته‌جمعیِ ادمین «فعال کردن»: روی رکوردهای انتخاب‌شده اعمال می‌شود (پیام نتیجه به
+        کاربر نمایش داده می‌شود).
+        """
         self.message_user(request, f"{queryset.update(is_active=True)} موتور فعال شد.")
 
     @admin.action(description="غیرفعال کردن")
     def deactivate(self, request, queryset):
+        """اقدامِ دسته‌جمعیِ ادمین «غیرفعال کردن»: روی رکوردهای انتخاب‌شده اعمال می‌شود (پیام نتیجه به
+        کاربر نمایش داده می‌شود).
+        """
         self.message_user(request, f"{queryset.update(is_active=False)} موتور غیرفعال شد.")
 
 
 @admin.register(AudioMix)
 class AudioMixAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ مدل «AudioMix».
+    بلندی هر لایه‌ی صدا زیر صدای گوینده، و اینکه کدام لایه روشن باشد. همه‌ی اعداد «بلندی هدف» به
+    LUFS هستند، نه افزایش صدا: هر لایه جدا به عدد خودش می‌رسد و بعد روی هم می‌آید — گوینده بالا،
+    افکت زیرش، صدای محیط زیرتر و پس‌زمینه‌ی آپلودی فروشگاه از همه پایین‌تر.
+    """
+
     name_en = "Audio mix"
     description = (
         "بلندی هر لایه‌ی صدا زیر صدای گوینده، و اینکه کدام لایه روشن باشد. همه‌ی اعداد "
@@ -329,20 +379,27 @@ class AudioMixAdmin(admin.ModelAdmin):
     ]
 
     def has_add_permission(self, request):
+        """اجازهٔ «افزودن» را کنترل می‌کند."""
         return not AudioMix.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
+        """اجازهٔ «حذف» را کنترل می‌کند."""
         return False
 
 
 class SoundClipForm(forms.ModelForm):
+    """فرمِ ادمینِ یک «کلیپِ صدا» با فهرستِ دسته‌ها از کاتالوگِ soundscape."""
+
     category = forms.ChoiceField(label="دسته")
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: مدلِ SoundClip؛ فیلدها __all__."""
+
         model = SoundClip
         fields = "__all__"
 
     def __init__(self, *args, **kwargs):
+        """گزینه‌های فیلدِ «دسته» را از `soundscape.CATALOGUE` پر می‌کند."""
         super().__init__(*args, **kwargs)
         from services.audio.soundscape import CATALOGUE
 
@@ -354,6 +411,15 @@ class SoundClipForm(forms.ModelForm):
 
 @admin.register(SoundClip)
 class SoundClipAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ مدل «SoundClip».
+    صداهای واقعی‌ای که صدای محیط و افکت‌های ویدیو از آن‌ها برداشته می‌شود — همه روی همین سیستم و
+    آفلاین. فایل خودتان را هم می‌توانید آپلود کنید: موقع ذخیره، سکوت ابتدا و انتهایش بریده و
+    بلندی‌اش یکسان می‌شود.
+    ستون‌ها: category_label، title، duration، loudness_lufs، origin، licence، is_active، player؛
+    جست‌وجو: title، creator، category؛ فیلتر: category، origin، is_active، licence؛ اقدام‌ها:
+    fetch_more.
+    """
+
     name_en = "Sound library"
     description = (
         "صداهای واقعی‌ای که صدای محیط و افکت‌های ویدیو از آن‌ها برداشته می‌شود — همه روی "
@@ -376,6 +442,7 @@ class SoundClipAdmin(admin.ModelAdmin):
 
     @admin.display(description="دسته")
     def category_label(self, obj):
+        """ستونِ محاسبه‌ایِ ادمین «دسته»: `kind.label if kind else obj.category`."""
         from services.audio.soundscape import CATALOGUE
 
         kind = CATALOGUE.get(obj.category)
@@ -383,6 +450,9 @@ class SoundClipAdmin(admin.ModelAdmin):
 
     @admin.display(description="پخش")
     def player(self, obj):
+        """ستونِ محاسبه‌ایِ ادمین «پخش»: `format_html('<audio controls preload="none" src="{}"
+        style="height:28px"></audi…`.
+        """
         if not obj.file:
             return "—"
         return format_html(
@@ -425,6 +495,9 @@ class SoundClipAdmin(admin.ModelAdmin):
 
     @admin.action(description="دو صدای دیگر برای همین دسته‌ها از Freesound (CC0) بیاور")
     def fetch_more(self, request, queryset):
+        """اقدامِ دسته‌جمعیِ ادمین «دو صدای دیگر برای همین دسته‌ها از Freesound (CC0) بیاور»: روی
+        رکوردهای انتخاب‌شده اعمال می‌شود (پیام نتیجه به کاربر نمایش داده می‌شود).
+        """
         from services.audio import soundscape
 
         categories = sorted(set(queryset.values_list("category", flat=True)))

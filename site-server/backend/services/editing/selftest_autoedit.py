@@ -1,4 +1,8 @@
-"""The acceptance run of the automatic edit's node-dependent parts: what must work the moment the GPU node is online.
+"""آزمونِ پذیرشِ بخش‌های وابسته به گرهٔ ویرایشِ خودکار: چیزی که باید لحظهٔ آنلاین‌شدنِ GPU درست کار کند
+(رندرِ میکس، تشخیصِ گفتار، ماتِ پس‌زمینه): `run_render_mix`، `run_asr`، `run_matte`. با دستور
+خط‌فرمان اجرا می‌شود.
+
+The acceptance run of the automatic edit's node-dependent parts: what must work the moment the GPU node is online.
 
 Three small REAL jobs, each judged by looking at what comes back — never by the node saying "ok":
 
@@ -81,6 +85,7 @@ def _speech_like(seconds: float, seed: int = 5, amp: float = 0.3) -> np.ndarray:
 
 
 def _band_noise(lo: float, hi: float, seconds: float, amp: float = 0.3) -> np.ndarray:
+    """نویزِ باندمحدود (بین `lo` و `hi` هرتز) با دامنهٔ `amp` برای ساختِ صدای آزمایشی."""
     from scipy import signal
 
     rng = np.random.default_rng(4)
@@ -90,6 +95,7 @@ def _band_noise(lo: float, hi: float, seconds: float, amp: float = 0.3) -> np.nd
 
 
 def _write_wav(path: Path, x: np.ndarray) -> Path:
+    """آرایه را به WAV می‌نویسد."""
     with wave.open(str(path), "wb") as f:
         f.setnchannels(1)
         f.setsampwidth(2)
@@ -99,6 +105,7 @@ def _write_wav(path: Path, x: np.ndarray) -> Path:
 
 
 def _ffmpeg() -> str:
+    """مسیرِ ffmpeg."""
     from services.video.ffmpeg import FFMPEG
 
     return FFMPEG
@@ -122,6 +129,7 @@ def make_media(folder: Path) -> dict:
 def mix_project(speech_ref: str = "speech", music_ref: str = "music") -> dict:
     """The sample project: the person on camera + a music track, with NO ducking setting (the default must apply) and the social loudness on."""
     def clip(cid, ref, kind, video):
+        """dict یک کلیپِ آزمایشی (شناسه، مرجع، نوع، تصویر/صدا)."""
         return {"id": cid, "type": "media", "ref": ref, "label": ref, "kind": kind, "at": 0, "start": 0, "end": SECONDS, "src": SECONDS, "opacity": 1, "x": 0, "y": 0,
                 "width": 1, "height": 1, "volume": 1, "speed": 1, "fit": "cover", "fade_in": 0, "fade_out": 0, "audio_on": True, "has_audio": True, "effects": [],
                 "transition": None}
@@ -132,11 +140,13 @@ def mix_project(speech_ref: str = "speech", music_ref: str = "music") -> dict:
 
 
 def build_timeline(data: dict, media: dict):
+    """از dict پروژه و رسانه‌ها خط زمانِ `Timeline` می‌سازد."""
     from . import timeline as tl
 
     files = {"speech": (media["speech"], "video"), "music": (media["music"], "audio")}
 
     def resolve(ref):
+        """مسیرِ فایلِ مرجع را از `files` برمی‌گرداند (نبودن ⇒ خطا)."""
         if ref not in files:
             raise tl.TimelineError(ref)
         path, kind = files[ref]
@@ -149,12 +159,14 @@ def build_timeline(data: dict, media: dict):
 
 
 def _band_db(x: np.ndarray, lo: float, hi: float) -> float:
+    """ترازِ انرژیِ سیگنال در باندِ `[lo, hi]` به دسی‌بل."""
     spec = np.abs(np.fft.rfft(x * np.hanning(len(x)))) ** 2
     f = np.fft.rfftfreq(len(x), 1 / SR)
     return float(10 * np.log10(float(spec[(f >= lo) & (f <= hi)].sum()) / len(x) + 1e-12))
 
 
 def _probe(path: Path) -> dict:
+    """ffprobe فایل ⇒ dict."""
     import json
 
     try:
@@ -176,6 +188,7 @@ def check_mix(path) -> dict:
     rows: list[dict] = []
 
     def add(key, ok, detail):
+        """یک سطرِ نتیجهٔ بررسی (`key`، `ok`، توضیح) به فهرست می‌افزاید."""
         rows.append({"key": key, "ok": bool(ok), "detail": detail})
 
     info = _probe(path)
@@ -214,6 +227,7 @@ def check_words(words: list[dict], seconds: float, expected=None) -> dict:
 
 
 def check_matte(path, size: tuple[int, int], seconds: float) -> dict:
+    """ماتِ تولیدشده را (اندازه، مدت، نوع) می‌سنجد؛ dict نتیجه."""
     info = _probe(Path(path))
     video = info.get("video") or {}
     ok = bool(video) and abs(info.get("duration", 0) - seconds) <= 0.8 and abs(int(video.get("width") or 0) - size[0]) <= 8 and abs(int(video.get("height") or 0) - size[1]) <= 8
@@ -225,6 +239,7 @@ def check_matte(path, size: tuple[int, int], seconds: float) -> dict:
 
 
 def _node_online(capability: str) -> str:
+    """نامِ گره‌ای را که قابلیتِ `capability` دارد و آنلاین است برمی‌گرداند یا رشتهٔ خالی."""
     try:
         from apps.compute import services as compute
 
@@ -235,6 +250,7 @@ def _node_online(capability: str) -> str:
 
 
 def run_render_mix(work: Path, *, budget: float = 420.0) -> dict:
+    """رندرِ میکس روی گره را (با بودجهٔ زمانی) اجرا و صحت میکس را می‌سنجد."""
     from . import noderender
 
     media = make_media(work / "mix")
@@ -248,6 +264,7 @@ def run_render_mix(work: Path, *, budget: float = 420.0) -> dict:
 
 
 def run_asr(work: Path) -> dict:
+    """تشخیصِ گفتار روی گره را اجرا و نتیجه را می‌سنجد."""
     from . import captions
 
     try:
@@ -269,6 +286,7 @@ def run_asr(work: Path) -> dict:
 
 
 def run_matte(work: Path, *, seconds: float = 2.0) -> dict:
+    """ماتِ پس‌زمینه روی گره را اجرا و نتیجه را می‌سنجد."""
     from apps.compute import services as compute
 
     clip = work / "matte_in.mp4"

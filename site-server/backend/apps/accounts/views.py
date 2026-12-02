@@ -1,4 +1,9 @@
-"""Registration, identity, and getting back in after a forgotten password."""
+"""ویوهای احرازِ هویت: ثبت‌نام (`RegisterView`)، `MeView` (کاربرِ جاری)، سه ویوی بازیابیِ رمز و
+`SessionLoginView` (پلِ JWT ⇒ نشست).
+مسیرها در apps/accounts/urls.py؛ منطقِ بازیابی در apps/accounts/password_reset.py.
+
+Registration, identity, and getting back in after a forgotten password.
+"""
 import logging
 
 from django.conf import settings
@@ -27,18 +32,24 @@ class PasswordResetThrottle(AnonRateThrottle):
     scope = "password_reset"
 
     def allow_request(self, request, view):
+        """محدودیتِ نرخِ درخواستِ بازیابیِ رمز (ضدِ سوءاستفاده)؛ در آزمون‌ها (`IS_TEST`) همیشه اجازه می‌دهد."""
         if getattr(settings, "IS_TEST", False):
             return True
         return super().allow_request(request, view)
 
 
 class RegisterView(generics.CreateAPIView):
+    """ثبت‌نامِ عمومی (POST): کاربرِ تازه می‌سازد؛ بدونِ نیاز به ورود (AllowAny)."""
+
     serializer_class = RegisterSerializer
     permission_classes = [permissions.AllowAny]
 
 
 class MeView(APIView):
+    """GET اطلاعاتِ کاربرِ واردشده (با `UserSerializer`)؛ نیازمندِ ورود."""
+
     def get(self, request):
+        """کاربرِ جاری (`request.user`) را سریالایز کرده و برمی‌گرداند."""
         return Response(UserSerializer(request.user).data)
 
 
@@ -53,6 +64,9 @@ class PasswordResetRequestView(APIView):
     throttle_classes = [PasswordResetThrottle]
 
     def post(self, request):
+        """گامِ ۱ بازیابی: ایمیل را می‌گیرد و (در صورتِ وجودِ حساب) لینک می‌فرستد؛ برای جلوگیری از لو
+        رفتنِ ایمیل‌ها جوابِ یکسان می‌دهد. خطای ارسالِ ایمیل را صریح می‌گوید.
+        """
         email = request.data.get("email", "")
         try:
             result = password_reset.request_reset(email)
@@ -81,6 +95,9 @@ class PasswordResetCheckView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def get(self, request):
+        """گامِ ۲: `uid` و `token` را از query می‌گیرد و می‌گوید لینک هنوز معتبر است (`valid: true` +
+        نامِ کاربری) یا خطای ۴۰۰.
+        """
         try:
             user = password_reset.check_token(
                 request.query_params.get("uid", ""),
@@ -101,6 +118,9 @@ class PasswordResetConfirmView(APIView):
     throttle_classes = [PasswordResetThrottle]
 
     def post(self, request):
+        """گامِ ۳: `uid`، `token` و رمزِ تازه را می‌گیرد و رمز را عوض می‌کند. عمداً توکنِ ورود
+        برنمی‌گرداند؛ کاربر باید دوباره وارد شود.
+        """
         try:
             password_reset.confirm_reset(
                 request.data.get("uid", ""),
@@ -127,6 +147,9 @@ class SessionLoginView(APIView):
     throttle_classes = []
 
     def post(self, request):
+        """توکنِ JWT (از بدنه یا هدرِ Bearer) را می‌سنجد، برای همان کاربر نشستِ جنگو می‌سازد و به
+        `next` (فقط نشانیِ هم‌میزبان، وگرنه «/») هدایت می‌کند. توکنِ نامعتبر ⇐ ۴۰۱.
+        """
         from django.contrib.auth import login
         from django.http import HttpResponseRedirect
         from django.utils.http import url_has_allowed_host_and_scheme

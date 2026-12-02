@@ -1,4 +1,7 @@
-"""A small SOCKS5 client (RFC 1928 + RFC 1929 user/password), with no third-party package.
+"""کلاینتِ کوچکِ SOCKS5 (RFC 1928 و ۱۹۲۹ نام/رمز) بدونِ بستهٔ ثالث: برای پراکسیِ V2Ray/Xray؛ `connect`
+تونل را باز می‌کند و `requests_adapter`/`httpx_transport` آن را به requests/httpx وصل می‌کنند.
+
+A small SOCKS5 client (RFC 1928 + RFC 1929 user/password), with no third-party package.
 
 Why it is here: a V2Ray / Xray client that the owner may run on this server offers a SOCKS port (127.0.0.1:10808 and the like),
 and ``requests`` / ``httpx`` can speak SOCKS only when ``PySocks`` / ``socksio`` are installed. Those are not on the server, and
@@ -35,11 +38,13 @@ class SocksError(OSError):
     """The SOCKS handshake failed. ``kind`` is a stable key; ``code`` the SOCKS reply code when there is one."""
 
     def __init__(self, kind: str, message: str = "", code: int | None = None):
+        """خطای SOCKS با نوع، پیام و کدِ پاسخ."""
         super().__init__(message or kind)
         self.kind, self.code, self.detail = kind, code, message
 
 
 def _recv(sock: socket.socket, n: int) -> bytes:
+    """دقیقاً `n` بایت از سوکت می‌خواند (قطعِ اتصال ⇒ خطا)."""
     data = b""
     while len(data) < n:
         chunk = sock.recv(n - len(data))
@@ -119,6 +124,7 @@ def connect(
 # ----------------------------------------------------------------------------------------------- requests (urllib3)
 
 def _options(route) -> dict:
+    """گزینه‌های اتصال (میزبان، پورت، کاربر، رمز، …) را از `Route` درمی‌آورد."""
     return {
         "host": route.host, "port": route.port, "username": route.username, "password": route.password,
         "remote_dns": route.scheme != "socks5",
@@ -126,6 +132,9 @@ def _options(route) -> dict:
 
 
 def _build_adapter_classes():
+    """کلاس‌های urllib3/requests (اتصال، pool، manager، adapter) را که از SOCKS رد می‌شوند می‌سازد؛
+    یک‌بار و تنبل.
+    """
     from urllib3.connection import HTTPConnection, HTTPSConnection
     from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
     from urllib3.exceptions import ConnectTimeoutError, NewConnectionError
@@ -133,11 +142,15 @@ def _build_adapter_classes():
     from requests.adapters import HTTPAdapter
 
     class _Mixin:
+        """مخلوطِ اتصال: `_new_conn` را روی تونلِ SOCKS می‌سازد."""
+
         def __init__(self, *args, _socks_options=None, **kwargs):
+            """گزینه‌های SOCKS را نگه می‌دارد."""
             self._socks_options = _socks_options or {}
             super().__init__(*args, **kwargs)
 
         def _new_conn(self):
+            """سوکتِ جدید را از طریقِ پراکسیِ SOCKS به مقصد وصل می‌کند."""
             opts = self._socks_options
             try:
                 return connect(
@@ -151,29 +164,44 @@ def _build_adapter_classes():
                 raise NewConnectionError(self, "Failed to establish a new connection through the SOCKS proxy") from exc
 
     class _HTTPConn(_Mixin, HTTPConnection):
+        """اتصالِ HTTP از طریقِ SOCKS."""
+
         pass
 
     class _HTTPSConn(_Mixin, HTTPSConnection):
+        """اتصالِ HTTPS از طریقِ SOCKS."""
+
         pass
 
     class _HTTPPool(HTTPConnectionPool):
+        """pool اتصالِ HTTP با `_HTTPConn`."""
+
         ConnectionCls = _HTTPConn
 
     class _HTTPSPool(HTTPSConnectionPool):
+        """pool اتصالِ HTTPS با `_HTTPSConn`."""
+
         ConnectionCls = _HTTPSConn
 
     class _Manager(PoolManager):
+        """PoolManager که گزینه‌های SOCKS را به pool می‌دهد."""
+
         def __init__(self, socks_options, num_pools=10, headers=None, **pool_kw):
+            """گزینه‌های SOCKS را در `pool_kw` می‌گذارد."""
             pool_kw["_socks_options"] = socks_options
             super().__init__(num_pools, headers, **pool_kw)
             self.pool_classes_by_scheme = {"http": _HTTPPool, "https": _HTTPSPool}
 
     class Adapter(HTTPAdapter):
+        """HTTPAdapterِ requests که همهٔ اتصال‌ها را از SOCKS می‌گذراند."""
+
         def __init__(self, socks_options, **kwargs):
+            """گزینه‌های SOCKS را نگه می‌دارد."""
             self._socks_options = socks_options
             super().__init__(**kwargs)
 
         def init_poolmanager(self, connections, maxsize, block=False, **pool_kwargs):
+            """PoolManager را با `_Manager` (SOCKS) می‌سازد."""
             self.poolmanager = _Manager(self._socks_options, num_pools=connections, maxsize=maxsize, block=block, **pool_kwargs)
 
     return Adapter
@@ -201,7 +229,10 @@ def httpx_transport(route, verify=True):
     opts = _options(route)
 
     class _Backend(httpcore.SyncBackend):
+        """پس‌زمینهٔ شبکهٔ httpcore که اتصال را از SOCKS می‌گذراند."""
+
         def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
+            """اتصالِ TCP به `(host, port)` از طریقِ SOCKS."""
             source = (local_address, 0) if local_address else None
             try:
                 sock = connect(opts["host"], opts["port"], host, port, username=opts["username"], password=opts["password"],

@@ -1,4 +1,9 @@
-"""Quality control on generated video, and the repair ladder under it.
+"""آزمون‌های «services» — موضوع: qc (34 آزمون در 6 کلاس).
+کلاس‌ها: CodeAxisTests، ScoreTests، VisionValidationTests، RepairLadderTests، ReportShapeTests،
+CheckSegmentTests.
+اجرا: `python manage.py test services.tests_qc`
+
+Quality control on generated video, and the repair ladder under it.
 
 Phase 21's DoD: "یک Segment با نقص عمدی (نور بد / لرزش / Flicker) بدون مصرف
 دوباره‌ی GPU با کد اصلاح می‌شود؛ یک Segment با تغییر هویت شخصیت، regenerate
@@ -21,12 +26,14 @@ from services.video import qc, repair
 
 
 def frame(colour, size=(64, 64)):
+    """ابزارِ کمکیِ آزمون: frame."""
     from PIL import Image
 
     return Image.new("RGB", size, colour)
 
 
 def write_frames(directory: Path, images) -> list[Path]:
+    """ابزارِ کمکیِ آزمون: write frames."""
     directory.mkdir(parents=True, exist_ok=True)
     paths = []
     for index, image in enumerate(images):
@@ -56,17 +63,23 @@ def judged(**fields):
 
 
 class CodeAxisTests(TestCase):
+    """مجموعهٔ آزمون‌های «Code Axis Tests» (پایه: TestCase)."""
+
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         self.dir = Path(tempfile.mkdtemp())
 
     def tearDown(self):
+        """پاک‌سازیِ پس از هر آزمون."""
         shutil.rmtree(self.dir, ignore_errors=True)
 
     def _axes(self, images):
+        """ابزارِ کمکیِ آزمون: axes."""
         paths = write_frames(self.dir, images)
         return {a.name: a for a in qc.code_axes(paths)[0]}, qc.code_axes(paths)[1]
 
     def test_a_healthy_clip_scores_well(self):
+        """آزمون: a healthy clip scores well."""
         images = [noisy((128, 130, 126), seed=i) for i in range(8)]
         axes, fixable = self._axes(images)
         self.assertGreater(axes["پیوستگی زمانی"].score, 80)
@@ -82,6 +95,7 @@ class CodeAxisTests(TestCase):
         self.assertIn("تاریک", axes["نوردهی"].note)
 
     def test_an_almost_black_clip_scores_near_zero(self):
+        """آزمون: an almost black clip scores near zero."""
         images = [noisy((4, 4, 4), seed=i) for i in range(6)]
         axes, _ = self._axes(images)
         self.assertLess(axes["نوردهی"].score, 20)
@@ -113,6 +127,7 @@ class CodeAxisTests(TestCase):
         self.assertIn(qc.COLOUR_DRIFT, found.regenerate)
 
     def test_one_frame_is_not_enough_to_judge(self):
+        """آزمون: one frame is not enough to judge."""
         paths = write_frames(self.dir, [noisy((120, 120, 120))])
         axes, fixable = qc.code_axes(paths)
         self.assertEqual(fixable, [])
@@ -120,12 +135,15 @@ class CodeAxisTests(TestCase):
 
 
 class ScoreTests(TestCase):
+    """مجموعهٔ آزمون‌های «Score Tests» (پایه: TestCase)."""
+
     def test_object_consistency_outweighs_exposure(self):
         """A beautiful clip of the wrong product is worthless to a shop; a
         slightly dark clip of the right one is a colour curve away from fine."""
         self.assertGreater(qc.WEIGHTS["ثبات محصول"], qc.WEIGHTS["نوردهی"])
 
     def test_verdicts_follow_the_thresholds(self):
+        """آزمون: verdicts follow the thresholds."""
         self.assertEqual(qc.verdict_for(95), "EXCELLENT")
         self.assertEqual(qc.verdict_for(85), "GOOD")
         self.assertEqual(qc.verdict_for(75), "REVIEW")
@@ -153,6 +171,7 @@ class ScoreTests(TestCase):
         self.assertEqual(qc.verdict_for(qc.combine(axes)), "REGENERATE")
 
     def test_a_uniformly_good_clip_is_not_punished_by_the_cap(self):
+        """آزمون: a uniformly good clip is not punished by the cap."""
         axes = [qc.Axis(name, 94.0) for name in ("ثبات محصول", "نوردهی", "کیفیت حرکت")]
         self.assertGreaterEqual(qc.combine(axes), 90.0)
 
@@ -179,18 +198,23 @@ class ScoreTests(TestCase):
         self.assertIsNone(report.score_fraction)
 
     def test_a_real_verdict_does_have_a_score(self):
+        """آزمون: a real verdict does have a score."""
         report = qc.QCReport(overall=64.0, axes=[qc.Axis("نوردهی", 64.0)])
         self.assertTrue(report.judged)
         self.assertIsNotNone(report.score_fraction)
 
 
 class VisionValidationTests(TestCase):
+    """مجموعهٔ آزمون‌های «Vision Validation Tests» (پایه: TestCase)."""
+
     def test_numbers_are_required(self):
+        """آزمون: numbers are required."""
         ok, problems = qc.validate_vision({"notes": "خوب بود"})
         self.assertFalse(ok)
         self.assertIn("object_consistency", problems)
 
     def test_values_are_clamped_to_the_scale(self):
+        """آزمون: values are clamped to the scale."""
         parsed = {
             "character_consistency": 140, "object_consistency": -20,
             "anatomy": 80, "artifacts": 90,
@@ -215,6 +239,7 @@ class RepairLadderTests(TestCase):
     """Which branch a failure takes, and why."""
 
     def test_a_dark_clip_goes_to_the_code_layer(self):
+        """آزمون: a dark clip goes to the code layer."""
         report = judged(
             overall=68, verdict="REGENERATE", code_fixable=["EXPOSURE"],
         )
@@ -223,6 +248,7 @@ class RepairLadderTests(TestCase):
         self.assertIn("بدون GPU", repair.plan(report)["cost"])
 
     def test_a_changed_face_goes_to_regeneration(self):
+        """آزمون: a changed face goes to regeneration."""
         report = judged(
             overall=55, verdict="REGENERATE",
             needs_regeneration=["CHARACTER_CONSISTENCY"],
@@ -251,6 +277,7 @@ class RepairLadderTests(TestCase):
         self.assertEqual(repair.plan(report)["action"], "REGENERATE")
 
     def test_a_good_segment_is_simply_accepted(self):
+        """آزمون: a good segment is simply accepted."""
         report = judged(overall=91, verdict="EXCELLENT")
         plan = repair.plan(report)
         self.assertEqual(plan["action"], "ACCEPT")
@@ -268,6 +295,7 @@ class RepairLadderTests(TestCase):
         self.assertLess(repair.ORDER.index("FLICKER"), repair.ORDER.index("EXPOSURE"))
 
     def test_nothing_to_fix_reports_honestly(self):
+        """آزمون: nothing to fix reports honestly."""
         report = qc.QCReport(overall=50)
         result = repair.repair_with_code("/nonexistent.mp4", report)
         self.assertFalse(result.repaired)
@@ -275,6 +303,8 @@ class RepairLadderTests(TestCase):
 
 
 class ReportShapeTests(TestCase):
+    """مجموعهٔ آزمون‌های «Report Shape Tests» (پایه: TestCase)."""
+
     def test_a_report_says_when_nobody_looked(self):
         """"Vision unavailable" must never be read as "it passed"."""
         report = qc.QCReport(overall=85, vision_checked=False)
@@ -296,14 +326,17 @@ class CheckSegmentTests(TestCase):
     """The whole call, with ffmpeg and the vision model stubbed out."""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         owner = User.objects.create_user("qc-owner", password="x")
         self.store = Store.objects.create(owner=owner, name="فروشگاه کیفیت")
         self.dir = Path(tempfile.mkdtemp())
 
     def tearDown(self):
+        """پاک‌سازیِ پس از هر آزمون."""
         shutil.rmtree(self.dir, ignore_errors=True)
 
     def test_a_dark_segment_produces_a_low_score_and_a_repair_plan(self):
+        """آزمون: a dark segment produces a low score and a repair plan."""
         # Dark but rescuable: a midtone near 16 would need gamma > MAX_GAMMA
         # and goes to regeneration instead (repair.decide, the DARK rule).
         frames = write_frames(self.dir / "qc", [noisy((42, 42, 46), seed=i) for i in range(6)])
@@ -334,6 +367,7 @@ class CheckSegmentTests(TestCase):
         self.assertIn("boom", report.error)
 
     def test_a_vision_failure_marks_the_report_unchecked(self):
+        """آزمون: a vision failure marks the report unchecked."""
         frames = write_frames(self.dir / "qc", [noisy((128, 128, 128), seed=i) for i in range(4)])
 
         with patch.object(qc, "sample_frames", return_value=frames), \

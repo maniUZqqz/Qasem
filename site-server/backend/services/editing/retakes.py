@@ -1,4 +1,7 @@
-"""Repeated takes: the speaker stumbles, stops, and says the sentence again — keep the LAST attempt, cut the earlier one.
+"""«دوبارگوییِ جمله»: گوینده می‌لغزد و جمله را دوباره می‌گوید؛ آخرین تلاش نگه داشته می‌شود و تلاشِ قبلی
+بریده می‌شود: `find_retakes`، `cuts_from`، `describe_fa`.
+
+Repeated takes: the speaker stumbles, stops, and says the sentence again — keep the LAST attempt, cut the earlier one.
 
 A false start sounds like «من می‌خواستم بگم … من می‌خواستم بگم که چغر یک برنامهٔ ورزشیه».  Silence removal cannot see it (there is speech
 all the way) and filler removal cannot either (no «اِم»).  The words with their times can: a phrase that is followed, within a few seconds,
@@ -61,10 +64,12 @@ def phrases(words: list[dict], *, gap: float = PHRASE_GAP) -> list[dict]:
 
 
 def _make(ws: list[dict]) -> dict:
+    """از فهرستِ واژه‌ها یک «عبارت» می‌سازد: آغاز، پایان، واژه‌ها و شکلِ نرمال‌شده."""
     return {"start": float(ws[0]["s"]), "end": float(ws[-1]["e"]), "words": ws, "norm": [n for n in (norm(w["w"]) for w in ws) if n]}
 
 
 def _prefix(a: list[str], b: list[str]) -> int:
+    """طولِ پیشوندِ مشترکِ دو فهرست."""
     n = 0
     for x, y in zip(a, b):
         if x != y:

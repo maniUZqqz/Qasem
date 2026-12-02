@@ -26,6 +26,7 @@ _LOCK = threading.Lock()
 
 
 def core_path() -> Path:
+    """مسیرِ هستهٔ مشترکِ چندزاویه (`NM_PROCESSING_DIR` یا `<ریشه>/processing`)."""
     return Path(getattr(settings, "NM_PROCESSING_DIR", "") or Path(settings.BASE_DIR).parent / "processing") / "multiangle_core.py"
 
 
@@ -85,6 +86,7 @@ CHECK_FA = {
 
 
 def _fa_num(x, digits=1) -> str:
+    """عدد را با رقم‌های فارسی (و «٫») می‌نویسد."""
     s = f"{x:.{digits}f}".rstrip("0").rstrip(".") if isinstance(x, float) else str(x)
     return s.translate(str.maketrans("0123456789.", "۰۱۲۳۴۵۶۷۸۹٫"))
 
@@ -115,6 +117,7 @@ def warning_text(w: dict) -> str:
 
 
 def warnings_fa(items) -> list[str]:
+    """هشدارهای فنیِ چندزاویه را به جمله‌های فارسی تبدیل می‌کند."""
     out = []
     for w in items or []:
         if isinstance(w, dict):
@@ -127,11 +130,13 @@ def warnings_fa(items) -> list[str]:
 # ------------------------------------------------------------------ the editor project (multicam sequence)
 
 def _uid(prefix: str = "c") -> str:
+    """شناسهٔ تصادفیِ کوتاه با پیشوند."""
     return prefix + secrets.token_hex(4)
 
 
 def _media_clip(ref: str, label: str, kind: str, at: float, start: float, end: float, src: float, *, has_audio: bool, audio_on: bool,
                 fit: str = "cover") -> dict:
+    """dict یک کلیپِ رسانه‌ای (مرجع، برچسب، نوع، زمان‌ها، صدا) برای پروژهٔ ادیتور."""
     return {
         "id": _uid(), "type": "media", "ref": ref, "label": label, "kind": kind, "at": round(at, 3), "start": round(start, 3), "end": round(end, 3),
         "src": round(src, 3), "opacity": 1, "x": 0, "y": 0, "width": 1, "height": 1, "volume": 1, "speed": 1, "fit": fit, "fade_in": 0, "fade_out": 0,
@@ -140,6 +145,7 @@ def _media_clip(ref: str, label: str, kind: str, at: float, start: float, end: f
 
 
 def _track(kind: str, name: str, role: str = "", clips=None) -> dict:
+    """dict یک تراک (نوع، نام، نقش، کلیپ‌ها) با شناسهٔ تازه."""
     t = {"id": _uid("t"), "kind": kind, "name": name, "muted": False, "locked": False, "clips": list(clips or [])}
     if role:
         t["role"] = role
@@ -147,6 +153,7 @@ def _track(kind: str, name: str, role: str = "", clips=None) -> dict:
 
 
 def preset_for(width: int, height: int) -> str:
+    """پیش‌تنظیمِ خروجی (افقی/عمودی/مربع) از نسبتِ عرض به ارتفاع."""
     r = width / float(height or 1)
     for key, ratio in (("reel", 9 / 16), ("feed", 4 / 5), ("square", 1.0), ("wide", 16 / 9)):
         if abs(r - ratio) < 0.03:

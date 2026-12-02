@@ -1,0 +1,39 @@
+# ابزارهای مشترک
+
+> مسیر: `backend/apps/common/` — این فایل را برای توسعه‌دهنده‌ای نوشته‌ایم که قرار است بدونِ Claude کد را بفهمد و عوض کند.
+
+مدلِ پایهٔ زمان‌دار (`models.py`)، ارقام و پولِ فارسی (`numbers.py`، `fatext.py`)، خطای فارسیِ API (`api_errors.py`)، رندرِ JSON (`renderers.py`)، نسخهٔ نرم‌افزار (`versioning.py`، `version_views.py`) و `unique_slug`/`with_tag` (`utils.py`).
+
+## فایل‌ها
+
+| فایل | کارش |
+|---|---|
+| `__init__.py` | اپِ «common»: ابزارهای مشترکِ همهٔ اپ‌ها — مدلِ پایهٔ زمان‌دار، تبدیلِ ارقام/پول فارسی، متنِ فارسی (fatext)، خطای فارسیِ API، رندرِ JSON، نسخهٔ نرم‌افزار و ساختِ slug. |
+| `api_errors.py` | خطاهای API به فارسی: `exception_handler` (در REST_FRAMEWORK["EXCEPTION_HANDLER"] ثبت شده) متنِ انگلیسیِ ۴۰۴ را فارسی می‌کند؛ `api_not_found` پاسخِ ۴۰۴ِ JSON برای هر نشانیِ ناشناختهٔ `api/…` است (آخرین مسیرِ config/urls.py). |
+| `fatext.py` | ابزارهای متنِ فارسی: `en_digits`/`fa_digits` (تبدیلِ ارقام)، `fa_datetime` (تاریخ شمسی)، `normalize` (یکدست‌سازیِ نویسه‌ها)، `contains_phrase` (جست‌وجوی عبارت، با گزینهٔ نادیده‌گرفتنِ نفی). |
+| `models.py` | مدلِ پایهٔ مشترکِ اپ‌ها: `TimeStampedModel` (فیلدهای `created_at` و `updated_at`). |
+| `numbers.py` | تبدیلِ عددهای فارسی/عربی به عددِ قابل‌خواندن برای کد (`normalize_number_text`، `parse_decimal`) و نمایشِ عدد/پول به فارسی (`fa_digits`، `fa_money`). |
+| `renderers.py` | رندرِ JSON که هرگز بدنهٔ خالی نمی‌دهد: `NullableJSONRenderer` مقدارِ `None` را به `null` تبدیل می‌کند (در REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] ثبت شده). |
+| `tests_api_errors.py` | آزمون‌های «common» — موضوع: api errors (3 آزمون در 2 کلاس). |
+| `tests_fatext.py` | آزمون‌های «common» — موضوع: fatext (10 آزمون در 3 کلاس). |
+| `tests_ops.py` | آزمونِ «عملیاتِ سرور» (ممیزیِ ۱۴۰۵/۰۸/۲۳، دستهٔ nm_ops): پوشهٔ موقتِ آزمون‌ها، اسکریپت‌های deploy/nm/ops، لاگ، و ۴۰۴ ِ JSON. |
+| `tests_versioning.py` | آزمونِ نسخه: خواندنِ فایل‌ها، تحمل‌پذیریِ تجزیه‌گر، دو اندپوینتِ عمومی و bump-version.sh. |
+| `utils.py` | ابزارهای کوچکِ مشترک: `unique_slug` (slugِ یکتا با پشتیبانی از فارسی) و `with_tag` (فیلترِ رکوردهایی که فهرستِ JSONِ `tags`شان فلان برچسب را دارد، سازگار با SQLite و PostgreSQL). |
+| `version_urls.py` | مسیرهای نسخه — در config/urls.py زیرِ `api/v1/` سوار می‌شوند. |
+| `version_views.py` | دو ویوی عمومیِ سبک: `VersionView` (نسخهٔ ساخت) و `ChangelogView` («چه چیزی تازه است»). |
+| `versioning.py` | خواندنِ نسخهٔ نرم‌افزار از فایل‌های `VERSION`، `build.json` و `CHANGELOG-fa.md` در ریشهٔ پروژه (با کشِ بر پایهٔ تغییرِ فایل). |
+
+## اگر خواستید X را عوض کنید ⇒ این فایل‌ها
+
+- **نسخه یا «چه چیزی تازه است»** ⇒ `versioning.py` و فایلِ `VERSION`/`CHANGELOG-fa.md`
+- **پیامِ ۴۰۴ فارسی** ⇒ `api_errors.py`
+
+## ارتباط با بقیه
+
+تقریباً همهٔ اپ‌ها از `TimeStampedModel` و `utils` استفاده می‌کنند.
+
+## قراردادِ کد
+
+- بالای هر فایل یک docstringِ فارسی می‌گوید فایل چه می‌کند؛ هر تابع/کلاس هم docstring دارد (ورودی، خروجی، اثرِ جانبی).
+- مهاجرت‌ها (`migrations/`) فقط یک سرفایلِ کوتاه دارند.
+- برای اطمینان از اینکه فقط کامنت عوض شده: `python tools/check_comments_only.py` (از ریشهٔ مخزن).

@@ -1,4 +1,7 @@
-"""Competitors, opportunities and the profit report — §3, §4 and §5.
+"""API رقبا، فرصت‌ها و گزارشِ سود در یک ماژول: فهرست/ساخت/ویرایش/غیرفعال‌کردنِ رقیب، ثبتِ محصولِ رقیب،
+خزش و تطبیق، پیشنهادِ رقیبِ تازه، گزارشِ سود و فهرستِ فرصت‌ها.
+
+Competitors, opportunities and the profit report — §3, §4 and §5.
 
 One module because they are one screen's worth of thinking: who else sells
 this, what does it cost us, and what should we do about it.
@@ -18,6 +21,10 @@ from .competitor_models import Competitor, CompetitorProduct, Opportunity
 
 
 class CompetitorProductSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF برای مدلِ `CompetitorProduct`.
+    فیلدها: id، name، url، price_toman، observed_at، matches، matches_name، our_price، source، match … (+3).
+    """
+
     #: «رقیب کالایی» verdict for this row (score, reason, model answer).
     match = serializers.SerializerMethodField()
     matches_name = serializers.CharField(source="matches.name", read_only=True, default=None)
@@ -27,6 +34,11 @@ class CompetitorProductSerializer(serializers.ModelSerializer):
     currency_how = serializers.SerializerMethodField()
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: مدلِ CompetitorProduct؛ فیلدها id، name، url، price_toman،
+        observed_at، matches، matches_name، our_price، source، match … (+3)؛ فقط‌خواندنی: match،
+        matches_name، our_price، image، link، currency_how.
+        """
+
         model = CompetitorProduct
         fields = [
             "id", "name", "url", "price_toman", "observed_at",
@@ -36,24 +48,30 @@ class CompetitorProductSerializer(serializers.ModelSerializer):
         read_only_fields = ["match", "matches_name", "our_price", "image", "link", "currency_how"]
 
     def get_match(self, row):
+        """نتیجهٔ تطبیق با محصولِ خودمان (از `raw["match"]`)."""
         return (row.raw or {}).get("match")
 
     def get_our_price(self, row):
+        """قیمتِ محصولِ خودمان که با این محصولِ رقیب تطبیق خورده (یا None)."""
         product = row.matches
         return int(product.price) if product is not None and product.price else None
 
     def get_image(self, row):
+        """نشانیِ تصویرِ محصولِ رقیب."""
         return (row.raw or {}).get("image", "")
 
     def get_link(self, row):
+        """پیوندِ محصولِ رقیب."""
         # Long Persian URLs do not fit the 200-char column; the full one is in raw.
         return row.url or (row.raw or {}).get("url", "")
 
     def get_currency_how(self, row):
+        """توضیحِ نحوهٔ تبدیلِ واحدِ پول."""
         return (row.raw or {}).get("currency_how", "")
 
 
 def _latest_crawl(competitor):
+    """وضعیتِ آخرین کارِ خزشِ این رقیب (در حال اجرا/تمام/خطا + پیشرفت) یا None."""
     from apps.jobs.models import Job
 
     from .competitor_tasks import JOB_KIND
@@ -77,6 +95,11 @@ def _latest_crawl(competitor):
 
 
 class CompetitorSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF برای مدلِ `Competitor`.
+    فیلدها: id، name، kind، website، instagram، notes، revenue_model، positioning، strengths،
+    weaknesses … (+8).
+    """
+
     products = CompetitorProductSerializer(many=True, read_only=True)
     #: Shown next to the conclusions so month-old positioning is read as
     #: history rather than intelligence.
@@ -87,6 +110,10 @@ class CompetitorSerializer(serializers.ModelSerializer):
     is_marketplace = serializers.SerializerMethodField()
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: مدلِ Competitor؛ فیلدها id، name، kind، website، instagram، notes،
+        revenue_model، positioning، strengths، weaknesses … (+8)؛ فقط‌خواندنی: analysed_at.
+        """
+
         model = Competitor
         fields = [
             "id", "name", "kind", "website", "instagram", "notes",
@@ -97,6 +124,7 @@ class CompetitorSerializer(serializers.ModelSerializer):
         read_only_fields = ["analysed_at"]
 
     def get_product_competitor(self, row):
+        """«رقیبِ کالایی» بودن را با `product_match.classify_competitor` تعیین می‌کند."""
         from services.research import product_match
 
         return product_match.classify_competitor(
@@ -104,19 +132,30 @@ class CompetitorSerializer(serializers.ModelSerializer):
         )
 
     def get_crawl(self, row):
+        """وضعیتِ آخرین خزش (مگر `skip_crawl` در context)."""
         if self.context.get("skip_crawl"):
             return None
         return _latest_crawl(row)
 
     def get_is_marketplace(self, row):
+        """True اگر وب‌سایتِ رقیب یک بازارگاه است."""
         return competitor_research.is_marketplace_url(row.website)
 
 
 class OpportunitySerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF برای مدلِ `Opportunity`.
+    فیلدها: id، kind، kind_label، product، product_name، title، reason، action، evidence، state … (+2).
+    """
+
     kind_label = serializers.CharField(source="get_kind_display", read_only=True)
     product_name = serializers.CharField(source="product.name", read_only=True, default=None)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: مدلِ Opportunity؛ فیلدها id، kind، kind_label، product،
+        product_name، title، reason، action، evidence، state … (+2)؛ فقط‌خواندنی: kind، product،
+        title، reason، action، evidence.
+        """
+
         model = Opportunity
         fields = [
             "id", "kind", "kind_label", "product", "product_name",
@@ -132,6 +171,7 @@ class CompetitorListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """رقبای فعالِ فروشگاه. دسترسی: PRODUCTS."""
         store = access.get_store(request.user, store_id, access.PRODUCTS, write=False)
         rows = store.competitors.filter(is_active=True).prefetch_related(
             "products", "products__matches",
@@ -139,6 +179,7 @@ class CompetitorListView(APIView):
         return Response(CompetitorSerializer(rows, many=True).data)
 
     def post(self, request, store_id):
+        """رقیبِ تازه می‌سازد (۲۰۱)."""
         store = access.get_store(request.user, store_id, access.PRODUCTS)
         serializer = CompetitorSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -156,14 +197,18 @@ class CompetitorListView(APIView):
 
 
 class CompetitorDetailView(APIView):
+    """ویرایش (PATCH) یا غیرفعال‌کردنِ (DELETE) یک رقیب."""
+
     permission_classes = [IsAuthenticated]
 
     def _row(self, request, store_id, pk, write=True):
+        """رقیبِ فروشگاه را با بررسیِ دسترسی (PRODUCTS) برمی‌گرداند یا ۴۰۴."""
         permission = access.PRODUCTS
         store = access.get_store(request.user, store_id, permission, write=write)
         return get_object_or_404(Competitor, pk=pk, store=store)
 
     def patch(self, request, store_id, pk):
+        """ویرایشِ جزئیِ رقیب."""
         row = self._row(request, store_id, pk)
         serializer = CompetitorSerializer(row, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
@@ -171,6 +216,7 @@ class CompetitorDetailView(APIView):
         return Response(serializer.data)
 
     def delete(self, request, store_id, pk):
+        """رقیب را غیرفعال می‌کند (حذف نمی‌شود تا قیمت‌های مشاهده‌شده به‌عنوانِ مدرکِ پیشنهادها بمانند)."""
         row = self._row(request, store_id, pk)
         # Deactivated, not deleted: the observed prices attached to it are the
         # evidence behind pricing suggestions the owner may still be reading.
@@ -185,6 +231,7 @@ class CompetitorProductsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """محصولِ رقیب را با قیمت (و زمانِ ثبت) ذخیره می‌کند؛ ثبتِ دستی همان تحلیلِ رقیب است."""
         store = access.get_store(request.user, store_id, access.PRODUCTS)
         competitor = get_object_or_404(Competitor, pk=pk, store=store)
 
@@ -223,6 +270,7 @@ class CompetitorProductDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, store_id, pk, product_pk):
+        """ویرایشِ یک محصولِ رقیب (از جمله اتصال به محصولِ خودمان)."""
         from apps.products.models import Product
 
         store = access.get_store(request.user, store_id, access.PRODUCTS)
@@ -252,11 +300,13 @@ class CompetitorCrawlView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """وضعیتِ آخرین خزشِ این رقیب."""
         store = access.get_store(request.user, store_id, access.PRODUCTS, write=False)
         competitor = get_object_or_404(Competitor, pk=pk, store=store)
         return Response({"crawl": _latest_crawl(competitor)})
 
     def post(self, request, store_id, pk):
+        """خزشِ سایتِ رقیب را به‌صورت کارِ پس‌زمینه شروع می‌کند (اگر کاری در حال اجراست همان را برمی‌گرداند)."""
         from apps.jobs.models import Job
         from apps.jobs.services import dispatch_job
         from services.research import shop_crawler
@@ -309,6 +359,9 @@ class CompetitorMatchView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """«رقیبِ کالایی» بودنِ یک رقیب را دوباره محاسبه می‌کند (اختیاری با مدل: `use_llm`) و `verdict`
+        و رقیبِ به‌روز را برمی‌گرداند.
+        """
         store = access.get_store(request.user, store_id, access.PRODUCTS)
         competitor = get_object_or_404(Competitor, pk=pk, store=store)
         verdict = competitor_research.match_competitor(
@@ -331,14 +384,18 @@ class CompetitorDiscoverView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """رقبای تازه را برای فروشگاه پیشنهاد می‌دهد (`competitor_research.discover`)."""
         store = access.get_store(request.user, store_id, access.PRODUCTS, write=False)
         return Response(competitor_research.discover(store))
 
 
 class CompetitorDiscoverAddView(APIView):
+    """افزودنِ یکی از رقبای پیشنهادی به فهرستِ رقبا."""
+
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پیشنهادِ انتخاب‌شده را به‌عنوانِ رقیبِ تازه ثبت می‌کند (۲۰۱)."""
         store = access.get_store(request.user, store_id, access.PRODUCTS)
         suggestion = request.data.get("suggestion") or request.data
         try:
@@ -357,6 +414,7 @@ class ProfitReportView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """گزارشِ سودِ واقعی بر پایهٔ `days` روز (`opportunities.profit_report`). دسترسی: ANALYTICS."""
         store = access.get_store(request.user, store_id, access.ANALYTICS, write=False)
         try:
             days = int(request.query_params.get("days", 30))
@@ -371,6 +429,9 @@ class OpportunityListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """فرصت‌های فروشگاه بر اساسِ وضعیت (`state`)؛ پیشنهادهای نوشته‌شده با نسخهٔ قدیمیِ قواعد پیش از
+        نمایش دوباره محاسبه می‌شوند.
+        """
         store = access.get_store(request.user, store_id, access.ANALYTICS, write=False)
         state = request.query_params.get("state", Opportunity.State.OPEN)
         # Suggestions written by an older version of the rules (wrong wording, a
@@ -415,6 +476,7 @@ class OpportunityReadinessView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """می‌گوید داده‌های لازم برای فرصت‌یابی (محصول، رقیب، فروش) چقدر آماده است."""
         store = access.get_store(request.user, store_id, access.ANALYTICS, write=False)
         try:
             days = int(request.query_params.get("days", 30))
@@ -429,6 +491,7 @@ class OpportunityDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, store_id, pk):
+        """وضعیتِ یک فرصت را عوض می‌کند (مثلاً «انجام شد/نادیده»)."""
         store = access.get_store(request.user, store_id, access.ANALYTICS)
         row = get_object_or_404(Opportunity, pk=pk, store=store)
 

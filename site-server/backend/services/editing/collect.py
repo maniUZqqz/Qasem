@@ -20,11 +20,13 @@ def refs_of(data: dict) -> list[str]:
     found: list[str] = []
 
     def add(ref) -> None:
+        """یک مرجع (ref) را (اگر رشته و ناتکراری است) به مجموعه می‌افزاید."""
         ref = str(ref or "")
         if ref and ref not in NO_FILE and not ref.startswith("seq:") and ref not in found:
             found.append(ref)
 
     def walk(tracks) -> None:
+        """همهٔ کلیپ‌های تراک‌ها را (و تودرتوها) می‌گردد و مرجعِ منبعشان را جمع می‌کند."""
         for t in tracks or []:
             for c in (t or {}).get("clips") or []:
                 if not isinstance(c, dict):
@@ -45,6 +47,7 @@ def refs_of(data: dict) -> list[str]:
 
 
 def _safe(name: str) -> str:
+    """نامِ فایل را برای ذخیره امن می‌کند (نویسه‌های غیرمجاز ⇒ `_`)."""
     return re.sub(r"[^\w.\-]+", "_", name, flags=re.UNICODE).strip("._") or "file"
 
 

@@ -1,4 +1,7 @@
-"""The fixed Persian test set for the ASR round-trip (§ pronunciation quality check).
+"""مجموعهٔ ثابتِ جمله‌های فارسی برای «رفت‌وبرگشتِ تشخیصِ گفتار» (سنجشِ کیفیتِ تلفظ): هر جمله پر از
+مواردی است که صدای فارسی را می‌شکند. توابع: `by_tag`، `sample`.
+
+The fixed Persian test set for the ASR round-trip (§ pronunciation quality check).
 
 Every sentence is chosen to be full of the cases that break Persian voices: the
 glottal stop of «ع/ء», word-final «ه» (/e/ or /h/), «و/او» (/u/ /o/ /ow/ /v/),
@@ -335,6 +338,7 @@ for _line in _RAW.strip().splitlines():
 
 
 def by_tag(tag: str) -> list[tuple[str, str]]:
+    """جمله‌های مجموعهٔ ارزیابی که برچسبِ `tag` دارند، به‌صورت `[(برچسب, جمله)]`."""
     return [s for s in SENTENCES if s[0] == tag]
 
 

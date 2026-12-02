@@ -1,4 +1,8 @@
-"""Auto-captions: speech → words → caption clips on a text track. §23.4 (the CapCut feature)
+"""زیرنویسِ خودکار: گفتار ⇐ واژه‌ها ⇐ کلیپ‌های زیرنویس روی تراکِ متن (بند ۲۳٫۴): `words_from_asr`،
+`group_words`، `caption_clips`، `extract_...`؛ تشخیصِ گفتار روی سرورِ پردازش (Whisper) انجام می‌شود؛
+خطا: `CaptionsUnavailable`.
+
+Auto-captions: speech → words → caption clips on a text track. §23.4 (the CapCut feature)
 
 Three steps, each a plain function so the Celery task and the tests can use them separately:
 
@@ -70,6 +74,7 @@ _CHILD_KEYS = ("words", "result", "segments", "results", "utterances", "chunks",
 
 
 def _seconds(node: dict, keys) -> float | None:
+    """اولین کلیدِ موجود از `keys` را به ثانیه برمی‌گرداند (None اگر نبود)."""
     for key in keys:
         for name, factor in ((key, 1.0), (key + "_ms", 0.001)):
             if name in node:
@@ -83,6 +88,7 @@ def _seconds(node: dict, keys) -> float | None:
 
 
 def _text_of(node: dict) -> str:
+    """متنِ یک گره از اولین کلیدِ متنیِ موجود."""
     for key in _TEXT_KEYS:
         value = node.get(key)
         if isinstance(value, str) and value.strip():
@@ -91,6 +97,7 @@ def _text_of(node: dict) -> str:
 
 
 def _walk(node, out: list, depth: int = 0) -> None:
+    """ساختارِ تودرتوی خروجیِ ASR را می‌گردد و واژه‌های زمان‌دار را در `out` جمع می‌کند (عمقِ حداکثر ۶)."""
     if depth > 6:
         return
     if isinstance(node, str):
@@ -155,6 +162,7 @@ def group_words(words: list[dict], *, max_chars: int = 32, max_words: int = 7, m
     current: list[dict] = []
 
     def flush():
+        """گروهِ جاری واژه‌ها را به‌صورتِ یک زیرنویس می‌بندد."""
         if current:
             groups.append({"text": " ".join(w["w"] for w in current), "s": current[0]["s"], "e": current[-1]["e"],
                            "words": [dict(w) for w in current]})
@@ -239,6 +247,7 @@ def _local_model_cached() -> bool:
 
 
 def _local_ready() -> bool:
+    """آیا Whisper محلی روی همین ماشین آماده است؟ (خطا ⇒ False)"""
     try:
         from services.audio import transcribe
 
@@ -264,6 +273,7 @@ def status() -> dict:
 
 
 def _result_words(compute, job) -> list[dict]:
+    """واژه‌های زمان‌دار را از فایل‌های خروجیِ کارِ گره می‌خواند."""
     # the job's OWN list of outputs decides (a whisper job answers `transcript.json`, a voice.asr job `asr.json`); the fixed name is the fallback
     names = [str(o.get("name", "")) for o in (job.outputs() or [])]
     pick = next((n for n in ("transcript.json", "asr.json") if n in names), None) or next((n for n in names if n.lower().endswith(".json")), "asr.json")

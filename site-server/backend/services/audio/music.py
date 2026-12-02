@@ -1,4 +1,8 @@
-"""Music under the narration, and sound effects on top. §7 (phase 22).
+"""موسیقی زیرِ گویندگی و جلوه‌های صوتی روی آن (فاز ۲۲): ما موتور را می‌سازیم و فروشگاه موسیقی را
+می‌آورد. توابع: `under_narration` (کاهشِ خودکارِ ولوم هنگامِ گفتار)، `under_narration_layers`،
+`add_effects`، `inspect`.
+
+Music under the narration, and sound effects on top. §7 (phase 22).
 
 **We build the engine. The shop brings the music.** That split is not laziness,
 it is the only version of this feature that does not eventually hurt a customer:
@@ -72,6 +76,7 @@ class Track:
     at: float = 0.0
 
     def safe_level(self) -> float:
+        """سطحِ ولومِ ایمنِ موسیقی (دسی‌بل) = کمینهٔ سقفِ `MUSIC_CEILING` و مقدارِ درخواستی."""
         return min(MUSIC_CEILING, float(self.level_db))
 
 
@@ -198,6 +203,7 @@ AMBIENCE_DB = -30.0
 
 
 def _has_audio(path) -> bool:
+    """True اگر فایل جریانِ صوتی دارد (با ffprobe)؛ خطا ⇒ False."""
     try:
         from services.video.ffmpeg import probe
 

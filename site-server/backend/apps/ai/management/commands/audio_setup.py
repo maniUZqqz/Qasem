@@ -1,4 +1,7 @@
-"""One command that makes every offline sound engine ready on this machine.
+"""دستورِ مدیریتیِ `manage.py audio_setup`: مدل‌های صدای آفلاین، نویزگیر و کتابخانه‌ی صدای واقعی را روی
+همین سیستم آماده می‌کند
+
+One command that makes every offline sound engine ready on this machine.
 
     python manage.py audio_setup                 # everything, then a status table
     python manage.py audio_setup --voices        # Piper voices (≈63 MB each)
@@ -67,6 +70,7 @@ DEEPFILTER_LINUX_URL = (
 #: networks, including some in Iran). HF_ENDPOINT, the variable the HF tools
 #: themselves read, goes in front when set.
 def _hf_bases() -> list[str]:
+    """فهرستِ آدرس‌های دانلودِ مدل (HuggingFace و آینهٔ hf-mirror) به ترتیبِ تلاش."""
     import os
 
     bases = ["https://huggingface.co", "https://hf-mirror.com"]
@@ -161,9 +165,14 @@ def wanted_voices() -> list[str]:
 
 
 class Command(BaseCommand):
+    """دستورِ مدیریتیِ جنگو: مدل‌های صدای آفلاین، نویزگیر و کتابخانه‌ی صدای واقعی را روی همین سیستم آماده می‌کند."""
+
     help = "مدل‌های صدای آفلاین، نویزگیر و کتابخانه‌ی صدای واقعی را روی همین سیستم آماده می‌کند"
 
     def add_arguments(self, parser):
+        """گزینه‌ها و آرگومان‌های خطِ فرمانِ دستور را تعریف می‌کند: --voices، --denoise، --library،
+        --per-category، --categories، --reindex، --status، --check، --english.
+        """
         parser.add_argument("--voices", nargs="*", help="صداهای Piper (خالی = همه‌ی صداهای لازم)")
         parser.add_argument("--denoise", action="store_true", help="DeepFilterNet")
         parser.add_argument("--library", action="store_true", help="صداهای محیط و افکت از Freesound")
@@ -181,9 +190,13 @@ class Command(BaseCommand):
         )
 
     def say(self, persian: str, english: str) -> None:
+        """پیام را فارسی یا (با `--english`) انگلیسی چاپ می‌کند."""
         self.stdout.write(english if self.english else persian)
 
     def handle(self, *args, **options):
+        """اجرای دستور: با `--check` فقط بررسیِ آفلاین؛ وگرنه ساختِ ردیف‌های موتور و دانلودِ
+        مدل‌ها/کتابخانه طبق گزینه‌ها.
+        """
         self.english = bool(options["english"])
         if options["check"]:
             return self.check_offline()
@@ -216,6 +229,7 @@ class Command(BaseCommand):
     # ------------------------------------------------------------ voices
 
     def voices(self, names):
+        """صداهای Piper (آفلاین) را دانلود و ثبت می‌کند؛ ابتدا فایلِ تنظیمات (کوچک) و بعد مدل."""
         from services.audio import engines
 
         self.say("\nصداهای Piper (آفلاین):", "Offline voices (Piper):")
@@ -272,6 +286,7 @@ class Command(BaseCommand):
     # ------------------------------------------------------------ denoise
 
     def deepfilter(self):
+        """برنامهٔ نویزگیرِ DeepFilter را دانلود و قابل‌اجرا می‌کند."""
         import os
         import stat
 
@@ -287,6 +302,7 @@ class Command(BaseCommand):
     # ------------------------------------------------------------ library
 
     def library(self, per_category: int, only):
+        """کتابخانهٔ صداهای فضاسازیِ واقعی را (تا `per_category` در هر دسته) دانلود و در دیتابیس ثبت می‌کند."""
         from apps.ai.models import SoundClip
         from services.audio import soundscape
 
@@ -325,6 +341,7 @@ class Command(BaseCommand):
         return out
 
     def reindex(self):
+        """ردیف‌های SoundClip را از فایل‌های موجودِ کتابخانه دوباره می‌سازد (بدونِ دانلود)."""
         from apps.ai.models import SoundClip
         from services.audio import soundscape
 
@@ -421,6 +438,7 @@ class Command(BaseCommand):
     # ------------------------------------------------------------ status
 
     def status(self):
+        """وضعیتِ موتورها و کتابخانه (چند کلیپ، چه مدل‌هایی آماده) را چاپ می‌کند."""
         from apps.ai.models import SoundClip
         from services.audio import engines
 

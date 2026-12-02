@@ -1,4 +1,7 @@
-"""Word error rate for the ASR round-trip and the result table.
+"""نرخِ خطای واژه (WER) برای «رفت‌وبرگشتِ تشخیصِ گفتار» و جدولِ نتایج: جمله را با یک موتور بگو، با
+تشخیصِ گفتار بشنو، با متنِ اصلی مقایسه کن. توابع: `score`، `corpus_wer`، `summarise`.
+
+Word error rate for the ASR round-trip and the result table.
 
 The idea (docs/pronunciation): speak a sentence with an engine, listen to it with a
 speech recogniser, compare what the recogniser heard with what we *meant*. If a
@@ -68,6 +71,8 @@ def _distance(ref: list[str], hyp: list[str]) -> tuple[int, int, int, int]:
 
 @dataclass
 class Score:
+    """نتیجهٔ مقایسه (dataclass): خطاها، شمارِ واژه‌ها، جایگزین/حذف/افزودن و واژه‌های شنیده‌نشده."""
+
     errors: int
     words: int
     sub: int = 0
@@ -77,10 +82,12 @@ class Score:
 
     @property
     def wer(self) -> float:
+        """نرخِ خطای واژه = خطاها ÷ واژه‌ها (۰ اگر واژه‌ای نباشد)."""
         return self.errors / self.words if self.words else 0.0
 
 
 def score(reference: str, hypothesis: str) -> Score:
+    """مرجع و فرضیه را نرمال می‌کند و فاصلهٔ ویرایشِ واژه‌به‌واژه را به `Score` تبدیل می‌کند."""
     ref, hyp = fold(reference), fold(hypothesis)
     s, d, i, n = _distance(ref, hyp)
     hyp_set = set(hyp)
@@ -105,6 +112,7 @@ def summarise(rows: list[dict]) -> dict:
     Returns overall and per-tag WER before/after and the sentences that got worse.
     """
     def agg(sel: list[dict]) -> dict:
+        """برای یک زیرمجموعه از ردیف‌ها میانگین/میانهٔ WER پیش و پس را حساب می‌کند."""
         out = {"n": len(sel)}
         for variant in ("before", "after"):
             pairs = [(r["ref"], r[variant]) for r in sel if r.get(variant) is not None]
@@ -126,5 +134,6 @@ def summarise(rows: list[dict]) -> dict:
 
 
 def _median_after(rows: list[dict]) -> float | None:
+    """میانهٔ WER «پس از» روی ردیف‌ها (گردشده)؛ None اگر داده نباشد."""
     vals = [score(r["ref"], r["after"]).wer for r in rows if r.get("after") is not None]
     return round(statistics.median(vals), 4) if vals else None

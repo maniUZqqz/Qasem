@@ -1,4 +1,8 @@
-"""Voice Profile — the parts of it that are real for Persian. §22
+"""«پروفایلِ صدا» — بخش‌هایی که برای فارسی واقعاً اجرا می‌شوند: جنسیت، سرعت، زیر/بمی، ولوم
+(`VoiceProfile`). `validate` سقف‌ها را می‌سنجد و `options` گزینه‌های رابط را می‌دهد؛ خطا:
+`ProfileError`.
+
+Voice Profile — the parts of it that are real for Persian. §22
 
 The roadmap asked for gender, age, accent, pitch and emotion. Before building a
 form with five dropdowns, I asked the voice engine what it actually has, and the
@@ -122,6 +126,7 @@ class VoiceProfile:
     preset: str = ""
 
     def voice_id(self) -> str:
+        """شناسهٔ صدای پیش‌فرضِ این زبان و جنسیت از فهرستِ صداهای فارسی/انگلیسی."""
         catalogue = PERSIAN_VOICES if self.language == "fa" else ENGLISH_VOICES
         chosen = catalogue.get(self.gender)
         if chosen is None:
@@ -131,6 +136,7 @@ class VoiceProfile:
         return chosen["id"]
 
     def validate(self) -> None:
+        """سرعت/زیر‌بمی/ولوم را با سقف‌ها می‌سنجد؛ تخطی ⇒ `ProfileError` با پیامِ فارسی."""
         for name, value, cap, unit in (
             ("سرعت", self.rate, MAX_RATE, "درصد"),
             ("زیروبمی", self.pitch, MAX_PITCH, "هرتز"),
@@ -163,6 +169,7 @@ class VoiceProfile:
 
     @property
     def is_default(self) -> bool:
+        """True اگر هیچ تنظیمِ سرعت/زیر‌بمی/ولوم اعمال نشده."""
         return not (self.rate or self.pitch or self.volume)
 
     def describe(self) -> str:
@@ -180,6 +187,7 @@ class VoiceProfile:
         return "، ".join(parts)
 
     def as_dict(self) -> dict:
+        """پروفایل را به dict (برای API/ذخیره) تبدیل می‌کند."""
         return {
             "gender": self.gender,
             "rate": self.rate,

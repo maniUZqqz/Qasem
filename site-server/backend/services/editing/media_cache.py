@@ -1,4 +1,8 @@
-"""What the timeline draws on a clip, computed once per file and cached: waveform peaks, a filmstrip sprite, beat markers
+"""آنچه خط زمان روی یک کلیپ می‌کشد، یک‌بار به‌ازای هر فایل محاسبه و کش می‌شود: قله‌های موج صدا
+(`waveform`)، نوارِ پیش‌نمایش فریم‌ها (`filmstrip`)، نشانه‌های ضرب و BPM؛ کلیدِ کش از
+مسیر/اندازه/زمانِ فایل می‌آید و کشِ قدیمی خودکار پاک می‌شود (`cleanup`).
+
+What the timeline draws on a clip, computed once per file and cached: waveform peaks, a filmstrip sprite, beat markers
 and speech spans. §23.4
 
 All four take a LOCAL file path (the caller resolves a ref to a path, as `editor_project.sources` does) and return plain
@@ -57,12 +61,14 @@ _cleanup_at = 0.0
 
 
 def cache_dir() -> Path:
+    """پوشهٔ کش (`MEDIA_ROOT/generated/editing/cache`)؛ در صورتِ نبودن ساخته می‌شود."""
     path = Path(settings.MEDIA_ROOT) / "generated" / "editing" / "cache"
     path.mkdir(parents=True, exist_ok=True)
     return path
 
 
 def _stat(path) -> os.stat_result:
+    """`os.stat` فایل (خطا ⇒ استثنا با پیام روشن)."""
     try:
         return Path(path).stat()
     except OSError:
@@ -70,12 +76,14 @@ def _stat(path) -> os.stat_result:
 
 
 def _key(path, kind: str, **params) -> str:
+    """کلیدِ کش از مسیر، اندازه، زمانِ تغییر، نوع و پارامترها (هش)."""
     st = _stat(path)
     raw = f"{os.path.abspath(str(path))}|{st.st_mtime_ns}|{st.st_size}|{kind}|{json.dumps(params, sort_keys=True)}"
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:24]
 
 
 def _lock_for(key: str) -> threading.Lock:
+    """قفلِ نخیِ مخصوصِ یک کلید تا دو نخ یک محاسبه را هم‌زمان نکنند."""
     with _LOCKS_GUARD:
         lock = _LOCKS.get(key)
         if lock is None:
@@ -87,6 +95,7 @@ def _lock_for(key: str) -> threading.Lock:
 
 
 def _write_atomic(dest: Path, data: bytes) -> None:
+    """فایل را اتمی (موقت ⇐ rename) می‌نویسد."""
     fd, tmp = tempfile.mkstemp(dir=str(dest.parent), prefix=dest.name + ".", suffix=".tmp")
     try:
         with os.fdopen(fd, "wb") as fh:
@@ -103,6 +112,7 @@ def _write_atomic(dest: Path, data: bytes) -> None:
 
 
 def _touch(path: Path) -> None:
+    """زمانِ دسترسیِ فایلِ کش را به‌روز می‌کند (برای پاک‌سازیِ LRU)."""
     try:
         os.utime(path, None)                 # a hit refreshes the entry, so `cleanup` keeps what is in use
     except OSError:
@@ -110,6 +120,7 @@ def _touch(path: Path) -> None:
 
 
 def _read_json(path: Path):
+    """فایلِ JSON را می‌خواند؛ نبود/خراب ⇒ None."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -119,6 +130,7 @@ def _read_json(path: Path):
 
 
 def _maybe_cleanup() -> None:
+    """گاهی (نه هر بار) `cleanup` را اجرا می‌کند."""
     global _cleanup_at
     now = time.monotonic()
     if now - _cleanup_at < _CLEANUP_EVERY:
@@ -280,6 +292,7 @@ def waveform(path, *, per_second: float = 25, max_bins: int = 6000) -> dict:
 
 
 def _thumb(path, at: float, width: int, height: int):
+    """یک تصویرِ بندانگشتی از لحظهٔ `at` با اندازهٔ داده‌شده می‌سازد."""
     from PIL import Image
 
     from services.video.ffmpeg import FFMPEG
@@ -311,6 +324,7 @@ def filmstrip(path, *, height: int = 56, max_thumbs: int = 48, min_interval: flo
     sprite, meta_file = Path(f"{stem}.strip.jpg"), Path(f"{stem}.strip.json")
 
     def cached():
+        """اگر نوارِ کش‌شده معتبر است متادیتایش را برمی‌گرداند."""
         meta = _read_json(meta_file)
         if meta is not None and sprite.is_file():
             _touch(sprite)
@@ -383,6 +397,7 @@ def _onset_envelope(path, max_seconds: float) -> np.ndarray:
 
 
 def _pick_onsets(env: np.ndarray, fps: float, max_beats: int) -> list[int]:
+    """از پوشهٔ انرژی، فریم‌های ضربه (onset) را انتخاب می‌کند (حداکثر `max_beats`)."""
     if env.size < 8 or float(env.max()) <= 1e-3:
         return []
     window = max(3, int(fps * 1.0) | 1)                       # about a second, odd
@@ -404,6 +419,7 @@ def _pick_onsets(env: np.ndarray, fps: float, max_beats: int) -> list[int]:
 
 
 def _estimate_bpm(env: np.ndarray, beats_s: list[float], fps: float) -> float | None:
+    """BPM را از فاصلهٔ ضرب‌ها و پوشهٔ انرژی برآورد می‌کند؛ داده کم ⇒ None."""
     if env.size < int(fps * 4) or len(beats_s) < 4:
         return None
     x = env.astype(np.float64) - float(env.mean())

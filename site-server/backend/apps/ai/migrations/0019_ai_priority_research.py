@@ -10,6 +10,11 @@ ORDERS = [
 
 
 class Migration(migrations.Migration):
+    """مهاجرتِ جنگو (کلاسِ استانداردِ `Migration`): فهرستِ `operations` ساختارِ دیتابیس را تغییر
+    می‌دهد؛ `dependencies` ترتیبِ اجرا را مشخص می‌کند.
+    عملیات: AddField aipriority.priority_research، AddField aipriority.model_research، AlterField
+    aipriority.priority_text، AlterField aipriority.model_text.
+    """
 
     dependencies = [
         ("ai", "0018_ai_priority"),

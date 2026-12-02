@@ -1,4 +1,7 @@
-"""Motion tracking: follow a point or a small region through a stretch of a video (OpenCV Lucas–Kanade). §23.4
+"""ردیابیِ حرکت: دنبال‌کردنِ یک نقطه یا ناحیهٔ کوچک در بخشی از ویدیو (OpenCV Lucas–Kanade):
+`track(...)`؛ خطاها: `TrackError`، `TrackCancelled`.
+
+Motion tracking: follow a point or a small region through a stretch of a video (OpenCV Lucas–Kanade). §23.4
 
 The panel sends the clip's SOURCE file, the source seconds `s0..s1` to follow and a region (x, y, w, h — fractions of the
 source frame, at `s0`). The result is the path of that region: per sample the source second, the centre (fractions of the
@@ -25,10 +28,14 @@ MAX_SIDE = 640
 
 
 class TrackError(RuntimeError):
+    """خطای ردیابی (ویدیو/ناحیه نامعتبر یا ردیابی گم شد)."""
+
     pass
 
 
 class TrackCancelled(Exception):
+    """استثنای «کاربر ردیابی را لغو کرد»."""
+
     pass
 
 
@@ -57,6 +64,7 @@ def _frames(ffmpeg: str, video: str, s0: float, dur: float, fps: float, w: int, 
 
 
 def _seed(cv2, np, gray, cx: float, cy: float, hw: float, hh: float):
+    """نقاطِ ویژگیِ اولیه را در ناحیهٔ مرکزِ `(cx, cy)` با نیم‌اندازهٔ `(hw, hh)` از تصویرِ خاکستری می‌یابد."""
     h, w = gray.shape
     mask = np.zeros_like(gray)
     x0, x1 = int(max(0, cx - hw)), int(min(w, cx + hw))

@@ -52,6 +52,7 @@ TASK_KIND = {"REASONING": TEXT, "RESEARCH": RESEARCH, "CODE": CODE, "VISION": VI
 
 
 def kind_of_task(task_type: str) -> str:
+    """نوعِ کارِ AI (متن/بینایی/کد/پژوهش) را از نامِ کار (`task_type`) برمی‌گرداند؛ ناشناخته ⇒ متن."""
     return TASK_KIND.get(task_type, TEXT)
 
 
@@ -59,16 +60,22 @@ def kind_of_task(task_type: str) -> str:
 
 @dataclass(frozen=True)
 class Config:
+    """تنظیمِ اولویتِ AI (dataclass): اولویتِ کلی (`local_first`/`metis_first`)، استثناهای هر نوعِ کار،
+    مدلِ لوکالِ هر نوع و دقایقِ قطعِ مدار (`breaker_minutes`).
+    """
+
     priority: str = LOCAL_FIRST
     overrides: dict = field(default_factory=dict)      # kind -> '' | local_first | metis_first
     models: dict = field(default_factory=dict)         # kind -> '' | نامِ مدلِ لوکال
     breaker_minutes: int = 5
 
     def first_for(self, kind: str) -> str:
+        """برای یک نوعِ کار می‌گوید کدام مسیر اول است: `local` یا `metis` (استثنای نوع بر اولویتِ کلی مقدم است)."""
         chosen = (self.overrides or {}).get(kind) or self.priority
         return METIS if chosen == METIS_FIRST else LOCAL
 
     def order(self, kind: str) -> list[str]:
+        """ترتیبِ تلاشِ دو مسیر برای یک نوعِ کار: `[metis, local]` یا `[local, metis]`."""
         return [METIS, LOCAL] if self.first_for(kind) == METIS else [LOCAL, METIS]
 
 
@@ -121,16 +128,19 @@ def local_chain(kind: str, cfg: Config | None = None) -> list[str]:
 
 
 def metis_model(kind: str) -> str:
+    """نامِ مدلِ متیس برای نوعِ کار (متن یا بینایی) از تنظیمات `AI_API_MODEL_*`؛ ست‌نشده ⇒ رشتهٔ خالی."""
     conf = settings.UPMARKET_AI
     return conf.get("AI_API_MODEL_VISION" if kind == VISION else "AI_API_MODEL_TEXT", "") or ""
 
 
 def metis_configured() -> bool:
+    """True اگر هم آدرس و هم کلیدِ APIِ متیس تنظیم شده باشد."""
     conf = settings.UPMARKET_AI
     return bool(conf.get("AI_API_BASE_URL") and conf.get("AI_API_KEY"))
 
 
 def metis_host() -> str:
+    """نامِ میزبانِ APIِ متیس (برای نمایش به مالک)."""
     from urllib.parse import urlparse
 
     url = settings.UPMARKET_AI.get("AI_API_BASE_URL") or ""
@@ -184,6 +194,8 @@ _MODEL_SCOPED = {"timeout", "server", "error", "no_model"}
 
 @dataclass
 class Failure:
+    """شرحِ یک شکستِ AI (dataclass): نوع، جملهٔ فارسی برای مالک، ارائه‌دهنده، مدل، متنِ خام و کدِ HTTP."""
+
     kind: str
     message: str                 # جملهٔ فارسی برای مالک
     provider: str = ""
@@ -193,10 +205,12 @@ class Failure:
 
     @property
     def trips(self) -> bool:
+        """True اگر این نوعِ شکست برای این ارائه‌دهنده «مدار را باز می‌کند» (یعنی مدتی کنار گذاشته شود)."""
         return self.kind in _TRIPS.get(self.provider, set())
 
     @property
     def key(self) -> str:
+        """کلیدِ حافظهٔ شکست: برای شکستِ مدل‌محورِ لوکال `local:<مدل>` وگرنه نامِ ارائه‌دهنده."""
         if self.provider == LOCAL and self.kind in _MODEL_SCOPED and self.model:
             return "%s:%s" % (LOCAL, self.model)
         return self.provider
@@ -211,6 +225,7 @@ class Failure:
 
 
 def _status_code(text: str) -> int | None:
+    """کدِ سه‌رقمیِ HTTP را از متنِ پیامِ خطا با regex درمی‌آورد؛ نبود ⇒ None."""
     m = re.search(r"(?:خطای سرویس|سرویس خطای|http|status(?:_code)?|code|error)\D{0,6}?(\d{3})(?!\d)", text, re.I)
     if m:
         return int(m.group(1))
@@ -232,6 +247,7 @@ def classify(exc: Exception, provider: str = "", model: str = "") -> Failure:
     node_failed = exc.__class__.__name__ == "NodeFailed"
 
     def make(kind, message=None):
+        """یک `Failure` از نوعِ داده‌شده با برچسبِ پیش‌فرضِ همان نوع می‌سازد (متنِ خام تا ۴۰۰ نویسه)."""
         return Failure(kind=kind, message=message or LABELS[kind], provider=provider, model=model, raw=raw[:400], code=code)
 
     if isinstance(exc, OllamaMalformedOutput) and not code:
@@ -269,12 +285,14 @@ def classify(exc: Exception, provider: str = "", model: str = "") -> Failure:
 # ───────────────────────────── کلیدِ مدار
 
 def _state_model():
+    """مدلِ `AiProviderState` (حافظهٔ شکست‌ها) را با import تنبل برمی‌گرداند."""
     from apps.ai.models import AiProviderState
 
     return AiProviderState
 
 
 def _keys(provider: str, model: str = "") -> list[str]:
+    """کلیدهای حافظهٔ شکست برای یک ارائه‌دهنده (و در لوکال، مدل)."""
     keys = [provider]
     if provider == LOCAL and model:
         keys.append("%s:%s" % (LOCAL, model))
@@ -344,6 +362,7 @@ def blocked_models(models) -> set:
 
 
 def model_blocked(model: str) -> bool:
+    """True اگر این مدلِ لوکال به‌خاطرِ شکستِ اخیر موقتاً مسدود است."""
     return model in blocked_models([model])
 
 
@@ -368,6 +387,7 @@ def reset(provider: str | None = None) -> int:
 
 
 def minutes_left(until) -> int:
+    """دقایقِ باقی‌ماندهٔ مسدودی تا زمانِ `until` (گردشده به بالا؛ ۰ اگر تمام شده)."""
     if not until:
         return 0
     secs = (until - timezone.now()).total_seconds()

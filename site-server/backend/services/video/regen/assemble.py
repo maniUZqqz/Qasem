@@ -43,6 +43,8 @@ _X264 = {
 
 
 class AssembleError(RuntimeError):
+    """خطای چسباندنِ تکه به ویدیوی کامل."""
+
     pass
 
 
@@ -107,6 +109,7 @@ def x264_params(opts: dict, info: dict | None = None) -> str | None:
 
 
 def _parameter_sets(path, *, seek: float | None = None) -> dict:
+    """پارامتر-ست‌های رمزگذاری (SPS/PPS) ویدیو را (از یک نقطهٔ seek) از ffmpeg می‌خواند."""
     cmd = [FFMPEG, "-v", "error"]
     if seek:
         cmd += ["-ss", f"{seek:.6f}"]
@@ -122,6 +125,7 @@ def _parameter_sets(path, *, seek: float | None = None) -> dict:
 
 
 def _psnr(a: np.ndarray, b: np.ndarray) -> float:
+    """PSNR دو تصویر (۹۹ اگر یکسان)."""
     mse = float(np.mean((a.astype(np.float32) - b.astype(np.float32)) ** 2))
     return 99.0 if mse < 1e-6 else float(10 * np.log10(255 ** 2 / mse))
 
@@ -151,6 +155,7 @@ def _filter(total: int, start: int, end: int, *, offset: float = 0.0, piece: boo
 
 
 def _crf_for(info: dict) -> int:
+    """مقدار CRF مناسب را از نرخِ بیتِ به‌ازای پیکسل ویدیوی منبع تخمین می‌زند."""
     bpp = info["bit_rate"] / max(1.0, info["width"] * info["height"] * info["fps"]) if info.get("bit_rate") else 0.08
     for limit, crf in ((0.20, 16), (0.12, 17), (0.07, 19), (0.04, 21), (0.02, 23)):
         if bpp >= limit:
@@ -159,6 +164,7 @@ def _crf_for(info: dict) -> int:
 
 
 def _encoder_args(info: dict, *, total_frames: int) -> list:
+    """آرگومان‌های رمزگذاریِ ffmpeg هم‌شکلِ ویدیوی منبع (کدک، پروفایل، CRF، …)."""
     codec = info.get("codec")
     xp = x264_params(info.get("x264") or {}, info)
     # روی این سرور (۲ هستهٔ پرمشغله) x264 ِ medium حدودِ ۴ فریم/ثانیه در ۷۲۰p است و veryfast حدودِ ۱۵؛
@@ -182,6 +188,7 @@ _ENCODERS: dict[str, bool] = {}
 
 
 def _has_encoder(name: str) -> bool:
+    """آیا رمزگذاری با این نام در ffmpegِ نصب‌شده هست؟ (کش‌شده)"""
     if name not in _ENCODERS:
         try:
             out = media.run([FFMPEG, "-hide_banner", "-encoders"], timeout=30, nice=False).stdout.decode()
@@ -192,6 +199,7 @@ def _has_encoder(name: str) -> bool:
 
 
 def container_for(info: dict) -> str:
+    """قالبِ ظرف: `.mp4` اگر همهٔ صداها سازگارند، وگرنه `.mkv`."""
     return ".mp4" if all((a.get("codec") or "") in MP4_AUDIO for a in info.get("audio") or []) else ".mkv"
 
 
@@ -221,6 +229,9 @@ def smart_possible(info: dict) -> str:
 
 def _verify(out: Path, base: Path, info: dict, *, window: tuple[int, int] | None = None, removed: int = 0,
             with_audio: bool = True) -> dict:
+    """خروجی را با پایه مقایسه می‌کند (تعداد فریم، زمان‌ها، صدا، یکسانیِ بیرونِ بازه) و dict نتیجهٔ
+    بررسی‌ها را می‌دهد.
+    """
     checks = {}
     n_out = media.count_frames(out)
     want = info["n_frames"] - removed
@@ -278,6 +289,7 @@ def assemble(base, info: dict, piece, start: int, end: int, out_path, work: Path
 
 
 def expected_pts(info: dict, start: int, end: int, cut: bool) -> list:
+    """زمان‌های نمایشِ مورد انتظارِ فریم‌ها پس از جایگزینی یا برشِ بازهٔ `[start, end)`."""
     pts = info["frame_pts"]
     if not cut:
         return pts
@@ -290,6 +302,9 @@ def expected_pts(info: dict, start: int, end: int, cut: bool) -> list:
 
 def _smart(base: Path, info: dict, piece: Path | None, start: int, end: int, out_path: Path, work: Path, on_progress,
            with_audio: bool = True) -> dict:
+    """چسباندنِ هوشمند: فقط بازهٔ تغییر را دوباره رمزگذاری می‌کند و بقیه را بدونِ رمزگذاریِ مجدد کپی
+    می‌کند؛ مسیرِ خروجی.
+    """
     n = info["n_frames"]
     cut = piece is None
     removed = (end - start + 1) if cut else 0
@@ -387,6 +402,7 @@ def _smart(base: Path, info: dict, piece: Path | None, start: int, end: int, out
 
 def _full(base: Path, info: dict, piece: Path | None, start: int, end: int, out_path: Path, on_progress,
           with_audio: bool = True) -> dict:
+    """چسباندنِ کامل: کل ویدیو دوباره رمزگذاری می‌شود (وقتی چسباندنِ هوشمند ممکن نیست)."""
     n = info["n_frames"]
     cut = piece is None
     removed = (end - start + 1) if cut else 0

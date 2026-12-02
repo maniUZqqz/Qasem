@@ -1,4 +1,7 @@
-"""Rendering: export presets, the ffmpeg runner (progress + cancel) and the short «exact preview» of a range.
+"""خروجی گرفتن: پیش‌تنظیم‌های خروجی (`ExportSpec`، `catalogue`، `resolve`)، اجرای ffmpeg با پیشرفت و
+لغو (`run_ffmpeg`) و «پیش‌نمایشِ دقیق» یک بازهٔ کوتاه؛ ترکیبِ گراف در compose.py انجام می‌شود.
+
+Rendering: export presets, the ffmpeg runner (progress + cancel) and the short «exact preview» of a range.
 
 The composition has an aspect (the project's format); an export decides the SIZE (short side in pixels), codec,
 frame rate, quality and audio bitrate. The graph is built at the export size directly — every coordinate is a fraction
@@ -26,11 +29,15 @@ HEAVY_SHORT_SIDE = 1440
 
 
 class RenderCancelled(Exception):
+    """استثنای «کاربر رندر را لغو کرد»."""
+
     pass
 
 
 @dataclass
 class ExportSpec:
+    """مشخصاتِ خروجی (dataclass): کدک، ضلعِ کوتاه، fps، CRF، preset، نرخِ صدا و سقفِ نرخِ بیت."""
+
     codec: str = "h264"
     short_side: int | None = None          # None = the composition's own size
     fps: int | None = None
@@ -109,6 +116,7 @@ PRORES = ("prores", "prores4444")
 
 
 def is_prores(spec) -> bool:
+    """True اگر کدکِ خروجی از خانوادهٔ ProRes است."""
     return bool(spec is not None and getattr(spec, "codec", "") in PRORES)
 
 
@@ -120,6 +128,7 @@ def audio_args_for(spec) -> list[str]:
 
 
 def catalogue() -> dict:
+    """فهرستِ پیش‌تنظیم‌های خروجی (کلید ⇒ مشخصات و برچسبِ فارسی) برای رابط."""
     return {
         "presets": [{"key": k, "title": v["title"], "group": v["group"], "short": v["short"], "fps": v["fps"], "codec": v["codec"],
                      "quality": v["quality"], "audio_kbps": v["audio_kbps"], "max_seconds": v.get("max_seconds"),
@@ -180,6 +189,7 @@ def resolve(export: dict | None, timeline: Timeline) -> ExportSpec:
 
 
 def size_for(timeline: Timeline, short_side: int | None) -> tuple[int, int]:
+    """اندازهٔ خروجی `(w, h)` با ضلعِ کوتاهِ دلخواه و حفظِ نسبتِ خط زمان (زوج)."""
     w, h = timeline.width, timeline.height
     if not short_side:
         return w, h
@@ -188,6 +198,7 @@ def size_for(timeline: Timeline, short_side: int | None) -> tuple[int, int]:
 
 
 def encode_args(spec: ExportSpec, *, draft: bool = False) -> list[str]:
+    """آرگومان‌های رمزگذاریِ ffmpeg بر پایهٔ `ExportSpec` (در حالتِ `draft` سریع‌تر)."""
     from services.video.ffmpeg import VIDEO_DELIVERY
 
     if draft:
@@ -243,6 +254,7 @@ MIN_SLICE = 1.5
 
 
 def _frame_bytes(clip, W: int, H: int) -> float:
+    """برآوردِ حافظهٔ هر فریمِ یک کلیپ (برای تقسیمِ رندر به برش‌ها)."""
     sw, sh = (clip.src_w or W), (clip.src_h or H)
     heavy = bool(clip.rot or abs(clip.scale - 1) > 1e-6 or clip.chroma or clip.mask or clip.crop or clip.fade_in or clip.fade_out or clip.opacity < 1 or clip.kf or clip.blend != "normal")
     return (W * H * 1.5 * (2.2 if heavy else 1.0)) + sw * sh * 1.5
@@ -269,6 +281,7 @@ def plan_slices(timeline: Timeline, budget: int | None = None) -> list[tuple[flo
         edges.append(grid(length))
 
     def cost(a: float, b: float) -> float:
+        """هزینهٔ حافظهٔ بازهٔ `[a, b)` = مجموعِ ثانیه‌های هر کلیپ × fps × اندازهٔ فریم."""
         return sum(max(0.0, min(c.ends_at, b) - max(c.at, a)) * fps * _frame_bytes(c, W, H) for c in clips)
     if cost(0.0, length) <= budget:
         return None
@@ -309,6 +322,7 @@ def run_ffmpeg(cmd: list[str], *, total: float = 0.0, progress=None, cancel=None
     state = {"t": 0.0}
 
     def read() -> None:
+        """خروجیِ ffmpeg را خط‌به‌خط می‌خواند و پیشرفت را به‌روز می‌کند."""
         for line in proc.stdout:  # type: ignore[union-attr]
             if line.startswith("out_time_us=") or line.startswith("out_time_ms="):
                 try:
@@ -360,6 +374,9 @@ def _graph_arg(graph: str, tmp_files: list[Path]) -> list[str]:
 
 
 def _write_graph(graph: str, texts: dict, tmp_files: list[Path]) -> list[str]:
+    """گرافِ فیلتر و فایل‌های متنِ لازم را در فایل‌های موقت می‌نویسد و آرگومان‌های
+    `-filter_complex_script` را برمی‌گرداند.
+    """
     from services.video.ffmpeg import filter_path
 
     for token, text in texts.items():

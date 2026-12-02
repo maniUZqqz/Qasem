@@ -1,4 +1,7 @@
-"""The Edit Decision List: what will happen, before anything happens. §8–§9.
+"""لیستِ تصمیم‌های ویرایش (EDL): «چه اتفاقی می‌افتد» پیش از آنکه چیزی اتفاق بیفتد — کدام تکه‌های خط
+زمان می‌مانند، چه افکت‌هایی اعمال می‌شود و ffmpeg چه فیلتری می‌خواهد؛ `Span`، `EDL`، `build`.
+
+The Edit Decision List: what will happen, before anything happens. §8–§9.
 
 An EDL is the plan in one object — which pieces of the timeline survive, which
 filters run over them, what gets laid on top. It exists so that three separate
@@ -39,11 +42,14 @@ MIN_RESULT_SECONDS = 1.0
 
 @dataclass
 class Span:
+    """یک بازه (dataclass): آغاز و پایان به ثانیه."""
+
     start: float
     end: float
 
     @property
     def length(self) -> float:
+        """طولِ بازه (حداقل ۰)."""
         return max(0.0, self.end - self.start)
 
 
@@ -86,17 +92,21 @@ class EDL:
 
     @property
     def result_seconds(self) -> float:
+        """مدتِ نتیجه = مجموعِ بازه‌های نگه‌داشته‌شده."""
         return sum(span.length for span in self.keep)
 
     @property
     def removed_seconds(self) -> float:
+        """مدتِ حذف‌شده = کل − نتیجه (حداقل ۰)."""
         return max(0.0, self.duration - self.result_seconds)
 
     @property
     def cuts_anything(self) -> bool:
+        """True اگر بیش از ۰٫۰۵ ثانیه حذف می‌شود."""
         return self.removed_seconds > 0.05
 
     def as_dict(self) -> dict:
+        """لیستِ ویرایش (بازه‌ها، عملیات، مدت‌ها) را به dict تبدیل می‌کند."""
         return {
             "duration": round(self.duration, 2),
             "result_seconds": round(self.result_seconds, 2),
@@ -315,6 +325,7 @@ def _removed_spans(keep: list[Span], total: float) -> list[Span]:
 
 
 def _fade_filter(params: dict, keep: list[Span], total: float) -> str:
+    """فیلترِ محو (fade in/out) را برای ابتدا/انتهای نتیجه با توجه به بازه‌های نگه‌داشته می‌سازد."""
     where = str(params["where"])
     length = float(params["duration"])
     at = float(params.get("at", -1))
@@ -367,6 +378,7 @@ ZOOM_RAMP = 0.35
 
 
 def _f(value: float) -> str:
+    """عدد را کوتاه برای ffmpeg می‌نویسد."""
     return f"{float(value):.4f}".rstrip("0").rstrip(".") or "0"
 
 
@@ -440,6 +452,7 @@ def _subtitle_filter(params: dict, subtitle_file) -> str:
 
 
 def _select_expression(keep: list[Span]) -> str:
+    """عبارتِ `between(t,a,b)+…` برای انتخابِ بازه‌های نگه‌داشته‌شده."""
     return "+".join(f"between(t,{s.start:.3f},{s.end:.3f})" for s in keep)
 
 

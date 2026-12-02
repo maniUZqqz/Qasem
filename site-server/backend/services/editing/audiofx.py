@@ -1,4 +1,7 @@
-"""The sound half of a timeline: per-clip chains, a mixer (track gain / pan / mute / solo / buses), auto-ducking and the
+"""نیمهٔ صوتیِ خط زمان: زنجیرهٔ هر کلیپ، میکسر (بهره، پَن، بی‌صدا، solo، باس)، دَکینگِ خودکار و مستر:
+`fx_chain`، `clip_audio`، `duck_spans`، `voiceover_dips`، `pan_gains`.
+
+The sound half of a timeline: per-clip chains, a mixer (track gain / pan / mute / solo / buses), auto-ducking and the
 master.
 
 Clip chain, in order: source (fast-seeked) → trim/speed (or ramp segments) → reverse → EQ preset / enhance / denoise /
@@ -44,6 +47,7 @@ REVERB_ROOMS: dict[str, tuple[list[int], list[float]]] = {
 
 
 def carries(track: Track, clip) -> bool:
+    """آیا این کلیپ روی این تراک صدا حمل می‌کند؟ (کلیپِ متنی نه)"""
     if getattr(clip, "kind", "") == "text":
         return False
     if track.kind == "audio":
@@ -151,10 +155,12 @@ def voiceover_dips(tl, *, soloing: bool = False, skip: dict | None = None) -> di
 
 
 def pan_gains(pan: float) -> tuple[float, float]:
+    """بهرهٔ کانال‌های چپ و راست برای پَنِ `pan` (−۱ تا ۱)."""
     return (1.0 if pan <= 0 else 1.0 - pan), (1.0 if pan >= 0 else 1.0 + pan)
 
 
 def _pan_filters(pan: float) -> list[str]:
+    """فیلترهای ffmpeg برای پَن استریو با بهره‌های محاسبه‌شده."""
     gl, gr = pan_gains(pan)
     return ["aformat=channel_layouts=stereo", f"pan=stereo|c0={gl:.3f}*c0|c1={gr:.3f}*c1"]
 
@@ -285,6 +291,7 @@ def clip_audio(b, track: Track, clip: Clip) -> str:
 
 
 def _mix(b, labels: list[str], prefix: str) -> str:
+    """برچسب‌های صوتی را (اگر چندتاست) با `amix` ترکیب می‌کند و برچسبِ خروجی را برمی‌گرداند."""
     if len(labels) == 1:
         return labels[0]
     out = b.lab(prefix)
@@ -308,6 +315,7 @@ def src_to_timeline(clip: Clip, t: float) -> float:
 
 
 def _merge_spans(spans: list[tuple[float, float]], gap: float) -> list[tuple[float, float]]:
+    """بازه‌هایی را که کمتر از `gap` فاصله دارند ادغام می‌کند."""
     out: list[tuple[float, float]] = []
     for s, e in sorted(spans):
         if out and s - out[-1][1] <= gap:
@@ -318,6 +326,7 @@ def _merge_spans(spans: list[tuple[float, float]], gap: float) -> list[tuple[flo
 
 
 def duck_spans(b, speech_clips: list[Clip]) -> list[tuple[float, float]]:
+    """بازه‌های حضورِ گفتار (کلیپ‌های گویندگی) را برای کم‌کردنِ ولومِ موسیقی (دَکینگ) برمی‌گرداند."""
     from . import media_cache
 
     fn = b.spans or media_cache.speech_spans

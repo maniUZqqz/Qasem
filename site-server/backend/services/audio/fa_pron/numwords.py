@@ -1,4 +1,7 @@
-"""Numbers to Persian words: cardinals, ordinals, decimals, fractions, digit strings.
+"""عدد به کلمهٔ فارسی: اصلی، ترتیبی، اعشار، کسر و رشتهٔ ارقام. پایتونِ خالص و بدونِ وابستگی به بقیهٔ
+NM. توابع: `cardinal`، `ordinal`، `decimal`، `fraction`، `digits_one_by_one`.
+
+Numbers to Persian words: cardinals, ordinals, decimals, fractions, digit strings.
 
 Everything here is pure Python with no imports from the rest of NM so it can be
 unit-tested (and run on the GPU node) on its own.
@@ -51,6 +54,7 @@ def to_ascii_digits(text: str) -> str:
 
 
 def _under_thousand(n: int) -> str:
+    """اعدادِ کمتر از هزار را به حروفِ فارسی می‌نویسد (صدگان + دهگان + یکان)."""
     parts = []
     if n >= 100:
         parts.append(HUNDREDS[n // 100])

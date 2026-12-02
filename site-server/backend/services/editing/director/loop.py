@@ -1,4 +1,7 @@
-"""The director's agent loop:  analyse → plan → apply → preview → critique → revise (≤ N rounds) → offer variants.
+"""حلقهٔ عاملِ کارگردان: تحلیل ⇒ طرح ⇒ اعمال ⇒ پیش‌نمایش ⇒ نقد ⇒ بازبینی (حداکثر N دور) ⇒ ارائهٔ چند
+گونه (variant): `run(...)`، `rerun(...)`، `build_variant`؛ تنظیمات در `Options`.
+
+The director's agent loop:  analyse → plan → apply → preview → critique → revise (≤ N rounds) → offer variants.
 
 Pure orchestration over the other modules; every outside effect (model calls, rendering a preview, speech recognition,
 file lookup) arrives through arguments, so the whole loop runs in tests with fakes and never spends a rial.
@@ -33,6 +36,10 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class Options:
+    """گزینه‌های اجرای کارگردان (dataclass): تعدادِ گونه‌ها، دورها، استفاده از AI، واژه‌ها، پیش‌نمایش،
+    موسیقیِ انتخابی، اجبارِ واژه‌ها و بازنویسی‌ها.
+    """
+
     variants: int = 3
     rounds: int = 2
     use_ai: bool = True
@@ -47,6 +54,7 @@ class Options:
 
 
 def _view(step: dict, res: dict | None, round_no: int = 0) -> dict:
+    """یک گامِ طرح را همراه نتیجهٔ اجرایش (و شمارهٔ دور) به dict برای رابط می‌سازد."""
     d = describe_step(step)
     out = {"id": step.get("id", ""), "tool": step["tool"], "title": d["title"], "text": d["text"], "group": d["group"], "why": step.get("why", ""),
            "params": step.get("params", {}), "on": step.get("on", True), "round": round_no}
@@ -56,6 +64,7 @@ def _view(step: dict, res: dict | None, round_no: int = 0) -> dict:
 
 
 def _run_plan(base: dict, steps: list[dict], ctx: Ctx, platform: str, round_no: int = 0) -> tuple[dict, list[dict]]:
+    """طرح را روی پروژهٔ پایه اعمال می‌کند؛ `(پروژهٔ تازه, نتایجِ گام‌ها)`."""
     project, results = apply_steps(base, steps, ctx, platform=PLATFORMS[platform]["zone"])
     by_idx = results
     views = []
@@ -65,6 +74,7 @@ def _run_plan(base: dict, steps: list[dict], ctx: Ctx, platform: str, round_no: 
 
 
 def _unfixed(report: dict) -> list[str]:
+    """ایرادهای باقی‌ماندهٔ نقد (ok نبودن با شدتِ بد) را به جمله‌های فارسی درمی‌آورد."""
     return [f"{i['title']}: {i['detail']}" for i in report["items"] if not i["ok"] and i["severity"] in ("bad", "warn")]
 
 

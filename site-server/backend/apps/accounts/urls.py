@@ -1,3 +1,8 @@
+"""مسیرهای احرازِ هویت زیرِ `/api/v1/auth/`: register، login (JWT)، refresh، me، session، و سه گامِ
+password-reset (درخواست / بررسی / تأیید).
+در config/urls.py سوار شده؛ ویوها در apps/accounts/views.py.
+"""
+
 from django.urls import path
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 

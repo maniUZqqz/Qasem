@@ -1,4 +1,7 @@
-"""Silence intelligence: which pauses are dead air, which are the speaker's own punctuation, and which only the owner can judge.
+"""هوشِ سکوت: کدام مکث «هوای مرده» است، کدام نشانه‌گذاریِ خودِ گوینده است و کدام را فقط مالک می‌تواند
+قضاوت کند؛ `find_silences`، `classify`، پاسخ‌های ذخیره‌شدهٔ مالک (`load_answers`).
+
+Silence intelligence: which pauses are dead air, which are the speaker's own punctuation, and which only the owner can judge.
 
 The owner (1405/08/22): «حتی تشخیصِ سکوت باید بهتر شود؛ بعضی سکوت‌ها را سناریو خواسته، باید در فرانت‌اند از من بپرسد».
 
@@ -52,6 +55,7 @@ _FA_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567
 
 
 def _fa(n) -> str:
+    """ارقامِ لاتین را به فارسی تبدیل می‌کند."""
     return str(n).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
 
 
@@ -86,24 +90,29 @@ def find_silences(spans: list, duration: float, *, min_len: float = BREATH) -> l
 
 
 def _norm(word: str) -> str:
+    """واژه را برای مقایسه نرمال می‌کند (ارقامِ فارسی ⇒ لاتین، حروفِ کوچک، فقط حرف/رقم)."""
     return "".join(ch for ch in str(word or "").translate(_FA_DIGITS).lower() if ch.isalnum())
 
 
 def _around(words: list[dict], start: float, end: float, *, n: int = 6, reach: float = 3.0) -> tuple[list[dict], list[dict]]:
+    """واژه‌های نزدیکِ قبل و بعد از یک سکوت (حداکثر `n` واژه در `reach` ثانیه) را برمی‌گرداند."""
     before = [w for w in words if float(w["e"]) <= start + 0.05 and float(w["e"]) >= start - reach][-n:]
     after = [w for w in words if float(w["s"]) >= end - 0.05 and float(w["s"]) <= end + reach][:n]
     return before, after
 
 
 def _text(ws: list[dict]) -> str:
+    """متنِ فهرستِ واژه‌ها."""
     return " ".join(str(w.get("w", "")).strip() for w in ws).strip()
 
 
 def _phrase_words_before(words: list[dict], start: float, previous_end: float) -> int:
+    """شمارِ واژه‌های عبارتِ پیش از سکوت (از پایانِ سکوتِ قبلی)."""
     return sum(1 for w in words if previous_end - 0.01 <= float(w["s"]) and float(w["e"]) <= start + 0.05)
 
 
 def _ends_sentence(before: list[dict]) -> bool:
+    """True اگر آخرین واژهٔ قبل از سکوت با نشانهٔ پایانِ جمله تمام می‌شود."""
     last = str(before[-1].get("w", "")).strip() if before else ""
     return bool(last) and last[-1] in _END_MARKS
 
@@ -234,6 +243,7 @@ def classify(silences: list[dict], *, words: list[dict] | None = None, activity:
 
 
 def _answers_dir() -> Path:
+    """پوشهٔ پاسخ‌های ذخیره‌شدهٔ مالک دربارهٔ سکوت‌ها."""
     from django.conf import settings
 
     base = Path(getattr(settings, "NM_DATA_DIR", None) or tempfile.gettempdir())
@@ -243,11 +253,13 @@ def _answers_dir() -> Path:
 
 
 def _file_for(store_id, ref: str) -> Path:
+    """مسیرِ فایلِ پاسخ‌ها برای فروشگاه و مرجع (نامِ امن‌شده)."""
     safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(ref or "x"))[:80] or "x"
     return _answers_dir() / f"store{int(store_id)}__{safe}.json"
 
 
 def load_answers(store_id, ref: str) -> dict:
+    """پاسخ‌های ذخیره‌شدهٔ مالک را برای یک ویدیو می‌خواند؛ نبود/خراب ⇒ {}."""
     try:
         data = json.loads(_file_for(store_id, ref).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -278,6 +290,7 @@ def save_answers(store_id, ref: str, answers: list[dict], rule: dict | None = No
 
 
 def _overlap(a0: float, a1: float, b0: float, b1: float) -> float:
+    """مقدارِ هم‌پوشانیِ دو بازه (ثانیه)."""
     return max(0.0, min(a1, b1) - max(a0, b0))
 
 

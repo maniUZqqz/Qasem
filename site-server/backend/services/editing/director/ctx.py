@@ -1,4 +1,8 @@
-"""The store-scoped `Ctx`: how the director reaches the shop's media, analysis caches, speech recognition and voices.
+"""`Ctx` در محدودهٔ فروشگاه: چگونه کارگردان به رسانه‌ها، کش‌های تحلیل، تشخیصِ گفتار و صداهای فروشگاه
+می‌رسد. `store_ctx(store, ...)` یک `Ctx` با توابعِ `describe`، `spans`، `beats`، `words`،
+`look_stats`، `rank_music`، `make_speech` می‌سازد.
+
+The store-scoped `Ctx`: how the director reaches the shop's media, analysis caches, speech recognition and voices.
 
 This is the ONLY module of the package that touches Django models / the compute node; everything else takes a `Ctx`.
 """
@@ -38,6 +42,10 @@ def _faces_in_window(folder: Path, faces) -> bool | None:
 
 
 def store_ctx(store, *, user=None, asr: bool = True, tts_wait: float = 150.0, language: str = "fa") -> Ctx:
+    """یک `Ctx` برای فروشگاه می‌سازد که دسترسی به رسانه‌ها، تحلیل و گفتار را به ابزارهای کارگردان
+    می‌دهد (با کش داخلیِ هر مرجع)؛ `asr` تشخیصِ گفتار را روشن می‌کند و `tts_wait` مهلتِ ساختِ صدا را
+    (ثانیه) می‌گذارد.
+    """
     from apps.content import editor_project
     from services.editing import captions, media_cache
     from services.editing import timeline as tl
@@ -46,6 +54,7 @@ def store_ctx(store, *, user=None, asr: bool = True, tts_wait: float = 150.0, la
     cache: dict[str, dict | None] = {}
 
     def describe(ref: str):
+        """اطلاعاتِ یک رسانه (مسیر، نوع، مدت، …) با مرجع؛ کش‌شده."""
         if ref in cache:
             return cache[ref]
         try:
@@ -57,22 +66,26 @@ def store_ctx(store, *, user=None, asr: bool = True, tts_wait: float = 150.0, la
         return item
 
     def public(ref: str):
+        """نمای عمومیِ رسانه (بدونِ مسیرِ داخلی) برای پروژهٔ ادیتور."""
         item = describe(ref)
         return editor_project.public(item) if item else None
 
     def spans(ref: str):
+        """بازه‌های گفتار/سکوتِ رسانه."""
         item = describe(ref)
         if not item or not item.get("has_audio") or item["kind"] == "image":
             return []
         return media_cache.speech_spans(Path(item["path"]))
 
     def beats(ref: str):
+        """ضرب‌های رسانهٔ صوتی (برای هم‌زمانی با موسیقی)."""
         item = describe(ref)
         if not item or not item.get("has_audio"):
             return {"beats": [], "bpm": None}
         return media_cache.beats(Path(item["path"]))
 
     def words(ref: str, a: float, b: float):
+        """واژه‌های زمان‌دارِ گفتار در بازهٔ `[a, b]` از متنِ تشخیص‌داده‌شده."""
         item = describe(ref)
         if not item or not item.get("has_audio"):
             return []
@@ -102,6 +115,7 @@ def store_ctx(store, *, user=None, asr: bool = True, tts_wait: float = 150.0, la
                 for w in words_all if w["e"] > lo and w["s"] < hi]
 
     def path_of(ref: str):
+        """مسیرِ فایلِ رسانه یا None."""
         item = describe(ref)
         return str(item["path"]) if item and item.get("path") else None
 
@@ -124,6 +138,7 @@ def store_ctx(store, *, user=None, asr: bool = True, tts_wait: float = 150.0, la
         return list(ready[:limit])
 
     def find_music(query: str):
+        """مرجعِ اولین موسیقیِ فروشگاه (`audio:<id>`) یا None."""
         rows = music_rows(1)
         return f"audio:{rows[0].pk}" if rows else None
 
@@ -156,6 +171,7 @@ def store_ctx(store, *, user=None, asr: bool = True, tts_wait: float = 150.0, la
         return found
 
     def look_stats(ref: str, a: float, b: float):
+        """آمارِ تصویری (روشنایی، رنگ، …) رسانه در بازهٔ `[a, b]` برای ظاهرِ خودکار."""
         item = describe(ref)
         if not item or item.get("kind") != "video" or not item.get("path"):
             return {}
@@ -181,6 +197,7 @@ def store_ctx(store, *, user=None, asr: bool = True, tts_wait: float = 150.0, la
         return stats
 
     def rank_music(target: dict, seconds: float):
+        """موسیقی‌های فروشگاه را بر اساسِ هدف (حال‌وهوا/تمپو) و مدتِ لازم رتبه می‌دهد."""
         from services.editing import music_match
 
         cands = []
@@ -205,6 +222,7 @@ def store_ctx(store, *, user=None, asr: bool = True, tts_wait: float = 150.0, la
         return music_match.rank(cands, target, need_seconds=seconds)
 
     def make_speech(text: str, voice: str):
+        """گویندگیِ یک متن را با صدای داده‌شده می‌سازد (از طریقِ استودیوی صدا) و مرجعِ دارایی را برمی‌گرداند."""
         from apps.ai.models import AudioAsset
         from services.audio import node_audio, studio
 

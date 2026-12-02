@@ -1,4 +1,9 @@
-"""Round 5 (the second fix round of the review): the automatic ezafe after a determiner / time word, light verbs, nouns in a row; the normaliser
+"""آزمون‌های «services» — موضوع: fa pron round5 (44 آزمون در 8 کلاس).
+کلاس‌ها: TimeWordsAfterADeterminer، LightVerbsAndPredicates، NounsInARowAndPredicates،
+GoldSetsRound5، NormaliserRound5، RespellingOfAFinalH، SharedLexiconTable، LayerVersion.
+اجرا: `python manage.py test services.tests_fa_pron_round5`
+
+Round 5 (the second fix round of the review): the automatic ezafe after a determiner / time word, light verbs, nouns in a row; the normaliser
 gaps (a spaced «×», English dates, fitness words); «سُبح» for Edge / MOSS; the lexicon table (Piper's own phonemes, every word once).
 
 Pure Python (no voice, no node, no database): ``python -m unittest services.tests_fa_pron_round5`` from backend/.
@@ -17,6 +22,7 @@ render = importlib.import_module("services.audio.fa_pron.render")
 
 
 def norm(text: str) -> str:
+    """ابزارِ کمکیِ آزمون: norm."""
     return NM.normalize(text).text
 
 
@@ -29,6 +35,7 @@ def linked(text, round5=True):
 
 
 def piper(text, depth="lexicon"):
+    """ابزارِ کمکیِ آزمون: piper."""
     return render.render_piper(pipeline.prepare(text, depth=depth)).ipa
 
 
@@ -48,10 +55,12 @@ class TimeWordsAfterADeterminer(unittest.TestCase):
     )
 
     def test_the_time_word_gets_no_ezafe(self):
+        """آزمون: the time word gets no ezafe."""
         for text, word in self.CASES:
             self.assertNotIn(word, linked(text), text)
 
     def test_piper_and_the_text_engines_do_not_say_it(self):
+        """آزمون: piper and the text engines do not say it."""
         self.assertNotIn("ruːze", piper("هر روز صبح آب گرم بنوش."))
         self.assertNotIn("ruːze", piper("هر روز آب بنوش."))
         self.assertNotIn("vaq1te", piper("هیچ وقت تمرین را رها نکن."))
@@ -74,10 +83,12 @@ class TimeWordsAfterADeterminer(unittest.TestCase):
             self.assertNotIn(h, linked(f"{d} {h} {f}"), f"{d} {h} {f}")
 
     def test_a_classifying_adjective_after_a_counting_word_still_links(self):
+        """آزمون: a classifying adjective after a counting word still links."""
         for text, word in (("دو جلسه رایگان داریم.", "جلسه"), ("هر جلسه تمرینی را ثبت کن.", "جلسه")):
             self.assertIn(word, linked(text), text)
 
     def test_a_number_before_a_time_word_is_not_linked_either(self):
+        """آزمون: a number before a time word is not linked either."""
         for text, word in (("سه روز غذا سالم بخور.", "روز"), ("ده دقیقه آب بنوش.", "دقیقه"), ("پنج روز تمرین کن.", "روز"),
                            ("هفت روز غذا سالم بخور و بعد وزن کن.", "روز"), ("دو ساعت قبل از تمرین غذا نخور.", "ساعت")):
             self.assertNotIn(word, linked(text), text)
@@ -90,9 +101,11 @@ class TimeWordsAfterADeterminer(unittest.TestCase):
             self.assertIn(word, linked(text), text)
 
     def test_a_head_before_a_time_word_after_a_determiner_is_not_linked(self):
+        """آزمون: a head before a time word after a determiner is not linked."""
         self.assertNotIn("دوره", linked("این دوره ماه آینده شروع می‌شود."))
 
     def test_the_product_word_after_a_demonstrative_is_the_subject(self):
+        """آزمون: the product word after a demonstrative is the subject."""
         self.assertNotIn("برنامه", linked("این برنامه غذا پیشنهاد می‌کند."))
         self.assertNotIn("بخش", linked("این بخش تمرین را توضیح می‌دهد."))
         self.assertIn("برنامه", linked("این برنامه ورزشی رایگان است."))       # with an adjective it is still «برنامهٔ ورزشی»
@@ -102,12 +115,16 @@ class TimeWordsAfterADeterminer(unittest.TestCase):
 # ───────────────────────────────────────────────────────────── 2. light verbs, nouns in a row, predicates
 
 class LightVerbsAndPredicates(unittest.TestCase):
+    """مجموعهٔ آزمون‌های «Light Verbs And Predicates» (پایه: unittest.TestCase)."""
+
     def test_kand_is_the_verb(self):
+        """آزمون: kand is the verb."""
         self.assertNotIn("عادت", linked("تا بدنت عادت کند."))
         self.assertIn("عادت", linked("تا بدنت عادت کند.", round5=False), "the round-4 rules read «کند» as the adjective «slow»")
         self.assertNotIn("ɑdate", piper("تا بدنت عادت کند."))
 
     def test_every_person_of_the_light_verbs(self):
+        """آزمون: every person of the light verbs."""
         must = ("می‌دهیم", "می‌زند", "می‌کنیم", "می‌رساند", "نمی‌دهد", "ببر", "ببرید", "نکن", "بکنید", "بگذار", "نیاور", "بیاور", "کردند", "گرفتیم",
                 "دارند", "ندارد", "داشتم", "کنند", "دهد", "شود", "کرده", "داشته")
         for w in must:
@@ -117,19 +134,24 @@ class LightVerbsAndPredicates(unittest.TestCase):
             self.assertFalse(ezafe._key(w) in ezafe._LIGHT_K, w)
 
     def test_the_reviewers_light_verb_sentences(self):
+        """آزمون: the reviewers light verb sentences."""
         for text, word in (("تمام حرکت‌ها را با فیلم نشان می‌دهیم.", "فیلم"), ("مصرف شکر زیاد به بدن آسیب می‌زند.", "بدن"),
                            ("از ورزش لذت ببر و از هدف غافل نشو.", "هدف"), ("همه به برنامه نیاز دارند.", "برنامه"),
                            ("بدن شما به این تمرین واکنش نشان می‌دهد.", "تمرین"), ("مربی به شما کمک می‌کند هدف را تعیین کنید.", "هدف")):
             self.assertNotIn(word, linked(text), text)
 
     def test_ordinary_links_before_a_verb_stay(self):
+        """آزمون: ordinary links before a verb stay."""
         for text, word in (("کیفیت تمرین تاثیر می‌گذارد.", "کیفیت"), ("برنامه تمرین را به شما تحویل می‌دهیم.", "برنامه"),
                            ("قیمت محصول را اعلام می‌کنیم.", "قیمت"), ("مصرف شکر به پوست آسیب می‌رساند.", "مصرف")):
             self.assertIn(word, linked(text), text)
 
 
 class NounsInARowAndPredicates(unittest.TestCase):
+    """مجموعهٔ آزمون‌های «Nouns In ARow And Predicates» (پایه: unittest.TestCase)."""
+
     def test_the_object_of_the_verb_is_not_a_genitive(self):
+        """آزمون: the object of the verb is not a genitive."""
         got = linked("برای ساخت عضله پروتئین کافی بخور.")
         self.assertIn("ساخت", got)
         self.assertNotIn("عضله", got)
@@ -137,27 +159,33 @@ class NounsInARowAndPredicates(unittest.TestCase):
         self.assertIn("افزایش", linked("برای افزایش عضله پروتئین بخور."))
 
     def test_a_chain_of_genitives_still_links_when_it_closes(self):
+        """آزمون: a chain of genitives still links when it closes."""
         self.assertEqual(linked("مدیریت زمان تمرین را یاد بگیر."), ["مدیریت", "زمان"])
         self.assertEqual(linked("زمان تحویل سفارش دو روز است."), ["زمان", "تحویل"])
         self.assertEqual(linked("کیفیت خواب شما مهم است."), ["کیفیت", "خواب"])
 
     def test_an_ordinal_is_not_a_second_adjective(self):
+        """آزمون: an ordinal is not a second adjective."""
         self.assertEqual(linked("خواب کافی اولین قدم برای ریکاوری است."), ["خواب"])
         self.assertEqual(linked("تغذیه سالم دومین قدم است."), ["تغذیه"])
 
     def test_a_comparative_before_az_is_the_predicate(self):
+        """آزمون: a comparative before az is the predicate."""
         self.assertEqual(linked("تمرین منظم بهتر از تمرین سنگین است."), ["تمرین"])
         self.assertEqual(linked("زمان تمرین مهم‌تر از مدت آن نیست."), ["زمان"])
 
     def test_a_superlative_stands_before_its_noun(self):
+        """آزمون: a superlative stands before its noun."""
         self.assertEqual(linked("لحظه شروع سخت‌ترین لحظه است."), ["لحظه"])
         self.assertIn("برنامه", linked("بهترین برنامه تمرین همان است که به آن عمل می‌کنی."))
 
     def test_a_role_and_its_field_are_one_unit(self):
+        """آزمون: a role and its field are one unit."""
         self.assertEqual(linked("مربی تغذیه برنامه غذایی می‌نویسد."), ["برنامه"])
         self.assertIn("مشاور", linked("مشاور ورزشی برنامه تمرین می‌دهد."))
 
     def test_what_the_conservative_rules_always_kept(self):
+        """آزمون: what the conservative rules always kept."""
         for text, word in (("برنامه ورزشی بساز.", "برنامه"), ("کتاب من روی میز است.", "کتاب"), ("اپ چغر را نصب کن.", "اپ"),
                            ("کاهش وزن با رژیم ممکن است.", "کاهش"), ("شهر تهران پر از زندگی است.", "شهر"),
                            ("چند تمرین ساده را امتحان کن.", "تمرین"), ("در هفته اول با وزنه سبک شروع کن.", "هفته"),
@@ -165,6 +193,7 @@ class NounsInARowAndPredicates(unittest.TestCase):
             self.assertIn(word, linked(text), text)
 
     def test_what_it_never_links(self):
+        """آزمون: what it never links."""
         for text, word in (("با چغر برنامه بساز.", "چغر"), ("علی کتاب می‌خواند.", "علی"), ("مربی برنامه می‌نویسد.", "مربی"),
                            ("دکتر علی رضایی", "دکتر"), ("برنامه عالی است.", "برنامه")):
             self.assertNotIn(word, linked(text), text)
@@ -173,20 +202,25 @@ class NounsInARowAndPredicates(unittest.TestCase):
 # ───────────────────────────────────────────────────────────── 3. the numbers: four sets, three algorithms
 
 class GoldSetsRound5(unittest.TestCase):
+    """مجموعهٔ آزمون‌های «Gold Sets Round5» (پایه: unittest.TestCase)."""
+
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ کلاسِ آزمون."""
         cls.table = {}
         for key, _name, _label, text_name in ezafe_gold.SET_DEFS:
             for which, _en, fn in ezafe_gold.mark_functions():
                 cls.table[(key, which)] = ezafe_gold.measure(fn, text=ezafe_gold.set_text(text_name))
 
     def test_the_four_sets_and_their_sizes(self):
+        """آزمون: the four sets and their sizes."""
         self.assertEqual([d[0] for d in ezafe_gold.SET_DEFS], ["main", "heldout", "det", "det_heldout"])
         self.assertGreaterEqual(self.table[("det", "after")]["sentences"], 140)
         self.assertGreaterEqual(self.table[("det_heldout", "after")]["sentences"], 70)
         self.assertGreaterEqual(sum(self.table[(k, "after")]["sentences"] for k in ("main", "heldout", "det", "det_heldout")), 480)
 
     def test_every_gold_mark_sits_on_a_word_of_its_sentence(self):
+        """آزمون: every gold mark sits on a word of its sentence."""
         for text in (ezafe_gold.DET_TEXT, ezafe_gold.DET_HELDOUT_TEXT):
             for _cat, sentence, marked in ezafe_gold.parse_gold(text):
                 keys = [ezafe_gold._norm(w.strip("،.؟!:؛")) for w in sentence.split()]
@@ -194,12 +228,14 @@ class GoldSetsRound5(unittest.TestCase):
                     self.assertGreaterEqual(keys.count(key), n, (sentence, key))
 
     def test_the_round_5_rules_make_no_wrong_ezafe_on_the_new_sets(self):
+        """آزمون: the round 5 rules make no wrong ezafe on the new sets."""
         for key in ("det", "det_heldout"):
             after = self.table[(key, "after")]
             self.assertEqual(after["wrong"], 0, after["wrong_rows"])
             self.assertEqual(after["precision"], 1.0)
 
     def test_the_old_rules_did_make_them(self):
+        """آزمون: the old rules did make them."""
         for key in ("det", "det_heldout"):
             self.assertGreaterEqual(self.table[(key, "previous")]["wrong"], 20 if key == "det" else 3)
             self.assertLess(self.table[(key, "after")]["wrong"] * 5, self.table[(key, "previous")]["wrong"] + 1)
@@ -213,6 +249,7 @@ class GoldSetsRound5(unittest.TestCase):
             self.assertLessEqual(before["correct"] - after["correct"], 1)
 
     def test_recall_stays_useful(self):
+        """آزمون: recall stays useful."""
         self.assertGreaterEqual(self.table[("det", "after")]["recall"], 0.7)
         self.assertGreaterEqual(self.table[("det_heldout", "after")]["recall"], 0.65)
 
@@ -224,6 +261,7 @@ class GoldSetsRound5(unittest.TestCase):
         self.assertEqual((held["predicted"], held["wrong"], held["missing"]), (41, 1, 17))
 
     def test_the_report_prints_all_sets_and_algorithms(self):
+        """آزمون: the report prints all sets and algorithms."""
         text = ezafe_gold.report()
         for name in ("main set before", "held-out set previous", "determiner set after", "determiner held-out set after"):
             self.assertIn(name, text)
@@ -242,7 +280,10 @@ class GoldSetsRound5(unittest.TestCase):
 # ───────────────────────────────────────────────────────────── 4. the normaliser
 
 class NormaliserRound5(unittest.TestCase):
+    """مجموعهٔ آزمون‌های «Normaliser Round5» (پایه: unittest.TestCase)."""
+
     def test_a_spaced_multiplication_sign_is_said(self):
+        """آزمون: a spaced multiplication sign is said."""
         self.assertEqual(norm("۴ ست × ۱۲ تکرار"), "چهار ست در دوازده تکرار")
         self.assertEqual(norm("۴×۱۲"), "چهار در دوازده")
         self.assertEqual(norm("4 sets x 12 reps"), "چهار ست در دوازده تکرار")
@@ -250,6 +291,7 @@ class NormaliserRound5(unittest.TestCase):
         self.assertNotIn("×", norm("ست × تکرار"))
 
     def test_english_dates(self):
+        """آزمون: english dates."""
         self.assertEqual(norm("Nov 18"), "هجدهم نوامبر")
         self.assertEqual(norm("Dec 5"), "پنجم دسامبر")
         self.assertEqual(norm("November 18th, 2026"), "هجدهم نوامبر" + NM.KASRA + " دو هزار و بیست و شش")
@@ -258,6 +300,7 @@ class NormaliserRound5(unittest.TestCase):
         self.assertEqual(norm("نوامبر ۲۰۲۶"), "نوامبر دو هزار و بیست و شش")
 
     def test_an_english_word_that_looks_like_a_month_is_left_alone(self):
+        """آزمون: an english word that looks like a month is left alone."""
         self.assertNotIn("هجدهم", norm("Marathon 18 km"))
         self.assertNotIn("نوامبر", norm("a decent plan"))
         self.assertEqual(norm("Nov 45"), norm("Nov") + " چهل و پنج")           # not a day of a month
@@ -268,12 +311,14 @@ class NormaliserRound5(unittest.TestCase):
                "Warm-up": "وارم‌آپ", "macros": "ماکروها", "creatine": "کراتین", "Monday": "دوشنبه", "November": "نوامبر", "Dec": "دسامبر"}
 
     def test_the_fitness_words_are_not_guessed(self):
+        """آزمون: the fitness words are not guessed."""
         for word, want in self.FITNESS.items():
             res = NM.normalize(f"کلاس {word} امروز")
             self.assertIn(want.replace("‌", "‌"), res.text.replace("‌", "‌"), word)
             self.assertEqual(res.notes.latin_guesses, [], word)
 
     def test_every_new_word_is_readable_by_the_phonetic_layer(self):
+        """آزمون: every new word is readable by the phonetic layer."""
         for key in ("zumba", "lunge", "burpee", "kettlebell", "crunch", "tabata", "spinning", "aerobic", "stretching", "rowing", "kickboxing",
                     "sit-up", "pushups", "leg", "chest", "shoulder", "curl", "pulldown", "superset", "dropset", "pump", "tempo", "interval",
                     "sprint", "jogging", "marathon", "warm-up", "cool-down", "cheat", "meal", "prep", "macro", "carb", "whey", "creatine",
@@ -286,7 +331,10 @@ class NormaliserRound5(unittest.TestCase):
 # ───────────────────────────────────────────────────────────── 5. «صبح» for Edge and MOSS
 
 class RespellingOfAFinalH(unittest.TestCase):
+    """مجموعهٔ آزمون‌های «Respelling Of AFinal H» (پایه: unittest.TestCase)."""
+
     def test_sobh_is_not_written_with_a_final_he(self):
+        """آزمون: sobh is not written with a final he."""
         self.assertEqual(P.to_respelling(P.parse("sobh")), "سُبح")
         self.assertEqual(P.to_respelling(P.parse("fath")), "فَتح")
         text = render.render_text(pipeline.prepare("هر روز صبح", depth="lexicon"), engine="edge").text
@@ -294,23 +342,29 @@ class RespellingOfAFinalH(unittest.TestCase):
         self.assertNotIn("سُبه", text)
 
     def test_a_he_after_a_vowel_or_inside_a_word_stays(self):
+        """آزمون: a he after a vowel or inside a word stays."""
         for pn, want in (("mAh", "ماه"), ("rAh", "راه"), ("sohbat", "سُهبَت"), ("hAl", "هال")):
             self.assertEqual(P.to_respelling(P.parse(pn)), want)
 
     def test_no_lexicon_word_ends_in_he_after_a_consonant(self):
+        """آزمون: no lexicon word ends in he after a consonant."""
         for e in D.shared_entries():
             toks = P.strip_stress(P.parse(e.pn))
             if len(toks) >= 2 and toks[-1] == "h" and toks[-2] in P.CONSONANTS:
                 self.assertTrue(P.to_respelling(toks).endswith("ح"), e.word)
 
     def test_the_owner_can_type_the_same_letter_back(self):
+        """آزمون: the owner can type the same letter back."""
         self.assertEqual(P.parse(g2p.respelling_to_pn("سُبح")), P.parse("sobh"))
 
 
 # ───────────────────────────────────────────────────────────── 6. the lexicon table
 
 class SharedLexiconTable(unittest.TestCase):
+    """مجموعهٔ آزمون‌های «Shared Lexicon Table» (پایه: unittest.TestCase)."""
+
     def test_every_word_is_listed_once(self):
+        """آزمون: every word is listed once."""
         rows = D.all_shared_rows()
         words = [r["word"] for r in rows]
         marked = [w for w in words if any(c in D.MARKS for c in w)]
@@ -322,6 +376,7 @@ class SharedLexiconTable(unittest.TestCase):
             self.assertEqual(words.count(w), 1, w)
 
     def test_the_ipa_column_is_what_piper_receives(self):
+        """آزمون: the ipa column is what piper receives."""
         rows = {r["word"]: r for r in D.all_shared_rows()}
         self.assertEqual(rows["چهار"]["ipa"], "tʃahɑr")
         self.assertEqual(rows["عالی"]["ipa"], "ɑli")
@@ -333,16 +388,21 @@ class SharedLexiconTable(unittest.TestCase):
             self.assertEqual(sent.replace("ˈ", "").replace("ˌ", ""), row["ipa"], word)
 
     def test_the_count_in_the_overview_is_the_unique_count(self):
+        """آزمون: the count in the overview is the unique count."""
         self.assertEqual(len(D.shared_entries()), len(D.all_shared_rows()))
         self.assertGreaterEqual(len(D.shared_entries()), 1100)
 
     def test_a_lexicon_word_is_still_found_by_its_other_spelling(self):
+        """آزمون: a lexicon word is still found by its other spelling."""
         d = D.Dictionary()
         self.assertIsNotNone(d.lookup("چربی‌سوزی"))
         self.assertIsNotNone(d.lookup("چربیسوزی"))
 
 
 class LayerVersion(unittest.TestCase):
+    """مجموعهٔ آزمون‌های «Layer Version» (پایه: unittest.TestCase)."""
+
     def test_the_version_moved(self):
+        """آزمون: the version moved."""
         self.assertGreaterEqual(fa_pron.VERSION, "2026.11.18.1")
         self.assertTrue(re.fullmatch(r"\d{4}\.\d{2}\.\d{2}\.\d+", fa_pron.VERSION))

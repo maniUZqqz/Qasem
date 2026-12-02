@@ -1,4 +1,9 @@
-"""Tests for the service layer (Ollama provider, workflow patching, FFmpeg utils)."""
+"""آزمون‌های «services» — موضوع: عمومی (29 آزمون در 5 کلاس).
+کلاس‌ها: OllamaProviderTests، WebResearchTests، WorkflowTests، FFmpegTests، TTSLanguageTests.
+اجرا: `python manage.py test services.tests`
+
+Tests for the service layer (Ollama provider, workflow patching, FFmpeg utils).
+"""
 import shutil
 import subprocess
 import tempfile
@@ -41,17 +46,22 @@ LOCAL_OLLAMA = override_settings(
 
 @LOCAL_OLLAMA
 class OllamaProviderTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Ollama Provider Tests» (پایه: SimpleTestCase)."""
+
     def test_strip_reasoning_removes_think_blocks(self):
+        """آزمون: strip reasoning removes think blocks."""
         text = "<think>internal chain of thought</think>{\"a\": 1}"
         self.assertEqual(strip_reasoning(text), '{"a": 1}')
 
     def test_extract_json_block_repairs_wrapped_json(self):
+        """آزمون: extract json block repairs wrapped json."""
         raw = 'Here is your answer: {"summary": "خوب", "n": 2} hope it helps'
         self.assertEqual(extract_json_block(raw), {"summary": "خوب", "n": 2})
         self.assertIsNone(extract_json_block("no json here"))
 
     @patch("services.ai.ollama.requests.post")
     def test_generate_json_parses_response(self, mock_post):
+        """آزمون: generate json parses response."""
         mock_post.return_value = MagicMock(
             status_code=200,
             json=lambda: {"response": '<think>hmm</think>{"summary": "تست"}'},
@@ -66,6 +76,7 @@ class OllamaProviderTests(SimpleTestCase):
 
     @patch("services.ai.ollama.requests.post")
     def test_generate_json_raises_on_garbage(self, mock_post):
+        """آزمون: generate json raises on garbage. خطای مورد انتظار: OllamaMalformedOutput."""
         mock_post.return_value = MagicMock(
             status_code=200,
             json=lambda: {"response": "absolutely not json"},
@@ -78,14 +89,17 @@ class OllamaProviderTests(SimpleTestCase):
         self.assertEqual(mock_post.call_count, 2)
 
     def test_repair_json_fixes_code_fences_and_trailing_commas(self):
+        """آزمون: repair json fixes code fences and trailing commas."""
         raw = '```json\n{"a": 1, "b": [1, 2,],}\n```'
         self.assertEqual(repair_json(raw), {"a": 1, "b": [1, 2]})
 
     def test_repair_json_fixes_missing_comma_between_lines(self):
+        """آزمون: repair json fixes missing comma between lines."""
         raw = '{"a": "یک"\n"b": "دو"}'
         self.assertEqual(repair_json(raw), {"a": "یک", "b": "دو"})
 
     def test_repair_json_recovers_truncated_output(self):
+        """آزمون: repair json recovers truncated output."""
         # the exact failure mode from beter.md #5: generation cut off mid-object
         raw = '{"captions": [{"platform": "INSTAGRAM", "short": "سلام", "medium": "متن بلندتر'
         parsed = repair_json(raw)
@@ -94,12 +108,14 @@ class OllamaProviderTests(SimpleTestCase):
         self.assertEqual(parsed["captions"][0]["short"], "سلام")
 
     def test_close_truncated_json_balances_brackets(self):
+        """آزمون: close truncated json balances brackets."""
         self.assertEqual(
             close_truncated_json('{"a": {"b": [1, 2'), '{"a": {"b": [1, 2]}}'
         )
 
     @patch("services.ai.ollama.requests.post")
     def test_generate_json_repairs_locally_without_second_call(self, mock_post):
+        """آزمون: generate json repairs locally without second call."""
         mock_post.return_value = MagicMock(
             status_code=200,
             json=lambda: {"response": '{"summary": "تست",}'},
@@ -112,6 +128,7 @@ class OllamaProviderTests(SimpleTestCase):
 
     @patch("services.ai.ollama.requests.post")
     def test_generate_json_asks_model_to_fix_unrepairable_output(self, mock_post):
+        """آزمون: generate json asks model to fix unrepairable output."""
         responses = [
             {"response": 'کاملاً خراب و بدون آبجکت'},
             {"response": '{"summary": "درست شد"}'},
@@ -128,6 +145,7 @@ class OllamaProviderTests(SimpleTestCase):
         self.assertIn("INVALID JSON", fix_prompt)
 
     def test_market_v3_validator_defaults_and_normalizes_competitors(self):
+        """آزمون: market v3 validator defaults and normalizes competitors."""
         from services.ai.prompts.market_analysis import validate_market
 
         parsed = {
@@ -157,6 +175,7 @@ class OllamaProviderTests(SimpleTestCase):
         self.assertEqual(parsed["confidence"], "LOW")
 
     def test_poster_text_overlay_draws_persian_text(self):
+        """آزمون: poster text overlay draws persian text. خطای مورد انتظار: OverlayError."""
         from PIL import Image
 
         from services.imaging.text_overlay import OverlayError, add_poster_text
@@ -177,6 +196,7 @@ class OllamaProviderTests(SimpleTestCase):
                 add_poster_text(src, out, headline="", subline="", badge="")
 
     def test_router_maps_tasks_to_configured_models(self):
+        """آزمون: router maps tasks to configured models. خطای مورد انتظار: ValueError."""
         # "REASONING" is the everyday-text task (gemma3:12b, services.ai.priority.DEFAULT_MODELS); qwq:32b is what "RESEARCH" uses
         self.assertEqual(model_for(TASK_REASONING), "gemma3:12b")
         self.assertEqual(model_for(TASK_RESEARCH), "qwq:32b")
@@ -187,8 +207,11 @@ class OllamaProviderTests(SimpleTestCase):
 
 
 class WebResearchTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Web Research Tests» (پایه: SimpleTestCase)."""
+
     @patch("services.research.web.requests.get")
     def test_digikala_parsing_converts_rial_to_toman(self, mock_get):
+        """آزمون: digikala parsing converts rial to toman."""
         from services.research.web import search_digikala
 
         mock_get.return_value = MagicMock(
@@ -216,6 +239,7 @@ class WebResearchTests(SimpleTestCase):
 
     @patch("services.research.web.requests.get")
     def test_research_product_records_source_failures(self, mock_get):
+        """آزمون: research product records source failures."""
         import requests as requests_lib
 
         from services.research.web import research_product
@@ -233,11 +257,13 @@ class WebResearchTests(SimpleTestCase):
 
     @patch("services.research.web.requests.get")
     def test_searxng_web_search_parsing(self, mock_get):
+        """آزمون: searxng web search parsing."""
         from django.test import override_settings
 
         from services.research.web import research_product
 
         def fake_get(url, **kwargs):
+            """ابزارِ کمکیِ درونیِ آزمون: fake get."""
             if "searxng" in url or ":8888" in url:
                 return MagicMock(
                     raise_for_status=lambda: None,
@@ -274,6 +300,7 @@ class WebResearchTests(SimpleTestCase):
 
     @patch("services.research.web.requests.get")
     def test_brave_web_search_requires_key(self, mock_get):
+        """آزمون: brave web search requires key. خطای مورد انتظار: WebSearchNotConfigured."""
         from django.test import override_settings
 
         from services.research.web import WebSearchNotConfigured, search_web
@@ -291,7 +318,10 @@ class WebResearchTests(SimpleTestCase):
 
 
 class WorkflowTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Workflow Tests» (پایه: SimpleTestCase)."""
+
     def test_load_and_patch_wan22_workflow(self):
+        """آزمون: load and patch wan22 workflow."""
         graph, manifest = load_workflow("wan22_i2v", "v1")
         patched = patch_workflow(
             graph,
@@ -312,15 +342,18 @@ class WorkflowTests(SimpleTestCase):
         self.assertEqual(graph["1"]["inputs"]["image"], "example.png")
 
     def test_unknown_input_rejected(self):
+        """آزمون: unknown input rejected. خطای مورد انتظار: WorkflowError."""
         graph, manifest = load_workflow("wan22_i2v", "v1")
         with self.assertRaises(WorkflowError):
             patch_workflow(graph, manifest, nonexistent="x")
 
     def test_missing_workflow_raises(self):
+        """آزمون: missing workflow raises. خطای مورد انتظار: WorkflowError."""
         with self.assertRaises(WorkflowError):
             load_workflow("does_not_exist", "v1")
 
     def test_flux_txt2img_template_loads_and_patches(self):
+        """آزمون: flux txt2img template loads and patches."""
         graph, manifest = load_workflow("flux_txt2img", "v1")
         patched = patch_workflow(
             graph, manifest, positive="a red shoe poster", negative="blurry",
@@ -338,11 +371,13 @@ class WorkflowTests(SimpleTestCase):
         self.assertEqual(patched["6"]["inputs"]["vae"], ["1", 2])
 
     def test_flux_txt2img_guidance_is_patchable(self):
+        """آزمون: flux txt2img guidance is patchable."""
         graph, manifest = load_workflow("flux_txt2img", "v1")
         patched = patch_workflow(graph, manifest, guidance=4.0)
         self.assertEqual(patched["8"]["inputs"]["guidance"], 4.0)
 
     def test_flux_img_edit_template_loads_and_patches(self):
+        """آزمون: flux img edit template loads and patches."""
         graph, manifest = load_workflow("flux_img_edit", "v1")
         patched = patch_workflow(
             graph, manifest, image="prod.png", positive="clean studio background",
@@ -361,6 +396,7 @@ class FFmpegTests(SimpleTestCase):
 
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ کلاسِ آزمون."""
         super().setUpClass()
         cls.tmp = Path(tempfile.mkdtemp(prefix="upmarket-ffmpeg-test-"))
         cls.clip1 = cls.tmp / "clip1.mp4"
@@ -374,24 +410,29 @@ class FFmpegTests(SimpleTestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ کلاسِ آزمون."""
         shutil.rmtree(cls.tmp, ignore_errors=True)
         super().tearDownClass()
 
     def test_probe_duration(self):
+        """آزمون: probe duration."""
         duration = probe_duration(self.clip1)
         self.assertAlmostEqual(duration, 1.0, delta=0.3)
 
     def test_extract_last_frame(self):
+        """آزمون: extract last frame."""
         frame = extract_last_frame(self.clip1, self.tmp / "last.png")
         self.assertTrue(frame.exists())
         self.assertGreater(frame.stat().st_size, 0)
 
     def test_concat_videos(self):
+        """آزمون: concat videos."""
         out = concat_videos([self.clip1, self.clip2], self.tmp / "combined.mp4")
         self.assertTrue(out.exists())
         self.assertAlmostEqual(probe_duration(out), 2.0, delta=0.5)
 
     def test_audio_helpers(self):
+        """آزمون: audio helpers."""
         # 2s sine tone → fit into a 1s window (tempo capped + trim)
         tone = self.tmp / "tone.m4a"
         subprocess.run(
@@ -413,9 +454,11 @@ class TTSLanguageTests(SimpleTestCase):
     """Voice selection per narration language (fa default, en optional)."""
 
     def test_edge_voice_for_language(self):
+        """آزمون: edge voice for language."""
         from services.audio.tts import ChainTTSProvider, EdgeTTSProvider, get_tts_provider
 
         def first(provider):
+            """ابزارِ کمکیِ درونیِ آزمون: first."""
             # With a second engine installed (Piper) the answer is a chain
             # with Edge first and the other as the fallback.
             return provider.providers[0] if isinstance(provider, ChainTTSProvider) else provider
@@ -427,6 +470,7 @@ class TTSLanguageTests(SimpleTestCase):
         self.assertTrue(en.voice.startswith("en-US-"))
 
     def test_unsupported_language_rejected(self):
+        """آزمون: unsupported language rejected. خطای مورد انتظار: TTSError."""
         from services.audio.tts import TTSError, get_tts_provider
 
         with self.assertRaises(TTSError):

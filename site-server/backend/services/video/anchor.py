@@ -1,4 +1,8 @@
-"""Which frame the next segment starts from.
+"""«قطعهٔ بعدی از کدام فریم شروع شود؟» — قطعهٔ CONTINUE از آخرین فریمِ قبلی ساخته می‌شود (Wan
+تصویر⇒ویدیو)؛ اگر آخرین فریم تار/حرکتی باشد فریمی تیزتر از چند فریمِ آخر انتخاب می‌شود:
+`choose(...)` ⇒ `Choice`، `apply`، `sharpness`.
+
+Which frame the next segment starts from.
 
 A CONTINUE segment is rendered from the previous segment's last frame (Wan
 image-to-video). Whatever that frame is, the next five seconds inherit it: a
@@ -33,6 +37,8 @@ ANALYSIS_WIDTH = 640
 
 @dataclass
 class Choice:
+    """نتیجهٔ انتخابِ فریمِ لنگر: چند فریم به عقب، تیزیِ آخرین فریم و فریمِ انتخابی، آیا قطعه کوتاه شد و یادداشت."""
+
     frames_back: int          # 0 = the last frame
     sharpness_last: float
     sharpness_chosen: float
@@ -61,6 +67,7 @@ def _tail_frames(video_path, count: int):
 
 
 def sharpness(gray) -> float:
+    """تیزیِ یک فریمِ خاکستری (واریانسِ لاپلاسین OpenCV)."""
     import cv2
 
     return float(cv2.Laplacian(gray, cv2.CV_64F).var())

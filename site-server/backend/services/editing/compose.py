@@ -1,4 +1,7 @@
-"""Timeline → one ffmpeg filtergraph. The picture half lives here, the sound half in `audiofx.py`.
+"""خط زمان ⇒ یک filtergraph ffmpeg: نیمهٔ تصویر اینجاست (`Builder`، `build_graph`) و نیمهٔ صدا در
+audiofx.py. هر کلیپِ تصویری یک «لایه» است که روی بوم گذاشته و با ماتِ/ترنزیشن/افکت ترکیب می‌شود.
+
+Timeline → one ffmpeg filtergraph. The picture half lives here, the sound half in `audiofx.py`.
 
 **Every video clip is a layer**: input (fast-seeked to its in-point) → time remap (speed / ramp / reverse / freeze) →
 fit → colour → chroma key → alpha (opacity, fades, crop, mask — one `geq` mask video when it is animated) → rotate →
@@ -53,6 +56,10 @@ MASK_MAX = 640
 
 @dataclass
 class Graph:
+    """نتیجهٔ ساخت (dataclass): ورودی‌ها، آرگومان‌های ورودی، متنِ گراف، فایل‌های متن، آیا صدا دارد،
+    طول، یادداشت‌ها و دارایی‌ها.
+    """
+
     inputs: list[str]
     input_args: list[list[str]]
     graph: str
@@ -66,10 +73,12 @@ class Graph:
 
 
 def _q(x: float) -> str:
+    """عدد را با سه رقم اعشار برای ffmpeg می‌نویسد."""
     return f"{x:.3f}"
 
 
 def _even(x: float) -> int:
+    """عدد را به نزدیک‌ترین زوجِ ≥۲ (کف) می‌برد (اندازهٔ پیکسل باید زوج باشد)."""
     return max(2, int(x) // 2 * 2)
 
 
@@ -98,7 +107,14 @@ def _source_size(path: str) -> tuple[int, int]:
 
 
 class Builder:
+    """سازندهٔ گراف: ورودی‌ها، لایهٔ هر کلیپ، تراک‌های تصویر/متن، ماتِ‌ها، ترنزیشن‌ها و صدا را به گرافِ
+    واحد تبدیل می‌کند.
+    """
+
     def __init__(self, timeline: Timeline, *, spans=None, portable: bool = False, parent: "Builder | None" = None, flow: bool = True, alpha: bool = False):
+        """خط زمان، بازه‌ها، حالتِ قابل‌حمل، سازندهٔ والد (برای تودرتو) و حالتِ flow را می‌گیرد و
+        شمارنده‌ها را آماده می‌کند.
+        """
         self.tl = timeline
         self.W, self.H, self.fps = timeline.width, timeline.height, timeline.fps
         self.parent = parent
@@ -126,6 +142,7 @@ class Builder:
 
     # ------------------------------------------------------------ plumbing
     def lab(self, prefix: str = "x") -> str:
+        """برچسبِ یکتای تازه برای یک گرهٔ گراف (`<prefix><n>`)."""
         self.root.n += 1
         return f"{prefix}{self.root.n}"
 
@@ -145,6 +162,7 @@ class Builder:
         return sub.build_video(final=self.lab("nv"))
 
     def nested_audio(self, clip: Clip) -> str | None:
+        """صدای یک کلیپِ تودرتو (زیرخط‌زمان) را می‌سازد و برچسبش را برمی‌گرداند؛ بدونِ صدا ⇒ None."""
         from . import audiofx
 
         sub = Builder(clip.nested, spans=self.spans, parent=self)
@@ -152,6 +170,7 @@ class Builder:
         return out if audiofx.build_audio(sub, final=out) else None
 
     def add_input(self, source: str, args: list[str]) -> int:
+        """یک ورودی (فایل/منبع) با آرگومان‌هایش اضافه و شمارهٔ آن را برمی‌گرداند."""
         self.inputs.append(source)
         self.args.append(args)
         return len(self.inputs) - 1
@@ -183,6 +202,7 @@ class Builder:
 
     # ------------------------------------------------------------- the video
     def build_video(self, final: str = "vout") -> str:
+        """تمامِ نیمهٔ تصویر را می‌سازد و برچسبِ نهایی (`final`) را برمی‌گرداند."""
         tl = self.tl
         length = max(0.1, tl.length)
         base = self.lab("base")
@@ -224,6 +244,7 @@ class Builder:
                 self.matte_src.add(id(best))
 
     def clip_layer(self, clip: Clip) -> str:
+        """لایهٔ آمادهٔ یک کلیپ (برش، مقیاس، افکت‌ها، تودرتو) و برچسبِ آن."""
         if clip.nested is not None:
             return self.layer(clip, None, 0.0, clip.segments(), clip.reverse, at=clip.at, off_start=0.0, length=clip.length, src=self.nested_video(clip))
         idx, seek = self.main_input_for(clip)
@@ -276,6 +297,7 @@ class Builder:
         return found
 
     def video_track(self, track: Track, current: str) -> str:
+        """لایه‌های یک تراکِ تصویر را به ترتیب و با ترنزیشن‌ها روی `current` می‌گذارد و برچسبِ تازه را می‌دهد."""
         pairs = self.plan_transitions(track)
         for clip in sorted(track.clips, key=lambda c: c.at):
             if clip.kind == "audio":
@@ -372,6 +394,7 @@ class Builder:
         ch: list[str] = []
 
         def flush(out: str | None = None) -> None:
+            """بخشِ انباشته را به خروجی می‌ریزد و حالت را برای ادامه آماده می‌کند."""
             nonlocal cur, ch
             if not ch:
                 return
@@ -595,6 +618,9 @@ class Builder:
 
     # --------------------------------------------------------------- place
     def place(self, current: str, layer: str, clip: Clip, t_from: float, t_to: float, *, at: float, off_start: float, fmt: str = "") -> str:
+        """یک لایه را (با زمان‌بندیِ `t_from`..`t_to`، موقعیت، مقیاس و ماسک) روی `current` می‌گذارد
+        (overlay) و برچسبِ تازه را برمی‌گرداند.
+        """
         W, H = self.W, self.H
         kf = clip.kf
         turned = bool(kf.get("scale") or kf.get("rot") or abs(clip.rot) > 1e-6 or abs(clip.scale - 1) > 1e-6)
@@ -710,6 +736,7 @@ class Builder:
 
     # ---------------------------------------------------------------- text
     def text_track(self, track: Track, current: str) -> str:
+        """تراکِ متن (عنوان‌ها/زیرنویس‌ها) را از titles.py روی `current` می‌گذارد."""
         from . import titles
 
         items = [c.style() for c in sorted(track.clips, key=lambda c: c.at) if isinstance(c, TextClip)]

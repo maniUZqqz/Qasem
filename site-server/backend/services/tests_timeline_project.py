@@ -19,11 +19,14 @@ HAVE_FFMPEG = bool(shutil.which(FFMPEG) or shutil.which("ffmpeg"))
 
 
 def project(*tracks, **fmt):
+    """ابزارِ کمکیِ آزمون: project."""
     return {"format": {"width": 320, "height": 240, "fps": 25, **fmt}, "tracks": list(tracks)}
 
 
 def resolver(table):
+    """ابزارِ کمکیِ آزمون: resolver."""
     def resolve(ref):
+        """ابزارِ کمکیِ درونیِ آزمون: resolve."""
         if ref not in table:
             raise T.TimelineError(f"منبع «{ref}» پیدا نشد.")
         return table[ref]
@@ -31,6 +34,8 @@ def resolver(table):
 
 
 class FromProjectTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «From Project Tests» (پایه: SimpleTestCase)."""
+
     SRC = {
         "video:1": {"path": "a.mp4", "kind": "video", "has_audio": True, "duration": 10.0},
         "video:2": {"path": "b.mp4", "kind": "video", "has_audio": False, "duration": 6.0},
@@ -39,9 +44,11 @@ class FromProjectTests(SimpleTestCase):
     }
 
     def build(self, *tracks, **fmt):
+        """ابزارِ کمکیِ آزمون: build."""
         return T.from_project(project(*tracks, **fmt), resolver(self.SRC))
 
     def test_a_clip_carries_its_own_sound_and_properties(self):
+        """آزمون: a clip carries its own sound and properties."""
         line = self.build({"kind": "video", "clips": [
             {"ref": "video:1", "at": 0, "start": 2, "end": 6, "volume": 0.5, "speed": 2, "fit": "contain",
              "fade_in": 0.5, "x": 0.1, "y": 0.1, "width": 0.5, "height": 0.5}]})
@@ -53,6 +60,7 @@ class FromProjectTests(SimpleTestCase):
         self.assertEqual((line.width, line.height, line.fps), (320, 240, 25))
 
     def test_out_of_range_values_are_clamped_and_unknown_keys_are_dropped(self):
+        """آزمون: out of range values are clamped and unknown keys are dropped."""
         line = self.build({"kind": "video", "clips": [
             {"ref": "video:1", "at": -5, "start": 0, "end": 99, "volume": 99, "speed": 99, "opacity": 7, "evil": "x",
              "path": "/etc/passwd"}]})
@@ -62,6 +70,9 @@ class FromProjectTests(SimpleTestCase):
         self.assertEqual(c.source, "a.mp4", "فقط ref ِ شناخته‌شده مسیر می‌دهد، نه فیلدِ path")
 
     def test_unknown_ref_wrong_track_and_bad_effect_are_refused_in_persian(self):
+        """آزمون: unknown ref wrong track and bad effect are refused in persian. خطای مورد انتظار:
+        T.TimelineError.
+        """
         with self.assertRaises(T.TimelineError):
             self.build({"kind": "video", "clips": [{"ref": "video:999", "at": 0}]})
         with self.assertRaises(T.TimelineError) as ctx:
@@ -81,6 +92,7 @@ class FromProjectTests(SimpleTestCase):
             T.from_project({"tracks": []}, resolver(self.SRC))
 
     def test_clip_effects_are_validated_by_the_toolbox_and_clamped(self):
+        """آزمون: clip effects are validated by the toolbox and clamped."""
         line = self.build({"kind": "video", "clips": [{"ref": "video:1", "at": 0, "effects": [
             {"tool": "brightness", "params": {"amount": 9, "from_s": 3, "to_s": 4}},
             {"tool": "blur_region", "params": {"x": 10, "y": 10, "width": 30, "height": 30}}]}]})
@@ -90,6 +102,7 @@ class FromProjectTests(SimpleTestCase):
         self.assertEqual(fx[1]["tool"], "blur_region")
 
     def test_program_tools_are_listed_for_stage_two(self):
+        """آزمون: program tools are listed for stage two. خطای مورد انتظار: T.TimelineError."""
         ops = T.program_operations({"global_ops": [{"tool": "normalize_audio", "params": {"target": -16}},
                                                     {"tool": "fade", "params": {"where": "out"}}]})
         self.assertEqual([o["tool"] for o in ops], ["normalize_audio", "fade"])
@@ -98,10 +111,14 @@ class FromProjectTests(SimpleTestCase):
 
 
 class GraphTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Graph Tests» (پایه: SimpleTestCase)."""
+
     def line(self, *tracks):
+        """ابزارِ کمکیِ آزمون: line."""
         return T.Timeline(tracks=list(tracks), width=320, height=240, fps=25)
 
     def test_sound_of_video_clips_is_mixed_with_speed_fades_and_level(self):
+        """آزمون: sound of video clips is mixed with speed fades and level."""
         c = T.Clip("a.mp4", at=1.0, start=0, end=4, has_audio=True, volume=0.5, speed=2.0, fade_in=0.2, fade_out=0.3)
         _, g = T.build_filtergraph(self.line(T.Track(clips=[c])))
         self.assertIn("[0:a]atrim=0.000:4.000", g)
@@ -120,6 +137,7 @@ class GraphTests(SimpleTestCase):
         self.assertNotIn("[aout]", g)
 
     def test_fits_effects_and_transitions(self):
+        """آزمون: fits effects and transitions."""
         a = T.Clip("a.mp4", at=0, end=3, fit="cover", effects=[{"tool": "brightness", "params": {"amount": 0.1, "from_s": -1, "to_s": -1}},
                                                                 {"tool": "rotate", "params": {"degrees": "90"}}])
         b = T.Clip("b.mp4", at=3, end=6, fit="contain", transition={"kind": "crossfade", "duration": 0.5})
@@ -147,6 +165,7 @@ class GraphTests(SimpleTestCase):
         self.assertIn(["-ss", "2.500", "-t", "1.100"], built.input_args, "پایانِ قطعهٔ اول: ۰٫۵ ثانیه بعد از نقطهٔ خروج می‌خواند")
 
     def test_stills_text_and_the_inputs_that_go_with_them(self):
+        """آزمون: stills text and the inputs that go with them."""
         img = T.Clip("p.png", at=0, start=0, end=4, kind="image", fit="cover")
         txt = T.TextClip("سلام ۵۰٪ تخفیف", at=1, duration=2, position="top", size=8, color="#ffcc00")
         built = T.build_graph(self.line(T.Track(clips=[img]), T.Track(kind="text", clips=[txt])))
@@ -161,6 +180,7 @@ class GraphTests(SimpleTestCase):
         self.assertNotIn("سلام", built.graph, "متن فقط از راهِ فایل می‌رود، نه خودِ گراف")
 
     def test_long_text_is_wrapped_to_the_frame(self):
+        """آزمون: long text is wrapped to the frame."""
         wrapped = T.wrap_text("قهوهٔ تازه با تخفیفِ ویژهٔ امروز و ارسالِ رایگان برای همهٔ سفارش‌ها", 540, 960, 7)
         self.assertGreaterEqual(wrapped.count("\n"), 1)
         self.assertTrue(all(len(line) <= 14 for line in wrapped.split("\n")), wrapped)
@@ -168,6 +188,7 @@ class GraphTests(SimpleTestCase):
         self.assertLessEqual(len(T.wrap_text("x " * 200, 100, 100, 20).split("\n")), 6)
 
     def test_validation_messages_name_the_clip(self):
+        """آزمون: validation messages name the clip. خطای مورد انتظار: T.TimelineError."""
         with self.assertRaises(T.TimelineError):
             self.line(T.Track(clips=[T.Clip("a.mp4", at=0, end=3, speed=9)])).validate()
         with self.assertRaises(T.TimelineError):
@@ -179,10 +200,12 @@ class GraphTests(SimpleTestCase):
 
 
 def sh(*args):
+    """ابزارِ کمکیِ آزمون: sh."""
     subprocess.run(list(args), check=True, capture_output=True, stdin=subprocess.DEVNULL)
 
 
 def make_clip(path, *, size="320x240", seconds=2, freq=440, audio=True, color=None):
+    """ابزارِ کمکیِ آزمون: make clip."""
     src = f"color=c={color}:s={size}:r=25:d={seconds}" if color else f"testsrc2=size={size}:rate=25:duration={seconds}"
     cmd = [FFMPEG, "-y", "-f", "lavfi", "-i", src]
     if audio:
@@ -193,6 +216,7 @@ def make_clip(path, *, size="320x240", seconds=2, freq=440, audio=True, color=No
 
 
 def stats(path):
+    """ابزارِ کمکیِ آزمون: stats."""
     info = probe(path)
     v = next(s for s in info["streams"] if s["codec_type"] == "video")
     a = [s for s in info["streams"] if s["codec_type"] == "audio"]
@@ -216,6 +240,7 @@ def bright_pixels(path, at, crop):
 
 
 def mean_volume(path):
+    """ابزارِ کمکیِ آزمون: mean volume."""
     r = subprocess.run([FFMPEG, "-i", str(path), "-af", "volumedetect", "-vn", "-f", "null", "-"], capture_output=True,
                        text=True, stdin=subprocess.DEVNULL)
     for line in r.stderr.splitlines():
@@ -225,10 +250,13 @@ def mean_volume(path):
 
 
 class RealRenderTests(SimpleTestCase):
+    """مجموعهٔ آزمون‌های «Real Render Tests» (پایه: SimpleTestCase)."""
+
     counter = 0
 
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ کلاسِ آزمون."""
         super().setUpClass()
         if not HAVE_FFMPEG:
             return
@@ -245,15 +273,18 @@ class RealRenderTests(SimpleTestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ کلاسِ آزمون."""
         if HAVE_FFMPEG:
             shutil.rmtree(cls.dir, ignore_errors=True)
         super().tearDownClass()
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (ساختِ دادهٔ لازم پیش از اجرای هر متد)."""
         if not HAVE_FFMPEG:
             self.skipTest("ffmpeg نیست")
 
     def table(self):
+        """ابزارِ کمکیِ آزمون: table."""
         return {
             "v:a": {"path": str(self.a), "kind": "video", "has_audio": True, "duration": 3.0},
             "v:b": {"path": str(self.b), "kind": "video", "has_audio": True, "duration": 3.0},
@@ -264,6 +295,7 @@ class RealRenderTests(SimpleTestCase):
         }
 
     def render(self, *tracks, quality="draft", **fmt):
+        """ابزارِ کمکیِ آزمون: render."""
         line = T.from_project(project(*tracks, **fmt), resolver(self.table()))
         RealRenderTests.counter += 1
         out = self.dir / f"out{RealRenderTests.counter}.mp4"
@@ -271,6 +303,7 @@ class RealRenderTests(SimpleTestCase):
         return out, line
 
     def test_two_clips_back_to_back_with_their_own_sound(self):
+        """آزمون: two clips back to back with their own sound."""
         out, line = self.render({"kind": "video", "clips": [
             {"ref": "v:a", "at": 0, "start": 0, "end": 2}, {"ref": "v:b", "at": 2, "start": 0, "end": 2}]})
         s = stats(out)
@@ -282,6 +315,7 @@ class RealRenderTests(SimpleTestCase):
         self.assertNotAlmostEqual(frame_mean(out, 0.5), frame_mean(out, 3.0), delta=10)
 
     def test_speed_halves_the_length_and_a_muted_clip_adds_no_sound(self):
+        """آزمون: speed halves the length and a muted clip adds no sound."""
         out, _ = self.render({"kind": "video", "clips": [{"ref": "v:a", "at": 0, "start": 0, "end": 3, "speed": 2}]})
         self.assertAlmostEqual(stats(out)["dur"], 1.5, delta=0.2)
         out, _ = self.render({"kind": "video", "clips": [{"ref": "v:a", "at": 0, "start": 0, "end": 2, "audio_on": False}]})
@@ -290,6 +324,7 @@ class RealRenderTests(SimpleTestCase):
         self.assertFalse(stats(out)["audio"])
 
     def test_music_track_volume_and_track_mute(self):
+        """آزمون: music track volume and track mute."""
         base = {"kind": "video", "clips": [{"ref": "v:m", "at": 0, "start": 0, "end": 3}]}
         loud, _ = self.render(base, {"kind": "audio", "clips": [{"ref": "a:m", "at": 0, "start": 0, "end": 3}]})
         loud_db = mean_volume(loud)
@@ -299,6 +334,7 @@ class RealRenderTests(SimpleTestCase):
         self.assertFalse(stats(muted)["audio"])
 
     def test_a_still_and_a_persian_text_appear_on_the_picture(self):
+        """آزمون: a still and a persian text appear on the picture."""
         base = {"kind": "video", "clips": [{"ref": "v:f", "at": 0, "start": 0, "end": 3}]}
         plain, _ = self.render(base)
         self.assertEqual(bright_pixels(plain, 1.5, "320:60:0:0"), 0)
@@ -320,6 +356,7 @@ class RealRenderTests(SimpleTestCase):
         self.assertNotAlmostEqual(with_img, without, delta=8)
 
     def test_effects_fades_and_crossfade_change_the_picture_as_asked(self):
+        """آزمون: effects fades and crossfade change the picture as asked."""
         plain, _ = self.render({"kind": "video", "clips": [{"ref": "v:a", "at": 0, "start": 0, "end": 3}]})
         bright, _ = self.render({"kind": "video", "clips": [{"ref": "v:a", "at": 0, "start": 0, "end": 3, "effects": [
             {"tool": "brightness", "params": {"amount": 0.35}}]}]})
@@ -334,6 +371,7 @@ class RealRenderTests(SimpleTestCase):
         self.assertTrue(min(a_only, b_only) - 2 <= mid <= max(a_only, b_only) + 2, (a_only, mid, b_only))
 
     def test_stage_two_program_tools_run_over_the_finished_program(self):
+        """آزمون: stage two program tools run over the finished program."""
         out, _ = self.render({"kind": "video", "clips": [{"ref": "v:a", "at": 0, "start": 0, "end": 3}]})
         ops = T.program_operations({"global_ops": [
             {"tool": "brightness", "params": {"amount": 0.3, "from_s": 1, "to_s": 2}},
@@ -350,6 +388,9 @@ class RealRenderTests(SimpleTestCase):
         self.assertLess(frame_mean(final, 2.95), frame_mean(out, 2.95) * 0.6, "محو شدنِ انتها")
 
     def test_proxy_of_a_big_clip_keeps_the_frame_rate_and_can_be_forced_for_small_ones(self):
+        """آزمون: proxy of a big clip keeps the frame rate and can be forced for small ones. خطای مورد
+        انتظار: T.TimelineError.
+        """
         big = make_clip(self.dir / "big.mp4", size="1280x720", seconds=1, audio=False)
         proxy = T.make_proxy(big, self.dir / "big_proxy.mp4")
         s = stats(proxy)

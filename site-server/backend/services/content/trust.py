@@ -1,4 +1,7 @@
-"""The real photo at the end. §26, and §1 of the poster section.
+"""«عکسِ واقعی در پایان» (بند ۲۶ و بند ۱ پوستر): پس از همهٔ تصاویرِ تولیدی، عکسِ واقعیِ مالک/محصول به
+انتهای ویدیو می‌آید تا اعتماد بسازد: `choose`، `open_real_photo`، `append_to_video`، `available`.
+
+The real photo at the end. §26, and §1 of the poster section.
 
 §26 asks for something small and unusually important: after all the generated
 footage, put a **real** photo — the shop owner, or the untouched product — at
@@ -55,11 +58,13 @@ class RealPhoto:
     opened: contextlib.ExitStack | None = field(default=None, repr=False)
 
     def close(self) -> None:
+        """اگر فایلِ عکس باز شده بود آن را می‌بندد."""
         if self.opened is not None:
             self.opened.close()
             self.opened = None
 
     def as_dict(self) -> dict:
+        """عکس را به dict ساده (کپشن و نوع) تبدیل می‌کند."""
         # No path. This goes to the panel, and a temp filename on our disk is
         # not something a customer's browser has any use for.
         return {"caption": self.caption, "kind": self.kind}
@@ -92,6 +97,7 @@ def choose(store, product=None, *, prefer: str = "owner") -> RealPhoto:
 
 
 def _owner_photo(store) -> RealPhoto | None:
+    """عکسِ واقعیِ ثبت‌شدهٔ مالک فروشگاه (اگر هست) به‌صورت `RealPhoto`؛ خطا ⇒ None."""
     try:
         profile = store.profile
     except Exception:  # noqa: BLE001 — no profile row yet

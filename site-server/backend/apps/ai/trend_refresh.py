@@ -1,4 +1,7 @@
-"""Keeping the market-trends tab filled without anybody pressing a button.
+"""پر نگه‌داشتنِ تبِ ترندها بدونِ فشارِ دکمه: `ensure_fresh()` در صورتِ کهنگی یک به‌روزرسانی صف می‌کند؛
+`run()` اجرا، `needs_refresh()`، `is_running()`، `freshness()` وضعیت را می‌گویند.
+
+Keeping the market-trends tab filled without anybody pressing a button.
 
 Before this module the tab was fed only by the button «به‌روزرسانی از منبع». The
 sources say «روزانه», the page hides anything older than 36 hours, and nobody
@@ -57,6 +60,7 @@ TRIGGERS = ("beat", "page", "manual")
 
 
 def state() -> TrendRefreshState:
+    """ردیفِ وضعیتِ به‌روزرسانیِ ترند (`pk=1`) را می‌دهد/می‌سازد."""
     row, _ = TrendRefreshState.objects.get_or_create(pk=1)
     return row
 
@@ -71,11 +75,13 @@ def last_refresh_at():
 
 
 def is_running(row: TrendRefreshState | None = None) -> bool:
+    """True اگر به‌روزرسانی در حالِ اجراست (و از `RUNNING_TIMEOUT` قدیمی‌تر نیست)."""
     row = row or state()
     return bool(row.running_since and timezone.now() - row.running_since < RUNNING_TIMEOUT)
 
 
 def needs_refresh(now=None) -> bool:
+    """True اگر هرگز به‌روز نشده یا از `STALE_AFTER` گذشته باشد."""
     last = last_refresh_at()
     now = now or timezone.now()
     return last is None or now - last > STALE_AFTER
@@ -92,6 +98,7 @@ def _acquire(trigger: str, *, force: bool = False) -> bool:
 
 
 def _release(*, ok: bool, result: dict) -> None:
+    """قفلِ به‌روزرسانی را آزاد می‌کند و نتیجه (موفق/ناموفق + جزئیات) را ثبت می‌کند."""
     now = timezone.now()
     fields = {"running_since": None, "last_result": result}
     if ok:

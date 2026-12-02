@@ -26,6 +26,9 @@ RUN_PREFIX = "nm-testrun-"
 
 
 def _pid_alive(pid: int) -> bool:
+    """می‌گوید پردازشی با شناسهٔ `pid` هنوز زنده است یا نه (با os.kill(pid, 0)). True برای زنده (حتی
+    اگر مالِ کاربرِ دیگر باشد)، False برای مرده یا pid نامعتبر.
+    """
     if pid <= 0:
         return False
     try:
@@ -43,6 +46,9 @@ def _rmtree(path: str | Path) -> None:
     """حذفِ پوشه حتی اگر فایل‌های فقط‌خواندنی دارد (npm/git)."""
 
     def onerror(func, p, _exc):
+        """کنترل‌کنندهٔ خطای حذفِ پوشه: دسترسیِ فایل را باز می‌کند و دوباره حذف می‌کند؛ اگر باز هم نشد
+        بی‌صدا رد می‌شود (فقط برای پاک‌سازیِ موقتی).
+        """
         try:
             os.chmod(p, stat.S_IWRITE | stat.S_IREAD | stat.S_IEXEC)
             func(p)
@@ -81,6 +87,10 @@ class NMTestRunner(DiscoverRunner):
     _atexit_registered = False
 
     def _enter_tmp(self) -> str:
+        """پیش از آزمون‌ها: پوشهٔ موقتِ اختصاصیِ این اجرا (nm-testrun-<pid>-…) را می‌سازد، بقایای
+        اجراهای قدیمیِ مرده را جارو می‌کند، `tempfile.tempdir` و `TMPDIR` را به آن می‌برد.
+        مسیرِ پوشه را برمی‌گرداند؛ اگر قبلاً ساخته شده باشد همان را.
+        """
         if self._run_dir:
             return self._run_dir
         base = tempfile.gettempdir()
@@ -96,6 +106,9 @@ class NMTestRunner(DiscoverRunner):
         return self._run_dir
 
     def _leave_tmp(self) -> None:
+        """پس از آزمون‌ها: `tempfile.tempdir`/`TMPDIR` را به حالتِ اول برمی‌گرداند و پوشهٔ موقتِ این
+        اجرا را پاک می‌کند (مگر `NM_KEEP_TEST_TMP=1`).
+        """
         run_dir, self._run_dir = self._run_dir, None
         if not run_dir:
             return
@@ -114,6 +127,9 @@ class NMTestRunner(DiscoverRunner):
             _rmtree(root)
 
     def run_tests(self, test_labels, **kwargs):
+        """اجرای آزمون‌ها با پوشهٔ موقتِ ایزوله: اول `_enter_tmp`، بعد اجرای معمولِ DiscoverRunner، و
+        در پایان (حتی با خطا) پاک‌سازیِ فایل‌های جانبیِ دیتابیسِ آزمون و `_leave_tmp`.
+        """
         self._enter_tmp()  # پیش از کشفِ آزمون‌ها: کدِ سطحِ ماژول (mkdtemp در import) همین‌جا می‌افتد
         try:
             return super().run_tests(test_labels, **kwargs)

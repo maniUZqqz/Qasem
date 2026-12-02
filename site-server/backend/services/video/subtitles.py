@@ -73,6 +73,8 @@ _BREAKS = re.compile(r"(?<=[.!?؟…؛:،])\s+")
 
 @dataclass
 class Cue:
+    """یک زیرنویس (dataclass): شماره، آغاز، پایان (ثانیه) و متن."""
+
     index: int
     start: float
     end: float
@@ -80,6 +82,7 @@ class Cue:
 
     @property
     def seconds(self) -> float:
+        """مدتِ نمایشِ زیرنویس."""
         return max(0.0, self.end - self.start)
 
 
@@ -115,6 +118,7 @@ def rtl_line(line: str) -> str:
 
 
 def strip_bidi(text: str) -> str:
+    """نشانه‌های جهت‌دهیِ دوسویه (BIDI) را از متن حذف می‌کند."""
     return BIDI_MARKS.sub("", text or "")
 
 
@@ -261,6 +265,7 @@ def cues_for(
 
 
 def _join(first: Cue, second: Cue) -> Cue:
+    """دو زیرنویسِ پشت‌سرهم را یکی می‌کند (پایانِ اولی ⇐ پایانِ دومی)."""
     first.end = second.end
     first.text = wrap(f"{first.text} {second.text}".replace("\n", " "))
     return first
@@ -327,6 +332,7 @@ def to_srt(cues: list[Cue]) -> str:
 
 
 def write_srt(cues: list[Cue], out_path) -> Path:
+    """فهرستِ زیرنویس‌ها را به فایلِ SRT می‌نویسد و مسیر را برمی‌گرداند."""
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     # UTF-8 with a BOM: some players still guess the encoding of a subtitle

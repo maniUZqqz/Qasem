@@ -1,4 +1,8 @@
-"""Connecting the shop's own social accounts (`ایده‌ها پنل.md` صفحه ۳، بند ۱).
+"""API «اتصال‌ها»: توکن NovinHub و ربات تلگرامِ فروشگاه، شناسهٔ حساب‌های اینستاگرام، لینک‌های شبکه‌های
+اجتماعی و وضعیتِ کانال‌های صندوقِ ورودی (`StoreConnectionsView`). فقط کسی که دسترسیِ SETTINGS دارد
+می‌تواند تغییر دهد؛ توکن‌ها هرگز در پاسخ برنمی‌گردند.
+
+Connecting the shop's own social accounts (`ایده‌ها پنل.md` صفحه ۳، بند ۱).
 
 The plumbing was all there — `StoreProfile.novinhub_token`,
 `novinhub_account_ids`, `Store.social_links`, and `services.publishing.channels`
@@ -64,6 +68,7 @@ class ConnectionsSerializer(serializers.Serializer):
     )
 
     def validate_social_links(self, value):
+        """کلیدهای ناشناخته در لینک‌های اجتماعی را رد می‌کند (فقط کلیدهای `SOCIAL_KEYS`)."""
         known = {key for key, _ in SOCIAL_KEYS}
         unknown = set(value) - known
         if unknown:
@@ -79,11 +84,15 @@ class StoreConnectionsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, pk):
+        """وضعیتِ اتصال‌های فروشگاه را (بدونِ افشای توکن) برمی‌گرداند. دسترسی: SETTINGS (فقط خواندن)."""
         store = access.get_store(request.user, pk, access.SETTINGS, write=False)
         profile, _ = StoreProfile.objects.get_or_create(store=store)
         return Response(self._payload(store, profile, request))
 
     def patch(self, request, pk):
+        """توکن‌ها، شناسهٔ حساب‌ها و لینک‌های اجتماعی را جزئی به‌روز می‌کند و وضعیتِ تازه را
+        برمی‌گرداند. دسترسی: SETTINGS.
+        """
         store = access.get_store(request.user, pk, access.SETTINGS)
         profile, _ = StoreProfile.objects.get_or_create(store=store)
 
@@ -110,6 +119,9 @@ class StoreConnectionsView(APIView):
         return Response(self._payload(store, profile, request))
 
     def _payload(self, store, profile, request) -> dict:
+        """پاسخِ مشترکِ GET/PATCH را می‌سازد: داشتنِ توکنِ اختصاصی/مشترک، حساب‌ها، لینک‌ها، وضعیتِ
+        کانال‌ها، نشانیِ وب‌هوک‌ها (فقط برای کسی که می‌تواند تغییر دهد) و توضیح‌های فارسی.
+        """
         has_token = bool((profile.novinhub_token or "").strip())
         has_telegram_token = bool((profile.telegram_bot_token or "").strip())
         # Does a *shared* credential actually exist on this installation? The

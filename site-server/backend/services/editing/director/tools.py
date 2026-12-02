@@ -1,4 +1,9 @@
-"""The TOOL CATALOGUE of the director — the timeline operations the manual editor has, as JSON-callable tools.
+"""فهرستِ ابزارهای کارگردان — همان عملیاتِ ادیتورِ دستی به‌صورتِ ابزارهای قابل‌فراخوانی با JSON. هر
+ابزار با `@tool(...)` در `TOOLS` ثبت می‌شود (نام، عنوانِ فارسی، گروه، پارامترها) و تابعِ `_xxx(st,
+p)` آن روی وضعیتِ `State` عمل می‌کند و جملهٔ فارسیِ نتیجه را برمی‌گرداند. `catalogue_for_model/ui`
+فهرست را می‌دهد.
+
+The TOOL CATALOGUE of the director — the timeline operations the manual editor has, as JSON-callable tools.
 
 Structure (add/trim/split/remove/move/reorder/speed/fit/beat-cut/transition) · text (titles, captions, end card) · visual
 (look, crop, reframe, zoom, stickers, shapes, logo) · audio (music, ducking, loudness, clean voice, silence removal,
@@ -62,15 +67,21 @@ class State:
 
     @property
     def fmt(self) -> dict:
+        """قابِ پروژه (`project["format"]`)."""
         return self.project["format"]
 
     @property
     def length(self) -> float:
+        """طولِ کلِ پروژه."""
         return ops.project_length(self.project)
 
 
 def tool(name: str, title: str, group: str, does: str, params: tuple, describe):
+    """دکوراتورِ ثبتِ ابزار: `@tool(name, title, group, does, params, describe)` تابع را در `TOOLS`
+    به‌صورتِ `ToolSpec` ثبت می‌کند.
+    """
     def deco(fn):
+        """تابع را در `TOOLS` ثبت می‌کند و همان را برمی‌گرداند."""
         TOOLS[name] = ToolSpec(name=name, title=title, group=group, params=params, does=does, describe=describe, fn=fn)
         return fn
     return deco
@@ -81,6 +92,7 @@ fa_digits = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 
 
 def fa(x) -> str:
+    """عدد را (ممیزِ فارسی) برای جمله‌های نتیجه می‌نویسد."""
     if isinstance(x, float):
         x = round(x, 1)
         x = int(x) if x == int(x) else x
@@ -126,10 +138,12 @@ def _clips(st: State, token: str, *, media_only: bool = False, with_sound: bool 
 
 
 def _track_of(st: State, c: dict) -> dict:
+    """تراکی که کلیپِ `c` در آن است."""
     return next(t for t in st.project["tracks"] if any(x["id"] == c["id"] for x in t["clips"]))
 
 
 def _db_to_lin(db: float) -> float:
+    """دسی‌بل را به بهرهٔ خطی (حداکثر ۳) تبدیل می‌کند."""
     return round(max(0.0, min(3.0, 10 ** (db / 20.0))), 4)
 
 
@@ -145,6 +159,7 @@ def _alias(st: State, p: dict, clip: dict) -> None:
 
 
 def _at(st: State, track: dict, raw) -> float:
+    """زمانِ شروع را از ورودی تعیین می‌کند (`end` یا خالی ⇒ پایانِ تراک)."""
     if raw in (None, "", "end"):
         return ops.end_of(track)
     try:
@@ -161,6 +176,7 @@ def _at(st: State, track: dict, raw) -> float:
        P("fps", "فریم در ثانیه", "int", 30, 24, 60)),
       lambda p: f"قاب را روی «{PRESET_TITLES[p['preset']]}» بگذار")
 def _set_format(st: State, p: dict):
+    """قابِ پروژه را تغییر می‌دهد."""
     ops.set_format(st.project, p["preset"], p.get("fps"))
     return f"قابِ پروژه شد «{PRESET_TITLES[p['preset']]}»."
 
@@ -176,6 +192,7 @@ def _set_format(st: State, p: dict):
        P("label", "نام", "text", ""), P("id", "نشانی برای مراحلِ بعد", "text", "")),
       lambda p: f"قطعهٔ «{p['ref']}» را روی تایم‌لاین بگذار")
 def _add_clip(st: State, p: dict):
+    """رسانه‌ای را به‌صورتِ کلیپ به تراک می‌افزاید."""
     item = st.ctx.describe(p["ref"])
     if not item:
         raise StepError(f"منبعِ «{p['ref']}» پیدا نشد (شاید پاک شده).")
@@ -208,6 +225,7 @@ def _add_clip(st: State, p: dict):
       (P("clip", "قطعه", "clip", required=True), P("start", "از ثانیهٔ منبع", "num", None, 0, 86400), P("end", "تا ثانیهٔ منبع", "num", None, 0, 86400)),
       lambda p: "ابتدا و انتهای قطعه را تنظیم کن")
 def _trim(st: State, p: dict):
+    """ابتدا/انتهای کلیپ‌ها را می‌برد."""
     n = 0
     for c in _clips(st, p["clip"], media_only=True):
         if ops.trim(st.project, c["id"], start=p.get("start"), end=p.get("end")):
@@ -219,6 +237,7 @@ def _trim(st: State, p: dict):
       (P("clip", "قطعه", "clip", required=True), P("at", "زمان", "num", required=True, minimum=0, maximum=86400, unit="ث")),
       lambda p: f"قطعه را در ثانیهٔ {fa(p['at'])} ببر")
 def _split(st: State, p: dict):
+    """کلیپ‌ها را در یک لحظه می‌شکند."""
     ids = ops.linked_ids(st.project, [c["id"] for c in _clips(st, p["clip"])])
     made = ops.split_all(st.project, ids, p["at"])
     if not made:
@@ -231,6 +250,7 @@ def _split(st: State, p: dict):
        P("ripple", "بستنِ فاصله", "bool", True)),
       lambda p: f"بازهٔ {fa(p['from'])} تا {fa(p['to'])} ثانیه را بردار")
 def _remove_range(st: State, p: dict):
+    """بازهٔ زمانی را برمی‌دارد (با ripple اختیاری)."""
     n = ops.remove_range(st.project, p["from"], p["to"], p.get("ripple", True))
     return f"{fa(n)} تکه برداشته شد."
 
@@ -239,6 +259,7 @@ def _remove_range(st: State, p: dict):
       (P("clip", "قطعه", "clip", required=True), P("ripple", "بستنِ فاصله", "bool", False)),
       lambda p: "قطعه را حذف کن")
 def _delete(st: State, p: dict):
+    """کلیپ‌ها را حذف می‌کند."""
     n = ops.delete_clips(st.project, [c["id"] for c in _clips(st, p["clip"])], p.get("ripple", False))
     return f"{fa(n)} قطعه حذف شد."
 
@@ -247,6 +268,7 @@ def _delete(st: State, p: dict):
       (P("clip", "قطعه", "clip", required=True), P("at", "زمان", "num", required=True, minimum=0, maximum=86400, unit="ث")),
       lambda p: f"قطعه را به ثانیهٔ {fa(p['at'])} ببر")
 def _move(st: State, p: dict):
+    """کلیپ را جابه‌جا می‌کند."""
     c = _clips(st, p["clip"])[0]
     track = _track_of(st, c)
     c["at"] = round(ops.free_spot(track, p["at"], ops.clip_length(c), (c["id"],)), 3)
@@ -258,6 +280,7 @@ def _move(st: State, p: dict):
       (P("order", "ترتیب", "list", required=True, doc="list of clip ids or aliases"),),
       lambda p: "ترتیبِ نماها را عوض کن")
 def _reorder(st: State, p: dict):
+    """ترتیبِ کلیپ‌های تراکِ اصلی را عوض می‌کند."""
     picked = []
     for tok in p["order"]:
         picked.append(_clips(st, str(tok), media_only=True)[0])
@@ -276,6 +299,7 @@ def _reorder(st: State, p: dict):
       (P("clip", "قطعه", "clip", required=True), P("speed", "سرعت", "num", required=True, minimum=0.25, maximum=4, unit="×")),
       lambda p: f"سرعت را {fa(p['speed'])} برابر کن")
 def _speed(st: State, p: dict):
+    """سرعتِ کلیپ‌ها را تنظیم می‌کند."""
     for c in _clips(st, p["clip"], media_only=True):
         if c.get("kind") == "image":
             continue
@@ -299,6 +323,7 @@ def _reflow_after_speed(st: State) -> None:
       (P("clip", "قطعه", "clip", required=True), P("preset", "الگو", "choice", "montage", choices=tuple(RAMPS))),
       lambda p: f"منحنیِ سرعتِ «{p['preset']}» را بگذار")
 def _ramp(st: State, p: dict):
+    """یک پیش‌تنظیمِ تغییرِ سرعت (تند/کند/تند) روی کلیپ‌ها می‌گذارد."""
     for c in _clips(st, p["clip"], media_only=True):
         if c.get("kind") == "video":
             c["ramp"] = [dict(k) for k in RAMPS[p["preset"]]]
@@ -311,6 +336,7 @@ def _ramp(st: State, p: dict):
       (P("track", "ترک", "choice", "main", choices=("main", "overlay")),),
       lambda p: "فاصله‌های خالی را ببند")
 def _close(st: State, p: dict):
+    """فاصله‌های خالیِ تراک را می‌بندد."""
     ops.close_gaps(ops.main_track(st.project) if p["track"] == "main" else ops.overlay_track(st.project))
     return "فاصله‌ها بسته شد."
 
@@ -319,6 +345,7 @@ def _close(st: State, p: dict):
       (P("seconds", "مدت", "num", required=True, minimum=3, maximum=600, unit="ث"), P("mode", "روش", "choice", "trim", choices=("trim", "speed"))),
       lambda p: f"کلِ ویدیو را در {fa(p['seconds'])} ثانیه جا بده")
 def _fit(st: State, p: dict):
+    """تراکِ اصلی را با بریدنِ دُمِ نماها (یا تندکردن) به مدتِ هدف می‌رساند."""
     track = ops.main_track(st.project)
     card = [c for c in track["clips"] if c.get("label") == "کارتِ پایانی"]
     clips = sorted([c for c in track["clips"] if c not in card], key=lambda c: float(c["at"]))
@@ -355,6 +382,7 @@ def _fit(st: State, p: dict):
        P("clips", "نماهای مبدأ", "list", None, doc="optional list of clip ids to draw footage from")),
       lambda p: f"نماها را روی هر {fa(p['every'])} ضرب ببر")
 def _cut_to_beats(st: State, p: dict):
+    """نماها را روی ضرب‌های موسیقی برش می‌دهد و ترتیب/مدت را هماهنگ می‌کند."""
     music = p["music"]
     mc = None
     try:
@@ -428,6 +456,7 @@ def _cut_to_beats(st: State, p: dict):
       (P("clip", "قطعهٔ واردشونده", "clip", "all"), P("kind", "نوع", "text", "crossfade", max_len=24), P("duration", "مدت", "num", 0.4, 0.1, 2, unit="ث")),
       lambda p: f"گذارِ «{p['kind']}» ({fa(p['duration'])} ثانیه)")
 def _transition(st: State, p: dict):
+    """ترنزیشن بینِ نماها می‌گذارد."""
     kinds = tl.transitions_all()
     kind = p["kind"] if p["kind"] in kinds else "crossfade"
     track = ops.main_track(st.project)
@@ -456,6 +485,7 @@ def _transition(st: State, p: dict):
        P("color", "رنگ", "text", "", max_len=9), P("id", "نشانی", "text", "")),
       lambda p: f"عنوانِ «{p['text'][:30]}» را در ثانیهٔ {fa(p['at'])} بگذار")
 def _title(st: State, p: dict):
+    """عنوانِ متنی با قالب روی تراکِ متن می‌گذارد."""
     extra = {"template": p["template"], "text2": p.get("text2") or None, "size": p.get("size"),
              "position": p.get("position") or None, "color": p.get("color") if str(p.get("color", "")).startswith("#") else None}
     if not p.get("position"):
@@ -482,6 +512,7 @@ def _title_y(st: State, template: str) -> float | None:
        P("lines", "خط‌ها (اختیاری)", "list", None, doc="[{text,start,end}] in timeline seconds, used when speech recognition is unavailable")),
       lambda p: f"زیرنویسِ «{CAPTION_STYLES[p['style']]['title']}» را روی گفتار بگذار")
 def _captions(st: State, p: dict):
+    """زیرنویسِ واژه‌به‌واژه را از گفتار می‌سازد و روی تراکِ زیرنویس می‌گذارد."""
     style = dict(CAPTION_STYLES[p["style"]]["style"])
     style["y"] = round(min(0.78, 1 - st.safe["bottom"] - 0.04), 3)
     track = ops.text_track(st.project, caption=True)
@@ -533,6 +564,7 @@ def _captions(st: State, p: dict):
       (P("style", "سبک", "choice", "pop", choices=tuple(CAPTION_STYLES)), P("y", "جای عمودی", "num", None, 0.3, 0.95)),
       lambda p: f"سبکِ همهٔ زیرنویس‌ها را «{CAPTION_STYLES[p['style']]['title']}» کن")
 def _caption_style(st: State, p: dict):
+    """سبکِ زیرنویس‌ها را (از `CAPTION_STYLES`) عوض می‌کند."""
     style = CAPTION_STYLES[p["style"]]["style"]
     y = p.get("y") or round(min(0.78, 1 - st.safe["bottom"] - 0.04), 3)
     n = 0
@@ -554,6 +586,7 @@ def _caption_style(st: State, p: dict):
        P("duration", "مدت", "num", 2.5, 1.5, 6, unit="ث"), P("bg", "رنگِ زمینه", "text", "#0f172a", max_len=9), P("accent", "رنگِ تأکید", "text", "#ffd400", max_len=9)),
       lambda p: f"کارتِ پایانی با «{p['text'][:30]}» بساز")
 def _end_card(st: State, p: dict):
+    """ویدیو را با یک کارتِ تمام‌قابِ دعوت به اقدام می‌بندد."""
     main = ops.main_track(st.project)
     at = round(ops.end_of(main), 3)
     d = float(p["duration"])
@@ -584,6 +617,7 @@ MOTION_KINDS = ("title_card", "stat", "list", "cta", "lower_third", "captions")
        P("track", "جای قرارگیری", "choice", "main", choices=("main", "overlay"), doc="overlay = laid over the picture (screen blend; for lower_third / captions)")),
       lambda p: f"یک «{ {'title_card': 'کارتِ عنوان', 'stat': 'عددِ بزرگ', 'list': 'فهرست', 'cta': 'دعوت به اقدام', 'lower_third': 'نوارِ نام', 'captions': 'زیرنویس'}.get(p['kind'], 'موشن') }»ِ موشن بساز و روی تایم‌لاین بگذار")
 def _motion(st: State, p: dict):
+    """حرکتِ دوربینِ ساخته‌شده (موشن) را به کلیپ‌ها اضافه می‌کند."""
     if st.ctx.make_motion is None:
         raise StepError("ساختنِ موشن‌گرافیک اینجا در دسترس نیست.")
     w, h = st.fmt.get("width") or 1080, st.fmt.get("height") or 1920
@@ -616,6 +650,7 @@ def _motion(st: State, p: dict):
       (P("clip", "قطعه", "clip", "all"), P("look", "حال‌وهوا", "choice", "vivid", choices=tuple(color.LOOKS)), P("amount", "شدت", "num", 60, 0, 100, unit="٪")),
       lambda p: f"حال‌وهوای «{color.LOOKS[p['look']]['title']}» را بگذار")
 def _look(st: State, p: dict):
+    """ظاهرِ رنگیِ از پیش‌ساخته را به کلیپ‌ها اعمال می‌کند."""
     n = 0
     for c in _clips(st, p["clip"], media_only=True):
         if c.get("kind") in ("video", "image") and not str(c.get("ref", "")).startswith("shape"):
@@ -631,6 +666,7 @@ def _look(st: State, p: dict):
        P("b", "پایین", "num", 0, 0, 0.9)),
       lambda p: "لبه‌های تصویر را ببر")
 def _crop(st: State, p: dict):
+    """لبه‌های کلیپ را می‌برد (کسرِ ۰ تا ۰٫۹ هر سمت؛ لبه شفاف می‌شود)."""
     for c in _clips(st, p["clip"], media_only=True):
         c["crop"] = {k: p[k] for k in ("l", "r", "t", "b") if p.get(k)}
     return "برش اعمال شد."
@@ -642,6 +678,7 @@ def _crop(st: State, p: dict):
       (P("clip", "قطعه", "clip", "all"),),
       lambda p: "نوارهای سیاهِ دورِ تصویر را ببر")
 def _crop_content(st: State, p: dict):
+    """نوارهای سیاهِ دورِ تصویر را تشخیص و برش می‌دهد."""
     from .. import letterbox
 
     done, kept, notes = 0, 0, []
@@ -672,6 +709,7 @@ MAX_SHOT_PIECES = 12
       (P("clip", "قطعه", "clip", "main"), P("sensitivity", "حساسیت", "choice", "normal", choices=("low", "normal", "high"))),
       lambda p: "کلیپ را در جایی که نما عوض می‌شود جدا کن")
 def _split_shots(st: State, p: dict):
+    """ویدیو را در مرزِ نماها (تشخیصِ صحنه) تکه‌تکه می‌کند."""
     from .. import scenes
 
     main_ids = {c["id"] for c in ops.main_track(st.project)["clips"]}
@@ -703,6 +741,7 @@ def _split_shots(st: State, p: dict):
        P("zoom", "زوم", "num", 1, 1, 2), P("compose", "ترکیب‌بندی (یک‌سوم، فضای سر)", "bool", False)),
       lambda p: f"قاب را روی {p['aspect']} بازتنظیم کن")
 def _reframe(st: State, p: dict):
+    """بازقاب‌گیریِ خودکار (دنبال‌کردنِ سوژه) را اجرا می‌کند."""
     done, engines = 0, set()
     for c in _clips(st, p["clip"], media_only=True):
         if c.get("kind") == "audio" or str(c.get("ref", "")).startswith(("shape", "seq:", "sticker:")):
@@ -738,6 +777,7 @@ def _reframe(st: State, p: dict):
        P("easing", "نرمی", "choice", "ease_in_out", choices=("linear", "ease_in", "ease_out", "ease_in_out"))),
       lambda p: f"زومِ آرام از {fa(p['from_scale'])} تا {fa(p['to_scale'])}")
 def _zoom(st: State, p: dict):
+    """زومِ آرامِ ورودی/خروجی (مقیاسِ متحرک) روی کلیپ‌ها."""
     n = 0
     for c in _clips(st, p["clip"], media_only=True):
         if c.get("kind") == "audio":
@@ -752,6 +792,7 @@ def _zoom(st: State, p: dict):
       (P("every", "هر چندمین قطعه", "int", 2, 2, 6), P("scale", "اندازه", "num", 1.12, 1.03, 1.5)),
       lambda p: f"هر {fa(p['every'])} قطعه را کمی بزرگ کن")
 def _punch(st: State, p: dict):
+    """زومِ پرشی (جامپ‌کات): هر n‌امین کلیپِ تراکِ اصلی کمی بزرگ می‌شود تا برش‌ها پنهان و انرژی بیشتر شود."""
     ordered = [c for c in sorted(ops.main_track(st.project)["clips"], key=lambda c: float(c["at"])) if c.get("type") == "media" and c.get("kind") != "audio"
                and not str(c.get("ref", "")).startswith("shape")]
     n = 0
@@ -769,6 +810,7 @@ def _punch(st: State, p: dict):
        P("x", "جای افقی", "num", 0.62, 0, 0.95), P("y", "جای عمودی", "num", 0.12, 0, 0.95), P("width", "پهنا", "num", 0.26, 0.05, 0.9)),
       lambda p: f"استیکرِ «{p['key']}» را بگذار")
 def _sticker(st: State, p: dict):
+    """استیکر روی تصویر می‌گذارد."""
     ref = p["key"] if p["key"].startswith("sticker:") else f"sticker:{p['key']}"
     item = st.ctx.describe(ref)
     if not item:
@@ -789,6 +831,7 @@ def _sticker(st: State, p: dict):
        P("id", "نشانی", "text", "")),
       lambda p: f"شکلِ «{p['kind']}» را بگذار")
 def _shape(st: State, p: dict):
+    """شکل (پس‌زمینهٔ نشان، انفجار، نوار) روی تصویر می‌کشد."""
     w, h = p["width"], p["height"]
     clip = {"id": ops.uid(st.project), "type": "media", "ref": "shape", "label": "شکل", "kind": "image", "at": round(p["at"], 3), "start": 0, "end": p["duration"], "src": 0,
             "opacity": 1, "x": min(p["x"], 1 - w), "y": min(p["y"], 1 - h), "width": w, "height": h, "volume": 1, "speed": 1, "fit": "stretch", "fade_in": 0, "fade_out": 0,
@@ -803,6 +846,7 @@ def _shape(st: State, p: dict):
        P("at", "زمان", "num", 0, 0, 86400, unit="ث"), P("duration", "مدت", "text", "all", doc='seconds or "all" (to the end)')),
       lambda p: "لوگو را در گوشه بگذار")
 def _overlay_image(st: State, p: dict):
+    """لوگو یا عکسِ محصول را برای مدتی در یک گوشه (داخلِ ناحیهٔ امنِ پلتفرم) می‌چسباند."""
     item = st.ctx.describe(p["ref"])
     if not item or item.get("kind") != "image":
         raise StepError("عکسِ لوگو پیدا نشد.")
@@ -827,6 +871,7 @@ def _overlay_image(st: State, p: dict):
        P("size", "اندازه", "num", 0.34, 0.12, 0.7), P("at", "زمان", "num", 0, 0, 86400, unit="ث"), P("duration", "مدت", "text", "4", doc='seconds or "all" (to the end)')),
       lambda p: "شخصیتِ برند را در گوشه بگذار")
 def _brand_character(st: State, p: dict):
+    """شخصیتِ برندِ فروشگاه (استیکرِ کارتونیِ شفاف) را برای مدتی در یک گوشه می‌چسباند."""
     store = getattr(st.ctx, "store", None)
     if store is None:
         raise StepError("فروشگاه معلوم نیست؛ شخصیتِ برند را نمی‌شود گذاشت.")
@@ -846,6 +891,7 @@ def _brand_character(st: State, p: dict):
 
 
 def _has_speech(st: State) -> bool:
+    """True اگر پروژه تراکِ گفتاری با کلیپ دارد."""
     for t in st.project["tracks"]:
         if t["kind"] == "audio" and t.get("role") == "speech" and t["clips"]:
             return True
@@ -860,6 +906,7 @@ def _has_speech(st: State) -> bool:
        P("start", "از ثانیهٔ آهنگ", "num", 0, 0, 3600, unit="ث"), P("id", "نشانی", "text", "")),
       lambda p: f"موسیقیِ پس‌زمینه ({fa(p['volume_db'])} dB) را بگذار")
 def _music(st: State, p: dict):
+    """موسیقیِ زمینه را زیرِ کلِ ویدیو می‌گذارد (حلقه/برش، محوِ پایانی، دَکینگ زیرِ گفتار)."""
     ref = p.get("ref") or ""
     if not ref:
         ref = st.ctx.find_music(p.get("query", "")) or ""
@@ -905,6 +952,7 @@ def _music(st: State, p: dict):
       (P("on", "روشن", "bool", True), P("amount_db", "مقدار", "num", 12, 3, 30, unit="dB")),
       lambda p: "کم‌شدنِ موسیقی زیرِ گفتار " + ("روشن" if p["on"] else "خاموش"))
 def _ducking(st: State, p: dict):
+    """تنظیمِ کاهشِ خودکارِ ولومِ موسیقی هنگامِ گفتار را در `project["ducking"]` می‌نویسد."""
     d = st.project.setdefault("ducking", {})
     d.update({"on": bool(p["on"]), "amount_db": p.get("amount_db", 12), "attack_ms": d.get("attack_ms", 40), "release_ms": d.get("release_ms", 500), "threshold": d.get("threshold", 0.04)})
     return "کم‌شدنِ موسیقی " + ("روشن شد." if p["on"] else "خاموش شد.")
@@ -914,6 +962,7 @@ def _ducking(st: State, p: dict):
       (P("on", "روشن", "bool", True), P("target", "هدف (LUFS)", "num", -14, -24, -8, unit="LUFS"), P("tp", "سقفِ اوج", "num", -1, -3, 0, unit="dB")),
       lambda p: f"بلندیِ نهایی را روی {fa(p['target'])} LUFS بگذار" if p["on"] else "یکسان‌سازیِ بلندیِ نهایی خاموش")
 def _loudness(st: State, p: dict):
+    """بلندیِ مستر را برای شبکه‌های اجتماعی استاندارد می‌کند (حدود −۱۴ LUFS، قلهٔ واقعی −۱ dB)."""
     m = st.project.setdefault("master", {"gain_db": 0, "limiter": True})
     if p["on"]:
         m["loudness"] = {"on": True, "target": p["target"], "tp": p["tp"]}
@@ -926,6 +975,7 @@ def _loudness(st: State, p: dict):
       (P("clip", "قطعه", "clip", "all"), P("level", "شدت", "choice", "light", choices=("light", "strong"))),
       lambda p: "نویزِ صدا را بگیر")
 def _clean(st: State, p: dict):
+    """نویزگیری (RNNoise) و صیقلِ کلیپ‌های گفتار."""
     n = 0
     for c in _clips(st, p["clip"], with_sound=True):
         if _track_of(st, c).get("role") in ("music", "sfx"):
@@ -946,6 +996,7 @@ def _clean(st: State, p: dict):
       (P("clip", "قطعه", "clip", "all"), P("min_silence", "کمترین سکوت", "num", 0.6, 0.3, 3, unit="ث"), P("keep", "نگه‌داشتنِ مکث", "num", 0.15, 0, 0.5, unit="ث")),
       lambda p: f"سکوت‌های بلندتر از {fa(p['min_silence'])} ثانیه را بردار")
 def _silence(st: State, p: dict):
+    """سکوت‌های ناخواسته را از کلیپ‌های دارای گفتار حذف می‌کند."""
     targets = [c for c in _clips(st, p["clip"], with_sound=True) if _track_of(st, c).get("role") not in ("music", "sfx") and c.get("kind") != "image"]
     if p["clip"] in ("all", ""):
         seen, uniq = set(), []                      # the sound of a linked pair is cut through its partner, once
@@ -1009,6 +1060,7 @@ def _apply_cuts(st: State, plans: list) -> tuple[float, int]:
       (P("clip", "قطعه", "clip", "all"),),
       lambda p: "مکث‌ها را هوشمند کوتاه کن (مکثِ عمدی بماند)")
 def _smart_cuts(st: State, p: dict):
+    """سکوت‌ها را هوشمندانه می‌سنجد؛ مرده را می‌برد و مکثِ بیانی را نگه می‌دارد."""
     from .. import silence_intel
 
     targets = [c for c in _clips(st, p["clip"], with_sound=True) if _track_of(st, c).get("role") not in ("music", "sfx") and c.get("kind") != "image"]
@@ -1074,6 +1126,7 @@ def _smart_cuts(st: State, p: dict):
       (P("clip", "قطعه", "clip", "all"),),
       lambda p: "نور و رنگِ هر نما را خودکار درست کن")
 def _auto_look(st: State, p: dict):
+    """ظاهرِ خودکار را (نوردهی، کنتراست، تعادلِ سفید) برای هر نما محاسبه و اعمال می‌کند."""
     from .. import autolook
 
     done, left_alone, notes = 0, 0, []
@@ -1116,6 +1169,7 @@ BG_MODES = ("keep", "blur", "color", "image")
       lambda p: {"keep": "پس‌زمینه همان بماند", "blur": "پس‌زمینه را محو کن (سوژه واضح بماند)",
                  "color": "پس‌زمینه را با رنگِ ساده جایگزین کن", "image": "پس‌زمینه را با عکس جایگزین کن"}.get(p["mode"], "پس‌زمینه"))
 def _background(st: State, p: dict):
+    """پس‌زمینهٔ کلیپ‌ها را حذف/جایگزین می‌کند (ماتِ گره)."""
     import copy
 
     mode = p["mode"]
@@ -1191,6 +1245,7 @@ def _background(st: State, p: dict):
        P("volume_db", "بلندی", "num", -18, -30, 0, unit="dB"), P("duck", "کم‌شدن زیرِ گفتار", "bool", True)),
       lambda p: "موسیقیِ هم‌خوان با ویدیو را از کتابخانه انتخاب کن")
 def _pick_music(st: State, p: dict):
+    """بهترین موسیقی را بر اساسِ حال‌وهوای ویدیو انتخاب می‌کند."""
     from .. import music_match
 
     main = ops.main_track(st.project)["clips"]
@@ -1241,6 +1296,7 @@ def _norm_word(w: str) -> str:
       (P("clip", "قطعه", "clip", "all"), P("include_soft", "«خب، یعنی، ببین» هم", "bool", False), P("min_len", "کمترین طولِ صدا", "num", 0.12, 0.05, 1, unit="ث")),
       lambda p: "صداهای مکث‌دار (اِم، اوم) را بردار" + (" و «خب/یعنی/ببین»" if p.get("include_soft") else ""))
 def _fillers(st: State, p: dict):
+    """واژه‌های پرکنندهٔ گفتار (اِ…، یعنی…) را می‌برد."""
     targets = [c for c in _clips(st, p["clip"], with_sound=True) if _track_of(st, c).get("role") not in ("music", "sfx") and c.get("kind") != "image"]
     if p["clip"] in ("all", ""):
         seen, uniq = set(), []
@@ -1287,6 +1343,7 @@ def _fillers(st: State, p: dict):
       (P("clip", "قطعه", "clip", "all"),),
       lambda p: "جمله‌ای که دوباره گفته شده را (نسخهٔ آخر بماند) بردار")
 def _retakes(st: State, p: dict):
+    """دوباره‌گویی‌ها را تشخیص و تلاشِ آخر را نگه می‌دارد."""
     from .. import retakes as retakes_mod
 
     targets = [c for c in _clips(st, p["clip"], with_sound=True) if _track_of(st, c).get("role") not in ("music", "sfx") and c.get("kind") != "image"]
@@ -1343,6 +1400,7 @@ def _fit_music_tail(st: State) -> None:
        P("at", "زمان", "num", 0, 0, 86400, unit="ث")),
       lambda p: "گویندگی را بگذار")
 def _voiceover(st: State, p: dict):
+    """گویندگی (صدای روایت) را روی ویدیو می‌گذارد."""
     ref = p.get("ref") or ""
     if not ref:
         if not p.get("text"):
@@ -1362,6 +1420,7 @@ def _voiceover(st: State, p: dict):
       (P("ref", "صدا", "ref", required=True), P("at", "زمان", "num", required=True, minimum=0, maximum=86400, unit="ث"), P("volume_db", "بلندی", "num", -10, -40, 6, unit="dB")),
       lambda p: f"جلوهٔ صوتی را در ثانیهٔ {fa(p['at'])} بگذار")
 def _sfx(st: State, p: dict):
+    """جلوهٔ صوتی در لحظه‌ای می‌گذارد."""
     item = st.ctx.describe(p["ref"])
     if not item or item.get("kind") != "audio":
         raise StepError("جلوهٔ صوتی پیدا نشد.")
@@ -1375,6 +1434,7 @@ def _sfx(st: State, p: dict):
       (P("clip", "قطعه", "clip", required=True), P("db", "بلندی", "num", required=True, minimum=-60, maximum=9.5, unit="dB")),
       lambda p: f"بلندیِ قطعه را {fa(p['db'])} dB بگذار")
 def _clip_volume(st: State, p: dict):
+    """ولومِ کلیپ‌ها را تنظیم می‌کند."""
     n = 0
     for c in _clips(st, p["clip"], media_only=True):
         c["volume"] = _db_to_lin(p["db"]) if p["db"] > -59.5 else 0.0
@@ -1386,6 +1446,7 @@ def _clip_volume(st: State, p: dict):
       (P("clip", "قطعه", "clip", required=True), P("fade_in", "محوِ ابتدا", "num", 0, 0, 10, unit="ث"), P("fade_out", "محوِ انتها", "num", 0, 0, 10, unit="ث")),
       lambda p: "محوِ ابتدا/انتها را بگذار")
 def _fade(st: State, p: dict):
+    """محوِ ورود/خروجِ صدا یا تصویر را به کلیپ‌ها می‌دهد."""
     for c in _clips(st, p["clip"], media_only=True):
         half = ops.clip_length(c) / 2
         c["fade_in"], c["fade_out"] = round(min(p["fade_in"], half), 2), round(min(p["fade_out"], half), 2)
@@ -1395,6 +1456,7 @@ def _fade(st: State, p: dict):
 @tool("auto_mix", "تنظیمِ خودکارِ میکس", "audio", "Balance levels so speech is clearly above music; duck music; social loudness.",
       (), lambda p: "بلندیِ گفتار و موسیقی را خودکار تنظیم کن")
 def _auto_mix(st: State, p: dict):
+    """تراز را طوری می‌کند که گفتار واضح بالای موسیقی باشد؛ دَکینگ و بلندیِ شبکه‌ها را هم اعمال می‌کند."""
     changes = []
     music_clips = [c for t in st.project["tracks"] if t["kind"] == "audio" and t.get("role") == "music" for c in t["clips"]]
     sfx_clips = [c for t in st.project["tracks"] if t["kind"] == "audio" and t.get("role") == "sfx" for c in t["clips"]]
@@ -1427,6 +1489,7 @@ def _auto_mix(st: State, p: dict):
       (P("music", "موسیقی (قطعه یا منبع)", "clip", required=True),),
       lambda p: "ضرب‌های موسیقی را نشانگذاری کن")
 def _mark_beats(st: State, p: dict):
+    """ضرب‌های موسیقی را روی خط زمان نشانه‌گذاری می‌کند."""
     try:
         mc = _clips(st, p["music"], media_only=True)[0]
         beats = [ops.source_to_timeline(mc, b) for b in (st.ctx.beats(mc["ref"]).get("beats") or []) if float(mc["start"]) <= b <= float(mc["end"])]
@@ -1442,8 +1505,10 @@ def _mark_beats(st: State, p: dict):
 
 
 def catalogue_for_model(names: tuple[str, ...] | None = None) -> list[dict]:
+    """فهرستِ ابزارها (یا فقط `names`) را برای پرامپتِ مدل برمی‌گرداند."""
     return [t.for_model() for k, t in TOOLS.items() if names is None or k in names]
 
 
 def catalogue_for_ui() -> list[dict]:
+    """فهرستِ همهٔ ابزارها را (نام، عنوان، گروه، پارامترها) برای رابط برمی‌گرداند."""
     return [t.as_dict() for t in TOOLS.values()]

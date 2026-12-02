@@ -1,4 +1,8 @@
-"""Task-type → model routing. Never hardcode model names in business logic.
+"""نگاشتِ «نوعِ کار ⇒ مدل» — نامِ مدل هرگز در منطقِ کسب‌وکار ثابت نمی‌شود: `models_for` فهرستِ مرتبِ
+مدل‌های واقعاً نصب‌شده را می‌دهد، `model_for` بهترین‌شان را و `configured_model` مقدارِ تنظیم‌شده
+را.
+
+Task-type → model routing. Never hardcode model names in business logic.
 
 `models_for` returns an ordered list of models that are ACTUALLY installed on
 this machine (see services.ai.models_registry): the configured preference

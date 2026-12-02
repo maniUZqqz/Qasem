@@ -1,4 +1,8 @@
-"""Automatic competitor work: crawl their site, find new ones, decide «رقیب کالایی».
+"""کارِ خودکارِ رقبا: خزشِ سایتشان، پیداکردنِ رقبای تازه و تشخیصِ «رقیبِ کالایی». ورودیِ دستی
+دست‌نخورده می‌ماند. توابع: `discover`، `save_crawl`، `match_competitor`، `confirm_with_llm`،
+`deferred_confirm`، `add_suggestion`.
+
+Automatic competitor work: crawl their site, find new ones, decide «رقیب کالایی».
 
 Manual entry stays exactly as it was; this module adds three things on top.
 
@@ -38,12 +42,14 @@ LLM_BATCH = 15
 
 
 def _store_products(store):
+    """محصولاتِ فروشگاه (فقط id، نام، قیمت، برند) برای تطبیق با محصولِ رقیب."""
     from apps.products.models import Product
 
     return list(Product.objects.filter(store=store).only("id", "name", "price", "brand"))
 
 
 def is_marketplace_url(url: str) -> bool:
+    """True اگر نشانی متعلق به یک بازارگاه (مثل دیجی‌کالا) باشد نه سایتِ شخصیِ رقیب."""
     host = urlparse(url or "").netloc.lower()
     return any(host == h or host.endswith("." + h) for h in MARKETPLACE_HOSTS)
 
@@ -104,6 +110,7 @@ LLM_VERSION = 2
 
 
 def _llm_prompt(pairs: list[dict]) -> str:
+    """متنِ درخواست به مدل برای تعیینِ رابطهٔ هر «جفت (محصولِ رقیب، محصولِ ما)»."""
     return (
         "For each pair choose exactly one relation of THEIRS to OURS:\n"
         "- same: the same item (same kind, and same size/model when given).\n"
@@ -252,6 +259,7 @@ def save_crawl(competitor: Competitor, products: list[dict]) -> dict:
 
 
 def _key(name: str) -> str:
+    """کلیدِ مقایسهٔ نام (نرمال‌شده، بدونِ فاصله) برای تطبیق محصول‌ها."""
     return product_match.normalize(name).replace(" ", "")
 
 

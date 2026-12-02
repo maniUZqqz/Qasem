@@ -1,4 +1,8 @@
-"""Safe outbound GET for features that fetch things a user (or a catalogue) points at: images, web pages, markdown, JSON.
+"""GET امنِ خروجی برای قابلیت‌هایی که چیزی را از نشانیِ کاربر/کاتالوگ می‌گیرند (تصویر، صفحه، JSON): فقط
+http/https، فقط IPهای عمومی (ضدِ SSRF)، سقفِ حجم و ریدایرکت، و redact کردنِ نشانی در لاگ. تابعِ اصلی
+`get` ⇒ `Fetched`؛ خطا: `FetchError`.
+
+Safe outbound GET for features that fetch things a user (or a catalogue) points at: images, web pages, markdown, JSON.
 
 What it guarantees (the same rules as the growth engine's ``SafeFetcher``, but for any content type and with no robots.txt logic of its own):
 
@@ -41,12 +45,15 @@ class FetchError(Exception):
     """Persian message for the user; ``code`` is a stable key for tests / logs."""
 
     def __init__(self, message: str, code: str = "fetch"):
+        """خطای دریافتِ امن با پیام و کدِ ماشینی (`code`)."""
         super().__init__(message)
         self.message, self.code = message, code
 
 
 @dataclass
 class Fetched:
+    """نتیجهٔ دریافت (dataclass): نشانی، وضعیت، نوعِ محتوا، بدنه (بایت) و هدرها."""
+
     url: str
     status: int
     content_type: str
@@ -55,6 +62,7 @@ class Fetched:
 
     @property
     def text(self) -> str:
+        """بدنه را با رمزگذاریِ اعلام‌شده (یا UTF-8) به متن تبدیل می‌کند."""
         enc = "utf-8"
         ct = self.content_type.lower()
         if "charset=" in ct:
@@ -66,12 +74,14 @@ class Fetched:
 
 
 def default_resolver(host: str, port: int) -> list[str]:
+    """نشانی‌های IPِ یک میزبان را با `getaddrinfo` برمی‌گرداند."""
     infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     addresses = list(dict.fromkeys(info[4][0] for info in infos))
     return sorted(addresses, key=lambda a: ":" in a)          # IPv4 first: the server may have no IPv6 route
 
 
 def is_public_ip(address: str) -> bool:
+    """True اگر آدرس IP عمومی باشد (نه خصوصی/loopback/link-local/رزروشده)."""
     ip = ipaddress.ip_address(address)
     if ip.version == 6 and ip.ipv4_mapped:
         ip = ip.ipv4_mapped
@@ -85,6 +95,9 @@ def redact(url: str) -> str:
 
 
 def _prepare(url: str, resolver):
+    """نشانی را اعتبارسنجی و برای دریافت آماده می‌کند (طرح، میزبان، تبدیل به IPِ عمومی)؛ مجاز نبودن ⇒
+    `FetchError`.
+    """
     try:
         parts = urlsplit((url or "").strip())
         port = parts.port

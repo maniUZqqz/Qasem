@@ -1,4 +1,7 @@
-"""Is the person in this clip talking? For voice-over scenes, they must not be.
+"""«آیا آدمِ این کلیپ دارد حرف می‌زند؟» — برای صحنه‌های گویندگی نباید بزند؛ حرکتِ دهان از چند فریم
+سنجیده می‌شود: `analyse` و `check`.
+
+Is the person in this clip talking? For voice-over scenes, they must not be.
 
 Every narration here is a voice-over. A person on screen whose lips move is
 either miming silently or "saying" the narrator's words with the wrong mouth —
@@ -172,6 +175,7 @@ def _align(frames):
         py, px = np.unravel_index(int(np.argmax(corr)), corr.shape)
 
         def refine(minus, centre, plus):
+            """تصحیحِ زیرنقطه‌ایِ قلهٔ هم‌ترازی با درون‌یابیِ سه‌نقطه‌ای."""
             denom = minus - 2 * centre + plus
             return 0.5 * (minus - plus) / denom if denom else 0.0
 
@@ -185,6 +189,7 @@ def _align(frames):
 
 
 def _region(frames, box):
+    """ناحیهٔ نسبی `box` را از همهٔ فریم‌ها برش می‌دهد."""
     top, bottom, left, right = box
     return frames[:, int(top * SIZE): int(bottom * SIZE), int(left * SIZE): int(right * SIZE)]
 

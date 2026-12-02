@@ -1,4 +1,8 @@
-"""What is missing before a good version of this can be made. §25.
+"""«برای ساختنِ یک نسخهٔ خوب چه کم است؟» (بند ۲۵): حالتِ ساده آنچه فروشگاه دارد را می‌گیرد؛ این ماژول
+نیازهای مسدودکننده/غیرمسدودکننده را فهرست می‌کند: `check(...)` و `summary(...)`؛ مدلِ هر نیاز =
+`Requirement`.
+
+What is missing before a good version of this can be made. §25.
 
 Simple mode takes what the shop already has and produces something. Advanced
 mode asks first — and the whole value is in *what* it asks. A form that demands
@@ -34,6 +38,8 @@ VIDEO = "VIDEO"
 
 @dataclass
 class Requirement:
+    """یک نیازِ محتوایی (dataclass): کلید، عنوان، دلیل، مسدودکننده بودن، نوعِ ورودی و گزینه‌ها."""
+
     key: str
     title: str
     why: str
@@ -45,6 +51,7 @@ class Requirement:
     options: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict:
+        """نیاز را به dict برای API تبدیل می‌کند."""
         return {
             "key": self.key,
             "title": self.title,
@@ -56,6 +63,7 @@ class Requirement:
 
 
 def _images(product) -> int:
+    """شمارِ تصاویرِ محصول (۰ در خطا)."""
     try:
         return product.images.count()
     except Exception:  # noqa: BLE001 — unsaved product in a form preview
@@ -63,12 +71,14 @@ def _images(product) -> int:
 
 
 def _has_intelligence(product) -> bool:
+    """True اگر «هوشِ محصول» برای این محصول ساخته شده است."""
     from apps.ai.models import ProductIntelligence
 
     return ProductIntelligence.objects.filter(product=product).exists()
 
 
 def _brand_voice(store) -> bool:
+    """True اگر پروفایلِ فروشگاه لحن/صدای برند دارد."""
     profile = getattr(store, "profile", None)
     if profile is None:
         return False

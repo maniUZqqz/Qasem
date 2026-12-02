@@ -1,3 +1,7 @@
+"""مسیرهای `/api/v1/…` برای پلن‌ها، مصرفِ فروشگاه، اشتراک، تاریخچهٔ مصرف/پرداخت، شروعِ پرداخت و بازگشت
+از درگاه (callback). ویوها در views.py و payment_views.py.
+"""
+
 from django.urls import path
 
 from .payment_views import (

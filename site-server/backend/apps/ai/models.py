@@ -1,3 +1,8 @@
+"""مدل‌های دیتابیسِ اپِ `ai`: AIRequest، AIResponse، ProductIntelligence، ProductEmbedding،
+MarketResearch، ModelProvider، StoreAIPolicy.
+فیلدها و قیدها همان‌جا تعریف شده؛ تغییرِ ساختار ⇒ `makemigrations` + فایلِ مهاجرت.
+"""
+
 from django.contrib.auth.models import User
 from django.db import models
 
@@ -11,11 +16,17 @@ class AIRequest(TimeStampedModel):
     """Audit record of every call made through the AI orchestration layer."""
 
     class TaskType(models.TextChoices):
+        """گزینه‌های ثابت (enum) `TaskType`: REASONING='REASONING'، VISION='VISION'، CODE='CODE'."""
+
         REASONING = "REASONING", "استدلال"
         VISION = "VISION", "بینایی"
         CODE = "CODE", "کد"
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Status`: OK='OK'، TIMEOUT='TIMEOUT'، PROVIDER_ERROR='PROVIDER_ERROR'،
+        MALFORMED_OUTPUT='MALFORMED_OUTPUT'، VALIDATION_FAILED='VALIDATION_FAILED'.
+        """
+
         OK = "OK", "موفق"
         TIMEOUT = "TIMEOUT", "اتمام مهلت"
         PROVIDER_ERROR = "PROVIDER_ERROR", "خطای سرویس‌دهنده"
@@ -38,11 +49,14 @@ class AIRequest(TimeStampedModel):
     fallback_reason = models.CharField("چرا مسیرِ اول نشد", max_length=400, blank=True, default="")
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «درخواست هوش مصنوعی»؛ ترتیب ['-created_at']."""
+
         verbose_name = "درخواست هوش مصنوعی"
         verbose_name_plural = "درخواست‌های هوش مصنوعی"
         ordering = ["-created_at"]
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.task_type} {self.model} [{self.status}]'`."""
         return f"{self.task_type} {self.model} [{self.status}]"
 
     @property
@@ -53,6 +67,7 @@ class AIRequest(TimeStampedModel):
         return answer_label(self.via, self.model, self.fell_back)
 
     def answer_info(self) -> dict:
+        """اطلاعاتِ «چه کسی جواب داد»: مسیر (via)، مدل، و اینکه به مسیرِ دوم رفته یا نه (dict)."""
         return {
             "via": self.via, "model": self.model, "fell_back": self.fell_back,
             "fallback_reason": self.fallback_reason, "label": self.answer_label,
@@ -60,6 +75,10 @@ class AIRequest(TimeStampedModel):
 
 
 class AIResponse(models.Model):
+    """مدلِ `AIResponse` — جدولِ دیتابیس.
+    فیلدها: request→AIRequest، raw_output، parsed، valid.
+    """
+
     request = models.OneToOneField(AIRequest, on_delete=models.CASCADE, related_name="response")
     raw_output = models.TextField(blank=True)
     parsed = models.JSONField(null=True, blank=True)
@@ -86,10 +105,13 @@ class ProductIntelligence(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «تحلیل محصول»."""
+
         verbose_name = "تحلیل محصول"
         verbose_name_plural = "تحلیل‌های محصول"
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'Intelligence for {self.product.name}'`."""
         return f"Intelligence for {self.product.name}"
 
 
@@ -108,6 +130,7 @@ class ProductEmbedding(TimeStampedModel):
     source_hash = models.CharField(max_length=40)
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'Embedding for {self.product.name} ({self.model})'`."""
         return f"Embedding for {self.product.name} ({self.model})"
 
 
@@ -121,6 +144,8 @@ class MarketResearch(TimeStampedModel):
     """
 
     class Confidence(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Confidence`: LOW='LOW'، MEDIUM='MEDIUM'، HIGH='HIGH'."""
+
         LOW = "LOW", "کم"
         MEDIUM = "MEDIUM", "متوسط"
         HIGH = "HIGH", "زیاد"
@@ -141,11 +166,16 @@ class MarketResearch(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «تحقیق بازار»؛ ترتیب ['-created_at']."""
+
         ordering = ["-created_at"]
         verbose_name = "تحقیق بازار"
         verbose_name_plural = "تحقیق‌های بازار"
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'Market research for {self.product.name}
+        ({self.created_at:%Y-%m-%d})'`.
+        """
         return f"Market research for {self.product.name} ({self.created_at:%Y-%m-%d})"
 
 
@@ -163,12 +193,18 @@ class ModelProvider(TimeStampedModel):
     """
 
     class Capability(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Capability`: TEXT='TEXT'، VISION='VISION'، IMAGE='IMAGE'، VIDEO='VIDEO'."""
+
         TEXT = "TEXT", "متن، تحلیل و ریسرچ"
         VISION = "VISION", "تحلیل تصویر"
         IMAGE = "IMAGE", "تولید تصویر"
         VIDEO = "VIDEO", "تولید ویدیو"
 
     class Kind(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Kind`: OLLAMA='OLLAMA'، COMFYUI='COMFYUI'، OPENAI='OPENAI'،
+        REPLICATE='REPLICATE'، HTTP='HTTP'.
+        """
+
         # local, self-hosted — no API key, no per-call cost
         OLLAMA = "OLLAMA", "Ollama (لوکال)"
         COMFYUI = "COMFYUI", "ComfyUI (لوکال)"
@@ -212,6 +248,10 @@ class ModelProvider(TimeStampedModel):
     # privacy promise and a privacy claim.
 
     class DataLocation(models.TextChoices):
+        """گزینه‌های ثابت (enum) `DataLocation`: ON_PREMISE='ON_PREMISE'، IRAN='IRAN'، EU='EU'،
+        US='US'، OTHER='OTHER'، UNKNOWN='UNKNOWN'.
+        """
+
         ON_PREMISE = "ON_PREMISE", "روی سرور خودمان"
         IRAN = "IRAN", "ایران"
         EU = "EU", "اتحادیه اروپا"
@@ -220,6 +260,8 @@ class ModelProvider(TimeStampedModel):
         UNKNOWN = "UNKNOWN", "نامشخص"
 
     class DataClass(models.TextChoices):
+        """گزینه‌های ثابت (enum) `DataClass`: PRODUCT='PRODUCT'، BRAND='BRAND'، CUSTOMER='CUSTOMER'."""
+
         PRODUCT = "PRODUCT", "محصول (متن و تصویر کالا)"
         BRAND = "BRAND", "برند (لحن، قوانین، پروفایل فروشگاه)"
         CUSTOMER = "CUSTOMER", "مشتری (پیام، نام، سفارش)"
@@ -259,12 +301,19 @@ class ModelProvider(TimeStampedModel):
     last_error = models.TextField(blank=True)
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «موتور هوش مصنوعی»؛ ترتیب ['capability', 'priority',
+        'id']؛ 1 ایندکس.
+        """
+
         ordering = ["capability", "priority", "id"]
         indexes = [models.Index(fields=["capability", "is_active", "priority"])]
         verbose_name = "موتور هوش مصنوعی"
         verbose_name_plural = "موتورهای هوش مصنوعی"
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.get_capability_display()} · {self.name}
+        ({self.get_kind_display()})'`.
+        """
         return f"{self.get_capability_display()} · {self.name} ({self.get_kind_display()})"
 
     @property
@@ -285,6 +334,7 @@ class ModelProvider(TimeStampedModel):
         return list(self.ALL_DATA_CLASSES if self.is_local else self.DEFAULT_EXTERNAL_DATA)
 
     def clean(self):
+        """اعتبارسنجی: سرویسِ بیرونی آدرس لازم دارد؛ ComfyUI فقط تصویر/ویدیو و Ollama فقط متن/بینایی می‌پذیرد."""
         from django.core.exceptions import ValidationError
 
         if not self.is_local and not self.base_url:
@@ -331,6 +381,10 @@ class StoreAIPolicy(TimeStampedModel):
     """
 
     class Mode(models.TextChoices):
+        """گزینه‌های ثابت (enum) `Mode`: LOCAL_ONLY='LOCAL_ONLY'،
+        APPROVED_EXTERNAL='APPROVED_EXTERNAL'، HYBRID='HYBRID'.
+        """
+
         LOCAL_ONLY = "LOCAL_ONLY", "فقط لوکال — هیچ داده‌ای از سرور خارج نمی‌شود"
         APPROVED_EXTERNAL = "APPROVED_EXTERNAL", "فقط سرویس‌های تأییدشده"
         HYBRID = "HYBRID", "ترکیبی — هر سرویس فعالی، با اعلام شفاف"
@@ -354,10 +408,13 @@ class StoreAIPolicy(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «سیاست داده‌ی فروشگاه»."""
+
         verbose_name = "سیاست داده‌ی فروشگاه"
         verbose_name_plural = "سیاست‌های داده‌ی فروشگاه"
 
     def __str__(self):
+        """متنِ نمایشِ رکورد (در ادمین و لاگ): `f'{self.store.name} · {self.get_mode_display()}'`."""
         return f"{self.store.name} · {self.get_mode_display()}"
 
 

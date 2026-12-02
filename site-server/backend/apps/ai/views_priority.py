@@ -17,12 +17,16 @@ from services.ai import priority, status
 
 
 class AIPriorityView(APIView):
+    """GET/POST/PATCH اولویتِ AI (فقط کارکنان): خواندن و تغییرِ تنظیمات."""
+
     permission_classes = [IsAdminUser]
 
     def get(self, request):
+        """وضعیتِ فعلیِ اولویت و ارائه‌دهنده‌ها (`status.snapshot`)."""
         return Response(status.snapshot())
 
     def post(self, request):
+        """تنظیماتِ اولویت را ذخیره می‌کند؛ خطای اعتبارسنجی ⇒ ۴۰۰ با فهرستِ خطاها."""
         try:
             status.update(request.data)
         except status.UpdateError as exc:
@@ -40,6 +44,7 @@ class AIPriorityTestView(APIView):
     permission_classes = [IsAdminUser]
 
     def post(self, request):
+        """اتصال به یک ارائه‌دهنده (`local` یا `metis`) را می‌آزماید."""
         provider = request.data.get("provider")
         if provider not in priority.PROVIDERS:
             return Response({"error": "provider باید local یا metis باشد."}, status=http.HTTP_400_BAD_REQUEST)
@@ -58,6 +63,9 @@ class AIModelPullView(APIView):
     permission_classes = [IsAdminUser]
 
     def post(self, request):
+        """کارِ `ollama.pull` برای مدلِ `tag` (و گرهٔ `node`، زمانِ `when`) را در صفِ سرورِ پردازش
+        می‌گذارد و وضعِ زنده + `pull` را برمی‌گرداند؛ خطا ⇒ `PullError` با کدِ وضعیتِ خودش.
+        """
         from services.ai import model_pull
 
         try:
@@ -72,9 +80,12 @@ class AIModelPullView(APIView):
 
 
 class AIModelPullCancelView(APIView):
+    """لغوِ دانلودِ مدل."""
+
     permission_classes = [IsAdminUser]
 
     def post(self, request):
+        """دانلودِ در حال اجرای مدل را لغو می‌کند."""
         from services.ai import model_pull
 
         try:
@@ -88,9 +99,12 @@ class AIModelPullCancelView(APIView):
 
 
 class AIPriorityResetView(APIView):
+    """پاک‌کردنِ حافظهٔ شکستِ ارائه‌دهنده‌ها."""
+
     permission_classes = [IsAdminUser]
 
     def post(self, request):
+        """حافظهٔ شکست را برای یک ارائه‌دهنده (یا همه) پاک می‌کند و تعدادِ پاک‌شده را می‌دهد."""
         provider = request.data.get("provider")
         count = priority.reset(provider if provider in priority.PROVIDERS else None)
         data = status.snapshot()

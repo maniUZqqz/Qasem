@@ -1,4 +1,7 @@
-"""Word lists behind the conservative ezafe rules (``ezafe.py``).
+"""فهرست‌های واژهٔ پشتِ قواعدِ محافظه‌کارانهٔ اضافه (`ezafe.py`): هر فهرست متنِ ساده است (واژه‌ها با
+فاصله/خطِ جدید).
+
+Word lists behind the conservative ezafe rules (``ezafe.py``).
 
 Every list is plain text, words separated by spaces or line breaks, written with their normal half-spaces. ``ezafe.py`` compares
 them with the half-spaces taken out, so «تازه‌کار» and «تازهکار» are the same word.

@@ -1,0 +1,71 @@
+# اتصالِ NM به «کنترل بازدید و بازخورد مارکتینگ» (`insight_hooks`)
+
+> مسیر: `backend/apps/insight_hooks/` — این فایل را کسی که بخواهد این بخش را **بدونِ کمکِ Claude** بفهمد و تغییر بدهد می‌خواند. راهنمای کاربر/مدیر: `docs/insight-fa.md`. فهرستِ کاملِ فایل‌ها: `docs/FILES-fa.md`.
+
+## این بخش چه می‌کند
+
+خودِ «کنترل بازدید و بازخورد مارکتینگ» یک بستهٔ جنگوی جدا به نام **`nm_insight`** است (middleware، ۲۲ جدول، ادمینِ فارسی، ردیابِ جاوااسکریپت، قیف/اتریبیوشن/A-B/نقشهٔ حرارتی/ضبط نشست، هشدار، یادآوری). آن بسته از NM چیزی نمی‌داند. این اپِ کوچک **فقط چسبِ NM** است — چیزهایی که بسته به‌تنهایی نمی‌تواند بداند:
+
+1. **رویدادهای کسب‌وکارِ NM** (`events.py`): ثبت‌نام، ورود، ساختِ فروشگاه، انتخابِ پلنِ پولی، شروعِ پرداخت، پرداختِ موفق، استفاده از قابلیتِ اصلی (تصویر/ویدیو/کپشن …).
+2. **آداپتورهای پیام** (`adapters.py`): هشدارِ تلگرام از راهِ `services.egress`، یادآوریِ پرداختِ ناتمام با پیامک (دروازهٔ `apps.mobile`) و ایمیل، و احترام به فهرستِ «تماس نگیر».
+3. **ردیاب در سایت‌های منتشرشدهٔ سایت‌ساز** (`sites.py`): از راهِ nginxِ هر سایت.
+4. **پیش‌فرض‌ها** (`seed.py`): قیف‌های فروشِ NM، سه قانونِ هشدار، یک قانونِ یادآوری (غیرفعال).
+5. **تسک‌های Celery** (`tasks.py`): فلاشرِ آرام (به‌جای فلاشرِ پیش‌فرضِ بسته، چون SQLite یک نویسنده دارد) و «پرداختِ ناتمام ⇒ سبدِ رهاشده».
+
+قاعدهٔ طلایی: **هیچ‌چیز از اینجا کارِ مشتری را نمی‌شکند** (همهٔ توابعِ رویداد استثنا نمی‌اندازند) و **هیچ پیامی خودبه‌خود نمی‌رود** (تلگرام، یادآوری و ضبطِ نشست پیش‌فرض خاموش‌اند و فقط مالک در ادمین روشنشان می‌کند).
+
+## ساختارِ فایل‌ها
+
+| فایل | کار |
+|---|---|
+| `__init__.py` | توضیحِ کلیِ اپ. |
+| `apps.py` | `InsightHooksConfig`؛ هنگامِ بالا آمدنِ جنگو سیگنال‌های رویدادها (`events.connect`) و ساختِ پیش‌فرض‌ها بعد از migrate (`seed.connect`) را وصل می‌کند. |
+| `events.py` | توابعِ رویداد: `signup`، `login`، `plan_selected`، `checkout_started` (با request) و `store_created`، `purchase`، `feature_used` (بی‌request، از سیگنالِ Store / BillingEvent / Job بعد از commit). همه با `try/except`. |
+| `adapters.py` | `telegram`، `sms`، `email`، `optout` + کمک‌ها (`user_phone`، `plan_link`). با `NotSent` یک جملهٔ فارسیِ خطا می‌دهند که nm_insight در «سابقهٔ هشدارها/یادآوری‌ها» نشان می‌دهد. توکنِ تلگرام هرگز در پیام و لاگ نمی‌آید. |
+| `sites.py` | متنِ nginx برای سایت‌های منتشرشده: پراکسیِ هم‌مبدأِ `/insight/…` به NM، پیشوندِ `/sites/<کلید>` روی مسیرِ صفحه‌ها، تزریقِ `<script src="/insight/t.js">` قبل از `</body>` (sub_filter) و بیرون‌گذاشتنِ `/admin/` ِ سایت. |
+| `seed.py` | `seed_defaults()`: دو قیف، سه قانونِ هشدار، یک قانونِ یادآوری، ردیفِ تنظیمات. بعد از `migrate nm_insight` و با `manage.py insight_seed`. |
+| `tasks.py` | `insight_hooks.flush_gently` (هر ۳۰ ثانیه): فلاشرِ آرام — صفِ ردیس را در دسته‌های ۵۰ تایی با مکث در SQLite می‌نویسد (قفلِ نوشتن < ۱ ثانیه)؛ `insight_hooks.rearm_unpaid_payments` (هر ۱۰ دقیقه): پرداختِ در انتظارِ بالای ۳۰ دقیقه ⇒ رویدادِ `add_to_cart` با نامِ «پرداختِ ناتمام #…». |
+| `management/commands/insight_seed.py` | ساختِ دستیِ پیش‌فرض‌ها. |
+| `management/commands/insight_check.py` | وارسیِ یک‌جایِ اتصال (بسته، middleware، آدرس‌ها، ردیس، جدول‌ها، GeoIP، زمان‌بندی، کلیدهای خاموش). |
+| `management/commands/insight_overhead.py` | اندازه‌گیریِ «قبل/بعد»ِ سربارِ middleware روی پشتهٔ واقعیِ NM. |
+| `tests_base.py` | `InsightCase`: nm_insight را برای آزمون روشن و صف را حافظه‌ای می‌کند. |
+| `tests_events.py` | آزمونِ رویدادها (ثبت‌نام، ورود، فروشگاه، پلن، پرداخت، قابلیت، پرداختِ ناتمام). |
+| `tests_adapters.py` | آزمونِ تلگرام/پیامک/ایمیل/لغو و خاموش‌بودنِ پیش‌فرض‌ها. |
+| `tests_wiring.py` | آزمونِ تنظیمات، middleware، آدرس‌ها، Celery، ادمین، پنل، بذر. |
+| `tests_sites.py` | آزمونِ متنِ nginx و نگهبانِ ارتقای ردیاب. |
+
+## کجا به بقیهٔ NM وصل است (فایل‌هایی که این اتصال در آن‌ها خط اضافه کرده)
+
+| فایل | چه اضافه شد |
+|---|---|
+| `backend/config/settings.py` (آخرِ فایل) | تشخیصِ نصبِ بسته، `INSTALLED_APPS`/`MIDDLEWARE`، دیکشنریِ `NM_INSIGHT`، زمان‌بندیِ Celery (۷ مورد). |
+| `backend/config/urls.py` | `include("nm_insight.urls")` ⇒ `/insight/…` و `/go/<نام>/`. |
+| `backend/apps/accounts/views.py` و `urls.py` | `RegisterView.perform_create` ⇒ `signup`؛ `LoginView` (زیرکلاسِ simplejwt) ⇒ `login`. |
+| `backend/apps/stores/views.py` | `perform_create` داخلِ `events.request_scope(request)`: «ساخت فروشگاه» به بازدیدکنندهٔ همان مرورگر می‌چسبد (نه یک بازدیدکنندهٔ جدا). |
+| `backend/apps/billing/views.py` | انتخابِ پلنِ پولی ⇒ `plan_selected`. |
+| `backend/apps/billing/payment_views.py` | شروعِ پرداخت ⇒ `checkout_started`. |
+| `backend/apps/projects/hosting/publisher.py` (`_locations`) | بلوک‌های nginxِ `sites.py` در vhostِ سایت‌های منتشرشده. |
+| `backend/apps/panel/registry.py` و `frontend/src/features/panel/registry.ts` | کلیدِ `marketing_insight` در «ابزارها» (فقط کارکنان). |
+| `frontend/index.html` | `<script src="/insight/t.js" defer>` در پنل (بدونِ ضبطِ نشست). |
+| `website/app/[locale]/layout.tsx` | همان ردیاب در سایتِ عمومی (با `data-replay="1"`: ضبط فقط اگر مالک روشن کند و بازدیدکننده بپذیرد). |
+| `deploy/nm/nginx-port_8040.conf` و `backend/apps/panel/domain_core.py` | `insight` و `go` به فهرستِ مسیرهای جنگو (`domain_core.LOCATIONS` نسخهٔ همین بلوک است که ابزارِ «دامنه و SSL» می‌نویسد؛ آزمونِ `apps.panel.tests_domain` یکی‌بودنشان را می‌سنجد). |
+| `deploy/nm/install.sh` | نصبِ اختیاریِ wheel ِ nm_insight. |
+
+## اگر خواستید X را عوض کنید ⇒ این فایل‌ها
+
+- **یک رویدادِ کسب‌وکارِ تازه** (مثلاً «دعوتِ عضوِ تیم») ⇒ تابع در `events.py` + یک خط صدا زدن در همان ویو/سیگنال + آزمون در `tests_events.py`؛ در ادمین ← «قیف‌های تبدیل» می‌توانید آن را گامِ قیف کنید.
+- **متنِ پیامِ یادآوری** ⇒ ادمین ← «یادآوری سبد رهاشده» (نه کد). پیام‌های فوتر (لغو) ⇒ `adapters.py` (`SMS_FOOTER`، `EMAIL_FOOTER`).
+- **چه مسیری ثبت نشود** ⇒ `settings.py` ← `NM_INSIGHT["EXCLUDE_PREFIXES"]` (یا در ادمین ← تنظیمات ← «مسیرهای نادیده‌گرفته‌شده»).
+- **قیف/هشدارِ پیش‌فرض** ⇒ `seed.py` (فقط برای نصبِ تازه؛ روی سرورِ موجود در ادمین ویرایش کنید).
+- **ردیاب در سایت‌های منتشرشده** ⇒ `sites.py` (و `publisher._locations`)؛ خاموش‌کردن: `NM_INSIGHT_SITES=0`.
+- **تلگرام از کدام مسیر برود** ⇒ پنل ← ابزارها ← «پراکسی و VPN» ← سرویسِ «تلگرام» (کدی لازم نیست).
+
+## ارتباط با بقیه
+
+از این اپ‌ها می‌خواند: `stores` (Store)، `billing` (Payment، BillingEvent، Plan)، `jobs` (Job)، `mobile` (دروازهٔ پیامک)، `growth_engine.compliance` (فهرستِ «تماس نگیر»)، `services.egress`. به آن‌ها چیزی نمی‌نویسد (جز یک ردیفِ `SmsMessage` در صفِ پیامک وقتی مالک یادآوریِ پیامکی را روشن و کمپین را تأیید کرده باشد).
+
+## قراردادِ کد
+
+- بالای هر فایل یک docstringِ فارسی می‌گوید فایل چه می‌کند؛ هر تابع/کلاس هم docstring دارد (ورودی، خروجی، اثرِ جانبی).
+- هیچ تابعِ رویداد استثنا بالا نمی‌اندازد و هیچ‌کدام به دیتابیسِ nm_insight در مسیرِ درخواست دست نمی‌زند (فقط صفِ ردیس).
+- این اپ مدلِ دیتابیس و مهاجرت ندارد؛ جدول‌ها مالِ `nm_insight` است (`python manage.py migrate nm_insight`).

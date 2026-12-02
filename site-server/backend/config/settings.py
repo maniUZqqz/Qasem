@@ -1191,3 +1191,73 @@ except ValueError:
     EGRESS_PROBE_URLS = None
 # سرویس‌هایی که از پراکسی می‌روند هر ده دقیقه خودکار آزموده می‌شوند (کارتِ صندوق و صفحهٔ تنظیمات تازه بماند؛ اگر هیچ‌کدام پراکسی ندارند کاری نمی‌کند)
 CELERY_BEAT_SCHEDULE["egress-check-routed"] = {"task": "egress.check_routed", "schedule": 600.0, "options": {"expires": 500}}
+
+
+# ── کنترل بازدید و بازخورد مارکتینگ (بستهٔ nm_insight) ────────────────────────────────────────────────────────────────
+# بخشِ فارسیِ «کنترل بازدید و بازخورد مارکتینگ» در ادمین (/admin/nm_insight/…): چه کسی آمد، از کجا (UTM/QR/اینستاگرام …)، چه کرد،
+# الان آنلاین است یا نه، قیف و اتریبیوشن و A/B و نقشهٔ حرارتی، هشدارِ تلگرام و یادآوریِ پرداختِ ناتمام. بسته بیرون از PyPI و خصوصی است
+# (pip install /opt/nm-insight/dist/nm_insight-*.whl)؛ اگر نصب نباشد NM مثلِ قبل بالا می‌آید و این بخش نیست.
+# مستندِ کامل: docs/insight-fa.md و backend/apps/insight_hooks/README-fa.md.
+#   NM_INSIGHT_ENABLED=0     کلِ اتصال را خاموش می‌کند (اپ، middleware، آدرس‌ها، زمان‌بندی)
+#   NM_INSIGHT_SITES=0       ردیاب را در nginxِ سایت‌های منتشرشدهٔ سایت‌ساز نمی‌گذارد
+#   NM_INSIGHT_REDIS_URL     ردیسِ صفِ رویدادها (پیش‌فرض db 5؛ NM خودش از db 0 استفاده می‌کند)
+#   NM_INSIGHT_TEST_ON=1     در اجرای آزمون‌ها هم روشن بماند (پیش‌فرض: آزمون‌ها خاموش‌اند)
+try:
+    import nm_insight as _nm_insight  # noqa: F401
+    from nm_insight.conf import DEFAULTS as _NMI_DEFAULTS
+
+    NM_INSIGHT_INSTALLED = True
+except ImportError:
+    NM_INSIGHT_INSTALLED = False
+    _NMI_DEFAULTS = {}
+#: بسته نصب و کلیدِ NM_INSIGHT_ENABLED خاموش نیست ⇒ اپ، جدول‌ها، ادمین و آدرس‌ها هستند
+NM_INSIGHT_ON = NM_INSIGHT_INSTALLED and env_bool("NM_INSIGHT_ENABLED", True)
+#: «زنده»: middleware، رویدادها، زمان‌بندی و ردیابِ سایت‌ها. در اجرای آزمون‌ها پیش‌فرض خاموش است تا هزاران آزمونِ دیگرِ NM دست‌نخورده بمانند
+NM_INSIGHT_ACTIVE = NM_INSIGHT_ON and ((not IS_TEST) or env_bool("NM_INSIGHT_TEST_ON", False))
+NM_INSIGHT_SITES = NM_INSIGHT_ACTIVE and env_bool("NM_INSIGHT_SITES", True)
+NM_INSIGHT_UPSTREAM = os.getenv("NM_INSIGHT_UPSTREAM", "http://127.0.0.1:8041")
+INSTALLED_APPS += ["apps.insight_hooks"]
+if NM_INSIGHT_ON:
+    import hashlib as _hashlib
+
+    INSTALLED_APPS += ["nm_insight"]
+    if NM_INSIGHT_ACTIVE:
+        MIDDLEWARE += ["nm_insight.middleware.InsightMiddleware"]  # بعد از AuthenticationMiddleware (کاربرِ JWT/نشست را می‌بیند)
+    NM_INSIGHT = {
+        # ردیسِ صف: در آزمون‌ها None (صفِ حافظه‌ای)؛ اگر ردیس بایستد درخواست‌ها هیچ اثری نمی‌بینند (بسته fail-open است)
+        "REDIS_URL": None if IS_TEST else os.getenv("NM_INSIGHT_REDIS_URL", "redis://127.0.0.1:6379/5"),
+        "KEY_PREFIX": os.getenv("NM_INSIGHT_KEY_PREFIX", "nm:insight:"),
+        "ENABLED": NM_INSIGHT_ACTIVE,
+        "FLUSH_THREAD": False,                         # فلاشر = Celery beat (nm-insight-flush)، نه نخِ داخلِ فرایند
+        "FLUSH_BATCH": 50,                             # دسته‌های کوچک ⇒ قفلِ نوشتنِ SQLite زیرِ نیم‌ثانیه (apps/insight_hooks/tasks.py)
+        "SITE_NAME": "NMarketing",
+        "API_PREFIXES": ["/api/"],
+        # پیش‌فرض‌های بسته + سروصداهای داخلیِ NM (کارگرِ رندرِ سه‌بعدی هر چند ثانیه claim می‌زند؛ گرهٔ پردازش، اعلان، flags…)
+        "EXCLUDE_PREFIXES": list(_NMI_DEFAULTS.get("EXCLUDE_PREFIXES", [])) + [
+            "/readyz", "/metrics", "/3d/", "/api/v1/compute/", "/api/v1/mobile/", "/api/v1/jobs/", "/api/v1/notifications",
+            "/api/v1/panel/flags", "/api/v1/version", "/api/schema", "/api/docs",
+        ],
+        # رویدادهای کسب‌وکار (ثبت‌نام، سبد، پرداخت، خرید، ورود) فقط از سرور می‌آیند؛ مرورگر نمی‌تواند جعلشان کند
+        "BEACON_TYPES": ["pageview", "click", "scroll", "custom"],
+        "APP_API_TYPES": ["pageview", "click", "scroll", "custom"],
+        # NM اپِ موبایلِ آمارگیر ندارد؛ /insight/e فقط با کلیدِ سرور باز می‌شود (بدونِ آن ۴۰۳)
+        "API_KEYS": [os.getenv("NM_INSIGHT_API_KEY") or _hashlib.sha256((SECRET_KEY + "|nm-insight-e").encode()).hexdigest()[:40]],
+        "DATA_DIR": str(NM_DATA_DIR),                  # فایلِ GeoIP: <NM_DATA_DIR>/geoip/dbip-city-lite.mmdb
+        "CART_URL": (os.getenv("PANEL_URL") or "/panel").rstrip("/") + "/",
+        # آداپتورها: همه پیش‌فرض خاموش‌اند تا مالک در ادمین (تنظیمات) روشن کند
+        "TELEGRAM_ADAPTER": "apps.insight_hooks.adapters.telegram",
+        "SMS_ADAPTER": "apps.insight_hooks.adapters.sms",
+        "EMAIL_ADAPTER": "apps.insight_hooks.adapters.email",
+        "OPTOUT_CHECKER": "apps.insight_hooks.adapters.optout",
+    }
+    # فلاشر و کارهای شبانهٔ بسته روی Celery beat (هر کدام `expires` دارد تا صفِ کارگر روی هم نیفتد)
+    from nm_insight.tasks import BEAT_SCHEDULE as _NMI_BEAT
+
+    _NMI_EXPIRES = {"nm-insight-flush": 25, "nm-insight-alerts": 50, "nm-insight-reminders": 600,
+                    "nm-insight-analysis": 3600, "nm-insight-cleanup": 3600, "nm-insight-geoip": 86400}
+    for _nmi_key, _nmi_entry in _NMI_BEAT.items():
+        CELERY_BEAT_SCHEDULE[_nmi_key] = {**_nmi_entry, "options": {"expires": _NMI_EXPIRES.get(_nmi_key, 600)}}
+    # فلاشرِ آرام (دسته‌های ۵۰ تایی + مکث) به‌جای تسکِ فلاشرِ خودِ بسته: قفلِ نوشتنِ SQLite را کوتاه نگه می‌دارد
+    CELERY_BEAT_SCHEDULE["nm-insight-flush"] = {"task": "insight_hooks.flush_gently", "schedule": 30.0, "options": {"expires": 25}}
+    # پرداختِ ناتمام ⇒ «سبدِ رهاشده» (برای یادآوری؛ apps/insight_hooks/tasks.py)
+    CELERY_BEAT_SCHEDULE["insight-rearm-unpaid"] = {"task": "insight_hooks.rearm_unpaid_payments", "schedule": 600.0, "options": {"expires": 500}}

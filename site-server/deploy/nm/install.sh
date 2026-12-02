@@ -30,6 +30,10 @@ step "python venv + وابستگی‌ها"
 "$PY" -m pip install -q -r "$BE/requirements.txt" gunicorn >/dev/null || die "pip install"
 # بسته‌های سایت‌ساز و سه‌بعدی (روی requirements اصلی)
 "$PY" -m pip install -q openai pillow arabic-reshaper python-bidi requests >/dev/null || true
+# کنترل بازدید و بازخورد مارکتینگ (nm_insight): بستهٔ خصوصی و بیرون از PyPI؛ اگر فایلِ نصبی‌اش روی همین سرور هست نصب می‌شود، وگرنه
+# NM بدونِ آن بالا می‌آید (settings.py خودش می‌فهمد). راهنما: docs/insight-fa.md
+NMI_WHL=$(ls -1 /opt/nm-insight/dist/nm_insight-*.whl 2>/dev/null | tail -1)
+if [ -n "$NMI_WHL" ]; then "$PY" -m pip install -q "$NMI_WHL" >/dev/null || echo "   (nm_insight نصب نشد؛ کنترل بازدید خاموش می‌ماند)"; fi
 "$PY" -c "import django, rest_framework, celery, openai; print('django', django.get_version())"
 
 step "تصویر به کد (mv2code، Tesseract، playwright)"

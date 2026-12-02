@@ -191,6 +191,13 @@ def _locations(key, local_port):
     فراخوانی‌شده از: همین فایل: render_vhost.
     """
     root = sysops.site_root(key)
+    # کنترل بازدید (nm_insight): ردیابِ هم‌مبدأ + نوارِ رضایت در سایت‌های منتشرشده؛ خاموش ⇒ متنِ قبلی بی‌تغییر (apps/insight_hooks/sites.py)
+    try:
+        from apps.insight_hooks import sites as insight_sites
+
+        relay, html_filter = insight_sites.relay_locations(key, local_port), insight_sites.html_filter()
+    except Exception:  # noqa: BLE001 — خطای ردیاب هرگز انتشارِ سایت را نمی‌شکند
+        relay, html_filter = '', ''
     return '''    client_max_body_size 50m;
     error_page 502 503 504 /__nm_down.html;
     location = /__nm_down.html { internal; root %(common)s; }
@@ -206,7 +213,7 @@ def _locations(key, local_port):
         add_header X-Content-Type-Options nosniff;
         add_header Content-Security-Policy "sandbox";
     }
-    location / {
+%(relay)s    location / {
         proxy_pass http://127.0.0.1:%(local)d;
         proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -214,8 +221,9 @@ def _locations(key, local_port):
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_connect_timeout 8s;
         proxy_read_timeout 70s;
-    }
-''' % {'root': root, 'common': os.path.join(sysops.sites_root(), '_common'), 'local': sysops.check_port(local_port)}
+%(html)s    }
+''' % {'root': root, 'common': os.path.join(sysops.sites_root(), '_common'), 'local': sysops.check_port(local_port),
+       'relay': relay, 'html': html_filter}
 
 
 def render_vhost(site):

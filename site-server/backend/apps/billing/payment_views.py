@@ -20,6 +20,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.insight_hooks import events as insight_events
+
 from .models import Plan, Subscription
 from .payment_models import BillingEvent, Payment
 from .payment_services import start_payment, verify_payment
@@ -92,6 +94,8 @@ class PaymentStartView(APIView):
                 {"error": {"code": "gateway_error", "message": str(exc)}},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
+
+        insight_events.checkout_started(request, store, plan, payment)  # «شروع پرداخت» در کنترل بازدید
 
         return Response(
             {

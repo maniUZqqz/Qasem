@@ -28,3 +28,5 @@ soundfile>=0.12
 # Growth Engine (جذب مشتری): استخراجِ اطلاعاتِ تماس و تحلیلِ فرم‌ها
 httpx>=0.27
 beautifulsoup4>=4.12
+# کنترل بازدید و بازخورد مارکتینگ: بستهٔ خصوصیِ nm_insight از PyPI نمی‌آید و عمداً اینجا نیست (مخزن عمومی است).
+# نصب روی سرور: pip install /opt/nm-insight/dist/nm_insight-*.whl  (docs/insight-fa.md). نصب نباشد NM بدونِ آن بالا می‌آید.

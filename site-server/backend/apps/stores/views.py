@@ -9,6 +9,8 @@ from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
+from apps.insight_hooks import events as insight_events
+
 from .models import Store
 from .serializers import StoreProfileSerializer, StoreSerializer
 from . import access
@@ -45,7 +47,9 @@ class StoreViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         """فروشگاهِ تازه را با کاربرِ جاری به‌عنوانِ مالک می‌سازد و منبعِ آشناییِ او (attribution) را ثبت می‌کند."""
-        store = serializer.save(owner=self.request.user)
+        # «ساخت فروشگاه» در کنترل بازدید با requestِ همین مرورگر ثبت می‌شود (به بازدیدکنندهٔ ثبت‌نام‌کرده می‌چسبد)
+        with insight_events.request_scope(self.request):
+            store = serializer.save(owner=self.request.user)
         self._record_where_they_came_from(store)
 
     def _record_where_they_came_from(self, store) -> None:

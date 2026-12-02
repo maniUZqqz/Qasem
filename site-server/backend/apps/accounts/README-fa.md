@@ -15,7 +15,7 @@
 | `tests.py` | آزمون‌های «accounts» — موضوع: عمومی (3 آزمون در 1 کلاس). |
 | `tests_password_reset.py` | آزمون‌های «accounts» — موضوع: password reset (27 آزمون در 5 کلاس). |
 | `urls.py` | مسیرهای احرازِ هویت زیرِ `/api/v1/auth/`: register، login (JWT)، refresh، me، session، و سه گامِ password-reset (درخواست / بررسی / تأیید). |
-| `views.py` | ویوهای احرازِ هویت: ثبت‌نام (`RegisterView`)، `MeView` (کاربرِ جاری)، سه ویوی بازیابیِ رمز و `SessionLoginView` (پلِ JWT ⇒ نشست). |
+| `views.py` | ویوهای احرازِ هویت: ثبت‌نام (`RegisterView`؛ «ثبت‌نام» را به کنترل بازدید گزارش می‌دهد)، `LoginView` (ورودِ JWT مثلِ قبل + گزارشِ «ورود»)، `MeView` (کاربرِ جاری)، سه ویوی بازیابیِ رمز و `SessionLoginView` (پلِ JWT ⇒ نشست). |
 
 ## اگر خواستید X را عوض کنید ⇒ این فایل‌ها
 

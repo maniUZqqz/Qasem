@@ -9,6 +9,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.insight_hooks import events as insight_events
 from apps.stores.models import Store
 
 from . import credits, services
@@ -88,6 +89,7 @@ class StoreSubscriptionView(APIView):
             else Subscription.Status.PAST_DUE
         )
         sub.save(update_fields=["plan", "status", "updated_at"])
+        insight_events.plan_selected(request, store, plan)  # «افزودن به سبد» در کنترل بازدید (فقط پلنِ پولی)
         return Response(SubscriptionSerializer(sub).data)
 
 

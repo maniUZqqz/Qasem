@@ -7,10 +7,14 @@ Registration, identity, and getting back in after a forgotten password.
 import logging
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
+from rest_framework_simplejwt.views import TokenObtainPairView
+
+from apps.insight_hooks import events as insight_events
 
 from . import password_reset
 from .serializers import RegisterSerializer, UserSerializer
@@ -43,6 +47,33 @@ class RegisterView(generics.CreateAPIView):
 
     serializer_class = RegisterSerializer
     permission_classes = [permissions.AllowAny]
+
+    def perform_create(self, serializer):
+        """کاربر را می‌سازد و «ثبت‌نام» را به «کنترل بازدید و بازخورد مارکتینگ» گزارش می‌دهد (اگر گزارش خراب شود ثبت‌نام
+        نمی‌شکند؛ بازدیدکنندهٔ ناشناسِ همین مرورگر با کمپین/UTMِ خودش به کاربرِ تازه وصل می‌شود).
+        """
+        user = serializer.save()
+        insight_events.signup(self.request, user)
+
+
+class LoginView(TokenObtainPairView):
+    """ورود با نام‌کاربری و رمز (JWT) دقیقاً مثلِ قبل؛ فقط بعد از ورودِ موفق «ورود» را به «کنترل بازدید» گزارش می‌دهد."""
+
+    def post(self, request, *args, **kwargs):
+        """پاسخِ استانداردِ simplejwt را می‌دهد؛ اگر ۲۰۰ بود کاربرِ توکن را پیدا و `insight_events.login` را صدا می‌زند
+        (هر خطایی بلعیده می‌شود و پاسخ را عوض نمی‌کند).
+        """
+        response = super().post(request, *args, **kwargs)
+        if response.status_code == 200:
+            try:
+                from rest_framework_simplejwt.tokens import AccessToken
+
+                user = get_user_model().objects.filter(pk=AccessToken(response.data["access"])["user_id"]).first()
+                if user is not None:
+                    insight_events.login(request, user)
+            except Exception:  # noqa: BLE001 — آمار نباید ورود را بشکند
+                logger.debug("insight login hook failed", exc_info=True)
+        return response
 
 
 class MeView(APIView):

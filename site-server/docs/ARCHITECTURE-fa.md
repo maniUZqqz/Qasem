@@ -166,6 +166,7 @@ SPA با React 18 + TypeScript + Vite + Tailwind 4، زیرِ `/panel/` (`vite.c
 | **متغیرِ محیطیِ تازه** | خواندن در `backend/config/settings.py` (`os.getenv`) + نمونه در `deploy/nm/env.production` + ذکر در همین سند |
 | **پراکسی/VPN برای یک سرویسِ بیرونی** | `backend/services/egress/` و `backend/apps/egress`؛ پنل ⇒ ابزارها ⇒ «پراکسی و VPN» |
 | **اعلان/پیام به کاربر** (ایمیل/پیامک/تلگرام) | اپِ مربوط (`apps/customers`، `apps/inbox`، `apps/growth_engine`، `apps/mobile`)؛ **ارسال به آدم‌های واقعی فقط وقتی مالک روشن کرده** |
+| **کنترل بازدید و بازخورد مارکتینگ** (چه کسی آمد، از کدام کمپین/QR، قیف، اتریبیوشن، هشدارِ تلگرام، یادآوریِ پرداختِ ناتمام) | بسته‌ٔ `nm_insight` (middleware + ادمینِ فارسی `/admin/nm_insight/`) + چسبِ NM در `backend/apps/insight_hooks/` (رویدادها، آداپتورها، ردیابِ سایت‌های منتشرشده)؛ تنظیم: انتهای `backend/config/settings.py`؛ راهنما: `docs/insight-fa.md` |
 | یک **آزمون** | کنارِ همان اپ: `backend/apps/<اپ>/tests_*.py`؛ پنل: `frontend/tests/*.test.ts(x)` |
 
 ## ۱۱. قراردادهای کد و مستندات

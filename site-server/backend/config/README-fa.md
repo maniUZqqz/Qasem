@@ -24,6 +24,7 @@
 
 - **یک اپِ تازه اضافه کنم** ⇒ `settings.py` (INSTALLED_APPS) و `urls.py` (مسیرش قبل از `api-not-found`)
 - **یک تسکِ زمان‌بندی‌شده اضافه کنم** ⇒ `settings.py` ⇒ `CELERY_BEAT_SCHEDULE` (+ تسک در `apps/<app>/tasks.py`)
+- **کنترل بازدید و بازخورد مارکتینگ (nm_insight) را تنظیم/خاموش کنم** ⇒ انتهای `settings.py` (بلوکِ `NM_INSIGHT_*`: کلیدها `NM_INSIGHT_ENABLED`، `NM_INSIGHT_SITES`، `NM_INSIGHT_REDIS_URL`) و `urls.py` (`include("nm_insight.urls")`)؛ راهنما: `docs/insight-fa.md`
 - **یک متغیرِ محیطیِ تازه بخوانم** ⇒ `settings.py` (از `env_bool`/`env_list`/`os.getenv` استفاده کنید) و `backend/.env`
 - **نامِ فارسیِ یک فیلد/جدول در ادمین** ⇒ `admin_labels.py` و `admin_site.py`
 - **قالبِ لاگ یا نویزِ لاگ** ⇒ `logging_utils.py` + بخشِ LOGGING در `settings.py`

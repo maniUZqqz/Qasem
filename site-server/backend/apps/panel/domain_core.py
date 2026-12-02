@@ -205,7 +205,7 @@ LOCATIONS = """\
     }
 
     # ---- جنگو
-    location ~ ^/(api|admin|studio|3d|compute|healthz|readyz|metrics)(/|$) {
+    location ~ ^/(api|admin|studio|3d|compute|healthz|readyz|metrics|insight|go)(/|$) {
         proxy_pass http://127.0.0.1:8041;
         proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;

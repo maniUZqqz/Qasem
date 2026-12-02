@@ -72,6 +72,11 @@ urlpatterns = [
     re_path(r"^api/.*$", api_not_found, name="api-not-found"),
 ]
 
+# کنترل بازدید و بازخورد مارکتینگ (nm_insight): ردیاب و پیکن (/insight/…)، لینک‌ها و QRِ کمپین (/go/<نام>/)؛ زیرِ /api/v1/ نیست.
+# اگر بسته نصب نباشد (NM_INSIGHT_ENABLED=0) این مسیرها هم نیستند. nginx باید /go و /insight را به جنگو بدهد (deploy/nm/nginx-port_8040.conf).
+if "nm_insight" in settings.INSTALLED_APPS:
+    urlpatterns += [path("", include("nm_insight.urls"))]
+
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 else:

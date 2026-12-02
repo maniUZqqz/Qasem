@@ -9,6 +9,7 @@
 
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
+import Script from "next/script";
 
 import "@fontsource/vazirmatn/arabic-300.css";
 import "@fontsource/vazirmatn/arabic-400.css";
@@ -139,6 +140,9 @@ export default async function LocaleLayout({ children, params }: Props) {
           {t.common.skipToContent}
         </a>
         <Analytics locale={locale} />
+        {/* کنترل بازدید و بازخورد مارکتینگ (nm_insight، روی جنگو): نوارِ رضایتِ فارسی + کلیک/اسکرول/نقشهٔ حرارتی. ضبطِ نشست فقط
+            وقتی مالک در ادمین روشنش کند و خودِ بازدیدکننده بپذیرد کار می‌کند (پیش‌فرض خاموش). */}
+        <Script src="/insight/t.js" strategy="afterInteractive" data-replay="1" />
         <PointerGlow />
         <Header locale={locale} name={s.name} />
         <main id="main">{children}</main>

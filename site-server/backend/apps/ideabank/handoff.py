@@ -29,7 +29,7 @@ DETAIL_MAX = 500
 
 
 def _cut(text: str, limit: int) -> str:
-    """تابعِ «cut»
+    """متن را تا limit نویسه (روی مرزِ واژه) کوتاه می‌کند.
 
     ورودی: text, limit؛ خروجی: str.
     """
@@ -55,7 +55,7 @@ def detail_text(idea: dict) -> str:
 
 
 def studio(idea: dict, *, product_id: int | None = None) -> dict:
-    """تابعِ «studio»
+    """ایده را به ورودیِ استودیوی طراحی (قالب، تیتر، متن) تبدیل می‌کند.
 
     ورودی: idea, product_id=None؛ خروجی: dict.
     فراخوانی می‌کند: brief_text, detail_text.
@@ -193,7 +193,7 @@ BRIEF_FORMAT = {"reel": "reel", "video": "reel", "carousel": "carousel", "photo"
 
 
 def _title_from(text: str) -> str:
-    """تابعِ «title from»
+    """از متن یک عنوانِ کوتاه (بدونِ گیومه) برای سند می‌سازد.
 
     ورودی: text؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: save_trend_idea, save_cluster_brief.

@@ -69,7 +69,7 @@ class Files:
         self.dir = Path(root) / "files"
 
     def folder(self, username):
-        """تابعِ «folder»
+        """پوشهٔ فایل‌های یک نام‌کاربری (p_<نام>).
 
         ورودی: username؛ خروجی: مقدار.
         """
@@ -110,7 +110,7 @@ class Files:
         return out
 
     def total_bytes(self):
-        """تابعِ «total bytes»
+        """مجموعِ حجمِ فایل‌های ذخیره‌شده را (بایت) برمی‌گرداند.
 
         خروجی: sum(…).
         """

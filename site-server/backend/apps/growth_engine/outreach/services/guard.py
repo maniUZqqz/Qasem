@@ -99,7 +99,7 @@ OK = GuardResult(True)
 
 
 def _fail(code: str, text: str | None = None) -> GuardResult:
-    """تابعِ «fail»
+    """نتیجهٔ ناموفقِ نگهبان را با کدِ خطا و متنِ فارسی (پیش‌فرضِ کد) می‌سازد.
 
     ورودی: code, text=None؛ خروجی: GuardResult.
     """
@@ -122,7 +122,7 @@ def contacted_elsewhere(item: OutreachItem) -> bool:
 
 
 def domain_contacted(item: OutreachItem) -> bool:
-    """تابعِ «domain contacted»
+    """آیا دامنهٔ این مورد قبلاً با آن تماس گرفته شده است؟
 
     ورودی: item؛ خروجی: bool.
     مدل‌ها ⇐ خواندن: OutreachItem.

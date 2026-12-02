@@ -19,7 +19,7 @@ SEEN_MAX = 2000       # post codes / story ids remembered per page
 
 
 def now():
-    """تابعِ «now»
+    """زمانِ فعلی (ثانیه‌ای).
 
     خروجی: time.time(…).
     """
@@ -105,7 +105,7 @@ class Monitors:
         return rec
 
     def due(self):
-        """تابعِ «due»
+        """صفحه‌های رصدِ فعالی را که زمانِ بررسیشان رسیده برمی‌گرداند.
 
         خروجی: list.
         فراخوانی می‌کند: now.

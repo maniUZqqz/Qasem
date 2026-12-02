@@ -19,12 +19,12 @@ BUILDERS = {}
 
 
 def env(name):
-    """تابعِ «env»
+    """دکوراتور: سازندهٔ محیط را با نامِ name ثبت می‌کند.
 
     ورودی: name؛ خروجی: deco | fn.
     """
     def deco(fn):
-        """تابعِ «deco»
+        """تابعِ درونیِ دکوراتور: سازنده را در BUILDERS می‌گذارد.
 
         ورودی: fn؛ خروجی: fn.
         """
@@ -34,7 +34,7 @@ def env(name):
 
 
 def _mesh_obj(name, bm, coll, mats=(), smooth=True):
-    """تابعِ «mesh obj»
+    """از مشِ bmesh یک شیء می‌سازد و در مجموعه می‌گذارد (با ماده و نرم‌سازی).
 
     ورودی: name, bm, coll, mats=(), smooth=True؛ خروجی: o.
     فراخوانی‌شده از: همین فایل: box, cylinder, plane, cyclorama….
@@ -53,7 +53,7 @@ def _mesh_obj(name, bm, coll, mats=(), smooth=True):
 
 
 def box(name, center, size, coll, mat, bevel=0.0, segs=3):
-    """تابعِ «box»
+    """جعبه (با پخ) می‌سازد.
 
     ورودی: name, center, size, coll, mat, bevel=0.0, segs=3؛ خروجی: o.
     فراخوانی می‌کند: _mesh_obj.
@@ -71,7 +71,7 @@ def box(name, center, size, coll, mat, bevel=0.0, segs=3):
 
 
 def cylinder(name, center, r, h, coll, mat, verts=48, r2=None, bevel=0.0):
-    """تابعِ «cylinder»
+    """استوانه (با پخ و شعاعِ دوم) می‌سازد.
 
     ورودی: name, center, r, h, coll, mat, verts=48, r2=None…؛ خروجی: o.
     فراخوانی می‌کند: _mesh_obj.
@@ -91,7 +91,7 @@ def cylinder(name, center, r, h, coll, mat, verts=48, r2=None, bevel=0.0):
 
 
 def plane(name, center, size, coll, mat, rot=(0, 0, 0)):
-    """تابعِ «plane»
+    """صفحه (با چرخش) می‌سازد.
 
     ورودی: name, center, size, coll, mat, rot=(0, 0, 0)؛ خروجی: o.
     فراخوانی می‌کند: _mesh_obj.
@@ -107,7 +107,7 @@ def plane(name, center, size, coll, mat, rot=(0, 0, 0)):
 
 
 def cyclorama(name, coll, mat, wall_y=1.2, radius=1.4, width=14.0, height=6.0, front=-6.0):
-    """تابعِ «cyclorama»
+    """پس‌زمینهٔ سیکلوراما (دیوار خمیده بدونِ گوشه) می‌سازد.
 
     ورودی: name, coll, mat, wall_y=1.2, radius=1.4, width=14.0, height=6.0, front=-6.0؛ خروجی:
     _mesh_obj(…).
@@ -130,7 +130,7 @@ def cyclorama(name, coll, mat, wall_y=1.2, radius=1.4, width=14.0, height=6.0, f
 
 
 def _surface_box(surfaces):
-    """تابعِ «surface box»
+    """کران‌های جعبهٔ دربرگیرندهٔ همهٔ سطح‌ها را برمی‌گرداند.
 
     ورودی: surfaces؛ خروجی: tuple(3).
     """
@@ -223,7 +223,7 @@ def table_round(name, furn, coll, top_mat, leg_mat):
 
 
 def counter(name, furn, coll, top_mat, body_mat):
-    """تابعِ «counter»
+    """پیشخان (کانتر) را با سطحِ رویی و بدنه می‌سازد.
 
     ورودی: name, furn, coll, top_mat, body_mat؛ خروجی: tuple(3).
     فراخوانی می‌کند: box.
@@ -398,7 +398,7 @@ def open_air(ctx, e, coll):
 
 @env('blend_file')
 def blend_file(ctx, e, coll):
-    """تابعِ «blend file»
+    """محیط را از یک فایلِ .blend (آماده) به صحنه اضافه می‌کند.
 
     ورودی: ctx, e, coll؛ خروجی: dict(floor_z).
     فراخوانی می‌کند: env.

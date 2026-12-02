@@ -79,7 +79,7 @@ class MotionError(Exception):
 
 
 def enabled():
-    """تابعِ «enabled»
+    """آیا استودیوی موشن روی این نود روشن است؟ (NM_MOTION، پیش‌فرض روشن)
 
     خروجی: bool.
     """
@@ -102,7 +102,7 @@ def log(msg):
 
 
 def warn(msg):
-    """تابعِ «warn»
+    """یک هشدار را از راهِ عامل لاگ می‌کند.
 
     ورودی: msg.
     """
@@ -119,7 +119,7 @@ def warn(msg):
 # ───────────────────────────────────────────── paths
 
 def data_dir(agent=None):
-    """تابعِ «data dir»
+    """پوشهٔ دادهٔ نود را از عامل می‌گیرد.
 
     ورودی: agent=None؛ خروجی: d.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -141,7 +141,7 @@ def exe_name(base):
 
 
 def paths(agent=None):
-    """تابعِ «paths»
+    """مسیرهای کارِ موشن (موتور، مدل‌ها، …) را برمی‌گرداند.
 
     ورودی: agent=None؛ خروجی: dict(dir, node_dir, node, pack_dir, render, bundle, browser_dir…).
     فراخوانی می‌کند: data_dir, exe_name.
@@ -248,7 +248,7 @@ def load_state(agent=None):
 
 
 def snapshot():
-    """تابعِ «snapshot»
+    """عکسِ لحظه‌ایِ وضعیتِ موشن را (با قفل) برمی‌گرداند.
 
     خروجی: dict(…).
     """
@@ -259,7 +259,7 @@ def snapshot():
 # ───────────────────────────────────────────── helpers
 
 def _agent_fn(name, default=None):
-    """تابعِ «agent fn»
+    """تابعِ name را از ماژولِ عامل برمی‌گرداند؛ نبود ⇒ default.
 
     ورودی: name, default=None؛ خروجی: getattr(…).
     فراخوانی‌شده از: همین فایل: _window_ok, _waiting_text.
@@ -269,7 +269,7 @@ def _agent_fn(name, default=None):
 
 
 def _site_cfg():
-    """تابعِ «site cfg»
+    """تنظیماتِ سایت را از ماژولِ عامل می‌خواند.
 
     خروجی: tuple(2).
     فراخوانی‌شده از: همین فایل: _fetch.
@@ -289,7 +289,7 @@ def _site_cfg():
 
 
 def sha256_file(path, chunk=4 << 20):
-    """تابعِ «sha 256 file»
+    """هشِ SHA-256 فایل را (تکه‌تکه) برمی‌گرداند.
 
     ورودی: path, chunk=4 << 20؛ خروجی: h.hexdigest(…).
     """
@@ -321,7 +321,7 @@ def _fetch(name, dest, size=None, sha256=None, label=None):
     last = [0.0]
 
     def out(msg):
-        """تابعِ «out»
+        """پیامِ پیشرفتِ دانلود را (حداکثر هر چند ثانیه) چاپ می‌کند.
 
         ورودی: msg.
         فراخوانی می‌کند: log.
@@ -381,7 +381,7 @@ def _find(root, name):
 
 
 def _marker(path):
-    """تابعِ «marker»
+    """فایلِ نشانگرِ نصب را می‌خواند؛ نبود ⇒ None.
 
     ورودی: path؛ خروجی: str | fh.read().strip(…).
     """
@@ -575,7 +575,7 @@ def has_gpu():
 
 
 def spec_selftest():
-    """تابعِ «spec selftest»
+    """مشخصهٔ کوچکِ خودآزمونِ موشن را برمی‌گرداند (سبک، نسبتِ تصویر، fps…).
 
     خروجی: dict(style, aspect, fps, lang, scenes).
     فراخوانی‌شده از: همین فایل: smoke_test, video_smoke.
@@ -635,7 +635,7 @@ def _clean_env():
 
 
 def _kill_tree(proc):
-    """تابعِ «kill tree»
+    """درختِ فرایندِ رندر را می‌کُشد.
 
     ورودی: proc.
     اثر جانبی: اجرای فرایندِ خارجی.
@@ -668,7 +668,7 @@ def _run_render(p, job_file, timeout=3600, on_event=None, cancelled=None):
     q = queue.Queue()
 
     def pump(stream, tag):
-        """تابعِ «pump»
+        """خروجیِ فرایندِ رندر را خط‌به‌خط می‌خواند و با برچسبِ tag لاگ/گزارش می‌کند.
 
         ورودی: stream, tag.
         """
@@ -724,7 +724,7 @@ BIG_BYTES = 200 << 20
 
 
 def _small_downloads(m):
-    """تابعِ «small downloads»
+    """آیا دانلودهای باقی‌ماندهٔ مدلِ m کوچک (قابلِ دانلود بی‌دردسر) هستند؟
 
     ورودی: m؛ خروجی: bool | all(…).
     فراخوانی‌شده از: همین فایل: install.
@@ -736,7 +736,7 @@ def _small_downloads(m):
 
 
 def _window_ok(exempt):
-    """تابعِ «window ok»
+    """آیا الآن (در پنجرهٔ مجازِ دانلود) می‌شود دانلود کرد؟ exempt ⇒ همیشه.
 
     ورودی: exempt؛ خروجی: bool(…) | bool.
     فراخوانی می‌کند: _agent_fn.
@@ -990,7 +990,7 @@ def run(job, agent):
     JobError = getattr(agent, "JobError", None)
 
     def fail(exc):
-        """تابعِ «fail»
+        """خطای کارِ موشن را به JobError (اگر موجود باشد) تبدیل و بالا می‌آورد.
 
         ورودی: exc؛ خروجی: RuntimeError(…) | JobError(…).
         """
@@ -1071,14 +1071,14 @@ def _run_job(job, agent, payload, fail):
                     job.progress(min(0.97, 0.05 + 0.9 * frac), msg)
 
         def cancelled():
-            """تابعِ «cancelled»
+            """آیا کار لغو شده است؟
 
             خروجی: bool(…).
             """
             return bool(getattr(job, "cancelled", False))
 
         def attempt():
-            """تابعِ «attempt»
+            """یک تلاشِ رندر را اجرا می‌کند؛ فایلِ کارِ jf را می‌نویسد.
 
             خروجی: _run_render(…).
             اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -1154,7 +1154,7 @@ def register(handlers, agent):
 # ───────────────────────────────────────────── command line (install / status by hand)
 
 def main(argv=None):
-    """تابعِ «main»
+    """نقطهٔ ورودیِ خط‌فرمانِ کارِ موشن.
 
     ورودی: argv=None؛ خروجی: int.
     فراخوانی می‌کند: install, load_state, snapshot.

@@ -30,7 +30,7 @@ _IPA_VOWELS = "aeiouɑ"
 
 
 def ipa_skeleton(ipa):
-    """تابعِ «ipa skeleton»
+    """آوانگاریِ IPA را بدونِ نشانه‌های تکیه (ˈ و ˌ) برمی‌گرداند.
 
     ورودی: ipa؛ خروجی: re…(…).
     """
@@ -38,7 +38,7 @@ def ipa_skeleton(ipa):
 
 
 def ipa_stress_index(ipa):
-    """تابعِ «ipa stress index»
+    """جای تکیه را (بر پایهٔ شمارِ واکه‌ها) در IPA برمی‌گرداند: (اندیس، تعداد).
 
     ورودی: ipa؛ خروجی: tuple(2).
     """
@@ -48,7 +48,7 @@ def ipa_stress_index(ipa):
 
 
 def with_stress_like(ours, native):
-    """تابعِ «with stress like»
+    """تکیهٔ آوانگاریِ ما را با الگوی تکیهٔ آوانگاریِ بومیِ موتور هم‌جا می‌کند.
 
     ورودی: ours, native؛ خروجی: ours | مقدار.
     فراخوانی می‌کند: ipa_stress_index.
@@ -69,7 +69,7 @@ def with_stress_like(ours, native):
 
 
 def reconcile_ipa(ours, native):
-    """تابعِ «reconcile ipa»
+    """آوانگاریِ ما را با آوانگاریِ بومیِ موتور تطبیق می‌دهد؛ بومیِ خالی ⇒ همان ما.
 
     ورودی: ours, native؛ خروجی: with_stress_like(…) | native | ours.
     فراخوانی می‌کند: with_stress_like, ipa_skeleton.
@@ -116,14 +116,14 @@ def main(argv=None):
         items = json.load(fh).get("items", [])
 
     def native(word):
-        """تابعِ «native»
+        """آوانگاریِ بومیِ موتور (phonemize) را برای یک واژه برمی‌گرداند.
 
         ورودی: word؛ خروجی: phone…(…).
         """
         return "".join("".join(s) for s in voice.phonemize(word)).replace(" ", "")
 
     def audio_for(phonemes):
-        """تابعِ «audio for»
+        """صدا (آرایهٔ نمونه‌ها) را از رشتهٔ آوا می‌سازد.
 
         ورودی: phonemes؛ خروجی: مقدار.
         """

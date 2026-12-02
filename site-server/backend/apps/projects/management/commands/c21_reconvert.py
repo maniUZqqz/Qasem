@@ -44,7 +44,7 @@ class Command(BaseCommand):
             return
 
         def say(*parts):
-            """تابعِ «say»
+            """یک خط را به stdout دستور می‌نویسد (چند بخش با فاصله).
 
             ورودی: *parts.
             """

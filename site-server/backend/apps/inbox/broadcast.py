@@ -74,7 +74,7 @@ class BroadcastError(Exception):
 
 
 def rate_for(store, channel: str) -> int:
-    """تابعِ «rate for»
+    """سقفِ ارسالِ گروهیِ فروشگاه برای یک کانال (پیام در دقیقه) را از تنظیمات می‌خواند.
 
     ورودی: store, channel؛ خروجی: int.
     فراخوانی‌شده از: همین فایل: preview, send_tick؛ فایل‌های دیگر: inbox/views_crm.py.
@@ -288,7 +288,7 @@ def approve(broadcast: Broadcast, user) -> Broadcast:
 
 
 def reject(broadcast: Broadcast, user, note: str = "") -> Broadcast:
-    """تابعِ «reject»
+    """ارسالِ گروهیِ در انتظارِ تأیید را رد می‌کند (نیازمندِ دسترسیِ «تنظیمات») و آن را برمی‌گرداند.
 
     ورودی: broadcast, user, note=''؛ خروجی: Broadcast.
     اثر جانبی: نوشتن در دیتابیس.
@@ -325,7 +325,7 @@ def cancel(broadcast: Broadcast, user) -> Broadcast:
 
 
 def _thread_for(row: BroadcastRecipient) -> Conversation:
-    """تابعِ «thread for»
+    """گفتگوی گیرنده را (برای ثبتِ پیامِ ارسال‌شده) پیدا یا می‌سازد.
 
     ورودی: row؛ خروجی: Conversation.
     مدل‌ها ⇐ نوشتن: Conversation.

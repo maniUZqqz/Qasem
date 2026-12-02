@@ -33,7 +33,7 @@ class GridReader:
         self._grid = []     # texts of the replies that carry posts, in the order they came
 
     async def _grab_grid(self, resp):
-        """تابعِ «grab grid»
+        """پاسخِ شبکهٔ پست‌ها را از resp می‌گیرد و ذخیره می‌کند؛ خطا نادیده گرفته می‌شود.
 
         ورودی: resp.
         فراخوانی‌شده از: متدهای همین کلاس: _more_posts.

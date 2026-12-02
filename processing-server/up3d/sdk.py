@@ -45,7 +45,7 @@ class Scene:
 
     # ── تنظیمِ صحنه
     def environment(self, env_id, **params):
-        """تابعِ «environment»
+        """محیطِ صحنه را (شناسه و پارامترها) تنظیم می‌کند.
 
         ورودی: env_id, **params؛ خروجی: self.
         """
@@ -53,7 +53,7 @@ class Scene:
         return self
 
     def lighting(self, light_id, **params):
-        """تابعِ «lighting»
+        """نورپردازیِ صحنه را (شناسه و پارامترها) تنظیم می‌کند.
 
         ورودی: light_id, **params؛ خروجی: self.
         """
@@ -61,7 +61,7 @@ class Scene:
         return self
 
     def actor(self, aid, character, mark='center', **params):
-        """تابعِ «actor»
+        """بازیگری با شناسه، شخصیت و جای‌ایستادن به صحنه اضافه می‌کند.
 
         ورودی: aid, character, mark='center', **params؛ خروجی: self.
         """
@@ -69,7 +69,7 @@ class Scene:
         return self
 
     def product(self, pid, asset, name='', surface=None, **params):
-        """تابعِ «product»
+        """محصولی (دارایی، نام، سطحِ قرارگیری) به صحنه اضافه می‌کند.
 
         ورودی: pid, asset, name='', surface=None, **params؛ خروجی: self.
         """
@@ -99,7 +99,7 @@ class Scene:
         return self
 
     def say(self, actor, text, start=None, voice=None, style=None):
-        """تابعِ «say»
+        """یک دیالوگ برای بازیگر (متن، زمانِ شروع، صدا، سبک) اضافه می‌کند.
 
         ورودی: actor, text, start=None, voice=None, style=None؛ خروجی: self.
         """
@@ -112,7 +112,7 @@ class Scene:
         return self
 
     def voiceover(self, text, start=None, voice=None):
-        """تابعِ «voiceover»
+        """گویندهٔ بی‌چهره (صدای گوینده) را اضافه می‌کند.
 
         ورودی: text, start=None, voice=None؛ خروجی: self.say(…).
         فراخوانی می‌کند: self.say.
@@ -120,7 +120,7 @@ class Scene:
         return self.say(None, text, start, voice)
 
     def look(self, actor, target, start, duration):
-        """تابعِ «look»
+        """یک نگاهِ بازیگر به هدف را در زمان و مدتِ مشخص اضافه می‌کند.
 
         ورودی: actor, target, start, duration؛ خروجی: self.
         """
@@ -128,7 +128,7 @@ class Scene:
         return self
 
     def expression(self, actor, name, start, duration, intensity=0.7):
-        """تابعِ «expression»
+        """یک حالتِ چهره (با شدت) برای بازیگر اضافه می‌کند.
 
         ورودی: actor, name, start, duration, intensity=0.7؛ خروجی: self.
         """
@@ -137,7 +137,7 @@ class Scene:
         return self
 
     def shot(self, shot_id, start, duration=None, subject=None, move=None, **params):
-        """تابعِ «shot»
+        """یک نما (شات) با موضوع و حرکتِ دوربین اضافه می‌کند.
 
         ورودی: shot_id, start, duration=None, subject=None, move=None, **params؛ خروجی: self.
         """
@@ -152,7 +152,7 @@ class Scene:
         return self
 
     def overlay(self, kind, text, start, duration, **kw):
-        """تابعِ «overlay»
+        """یک نوشتهٔ روی تصویر (عنوان، زیرنویس…) اضافه می‌کند.
 
         ورودی: kind, text, start, duration, **kw؛ خروجی: self.
         """
@@ -160,7 +160,7 @@ class Scene:
         return self
 
     def music(self, music_id_or_path, volume=0.14):
-        """تابعِ «music»
+        """موسیقیِ زمینه را (شناسه یا مسیر) با بلندیِ volume تنظیم می‌کند.
 
         ورودی: music_id_or_path, volume=0.14؛ خروجی: self.
         """

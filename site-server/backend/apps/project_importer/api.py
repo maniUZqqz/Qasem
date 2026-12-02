@@ -22,7 +22,7 @@ def studio_api(*methods):
     ورودی: *methods؛ خروجی: deco | api_view(list(methods))(…).
     """
     def deco(fn):
-        """تابعِ «deco»
+        """تابعِ درونیِ دکوراتور: fn را به viewِ DRF با روش‌های مجاز و دسترسیِ ادمین تبدیل می‌کند.
 
         ورودی: fn؛ خروجی: api_view(list(methods))(…).
         """
@@ -31,7 +31,7 @@ def studio_api(*methods):
 
 
 def bad(msg, field=None, code=400):
-    """تابعِ «bad»
+    """پاسخِ خطای JSON ({error, field?}) با کدِ HTTP (پیش‌فرض ۴۰۰).
 
     ورودی: msg, field=None, code=400؛ خروجی: Response(…).
     """

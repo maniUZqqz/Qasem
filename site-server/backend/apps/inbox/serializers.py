@@ -21,7 +21,7 @@ from .models import (
 
 
 def _meta(conversation: Conversation):
-    """تابعِ «meta»
+    """رکوردِ ConversationMeta یک گفتگو را برمی‌گرداند؛ نبود ⇒ None.
 
     ورودی: conversation؛ خروجی: getattr(…).
     """

@@ -104,7 +104,7 @@ class Pocket:
 
     # ───────────── G2P: متنِ فارسی ⇒ آوا («1» پس از واژه یعنی کسرهٔ اضافه) ─────────────
     def phonemize(self, text: str) -> str:
-        """تابعِ «phonemize»
+        """متن را به آوای (token) مدل تبدیل می‌کند (با قفلِ هم‌زمانی).
 
         ورودی: text؛ خروجی: str.
         فراخوانی می‌کند: self._g2p.
@@ -125,7 +125,7 @@ class Pocket:
         return res
 
     def _g2p(self, text):
-        """تابعِ «g 2 p»
+        """تبدیلِ ساده‌ی متن به شناسهٔ نویسه (بایت‌های UTF-8 + ۳).
 
         ورودی: text؛ خروجی: raw.translate(…).
         فراخوانی‌شده از: متدهای همین کلاس: phonemize.
@@ -145,7 +145,7 @@ class Pocket:
 
     # ───────────── تقسیم به تکه‌های اندازهٔ مدل ─────────────
     def _ntok(self, s):
-        """تابعِ «ntok»
+        """تعدادِ توکن‌های یک رشته را با sentencepiece می‌شمارد.
 
         ورودی: s؛ خروجی: len(…).
         فراخوانی‌شده از: متدهای همین کلاس: chunk, synthesize.
@@ -377,7 +377,7 @@ def read_audio(path, sr):
 
 
 def _frames_rms(a, sr, win=0.01):
-    """تابعِ «frames rms»
+    """انرژیِ (RMS) هر پنجرهٔ win ثانیه‌ای از سیگنال را برمی‌گرداند.
 
     ورودی: a, sr, win=0.01؛ خروجی: tuple(2).
     فراخوانی‌شده از: همین فایل: _speech_mask, prepare_reference.
@@ -462,7 +462,7 @@ def trim_silence(a, sr, keep=0.04):
 
 
 def _quiet_runs(a, sr):
-    """تابعِ «quiet runs»
+    """بازه‌های سکوتِ سیگنال را (از ماسکِ گفتار) برمی‌گرداند.
 
     ورودی: a, sr؛ خروجی: tuple(2).
     فراخوانی می‌کند: _speech_mask, _runs.
@@ -473,7 +473,7 @@ def _quiet_runs(a, sr):
 
 
 def longest_pause(a, sr):
-    """تابعِ «longest pause»
+    """طولانی‌ترین مکثِ سیگنال را (ثانیه) برمی‌گرداند.
 
     ورودی: a, sr؛ خروجی: مقدار.
     فراخوانی می‌کند: _quiet_runs.
@@ -483,7 +483,7 @@ def longest_pause(a, sr):
 
 
 def voiced_seconds(a, sr):
-    """تابعِ «voiced seconds»
+    """مجموعِ ثانیه‌های دارای صدا را برمی‌گرداند.
 
     ورودی: a, sr؛ خروجی: مقدار.
     فراخوانی می‌کند: _quiet_runs.

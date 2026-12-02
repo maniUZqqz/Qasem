@@ -47,7 +47,7 @@ class ConvertError(RuntimeError):
 
 
 def key_for(cid: str) -> str:
-    """تابعِ «key for»
+    """کلیدِ قطعهٔ تبدیل‌شده را از شناسهٔ 21st می‌سازد: «x» + هشِ SHA-1.
 
     ورودی: cid؛ خروجی: str.
     """
@@ -55,7 +55,7 @@ def key_for(cid: str) -> str:
 
 
 def scope_for(key: str) -> str:
-    """تابعِ «scope for»
+    """نامِ دامنهٔ (scope) CSS قطعه را از کلیدش می‌سازد.
 
     ورودی: key؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: convert_bundle؛ فایل‌های دیگر: projects/builder/ai_context.py؛
@@ -65,7 +65,7 @@ def scope_for(key: str) -> str:
 
 
 def toolchain_ready() -> bool:
-    """تابعِ «toolchain ready»
+    """آیا ابزارِ تبدیل (convert.mjs و وابستگی‌هایش) آماده است؟
 
     خروجی: bool.
     فراخوانی‌شده از: همین فایل: run_node؛ فایل‌های دیگر: projects/c21_api.py,
@@ -113,7 +113,7 @@ def _drop_ok() -> bool:
 
 
 def sandbox_kwargs(tmp: Path, prefix: list[str] | None = None) -> dict:
-    """تابعِ «sandbox kwargs»
+    """آرگومان‌های subprocess را برای اجرای ایزوله (محیطِ امن، cwd ابزار) می‌سازد.
 
     ورودی: tmp, prefix=None؛ خروجی: dict.
     فراخوانی می‌کند: _drop_ok.
@@ -242,7 +242,7 @@ class _Tree(HTMLParser):
 
 
 def esc(text: str) -> str:
-    """تابعِ «esc»
+    """متن را برای HTML escape می‌کند (& < > ").
 
     ورودی: text؛ خروجی: str.
     """
@@ -362,7 +362,7 @@ class Slots:
         self.warnings: list[str] = []
 
     def text(self, value: str):
-        """تابعِ «text»
+        """متنِ ثابتِ قطعه را در شکاف‌ها ثبت می‌کند و شمارهٔ شکاف را برمی‌گرداند.
 
         ورودی: value؛ خروجی: مقدار | None.
         """
@@ -385,7 +385,7 @@ class Slots:
         return len(self.links) - 1
 
     def image(self, alt: str, key: str):
-        """تابعِ «image»
+        """تصویرِ قطعه (alt، کلید) را در شکاف‌ها ثبت می‌کند و شمارهٔ شکاف را برمی‌گرداند.
 
         ورودی: alt, key؛ خروجی: مقدار | None.
         """
@@ -399,7 +399,7 @@ class Slots:
 
 
 def _attr_ok(node: _Node, name: str) -> bool:
-    """تابعِ «attr ok»
+    """آیا ویژگیِ name برای نودِ تبدیل مجاز است؟ (data-* معتبر و…)
 
     ورودی: node, name؛ خروجی: bool.
     فراخوانی‌شده از: همین فایل: _emit.
@@ -578,7 +578,7 @@ def check_css(css: str) -> str:
 # ───────────────────────────── ذخیره
 
 def converted_dir() -> Path:
-    """تابعِ «converted dir»
+    """پوشهٔ قطعه‌های تبدیل‌شده (زیرِ c21st/converted) را برمی‌گرداند.
 
     خروجی: Path.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.

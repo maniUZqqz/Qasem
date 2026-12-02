@@ -26,7 +26,7 @@ _MIX = re.compile(r'color-mix\(\s*in\s+srgb\s*,\s*(#[0-9a-fA-F]{6})\s+(\d+(?:\.\
 
 
 def _full(h: str) -> str:
-    """تابعِ «full»
+    """هگزِ سه‌رقمی را شش‌رقمی (با حروفِ کوچک) می‌کند.
 
     ورودی: h؛ خروجی: str.
     """
@@ -63,7 +63,7 @@ def stops_of(css_value: str, brand: str, backdrop: str = '#ffffff', boost: float
     v = _HEX.sub(lambda m: _full(m.group(0)), v)
 
     def _mix_sub(m):
-        """تابعِ «mix sub»
+        """جایگزینِ color-mix(...) با رنگِ آمیخته‌شدهٔ محاسبه‌شده.
 
         ورودی: m؛ خروجی: a.
         """

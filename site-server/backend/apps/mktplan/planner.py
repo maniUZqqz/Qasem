@@ -125,7 +125,7 @@ def _fill(text: str, f: dict) -> str:
 
 
 def week_of(day: int) -> int:
-    """تابعِ «week of»
+    """شمارهٔ هفتهٔ روزِ برنامه: روزهای ۱..۷ هفتهٔ ۱ و بقیه هفتهٔ ۲.
 
     ورودی: day؛ خروجی: int.
     فراخوانی‌شده از: همین فایل: slot_items.

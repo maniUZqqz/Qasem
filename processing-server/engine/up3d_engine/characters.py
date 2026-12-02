@@ -43,7 +43,7 @@ def _move_to(objs, coll):
 
 
 def _mpfb():
-    """تابعِ «mpfb»
+    """افزونهٔ MPFB (ساختِ شخصیت) را یک بار آماده می‌کند.
 
     خروجی: tuple(3).
     اثر جانبی: تغییر متغیر سراسری.
@@ -223,7 +223,7 @@ def _enhance_skin(body, strength):
 
 
 def _eye_color(obj, color):
-    """تابعِ «eye color»
+    """رنگِ چشمِ شخصیت را روی ماده‌اش می‌گذارد.
 
     ورودی: obj, color.
     فراخوانی‌شده از: همین فایل: build_mpfb.
@@ -242,7 +242,7 @@ def _eye_color(obj, color):
 # ───────────────────────── کاراکترِ فایل
 
 def _rig_presets(extra_dirs=()):
-    """تابعِ «rig presets»
+    """پیش‌تنظیم‌های اسکلت (rig) را از پوشه‌ها می‌خواند.
 
     ورودی: extra_dirs=()؛ خروجی: out.
     فراخوانی‌شده از: همین فایل: pick_rigmap.
@@ -346,7 +346,7 @@ def _normalize_character(arm, meshes, spec):
     roles = resolve_rigmap([b.name for b in arm.data.bones], spec['_rigmap'])['roles']
 
     def hips_w():
-        """تابعِ «hips w»
+        """عرضِ لگنِ اسکلت را (بر پایهٔ استخوان‌های نقش) برمی‌گرداند.
 
         خروجی: مقدار.
         """

@@ -8,7 +8,7 @@ from mathutils import Matrix, Quaternion, Vector
 
 
 def stage(name):
-    """تابعِ «stage»
+    """نشانگرِ مرحله را برای والد چاپ می‌کند: «UP3D:STAGE <نام>».
 
     ورودی: name.
     """
@@ -16,7 +16,7 @@ def stage(name):
 
 
 def info(**kw):
-    """تابعِ «info»
+    """اطلاعاتِ JSON را برای والد چاپ می‌کند: «UP3D:INFO …».
 
     ورودی: **kw.
     """
@@ -24,7 +24,7 @@ def info(**kw):
 
 
 def progress(i, n):
-    """تابعِ «progress»
+    """پیشرفت (i از n) را برای والد چاپ می‌کند: «UP3D:PROGRESS i n».
 
     ورودی: i, n.
     """
@@ -47,7 +47,7 @@ def ease(u):
 
 
 def ease_inout(u, power=2.0):
-    """تابعِ «ease inout»
+    """تدریجِ نرمِ ورود و خروج (توانِ power) روی u در [۰, ۱].
 
     ورودی: u, power=2.0؛ خروجی: مقدار.
     فراخوانی‌شده از: فایل‌های دیگر: processing/engine/up3d_engine/camera.py.
@@ -59,7 +59,7 @@ def ease_inout(u, power=2.0):
 
 
 def lerp(a, b, u):
-    """تابعِ «lerp»
+    """درونیابیِ خطیِ a تا b با u.
 
     ورودی: a, b, u؛ خروجی: مقدار.
     فراخوانی‌شده از: فایل‌های دیگر: processing/engine/up3d_engine/bake.py,
@@ -69,7 +69,7 @@ def lerp(a, b, u):
 
 
 def hex_to_linear(h, alpha=1.0):
-    """تابعِ «hex to linear»
+    """رنگِ هگز را به رنگِ خطیِ RGBA (برای Blender) تبدیل می‌کند.
 
     ورودی: h, alpha=1.0؛ خروجی: tuple(4).
     فراخوانی‌شده از: فایل‌های دیگر: processing/engine/up3d_engine/characters.py,
@@ -111,7 +111,7 @@ def basis(f, p):
 
 
 def keyframe_obj(obj, frame, loc=None, rot=None, interp=None):
-    """تابعِ «keyframe obj»
+    """برای شیء در فریم کلیدِ مکان/چرخش می‌زند (با درونیابیِ اختیاری).
 
     ورودی: obj, frame, loc=None, rot=None, interp=None.
     """
@@ -201,7 +201,7 @@ def new_collection(name, parent=None):
 
 
 def empty(name, loc=(0, 0, 0), size=0.05, coll=None, parent=None, kind='PLAIN_AXES'):
-    """تابعِ «empty»
+    """یک شیءِ خالی (empty) با نوع و اندازه می‌سازد و در مجموعه/والد می‌گذارد.
 
     ورودی: name, loc=(0, 0, 0), size=0.05, coll=None, parent=None, kind='PLAIN_AXES'؛ خروجی: e.
     فراخوانی می‌کند: link.

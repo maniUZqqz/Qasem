@@ -84,7 +84,7 @@ _INSTALL = {"last": 0.0, "note": ""}
 
 
 def enabled():
-    """تابعِ «enabled»
+    """آیا «چندزاویه» روی این نود روشن است؟ (NM_MULTIANGLE، پیش‌فرض روشن)
 
     خروجی: bool.
     """
@@ -101,7 +101,7 @@ def _log(agent, msg):
 
 
 def _warn(agent, msg):
-    """تابعِ «warn»
+    """هشدار را از راهِ عامل (اگر warn داشته باشد) لاگ می‌کند.
 
     ورودی: agent, msg.
     فراخوانی‌شده از: همین فایل: _installer, register.
@@ -113,7 +113,7 @@ def _warn(agent, msg):
 # ───────────────────────────────────────────── where the files are / what is installed
 
 def model_dir(data_root):
-    """تابعِ «model dir»
+    """پوشهٔ مدل‌های چندزاویه در دادهٔ نود.
 
     ورودی: data_root؛ خروجی: os.path.join(…).
     """
@@ -121,7 +121,7 @@ def model_dir(data_root):
 
 
 def model_file(data_root, key):
-    """تابعِ «model file»
+    """مسیرِ فایلِ مدلِ key.
 
     ورودی: data_root, key؛ خروجی: os.path.join(…).
     فراخوانی می‌کند: model_dir.
@@ -130,7 +130,7 @@ def model_file(data_root, key):
 
 
 def have_model(data_root, key):
-    """تابعِ «have model»
+    """آیا مدلِ key کامل دانلود شده است؟
 
     ورودی: data_root, key؛ خروجی: bool.
     فراخوانی می‌کند: model_file.
@@ -233,7 +233,7 @@ def runtime(agent=None, wait=False):
         running = t is not None and t.is_alive()
 
     def work():
-        """تابعِ «work»
+        """محیطِ اجرای چندزاویه (پایتون و اطلاعاتش) را پیدا می‌کند.
 
         فراخوانی می‌کند: find_python.
         """
@@ -392,7 +392,7 @@ def _installer(agent):
 # ───────────────────────────────────────────── running the engine
 
 def _num(v, lo, hi, default):
-    """تابعِ «num»
+    """عدد را در بازهٔ [lo, hi] نگه می‌دارد؛ نامعتبر ⇒ default.
 
     ورودی: v, lo, hi, default؛ خروجی: max(…) | default.
     """
@@ -406,7 +406,7 @@ def _num(v, lo, hi, default):
 
 
 def _choice(v, allowed, default):
-    """تابعِ «choice»
+    """مقدارِ رشته‌ای را فقط اگر در allowed باشد می‌پذیرد؛ وگرنه default.
 
     ورودی: v, allowed, default؛ خروجی: v.
     """
@@ -450,7 +450,7 @@ def build_command(kind, p, py, files, out_dir, models, ff, provider):
 
 
 def _drain(stream, sink):
-    """تابعِ «drain»
+    """خروجیِ زیرفرایند را در sink می‌ریزد (تا بسته شدن).
 
     ورودی: stream, sink.
     """
@@ -579,7 +579,7 @@ def run(job, agent):
     cmd = build_command(kind, p, py, files, work, models, ff, provider)
 
     def say(frac, msg):
-        """تابعِ «say»
+        """پیشرفتِ کسری را به بازهٔ ۳٪..۹۳٪ کارِ نود نگاشت و گزارش می‌کند.
 
         ورودی: frac, msg.
         """

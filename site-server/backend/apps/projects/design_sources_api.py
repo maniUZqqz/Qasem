@@ -25,7 +25,7 @@ FILTER_COLS = ('type', 'status', 'rtl', 'stack', 'category', 'file', 'skill', 's
 
 
 def _int(v, d):
-    """تابعِ «int»
+    """مقدارِ صحیحِ پارامتر را برمی‌گرداند؛ نامعتبر ⇒ d.
 
     ورودی: v, d؛ خروجی: d | int(…).
     """
@@ -49,7 +49,7 @@ def _trim(row: dict, limit: int = TRIM, drop=()) -> dict:
 
 
 def _site_style(style_id: str):
-    """تابعِ «site style»
+    """کلیدِ سبکِ سایت‌ساز را برای شناسهٔ سبکِ منبعِ طراحی برمی‌گرداند.
 
     ورودی: style_id؛ خروجی: dict(key, label, source, group, primary, bg, text) | None.
     فراخوانی‌شده از: همین فایل: _decorate.
@@ -63,7 +63,7 @@ def _site_style(style_id: str):
 
 
 def _font_fa(key: str) -> dict:
-    """تابعِ «font fa»
+    """اطلاعاتِ فارسیِ فونتِ key را (نام و…) برمی‌گرداند؛ ناشناخته ⇒ {}.
 
     ورودی: key؛ خروجی: dict.
     """
@@ -72,7 +72,7 @@ def _font_fa(key: str) -> dict:
 
 
 def _decorate(kind: str, row: dict) -> dict:
-    """تابعِ «decorate»
+    """یک ردیفِ منبعِ طراحی را برای پاسخِ API کوتاه و تزئین می‌کند.
 
     ورودی: kind, row؛ خروجی: dict.
     فراخوانی می‌کند: _trim, _site_style, _font_fa.
@@ -97,7 +97,7 @@ def _decorate(kind: str, row: dict) -> dict:
 
 
 def _styles_extra(row):
-    """تابعِ «styles extra»
+    """اطلاعاتِ اضافهٔ سبکِ سایت‌ساز را برای یک ردیفِ سبک برمی‌گرداند.
 
     ورودی: row؛ خروجی: ' '.join(…) | str.
     """
@@ -109,7 +109,7 @@ def _styles_extra(row):
 
 
 def _facets(kind: str, where: dict, q: str, extra) -> dict:
-    """تابعِ «facets»
+    """شمارش‌های فیلتر (facet) را برای نوعِ kind، شرطِ where و جست‌وجوی q می‌سازد.
 
     ورودی: kind, where, q, extra؛ خروجی: dict.
     فراخوانی‌شده از: همین فایل: sources_kind.

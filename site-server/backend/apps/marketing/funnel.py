@@ -29,7 +29,7 @@ from .models import Lead
 
 
 def _sessions(name: str, since) -> set[str]:
-    """تابعِ «sessions»
+    """مجموعهٔ نشست‌هایی که رویدادِ name را (از زمانِ since) داشته‌اند.
 
     ورودی: name, since؛ خروجی: set[str].
     مدل‌ها ⇐ خواندن: Event.
@@ -151,7 +151,7 @@ def by_channel(days: int = 30, limit: int = 10) -> list[dict]:
 
 
 def top_pages(days: int = 30, limit: int = 15) -> list[dict]:
-    """تابعِ «top pages»
+    """صفحه‌های پربازدید را (در days روزِ اخیر، حداکثر limit) برمی‌گرداند.
 
     ورودی: days=30, limit=15؛ خروجی: list[dict].
     مدل‌ها ⇐ خواندن: Event.

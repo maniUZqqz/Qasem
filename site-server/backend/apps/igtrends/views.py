@@ -45,7 +45,7 @@ MAX_PUSH = 20 * 1024 * 1024
 
 
 def err(code: str, message: str, status: int = http.HTTP_400_BAD_REQUEST) -> Response:
-    """تابعِ «err»
+    """پاسخِ خطای هم‌شکل {error: {code, message}} با کدِ HTTP (پیش‌فرض ۴۰۰).
 
     ورودی: code, message, status=…؛ خروجی: Response.
     """
@@ -53,7 +53,7 @@ def err(code: str, message: str, status: int = http.HTTP_400_BAD_REQUEST) -> Res
 
 
 def _age_h(dt) -> float:
-    """تابعِ «age h»
+    """سنِ زمان را به ساعت (گردشده، حداقل ۰) برمی‌گرداند.
 
     ورودی: dt؛ خروجی: float.
     فراخوانی‌شده از: همین فایل: post_json.

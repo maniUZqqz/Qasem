@@ -91,7 +91,7 @@ def new_scene(title='', duration=12.0, aspect='9:16', fps=24, language='fa'):
 
 
 def end_of(item):
-    """تابعِ «end of»
+    """زمانِ پایانِ یک آیتم (start + duration) را برمی‌گرداند.
 
     ورودی: item؛ خروجی: مقدار.
     """
@@ -99,7 +99,7 @@ def end_of(item):
 
 
 def _num(v, default=0.0):
-    """تابعِ «num»
+    """مقدار را به عدد درمی‌آورد؛ نامعتبر ⇒ default.
 
     ورودی: v, default=0.0؛ خروجی: default | float(…).
     """
@@ -110,7 +110,7 @@ def _num(v, default=0.0):
 
 
 def _vec(v, default):
-    """تابعِ «vec»
+    """مقدار را به بردارِ سه‌تایی درمی‌آورد؛ نامعتبر ⇒ default.
 
     ورودی: v, default؛ خروجی: list | list(…).
     فراخوانی می‌کند: _num.
@@ -340,7 +340,7 @@ def normalize(doc):
 
 
 def subject_kind(doc, sid):
-    """تابعِ «subject kind»
+    """نوعِ موضوعِ sid (بازیگر یا محصول) را از سند برمی‌گرداند.
 
     ورودی: doc, sid؛ خروجی: None | str.
     فراخوانی‌شده از: فایل‌های دیگر: processing/up3d/validate.py, processing/up3d/compiler.py.

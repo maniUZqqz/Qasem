@@ -63,7 +63,7 @@ def visible_text(node) -> str:
 
 
 def _attr(el: Tag, name: str) -> str:
-    """تابعِ «attr»
+    """مقدارِ ویژگیِ name از یک تگ را به‌صورتِ رشتهٔ کوچک برمی‌گرداند (چندمقداری ⇒ به‌هم‌چسبیده).
 
     ورودی: el, name؛ خروجی: str.
     """
@@ -367,7 +367,7 @@ def form_has_send_code_button(form: Tag) -> bool:
 
 
 def form_has_password(form: Tag) -> bool:
-    """تابعِ «form has password»
+    """آیا فرم فیلدِ رمزعبور دارد؟ (فرمِ ورود، نه فرمِ تماس)
 
     ورودی: form؛ خروجی: bool.
     فراخوانی‌شده از: فایل‌های دیگر: growth_engine/outreach/services/form_analysis.py.

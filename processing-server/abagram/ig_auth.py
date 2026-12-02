@@ -73,7 +73,7 @@ def clean_name(raw):
 
 # ---- the people he added ----
 def users():
-    """تابعِ «users»
+    """کاربرانِ مجازِ سایت را از فایلِ کاربران برمی‌گرداند.
 
     خروجی: dict(…).
     فراخوانی می‌کند: _read.
@@ -129,7 +129,7 @@ def role_of(username, uid):
 
 # ---- AbaOne's own login (LoginApi) ----
 def _jalali_year(today=None):
-    """تابعِ «jalali year»
+    """سالِ شمسی (برای ساختنِ کلیدِ ورود) را از تاریخِ today می‌دهد.
 
     ورودی: today=None؛ خروجی: مقدار.
     فراخوانی‌شده از: همین فایل: abaone_login.
@@ -194,7 +194,7 @@ def waiting(address, now=None):
 
 
 def failed(address, now=None):
-    """تابعِ «failed»
+    """یک ورودِ ناموفق را برای نشانیِ address ثبت می‌کند.
 
     ورودی: address, now=None.
     """
@@ -203,7 +203,7 @@ def failed(address, now=None):
 
 # ---- our sessions ----
 def _hash(key):
-    """تابعِ «hash»
+    """هشِ SHA-256 کلید (برای ذخیرهٔ ایمنِ نشست).
 
     ورودی: key؛ خروجی: hexdig…(…).
     فراخوانی‌شده از: همین فایل: start_session, session, end_session.
@@ -240,7 +240,7 @@ def session(key, now=None):
 
 
 def end_session(key):
-    """تابعِ «end session»
+    """نشستِ key را پایان می‌دهد (از فایلِ نشست‌ها حذف می‌کند).
 
     ورودی: key.
     فراخوانی می‌کند: _read, _write, _hash.
@@ -260,7 +260,7 @@ JSON_ROLE = [("GET", re.compile(p)) for p in (
 
 
 def json_may(method, path):
-    """تابعِ «json may»
+    """آیا (روش، مسیر) از مسیرهای مجازِ JSON بدونِ ورود است؟
 
     ورودی: method, path؛ خروجی: any(…).
     فراخوانی‌شده از: فایل‌های دیگر: processing/abagram/app.py.

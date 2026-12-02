@@ -25,7 +25,7 @@ def _has_raqm():
 
 
 def font(size, weight='Bold'):
-    """تابعِ «font»
+    """فونتِ فارسیِ Vazirmatn را با اندازه و وزن بارگذاری می‌کند.
 
     ورودی: size, weight='Bold'؛ خروجی: ImageFont.load_default(…) | ImageFont.truetype(…).
     فراخوانی می‌کند: _has_raqm.
@@ -65,7 +65,7 @@ def draw_kwargs():
 
 
 def text_size(draw, text, fnt):
-    """تابعِ «text size»
+    """عرض و ارتفاعِ متنِ شکل‌دادهشده را با فونت می‌سنجد.
 
     ورودی: draw, text, fnt؛ خروجی: tuple(3).
     فراخوانی می‌کند: shape, draw_kwargs.
@@ -113,7 +113,7 @@ def draw_centered(draw, text, fnt, cx, top, fill, max_w=None, line_gap=1.25, str
 
 
 def hex_rgb(h, alpha=255):
-    """تابعِ «hex rgb»
+    """رنگِ هگز را به (R, G, B, A) تبدیل می‌کند.
 
     ورودی: h, alpha=255؛ خروجی: مقدار.
     فراخوانی‌شده از: فایل‌های دیگر: processing/up3d/labels.py, processing/up3d/screens.py,

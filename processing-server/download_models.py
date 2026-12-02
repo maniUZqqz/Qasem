@@ -129,7 +129,7 @@ class Log:
 
 
 def say(msg=""):
-    """تابعِ «say»
+    """یک پیام را (در صورتِ امکان) چاپ می‌کند؛ خطای چاپ نادیده گرفته می‌شود.
 
     ورودی: msg=''.
     """
@@ -141,7 +141,7 @@ def say(msg=""):
 
 
 def human(n):
-    """تابعِ «human»
+    """اندازهٔ بایت را به متنِ خوانا (KB/MB/GB) برمی‌گرداند؛ None ⇒ «?».
 
     ورودی: n؛ خروجی: مقدار | str.
     """
@@ -228,7 +228,7 @@ class Status:
         self.write(force=True)
 
     def item(self, item, total):
-        """تابعِ «item»
+        """آیتمِ در حالِ دانلود (و اندازهٔ کل) را در فایلِ وضعیت ثبت می‌کند.
 
         ورودی: item, total.
         فراخوانی می‌کند: self.write.
@@ -241,7 +241,7 @@ class Status:
         self.write(force=True)
 
     def progress(self, done, total):
-        """تابعِ «progress»
+        """پیشرفتِ آیتمِ جاری (انجام‌شده از کل) را در فایلِ وضعیت به‌روز می‌کند.
 
         ورودی: done, total.
         فراخوانی می‌کند: self.write.
@@ -255,7 +255,7 @@ class Status:
         self.write()
 
     def item_done(self, item, status, reason=""):
-        """تابعِ «item done»
+        """پایانِ یک آیتم را با وضع و دلیل در فایلِ وضعیت ثبت می‌کند.
 
         ورودی: item, status, reason=''.
         فراخوانی می‌کند: self.write.
@@ -399,7 +399,7 @@ class State:
             self.data = {}
 
     def verified(self, dest, size, sha):
-        """تابعِ «verified»
+        """آیا فایلِ dest با این اندازه و هش قبلاً تأیید شده است؟
 
         ورودی: dest, size, sha؛ خروجی: bool(…) | bool | bool.
         """
@@ -483,7 +483,7 @@ def save_local(data):
 
 
 def python_version_of(exe, timeout=30):
-    """تابعِ «python version of»
+    """نسخهٔ پایتونِ exe را می‌خواند؛ خطا ⇒ None.
 
     ورودی: exe, timeout=30؛ خروجی: tuple(2).
     اثر جانبی: اجرای فرایندِ خارجی.
@@ -574,7 +574,7 @@ class Context:
 
     # ---- simple ones
     def site(self):
-        """تابعِ «site»
+        """نشانیِ سایتِ NM را از node.json یا تنظیمات برمی‌گرداند.
 
         خروجی: v | v.rstrip(…).
         خطا: Unresolved.
@@ -592,7 +592,7 @@ class Context:
         raise Unresolved("{SITE}: no site URL in node.json / site.json", "run START.bat once so the node knows its site")
 
     def hf_endpoints(self):
-        """تابعِ «hf endpoints»
+        """نشانیِ آینه‌های HuggingFace را به ترتیبِ تلاش برمی‌گرداند.
 
         خروجی: out.
         """
@@ -732,7 +732,7 @@ class Context:
         return None
 
     def comfyui_python(self):
-        """تابعِ «comfyui python»
+        """پایتونِ ComfyUI را (از تنظیماتِ محلی یا پیش‌فرض) برمی‌گرداند.
 
         خروجی: got | c | مقدار.
         خطا: Unresolved.
@@ -756,14 +756,14 @@ class Context:
 
     # ---- expansion
     def venv_dir(self, name):
-        """تابعِ «venv dir»
+        """پوشهٔ محیطِ مجازیِ name را برمی‌گرداند.
 
         ورودی: name؛ خروجی: os.path.join(…).
         """
         return os.path.join(NM_HOME, "venvs", name)
 
     def expand(self, value):
-        """تابعِ «expand»
+        """متغیرهای ${…} رشته را گسترش می‌دهد؛ غیرِ رشته همان‌طور می‌ماند.
 
         ورودی: value؛ خروجی: out | value.
         فراخوانی می‌کند: self.site, self.comfyui_python, self.comfyui, self.venv_dir.
@@ -855,7 +855,7 @@ class _Redirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, 307 if code == 308 else code, msg, headers, newurl)
 
     def http_error_308(self, req, fp, code, msg, headers):
-        """تابعِ «http error 308»
+        """ریدایرکتِ ۳۰۸ را مثلِ ۳۰۲ دنبال می‌کند (urllib آن را نمی‌شناسد).
 
         ورودی: req, fp, code, msg, headers؛ خروجی: self.http_error_302(…).
         """
@@ -896,7 +896,7 @@ def probe(url, timeout=30):
 
 
 def sha256_file(path, label=""):
-    """تابعِ «sha 256 file»
+    """هشِ SHA-256 فایل را حساب می‌کند (با نمایشِ پیشرفت اگر label باشد).
 
     ورودی: path, label=''؛ خروجی: h.hexdigest(…).
     فراخوانی می‌کند: say, human.
@@ -1062,7 +1062,7 @@ def fetch(urls, dest, size=None, sha256=None, label="", state=None, attempts=Non
 
 
 def _host(url):
-    """تابعِ «host»
+    """میزبانِ نشانی را برمی‌گرداند؛ خطا ⇒ رشتهٔ خالی.
 
     ورودی: url؛ خروجی: مقدار | urllib.parse.urlparse(url).hos… | مقدار.
     اثر جانبی: درخواستِ شبکه (HTTP).
@@ -1132,7 +1132,7 @@ def do_file(item, ctx, state):
 
 
 def hf_listing(ctx, repo, revision):
-    """تابعِ «hf listing»
+    """فهرستِ فایل‌های یک مخزنِ HuggingFace را از آینه‌ها می‌گیرد؛ خطاها جمع می‌شوند.
 
     ورودی: ctx, repo, revision؛ خروجی: tuple(2).
     خطا: Fail.
@@ -1203,7 +1203,7 @@ def do_snapshot(item, ctx, state):
 
 
 def _github(url):
-    """تابعِ «github»
+    """نشانیِ GitHub را به (مالک، مخزن) می‌شکند؛ نامرتبط ⇒ None.
 
     ورودی: url؛ خروجی: tuple(2).
     فراخوانی‌شده از: همین فایل: do_git, cmd_check.
@@ -1333,7 +1333,7 @@ def do_python(item, ctx, state):
 
 
 def pip_marker(item, py):
-    """تابعِ «pip marker»
+    """نشانگرِ نصبِ pip را از مشخصهٔ آیتم و پایتون می‌سازد.
 
     ورودی: item, py؛ خروجی: tuple(2).
     فراخوانی‌شده از: همین فایل: do_pip, remaining_bytes.
@@ -1417,7 +1417,7 @@ def exact_pin(spec):
 
 
 def marker_env(item):
-    """تابعِ «marker env»
+    """متغیرهای محیطِ شرطِ نشانگر (پلتفرم، نسخهٔ پایتون…) را می‌سازد.
 
     ورودی: item؛ خروجی: dict(sys_platform, platform_system, platform_machine, os_name,
     python_version).
@@ -1438,7 +1438,7 @@ def torch_sources(item):
 
 
 def pypi_sources(item, mirrors=()):
-    """تابعِ «pypi sources»
+    """نشانی‌های PyPI را (آینه‌ها و اصلی) بدونِ تکرار برمی‌گرداند.
 
     ورودی: item, mirrors=()؛ خروجی: list(…).
     فراخوانی‌شده از: همین فایل: do_pip, check_pip_item؛ آزمون‌ها.
@@ -1530,7 +1530,7 @@ def resolves(host, timeout=8.0):
 
 
 def page_links(url, timeout=60):
-    """تابعِ «page links»
+    """پیوندهای یک صفحهٔ فهرست را (با کش) برمی‌گرداند.
 
     ورودی: url, timeout=60؛ خروجی: مقدار.
     اثر جانبی: درخواستِ شبکه (HTTP).
@@ -1617,7 +1617,7 @@ def pip_env():
 
 
 def pip_base(py):
-    """تابعِ «pip base»
+    """پیشوندِ فرمانِ «pip install» را برای پایتونِ py می‌سازد.
 
     ورودی: py؛ خروجی: list.
     فراخوانی‌شده از: همین فایل: pip_phase.
@@ -1627,7 +1627,7 @@ def pip_base(py):
 
 
 def installed_version(py, name, env=None):
-    """تابعِ «installed version»
+    """نسخهٔ نصب‌شدهٔ بستهٔ name را در پایتونِ py می‌پرسد؛ نبود ⇒ None.
 
     ورودی: py, name, env=None؛ خروجی: None | out.stdout.strip(…).
     اثر جانبی: اجرای فرایندِ خارجی.
@@ -1794,7 +1794,7 @@ def expand_needs(infos, tokens):
 
 
 def _tokens(values):
-    """تابعِ «tokens»
+    """توکن‌های جداشده با کاما را به فهرستِ تمیز تبدیل می‌کند.
 
     ورودی: values؛ خروجی: out.
     """
@@ -1805,7 +1805,7 @@ def _tokens(values):
 
 
 def selected(item, group, only, skip, everything=False):
-    """تابعِ «selected»
+    """آیا آیتم با انتخاب‌های only/skip (یا همه) انتخاب شده است؟
 
     ورودی: item, group, only, skip, everything=False؛ خروجی: bool | any(…) | any(…) | bool.
     فراخوانی‌شده از: همین فایل: plan؛ آزمون‌ها.
@@ -1813,7 +1813,7 @@ def selected(item, group, only, skip, everything=False):
     keys = {group, item.get("package") or "", item["id"]}
 
     def hit(tok):
-        """تابعِ «hit»
+        """آیا توکنِ tok به آیتم می‌خورد (کلید یا پیشوندِ شناسه)؟
 
         ورودی: tok؛ خروجی: bool | item['id'].startswith(…).
         """
@@ -1829,7 +1829,7 @@ def selected(item, group, only, skip, everything=False):
 
 
 def plan(groups, only, skip, everything=False):
-    """تابعِ «plan»
+    """برنامهٔ دانلود را از گروه‌ها و انتخاب‌ها می‌سازد: فهرستِ ردیف‌های (آیتم، وضع).
 
     ورودی: groups, only, skip, everything=False؛ خروجی: rows.
     فراخوانی می‌کند: expand_needs, package_info, selected.
@@ -1848,7 +1848,7 @@ def plan(groups, only, skip, everything=False):
 # ───────────────────────────────────────────── sizes, disk
 
 def _existing_parent(path):
-    """تابعِ «existing parent»
+    """نزدیک‌ترین پوشهٔ موجودِ والدِ مسیر را برمی‌گرداند.
 
     ورودی: path؛ خروجی: p.
     فراخوانی‌شده از: همین فایل: disk_report, disk_info.
@@ -1863,7 +1863,7 @@ def _existing_parent(path):
 
 
 def drive_of(path):
-    """تابعِ «drive of»
+    """درایو/نقطهٔ نصبِ مسیر را برمی‌گرداند.
 
     ورودی: path؛ خروجی: best | upper(…) | p.
     فراخوانی می‌کند: _mounts.
@@ -1880,7 +1880,7 @@ def drive_of(path):
 
 
 def _mounts():
-    """تابعِ «mounts»
+    """نقطه‌های نصبِ دیسک‌ها را (برای محاسبهٔ فضای آزاد) می‌خواند؛ خطا ⇒ خالی.
 
     خروجی: list | مقدار.
     فراخوانی‌شده از: همین فایل: drive_of.
@@ -1985,7 +1985,7 @@ def _no_comfy(item, ctx):
 
 
 def _status_of(item, ctx):
-    """تابعِ «status of»
+    """وضعیتِ یک آیتم را (نصب‌شده، ناقص، …) برای ctx می‌سنجد.
 
     ورودی: item, ctx؛ خروجی: str.
     فراخوانی می‌کند: _no_comfy, remaining_bytes.
@@ -2122,7 +2122,7 @@ def cmd_list(groups, rows, ctx):
 def marker_ok(marker, env):
     """Evaluates a requirement marker (sys_platform == 'win32' and python_version == '3.11' ...) for the node."""
     def comp(m):
-        """تابعِ «comp»
+        """یک شرطِ نشانگر (var op val) را ارزیابی می‌کند.
 
         ورودی: m؛ خروجی: str(…).
         """

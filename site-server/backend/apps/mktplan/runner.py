@@ -203,7 +203,7 @@ def run_plan(plan: MarketingPlan, *, user=None, keys=None, kinds_only=None, log=
     lines: list[str] = []
 
     def say(msg: str) -> None:
-        """تابعِ «say»
+        """یک پیام را به گزارشِ اجرا اضافه می‌کند.
 
         ورودی: msg؛ خروجی: None.
         """
@@ -251,7 +251,7 @@ def run_background(plan: MarketingPlan, user=None, keys=None) -> str:
         return "celery"
     except Exception:  # noqa: BLE001 — بروکر نیست
         def work():
-            """تابعِ «work»
+            """کارِ اجرای برنامه را در پس‌زمینه انجام می‌دهد و خطایش را ثبت می‌کند.
 
             فراخوانی می‌کند: run_plan.
             """
@@ -272,7 +272,7 @@ def run_background(plan: MarketingPlan, user=None, keys=None) -> str:
 
 
 def counts(plan: MarketingPlan) -> dict:
-    """تابعِ «counts»
+    """شمارِ آیتم‌های برنامه را به‌تفکیکِ وضعیت برمی‌گرداند.
 
     ورودی: plan؛ خروجی: dict.
     """
@@ -394,7 +394,7 @@ def tick(plan_id: int | None = None, *, ask=None) -> dict:
 # ----------------------------------------------------------------------------- خروجیِ API
 
 def item_public(i: PlanItem) -> dict:
-    """تابعِ «item public»
+    """یک آیتمِ برنامه را برای پاسخِ API به dict تبدیل می‌کند.
 
     ورودی: i؛ خروجی: dict.
     فراخوانی‌شده از: همین فایل: plan_public؛ فایل‌های دیگر: mktplan/views.py.
@@ -418,7 +418,7 @@ def item_public(i: PlanItem) -> dict:
 
 
 def plan_public(plan: MarketingPlan) -> dict:
-    """تابعِ «plan public»
+    """برنامه را با آیتم‌ها، شمارنده‌ها و وضعِ هوش مصنوعی برای API می‌سازد.
 
     ورودی: plan؛ خروجی: dict.
     فراخوانی می‌کند: item_public, counts, node_state.

@@ -133,7 +133,7 @@ def run(ctx):
 def series_fn(ctx):
     """تابعِ نقطهٔ سوژه برای دوربین و نگاه."""
     def fn(kind, sid, anchor, f):
-        """تابعِ «fn»
+        """مقدارِ سری‌زمانیِ یک بازیگر/شی را در فریم f برمی‌گرداند.
 
         ورودی: kind, sid, anchor, f؛ خروجی: prod.center_world(…) | مقدار | Vector(…).
         """
@@ -161,7 +161,7 @@ def gaze(ctx, fn):
         segs = ctx.c['gaze'].get(aid, [])
 
         def target_at(f):
-            """تابعِ «target at»
+            """هدفِ نگاهِ بازیگر را در فریم f تعیین می‌کند (دوربین یا هدفِ ثبت‌شده).
 
             ورودی: f؛ خروجی: مقدار | center_world(…) | ctx.camera_pos.get(…) | مقدار.
             """

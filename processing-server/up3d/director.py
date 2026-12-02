@@ -59,7 +59,7 @@ class DirectorError(Exception):
 
 
 def _client(settings):
-    """تابعِ «client»
+    """کلاینتِ OpenAI-سازگار را از تنظیمات می‌سازد؛ نبودنِ کلید ⇒ خطا.
 
     ورودی: settings؛ خروجی: OpenAI(…).
     خطا: DirectorError.
@@ -75,7 +75,7 @@ def _client(settings):
 
 
 def _chat(settings, messages):
-    """تابعِ «chat»
+    """پیام‌ها را به مدلِ کارگردان می‌فرستد و پاسخِ متنی را برمی‌گرداند.
 
     ورودی: settings, messages؛ خروجی: tuple(2).
     خطا: DirectorError.

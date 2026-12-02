@@ -220,7 +220,7 @@ def fold(objs, is_chat):
 
 
 def tokens_in(obj):
-    """تابعِ «tokens in»
+    """تعدادِ توکن‌های ورودیِ یک پاسخ/تکه را برمی‌گرداند.
 
     ورودی: obj؛ خروجی: int.
     فراخوانی‌شده از: همین فایل: run.
@@ -230,7 +230,7 @@ def tokens_in(obj):
 
 
 def friendly_http(status, body, model):
-    """تابعِ «friendly http»
+    """خطای HTTP ِ Ollama را به پیامِ فارسیِ دوستانه (بر پایهٔ وضعیت و مدل) تبدیل می‌کند.
 
     ورودی: status, body, model؛ خروجی: مقدار.
     فراخوانی‌شده از: همین فایل: run؛ آزمون‌ها.
@@ -280,7 +280,7 @@ def run(job, agent):
     payload = dict(job.payload)
 
     def fix_images(obj):
-        """تابعِ «fix images»
+        """نامِ فایل‌های تصویر در ورودی را به base64 تبدیل می‌کند (بازگشتی).
 
         ورودی: obj.
         """
@@ -314,7 +314,7 @@ def run(job, agent):
                    % (model, info.get("model_mb", 0), info.get("num_ctx")))
 
     def say(msg, frac=None):
-        """تابعِ «say»
+        """پیامِ پیشرفتِ کار را (با کسرِ اختیاری) به سایت گزارش می‌کند.
 
         ورودی: msg, frac=None.
         """

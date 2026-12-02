@@ -11,7 +11,7 @@ _BREAKS = (-61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 20
 
 
 def _div(a: int, b: int) -> int:
-    """تابعِ «div»
+    """تقسیمِ صحیحِ a بر b (به پایین).
 
     ورودی: a, b؛ خروجی: int.
     فراخوانی‌شده از: همین فایل: _jal_cal.
@@ -58,7 +58,7 @@ def is_leap(jy: int) -> bool:
 
 
 def month_length(jy: int, jm: int) -> int:
-    """تابعِ «month length»
+    """تعدادِ روزهای ماهِ jm در سالِ شمسیِ jy.
 
     ورودی: jy, jm؛ خروجی: int.
     فراخوانی می‌کند: is_leap.
@@ -72,7 +72,7 @@ def month_length(jy: int, jm: int) -> int:
 
 
 def jalali_to_gregorian(jy: int, jm: int, jd: int) -> _dt.date:
-    """تابعِ «jalali to gregorian»
+    """تاریخِ شمسی را به date میلادی تبدیل می‌کند.
 
     ورودی: jy, jm, jd؛ خروجی: _dt.date.
     فراخوانی می‌کند: _jal_cal.

@@ -123,7 +123,7 @@ def parse_demo(page_html: str) -> dict:
 
 
 def imports_of(code: str) -> list[str]:
-    """تابعِ «imports of»
+    """نامِ پکیج‌های import شدهٔ کدِ قطعه را برمی‌گرداند.
 
     ورودی: code؛ خروجی: list[str].
     فراخوانی‌شده از: همین فایل: parse_demo؛ فایل‌های دیگر: projects/builder/c21_node.py.

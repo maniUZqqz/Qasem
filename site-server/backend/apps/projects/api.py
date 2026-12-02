@@ -38,7 +38,7 @@ def studio_api(*methods):
     ورودی: *methods؛ خروجی: deco | api_view(list(methods))(…).
     """
     def deco(fn):
-        """تابعِ «deco»
+        """تابعِ درونیِ دکوراتور: fn را به viewِ DRF با روش‌های مجاز و دسترسیِ ادمین تبدیل می‌کند.
 
         ورودی: fn؛ خروجی: api_view(list(methods))(…).
         """
@@ -47,7 +47,7 @@ def studio_api(*methods):
 
 
 def _p(slug):
-    """تابعِ «p»
+    """پروژهٔ slug را برمی‌گرداند؛ نبود ⇒ ۴۰۴.
 
     ورودی: slug؛ خروجی: get_object_or_404(…).
     """
@@ -55,7 +55,7 @@ def _p(slug):
 
 
 def bad(msg, field=None, code=400):
-    """تابعِ «bad»
+    """پاسخِ خطای JSON ({error, field?}) با کدِ HTTP (پیش‌فرض ۴۰۰).
 
     ورودی: msg, field=None, code=400؛ خروجی: Response(…).
     """
@@ -75,7 +75,7 @@ def read_only():
 
 
 def _form(request):
-    """تابعِ «form»
+    """دادهٔ درخواست را در FormData می‌پیچد تا کدِ ویوها با آن بخوانند.
 
     ورودی: request؛ خروجی: FormData(…).
     فراخوانی‌شده از: همین فایل: _project_create, project_settings, app_add, app_detail….

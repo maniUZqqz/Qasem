@@ -407,7 +407,7 @@ class Reward(TimeStampedModel):
         return f"{self.get_kind_display()} {self.amount_toman:,} ({self.get_state_display()})"
 
     def pay(self, by) -> None:
-        """تابعِ «pay»
+        """پاداش را «پرداخت‌شده» می‌کند و زمان/پرداخت‌کننده را ثبت می‌کند.
 
         ورودی: by؛ خروجی: None.
         اثر جانبی: نوشتن در دیتابیس.
@@ -477,7 +477,7 @@ def record_signup(store, *, code: str = "", utm: dict | None = None,
 
 
 def _channel_from(kind: str, utm: dict, referrer: str) -> str:
-    """تابعِ «channel from»
+    """کانالِ ورودِ مشتری (مستقیم، معرفی، تبلیغ…) را از نوع، UTM و ارجاع‌دهنده تعیین می‌کند.
 
     ورودی: kind, utm, referrer؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: record_signup.

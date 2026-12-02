@@ -20,7 +20,7 @@ LIMITS = {
 
 
 def _ffprobe(path):
-    """تابعِ «ffprobe»
+    """با ffprobe مشخصاتِ ویدیو را می‌خواند؛ نبودنِ ffprobe ⇒ None.
 
     ورودی: path؛ خروجی: json.loads(…).
     اثر جانبی: اجرای فرایندِ خارجی.
@@ -32,7 +32,7 @@ def _ffprobe(path):
 
 
 def _level(value, limits):
-    """تابعِ «level»
+    """سطحِ مشکل (ok/warn/error) را از مقدار و دو آستانه می‌دهد.
 
     ورودی: value, limits؛ خروجی: str.
     """

@@ -39,13 +39,13 @@ class NodeNotReady(Exception):
 
 
 def producer(*names: str):
-    """تابعِ «producer»
+    """دکوراتور: تابع را برای نوع‌های کارِ names به‌عنوانِ تولیدکننده ثبت می‌کند.
 
     ورودی: *names؛ خروجی: deco | fn.
     فراخوانی‌شده از: همین فایل: p_profile, p_content, p_testimonial, p_ideas….
     """
     def deco(fn):
-        """تابعِ «deco»
+        """تابعِ درونیِ دکوراتور: تابع را برای هر نام در ثبت می‌گذارد و برمی‌گرداند.
 
         ورودی: fn؛ خروجی: fn.
         """
@@ -85,7 +85,7 @@ class Ctx:
         return self.plan.items.filter(key=key).first()
 
     def url(self, page_key: str) -> str:
-        """تابعِ «url»
+        """نشانیِ صفحهٔ page_key را برای فروشگاهِ این برنامه می‌دهد.
 
         ورودی: page_key؛ خروجی: str.
         """
@@ -116,7 +116,7 @@ def _drop_dead(item, type_: str) -> None:
 
 
 def _checks(item, text: str, f: dict) -> None:
-    """تابعِ «checks»
+    """نتیجهٔ بررسی‌های متن (checks) را در meta آیتم می‌گذارد.
 
     ورودی: item, text, f؛ خروجی: None.
     """
@@ -132,7 +132,7 @@ def _set_draft(ctx: Ctx, item: PlanItem, text: str) -> None:
 
 
 def _owner_product(ctx: Ctx):
-    """تابعِ «owner product»
+    """محصولِ مالکِ فروشگاه را (از واقعیت‌های برنامه) برمی‌گرداند.
 
     ورودی: ctx؛ خروجی: prod | …(…).
     مدل‌ها ⇐ خواندن: Product.
@@ -147,7 +147,7 @@ def _owner_product(ctx: Ctx):
 
 
 def _plan_campaign(ctx: Ctx, suffix: str):
-    """تابعِ «plan campaign»
+    """کمپینِ این برنامه را (با پسوندِ suffix) پیدا یا می‌سازد.
 
     ورودی: ctx, suffix؛ خروجی: Campaign.objects.create(…) | c.
     مدل‌ها ⇐ نوشتن: Campaign.
@@ -195,7 +195,7 @@ def _retime_now(item: PlanItem) -> bool:
 
 
 def _task_ref(ctx: Ctx, task) -> dict:
-    """تابعِ «task ref»
+    """مرجعِ (ref) یک کارِ بوردِ کمپین را می‌سازد.
 
     ورودی: ctx, task؛ خروجی: dict.
     فراخوانی‌شده از: همین فایل: p_profile, p_content, p_testimonial, p_image.
@@ -204,7 +204,7 @@ def _task_ref(ctx: Ctx, task) -> dict:
 
 
 def _candidate_tasks(ctx: Ctx, item: PlanItem, prefixes: tuple[str, ...], *, skip_words: tuple[str, ...] = ()) -> list:
-    """تابعِ «candidate tasks»
+    """کارهای بوردِ کمپین را که با پیشوندهای prefixes برای این آیتم مناسب‌اند برمی‌گرداند.
 
     ورودی: ctx, item, prefixes, skip_words=()؛ خروجی: list.
     مدل‌ها ⇐ خواندن: CampaignTask.
@@ -309,7 +309,7 @@ def p_content(ctx: Ctx, item: PlanItem):
 
 @producer("testimonial")
 def p_testimonial(ctx: Ctx, item: PlanItem):
-    """تابعِ «p testimonial»
+    """تولیدکنندهٔ کارِ «نظرِ مشتری» (testimonial) را اجرا می‌کند.
 
     ورودی: ctx, item.
     فراخوانی می‌کند: producer, _alive, _candidate_tasks, _retime_task, _task_ref.
@@ -362,7 +362,7 @@ def p_ideas(ctx: Ctx, item: PlanItem):
 
 @producer("trends")
 def p_trends(ctx: Ctx, item: PlanItem):
-    """تابعِ «p trends»
+    """تولیدکنندهٔ کارِ «ترندها»: seedها و اسکن را آماده می‌کند.
 
     ورودی: ctx, item.
     مدل‌ها ⇐ خواندن: IgSeed، IgScanRun.
@@ -391,7 +391,7 @@ def p_trends(ctx: Ctx, item: PlanItem):
 
 @producer("finder")
 def p_finder(ctx: Ctx, item: PlanItem):
-    """تابعِ «p finder»
+    """تولیدکنندهٔ کارِ «مشتری‌یاب»: ماموریتِ یابنده را می‌سازد.
 
     ورودی: ctx, item.
     مدل‌ها ⇐ خواندن: CrawlMission.
@@ -418,7 +418,7 @@ def p_finder(ctx: Ctx, item: PlanItem):
 
 @producer("leads_review")
 def p_leads_review(ctx: Ctx, item: PlanItem):
-    """تابعِ «p leads review»
+    """تولیدکنندهٔ کارِ «بازبینیِ سرنخ‌ها» را اجرا می‌کند.
 
     ورودی: ctx, item.
     مدل‌ها ⇐ خواندن: CrawlMission.
@@ -438,7 +438,7 @@ def p_leads_review(ctx: Ctx, item: PlanItem):
 
 @producer("dm")
 def p_dm(ctx: Ctx, item: PlanItem):
-    """تابعِ «p dm»
+    """تولیدکنندهٔ کارِ «پیامِ مستقیم» (DM) را اجرا می‌کند.
 
     ورودی: ctx, item.
     مدل‌ها ⇐ خواندن: CrawlMission، OutreachDraft.
@@ -623,7 +623,7 @@ def _design(ctx: Ctx, item: PlanItem, kind: str, title: str, options: dict):
 
 @producer("catalog")
 def p_catalog(ctx: Ctx, item: PlanItem):
-    """تابعِ «p catalog»
+    """تولیدکنندهٔ کارِ «کاتالوگ»: سندِ طراحیِ کاتالوگ می‌سازد.
 
     ورودی: ctx, item.
     فراخوانی می‌کند: producer, _design.
@@ -634,7 +634,7 @@ def p_catalog(ctx: Ctx, item: PlanItem):
 
 @producer("deck")
 def p_deck(ctx: Ctx, item: PlanItem):
-    """تابعِ «p deck»
+    """تولیدکنندهٔ کارِ «ارائهٔ کوتاه»: سندِ طراحیِ دک می‌سازد.
 
     ورودی: ctx, item.
     فراخوانی می‌کند: producer, _design.
@@ -949,7 +949,7 @@ def _thumb(ctx: Ctx, item: PlanItem, fmt: str, label: str):
 
 @producer("thumbnail")
 def p_thumbnail(ctx: Ctx, item: PlanItem):
-    """تابعِ «p thumbnail»
+    """تولیدکنندهٔ کارِ «کاور»: کاورِ ریلز می‌سازد.
 
     ورودی: ctx, item.
     فراخوانی می‌کند: producer, _thumb.
@@ -960,7 +960,7 @@ def p_thumbnail(ctx: Ctx, item: PlanItem):
 
 @producer("image")
 def p_image(ctx: Ctx, item: PlanItem):
-    """تابعِ «p image»
+    """تولیدکنندهٔ کارِ «تصویر» را اجرا می‌کند.
 
     ورودی: ctx, item.
     فراخوانی می‌کند: producer, _thumb, _alive, _candidate_tasks, _retime_task, _task_ref.
@@ -1131,7 +1131,7 @@ def p_up3d(ctx: Ctx, item: PlanItem):
 
 @producer("email")
 def p_email(ctx: Ctx, item: PlanItem):
-    """تابعِ «p email»
+    """تولیدکنندهٔ کارِ «ایمیل»: پیش‌نویسِ ایمیل را در آیتم می‌گذارد.
 
     ورودی: ctx, item.
     فراخوانی می‌کند: producer, _set_draft.
@@ -1142,7 +1142,7 @@ def p_email(ctx: Ctx, item: PlanItem):
 
 @producer("sms")
 def p_sms(ctx: Ctx, item: PlanItem):
-    """تابعِ «p sms»
+    """تولیدکنندهٔ کارِ «پیامک»: پیش‌نویسِ ارسالِ گروهی می‌سازد.
 
     ورودی: ctx, item.
     مدل‌ها ⇐ نوشتن: Broadcast.
@@ -1163,7 +1163,7 @@ def p_sms(ctx: Ctx, item: PlanItem):
 
 @producer("review")
 def p_review(ctx: Ctx, item: PlanItem):
-    """تابعِ «p review»
+    """تولیدکنندهٔ کارِ «بازبینیِ هفته» را اجرا می‌کند.
 
     ورودی: ctx, item.
     فراخوانی می‌کند: producer.

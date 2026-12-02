@@ -28,7 +28,7 @@ GITHUB_RE = r"^https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$"
 
 
 def repos_dir() -> Path:
-    """تابعِ «repos dir»
+    """پوشهٔ مخزن‌های کلون‌شده (زیرِ c21st/_repos) را برمی‌گرداند.
 
     خروجی: Path.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -62,7 +62,7 @@ def pipeline_state() -> dict:
 
 
 def _git(args, *, cwd=None, timeout=CLONE_TIMEOUT, runner=subprocess.run):
-    """تابعِ «git»
+    """یک دستورِ git را (با مهلت) اجرا می‌کند و نتیجه را برمی‌گرداند.
 
     ورودی: args, cwd=None, timeout=CLONE_TIMEOUT, runner=subprocess.run؛ خروجی: r.
     """
@@ -89,7 +89,7 @@ def clone_repo(url: str, dest: Path, *, runner=subprocess.run) -> str:
 
 
 def _candidates(rows: dict, lib: dict, now: float):
-    """تابعِ «candidates»
+    """از ردیف‌های فهرست، کاندیداهای تبدیلِ بعدی را (بر پایهٔ وضعیت و زمان) برمی‌گرداند.
 
     ورودی: rows, lib, now؛ خروجی: out.
     فراخوانی‌شده از: همین فایل: _run؛ آزمون‌ها.

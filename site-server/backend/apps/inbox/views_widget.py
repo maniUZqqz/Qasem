@@ -67,7 +67,7 @@ DEFAULTS = {
 
 
 def _cors(response, request=None):
-    """تابعِ «cors»
+    """سرآیندهای CORS (باز برای همهٔ مبداها) را به پاسخِ ویجت اضافه می‌کند.
 
     ورودی: response, request=None؛ خروجی: response.
     فراخوانی‌شده از: همین فایل: _json.
@@ -80,7 +80,7 @@ def _cors(response, request=None):
 
 
 def _json(data, status=200):
-    """تابعِ «json»
+    """داده را به JsonResponse با سرآیندِ CORS تبدیل می‌کند.
 
     ورودی: data, status=200؛ خروجی: _cors(…).
     فراخوانی می‌کند: _cors.
@@ -89,7 +89,7 @@ def _json(data, status=200):
 
 
 def _error(code, message, status=400):
-    """تابعِ «error»
+    """پاسخِ خطای JSONِ ویجت {error: {code, message}} با CORS.
 
     ورودی: code, message, status=400؛ خروجی: _json(…).
     فراخوانی می‌کند: _json.
@@ -98,7 +98,7 @@ def _error(code, message, status=400):
 
 
 def _valid_ip(text: str) -> bool:
-    """تابعِ «valid ip»
+    """آیا متن یک نشانیِ IP معتبر است؟
 
     ورودی: text؛ خروجی: bool.
     فراخوانی‌شده از: همین فایل: client_ip.
@@ -140,7 +140,7 @@ def client_ip(request) -> str:
 
 
 def _ip(request) -> str:
-    """تابعِ «ip»
+    """نشانیِ IPِ کلاینت را برمی‌گرداند.
 
     ورودی: request؛ خروجی: str.
     فراخوانی می‌کند: client_ip.
@@ -158,7 +158,7 @@ def _ip(request) -> str:
 
 
 def _mac(connection_id: int, visitor: str) -> str:
-    """تابعِ «mac»
+    """نشانهٔ MAC (HMAC با SECRET_KEY) برای جفتِ (اتصال، بازدیدکننده).
 
     ورودی: connection_id, visitor؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: new_ticket, ticket_visitor.
@@ -196,7 +196,7 @@ def _limited(bucket: str, limit: int, window: int = 60) -> bool:
 
 
 def _connection(key: str) -> ChannelConnection | None:
-    """تابعِ «connection»
+    """اتصالِ ویجت را با کلید پیدا می‌کند؛ کلیدِ کوتاه یا ناشناخته ⇒ None.
 
     ورودی: key؛ خروجی: ChannelConnection | None.
     مدل‌ها ⇐ خواندن: ChannelConnection.
@@ -209,7 +209,7 @@ def _connection(key: str) -> ChannelConnection | None:
 
 
 def _origin_ok(connection: ChannelConnection, request) -> bool:
-    """تابعِ «origin ok»
+    """آیا مبدأ (Origin) درخواست در فهرستِ مجازِ اتصال است؟
 
     ورودی: connection, request؛ خروجی: bool.
     """
@@ -315,7 +315,7 @@ class SessionView(_Base):
 
 
 def _session(request, token: str) -> WidgetSession | None:
-    """تابعِ «session»
+    """نشستِ ویجت را از توکن برمی‌گرداند؛ توکنِ خالی/ناشناخته ⇒ None.
 
     ورودی: request, token؛ خروجی: WidgetSession | None.
     مدل‌ها ⇐ خواندن: WidgetSession.
@@ -328,7 +328,7 @@ def _session(request, token: str) -> WidgetSession | None:
 
 
 def _message(m: Message) -> dict:
-    """تابعِ «message»
+    """پیام را به dict خروجیِ ویجت (id، نقش، متن، زمان…) تبدیل می‌کند.
 
     ورودی: m؛ خروجی: dict.
     """

@@ -71,7 +71,7 @@ class Decision:
 
 
 def keywords_of(cfg: InboxSettings) -> list[str]:
-    """تابعِ «keywords of»
+    """کلمه‌های واگذاریِ ربات به آدم: پیش‌فرض‌ها + کلمه‌های دلخواهِ فروشگاه.
 
     ورودی: cfg؛ خروجی: list[str].
     فراخوانی‌شده از: همین فایل: wants_human؛ فایل‌های دیگر: inbox/views_team.py.
@@ -89,7 +89,7 @@ def wants_human(cfg: InboxSettings, text: str) -> str:
 
 
 def decide(conversation: Conversation, text: str, now=None) -> Decision:
-    """تابعِ «decide»
+    """تصمیم می‌گیرد پیامِ تازه را هوش مصنوعی جواب دهد یا به آدم برسد (کلمه‌ها، ساعتِ کاری، اطمینان…).
 
     ورودی: conversation, text, now=None؛ خروجی: Decision.
     فراخوانی می‌کند: wants_human.
@@ -148,7 +148,7 @@ HANDOFF_TEXT = "برای پاسخ دقیق‌تر، گفتگو را به یکی 
 
 
 def level_value(confidence) -> float | None:
-    """تابعِ «level value»
+    """سطحِ اطمینانِ هوش مصنوعی را به عددِ ۰..۱ برمی‌گرداند؛ ناشناخته ⇒ None.
 
     ورودی: confidence؛ خروجی: float | None.
     فراخوانی‌شده از: همین فایل: check_answer.

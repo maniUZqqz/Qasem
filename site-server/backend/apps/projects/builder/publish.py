@@ -141,7 +141,7 @@ def public_model_refs(project):
 
 # ─────────────────────────────── محتوای فعلی
 def part_content(project, kind):
-    """تابعِ «part content»
+    """محتوای بخشِ مشترکِ (سربرگ/پابرگ…) پروژه را برمی‌گرداند؛ نبود ⇒ رشتهٔ خالی.
 
     ورودی: project, kind؛ خروجی: part.content.
     مدل‌ها ⇐ خواندن: SharedPart.
@@ -153,7 +153,7 @@ def part_content(project, kind):
 
 
 def fingerprint(project, target, page):
-    """تابعِ «fingerprint»
+    """اثرانگشتِ محتوای فعلیِ یک هدفِ ویرایش (صفحه یا بخشِ مشترک) را حساب می‌کند.
 
     ورودی: project, target, page؛ خروجی: generator.sha(…).
     فراخوانی می‌کند: part_content.
@@ -164,7 +164,7 @@ def fingerprint(project, target, page):
 
 
 def _current_theme(project):
-    """تابعِ «current theme»
+    """تمِ فعلیِ سایتِ پروژه را برمی‌گرداند؛ نبود ⇒ None.
 
     ورودی: project؛ خروجی: theme_mod.theme_for_editor(…).
     مدل‌ها ⇐ خواندن: SiteTheme.
@@ -177,7 +177,7 @@ def _current_theme(project):
 
 
 def _ctx(project, target):
-    """تابعِ «ctx»
+    """زمینهٔ رندرِ پروژه را برای هدفِ ویرایش می‌سازد.
 
     ورودی: project, target؛ خروجی: build_ctx(…).
     فراخوانی می‌کند: _current_theme.
@@ -186,7 +186,7 @@ def _ctx(project, target):
 
 
 def snapshot(design, doc, rendered_hash, label, kind, user=''):
-    """تابعِ «snapshot»
+    """یک نسخهٔ جدید (DesignVersion) از سند با برچسب و نوع ذخیره می‌کند.
 
     ورودی: design, doc, rendered_hash, label, kind, user=''.
     مدل‌ها ⇐ نوشتن: DesignVersion.
@@ -287,7 +287,7 @@ class ConflictError(ValueError):
 
 
 def status_of(design):
-    """تابعِ «status of»
+    """وضعیتِ یک طرح را برمی‌گرداند: dirty (پیش‌نویس با منتشرشده فرق دارد؟) و اطلاعاتِ نسخه.
 
     ورودی: design؛ خروجی: dict(dirty, published_at, rev).
     """

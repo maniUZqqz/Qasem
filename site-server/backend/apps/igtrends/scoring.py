@@ -54,7 +54,7 @@ def maturity(age_h: float) -> float:
 
 
 def recency(age_h: float) -> float:
-    """تابعِ «recency»
+    """ضریبِ تازگیِ پست: با گذشتِ ساعت‌ها به‌صورتِ نمایی کم می‌شود.
 
     ورودی: age_h؛ خروجی: float.
     """

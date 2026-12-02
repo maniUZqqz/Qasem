@@ -91,7 +91,7 @@ json.dump(res, open(os.path.join(d, '__result.json'), 'w'))
 
 
 def arg(name, default=None):
-    """تابعِ «arg»
+    """مقدارِ آرگومانِ خط‌فرمانِ name را برمی‌گرداند؛ نبود ⇒ default.
 
     ورودی: name, default=None؛ خروجی: مقدار.
     """

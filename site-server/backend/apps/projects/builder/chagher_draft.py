@@ -26,7 +26,7 @@ LOGO_CSS = '.nbc .nb-brand .nb-logo,.nbc .nbc-fc-logo{background:#fff;border-rad
 
 
 def _b(key, **props):
-    """تابعِ «b»
+    """بلوکِ جدیدِ نوعِ key را با ویژگی‌های props می‌سازد.
 
     ورودی: key, **props؛ خروجی: new_block(…).
     """
@@ -80,7 +80,7 @@ def blocks(logo=''):
 
 
 def _lighten(hexv, k):
-    """تابعِ «lighten»
+    """رنگِ هگز را به‌اندازهٔ k به سفید نزدیک می‌کند.
 
     ورودی: hexv, k؛ خروجی: مقدار.
     فراخوانی‌شده از: همین فایل: readable_colors.
@@ -120,7 +120,7 @@ def theme(style=DEFAULT_STYLE):
 
 
 def menu():
-    """تابعِ «menu»
+    """فهرستِ منوی پیش‌فرضِ صفحهٔ فرودِ چغر (شناسه، نشانی، برچسب).
 
     خروجی: list.
     فراخوانی‌شده از: همین فایل: build.

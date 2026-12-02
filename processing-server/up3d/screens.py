@@ -25,7 +25,7 @@ def _is_rtl(text):
 
 
 def _kw(text):
-    """تابعِ «kw»
+    """آرگومان‌های رسمِ متنِ فارسی را (اگر raqm نصب باشد) می‌سازد.
 
     ورودی: text؛ خروجی: dict(direction, language) | dict.
     فراخوانی می‌کند: _is_rtl.
@@ -36,7 +36,7 @@ def _kw(text):
 
 
 def _size(d, text, fnt):
-    """تابعِ «size»
+    """عرض و ارتفاعِ متن را با فونت می‌سنجد.
 
     ورودی: d, text, fnt؛ خروجی: tuple(3).
     فراخوانی می‌کند: _kw.
@@ -85,7 +85,7 @@ def _shape(im, op, *args, fill, **kw):
 
 
 def _gradient(size, c1, c2, angle='diag'):
-    """تابعِ «gradient»
+    """تصویرِ گرادیان با دو رنگ و زاویه می‌سازد.
 
     ورودی: size, c1, c2, angle='diag'؛ خروجی: Image.composite(…).
     فراخوانی‌شده از: همین فایل: _splash, _summary.
@@ -101,7 +101,7 @@ def _gradient(size, c1, c2, angle='diag'):
 
 
 def _shadow_card(im, box, radius, fill, blur=26, offset=14, alpha=60):
-    """تابعِ «shadow card»
+    """کارتِ سایه‌دار را روی تصویر می‌کشد.
 
     ورودی: im, box, radius, fill, blur=26, offset=14, alpha=60.
     فراخوانی‌شده از: همین فایل: _logo_tile, _splash, _cards.
@@ -125,7 +125,7 @@ def _status_bar(d, w, color):
 
 
 def _logo_tile(im, cx, cy, side, logo, initial, color):
-    """تابعِ «logo tile»
+    """کاشیِ لوگو (حرفِ اول یا تصویر) را با رنگ می‌کشد.
 
     ورودی: im, cx, cy, side, logo, initial, color.
     فراخوانی می‌کند: _shadow_card, _size, _kw.
@@ -251,7 +251,7 @@ def _summary(brand, tagline, lines, c1, c2, logo, size, cta_label):
 
 
 def _mix(a, b, t):
-    """تابعِ «mix»
+    """دو رنگِ هگز را با نسبتِ t مخلوط می‌کند.
 
     ورودی: a, b, t؛ خروجی: tuple(…).
     """

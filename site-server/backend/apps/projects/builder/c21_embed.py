@@ -142,7 +142,7 @@ def sample_warnings(rec: dict, props: dict) -> list[str]:
 
 
 def _rows(props: dict, name: str, field: str, defaults: list):
-    """تابعِ «rows»
+    """ردیف‌های قابلِ ویرایشِ بلوک را از props می‌خواند؛ نبود ⇒ defaults.
 
     ورودی: props, name, field, defaults؛ خروجی: dict.
     """
@@ -172,14 +172,14 @@ def render(r, b) -> str:
     tpl = rec["template"]
 
     def tval(m):
-        """تابعِ «tval»
+        """جایگزینِ متنِ ثابتِ شکافِ شماره‌دار با متنِ ترجمه‌شده/ویرایش‌شده.
 
         ورودی: m؛ خروجی: r.line(…).
         """
         return r.line(texts.get(int(m.group(1))) or "")
 
     def tedit(m):
-        """تابعِ «tedit»
+        """جایگزینِ نشانهٔ ویرایش‌پذیریِ شکافِ شماره‌دار برای ویرایشگرِ دیداری.
 
         ورودی: m؛ خروجی: r.ed(…).
         """
@@ -197,7 +197,7 @@ def render(r, b) -> str:
         return ' href="%s"%s' % (esc(url), ext)
 
     def img(m):
-        """تابعِ «img»
+        """جایگزینِ تصویرِ شکافِ شماره‌دار با نشانیِ تصویرِ props.
 
         ورودی: m؛ خروجی: r.img(…).
         """

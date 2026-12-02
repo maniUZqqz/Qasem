@@ -397,7 +397,7 @@ class Contact(TimeStampedModel):
         return self.name or self.phone or f"Contact #{self.pk}"
 
     def opted_out_of(self, channel: str) -> bool:
-        """تابعِ «opted out of»
+        """آیا مخاطب از کانالِ channel انصراف داده (opt-out) است؟
 
         ورودی: channel؛ خروجی: bool.
         """

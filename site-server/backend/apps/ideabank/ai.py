@@ -32,7 +32,7 @@ class AIUnavailable(RuntimeError):
 
 
 def _outage(exc) -> bool:
-    """تابعِ «outage»
+    """آیا خطا از قطعیِ سرویسِ هوش مصنوعی است (نه ورودیِ بد)؟ True/False.
 
     ورودی: exc؛ خروجی: bool.
     """
@@ -90,7 +90,7 @@ def run_bounded(key, fn, timeout: float | None = None):
             raise AIUnavailable("درخواستِ قبلیِ «ایده بساز» هنوز در صفِ سرورِ پردازش است؛ چند دقیقه بعد دوباره امتحان کنید.", parkable=True)
 
         def work():
-            """تابعِ «work»"""
+            """کارِ run_bounded را اجرا می‌کند و خطایش را به متن تبدیل می‌کند (با مهلتِ محدود)."""
             try:
                 box["value"] = fn()
             except BaseException as exc:  # noqa: BLE001 — به رشتهٔ درخواست پس داده می‌شود

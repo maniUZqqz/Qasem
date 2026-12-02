@@ -83,7 +83,7 @@ class Budget:
 
     # ---- limits ----
     def limits(self):
-        """تابعِ «limits»
+        """سقف‌های ذخیره‌شدهٔ ایمنی را (یا پیش‌فرض) برمی‌گرداند.
 
         خروجی: out.
         فراخوانی می‌کند: self._read.
@@ -118,7 +118,7 @@ class Budget:
 
     # ---- what was spent ----
     def _state(self):
-        """تابعِ «state»
+        """وضعیتِ مصرفِ بودجه را از فایل می‌خواند.
 
         خروجی: state.
         فراخوانی می‌کند: self._read.
@@ -136,7 +136,7 @@ class Budget:
         self._write("budget.json", state)
 
     def used(self, kind, window, state=None):
-        """تابعِ «used»
+        """تعدادِ دفعه‌های مصرفِ نوعِ kind را در بازهٔ window ثانیه می‌شمارد.
 
         ورودی: kind, window, state=None؛ خروجی: sum(…).
         فراخوانی می‌کند: self._state.
@@ -172,7 +172,7 @@ class Budget:
 
     # ---- the pause after "wait" ----
     def cool(self, reason, minutes=None):
-        """تابعِ «cool»
+        """برای reason (و مدتِ minutes) «خنک‌سازی» را فعال می‌کند: تا آن زمان کارِ تازه شروع نمی‌شود.
 
         ورودی: reason, minutes=None.
         فراخوانی می‌کند: self._state, self._write, self.limits.
@@ -192,7 +192,7 @@ class Budget:
         self._write("budget.json", state)
 
     def snapshot(self):
-        """تابعِ «snapshot»
+        """عکسِ لحظه‌ایِ بودجه: مصرف، سقف و خنک‌سازیِ فعال را برمی‌گرداند.
 
         خروجی: dict(limits, defaults, ranges, used, cooldown).
         فراخوانی می‌کند: self._state, self.limits, self.used.

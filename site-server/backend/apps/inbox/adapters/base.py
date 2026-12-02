@@ -158,7 +158,7 @@ class Adapter:
         return PollResult()
 
     def health(self) -> Health:  # pragma: no cover
-        """تابعِ «health»
+        """سلامتِ اتصال را می‌سنجد؛ هر آداپتور باید پیاده کند.
 
         خروجی: Health.
         خطا: NotImplementedError.
@@ -203,7 +203,7 @@ class Adapter:
         return getattr(self.connection, "config", None) or {}
 
     def too_long(self, text: str) -> str:
-        """تابعِ «too long»
+        """متنِ بلندتر از max_chars را کوتاه می‌کند (کانال‌های محدود).
 
         ورودی: text؛ خروجی: str.
         """

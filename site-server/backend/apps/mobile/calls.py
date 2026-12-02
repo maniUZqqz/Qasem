@@ -28,7 +28,7 @@ DIRECTIONS = {"in", "out", "missed", "rejected"}
 
 
 def data_dir() -> Path:
-    """تابعِ «data dir»
+    """پوشهٔ دادهٔ تماس‌ها (زیرِ NM_DATA_DIR) را برمی‌گرداند.
 
     خروجی: Path.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -191,7 +191,7 @@ def _prospect_consent(norm):
 
 
 def grant_consent(number, how, obtained_how, user=None, device=None) -> MobileCallConsent:
-    """تابعِ «grant consent»
+    """رضایتِ ضبطِ تماس را برای یک شماره ثبت می‌کند (چگونه گرفته شد، کدام دستگاه/کاربر).
 
     ورودی: number, how, obtained_how, user=None, device=None؛ خروجی: MobileCallConsent.
     مدل‌ها ⇐ نوشتن: MobileCallConsent.
@@ -214,7 +214,7 @@ def grant_consent(number, how, obtained_how, user=None, device=None) -> MobileCa
 
 
 def revoke_consent(number) -> bool:
-    """تابعِ «revoke consent»
+    """رضایتِ ضبطِ یک شماره را لغو می‌کند؛ نشان می‌دهد چیزی لغو شد یا نه.
 
     ورودی: number؛ خروجی: bool.
     مدل‌ها ⇐ نوشتن: MobileCallConsent.
@@ -297,7 +297,7 @@ def save_recording(call: MobileCall, upload, source="builtin_recorder", duration
 
 
 def audio_file(call: MobileCall) -> Path | None:
-    """تابعِ «audio file»
+    """مسیرِ فایلِ صوتیِ تماس را برمی‌گرداند؛ نبود ⇒ None.
 
     ورودی: call؛ خروجی: Path | None.
     فراخوانی می‌کند: data_dir.

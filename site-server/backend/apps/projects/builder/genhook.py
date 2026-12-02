@@ -83,7 +83,7 @@ def data(request):
 
 
 def active(project):
-    """تابعِ «active»
+    """آیا «موتورِ تولید» (اتصالِ sitedata) برای این پروژه فعال است؟
 
     ورودی: project؛ خروجی: filter(project=project…(…) | bool.
     مدل‌ها ⇐ خواندن: SiteTheme.
@@ -113,7 +113,7 @@ def site(request):
 
 
 def extra_context_processor(project):
-    """تابعِ «extra context processor»
+    """اگر موتورِ تولید فعال باشد پردازشگرِ زمینهٔ دادهٔ سایت را به تنظیماتِ جنگو اضافه می‌کند؛ وگرنه رشتهٔ خالی.
 
     ورودی: project؛ خروجی: str.
     فراخوانی می‌کند: active.
@@ -132,7 +132,7 @@ def settings_tail(project):
 
 
 def patch_base(project, text):
-    """تابعِ «patch base»
+    """اگر موتورِ تولید فعال باشد متنِ پایهٔ قالب را اصلاح می‌کند؛ وگرنه همان متن.
 
     ورودی: project, text؛ خروجی: replace(…) | text.
     فراخوانی می‌کند: active.
@@ -153,7 +153,7 @@ def menu_items(project):
 
 
 def items_from(rows, pages):
-    """تابعِ «items from»
+    """ردیف‌های منو را به آیتم‌های منوی سایت (با نشانیِ صفحه‌ها) تبدیل می‌کند.
 
     ورودی: rows, pages؛ خروجی: out | list.
     فراخوانی‌شده از: همین فایل: menu_items, tree_from؛ فایل‌های دیگر: projects/builder/canvas.py؛
@@ -188,7 +188,7 @@ def tree_from(rows, pages):
 
 
 def menu_tree(project):
-    """تابعِ «menu tree»
+    """درختِ منوی سایتِ پروژه را (از صفحه‌ها و تمِ سایت) می‌سازد.
 
     ورودی: project؛ خروجی: tree_from(…).
     مدل‌ها ⇐ خواندن: Page، SiteTheme.

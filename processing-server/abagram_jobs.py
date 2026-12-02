@@ -163,7 +163,7 @@ def write_json(path, data):
 
 
 def pid_alive(pid):
-    """تابعِ «pid alive»
+    """آیا فرایندِ pid زنده است؟
 
     ورودی: pid؛ خروجی: bool.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه، اجرای فرایندِ خارجی.
@@ -195,7 +195,7 @@ def kill_pid(pid):
 
 
 def port_is_free(port, host="127.0.0.1"):
-    """تابعِ «port is free»
+    """آیا پورتِ port روی host آزاد است؟
 
     ورودی: port, host='127.0.0.1'؛ خروجی: bool.
     """
@@ -334,7 +334,7 @@ def fetch_site_proxy(agent, opener=urllib.request.urlopen, timeout=15):
 # ───────────────────────────────────────────── the browser
 
 def edge_paths(env=None):
-    """تابعِ «edge paths»
+    """مسیرهای محتملِ Microsoft Edge را از محیط برمی‌گرداند.
 
     ورودی: env=None؛ خروجی: out.
     فراخوانی‌شده از: همین فایل: find_browser.
@@ -349,7 +349,7 @@ def edge_paths(env=None):
 
 
 def chrome_paths(env=None):
-    """تابعِ «chrome paths»
+    """مسیرهای محتملِ Google Chrome را از محیط برمی‌گرداند.
 
     ورودی: env=None؛ خروجی: out.
     فراخوانی‌شده از: همین فایل: find_browser.
@@ -423,7 +423,7 @@ def pack_fits():
 
 
 def venv_ready(layout, run=subprocess.run):
-    """تابعِ «venv ready»
+    """آیا محیطِ مجازیِ اباگرام آماده است؟ (نشانگرِ نصب سالم)
 
     ورودی: layout, run=subprocess.run؛ خروجی: bool.
     فراخوانی می‌کند: read_json, lock_spec.
@@ -604,7 +604,7 @@ class Client:
         return self.call("POST", path, body, timeout=timeout)
 
     def status(self):
-        """تابعِ «status»
+        """وضعیتِ سرویسِ اباگرام را از /api/status می‌خواند.
 
         خروجی: d.
         خطا: ServiceDown.
@@ -680,7 +680,7 @@ class Service:
 
     # ---- the report the node sends with every heartbeat (cheap: no network)
     def client(self):
-        """تابعِ «client»
+        """کلاینتِ HTTPِ سرویس را (پس از دانستنِ پورت و توکن) برمی‌گرداند؛ نبود ⇒ None.
 
         خروجی: Client(…) | None.
         """
@@ -707,7 +707,7 @@ class Service:
         return None
 
     def report(self):
-        """تابعِ «report»
+        """وضعیتِ فعلیِ سرویس را برای گزارش به سایت می‌سازد.
 
         خروجی: rep.
         فراخوانی می‌کند: self.problem, read_json.
@@ -740,7 +740,7 @@ class Service:
         self.stop_flag = True
 
     def _loop(self):
-        """تابعِ «loop»
+        """حلقهٔ نگهبانیِ سرویس: راه‌اندازی، پایش و تلاشِ دوباره تا توقف.
 
         اثر جانبی: انتظار (sleep).
         فراخوانی می‌کند: self.tick, self._fail.
@@ -812,7 +812,7 @@ class Service:
         self.step = text
 
     def _fail(self, code, text, keep_state=False):
-        """تابعِ «fail»
+        """خطای سرویس را اعلام می‌کند (کد، متن)؛ فقط بارِ اول برای هر کد گزارش می‌شود.
 
         ورودی: code, text, keep_state=False.
         فراخوانی‌شده از: متدهای همین کلاس: _loop, tick, _ensure_running, _start.
@@ -828,7 +828,7 @@ class Service:
 
     # ---- installing
     def _installed(self):
-        """تابعِ «installed»
+        """آیا سرویس نصب شده است؟ (محیطِ مجازی آماده)
 
         خروجی: venv_ready(…).
         فراخوانی می‌کند: venv_ready.
@@ -874,7 +874,7 @@ class Service:
         return read_json(self.layout.service_file, {}) or {}
 
     def _env(self):
-        """تابعِ «env»
+        """محیطِ اجرای زیرفرایندِ سرویس را (از محیطِ فعلی) می‌سازد.
 
         خروجی: env.
         فراخوانی‌شده از: متدهای همین کلاس: _start.
@@ -1078,7 +1078,7 @@ class Service:
         return self.reach
 
     def test_reach(self):
-        """تابعِ «test reach»
+        """دسترسی‌پذیریِ سرویس را اجباراً (بدونِ کش) می‌سنجد.
 
         خروجی: self._maybe_reach(…).
         فراخوانی می‌کند: self._maybe_reach.
@@ -1167,7 +1167,7 @@ def page_room(summary, margin=BUDGET_MARGIN):
 
 
 def stopped(code, message, **extra):
-    """تابعِ «stopped»
+    """نتیجهٔ «متوقف‌شده» را {code, message, …} می‌سازد.
 
     ورودی: code, message, **extra؛ خروجی: dict(…).
     فراخوانی‌شده از: همین فایل: gate, read_one, scrape, _run_scrape.
@@ -1332,7 +1332,7 @@ def scrape(client, accounts, *, max_accounts=5, pace=DEFAULT_PACE_S, fresh=True,
 # ───────────────────────────────────────────── job handlers
 
 def _rng_from(payload):
-    """تابعِ «rng from»
+    """از payload یک مولدِ تصادفیِ قابلِ تکرار (بر پایهٔ seed) می‌سازد.
 
     ورودی: payload؛ خروجی: random.Random(…).
     فراخوانی‌شده از: همین فایل: _run_scrape.
@@ -1385,7 +1385,7 @@ def _run_scrape(job, agent, service=None, sleep=time.sleep):
         pace = DEFAULT_PACE_S
 
     def progress(fraction, message):
-        """تابعِ «progress»
+        """پیشرفتِ کسری از کارِ خزش را به بازهٔ ۵٪..۹۵٪ کارِ نود نگاشت می‌کند.
 
         ورودی: fraction, message.
         """
@@ -1443,7 +1443,7 @@ def run_health(job, agent, service=None, sleep=time.sleep):
 # ───────────────────────────────────────────── registration into agent.py (one guarded line there)
 
 def caps_for(agent):
-    """تابعِ «caps for»
+    """توانایی‌های اباگرام را برای عامل (agent) از سرویسِ آن برمی‌گرداند.
 
     ورودی: agent؛ خروجی: dict(instagram, abagram).
     فراخوانی می‌کند: get_service.
@@ -1485,7 +1485,7 @@ def register(agent):
 # ───────────────────────────────────────────── command line (Open-Abagram.bat)
 
 def _layout_from_here():
-    """تابعِ «layout from here»
+    """چینشِ پوشه‌ها را بر پایهٔ محلِ همین فایل می‌سازد.
 
     خروجی: Layout(…).
     فراخوانی‌شده از: همین فایل: main؛ فایل‌های دیگر: processing/crawl_jobs.py.
@@ -1516,7 +1516,7 @@ class SiteShim:
         self._site = (os.environ.get("NM_SITE") or cfg.get("site") or "").rstrip("/")
 
     def site_base(self):
-        """تابعِ «site base»
+        """نشانیِ سایتِ NM را برای کلاینتِ اباگرام برمی‌گرداند.
 
         خروجی: self._site.
         """
@@ -1524,7 +1524,7 @@ class SiteShim:
 
 
 def cli_check_packages(layout):
-    """تابعِ «cli check packages»
+    """خطِ فرمان: آیا بسته‌های لازمِ اباگرام نصب‌اند؟ (کدِ خروج ۰ = بله)
 
     ورودی: layout؛ خروجی: int.
     فراخوانی می‌کند: venv_ready.
@@ -1547,7 +1547,7 @@ def cli_install_packages(layout):
 
 
 def cli_check_browser(layout):
-    """تابعِ «cli check browser»
+    """خطِ فرمان: آیا مرورگرِ لازم پیدا می‌شود؟ (کدِ خروج ۰ = بله)
 
     ورودی: layout؛ خروجی: int.
     فراخوانی می‌کند: find_browser.
@@ -1558,7 +1558,7 @@ def cli_check_browser(layout):
 
 
 def cli_install_browser(layout):
-    """تابعِ «cli install browser»
+    """خطِ فرمان: مرورگر را در صورتِ نبودن نصب می‌کند.
 
     ورودی: layout؛ خروجی: int.
     فراخوانی می‌کند: ensure_browser.

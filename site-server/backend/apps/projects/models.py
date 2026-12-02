@@ -20,7 +20,7 @@ from django.utils.text import slugify
 
 
 def _snake(name):
-    """تابعِ «snake»
+    """نام را به snake_case می‌برد.
 
     ورودی: name؛ خروجی: re.sub('_+', '_', s).strip(…) | str.
     فراخوانی‌شده از: همین فایل: _camel.
@@ -31,7 +31,7 @@ def _snake(name):
 
 
 def _camel(name):
-    """تابعِ «camel»
+    """نام را به CamelCase می‌برد.
 
     ورودی: name؛ خروجی: ''.join(…) | str.
     فراخوانی می‌کند: _snake.
@@ -45,7 +45,7 @@ def _lines(text):
 
 
 def _csv(text):
-    """تابعِ «csv»
+    """رشتهٔ جداشده با کاما (، یا ,) را به فهرستِ مقدارهای پاک تبدیل می‌کند.
 
     ورودی: text؛ خروجی: list.
     """

@@ -20,7 +20,7 @@ STALE_MINUTES = 25
 
 
 def _project(slug):
-    """تابعِ «project»
+    """پروژهٔ slug را برمی‌گرداند؛ نبود ⇒ ۴۰۴.
 
     ورودی: slug؛ خروجی: get_object_or_404(…).
     """
@@ -76,7 +76,7 @@ def start_job(site, kind, user='', payload=None):
 
 
 def _cert_days(text):
-    """تابعِ «cert days»
+    """روزهای باقی‌ماندهٔ گواهی را از متنِ تاریخِ پایان برمی‌گرداند؛ خطا ⇒ None.
 
     ورودی: text؛ خروجی: tuple(2).
     فراخوانی‌شده از: همین فایل: site_json.
@@ -92,7 +92,7 @@ ERROR_LINE = re.compile(r'error|exception|traceback|critical|failed|killed|memor
 
 
 def _recent_errors(site):
-    """تابعِ «recent errors»
+    """آخرین خطاهای کارهای انتشارِ سایت را برمی‌گرداند.
 
     ورودی: site؛ خروجی: مقدار.
     فراخوانی‌شده از: همین فایل: site_json.
@@ -105,7 +105,7 @@ def _recent_errors(site):
 
 
 def _pending_changes(site):
-    """تابعِ «pending changes»
+    """آیا از آخرین انتشار تغییری مانده است؟ (فهرستِ تغییرهای منتشرنشده)
 
     ورودی: site؛ خروجی: list.
     مدل‌ها ⇐ خواندن: Design.
@@ -118,7 +118,7 @@ def _pending_changes(site):
 
 
 def _other_drafts(site):
-    """تابعِ «other drafts»
+    """پیش‌نویس‌های دیگرِ پروژه را که از منتشرشده فرق دارند برمی‌گرداند.
 
     ورودی: site؛ خروجی: out.
     مدل‌ها ⇐ خواندن: Design.
@@ -217,14 +217,15 @@ def do_publish(request, slug):
 
 
 def _simple(kind, need_published=True):
-    """تابعِ «simple»
+    """سازندهٔ viewهای ساده: برای نوعِ کارِ kind یک view می‌سازد که کار را شروع می‌کند.
 
     ورودی: kind, need_published=True؛ خروجی: view | Response(…) | err.
     فراخوانی می‌کند: _project, start_job, _job_json.
     """
     @studio_api('POST')
     def view(request, slug):
-        """تابعِ «view»"""
+        """POST: کارِ kind را برای سایتِ پروژه شروع می‌کند (۲۰۲)؛ سایتِ منتشرنشده ⇒ خطا (اگر لازم
+        باشد منتشر شده باشد)."""
         # ورودی: request, slug؛ خروجی: Response(…) | err | bad(…).
         # فراخوانی می‌کند: _project, start_job, _job_json.
         p = _project(slug)

@@ -14,7 +14,7 @@ _DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890
 
 
 def ascii_digits(value) -> str:
-    """تابعِ «ascii digits»
+    """ارقامِ فارسی/عربی را به لاتین تبدیل می‌کند.
 
     ورودی: value؛ خروجی: str.
     """

@@ -16,7 +16,7 @@ from .whatsapp import WhatsAppAdapter
 
 
 def _registry() -> dict[str, type[Adapter]]:
-    """تابعِ «registry»
+    """ثبتِ آداپتورها را (با import تنبل) می‌سازد: {کلیدِ کانال: کلاس}.
 
     خروجی: dict[str, type[Adapter]].
     فراخوانی‌شده از: همین فایل: adapter_class, by_slug.
@@ -34,7 +34,7 @@ def _registry() -> dict[str, type[Adapter]]:
 
 
 def adapter_class(key: str) -> type[Adapter] | None:
-    """تابعِ «adapter class»
+    """کلاسِ آداپتورِ کلیدِ کانال را برمی‌گرداند؛ ناشناخته ⇒ None.
 
     ورودی: key؛ خروجی: type[Adapter] | None.
     فراخوانی می‌کند: _registry.
@@ -45,7 +45,7 @@ def adapter_class(key: str) -> type[Adapter] | None:
 
 
 def by_slug(slug: str) -> type[Adapter] | None:
-    """تابعِ «by slug»
+    """کلاسِ آداپتور را از slug ِ کانال پیدا می‌کند؛ نبود ⇒ None.
 
     ورودی: slug؛ خروجی: type[Adapter] | None.
     فراخوانی می‌کند: _registry.
@@ -58,7 +58,7 @@ def by_slug(slug: str) -> type[Adapter] | None:
 
 
 def for_connection(connection) -> Adapter | None:
-    """تابعِ «for connection»
+    """آداپتورِ مناسبِ یک اتصال (ChannelConnection) را می‌سازد؛ نوعِ ناشناخته ⇒ None.
 
     ورودی: connection؛ خروجی: Adapter | None.
     فراخوانی می‌کند: adapter_class.

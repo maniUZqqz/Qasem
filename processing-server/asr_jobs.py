@@ -48,7 +48,7 @@ SUPPORT_FILES = ("config.json", "tokenizer.json")
 
 
 def model_dir(data, name):
-    """تابعِ «model dir»
+    """پوشهٔ مدلِ faster-whisperِ name در دادهٔ نود.
 
     ورودی: data, name؛ خروجی: os.path.join(…).
     """
@@ -56,7 +56,7 @@ def model_dir(data, name):
 
 
 def model_ready(data, name):
-    """تابعِ «model ready»
+    """آیا مدلِ name کامل دانلود شده است؟
 
     ورودی: data, name؛ خروجی: all(…) | bool.
     فراخوانی می‌کند: model_dir.
@@ -90,7 +90,7 @@ def pick_model(data, wanted):
 
 
 def worker_command(py, audio, mdir, out, language, words, vad, cpu_model_dir=None):
-    """تابعِ «worker command»
+    """فرمانِ اجرای کارگرِ گفتار به متن را (پایتون، صدا، پوشهٔ مدل، خروجی، زبان…) می‌سازد.
 
     ورودی: py, audio, mdir, out, language, words, vad, cpu_model_dir=None؛ خروجی: cmd.
     فراخوانی‌شده از: همین فایل: run؛ آزمون‌ها.

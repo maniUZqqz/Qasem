@@ -30,7 +30,7 @@ class MobileError(Exception):
 
 
 def client_ip(request) -> str | None:
-    """تابعِ «client ip»
+    """نشانیِ IPِ کلاینت (X-Forwarded-For یا REMOTE_ADDR) را برمی‌گرداند.
 
     ورودی: request؛ خروجی: str | None.
     """
@@ -251,7 +251,7 @@ def log_action(request, action: str, target: str = "", params: dict | None = Non
 
 
 def require_fields(data, *names):
-    """تابعِ «require fields»
+    """اگر هر کدام از فیلدهای لازم در data نباشد خطای ۴۰۰ می‌دهد.
 
     ورودی: data, *names.
     خطا: MobileError.

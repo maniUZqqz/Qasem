@@ -34,7 +34,7 @@ class BatchError(ValueError):
 
 
 def _int(value, lo=0, hi=10 ** 13):
-    """تابعِ «int»
+    """مقدار را به عددِ صحیحِ محدود به [lo, hi] تبدیل می‌کند؛ نامعتبر ⇒ ۰.
 
     ورودی: value, lo=0, hi=10 ** 13؛ خروجی: v | None.
     """
@@ -48,7 +48,7 @@ def _int(value, lo=0, hi=10 ** 13):
 
 
 def _text(value, limit):
-    """تابعِ «text»
+    """مقدار را به متن تبدیل و تا limit نویسه کوتاه می‌کند.
 
     ورودی: value, limit؛ خروجی: مقدار.
     """

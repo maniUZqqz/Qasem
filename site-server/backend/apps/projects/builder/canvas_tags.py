@@ -20,7 +20,7 @@ def fake_url(*args, **kwargs):
 
 @register.simple_tag(name='static')
 def fake_static(*args, **kwargs):
-    """تابعِ «fake static»
+    """جایگزینِ تگِ static در بوم: همیشه «#» (بدونِ فایلِ واقعی).
 
     ورودی: *args, **kwargs؛ خروجی: str.
     """

@@ -39,7 +39,7 @@ HOWTO_FA = ('از «components» فقط همان‌هایی را که لازم �
 
 
 def _words(text):
-    """تابعِ «words»
+    """واژه‌های (فارسی/لاتین) متن را به‌صورتِ مجموعه برمی‌گرداند.
 
     ورودی: text؛ خروجی: set.
     """
@@ -135,7 +135,7 @@ def style_brief(key):
 
 
 def _size(payload):
-    """تابعِ «size»
+    """اندازهٔ JSONِ فشردهٔ payload را (به نویسه) حساب می‌کند.
 
     ورودی: payload؛ خروجی: len(…).
     """
@@ -280,7 +280,7 @@ def product_query(brief):
 
 
 def _cut(text, n=GUIDE_FIELD):
-    """تابعِ «cut»
+    """متن را فشرده و تا n نویسه کوتاه می‌کند.
 
     ورودی: text, n=GUIDE_FIELD؛ خروجی: text.
     """

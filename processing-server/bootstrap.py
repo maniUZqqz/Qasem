@@ -77,7 +77,7 @@ def parse_req(req):
 
 
 def _vkey(v):
-    """تابعِ «vkey»
+    """نسخه را به کلیدِ قابلِ مقایسه (فهرستِ عددها) تبدیل می‌کند.
 
     ورودی: v؛ خروجی: parts.
     فراخوانی‌شده از: همین فایل: satisfied.
@@ -89,7 +89,7 @@ def _vkey(v):
 
 
 def satisfied(installed, op, wanted):
-    """تابعِ «satisfied»
+    """آیا نسخهٔ نصب‌شده شرطِ (op، wanted) را برآورده می‌کند؟ نصب‌نبودن ⇒ False.
 
     ورودی: installed, op, wanted؛ خروجی: {'>=': a >= b, '<=': a <= b, '>': a > b,…(…) | bool.
     فراخوانی می‌کند: _vkey.
@@ -147,14 +147,14 @@ class Ctx:
         return bool(self.exempt) or bool(self.download_allowed())
 
     def path(self, *parts):
-        """تابعِ «path»
+        """مسیری زیرِ پوشهٔ دادهٔ نود می‌سازد.
 
         ورودی: *parts؛ خروجی: os.path.join(…).
         """
         return os.path.join(self.data, *parts)
 
     def venv_dir(self, name):
-        """تابعِ «venv dir»
+        """پوشهٔ محیطِ مجازیِ name را برمی‌گرداند.
 
         ورودی: name؛ خروجی: self.path(…).
         فراخوانی می‌کند: self.path.
@@ -162,7 +162,7 @@ class Ctx:
         return self.path("venvs", name)
 
     def venv_python(self, name):
-        """تابعِ «venv python»
+        """مسیرِ پایتونِ محیطِ مجازیِ name را (ویندوز/لینوکس) برمی‌گرداند.
 
         ورودی: name؛ خروجی: str | p.
         فراخوانی می‌کند: self.venv_dir.
@@ -185,7 +185,7 @@ class Ctx:
         last_out = [time.time()]
 
         def reader():
-            """تابعِ «reader»"""
+            """خروجیِ زیرفرایند را خط‌به‌خط می‌خواند و به لاگ/پیشرفت می‌فرستد."""
             for line in p.stdout:
                 line = line.rstrip()
                 if line:
@@ -267,7 +267,7 @@ DIST_PROBE = (
 
 
 def installed_versions(ctx, py, names):
-    """تابعِ «installed versions»
+    """نسخهٔ نصب‌شدهٔ بسته‌های names را در محیطِ py می‌پرسد.
 
     ورودی: ctx, py, names؛ خروجی: dict.
     فراخوانی می‌کند: norm.
@@ -361,7 +361,7 @@ def _pip_install(ctx, item):
 
 
 def _sha256_file(path, chunk=1 << 20):
-    """تابعِ «sha 256 file»
+    """هشِ SHA-256 فایل را (تکه‌تکه) حساب می‌کند.
 
     ورودی: path, chunk=1 << 20؛ خروجی: h.hexdigest(…).
     فراخوانی‌شده از: همین فایل: _archive_install.
@@ -375,7 +375,7 @@ def _sha256_file(path, chunk=1 << 20):
 
 
 def _source_urls(ctx, sources):
-    """تابعِ «source urls»
+    """نشانی‌های دانلودِ یک منبع را (آینه‌ها و اصلی) به ترتیبِ تلاش برمی‌گرداند.
 
     ورودی: ctx, sources؛ خروجی: urls.
     فراخوانی‌شده از: همین فایل: _archive_install, _files_install.
@@ -413,7 +413,7 @@ def _fetch_any(ctx, urls, dest, size=None, sha256=None, label=None):
 
 
 def _marker(path):
-    """تابعِ «marker»
+    """فایلِ نشانگرِ نصب را می‌خواند؛ نبود ⇒ None.
 
     ورودی: path؛ خروجی: dict | json.load(…).
     """
@@ -630,7 +630,7 @@ def _cmd_install(ctx, item):
 
 
 def _expand(ctx, cmd):
-    """تابعِ «expand»
+    """دستور را با جایگزینیِ متغیرها (مسیرها…) گسترش می‌دهد.
 
     ورودی: ctx, cmd؛ خروجی: out.
     فراخوانی‌شده از: همین فایل: _cmd_check, _cmd_install.
@@ -678,7 +678,7 @@ def load_specs(folder):
 
 
 def applicable(spec, ctx):
-    """تابعِ «applicable»
+    """آیا مشخصهٔ نصب برای این ماشین کاربرد دارد؟ (مثلاً نیازِ GPU)
 
     ورودی: spec, ctx؛ خروجی: tuple(2).
     """
@@ -776,14 +776,14 @@ class Bootstrap:
 
     # ---- the work
     def reload(self):
-        """تابعِ «reload»
+        """مشخصه‌های نصب را از دیسک دوباره می‌خواند.
 
         فراخوانی می‌کند: load_specs.
         """
         self.specs, self.spec_errors = load_specs(self.specs_dir)
 
     def feature_ready(self, feature):
-        """تابعِ «feature ready»
+        """آیا قابلیتِ feature آماده (همهٔ آیتم‌هایش نصب) است؟
 
         ورودی: feature؛ خروجی: all(…) | bool.
         فراخوانی می‌کند: applicable, self.item_state.
@@ -812,7 +812,7 @@ class Bootstrap:
         return not spec.get("respect_window") and spec["feature"] not in (self.state.get("_ready_once") or {})
 
     def _remember_ready(self, feature):
-        """تابعِ «remember ready»
+        """آمادگیِ یک قابلیت را در حافظه/فایل به‌خاطر می‌سپارد.
 
         ورودی: feature.
         فراخوانی می‌کند: self._save.
@@ -832,7 +832,7 @@ class Bootstrap:
         ctx = self.ctx
 
         def say(msg, frac=None):
-            """تابعِ «say»
+            """پیامِ پیشرفتِ نصبِ یک آیتم را در وضعیت ثبت می‌کند.
 
             ورودی: msg, frac=None.
             """
@@ -875,7 +875,7 @@ class Bootstrap:
         return True
 
     def _fail(self, f, iid, st, msg):
-        """تابعِ «fail»
+        """نصبِ آیتم را ناموفق ثبت می‌کند؛ شمارِ تلاش‌ها را زیاد می‌کند.
 
         ورودی: f, iid, st, msg.
         فراخوانی می‌کند: self._set.
@@ -921,7 +921,7 @@ class Bootstrap:
         return pending
 
     def loop(self):
-        """تابعِ «loop»
+        """حلقهٔ اصلیِ نصبِ خودکار: آیتم‌های ناقص را یکی‌یکی نصب می‌کند تا توقف.
 
         فراخوانی می‌کند: self.run_once.
         """

@@ -35,7 +35,7 @@ _LATIN = re.compile(r"[A-Za-z]")
 
 # ───────────────────────────────────────────────────────────────── رنگ
 def _hex_to_rgb(h: str):
-    """تابعِ «hex to rgb»
+    """رنگِ هگز را به (R, G, B) تبدیل می‌کند.
 
     ورودی: h؛ خروجی: tuple(3) | tuple(…).
     فراخوانی‌شده از: همین فایل: _button_like, _theme_for؛ فایل‌های دیگر: img2code/uidesign.py؛
@@ -51,7 +51,7 @@ def _hex_to_rgb(h: str):
 
 
 def _rgb_to_hex(c) -> str:
-    """تابعِ «rgb to hex»
+    """(R, G, B) را به هگزِ کوچکِ #rrggbb تبدیل می‌کند (با گرد و محدودسازیِ ۰..۲۵۵).
 
     ورودی: c؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: _theme_for.
@@ -60,12 +60,12 @@ def _rgb_to_hex(c) -> str:
 
 
 def _lum(c) -> float:
-    """تابعِ «lum»
+    """درخشندگیِ یک رنگ را (فرمولِ نسبی) حساب می‌کند.
 
     ورودی: c؛ خروجی: float.
     """
     def f(v):
-        """تابعِ «f»
+        """تابعِ کمکیِ درخشندگی: مؤلفهٔ ۰..۲۵۵ را خطی می‌کند.
 
         ورودی: v؛ خروجی: مقدار.
         """
@@ -82,7 +82,7 @@ def _contrast(a, b) -> float:
 
 
 def _dist(a, b) -> float:
-    """تابعِ «dist»
+    """بیشینهٔ تفاوتِ کانال‌های دو رنگ (فاصلهٔ چبیشف).
 
     ورودی: a, b؛ خروجی: float.
     """
@@ -90,7 +90,7 @@ def _dist(a, b) -> float:
 
 
 def _valid_hex(h) -> Optional[str]:
-    """تابعِ «valid hex»
+    """هگزِ معتبر را با حروفِ کوچک برمی‌گرداند؛ نامعتبر ⇒ None.
 
     ورودی: h؛ خروجی: Optional[str].
     فراخوانی‌شده از: همین فایل: _button_like, _theme_for, map_tree.
@@ -175,7 +175,7 @@ def _cy(b): return b[1] + b[3] / 2.0
 
 
 def _union(boxes):
-    """تابعِ «union»
+    """کوچک‌ترین کادری را که همهٔ کادرهای boxes را می‌پوشاند برمی‌گرداند.
 
     ورودی: boxes؛ خروجی: list.
     فراخوانی می‌کند: _x1, _y1.
@@ -188,7 +188,7 @@ def _union(boxes):
 
 
 def _overlap_y(a, b) -> float:
-    """تابعِ «overlap y»
+    """میزانِ هم‌پوشانیِ عمودیِ دو کادر.
 
     ورودی: a, b؛ خروجی: float.
     فراخوانی می‌کند: _y1.
@@ -197,7 +197,7 @@ def _overlap_y(a, b) -> float:
 
 
 def _inside(inner, outer, tol=3) -> bool:
-    """تابعِ «inside»
+    """آیا کادرِ inner داخلِ outer (با تحملِ tol پیکسل) است؟
 
     ورودی: inner, outer, tol=3؛ خروجی: bool.
     فراخوانی می‌کند: _x1, _y1.
@@ -232,7 +232,7 @@ def _clean_text(s: Any) -> str:
 
 
 def _html_p(text: str) -> str:
-    """تابعِ «html p»
+    """متن را به <p> با escape و جهتِ مناسب تبدیل می‌کند.
 
     ورودی: text؛ خروجی: str.
     فراخوانی می‌کند: _wrap_ltr.
@@ -323,7 +323,7 @@ def _collect(node, out_cards, leaves, dividers, nav_header, nav_footer, depth=0)
 
 
 def _contained_leaves(card, leaves):
-    """تابعِ «contained leaves»
+    """برگ‌هایی (leaves) را که داخلِ کادرِ کارت‌اند برمی‌گرداند.
 
     ورودی: card, leaves؛ خروجی: list.
     فراخوانی می‌کند: _inside.
@@ -397,7 +397,7 @@ class Mapper:
         texts = []
 
         def walk(n):
-            """تابعِ «walk»
+            """درخت را می‌پیماید و فونتِ گره‌های متنی را برای نگاشتِ تایپوگرافی جمع می‌کند.
 
             ورودی: n.
             فراخوانی می‌کند: _clean_text.
@@ -430,7 +430,7 @@ class Mapper:
         return "crop:" + key
 
     def block(self, btype, children=None, style=None, **props):
-        """تابعِ «block»
+        """یک بلوکِ سایت‌ساز (btype) با فرزندان، سبک و ویژگی‌ها می‌سازد.
 
         ورودی: btype, children=None, style=None, **props؛ خروجی: new_block(…).
         """
@@ -583,7 +583,7 @@ class Mapper:
 
     # ── ورودی‌ها + دکمهٔ کنارشان ⇒ فرمِ تماس
     def form_block(self, inputs, buttons, title=None, text=None):
-        """تابعِ «form block»
+        """بلوکِ فرم (ورودی‌ها، دکمه‌ها، عنوان و متن) را می‌سازد.
 
         ورودی: inputs, buttons, title=None, text=None؛ خروجی: self.block(…).
         فراخوانی می‌کند: self.block, _label_of, _clean_text.
@@ -605,7 +605,7 @@ class Mapper:
 
     # ── یک واحد (برگ یا کارت) ⇒ بلوک(ها)
     def unit_blocks(self, it: Item, ref) -> list:
-        """تابعِ «unit blocks»
+        """آیتم (برگ، کارت…) را به یک یا چند بلوکِ سایت‌ساز نگاشت می‌کند.
 
         ورودی: it, ref؛ خروجی: list.
         فراخوانی می‌کند: self.leaf_blocks, self.card_flat, self.card_column, self.block.
@@ -626,7 +626,7 @@ class Mapper:
         return [self.block("columns", children=[col], count=1, ratio="equal", gap=0, valign="start")]
 
     def card_flat(self, it: Item) -> list:
-        """تابعِ «card flat»
+        """کارتِ تخت را (با توجه به مساحتش) به بلوک‌ها نگاشت می‌کند.
 
         ورودی: it؛ خروجی: list.
         فراخوانی می‌کند: self.items_blocks, _build_items, _inside.
@@ -749,7 +749,7 @@ class Mapper:
     # ── برشِ XY: بزرگ‌ترین فاصلهٔ خالی (افقی یا عمودی) تعیین می‌کند چیدمان «ستون‌ها» است یا «زیرِ هم»
     @staticmethod
     def _gaps(items, axis):
-        """تابعِ «gaps»
+        """فاصله‌های خالیِ میانِ آیتم‌ها را در امتدادِ محورِ axis حساب می‌کند.
 
         ورودی: items, axis؛ خروجی: out.
         فراخوانی‌شده از: متدهای همین کلاس: xy.
@@ -966,7 +966,7 @@ class Mapper:
             extra_menu = []
             if btns:
                 def _bg_lum(n):
-                    """تابعِ «bg lum»
+                    """درخشندگیِ پس‌زمینهٔ گره را برمی‌گرداند (برای تشخیصِ هدرِ تیره/روشن).
 
                     ورودی: n؛ خروجی: _lum(…).
                     فراخوانی می‌کند: _valid_hex, _lum, _hex_to_rgb.
@@ -1003,7 +1003,7 @@ class Mapper:
 
 
 def _overlap_x(a, b) -> float:
-    """تابعِ «overlap x»
+    """میزانِ هم‌پوشانیِ افقیِ دو کادر.
 
     ورودی: a, b؛ خروجی: float.
     فراخوانی می‌کند: _x1.
@@ -1013,7 +1013,7 @@ def _overlap_x(a, b) -> float:
 
 # ───────────────────────────────────────────────────────────────── پوسته
 def _content_width(m: Mapper) -> float:
-    """تابعِ «content width»
+    """عرضِ محتوای اصلیِ صفحه را از کادرِ آیتم‌ها حساب می‌کند.
 
     ورودی: m؛ خروجی: float.
     فراخوانی می‌کند: _x1.
@@ -1045,7 +1045,7 @@ def _theme_for(m: Mapper, page_bg: str, tree: dict) -> dict:
     surf: Counter = Counter()
 
     def walk(n):
-        """تابعِ «walk»
+        """درخت را می‌پیماید تا رنگِ دکمه‌ها را برای تمِ سایت بیابد.
 
         ورودی: n.
         فراخوانی می‌کند: _valid_hex, _lum, _hex_to_rgb.
@@ -1102,7 +1102,7 @@ def _theme_for(m: Mapper, page_bg: str, tree: dict) -> dict:
 
 # ───────────────────────────────────────────────────────────────── نوارها
 def _bands(items, scale):
-    """تابعِ «bands»
+    """آیتم‌ها را به نوارهای افقی (bands) بر پایهٔ جای عمودی گروه‌بندی می‌کند.
 
     ورودی: items, scale؛ خروجی: bands.
     فراخوانی می‌کند: _y1.
@@ -1123,7 +1123,7 @@ def _bands(items, scale):
 
 
 def _fallback_section(m: Mapper, leaves) -> Optional[dict]:
-    """تابعِ «fallback section»
+    """اگر نگاشتِ عادی بخشی نساخت، یک بخشِ جایگزین از برگ‌ها می‌سازد؛ نبودنِ برگ ⇒ None.
 
     ورودی: m, leaves؛ خروجی: Optional[dict].
     فراخوانی‌شده از: همین فایل: map_tree.

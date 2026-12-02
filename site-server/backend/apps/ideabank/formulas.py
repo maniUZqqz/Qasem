@@ -190,7 +190,7 @@ def _fact_fits(f: Formula, fact: str) -> bool:
 
 
 def _rot(seed: str) -> int:
-    """تابعِ «rot»
+    """عددِ چرخشِ پایدار از روی یک seed (هشِ SHA-256) برای انتخابِ فرمول.
 
     ورودی: seed؛ خروجی: int.
     """
@@ -208,7 +208,7 @@ def _render(f: Formula, *, m: str, a: str, s: str, fact: str = "") -> dict:
     hook = f.hook if short or "{f}" not in f.hook else (f.long_hook or f.hook)
 
     def sub(text: str) -> str:
-        """تابعِ «sub»
+        """جایگزینِ {m}، {a}، … در متنِ فرمول با مقدارهای انتخاب‌شده.
 
         ورودی: text؛ خروجی: str.
         """

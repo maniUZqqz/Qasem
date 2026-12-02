@@ -23,7 +23,7 @@ class Refused(Exception):
 
 
 def _when(rec):
-    """تابعِ «when»
+    """زمانِ یک رکورد را برمی‌گرداند؛ خطا ⇒ 0.
 
     ورودی: rec؛ خروجی: None | t.
     فراخوانی‌شده از: همین فایل: _newer.
@@ -44,7 +44,7 @@ def _newer(theirs, ours):
 
 
 def _name(value):
-    """تابعِ «name»
+    """نامِ کاربریِ معتبر را با حروفِ کوچک برمی‌گرداند؛ نامعتبر ⇒ None.
 
     ورودی: value؛ خروجی: value.lower(…).
     """
@@ -52,7 +52,7 @@ def _name(value):
 
 
 def _small(rec):
-    """تابعِ «small»
+    """آیا رکورد یک dictِ کوچک (زیرِ سقفِ حجم) است؟
 
     ورودی: rec؛ خروجی: isinstance(…) | bool.
     """
@@ -91,7 +91,7 @@ def _profile(store, rec, counts):
 
 
 def _section(sec, name, rec, counts):
-    """تابعِ «section»
+    """یک بخشِ JSONِ واردشده را ادغام می‌کند (تازه‌تر می‌ماند) و شمارنده‌ها را به‌روز می‌کند.
 
     ورودی: sec, name, rec, counts.
     فراخوانی می‌کند: _newer, _save_as_is, _small.
@@ -104,7 +104,7 @@ def _section(sec, name, rec, counts):
 
 
 def _keys(p):
-    """تابعِ «keys»
+    """کلیدهای هویتیِ یک نفر (شناسه و نامِ کاربری) را به‌صورتِ مجموعه برمی‌گرداند.
 
     ورودی: p؛ خروجی: set.
     """

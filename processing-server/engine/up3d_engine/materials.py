@@ -28,7 +28,7 @@ def _new(name):
 
 
 def _node(nt, kind, loc=(0, 0), **inputs):
-    """تابعِ «node»
+    """یک گرهٔ شیدر (kind) با ورودی‌ها در نودتری می‌سازد.
 
     ورودی: nt, kind, loc=(0, 0), **inputs؛ خروجی: n.
     """
@@ -63,7 +63,7 @@ def _bump(nt, p, height_socket, strength=0.1, distance=0.01):
 
 
 def _cached(key, fn):
-    """تابعِ «cached»
+    """ماده‌ای که با key ساخته شده را از کش برمی‌گرداند یا با fn می‌سازد.
 
     ورودی: key, fn؛ خروجی: m.
     """
@@ -108,7 +108,7 @@ def texture_set(tex_id, scale=1.0):
             nt.links.new(tc.outputs['UV'], mp.inputs['Vector'])
 
             def img(path, loc, non_color=False):
-                """تابعِ «img»
+                """یک گرهٔ تصویر (برای بافت) می‌سازد؛ non_color برای نقشه‌های غیررنگی.
 
                 ورودی: path, loc, non_color=False؛ خروجی: n.
                 فراخوانی می‌کند: _node.
@@ -137,7 +137,7 @@ def texture_set(tex_id, scale=1.0):
 
 
 def plaster(color='#e8e1d8', rough=0.88, name='plaster'):
-    """تابعِ «plaster»
+    """مادهٔ «گچ» با رنگ و زبریِ مشخص.
 
     ورودی: color='#e8e1d8', rough=0.88, name='plaster'؛ خروجی: _cached(…) | m.
     فراخوانی می‌کند: _cached, _new, _node, _bump.
@@ -159,7 +159,7 @@ def plaster(color='#e8e1d8', rough=0.88, name='plaster'):
 
 
 def concrete(color='#9a958e'):
-    """تابعِ «concrete»
+    """مادهٔ «بتن».
 
     ورودی: color='#9a958e'؛ خروجی: _cached(…) | m.
     فراخوانی می‌کند: _cached, _new, _node, _bump.
@@ -261,7 +261,7 @@ def marble(color='#efece6', vein='#8a8580', rough=0.12):
 
 
 def fabric(color='#7a6a5a', sheen=0.6, name='fabric'):
-    """تابعِ «fabric»
+    """مادهٔ «پارچه» (با براقیتِ sheen).
 
     ورودی: color='#7a6a5a', sheen=0.6, name='fabric'؛ خروجی: _cached(…) | m.
     فراخوانی می‌کند: _cached, _new, _node, _bump.
@@ -287,7 +287,7 @@ def fabric(color='#7a6a5a', sheen=0.6, name='fabric'):
 
 
 def metal(color='#c9a45c', rough=0.25, name='metal', brushed=False):
-    """تابعِ «metal»
+    """مادهٔ «فلز» (زبری و حالتِ brushed).
 
     ورودی: color='#c9a45c', rough=0.25, name='metal', brushed=False؛ خروجی: _cached(…) | m.
     فراخوانی می‌کند: _cached, _new.
@@ -311,7 +311,7 @@ def metal(color='#c9a45c', rough=0.25, name='metal', brushed=False):
 
 
 def glass(color='#ffffff', rough=0.02, ior=1.48, name='glass', tint=1.0):
-    """تابعِ «glass»
+    """مادهٔ «شیشه» (ضریبِ شکست، زبری، رنگ).
 
     ورودی: color='#ffffff', rough=0.02, ior=1.48, name='glass', tint=1.0؛ خروجی: _cached(…) | m.
     فراخوانی می‌کند: _cached, _new.
@@ -334,7 +334,7 @@ def glass(color='#ffffff', rough=0.02, ior=1.48, name='glass', tint=1.0):
 
 
 def liquid(color='#e8a33a', name='liquid'):
-    """تابعِ «liquid»
+    """مادهٔ «مایع».
 
     ورودی: color='#e8a33a', name='liquid'؛ خروجی: _cached(…) | m.
     فراخوانی می‌کند: _cached, _new.
@@ -360,7 +360,7 @@ def liquid(color='#e8a33a', name='liquid'):
 
 
 def plastic(color='#ffffff', rough=0.35, name='plastic', coat=0.0):
-    """تابعِ «plastic»
+    """مادهٔ «پلاستیک» (زبری و لایهٔ coat).
 
     ورودی: color='#ffffff', rough=0.35, name='plastic', coat=0.0؛ خروجی: _cached(…) | m.
     فراخوانی می‌کند: _cached, _new.
@@ -382,7 +382,7 @@ def plastic(color='#ffffff', rough=0.35, name='plastic', coat=0.0):
 
 
 def ceramic(color='#f3efe9'):
-    """تابعِ «ceramic»
+    """مادهٔ «سرامیک»: پلاستیکِ صاف با لایهٔ براق.
 
     ورودی: color='#f3efe9'؛ خروجی: plastic(…).
     فراخوانی می‌کند: plastic.
@@ -393,7 +393,7 @@ def ceramic(color='#f3efe9'):
 
 
 def leaf(color='#2f5d34'):
-    """تابعِ «leaf»
+    """مادهٔ «برگ».
 
     ورودی: color='#2f5d34'؛ خروجی: _cached(…) | m.
     فراخوانی می‌کند: _cached, _new, _node, _sock.
@@ -422,7 +422,7 @@ def leaf(color='#2f5d34'):
 
 
 def emission(color='#fff3dd', strength=8.0, name='emit'):
-    """تابعِ «emission»
+    """مادهٔ «نورانی» (emission) با شدتِ strength.
 
     ورودی: color='#fff3dd', strength=8.0, name='emit'؛ خروجی: _cached(…) | m.
     فراخوانی می‌کند: _cached, _new.
@@ -444,7 +444,7 @@ def emission(color='#fff3dd', strength=8.0, name='emit'):
 
 
 def image(path, rough=0.35, name='image', coat=0.0, alpha=False):
-    """تابعِ «image»
+    """مادهٔ «تصویر»: بافتی از فایلِ path (با آلفا اختیاری).
 
     ورودی: path, rough=0.35, name='image', coat=0.0, alpha=False؛ خروجی: _cached(…) | m.
     فراخوانی می‌کند: _cached, _new, _node.
@@ -476,7 +476,7 @@ FINISH_COLORS = {'gold': '#d9a73a', 'rose_gold': '#e3a58f', 'copper': '#c8693a',
 
 
 def carbon(name='carbon'):
-    """تابعِ «carbon»
+    """مادهٔ «کربن».
 
     ورودی: name='carbon'؛ خروجی: _cached(…) | m.
     فراخوانی می‌کند: _cached, _new, _node.

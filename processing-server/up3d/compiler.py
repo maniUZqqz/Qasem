@@ -69,7 +69,7 @@ def quality_scale(prof, quality=None):
 
 
 def _frame(t, fps):
-    """تابعِ «frame»
+    """زمانِ t را به شمارهٔ فریم (از ۱) تبدیل می‌کند.
 
     ورودی: t, fps؛ خروجی: مقدار.
     """
@@ -77,7 +77,7 @@ def _frame(t, fps):
 
 
 def resolution_for(profile, aspect):
-    """تابعِ «resolution for»
+    """رزولوشنِ خروجی را از پروفایل و نسبتِ تصویر حساب می‌کند.
 
     ورودی: profile, aspect؛ خروجی: tuple(2).
     فراخوانی‌شده از: همین فایل: compile_scene.
@@ -108,7 +108,7 @@ def _base(obj):
 
 
 def _asset_block(asset, params, extra=()):
-    """تابعِ «asset block»
+    """بلوکِ اجراییِ یک دارایی را (با پارامترها) از ویژگی‌های عمومیِ آن می‌سازد.
 
     ورودی: asset, params, extra=()؛ خروجی: out.
     فراخوانی‌شده از: همین فایل: compile_scene.

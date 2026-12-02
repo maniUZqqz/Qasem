@@ -32,7 +32,7 @@ ORDER = sorted(COMPONENTS, key=lambda k: (_cat_rank.get(COMPONENTS[k]['cat'], 99
 
 
 def block_type(key):
-    """تابعِ «block type»
+    """نامِ نوعِ بلوکِ یک قطعهٔ آماده: پیشوندِ ثابت + key.
 
     ورودی: key؛ خروجی: مقدار.
     فراخوانی‌شده از: همین فایل: register, meta؛ فایل‌های دیگر: compute/selftests/site_styles.py,
@@ -48,7 +48,7 @@ def key_of(btype):
 
 
 def class_of(key):
-    """تابعِ «class of»
+    """نامِ کلاسِ CSSِ قطعه: «nbc-» + key (زیرخط ⇒ خط‌تیره).
 
     ورودی: key؛ خروجی: مقدار.
     """
@@ -59,7 +59,7 @@ _BY_CLASS = {class_of(k): k for k in COMPONENTS}
 
 
 def _field(slot):
-    """تابعِ «field»
+    """یک شکافِ قطعه را به تعریفِ فیلدِ ویرایشگر (بدونِ پیش‌فرض‌های داخلی) تبدیل می‌کند.
 
     ورودی: slot؛ خروجی: dict.
     """
@@ -67,7 +67,7 @@ def _field(slot):
 
 
 def catalog_entry(comp, section_style):
-    """تابعِ «catalog entry»
+    """ورودیِ کاتالوگِ ویرایشگر را برای یک قطعه می‌سازد (فیلدها از شکاف‌ها و سبکِ بخش).
 
     ورودی: comp, section_style؛ خروجی: dict(…).
     فراخوانی می‌کند: _field.
@@ -92,7 +92,7 @@ def register(blocks, section_style):
 
 
 def meta(key):
-    """تابعِ «meta»
+    """فراداده‌ی قطعهٔ key را (نام، دسته، مبدأ…) برمی‌گرداند.
 
     ورودی: key؛ خروجی: dict(key, type, cat, label, desc, tags, styles…).
     فراخوانی می‌کند: block_type.

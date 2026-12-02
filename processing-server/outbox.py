@@ -39,7 +39,7 @@ SPOOL_MAX_LINES = 2000
 
 
 def _jwrite(path, obj):
-    """تابعِ «jwrite»
+    """JSON را اتمیک (ابتدا .tmp، سپس جایگزینی) در path می‌نویسد.
 
     ورودی: path, obj.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -51,7 +51,7 @@ def _jwrite(path, obj):
 
 
 def _jread(path, default=None):
-    """تابعِ «jread»
+    """JSON فایل را می‌خواند؛ نبود یا خرابی ⇒ default.
 
     ورودی: path, default=None؛ خروجی: default | json.load(…).
     """
@@ -63,7 +63,7 @@ def _jread(path, default=None):
 
 
 def sha256_file(path, chunk=1 << 20):
-    """تابعِ «sha 256 file»
+    """هشِ SHA-256 فایل را (تکه‌تکه) برمی‌گرداند.
 
     ورودی: path, chunk=1 << 20؛ خروجی: h.hexdigest(…).
     """
@@ -223,7 +223,7 @@ class Outbox:
 
     # ---- writing
     def entry_dir(self, uid):
-        """تابعِ «entry dir»
+        """پوشهٔ ورودیِ صندوقِ خروجی برای شناسهٔ uid.
 
         ورودی: uid؛ خروجی: os.path.join(…).
         """
@@ -251,7 +251,7 @@ class Outbox:
         return d
 
     def pending(self):
-        """تابعِ «pending»
+        """ورودی‌های ارسال‌نشدهٔ صندوقِ خروجی را (مرتب) برمی‌گرداند؛ خطا ⇒ خالی.
 
         خروجی: list.
         """

@@ -18,12 +18,12 @@ LIBRARY = {}
 
 
 def motion(name):
-    """تابعِ «motion»
+    """دکوراتور: حرکتِ رویه‌ای را با نامِ name در کتابخانه ثبت می‌کند.
 
     ورودی: name؛ خروجی: deco | fn.
     """
     def deco(fn):
-        """تابعِ «deco»
+        """تابعِ درونیِ دکوراتور: حرکت را در LIBRARY می‌گذارد.
 
         ورودی: fn؛ خروجی: fn.
         """
@@ -46,14 +46,14 @@ class M:
         self.fps = ctx.fps
 
     def F(self, u):
-        """تابعِ «f»
+        """فریمِ متناظر با u (۰..۱) را در بازهٔ حرکت برمی‌گرداند.
 
         ورودی: u؛ خروجی: مقدار.
         """
         return self.f0 + (self.f1 - self.f0) * u
 
     def secs(self):
-        """تابعِ «secs»
+        """مدتِ حرکت را به ثانیه برمی‌گرداند.
 
         خروجی: مقدار.
         """
@@ -70,7 +70,7 @@ class M:
                 ch.key(f, ch.value(f))
 
     def anchor_side(self, s):
-        """تابعِ «anchor side»
+        """دست، چرخشِ دست و انگشت‌های سمتِ s را به لنگر (anchor) می‌چسباند.
 
         ورودی: s.
         فراخوانی می‌کند: self.anchor.
@@ -78,7 +78,7 @@ class M:
         self.anchor('hand.' + s, 'handrot.' + s, 'fingers.' + s)
 
     def free(self, s):
-        """تابعِ «free»
+        """آیا دستِ سمتِ s آزاد (چیزی نگرفته) است؟
 
         ورودی: s؛ خروجی: bool.
         """
@@ -97,7 +97,7 @@ class M:
         return other if self.free(other) else hand
 
     def holding_side(self, pid):
-        """تابعِ «holding side»
+        """سمتی را که پروپِ pid را نگه داشته برمی‌گرداند؛ نبود ⇒ None.
 
         ورودی: pid؛ خروجی: None | s.
         """
@@ -108,7 +108,7 @@ class M:
 
 
 def _neutral(rig, s, f, mode='auto'):
-    """تابعِ «neutral»
+    """دست را در فریم f به حالتِ خنثی برمی‌گرداند.
 
     ورودی: rig, s, f, mode='auto'.
     فراخوانی‌شده از: همین فایل: idle, wave_hello, present, put_down….
@@ -174,7 +174,7 @@ def talk(ctx, rig, act):
     seed = ctx.seed(act['id'])
 
     def ready(s, k=0.0):
-        """تابعِ «ready»
+        """آماده‌سازیِ حرکتِ «صحبت» برای سمتِ s (با ضریبِ k).
 
         ورودی: s, k=0.0؛ خروجی: tuple(2).
         """
@@ -279,7 +279,7 @@ def wave_hello(ctx, rig, act):
 
 @motion('nod')
 def nod(ctx, rig, act):
-    """تابعِ «nod»
+    """حرکتِ «تکان‌دادنِ سر» (nod) را برای بازیگر اجرا می‌کند.
 
     ورودی: ctx, rig, act.
     فراخوانی می‌کند: motion.
@@ -530,7 +530,7 @@ def point_at(ctx, rig, act):
 
 @motion('thumbs_up')
 def thumbs_up(ctx, rig, act):
-    """تابعِ «thumbs up»
+    """حرکتِ «علامتِ تأیید» (thumbs_up) را برای بازیگر اجرا می‌کند.
 
     ورودی: ctx, rig, act.
     فراخوانی می‌کند: motion, _neutral.

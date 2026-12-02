@@ -13,7 +13,7 @@ EASES = ('smooth', 'linear', 'ease_in', 'ease_out', 'step', 'auto')
 
 
 def ease(kind, u):
-    """تابعِ «ease»
+    """تابعِ تدریج (easing) نوعِ kind را روی u (۰..۱) اعمال می‌کند.
 
     ورودی: kind, u؛ خروجی: مقدار | float | u.
     """
@@ -30,7 +30,7 @@ def ease(kind, u):
 
 
 def _lerp(a, b, w):
-    """تابعِ «lerp»
+    """درونیابیِ خطی بینِ a و b با وزنِ w (عدد یا فهرست).
 
     ورودی: a, b, w؛ خروجی: مقدار | list.
     """
@@ -40,14 +40,14 @@ def _lerp(a, b, w):
 
 
 def _catmull(p0, p1, p2, p3, u):
-    """تابعِ «catmull»
+    """درونیابیِ Catmull-Rom بینِ چهار نقطه در u.
 
     ورودی: p0, p1, p2, p3, u؛ خروجی: one(…) | list | مقدار.
     """
     u2, u3 = u * u, u * u * u
 
     def one(a, b, c, d):
-        """تابعِ «one»
+        """یک مؤلفهٔ درونیابیِ Catmull-Rom را حساب می‌کند.
 
         ورودی: a, b, c, d؛ خروجی: مقدار.
         """
@@ -58,7 +58,7 @@ def _catmull(p0, p1, p2, p3, u):
 
 
 def sample(keys, f, channel, default=None):
-    """تابعِ «sample»
+    """مقدارِ کانالِ channel را از کلیدها در فریم f نمونه‌برداری می‌کند؛ بدونِ کلید ⇒ default.
 
     ورودی: keys, f, channel, default=None؛ خروجی: _lerp(…) | _catmull(…) | مقدار.
     فراخوانی می‌کند: _lerp, _catmull, ease.
@@ -102,7 +102,7 @@ def transform(base, keys, f):
 
 
 def matrix(pos, rot_deg, scale=(1.0, 1.0, 1.0)):
-    """تابعِ «matrix»
+    """ماتریسِ تبدیل را از جایگاه، چرخشِ درجه‌ای (XYZ) و مقیاس می‌سازد.
 
     ورودی: pos, rot_deg, scale=(1.0, 1.0, 1.0)؛ خروجی: Matrix.LocRotScale(…).
     """

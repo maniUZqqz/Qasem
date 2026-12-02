@@ -187,7 +187,7 @@ def try_answer(conversation: Conversation, message: Message) -> bool:
 
 
 def summary(store, *, days: int = 30) -> dict:
-    """تابعِ «summary»
+    """خلاصهٔ نظرسنجیِ رضایتِ فروشگاه را (در days روزِ اخیر) برمی‌گرداند.
 
     ورودی: store, days=30؛ خروجی: dict.
     مدل‌ها ⇐ خواندن: SatisfactionSurvey.

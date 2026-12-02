@@ -68,7 +68,7 @@ class ThrottledPost(GrowthView):
 
 
 def _problem(exc: campaigns.CampaignError | ValidationFailed) -> Response:
-    """تابعِ «problem»
+    """پاسخِ خطایِ مناسب (CampaignError یا ValidationFailed) را برای API می‌سازد.
 
     ورودی: exc؛ خروجی: Response.
     """
@@ -78,7 +78,7 @@ def _problem(exc: campaigns.CampaignError | ValidationFailed) -> Response:
 
 
 def _campaign_or_404(pk: int) -> Campaign:
-    """تابعِ «campaign or 404»
+    """کمپین را با pk (با پیش‌واکشیِ قالب و…) برمی‌گرداند؛ نبود ⇒ ۴۰۴.
 
     ورودی: pk؛ خروجی: Campaign.
     مدل‌ها ⇐ خواندن: Campaign.
@@ -87,7 +87,7 @@ def _campaign_or_404(pk: int) -> Campaign:
 
 
 def _item_queryset():
-    """تابعِ «item queryset»
+    """queryset موردهای ارتباط‌گیری را با رابطه‌های پیش‌واکشی‌شده می‌سازد.
 
     خروجی: select_related(…).
     مدل‌ها ⇐ خواندن: OutreachItem.

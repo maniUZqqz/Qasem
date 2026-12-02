@@ -33,7 +33,7 @@ def is_windows():
 
 
 def startup_folder(env=None):
-    """تابعِ «startup folder»
+    """پوشهٔ Startup ِ ویندوز را برمی‌گرداند.
 
     ورودی: env=None؛ خروجی: os.path.join(…) | str.
     فراخوانی‌شده از: همین فایل: status, ensure.
@@ -46,7 +46,7 @@ def startup_folder(env=None):
 
 
 def disabled(data, env=None):
-    """تابعِ «disabled»
+    """آیا راه‌اندازیِ خودکار غیرفعال شده است؟ (نشانگر/محیط)
 
     ورودی: data, env=None؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: status, ensure.
@@ -83,7 +83,7 @@ def _read_record(data):
 
 
 def _ps_quote(s):
-    """تابعِ «ps quote»
+    """رشته را برای PowerShell در گیومهٔ تکی می‌گذارد.
 
     ورودی: s؛ خروجی: مقدار.
     فراخوانی‌شده از: همین فایل: make_lnk.
@@ -120,7 +120,7 @@ def make_cmd(path, target, workdir):
 
 
 def status(here, data, env=None):
-    """تابعِ «status»
+    """وضعیتِ راه‌اندازیِ خودکار (فعال؟ میان‌بر؟) را برمی‌گرداند.
 
     ورودی: here, data, env=None؛ خروجی: dict(supported, folder, registered, path, disabled).
     فراخوانی می‌کند: startup_folder, _read_record, disabled, is_windows.

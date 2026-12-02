@@ -15,7 +15,7 @@ VEC_CHANNELS = ('pos', 'rot', 'scale', 'target')
 
 
 def ease(kind, u):
-    """تابعِ «ease»
+    """تابعِ تدریج (easing) نوعِ kind را روی u (۰..۱) اعمال می‌کند.
 
     ورودی: kind, u؛ خروجی: مقدار | float | u.
     """
@@ -33,7 +33,7 @@ def ease(kind, u):
 
 
 def _lerp(a, b, w):
-    """تابعِ «lerp»
+    """درونیابیِ خطی بینِ a و b با وزنِ w (عدد یا فهرست).
 
     ورودی: a, b, w؛ خروجی: مقدار | list.
     """
@@ -43,14 +43,14 @@ def _lerp(a, b, w):
 
 
 def _catmull(p0, p1, p2, p3, u):
-    """تابعِ «catmull»
+    """درونیابیِ Catmull-Rom بینِ چهار نقطه در u.
 
     ورودی: p0, p1, p2, p3, u؛ خروجی: one(…) | list | مقدار.
     """
     u2, u3 = u * u, u * u * u
 
     def one(a, b, c, d):
-        """تابعِ «one»
+        """یک مؤلفهٔ درونیابیِ Catmull-Rom را حساب می‌کند.
 
         ورودی: a, b, c, d؛ خروجی: مقدار.
         """

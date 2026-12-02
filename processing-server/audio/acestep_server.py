@@ -59,7 +59,7 @@ def main():
     sys.path.insert(0, repo)
     if args.parent_pid:
         def watchdog():
-            """تابعِ «watchdog»
+            """نگهبانِ والد: اگر فرایندِ والد مرد، سرور را می‌بندد.
 
             اثر جانبی: انتظار (sleep).
             """

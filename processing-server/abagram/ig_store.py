@@ -13,7 +13,7 @@ KEY_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
 def now_iso():
-    """تابعِ «now iso»
+    """زمانِ فعلی به‌صورتِ ISO (UTC، ثانیه‌ای).
 
     خروجی: isoformat(…).
     """
@@ -44,7 +44,7 @@ class Section:
         self.dir = Path(root) / name
 
     def _file(self, username):
-        """تابعِ «file»
+        """مسیرِ فایلِ JSONِ این بخش برای username.
 
         ورودی: username؛ خروجی: مقدار.
         فراخوانی‌شده از: متدهای همین کلاس: load, save.
@@ -73,7 +73,7 @@ class Section:
         return data
 
     def age(self, username):
-        """تابعِ «age»
+        """سنِ دادهٔ ذخیره‌شدهٔ این بخش را برای username (ثانیه) برمی‌گرداند.
 
         ورودی: username؛ خروجی: age_seconds(…).
         فراخوانی می‌کند: self.load.
@@ -92,7 +92,7 @@ class Media:
         self.dir = Path(root) / "media"
 
     def _file(self, username, key):
-        """تابعِ «file»
+        """مسیرِ فایلِ رسانهٔ key برای username.
 
         ورودی: username, key؛ خروجی: مقدار.
         فراخوانی‌شده از: متدهای همین کلاس: put, path.
@@ -111,7 +111,7 @@ class Media:
         return False
 
     def path(self, username, key):
-        """تابعِ «path»
+        """مسیرِ رسانهٔ ذخیره‌شده را برمی‌گرداند؛ کلیدِ نامعتبر یا نبودِ فایل ⇒ None.
 
         ورودی: username, key؛ خروجی: path.
         فراخوانی می‌کند: self._file.

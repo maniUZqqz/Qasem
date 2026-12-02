@@ -39,7 +39,7 @@ _SOURCES = {}
 # ───────────────────────── نقشه‌ها
 
 def rigmaps(extra_dirs=()):
-    """تابعِ «rigmaps»
+    """نگاشتِ اسکلت‌های (rigmap) شناخته‌شده را از پوشه‌ها می‌خواند.
 
     ورودی: extra_dirs=()؛ خروجی: out.
     فراخوانی‌شده از: همین فایل: map_source.
@@ -150,7 +150,7 @@ class Source:
         self.order = []
 
         def walk(b):
-            """تابعِ «walk»
+            """نامِ استخوان‌ها را (عمقی) به ترتیب ثبت می‌کند.
 
             ورودی: b.
             """
@@ -188,7 +188,7 @@ class Source:
                 pass
 
     def _ev(self, path, i, default):
-        """تابعِ «ev»
+        """مقدارِ منحنیِ (مسیر، اندیس) را برمی‌گرداند؛ نبود ⇒ default.
 
         ورودی: path, i, default؛ خروجی: fc.evaluate(…).
         فراخوانی‌شده از: متدهای همین کلاس: _basis.
@@ -197,7 +197,7 @@ class Source:
         return fc.evaluate(self._f) if fc else default
 
     def _basis(self, name):
-        """تابعِ «basis»
+        """پایه‌ٔ مسیرِ pose.bones["…"] را برای استخوانِ name می‌سازد.
 
         ورودی: name؛ خروجی: مقدار.
         فراخوانی می‌کند: self._ev.
@@ -235,7 +235,7 @@ class Source:
         return out
 
     def rest_world(self):
-        """تابعِ «rest world»
+        """ماتریس‌های جهانیِ حالتِ استراحتِ استخوان‌ها را برمی‌گرداند.
 
         خروجی: dict.
         """
@@ -243,7 +243,7 @@ class Source:
 
 
 def _rot(m):
-    """تابعِ «rot»
+    """بخشِ چرخشیِ ماتریس را (نرمال‌شده) برمی‌گرداند.
 
     ورودی: m؛ خروجی: m.to_3x3().normalized(…).
     """
@@ -251,7 +251,7 @@ def _rot(m):
 
 
 def _y(m3):
-    """تابعِ «y»
+    """ستونِ Y ماتریسِ ۳×۳ را (نرمال‌شده) برمی‌گرداند.
 
     ورودی: m3؛ خروجی: n…(…).
     """
@@ -289,7 +289,7 @@ def apply(ctx, rig, act):
     rest_w = src.rest_world()
 
     def rp(key, default):
-        """تابعِ «rp»
+        """موقعیتِ استراحتِ استخوانِ نگاشت‌شدهٔ key را برمی‌گرداند؛ نبود ⇒ default.
 
         ورودی: key, default؛ خروجی: rest_w[smap[key]].translation.
         """
@@ -298,7 +298,7 @@ def apply(ctx, rig, act):
                           rp('arm.L.upper', (0.2, 0, 1.45)))
 
     def src_leg(side):
-        """تابعِ «src leg»
+        """استخوان‌های بالا و پایینِ پای در سمتِ side را از نگاشت برمی‌گرداند.
 
         ورودی: side؛ خروجی: (rest_w[u].translation - rest_….
         """
@@ -342,7 +342,7 @@ def apply(ctx, rig, act):
     t_order = []
 
     def walk(b):
-        """تابعِ «walk»
+        """ترتیبِ استخوان‌های هدف را (عمقی) ثبت می‌کند.
 
         ورودی: b.
         """
@@ -375,7 +375,7 @@ def apply(ctx, rig, act):
     hips0 = src.pose(cs)[hips_s].translation.copy() if hips_s else None
 
     def src_frame(f):
-        """تابعِ «src frame»
+        """فریمِ منبعِ متناظر با فریمِ f را (با تطبیق) برمی‌گرداند.
 
         ورودی: f؛ خروجی: x | مقدار.
         """
@@ -441,7 +441,7 @@ def apply(ctx, rig, act):
             pass
 
     def weight(f, a=f0, b=f1, fd=fade):
-        """تابعِ «weight»
+        """وزنِ ترکیب در فریمِ f با محوشدنِ نرمِ ابتدا/انتها.
 
         ورودی: f, a=f0, b=f1, fd=fade؛ خروجی: مقدار.
         """

@@ -88,7 +88,7 @@ class RubikaAdapter(Adapter):
         return SendResult(True, "", str(data.get("message_id", "")))
 
     def health(self) -> Health:
-        """تابعِ «health»
+        """سلامتِ اتصالِ روبیکا را می‌سنجد.
 
         خروجی: Health.
         فراخوانی می‌کند: self._call.

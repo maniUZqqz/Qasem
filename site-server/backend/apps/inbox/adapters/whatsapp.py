@@ -65,7 +65,7 @@ class WhatsAppAdapter(Adapter):
         return str(self.config.get("app_secret", "") or "").strip()
 
     def _root(self) -> str:
-        """تابعِ «root»
+        """ریشهٔ نشانیِ API: مقدارِ جایگزینِ کانال یا میزبانِ پیش‌فرض.
 
         خروجی: str.
         فراخوانی‌شده از: متدهای همین کلاس: send, health, file_url.
@@ -109,7 +109,7 @@ class WhatsAppAdapter(Adapter):
         return SendResult(True, "", str(mid))
 
     def health(self) -> Health:
-        """تابعِ «health»
+        """سلامتِ اتصالِ واتس‌اپ را می‌سنجد؛ بدونِ توکن/شناسهٔ شماره ⇒ ناسالم.
 
         خروجی: Health.
         فراخوانی می‌کند: self._root.

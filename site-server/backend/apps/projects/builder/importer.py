@@ -158,7 +158,7 @@ def norm(s):
 
 
 def _net(raw):
-    """تابعِ «net»
+    """تعدادِ باز و بسته‌های قالب را مقایسه می‌کند (خالص‌بودنِ ساختارِ قالب).
 
     ورودی: raw؛ خروجی: مقدار.
     فراخوانی‌شده از: همین فایل: _chunks.
@@ -183,7 +183,7 @@ def _chunks(nodes, src):
 
 
 def _klass(node):
-    """تابعِ «klass»
+    """ویژگیِ class یک گره را برمی‌گرداند؛ نبود ⇒ رشتهٔ خالی.
 
     ورودی: node؛ خروجی: node.attrs.get(…).
     """
@@ -191,7 +191,7 @@ def _klass(node):
 
 
 def _only(node, allowed):
-    """تابعِ «only»
+    """آیا همهٔ ویژگی‌های گره در allowed هستند؟
 
     ورودی: node, allowed؛ خروجی: all(…).
     """
@@ -218,21 +218,21 @@ class Importer:
         self.report = {'kept': 0, 'text_merged': 0, 'custom': 0, 'converted': 0, 'custom_labels': []}
 
     def raw(self, node):
-        """تابعِ «raw»
+        """متنِ خامِ گره را از منبع برمی‌گرداند.
 
         ورودی: node؛ خروجی: مقدار.
         """
         return self.src[node.start:node.end]
 
     def inner(self, node):
-        """تابعِ «inner»
+        """متنِ داخلِ گره (بدونِ تگِ بیرونی) را از منبع برمی‌گرداند.
 
         ورودی: node؛ خروجی: مقدار.
         """
         return self.src[node.inner_start:node.inner_end]
 
     def custom(self, raw, label=''):
-        """تابعِ «custom»
+        """کدِ خام را به یک بلوکِ «کدِ سفارشی» تبدیل می‌کند (با برچسب).
 
         ورودی: raw, label=''؛ خروجی: new_block(…).
         """
@@ -253,7 +253,7 @@ class Importer:
         buffered = []
 
         def flush():
-            """تابعِ «flush»"""
+            """متن‌های جمع‌شدهٔ پیاپی را به یک بلوکِ پاراگراف تبدیل می‌کند."""
             if buffered:
                 code = self.src[buffered[0].start:buffered[-1].end]
                 if code.strip():
@@ -278,7 +278,7 @@ class Importer:
         return blocks
 
     def element(self, el, nested):
-        """تابعِ «element»
+        """یک عنصرِ HTML را به بلوک تبدیل می‌کند (اگر شناسهٔ بلوک داشته باشد همان نوع، وگرنه کدِ سفارشی).
 
         ورودی: el, nested؛ خروجی: b.
         فراخوانی می‌کند: self.heuristic, _klass, self.from_prev.
@@ -296,7 +296,7 @@ class Importer:
 
     # ── با کمکِ نسخهٔ قبلی ──
     def rendered(self, b, mark=False):
-        """تابعِ «rendered»
+        """بلوک را رندر می‌کند تا با منبع مقایسه شود (mark اختیاری).
 
         ورودی: b, mark=False؛ خروجی: tuple(2).
         """
@@ -448,7 +448,7 @@ class Importer:
         return None
 
     def simple_inline(self, el):
-        """تابعِ «simple inline»
+        """آیا فرزندانِ عنصر فقط درون‌خطیِ ساده‌اند (متن و تگ‌های ساده)؟
 
         ورودی: el؛ خروجی: bool.
         """
@@ -463,7 +463,7 @@ class Importer:
         return True
 
     def section(self, el, cls):
-        """تابعِ «section»
+        """یک «section» را به بلوکِ بخش و فرزندانش تبدیل می‌کند.
 
         ورودی: el؛ خروجی: b.
         فراخوانی می‌کند: self.convert, _only, _klass, self.raw.

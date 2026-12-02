@@ -53,7 +53,7 @@ class _Retry(Exception):
 
 
 def human(n):
-    """تابعِ «human»
+    """اندازهٔ بایت را به متنِ خوانا برمی‌گرداند؛ None ⇒ «?».
 
     ورودی: n؛ خروجی: مقدار | str.
     """
@@ -67,7 +67,7 @@ def human(n):
 
 
 def sha256_file(path, chunk=4 << 20):
-    """تابعِ «sha 256 file»
+    """هشِ SHA-256 فایل را (تکه‌تکه) برمی‌گرداند.
 
     ورودی: path, chunk=4 << 20؛ خروجی: h.hexdigest(…).
     """
@@ -263,7 +263,7 @@ def fetch_with_progress(url, dest, out=print, every=10.0, **kw):
     size = kw.get("size")
 
     def watch():
-        """تابعِ «watch»
+        """نگهبانِ پیشرفتِ دانلود: دوره‌ای پیشرفت را گزارش می‌کند تا دانلود تمام شود.
 
         فراخوانی می‌کند: human.
         """
@@ -293,7 +293,7 @@ def fetch_with_progress(url, dest, out=print, every=10.0, **kw):
 # ───────────────────────────────────────────── the site's own list of files, and the command line
 
 def site_headers(token):
-    """تابعِ «site headers»
+    """سرآیندِ احرازِ نود برای درخواست به سایت: «Authorization: Node <توکن>».
 
     ورودی: token؛ خروجی: dict(Authorization).
     فراخوانی‌شده از: همین فایل: site_file_info, main؛ فایل‌های دیگر: processing/edit_rvm.py,

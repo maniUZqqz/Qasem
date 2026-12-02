@@ -56,7 +56,7 @@ class MossSFX(Worker):
 
     @staticmethod
     def _params(body):
-        """تابعِ «params»
+        """پارامترهای درخواستِ جلوهٔ صوتی (پرومپت، مدت…) را از body می‌خواند.
 
         ورودی: body؛ خروجی: tuple(2).
         خطا: WorkerError.

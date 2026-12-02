@@ -61,7 +61,7 @@ def hook_url(request, connection: ChannelConnection) -> str:
 
 
 def widget_snippet(request, connection: ChannelConnection) -> str:
-    """تابعِ «widget snippet»
+    """قطعهٔ کدِ نصبِ ویجت (<script>) را برای اتصال می‌سازد.
 
     ورودی: request, connection؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: _row.
@@ -282,7 +282,7 @@ def ensure_and_get(store, kind):
 
 
 def sms_available(store) -> bool:
-    """تابعِ «sms available»
+    """آیا دروازهٔ پیامک برای فروشگاه در دسترس است؟
 
     ورودی: store؛ خروجی: bool.
     """
@@ -404,7 +404,7 @@ class HookView(View):
     """
 
     def _connection(self, slug, secret):
-        """تابعِ «connection»
+        """اتصالِ وب‌هوک را از slug و رمز پیدا می‌کند؛ نامعتبر ⇒ None.
 
         ورودی: slug, secret؛ خروجی: filter(kind=cl…(…) | None.
         مدل‌ها ⇐ خواندن: ChannelConnection.

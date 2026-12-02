@@ -21,7 +21,7 @@ def validate(data: Mapping, *, partial: bool = False) -> dict:
     clean: dict = {}
 
     def err(field: str, code: str, message: str) -> None:
-        """تابعِ «err»
+        """یک خطای اعتبارسنجی (فیلد، کد، پیام) به errors اضافه می‌کند.
 
         ورودی: field, code, message؛ خروجی: None.
         """

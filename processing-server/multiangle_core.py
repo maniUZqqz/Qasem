@@ -79,7 +79,7 @@ def ease_in_out(u):
 
 
 def ease_in_out_sine(u):
-    """تابعِ «ease in out sine»
+    """تدریجِ نرمِ سینوسی (ease-in-out) روی u در [۰, ۱].
 
     ورودی: u؛ خروجی: مقدار.
     """
@@ -88,7 +88,7 @@ def ease_in_out_sine(u):
 
 
 def ease_out_cubic(u):
-    """تابعِ «ease out cubic»
+    """تدریجِ مکعبیِ خروج (ease-out cubic) روی u در [۰, ۱].
 
     ورودی: u؛ خروجی: مقدار.
     """
@@ -97,7 +97,7 @@ def ease_out_cubic(u):
 
 
 def ease_linear(u):
-    """تابعِ «ease linear»
+    """تدریجِ خطی: u را در [۰, ۱] محدود می‌کند.
 
     ورودی: u؛ خروجی: np.clip(…).
     """
@@ -121,7 +121,7 @@ def max_window_height(src_aspect, out_aspect):
 
 
 def window_width(ch, src_aspect, out_aspect):
-    """تابعِ «window width»
+    """عرضِ پنجرهٔ برش را از ارتفاع و نسبتِ تصویرِ منبع و خروجی می‌سازد.
 
     ورودی: ch, src_aspect, out_aspect؛ خروجی: مقدار.
     فراخوانی‌شده از: همین فایل: clamp_window, frame_for, follow, build_path…؛ آزمون‌ها.
@@ -222,7 +222,7 @@ def iou(a, b):
 
 
 def box_center(b):
-    """تابعِ «box center»
+    """مرکزِ جعبه (x, y, w, h) را برمی‌گرداند.
 
     ورودی: b؛ خروجی: tuple(2).
     """
@@ -356,7 +356,7 @@ class Tracker:
                 t["tops"][i] = top
 
     def tracks(self, min_hits=2):
-        """تابعِ «tracks»
+        """مسیرهایی را که حداقل min_hits بار دیده شده‌اند برمی‌گرداند.
 
         ورودی: min_hits=2؛ خروجی: out.
         """
@@ -406,7 +406,7 @@ def _anatomy(subj):
 
 
 def _anatomy_prior(subj):
-    """تابعِ «anatomy prior»
+    """پیشینهٔ آناتومی (نسبتِ چهره و جعبه) را برای نگاهِ جهت‌دار حساب می‌کند.
 
     ورودی: subj؛ خروجی: tuple(4).
     فراخوانی می‌کند: _nan.
@@ -428,7 +428,7 @@ def _anatomy_prior(subj):
 
 
 def _nan(b):
-    """تابعِ «nan»
+    """آیا جعبه NaN/None دارد؟
 
     ورودی: b؛ خروجی: any(…).
     فراخوانی‌شده از: همین فایل: _anatomy_prior, frame_for, find_head_top.
@@ -889,7 +889,7 @@ MIN_TIER_STEP = 0.85
 
 
 def _snap(t, fps):
-    """تابعِ «snap»
+    """زمانِ t را به نزدیک‌ترین فریمِ fps گرد می‌کند.
 
     ورودی: t, fps؛ خروجی: round(…).
     """
@@ -1268,7 +1268,7 @@ def camera_pose(move, u, amount=0.5):
 
 
 def _rot(yaw, pitch):
-    """تابعِ «rot»
+    """ماتریسِ چرخشِ yaw/pitch را می‌سازد.
 
     ورودی: yaw, pitch؛ خروجی: مقدار.
     """
@@ -1440,7 +1440,7 @@ def fill_holes_far(bx, by, z, filled, max_iter=60, axis_first=None, smooth=2):
 
 
 def _shift(a, dy, dx, fill):
-    """تابعِ «shift»
+    """آرایه را به‌اندازهٔ (dy, dx) جابه‌جا می‌کند و جاهای خالی را با fill پر می‌کند.
 
     ورودی: a, dy, dx, fill؛ خروجی: out.
     """

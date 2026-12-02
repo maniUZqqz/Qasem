@@ -52,7 +52,7 @@ LOOKS = {
 
 
 def _s(v):
-    """تابعِ «s»
+    """مقدار را به رشتهٔ تمیز تبدیل می‌کند؛ None ⇒ رشتهٔ خالی.
 
     ورودی: v؛ خروجی: str(v).strip(…).
     """
@@ -60,7 +60,7 @@ def _s(v):
 
 
 def _brief(brief, template, reg):
-    """تابعِ «brief»
+    """بریفِ تبلیغ را با پیش‌فرض‌های قالب پر می‌کند.
 
     ورودی: brief, template, reg؛ خروجی: b.
     فراخوانی می‌کند: _s.
@@ -80,7 +80,7 @@ def _brief(brief, template, reg):
 
 
 def _dur(shots):
-    """تابعِ «dur»
+    """مجموعِ مدتِ نماها را (گردشده) برمی‌گرداند.
 
     ورودی: shots؛ خروجی: round(…).
     """
@@ -110,7 +110,7 @@ class _Doc:
         self.t = 0.0
 
     def product(self, asset, params=None, surface='platform', name=None, pid=None):
-        """تابعِ «product»
+        """یک محصول (با شناسهٔ خودکار) به سندِ قالب اضافه می‌کند.
 
         ورودی: asset, params=None, surface='platform', name=None, pid=None؛ خروجی: pid.
         """
@@ -120,7 +120,7 @@ class _Doc:
         return pid
 
     def hscale(self, asset, base=0.13):
-        """تابعِ «hscale»
+        """مقیاسِ ارتفاعِ محصول را بر پایهٔ ابعادِ دارایی حساب می‌کند.
 
         ورودی: asset, base=0.13؛ خروجی: min(…).
         """
@@ -129,7 +129,7 @@ class _Doc:
         return min(3.0, max(0.85, h / base))
 
     def shot(self, shot_id, dur, subject, move='static', scale=None, **params):
-        """تابعِ «shot»
+        """یک نما را با مدت، موضوع و حرکتِ دوربین به سندِ قالب اضافه می‌کند.
 
         ورودی: shot_id, dur, subject, move='static', scale=None, **params.
         """
@@ -165,7 +165,7 @@ class _Doc:
 
 
 def _product_params(b):
-    """تابعِ «product params»
+    """پارامترهای محصول (برند، شعار، تصویرِ برچسب…) را از بریف می‌سازد.
 
     ورودی: b؛ خروجی: out.
     فراخوانی‌شده از: همین فایل: _turntable, _hero_reveal, _neon_launch, _golden_hour.
@@ -205,7 +205,7 @@ def build_ad(template, brief, reg):
 # ───────────────────────────────────────── the templates
 
 def _turntable(b, reg):
-    """تابعِ «turntable»
+    """قالبِ «گردانِ محصول» (turntable) را از بریف می‌سازد.
 
     ورودی: b, reg؛ خروجی: d.finish(…).
     فراخوانی می‌کند: _default_asset, _product_params.
@@ -221,7 +221,7 @@ def _turntable(b, reg):
 
 
 def _hero_reveal(b, reg):
-    """تابعِ «hero reveal»
+    """قالبِ «رونمایی قهرمان» (hero reveal) را از بریف می‌سازد.
 
     ورودی: b, reg؛ خروجی: d.finish(…).
     فراخوانی می‌کند: _default_asset, _product_params.
@@ -237,7 +237,7 @@ def _hero_reveal(b, reg):
 
 
 def _screens(b, reg):
-    """تابعِ «screens»
+    """نماهای «صفحه‌های اپ» را از تصویرهای بریف (حداکثر ۴) می‌سازد.
 
     ورودی: b, reg؛ خروجی: SC.make_screens(…) | shots.
     فراخوانی‌شده از: همین فایل: _app_showcase.
@@ -251,7 +251,7 @@ def _screens(b, reg):
 
 
 def _app_showcase(b, reg):
-    """تابعِ «app showcase»
+    """قالبِ «نمایشِ اپ» را از بریف می‌سازد.
 
     ورودی: b, reg؛ خروجی: d.finish(…).
     فراخوانی می‌کند: _screens.
@@ -304,7 +304,7 @@ def _logo_reveal(b, reg):
 
 
 def _neon_launch(b, reg):
-    """تابعِ «neon launch»
+    """قالبِ «عرضهٔ نئونی» را از بریف می‌سازد.
 
     ورودی: b, reg؛ خروجی: d.finish(…).
     فراخوانی می‌کند: _default_asset, _product_params.
@@ -323,7 +323,7 @@ def _neon_launch(b, reg):
 
 
 def _golden_hour(b, reg):
-    """تابعِ «golden hour»
+    """قالبِ «ساعتِ طلایی» را از بریف می‌سازد.
 
     ورودی: b, reg؛ خروجی: d.finish(…).
     فراخوانی می‌کند: _default_asset, _product_params.
@@ -339,7 +339,7 @@ def _golden_hour(b, reg):
 
 
 def _material_trio(b, reg):
-    """تابعِ «material trio»
+    """قالبِ «سه ماده» (material trio) را از بریف می‌سازد.
 
     ورودی: b, reg؛ خروجی: d.finish(…).
     """

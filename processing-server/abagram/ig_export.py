@@ -158,7 +158,7 @@ def build(username, root=DATA, by=None, now=None):
 
 
 def filename(username, at=None):
-    """تابعِ «filename»
+    """نامِ فایلِ خروجیِ JSONِ یک صفحه: abagram-<نام>-<زمان>.json.
 
     ورودی: username, at=None؛ خروجی: str.
     فراخوانی‌شده از: فایل‌های دیگر: processing/abagram/app.py.

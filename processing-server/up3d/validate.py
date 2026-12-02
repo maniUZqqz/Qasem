@@ -16,7 +16,7 @@ GAP = 0.05
 
 
 def _issue(level, code, path, message):
-    """تابعِ «issue»
+    """یک مشکلِ وارسی (سطح، کد، مسیر، پیام) را به‌صورتِ dict می‌سازد.
 
     ورودی: level, code, path, message؛ خروجی: dict(level, code, path, message).
     فراخوانی‌شده از: همین فایل: simulate, validate.
@@ -535,7 +535,7 @@ def _repair_round(doc, reg, rep, changes):
 
 
 def _shot_for(reg, kind):
-    """تابعِ «shot for»
+    """یک نمای مناسبِ نوعِ kind را از ثبتِ دارایی‌ها برمی‌گرداند.
 
     ورودی: reg, kind؛ خروجی: None | a.id.
     """
@@ -634,7 +634,7 @@ def _repair_graph(doc, reg, changes):
 # ───────────────────────── موتورِ ۱٫۳
 
 def _ver(v):
-    """تابعِ «ver»
+    """نسخه را به عدد درمی‌آورد؛ نامعتبر ⇒ ۰.
 
     ورودی: v؛ خروجی: tuple(1) | tuple(…).
     فراخوانی‌شده از: همین فایل: needs_v13.

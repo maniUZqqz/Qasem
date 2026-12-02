@@ -94,7 +94,7 @@ def validate(rules: dict) -> dict:
 
 
 def _days_since(moment: datetime | None, now: datetime):
-    """تابعِ «days since»
+    """چند روز از moment تا now گذشته است؛ بدونِ زمان ⇒ None.
 
     ورودی: moment, now؛ خروجی: max(…) | None.
     فراخوانی‌شده از: همین فایل: facts_for.
@@ -141,7 +141,7 @@ def facts_for(contacts: list[Contact], now: datetime | None = None) -> dict[int,
 
 
 def _truthy(value) -> bool:
-    """تابعِ «truthy»
+    """آیا مقدار «درست» است؟ (None، True، "true"، 1، "1")
 
     ورودی: value؛ خروجی: bool.
     """
@@ -204,7 +204,7 @@ def _match_rule(rule: dict, facts: dict) -> bool:
 
 
 def matches(rules: dict, facts: dict) -> bool:
-    """تابعِ «matches»
+    """آیا واقعیت‌های مخاطب (facts) با قاعده‌های بخش (rules) می‌خواند؟
 
     ورودی: rules, facts؛ خروجی: bool.
     فراخوانی می‌کند: _match_rule.

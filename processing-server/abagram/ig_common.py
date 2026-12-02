@@ -43,7 +43,7 @@ class Fail(Exception):
 
 
 def first_line(e):
-    """تابعِ «first line»
+    """اولین خطِ پیامِ خطا را (کوتاه) برمی‌گرداند.
 
     ورودی: e؛ خروجی: مقدار.
     فراخوانی‌شده از: فایل‌های دیگر: processing/abagram/ig_login.py, processing/abagram/ig_reels.py,

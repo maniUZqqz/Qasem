@@ -60,7 +60,7 @@ class PackError(Exception):
 
 
 def packs_dir():
-    """تابعِ «packs dir»
+    """پوشهٔ بسته‌های دارایی را (می‌سازد و) برمی‌گرداند.
 
     خروجی: d.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -85,7 +85,7 @@ def touch_stamp():
 
 
 def slug(text, fallback='pack'):
-    """تابعِ «slug»
+    """از متن یک slugِ «a-z0-9_-» برای نامِ بسته می‌سازد؛ خالی ⇒ fallback.
 
     ورودی: text, fallback='pack'؛ خروجی: مقدار.
     """
@@ -94,7 +94,7 @@ def slug(text, fallback='pack'):
 
 
 def _num(v):
-    """تابعِ «num»
+    """آیا مقدار عدد است (نه بولی)؟
 
     ورودی: v؛ خروجی: isinstance(…) | bool.
     """
@@ -102,7 +102,7 @@ def _num(v):
 
 
 def _vec3(v):
-    """تابعِ «vec 3»
+    """آیا مقدار یک بردارِ سه‌تایی از اعداد است؟
 
     ورودی: v؛ خروجی: isinstance(…) | bool | all(…).
     فراخوانی می‌کند: _num.
@@ -112,7 +112,7 @@ def _vec3(v):
 
 
 def _file(folder, rel, kind, errors, what='فایل'):
-    """تابعِ «file»
+    """یک فایلِ بسته را (نوع و مسیرِ نسبی) اعتبارسنجی می‌کند؛ مشکل‌ها به errors می‌روند.
 
     ورودی: folder, rel, kind, errors, what='فایل'؛ خروجی: rel | None.
     """
@@ -151,7 +151,7 @@ def bvh_seconds(path):
 
 
 def _duration(v, fallback):
-    """تابعِ «duration»
+    """مدت را به عدد درمی‌آورد؛ نامعتبر ⇒ fallback.
 
     ورودی: v, fallback؛ خروجی: out.
     فراخوانی می‌کند: _num.

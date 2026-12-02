@@ -51,7 +51,7 @@ STOP_NOTE = {"cancelled": "لغو شد؛ برای ادامه «ادامه» را
 
 
 def now():
-    """تابعِ «now»
+    """زمانِ فعلی (ثانیه‌ای).
 
     خروجی: time.time(…).
     """
@@ -84,7 +84,7 @@ def ip_page():
 
 
 def hhmm(ts):
-    """تابعِ «hhmm»
+    """ساعتِ ts را به «HH:MM» با رقم‌های فارسی می‌نویسد.
 
     ورودی: ts؛ خروجی: fa(…).
     """
@@ -136,14 +136,14 @@ class Queue:
         pr.write_atomic(FILE, json.dumps(self.data, ensure_ascii=False, indent=1).encode("utf-8"), backup=True)
 
     def task(self, tid):
-        """تابعِ «task»
+        """کارِ صف با شناسهٔ tid را برمی‌گرداند؛ نبود ⇒ None.
 
         ورودی: tid؛ خروجی: next(…).
         """
         return next((t for t in self.data["tasks"] if t["id"] == tid), None)
 
     def active(self, kind, username):
-        """تابعِ «active»
+        """کارِ فعالِ نوعِ kind برای username را برمی‌گرداند؛ نبود ⇒ None.
 
         ورودی: kind, username؛ خروجی: next(…).
         """
@@ -151,7 +151,7 @@ class Queue:
                      and t["state"] in ("waiting", "running", "paused")), None)
 
     def notice(self, kind, username, title, text=""):
-        """تابعِ «notice»
+        """یک اعلانِ صف (عنوان و متن) برای کارِ kind/username اضافه می‌کند.
 
         ورودی: kind, username, title, text=''.
         فراخوانی می‌کند: now.
@@ -221,7 +221,7 @@ class Queue:
         return t
 
     def act(self, tid, action):
-        """تابعِ «act»
+        """روی کارِ tid یک کنش (لغو، تلاش دوباره، …) اجرا می‌کند.
 
         ورودی: tid, action؛ خروجی: t | None.
         فراخوانی می‌کند: self.task, self._write, now.
@@ -253,7 +253,7 @@ class Queue:
         self._write()
 
     def summary(self):
-        """تابعِ «summary»
+        """خلاصهٔ صف: شمارِ کارهای فعال و آنچه می‌ماند.
 
         خروجی: dict(tasks, recent, unread, notices, signed_in, watched, watch_unseen).
         فراخوانی می‌کند: signed_in.
@@ -688,7 +688,7 @@ class Queue:
         ig_request.save_request(t["username"], checked_at=ig_request.now_iso())
 
     def _accepted(self, t, why):
-        """تابعِ «accepted»
+        """کار را «انجام‌شده» با یادداشتِ why علامت می‌زند (درخواستِ دنبال‌کردن پذیرفته شد).
 
         ورودی: t, why.
         فراخوانی می‌کند: self.notice, self.add_full.
@@ -702,7 +702,7 @@ class Queue:
         self.add_full(t["username"])
 
     async def loop(self, job):
-        """تابعِ «loop»
+        """حلقهٔ اصلیِ صف: کارِ job را (در پس‌زمینه) بر پایهٔ بودجه اجرا می‌کند.
 
         ورودی: job.
         فراخوانی می‌کند: self.tick.

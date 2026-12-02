@@ -80,7 +80,7 @@ class Progress:
         self.t = 0.0
 
     def sub(self, lo, hi):
-        """تابعِ «sub»
+        """زیربازه‌ای (lo..hi) از پیشرفتِ کل را برمی‌گرداند.
 
         ورودی: lo, hi؛ خروجی: Progress(…).
         """
@@ -214,7 +214,7 @@ def read_audio(ff, path, seconds, sr=16000, start=0.0):
 
 
 def encoder_args(use_nvenc, crf=19):
-    """تابعِ «encoder args»
+    """آرگومان‌های رمزگذارِ ffmpeg را می‌سازد (NVENC یا CPU با crf).
 
     ورودی: use_nvenc, crf=19؛ خروجی: list.
     """
@@ -407,14 +407,14 @@ class Models:
         self._depth_size = 392
 
     def path(self, key):
-        """تابعِ «path»
+        """مسیرِ فایلِ مدلِ key را برمی‌گرداند.
 
         ورودی: key؛ خروجی: os.path.join(…).
         """
         return os.path.join(self.folder or "", MODEL_FILES[key])
 
     def have(self, key):
-        """تابعِ «have»
+        """آیا فایلِ مدلِ key موجود است؟
 
         ورودی: key؛ خروجی: bool(…) | os.path.isfile(…).
         فراخوانی می‌کند: self.path.
@@ -422,7 +422,7 @@ class Models:
         return bool(self.folder) and os.path.isfile(self.path(key))
 
     def face_detector(self, w, h):
-        """تابعِ «face detector»
+        """آشکارسازِ چهرهٔ OpenCV را برای اندازهٔ w×h می‌سازد.
 
         ورودی: w, h؛ خروجی: self.yunet | None.
         فراخوانی می‌کند: self.have, self.path.
@@ -504,7 +504,7 @@ class Models:
         return np.asarray(out, dtype=np.float32).reshape(out.shape[-2], out.shape[-1])
 
     def devices(self):
-        """تابعِ «devices»
+        """دستگاه‌های (GPU/CPU) در دسترس مدل‌ها را برمی‌گرداند.
 
         خروجی: tuple(2).
         """
@@ -960,14 +960,14 @@ class Warper:
         self._maps = None
 
     def depth_z(self, d):
-        """تابعِ «depth z»
+        """عمق را به فاصلهٔ z تبدیل می‌کند (focus_d و relief).
 
         ورودی: d؛ خروجی: mc.depth_to_z(…).
         """
         return mc.depth_to_z(d, self.focus_d, self.relief)
 
     def pose_flow(self, d, u):
-        """تابعِ «pose flow»
+        """جریانِ حرکتِ ناشی از تغییرِ نقطهٔ دید را از عمق و u می‌سازد.
 
         ورودی: d, u؛ خروجی: mc.project_flow(…).
         فراخوانی می‌کند: self.depth_z.
@@ -1034,7 +1034,7 @@ class Warper:
 
 
 def depth_grid(models, bgr, gw, gh, size):
-    """تابعِ «depth grid»
+    """نقشهٔ عمقِ تصویر را روی شبکهٔ gw×gh می‌سازد.
 
     ورودی: models, bgr, gw, gh, size؛ خروجی: cv2.resize(…).
     فراخوانی‌شده از: همین فایل: run_move.
@@ -1099,7 +1099,7 @@ def run_move(a, progress):
         ux0, uy0, ux1, uy1 = union
 
         def frame_box(i):
-            """تابعِ «frame box»
+            """جعبهٔ برشِ فریمِ i را برمی‌گرداند.
 
             ورودی: i؛ خروجی: tuple(4).
             """
@@ -1142,7 +1142,7 @@ def run_move(a, progress):
     focus_px = (box0[0] + focus_xy[0] * bw, box0[1] + focus_xy[1] * bh)
 
     def prep(frame, fi=0):
-        """تابعِ «prep»
+        """فریم را (بر پایهٔ جعبهٔ برش) برای پردازش آماده می‌کند.
 
         ورودی: frame, fi=0؛ خروجی: cv2.resize(…).
         فراخوانی می‌کند: crop_to_aspect.
@@ -1165,7 +1165,7 @@ def run_move(a, progress):
         raise EngineError("the depth model is not installed on this node", "no_model")
 
     def depth_for(frame_small, smoother, prev_gray, gray_now):
-        """تابعِ «depth for»
+        """عمقِ فریمِ کوچک را با هموارسازی و تثبیتِ زمانی می‌دهد.
 
         ورودی: frame_small, smoother, prev_gray, gray_now؛ خروجی: smoother.push(…).
         فراخوانی می‌کند: depth_grid.
@@ -1175,7 +1175,7 @@ def run_move(a, progress):
         return smoother.push(raw, cut=cut)
 
     def guided(d, bgr_small):
-        """تابعِ «guided»
+        """عمق را با تصویرِ راهنما (guided filter) صاف می‌کند.
 
         ورودی: d, bgr_small؛ خروجی: np.clip(…).
         """
@@ -1214,7 +1214,7 @@ def run_move(a, progress):
     enc = Encoder(ff, os.path.join(a.out_dir, "move.mp4"), (ow, oh), fps, a.input if is_video else None, 0.0, duration if is_video else None, use_nv)
 
     def depth_at(fi, frame_small):
-        """تابعِ «depth at» — یادداشتِ کد: between two depth keys: linear blend, then pull the edges to
+        """عمقِ فریمِ i را (از کش یا محاسبه) برمی‌گرداند.
         this frame's picture
 
         ورودی: fi, frame_small؛ خروجی: guided(…).
@@ -1397,7 +1397,7 @@ def run_selftest(a, progress):
 
 
 def _selftest_done(a, checks):
-    """تابعِ «selftest done»
+    """نتیجهٔ خودآزمونِ چندزاویه را (ok و بررسی‌ها) می‌سازد.
 
     ورودی: a, checks؛ خروجی: res.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -1421,7 +1421,7 @@ def build_parser():
     sub = p.add_subparsers(dest="cmd", required=True)
 
     def common(s):
-        """تابعِ «common»
+        """آرگومان‌های مشترکِ زیرفرمان‌ها را به parser اضافه می‌کند.
 
         ورودی: s.
         """

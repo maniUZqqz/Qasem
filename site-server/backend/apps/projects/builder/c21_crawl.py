@@ -84,7 +84,7 @@ class Robots:
         seen_rule = False
 
         def flush():
-            """تابعِ «flush»"""
+            """گروهِ قاعده‌های robots.txt را برای هر user-agent جمع می‌کند و بسته می‌شود."""
             if agents:
                 self.groups.append((list(agents), list(rules), dict(extra)))
 
@@ -143,7 +143,7 @@ class Robots:
         return len(pat) if m else -1
 
     def allowed(self, url_or_path: str, ua: str = UA_TOKEN) -> bool:
-        """تابعِ «allowed»
+        """آیا robots.txt اجازهٔ خزیدنِ مسیر/نشانی را به user-agent می‌دهد؟
 
         ورودی: url_or_path, ua=UA_TOKEN؛ خروجی: bool.
         فراخوانی می‌کند: self._group, self._match.
@@ -275,7 +275,7 @@ class Session:
         return self.robots
 
     def _pace(self) -> None:
-        """تابعِ «pace»
+        """بینِ درخواست‌ها صبر می‌کند (تأخیرِ تنظیم‌شده یا crawl-delay ِ سایت).
 
         خروجی: None.
         فراخوانی‌شده از: متدهای همین کلاس: get.
@@ -346,7 +346,7 @@ def parse_sitemap(xml: str) -> dict:
 
 
 def title_from_slug(slug: str) -> str:
-    """تابعِ «title from slug»
+    """از slug یک عنوانِ خوانا می‌سازد (خط‌تیره‌ها ⇒ فاصله).
 
     ورودی: slug؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: add_sitemap_rows, run_turn؛ فایل‌های دیگر:
@@ -492,7 +492,7 @@ def save_libs(libs: dict) -> None:
 
 
 def previews_dir() -> Path:
-    """تابعِ «previews dir»
+    """پوشهٔ پیش‌نمایش‌های ذخیره‌شده (زیرِ c21st/previews) را برمی‌گرداند.
 
     خروجی: Path.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -533,7 +533,7 @@ PRIORITY_CATS = list(c21st.CATEGORIES)
 
 
 def _prio(row: dict) -> tuple:
-    """تابعِ «prio»
+    """اولویتِ خزیدنِ یک ردیف را به‌صورتِ تاپلِ مرتب‌سازی برمی‌گرداند (بر پایهٔ دسته‌ها).
 
     ورودی: row؛ خروجی: tuple.
     """
@@ -599,14 +599,14 @@ def run_turn(*, session: Session | None = None, max_seconds: float = 240.0, deta
     marker0 = marker()
 
     def out_of_time() -> bool:
-        """تابعِ «out of time»
+        """آیا زمانِ مجازِ این نوبتِ خزش تمام شده است؟
 
         خروجی: bool.
         """
         return clock() - started > max_seconds
 
     def note(msg: str) -> None:
-        """تابعِ «note»
+        """یک پیامِ خطا (حداکثر ۲۰۰ نویسه) به فهرستِ خطاهای نوبت اضافه می‌کند.
 
         ورودی: msg؛ خروجی: None.
         """

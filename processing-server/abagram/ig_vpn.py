@@ -47,7 +47,7 @@ def _answer(status, data):
 
 
 async def status():
-    """تابعِ «status»
+    """وضعیتِ حسابِ VPN دفتر را از دروازه می‌پرسد.
 
     خروجی: _answer(…).
     فراخوانی می‌کند: _answer, _call.

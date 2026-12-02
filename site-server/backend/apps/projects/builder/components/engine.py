@@ -39,7 +39,7 @@ FA_DIGITS = str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹')
 
 
 def _attr(s, name):
-    """تابعِ «attr»
+    """مقدارِ ویژگیِ name را از یک تگِ متنی بیرون می‌کشد؛ نبود ⇒ رشتهٔ خالی.
 
     ورودی: s, name؛ خروجی: m.group(…).
     """
@@ -70,7 +70,7 @@ def _add_class(attrs, cls):
 
 
 def _val(scope, key):
-    """تابعِ «val»
+    """مقدارِ کلیدِ key از دامنهٔ scope را برمی‌گرداند؛ غیرِ dict یا نبود ⇒ رشتهٔ خالی.
 
     ورودی: scope, key؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: _fill_href, _fill_text, _fill_img, _fill_icon….
@@ -210,7 +210,7 @@ class _Quiet:
         return getattr(self._r, name)
 
     def ed(self, *a, **kw):
-        """تابعِ «ed»
+        """در حالتِ «ساکت»، نشانهٔ ویرایش‌پذیری چیزی تولید نمی‌کند.
 
         ورودی: *a, **kw؛ خروجی: str.
         """
@@ -220,7 +220,7 @@ class _Quiet:
 def expand(tpl, scope, prefix, r):
     """قالب + مقدارها ⇒ HTML. prefix مسیرِ ویرایشِ درجا (مثلاً items.2.) است."""
     def each(m):
-        """تابعِ «each»
+        """بلوکِ {{#each}} را برای هر ردیف باز می‌کند و نتیجه را برمی‌گرداند.
 
         ورودی: m؛ خروجی: ''.join(…).
         فراخوانی می‌کند: expand, _blank_ok, _val.
@@ -241,7 +241,7 @@ def expand(tpl, scope, prefix, r):
         return ''.join(out)
 
     def cond(m):
-        """تابعِ «cond»
+        """بلوکِ شرطیِ {{#if}} را بر پایهٔ غیرخالی‌بودنِ مقدار باز می‌کند.
 
         ورودی: m؛ خروجی: m.group(…).
         فراخوانی می‌کند: _blank_ok, _val.
@@ -249,7 +249,7 @@ def expand(tpl, scope, prefix, r):
         return m.group(2) if (_val(scope, m.group(1)).strip() or _blank_ok(r)) else ''
 
     def ifc(m):
-        """تابعِ «ifc»
+        """بلوکِ شرطیِ پرچمی ({{#ifc}}) را بر پایهٔ روشن/خاموش‌بودنِ پرچم باز می‌کند.
 
         ورودی: m؛ خروجی: مقدار.
         فراخوانی می‌کند: _add_class, _val.

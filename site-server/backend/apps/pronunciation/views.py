@@ -44,7 +44,7 @@ logger = logging.getLogger(__name__)
 
 
 def _err(message: str, code: str = "pronunciation", http=status.HTTP_400_BAD_REQUEST, **extra):
-    """تابعِ «err»
+    """پاسخِ خطای هم‌شکل {error: {code, message}} با کدِ HTTP (پیش‌فرض ۴۰۰).
 
     ورودی: message, code='pronunciation', http=…, **extra؛ خروجی: Response(…).
     """
@@ -60,7 +60,7 @@ def _store(request, store_id, write: bool = True):
 
 
 def _body(request) -> dict:
-    """تابعِ «body»
+    """بدنهٔ درخواست را به‌صورتِ dict می‌دهد (غیرِ dict ⇒ {}).
 
     ورودی: request؛ خروجی: dict.
     """
@@ -68,7 +68,7 @@ def _body(request) -> dict:
 
 
 def _audio_dir(store) -> Path:
-    """تابعِ «audio dir»
+    """پوشهٔ فایل‌های صوتیِ تلفظِ یک فروشگاه.
 
     ورودی: store؛ خروجی: Path.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -257,7 +257,7 @@ class ListenView(APIView):
                          "engine": engine, "variant": variant})
 
     def _moss(self, request, store, text, variant, depth=None):
-        """تابعِ «moss»
+        """درخواستِ صدا را برای موتورِ MOSS به نودِ پردازش می‌سپارد (از راهِ compute).
 
         ورودی: request, store, text, variant, depth=None؛ خروجی: Response(…) | _err(…).
         فراخوانی می‌کند: _node_state, _err.
@@ -414,14 +414,15 @@ class LexiconView(APIView):
 
 
 class LexiconItemView(APIView):
-    """نمای «LexiconItemView» — PATCH: یک واژهٔ فرهنگ را ویرایش می‌کند ؛ DELETE: یک واژهٔ فرهنگ را حذف می‌کند."""
+    """نمای «LexiconItemView» — PATCH: یک واژهٔ فرهنگ را ویرایش می‌کند ؛ DELETE: یک واژهٔ فرهنگ را
+    حذف می‌کند ؛ ردیفِ واژه‌نامه را در همین فروشگاه برمی‌گرداند؛ نبود ⇒ ۴۰۴."""
     # متدها: _row, patch, delete.
     # مسیر: DELETE / PATCH /api/v1/stores/<int:store_id>/pronunciation/lexicon/<int:pk>/.
     # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def _row(self, request, store, pk):
-        """تابعِ «row»
+        """ردیفِ واژه‌نامه را در همین فروشگاه برمی‌گرداند؛ نبود ⇒ ۴۰۴.
 
         ورودی: request, store, pk؛ خروجی: row.
         مدل‌ها ⇐ خواندن: LexiconEntry.

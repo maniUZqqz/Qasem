@@ -31,7 +31,7 @@ PHASES = {
 
 
 def _g(key, phase, title, covers, steps, expect, node="", kinds=(), minutes=5, staff=False, note=""):
-    """تابعِ «g»
+    """یک ردیفِ راهنمای آزمونِ بخش‌ها را می‌سازد (کلید، فاز، عنوان، آنچه پوشش می‌دهد، گام‌ها، انتظار).
 
     ورودی: key, phase, title, covers, steps, expect, node='', kinds=()…؛ خروجی: dict(key, phase,
     phase_title, title, covers, steps, expect…).

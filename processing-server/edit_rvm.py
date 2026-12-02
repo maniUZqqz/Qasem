@@ -76,7 +76,7 @@ def even_size(width, height):
 
 
 def enabled():
-    """تابعِ «enabled»
+    """آیا RVM (حذفِ پس‌زمینهٔ ویدیو) روشن است؟ (NM_RVM، پیش‌فرض روشن)
 
     خروجی: bool.
     """
@@ -111,7 +111,7 @@ def have_model(data_root):
 
 
 def _sha256(path):
-    """تابعِ «sha 256»
+    """هشِ SHA-256 فایل را برمی‌گرداند.
 
     ورودی: path؛ خروجی: h.hexdigest(…).
     """

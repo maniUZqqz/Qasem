@@ -24,7 +24,7 @@ class EditError(ValueError):
 
 
 def digest(text):
-    """تابعِ «digest»
+    """هشِ SHA-256 متن (برای تشخیصِ تغییر).
 
     ورودی: text؛ خروجی: مقدار.
     فراخوانی‌شده از: فایل‌های دیگر: tools/fake_ai_stack.py, projects/builder/api.py.
@@ -176,7 +176,7 @@ def scan(text):
 
 
 def public_items(text):
-    """تابعِ «public items»
+    """آیتم‌های قابلِ ویرایشِ ایمن (شناسه، نوع، مقدار) را برای API برمی‌گرداند.
 
     ورودی: text؛ خروجی: list.
     فراخوانی می‌کند: scan.
@@ -271,7 +271,7 @@ def _strip_tags(chunk):
     فراخوانی‌شده از: همین فایل: preview_html.
     """
     def repl(m):
-        """تابعِ «repl»
+        """در پاک‌کردنِ تگ‌ها، نشانهٔ {{ … }} را «…» و تگ‌های HTML را حذف می‌کند.
 
         ورودی: m؛ خروجی: str.
         """

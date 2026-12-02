@@ -38,7 +38,7 @@ def c21_image(request, cid):
 
 
 def _rec(key):
-    """تابعِ «rec»
+    """ردیفِ قطعهٔ 21stِ key را از انبار برمی‌گرداند (یا خطای ۴۰۴).
 
     ورودی: key؛ خروجی: rec.
     خطا: Http404.
@@ -73,7 +73,7 @@ def c21_preview(request, slug, key):
 
 
 def _blocked_message(rec: dict) -> str:
-    """تابعِ «blocked message»
+    """پیامِ فارسیِ «این قطعه مسدود است» را از دلیلِ سنجشِ RTL می‌سازد.
 
     ورودی: rec؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: c21_preview, c21_block, c21_preview_free, c21_block_free.

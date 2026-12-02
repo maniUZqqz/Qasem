@@ -40,7 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def _venv(agent, name):
-    """تابعِ «venv»
+    """پوشهٔ محیطِ مجازیِ name را زیرِ دادهٔ عامل برمی‌گرداند.
 
     ورودی: agent, name؛ خروجی: os.path.join(…).
     فراخوانی‌شده از: همین فایل: _synth_piper, _listen.
@@ -55,7 +55,7 @@ def _stream(cmd, env, job, agent, label, limit_s, frac_from, frac_to):
     lines = []
 
     def pump():
-        """تابعِ «pump»"""
+        """خروجیِ فرایند را خط‌به‌خط می‌خواند و برای گزارش پیشرفت پخش می‌کند."""
         for ln in proc.stdout:
             lines.append(ln.rstrip())
 
@@ -90,7 +90,7 @@ def piper_voice_path(agent, voice):
 
 
 def _synth_piper(job, agent, p, items, wavs):
-    """تابعِ «synth piper»
+    """برای آیتم‌های بررسیِ تلفظ با Piper صدا می‌سازد و فایل‌های WAV را در wavs می‌گذارد.
 
     ورودی: job, agent, p, items, wavs؛ خروجی: json.load(…).
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.

@@ -24,7 +24,7 @@ HOUR_FOR = {"reel": (19, 30), "carousel": (19, 30), "post": (19, 30), "story": (
 
 
 def today_tehran() -> dt.date:
-    """تابعِ «today tehran»
+    """تاریخِ امروز به وقتِ تهران.
 
     خروجی: dt.date.
     فراخوانی‌شده از: همین فایل: default_start؛ فایل‌های دیگر: mktplan/producers.py,
@@ -39,7 +39,7 @@ def default_start(today: dt.date | None = None) -> dt.date:
 
 
 def day_date(start: dt.date, day: int) -> dt.date:
-    """تابعِ «day date»
+    """تاریخِ روزِ شمارهٔ day برنامه (روزِ ۱ = start).
 
     ورودی: start, day؛ خروجی: dt.date.
     فراخوانی‌شده از: فایل‌های دیگر: mktplan/planner.py.
@@ -48,7 +48,7 @@ def day_date(start: dt.date, day: int) -> dt.date:
 
 
 def at(date: dt.date, hour: int, minute: int = 0) -> dt.datetime:
-    """تابعِ «at»
+    """datetimeِ تهران برای تاریخِ date و ساعتِ hour:minute.
 
     ورودی: date, hour, minute=0؛ خروجی: dt.datetime.
     """
@@ -56,7 +56,7 @@ def at(date: dt.date, hour: int, minute: int = 0) -> dt.datetime:
 
 
 def when_for(kind: str, date: dt.date) -> dt.datetime:
-    """تابعِ «when for»
+    """زمانِ پیشنهادیِ انتشارِ یک نوعِ کار در روزِ date (ساعتِ پیش‌فرضِ هر نوع).
 
     ورودی: kind, date؛ خروجی: dt.datetime.
     فراخوانی می‌کند: at.
@@ -67,7 +67,7 @@ def when_for(kind: str, date: dt.date) -> dt.datetime:
 
 
 def jalali(date: dt.date) -> str:
-    """تابعِ «jalali»
+    """تاریخ را به شمسی (سال/ماه/روز) تبدیل می‌کند.
 
     ورودی: date؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: fa_when؛ فایل‌های دیگر: mktplan/runner.py, mktplan/views.py؛
@@ -78,7 +78,7 @@ def jalali(date: dt.date) -> str:
 
 
 def fa_when(when: dt.datetime) -> str:
-    """تابعِ «fa when»
+    """زمان را به متنِ فارسیِ خوانا (تاریخِ شمسی + ساعت، وقتِ تهران) درمی‌آورد.
 
     ورودی: when؛ خروجی: str.
     فراخوانی می‌کند: jalali.

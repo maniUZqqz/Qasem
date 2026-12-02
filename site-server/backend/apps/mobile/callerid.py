@@ -36,7 +36,7 @@ def register_source(fn):
 
 
 def _same(raw, k) -> bool:
-    """تابعِ «same»
+    """آیا شمارهٔ خام با کلیدِ k یکی است؟
 
     ورودی: raw, k؛ خروجی: bool.
     """
@@ -44,7 +44,7 @@ def _same(raw, k) -> bool:
 
 
 def _customers(user, norm, k):
-    """تابعِ «customers»
+    """مشتری‌های کاربر را که با این شماره می‌خوانند برمی‌گرداند.
 
     ورودی: user, norm, k؛ خروجی: out.
     مدل‌ها ⇐ خواندن: Customer.
@@ -64,7 +64,7 @@ def _customers(user, norm, k):
 
 
 def _prospects(user, norm, k):
-    """تابعِ «prospects»
+    """مشتریان بالقوهٔ کاربر را که با این شماره می‌خوانند برمی‌گرداند.
 
     ورودی: user, norm, k؛ خروجی: out.
     مدل‌ها ⇐ خواندن: Prospect.
@@ -84,7 +84,7 @@ def _prospects(user, norm, k):
 
 
 def _website_leads(user, norm, k):
-    """تابعِ «website leads»
+    """سرنخ‌های وب‌سایت را که با این شماره می‌خوانند برمی‌گرداند.
 
     ورودی: user, norm, k؛ خروجی: out.
     مدل‌ها ⇐ خواندن: Lead.
@@ -117,7 +117,7 @@ def _growth_leads(user, norm, k):
 
 
 def _synced_contacts(user, norm, k):
-    """تابعِ «synced contacts»
+    """مخاطب‌های همگام‌شدهٔ گوشی را که با این شماره می‌خوانند برمی‌گرداند.
 
     ورودی: user, norm, k؛ خروجی: list.
     مدل‌ها ⇐ خواندن: MobileContact.
@@ -130,7 +130,7 @@ def _synced_contacts(user, norm, k):
 
 
 def _history(norm):
-    """تابعِ «history»
+    """سابقهٔ تماس و پیامکِ این شماره را برمی‌گرداند.
 
     ورودی: norm؛ خروجی: dict(calls, sms_out, sms_in, last_call_at, _last_name).
     مدل‌ها ⇐ خواندن: MobileCall، SmsMessage، SmsInbound.
@@ -186,7 +186,7 @@ def lookup(user, number) -> dict:
 
 
 def display_for(user, number) -> str:
-    """تابعِ «display for»
+    """نامِ نمایشیِ تماس‌گیرنده را برای یک شماره برمی‌گرداند؛ ناشناخته ⇒ رشتهٔ خالی.
 
     ورودی: user, number؛ خروجی: str.
     فراخوانی می‌کند: lookup.

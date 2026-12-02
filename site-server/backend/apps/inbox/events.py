@@ -71,7 +71,7 @@ class UnsafeURL(ValueError):
 
 
 def _reject_credentials(url: str) -> None:
-    """تابعِ «reject credentials»
+    """نشانیِ وب‌هوک نباید نام‌کاربری/رمز داشته باشد؛ وگرنه خطا می‌دهد.
 
     ورودی: url؛ خروجی: None.
     خطا: UnsafeURL.
@@ -122,7 +122,7 @@ def _post(url: str, body: bytes, headers: dict, *, resolver=None, transport=None
 
 
 def sign(secret: str, body: bytes, timestamp: int | None = None) -> str:
-    """تابعِ «sign»
+    """امضای HMAC بدنهٔ وب‌هوک را با رمزِ secret و زمان می‌سازد.
 
     ورودی: secret, body, timestamp=None؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: verify_signature, deliver_one؛ فایل‌های دیگر:

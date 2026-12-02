@@ -33,7 +33,7 @@ class WebchatAdapter(Adapter):
         return SendResult(False, problem) if problem else SendResult(True, "")
 
     def health(self) -> Health:
-        """تابعِ «health»
+        """سلامتِ ویجتِ چتِ سایت: همیشه «آماده» (چیزی برای اتصال ندارد).
 
         خروجی: Health.
         """

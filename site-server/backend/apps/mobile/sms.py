@@ -115,7 +115,7 @@ def register_campaign_approval(ref, title, approved_by=None, valid_until=None, m
 
 
 def revoke_campaign(ref) -> int:
-    """تابعِ «revoke campaign»
+    """تأییدِ کمپینِ پیامکِ ref را باطل می‌کند و تعدادِ ردیف‌های باطل‌شده را برمی‌گرداند.
 
     ورودی: ref؛ خروجی: int.
     مدل‌ها ⇐ نوشتن: SmsCampaignApproval، SmsMessage.
@@ -193,7 +193,7 @@ def cancel(msg: SmsMessage) -> bool:
 # ------------------------------------------------------------------ claim
 
 def in_quiet_hours(settings: MobileSettings, now=None) -> bool:
-    """تابعِ «in quiet hours»
+    """آیا اکنون (وقتِ تهران) در ساعاتِ سکوتِ ارسال است؟
 
     ورودی: settings, now=None؛ خروجی: bool.
     فراخوانی‌شده از: همین فایل: claim؛ آزمون‌ها.
@@ -228,7 +228,7 @@ def expire_leases(now=None) -> int:
 
 
 def usage(device: MobileDevice, settings: MobileSettings, now=None) -> dict:
-    """تابعِ «usage»
+    """میزانِ مصرفِ ارسالِ یک دستگاه (امروز/ساعت) را در برابرِ سقف‌های تنظیمات برمی‌گرداند.
 
     ورودی: device, settings, now=None؛ خروجی: dict.
     مدل‌ها ⇐ خواندن: SmsMessage.

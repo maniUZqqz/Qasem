@@ -37,7 +37,7 @@ class Command(BaseCommand):
         raise SystemExit(code)
 
     def _live(self, store_id: int) -> int:
-        """تابعِ «live»
+        """خودآزمونِ زنده روی فروشگاه store_id را اجرا می‌کند و تعدادِ شکست‌ها را برمی‌گرداند.
 
         ورودی: store_id؛ خروجی: int.
         مدل‌ها ⇐ خواندن: Store.

@@ -68,7 +68,7 @@ def rebrand_text(text, old_hex):
     rgb = tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
     def rgba(m):
-        """تابعِ «rgba»
+        """رنگِ rgba را با برندِ تازه بازنویسی می‌کند (فقط رنگ‌های مبدأ).
 
         ورودی: m؛ خروجی: m.group(…) | مقدار.
         """
@@ -80,7 +80,7 @@ def rebrand_text(text, old_hex):
 
 
 def root_vars(key, rebrand=False, brand=None):
-    """تابعِ «root vars»
+    """متغیرهای :rootِ CSSِ یک سبک را می‌سازد (با برندِ اختیاری).
 
     ورودی: key, rebrand=False, brand=None؛ خروجی: مقدار.
     فراخوانی می‌کند: tokens_of, rebrand_text.

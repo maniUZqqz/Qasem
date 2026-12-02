@@ -48,7 +48,7 @@ _LOCK = threading.Lock()
 
 
 def _stamp(store_id) -> tuple:
-    """تابعِ «stamp»
+    """مهرِ نسخه‌ایِ واژه‌نامهٔ فروشگاه (آخرین تغییر + شمار) برای کش‌کردنِ برنامهٔ تلفظ.
 
     ورودی: store_id؛ خروجی: tuple.
     مدل‌ها ⇐ خواندن: LexiconEntry.
@@ -78,7 +78,7 @@ def dictionary_for(store) -> fa_pron.Dictionary:
 
 
 def settings_for(store) -> dict:
-    """تابعِ «settings for»
+    """تنظیماتِ تلفظِ فروشگاه را به‌صورتِ dict برمی‌گرداند (پیش‌فرض‌ها اگر ردیفی نبود).
 
     ورودی: store؛ خروجی: dict.
     مدل‌ها ⇐ خواندن: PronSettings.
@@ -111,7 +111,7 @@ _MEASURED: dict = {}
 
 
 def _measured_depths_uncached() -> dict[str, str]:
-    """تابعِ «measured depths uncached»
+    """عمقِ سنجیده‌شدهٔ توانایی‌های موتورها را (بی‌کش) برمی‌گرداند.
 
     خروجی: dict[str, str].
     مدل‌ها ⇐ خواندن: EvalRun.
@@ -552,7 +552,7 @@ _AUDIO_NAME = re.compile(r"^[0-9a-f]{12}\.(wav|mp3)$")
 
 
 def media_dir() -> Path:
-    """تابعِ «media dir»
+    """پوشهٔ فایل‌های صوتیِ تلفظ (MEDIA_ROOT/pronunciation).
 
     خروجی: Path.
     فراخوانی‌شده از: همین فایل: cleanup_store_audio, remove_run_files, cleanup_media.

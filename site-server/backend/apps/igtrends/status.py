@@ -19,7 +19,7 @@ EGRESS_HINT = " یا بدونِ دست‌زدن به آباگرام: در «اب
 
 
 def _clock(epoch_s) -> str:
-    """تابعِ «clock»
+    """ثانیهٔ epoch را به ساعتِ خوانا تبدیل می‌کند؛ نامعتبر ⇒ رشتهٔ خالی.
 
     ورودی: epoch_s؛ خروجی: str.
     """
@@ -66,7 +66,7 @@ def instruction(problem: str, rep: dict | None, node_name: str = "") -> str:
 
 
 def _row(node: ComputeNode) -> dict:
-    """تابعِ «row»
+    """وضعیتِ یک نودِ پردازش (و توانایی‌هایش) را برای نمایش می‌سازد.
 
     ورودی: node؛ خروجی: dict.
     """

@@ -114,7 +114,7 @@ def _clean(path, base=CODE):
 
 
 def _first_line(path):
-    """تابعِ «first line»
+    """اولین خطِ فایل را برمی‌گرداند؛ خطا ⇒ رشتهٔ خالی.
 
     ورودی: path؛ خروجی: None | line.strip(…).
     فراخوانی‌شده از: همین فایل: configured.
@@ -143,7 +143,7 @@ def configured(code=CODE):
 
 
 def _drive(path):
-    """تابعِ «drive»
+    """درایوِ مسیر را (با حروفِ بزرگ) برمی‌گرداند.
 
     ورودی: path؛ خروجی: abspath(path)…(…).
     """
@@ -171,7 +171,7 @@ def data_root(code=CODE):
 
 
 def remember(root):
-    """تابعِ «remember»
+    """پوشهٔ ریشهٔ داده را در فایلِ اشاره‌گر یادداشت می‌کند.
 
     ورودی: root؛ خروجی: bool.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -190,7 +190,7 @@ def remember(root):
 # ───────────────────────────────────────────── older copies
 
 def _same(a, b):
-    """تابعِ «same»
+    """آیا دو مسیر یکی‌اند؟ (نرمال‌شده)
 
     ورودی: a, b؛ خروجی: bool.
     """
@@ -198,7 +198,7 @@ def _same(a, b):
 
 
 def _inside(path, folder):
-    """تابعِ «inside»
+    """آیا path داخلِ پوشهٔ folder است؟
 
     ورودی: path, folder؛ خروجی: bool | p.startswith(…).
     """
@@ -270,7 +270,7 @@ def kit_extras(folder, code=CODE):
     out = []
 
     def walk(rel):
-        """تابعِ «walk»
+        """اندازهٔ فایل‌های افزودهٔ کیت را (زیرِ rel) می‌شمارد.
 
         ورودی: rel.
         """
@@ -314,7 +314,7 @@ def find_old_installs(code=CODE, data=None, extra=()):
             found.append(os.path.abspath(c))
 
     def mtime(*parts):
-        """تابعِ «mtime»
+        """زمانِ آخرین تغییرِ مسیرِ داده‌شده را برمی‌گرداند؛ خطا ⇒ ۰.
 
         ورودی: *parts؛ خروجی: int | os.path.getmtime(…).
         """
@@ -324,7 +324,7 @@ def find_old_installs(code=CODE, data=None, extra=()):
             return 0
 
     def recency(f):                  # last used: its agent log / its registration, then the age of its code
-        """تابعِ «recency» — یادداشتِ کد: last used: its agent log / its registration, then the age of its
+        """آخرین استفادهٔ یک نصبِ قدیمی را (از لاگِ عامل و…) برمی‌گرداند.
         code
 
         ورودی: f؛ خروجی: tuple(2).
@@ -338,7 +338,7 @@ def find_old_installs(code=CODE, data=None, extra=()):
 # ───────────────────────────────────────────── moving
 
 def _atomic(rel):
-    """تابعِ «atomic»
+    """مسیرِ نسبیِ rel را اتمی (نرمال‌شده با «/») برمی‌گرداند.
 
     ورودی: rel؛ خروجی: any(…).
     """
@@ -376,7 +376,7 @@ def _move(src, dst, rel, res):
 
 
 def _variants(path):
-    """تابعِ «variants»
+    """گونه‌های ممکنِ یک مسیر (حروفِ بزرگ/کوچک، جداکننده) را برمی‌گرداند.
 
     ورودی: path؛ خروجی: list(…).
     فراخوانی‌شده از: همین فایل: replace_prefix.
@@ -419,7 +419,7 @@ def fix_venv(venv, old_root, new_root):
 
 
 def _venvs_under(path):
-    """تابعِ «venvs under»
+    """محیط‌های مجازیِ زیرِ مسیر را پیدا می‌کند.
 
     ورودی: path؛ خروجی: out.
     فراخوانی‌شده از: همین فایل: migrate.
@@ -438,7 +438,7 @@ def merge_download_state(old_root, data):
     new_key = os.path.normcase(os.path.abspath(data))
 
     def rekey(k):
-        """تابعِ «rekey»
+        """کلیدِ قدیمیِ وضعیتِ دانلود را به کلیدِ پوشهٔ تازه تبدیل می‌کند.
 
         ورودی: k؛ خروجی: مقدار.
         """
@@ -494,7 +494,7 @@ def migrate(data, sources=None, code=CODE, out=print):
 
 
 def folder_size(path, limit_s=20.0):
-    """تابعِ «folder size»
+    """حجمِ پوشه را (با سقفِ زمانی limit_s) می‌شمارد.
 
     ورودی: path, limit_s=20.0؛ خروجی: total | None | os.path.getsize(…).
     فراخوانی‌شده از: همین فایل: report.
@@ -514,7 +514,7 @@ def folder_size(path, limit_s=20.0):
 
 
 def human(n):
-    """تابعِ «human»
+    """اندازهٔ بایت را به متنِ خوانا برمی‌گرداند؛ None ⇒ «?».
 
     ورودی: n؛ خروجی: مقدار | str.
     """
@@ -576,7 +576,7 @@ def sync_kit(data, code=CODE):
 
 
 def _same_bytes(a, b):
-    """تابعِ «same bytes»
+    """آیا دو فایل از نظرِ بایت یکی‌اند؟
 
     ورودی: a, b؛ خروجی: bool | filecmp.cmp(…).
     فراخوانی‌شده از: همین فایل: sync_kit.
@@ -654,7 +654,7 @@ def report(res, root, out=print, sizes=True):
 
 
 def main(argv=None):
-    """تابعِ «main»
+    """نقطهٔ ورودیِ خط‌فرمانِ ابزارِ جابه‌جاییِ دادهٔ نود.
 
     ورودی: argv=None؛ خروجی: int.
     فراخوانی می‌کند: prepare, data_root, find_old_installs, configured, heavy_items.

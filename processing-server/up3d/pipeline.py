@@ -142,7 +142,7 @@ def ship_pack_assets(comp, job_dir, log=print):
     shipped = {}
 
     def ship(blk, kind, aid):
-        """تابعِ «ship»
+        """یک دارایی (فایل‌های آن) را برای بسته‌ٔ رندر آماده و ثبت می‌کند.
 
         ورودی: blk, kind, aid؛ خروجی: مقدار | None.
         اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -251,7 +251,7 @@ def run_local(doc, profile_id='preview', job_dir=None, tts_settings=None, log=pr
     log('ساختِ صحنه و رندر: %d فریم (گام %d) %sx%s' % (info['frames'], info['frame_step'], *info['resolution']))
 
     def ev(kind, data):
-        """تابعِ «ev»
+        """رویدادِ رندر را به hooks می‌دهد (پیشرفت هر ۱۰ فریم یا پایان).
 
         ورودی: kind, data.
         """

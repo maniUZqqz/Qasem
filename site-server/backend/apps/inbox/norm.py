@@ -87,7 +87,7 @@ def fold(text: str) -> str:
 
 
 def words(text: str) -> list[str]:
-    """تابعِ «words»
+    """متن را (پس از یکدست‌سازی) به واژه‌ها می‌شکند.
 
     ورودی: text؛ خروجی: list[str].
     فراخوانی می‌کند: fold.

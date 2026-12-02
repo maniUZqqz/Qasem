@@ -169,7 +169,7 @@ GUIDES: dict[str, dict] = {
 
 
 def guide_for(kind: str) -> dict:
-    """تابعِ «guide for»
+    """راهنمای اتصالِ یک کانال (متن‌ها و گام‌ها) را برمی‌گرداند؛ ناشناخته ⇒ {}.
 
     ورودی: kind؛ خروجی: dict.
     فراخوانی‌شده از: فایل‌های دیگر: inbox/views_channels.py.

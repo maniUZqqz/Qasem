@@ -4,7 +4,7 @@ from .clean import new_block as B
 
 
 def _section(*children, bg=None, py=None, align=None, full=False):
-    """تابعِ «section»
+    """بخشِ (section) آماده با فرزندان، پس‌زمینه، فاصله و تراز می‌سازد.
 
     ورودی: *children, bg=None, py=None, align=None, full=False؛ خروجی: B(…).
     """
@@ -19,7 +19,7 @@ def _section(*children, bg=None, py=None, align=None, full=False):
 
 
 def _cols(*cols, ratio='equal', gap=32, valign='center'):
-    """تابعِ «cols»
+    """بلوکِ «ستون‌ها» را با ستون‌های داده‌شده، نسبت و فاصله می‌سازد.
 
     ورودی: *cols, ratio='equal', gap=32, valign='center'؛ خروجی: B(…).
     """
@@ -27,7 +27,7 @@ def _cols(*cols, ratio='equal', gap=32, valign='center'):
 
 
 def _center(text, level=2):
-    """تابعِ «center»
+    """تیترِ وسط‌چینِ سطحِ level می‌سازد.
 
     ورودی: text, level=2؛ خروجی: B(…).
     فراخوانی‌شده از: همین فایل: home_shop.
@@ -36,7 +36,7 @@ def _center(text, level=2):
 
 
 def home(ctx=None):
-    """تابعِ «home»
+    """صفحهٔ آمادهٔ «خانه» را (بلوک‌ها) می‌سازد.
 
     ورودی: ctx=None؛ خروجی: list.
     فراخوانی می‌کند: _section, _cols.
@@ -61,7 +61,7 @@ def home(ctx=None):
 
 
 def about(ctx=None):
-    """تابعِ «about»
+    """صفحهٔ آمادهٔ «دربارهٔ ما» را می‌سازد.
 
     ورودی: ctx=None؛ خروجی: list.
     فراخوانی می‌کند: _section, _cols.
@@ -85,7 +85,7 @@ def about(ctx=None):
 
 
 def contact(ctx=None):
-    """تابعِ «contact»
+    """صفحهٔ آمادهٔ «تماس با ما» را می‌سازد.
 
     ورودی: ctx=None؛ خروجی: list.
     فراخوانی می‌کند: _section, _cols.
@@ -140,7 +140,7 @@ def shop(ctx=None):
 
 
 def ref_has(ctx, model):
-    """تابعِ «ref has»
+    """آیا مدلِ model در زمینهٔ پروژه هست؟
 
     ورودی: ctx, model؛ خروجی: bool(…).
     فراخوانی‌شده از: همین فایل: shop.
@@ -149,7 +149,7 @@ def ref_has(ctx, model):
 
 
 def home_shop(ctx=None):
-    """تابعِ «home shop»
+    """صفحهٔ آمادهٔ «خانهٔ فروشگاه» را می‌سازد (با فهرستِ محصول‌های فروشگاه).
 
     ورودی: ctx=None؛ خروجی: list.
     فراخوانی می‌کند: _section, _center, shop.
@@ -170,7 +170,7 @@ def home_shop(ctx=None):
 
 
 def blank(ctx=None):
-    """تابعِ «blank»
+    """صفحهٔ آمادهٔ «خالی» را (فقط یک بخش و عنوان) می‌سازد.
 
     ورودی: ctx=None؛ خروجی: list.
     فراخوانی می‌کند: _section.
@@ -190,7 +190,7 @@ BY_KEY = {s['key']: s for s in STARTERS}
 
 
 def starter_doc(key, ctx=None):
-    """تابعِ «starter doc»
+    """سندِ صفحهٔ آماده را برای key برمی‌گرداند؛ ناشناخته ⇒ «blank».
 
     ورودی: key, ctx=None؛ خروجی: dict(v, blocks).
     فراخوانی‌شده از: فایل‌های دیگر: projects/browser_checks/render_style_pages.py,
@@ -210,7 +210,7 @@ def starters_json():
 
 
 def header_doc(ctx=None):
-    """تابعِ «header doc»
+    """سندِ سربرگِ مشترکِ سایت را می‌سازد (با سبدِ خرید اگر پروژه دارد).
 
     ورودی: ctx=None؛ خروجی: dict(v, blocks).
     فراخوانی‌شده از: فایل‌های دیگر: projects/browser_checks/render_style_pages.py,
@@ -221,7 +221,7 @@ def header_doc(ctx=None):
 
 
 def footer_doc(ctx=None):
-    """تابعِ «footer doc»
+    """سندِ پابرگِ مشترکِ سایت را می‌سازد.
 
     ورودی: ctx=None؛ خروجی: dict(v, blocks).
     فراخوانی می‌کند: _section, _cols.

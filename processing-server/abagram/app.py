@@ -217,7 +217,7 @@ NODE_LOCKED = ("<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><
 
 
 def node_cookie_value():
-    """تابعِ «node cookie value»
+    """مقدارِ کوکیِ گره: HMAC ِ توکنِ API (برای ورودِ نود بدونِ ورودِ کاربر).
 
     خروجی: encode('utf-8'), b'ig…(…).
     فراخوانی‌شده از: همین فایل: node_ok, guard.
@@ -234,7 +234,7 @@ def node_ok(request):
 
 
 def token_ok(request):
-    """تابعِ «token ok»
+    """آیا توکنِ سرآیندِ x-igs-token درست است؟
 
     ورودی: request؛ خروجی: bool | hmac.compare_digest(…).
     فراخوانی‌شده از: همین فایل: node_ok, guard, admin_restart.
@@ -244,7 +244,7 @@ def token_ok(request):
 
 
 def who(request):
-    """تابعِ «who»
+    """شناسهٔ کاربرِ درخواست (که middleware گذاشته) را برمی‌گرداند؛ نبود ⇒ None.
 
     ورودی: request؛ خروجی: getattr(…) | None.
     """
@@ -291,7 +291,7 @@ async def guard(request: Request, call_next):
 
 @app.exception_handler(RequestValidationError)
 async def invalid(request: Request, exc: RequestValidationError):
-    """تابعِ «invalid» — یادداشتِ کد: FastAPI's default 422 echoes the submitted values (the password);
+    """خطای اعتبارسنجیِ درخواست را به پاسخِ ۴۲۲ فارسی با فهرستِ فیلدهای ناجور تبدیل می‌کند.
     name the fields only.
 
     ورودی: request, exc؛ خروجی: reply(…).
@@ -326,7 +326,7 @@ async def start_queue():
 
 @app.get("/api/status")
 async def status(since: int = 0):
-    """تابعِ «status»
+    """GET: وضعیتِ کارِ جاری (لاگ از since به بعد) و صف را برمی‌گرداند.
 
     ورودی: since=0؛ خروجی: reply(…).
     فراخوانی می‌کند: reply.
@@ -516,7 +516,7 @@ def ranged(path, content_type, header):
     length = end - start + 1
 
     def chunks():
-        """تابعِ «chunks»
+        """فایل را تکه‌تکه (برای پاسخِ Range) می‌خواند و می‌دهد.
 
         خروجی: generator.
         """
@@ -675,7 +675,7 @@ def _idle():
 
 @app.get("/api/accounts")
 async def accounts():
-    """تابعِ «accounts»
+    """GET: فهرستِ حساب‌های اینستاگرامِ ذخیره‌شده و وضعِ بیکاری.
 
     خروجی: reply(…).
     فراخوانی می‌کند: reply, _idle.
@@ -699,7 +699,7 @@ async def account_add(body: NameBody):
 
 @app.post("/api/accounts/{username}/{action}")
 async def account_action(username: str, action: str):
-    """تابعِ «account action»
+    """POST: روی حسابِ username یک کنش (مثلاً سوییچ/حذف) اجرا می‌کند.
 
     ورودی: username, action؛ خروجی: reply(…).
     فراخوانی می‌کند: reply, _idle.
@@ -766,7 +766,7 @@ class VpnLoginBody(BaseModel):
 
 
 def _vpn(result):
-    """تابعِ «vpn» — یادداشتِ کد: a refusal of the gateway is never passed on as 401: that status means
+    """نتیجهٔ کارِ VPN را به پاسخ تبدیل می‌کند (موفق ⇒ ۲۰۰، وگرنه ۵۰۲).
     «log in to Abagram again» to the page
 
     ورودی: result؛ خروجی: reply(…).
@@ -1038,7 +1038,7 @@ async def forget(body: ForgetBody):
 
 @app.get("/api/profiles")
 async def saved_profiles(offset: int = 0, limit: int = 5):
-    """تابعِ «saved profiles»
+    """GET: پروفایل‌های ذخیره‌شده با offset/limit (حداکثر سقف).
 
     ورودی: offset=0, limit=5؛ خروجی: reply(…).
     فراخوانی می‌کند: reply.
@@ -1075,7 +1075,7 @@ def head(name, data):
 
 @app.get("/api/media/{username}/{key}")
 async def media_file(username: str, key: str):
-    """تابعِ «media file»
+    """GET: فایلِ رسانهٔ ذخیره‌شدهٔ یک پروفایل (key) را می‌فرستد.
 
     ورودی: username, key؛ خروجی: FileResponse(…) | reply(…).
     فراخوانی می‌کند: reply.
@@ -1090,7 +1090,7 @@ async def media_file(username: str, key: str):
 
 @app.get("/api/avatar/{username}")
 async def avatar(username: str):
-    """تابعِ «avatar»
+    """GET: عکسِ پروفایلِ username را می‌فرستد؛ نبود ⇒ ۴۰۴.
 
     ورودی: username؛ خروجی: FileResponse(…) | reply(…).
     فراخوانی می‌کند: reply.
@@ -1148,7 +1148,7 @@ async def clear_cooldown():
 
 @app.post("/api/code")
 async def code(body: CodeBody):
-    """تابعِ «code»
+    """POST: کدِ تأییدِ ورود (۲مرحله‌ای) را به کارِ ورود می‌دهد.
 
     ورودی: body؛ خروجی: reply(…).
     فراخوانی می‌کند: reply.
@@ -1217,7 +1217,7 @@ async def window_view():
 
 @app.post("/api/window")
 async def window_input(body: WindowBody):
-    """تابعِ «window input»
+    """POST: ورودیِ ماوس/صفحه‌کلید را به پنجرهٔ مرورگرِ کارِ ورود می‌رساند.
 
     ورودی: body؛ خروجی: reply(…).
     فراخوانی می‌کند: reply.
@@ -1228,7 +1228,7 @@ async def window_input(body: WindowBody):
 
 @app.get("/api/shot")
 async def shot():
-    """تابعِ «shot»
+    """GET: عکسِ لحظهٔ پنجرهٔ مرورگرِ کارِ ورود را می‌فرستد؛ نبودنِ عکس ⇒ ۴۰۴.
 
     خروجی: FileResponse(…) | reply(…).
     فراخوانی می‌کند: reply.
@@ -1345,7 +1345,7 @@ MAX_UPLOAD = 300 * 1024 * 1024
 
 @app.get("/api/exchange")
 async def exchange():
-    """تابعِ «exchange»
+    """GET: فهرستِ صفحه‌های قابلِ تبادلِ JSON (خروجی) را می‌دهد.
 
     خروجی: reply(…).
     فراخوانی می‌کند: reply.
@@ -1405,7 +1405,7 @@ app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 @app.get("/")
 async def index():
-    """تابعِ «index»
+    """GET: صفحهٔ اصلیِ برنامه (index.html) را می‌فرستد.
 
     خروجی: FileResponse(…).
     """

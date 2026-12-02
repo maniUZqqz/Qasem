@@ -52,7 +52,7 @@ def save_request(username, **fields):
 
 
 def now_iso():
-    """تابعِ «now iso»
+    """زمانِ فعلی به‌صورتِ ISO (UTC، ثانیه‌ای).
 
     خروجی: isoformat(…).
     """
@@ -93,7 +93,7 @@ class RequestReader:
         answers = []
 
         async def grab(resp):
-            """تابعِ «grab»
+            """پاسخِ شبکهٔ درخواستِ دنبال‌کردن را برمی‌دارد و نتیجه را ثبت می‌کند.
 
             ورودی: resp.
             """

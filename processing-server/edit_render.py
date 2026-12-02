@@ -207,7 +207,7 @@ def caps(agent=None, wait=False):
             _CAPS["state"] = {"v": 1, "render": False, "pending": True}
 
             def work():
-                """تابعِ «work»
+                """توانایی‌های رندرِ نهایی (ffmpeg و…) را در پس‌زمینه می‌سنجد.
 
                 فراخوانی می‌کند: _compute_caps.
                 """
@@ -286,7 +286,7 @@ def ensure_files(job, agent, files, say):
         last = [0.0]
 
         def out(msg, _i=i):
-            """تابعِ «out»
+            """پیامِ پیشرفتِ آماده‌سازیِ فایل‌ها را (حداکثر هر ۸ ثانیه) چاپ می‌کند.
 
             ورودی: msg, _i=i.
             """
@@ -440,7 +440,7 @@ def run_ffmpeg(cmd, total, report, stall=7200):
 # ───────────────────────────────────────────── upload
 
 def sha256_file(path):
-    """تابعِ «sha 256 file»
+    """هشِ SHA-256 فایل را با ابزارِ nm_fetch حساب می‌کند.
 
     ورودی: path؛ خروجی: nm_fetch.sha256_file(…).
     """
@@ -564,7 +564,7 @@ def run(job, agent):
     say_state = {"t": 0.0}
 
     def say(message, fraction):
-        """تابعِ «say»
+        """پیامِ پیشرفتِ رندر را (حداکثر هر ۲ ثانیه یا پایان) به کار می‌فرستد.
 
         ورودی: message, fraction.
         """
@@ -610,7 +610,7 @@ def run(job, agent):
     say("render|0%", 0.2)
 
     def report(frac):
-        """تابعِ «report»
+        """درصدِ رندرِ ffmpeg را به بازهٔ ۲۰٪..۹۰٪ کارِ نود نگاشت و گزارش می‌کند.
 
         ورودی: frac.
         """

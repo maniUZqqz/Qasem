@@ -13,7 +13,7 @@ MOUTH_KEYS = ('mouthSmileLeft', 'mouthSmileRight', 'mouthPressLeft', 'mouthPress
 
 
 def _ramp(f, a, b, fade):
-    """تابعِ «ramp»
+    """شیبِ نرمِ ورود/خروجِ فریم f در بازهٔ [a, b] با محو.
 
     ورودی: f, a, b, fade؛ خروجی: مقدار | float.
     """

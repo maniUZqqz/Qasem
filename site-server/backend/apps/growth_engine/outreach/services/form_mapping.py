@@ -80,7 +80,7 @@ class Built:
     has_password: bool = False
 
     def problem(self, code: str, label: str = "") -> None:
-        """تابعِ «problem»
+        """یک مشکلِ نگاشتِ فرم (کد + برچسبِ فیلد) را با متنِ فارسی به نتیجه اضافه می‌کند.
 
         ورودی: code, label=''؛ خروجی: None.
         """
@@ -264,7 +264,7 @@ def build_fields(
     controls = [c for c in form.find_all(["input", "select", "textarea", "button"]) if not c.has_attr("disabled")]
 
     def type_of(el: Tag) -> str:
-        """تابعِ «type of»
+        """نوعِ فیلدِ فرم (متن، ایمیل، تلفن، انتخاب…) را از تگ و ویژگی‌هایش می‌سازد.
 
         ورودی: el؛ خروجی: str.
         """
@@ -385,7 +385,7 @@ def build_fields(
             selected = [o for o in usable if o.has_attr("selected")]
 
             def value_of(option: Tag) -> str:
-                """تابعِ «value of»
+                """مقدارِ یک گزینهٔ select را برمی‌گرداند (value یا متنِ گزینه).
 
                 ورودی: option؛ خروجی: str.
                 """

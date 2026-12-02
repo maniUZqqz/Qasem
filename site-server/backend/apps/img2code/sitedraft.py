@@ -52,7 +52,7 @@ def targets(store) -> list[dict]:
 
 
 def _walk(blocks, fn) -> None:
-    """تابعِ «walk»
+    """بلوک‌ها (و فرزندانشان) را پیمایش می‌کند و روی هرکدام fn را صدا می‌زند.
 
     ورودی: blocks, fn؛ خروجی: None.
     """
@@ -108,7 +108,7 @@ def _apply_refs(doc: Optional[dict], refs: dict) -> None:
         return
 
     def fix(b):
-        """تابعِ «fix»
+        """ارجاعِ تصویرها را در ویژگی‌های یک بلوک به نشانیِ نهایی اصلاح می‌کند.
 
         ورودی: b.
         """

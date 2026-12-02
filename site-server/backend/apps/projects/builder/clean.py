@@ -48,7 +48,7 @@ def neutralize(text):
 
 
 def esc(value):
-    """تابعِ «esc»
+    """متن را برای HTML escape می‌کند و نشانه‌های قالب را خنثی می‌کند.
 
     ورودی: value؛ خروجی: neutralize(…).
     فراخوانی می‌کند: neutralize.
@@ -133,7 +133,7 @@ class _Rich(HTMLParser):
         self.out.append(_html.escape(data, quote=False))
 
     def result(self):
-        """تابعِ «result»
+        """متنِ پاک‌شدهٔ نهایی را می‌دهد: برچسب‌های باز را می‌بندد و خروجی را برمی‌گرداند.
 
         خروجی: ''.join(…).
         """
@@ -185,7 +185,7 @@ def clean_image_ref(value):
 
 
 def _num(value, lo, hi, default=None, integer=True):
-    """تابعِ «num»
+    """مقدار را به عدد (صحیح یا اعشاری) تبدیل و در بازهٔ [lo, hi] نگه می‌دارد؛ نامعتبر ⇒ default.
 
     ورودی: value, lo, hi, default=None, integer=True؛ خروجی: int(…) | default.
     """
@@ -412,7 +412,7 @@ def clean_doc(doc, target='page'):
 
 
 def walk(blocks):
-    """تابعِ «walk»
+    """درختِ بلوک‌ها را عمقی پیمایش می‌کند و هر بلوک را می‌دهد.
 
     ورودی: blocks؛ خروجی: generator.
     """
@@ -441,7 +441,7 @@ def refresh_ids(block):
 
 
 def canonical(doc):
-    """تابعِ «canonical»
+    """شکلِ استانداردِ JSONِ سند (کلیدها مرتب، یونیکد) برای مقایسه و هش.
 
     ورودی: doc؛ خروجی: json.dumps(…).
     """

@@ -56,7 +56,7 @@ def default_product_names(store, variation: int = 0, limit: int = 6) -> list[str
 
 
 def facts_of(store, product=None, product_names: list[str] | None = None) -> dict:
-    """تابعِ «facts of»
+    """واقعیت‌های فروشگاه و محصول (نام، ویژگی‌ها، قیمت…) را برای ساختِ ایده جمع می‌کند.
 
     ورودی: store, product=None, product_names=None؛ خروجی: dict.
     """

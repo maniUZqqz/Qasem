@@ -96,7 +96,7 @@ def has_profile():
 
 
 async def shutdown(ctx, pw):
-    """تابعِ «shutdown» — یادداشتِ کد: Closing a browser whose page is wedged (Instagram unreachable)
+    """مرورگر و Playwright را می‌بندد؛ خطا نادیده گرفته می‌شود. (Instagram unreachable)
     can hang forever; a timeout means a cancel always finishes.
 
     ورودی: ctx, pw.
@@ -167,7 +167,7 @@ class LoginJob(ProfileReader, DeepReader, ReelReader, FollowReader, HarvestReade
         return self.state in ("running", "need_code", "need_manual")
 
     def say(self, msg, level="info"):
-        """تابعِ «say»
+        """یک پیام (با سطح) به لاگِ کار اضافه می‌کند.
 
         ورودی: msg, level='info'.
         """
@@ -184,7 +184,7 @@ class LoginJob(ProfileReader, DeepReader, ReelReader, FollowReader, HarvestReade
         self.steps[key] = state
 
     def snapshot(self, since=0):
-        """تابعِ «snapshot»
+        """عکسِ لحظه‌ایِ کار (اجرا، وضعیت، حالت، لاگ از since به بعد) را برمی‌گرداند.
 
         ورودی: since=0؛ خروجی: dict(run, state, mode, busy, username, started_at, options…).
         فراخوانی می‌کند: read_meta, has_profile.
@@ -229,7 +229,7 @@ class LoginJob(ProfileReader, DeepReader, ReelReader, FollowReader, HarvestReade
 
     # Chromium without a window (the server): the site shows Instagram's page live and passes his clicks and typing on.
     def remote_ok(self):
-        """تابعِ «remote ok» — یادداشتِ کد: Chromium without a window (the server): the site shows
+        """آیا می‌شود از راهِ دور به پنجره دست زد؟ (پنجره باز و وضعیت منتظرِ ورودی)
         Instagram's page live and passes his clicks and typing on.
 
         خروجی: bool.
@@ -302,7 +302,7 @@ class LoginJob(ProfileReader, DeepReader, ReelReader, FollowReader, HarvestReade
 
     @staticmethod
     def proxy_opts(proxy):
-        """تابعِ «proxy opts»
+        """گزینه‌های پراکسیِ Playwright را از نشانیِ پراکسی (سرور، نام‌کاربری، رمز) می‌سازد.
 
         ورودی: proxy؛ خروجی: opts.
         """

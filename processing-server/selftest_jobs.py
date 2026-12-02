@@ -25,7 +25,7 @@ KINDS = ("selftest.gpu", "selftest.ffmpeg")
 
 
 def _venv_pythons(data):
-    """تابعِ «venv pythons»
+    """مسیرِ پایتونِ محیط‌های مجازیِ موجودِ نود را برمی‌گرداند.
 
     ورودی: data؛ خروجی: out.
     فراخوانی‌شده از: همین فایل: h_gpu.

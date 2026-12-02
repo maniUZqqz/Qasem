@@ -123,7 +123,7 @@ def build_command(ff, files, p, encoder, out):
 
 
 def total_seconds(p):
-    """تابعِ «total seconds»
+    """مجموعِ مدتِ اسلایدها را به ثانیه حساب می‌کند.
 
     ورودی: p؛ خروجی: sum(…).
     """
@@ -135,7 +135,7 @@ def run(job, agent):
     JobError = getattr(agent, "JobError", None)
 
     def fail(exc):
-        """تابعِ «fail»
+        """خطای کارِ طراحی را به JobError (اگر موجود باشد) تبدیل و بالا می‌آورد.
 
         ورودی: exc؛ خروجی: RuntimeError(…) | JobError(…).
         """

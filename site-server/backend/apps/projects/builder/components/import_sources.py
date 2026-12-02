@@ -50,7 +50,7 @@ def parse_listing(md):
     فراخوانی‌شده از: همین فایل: main.
     """
     def field(name):
-        """تابعِ «field»
+        """مقدارِ فیلدِ «- name: …» را از متنِ فهرستِ markdown برمی‌گرداند.
 
         ورودی: name؛ خروجی: m.group(1).strip(…).
         """

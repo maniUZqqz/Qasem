@@ -132,7 +132,7 @@ def as_bool(v):
 
 
 def links_of(node):
-    """تابعِ «links of»
+    """پیوندهای پروفایل (bio و لینک‌ها) را از گره بیرون می‌کشد.
 
     ورودی: node؛ خروجی: مقدار.
     فراخوانی می‌کند: unwrap_link, pick.
@@ -150,7 +150,7 @@ def links_of(node):
 
 
 def relation_of(node):
-    """تابعِ «relation of»
+    """نسبتِ شما با پروفایل (دنبال‌می‌کنید/دنبالتان می‌کند…) را از friendship_status برمی‌گرداند.
 
     ورودی: node؛ خروجی: dict | None | None.
     فراخوانی می‌کند: pick, as_bool.
@@ -441,7 +441,7 @@ def read_json(path, default=None, backup=False):
 
 
 def age_seconds(rec, now=None):
-    """تابعِ «age seconds»
+    """سنِ رکورد را بر حسبِ ثانیه برمی‌گرداند؛ خطا ⇒ None.
 
     ورودی: rec, now=None؛ خروجی: max(…) | None.
     فراخوانی‌شده از: فایل‌های دیگر: processing/abagram/ig_reader.py, processing/abagram/ig_store.py,
@@ -466,7 +466,7 @@ class Store:
         self.dir = Path(root) / "profiles"
 
     def _file(self, username, ext):
-        """تابعِ «file»
+        """مسیرِ فایلِ پروفایلِ username با پسوندِ ext.
 
         ورودی: username, ext؛ خروجی: مقدار.
         فراخوانی‌شده از: متدهای همین کلاس: load, save, avatar.

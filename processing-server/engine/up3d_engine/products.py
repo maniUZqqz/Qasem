@@ -18,14 +18,14 @@ BUILDERS = {}
 
 
 def builder(name):
-    """تابعِ «builder»
+    """دکوراتور: سازندهٔ محصول را با نامِ name ثبت می‌کند.
 
     ورودی: name؛ خروجی: deco | fn.
     فراخوانی‌شده از: همین فایل: perfume_bottle, cream_jar, box_package, can_drink…؛ فایل‌های دیگر:
     jobs/retry.py.
     """
     def deco(fn):
-        """تابعِ «deco»
+        """تابعِ درونیِ دکوراتور: سازنده را در BUILDERS می‌گذارد.
 
         ورودی: fn؛ خروجی: fn.
         """
@@ -35,7 +35,7 @@ def builder(name):
 
 
 def _obj(name, mesh, coll, parent=None, mats=()):
-    """تابعِ «obj»
+    """یک شیء از مش می‌سازد و در مجموعه (و زیرِ والد) می‌گذارد.
 
     ورودی: name, mesh, coll, parent=None, mats=()؛ خروجی: o.
     فراخوانی‌شده از: همین فایل: _rounded_box, _cylinder, _label_plane, _slab….
@@ -79,7 +79,7 @@ def _rounded_box(name, w, d, h, bevel, coll, parent, mat, z0=0.0, segments=4):
 
 
 def _cylinder(name, r, h, coll, parent, mat, z0=0.0, verts=48, bevel=0.0, cap_uv=True):
-    """تابعِ «cylinder»
+    """استوانه (با شعاع، ارتفاع، پخ) می‌سازد و به والد می‌دهد.
 
     ورودی: name, r, h, coll, parent, mat, z0=0.0, verts=48…؛ خروجی: o.
     فراخوانی می‌کند: _obj.
@@ -212,7 +212,7 @@ def perfume_bottle(entry, coll, root):
 
 @builder('cream_jar')
 def cream_jar(entry, coll, root):
-    """تابعِ «cream jar»
+    """سازندهٔ «شیشهٔ کرم» از پارامترهای entry.
 
     ورودی: entry, coll, root.
     فراخوانی می‌کند: builder, _cylinder, _label_plane.
@@ -239,7 +239,7 @@ def cream_jar(entry, coll, root):
 
 @builder('box_package')
 def box_package(entry, coll, root):
-    """تابعِ «box package»
+    """سازندهٔ «جعبهٔ بسته‌بندی» از پارامترهای entry.
 
     ورودی: entry, coll, root.
     فراخوانی می‌کند: builder, _rounded_box, _label_plane.
@@ -502,7 +502,7 @@ def _flat_image(name, w, h, y, img, coll, parent, mat=None):
 
 
 def _outline_product(entry, coll, root, default_finish):
-    """تابعِ «outline product»
+    """سازندهٔ مشترکِ محصول‌های «طرح‌محور» (متن/لوگو) با پایانِ پیش‌فرضِ default_finish.
 
     ورودی: entry, coll, root, default_finish.
     فراخوانی می‌کند: _outline_mesh, _flat_image.
@@ -528,7 +528,7 @@ def _outline_product(entry, coll, root, default_finish):
 
 @builder('text3d')
 def text3d(entry, coll, root):
-    """تابعِ «text 3 d»
+    """سازندهٔ «متنِ سه‌بعدی» با پایانِ طلایی.
 
     ورودی: entry, coll, root.
     فراخوانی می‌کند: builder, _outline_product.
@@ -538,7 +538,7 @@ def text3d(entry, coll, root):
 
 @builder('logo3d')
 def logo3d(entry, coll, root):
-    """تابعِ «logo 3 d»
+    """سازندهٔ «لوگوی سه‌بعدی» با پایانِ سفیدِ براق.
 
     ورودی: entry, coll, root.
     فراخوانی می‌کند: builder, _outline_product.
@@ -664,7 +664,7 @@ class Product:
         return mat @ Vector((0, 0, self.dims[2] * self.grasp.get('height', 0.4)))
 
     def center_world(self, frame=None):
-        """تابعِ «center world»
+        """مرکزِ جهانیِ محصول را در فریم (یا حالتِ استراحت) برمی‌گرداند.
 
         ورودی: frame=None؛ خروجی: مقدار.
         """
@@ -677,7 +677,7 @@ class Product:
         return K.matrix(pos, rot, scl)
 
     def matrix_at(self, frame):
-        """تابعِ «matrix at»
+        """ماتریسِ محصول را در فریم برمی‌گرداند (پخته‌شده یا استراحت).
 
         ورودی: frame؛ خروجی: مقدار.
         """

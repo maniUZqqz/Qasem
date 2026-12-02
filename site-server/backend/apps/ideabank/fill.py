@@ -36,7 +36,7 @@ def clip_phrase(text: str, max_words: int = 6, max_chars: int = 48) -> str:
     words = [w for w in re.sub(r"\s+", " ", str(text or "")).strip(_EDGE).split(" ") if w]
 
     def fits(ws: list[str]) -> bool:
-        """تابعِ «fits»
+        """تابعِ کمکیِ کوتاه‌کردنِ عبارت: آیا واژه‌ها از سقفِ تعداد و نویسه بیشتر نمی‌شوند؟
 
         ورودی: ws؛ خروجی: bool.
         """
@@ -70,7 +70,7 @@ PRODUCT_WORDS, PRODUCT_CHARS = 14, 80
 
 
 def product_phrase(name: str) -> str:
-    """تابعِ «product phrase»
+    """نامِ محصول را به عبارتی کوتاه برای جاگیری در ایده تبدیل می‌کند.
 
     ورودی: name؛ خروجی: str.
     فراخوانی می‌کند: clip_phrase.
@@ -93,7 +93,7 @@ def is_slogan(fact: str) -> bool:
 
 
 def tone_of(store) -> str:
-    """تابعِ «tone of»
+    """لحنِ برندِ فروشگاه را از پروفایلش برمی‌گرداند؛ نبود ⇒ لحنِ پیش‌فرض.
 
     ورودی: store؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: context.
@@ -130,7 +130,7 @@ def fill_text(text: str, ctx: dict | None) -> str:
     values = (ctx or {}).get("values") or {}
 
     def repl(m):
-        """تابعِ «repl»
+        """جایگزینِ هر {جاگیر} با مقدارش؛ ناشناخته ⇒ همان جاگیر.
 
         ورودی: m؛ خروجی: values.get(…).
         """
@@ -140,7 +140,7 @@ def fill_text(text: str, ctx: dict | None) -> str:
 
 
 def used_placeholders(*texts: str) -> list[str]:
-    """تابعِ «used placeholders»
+    """نامِ جاگیرهای به‌کاررفته در متن‌ها را بدونِ تکرار برمی‌گرداند.
 
     ورودی: *texts؛ خروجی: list[str].
     """

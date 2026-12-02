@@ -40,7 +40,7 @@ TITLES = {
 
 
 def connection_for(store, kind: str) -> ChannelConnection | None:
-    """تابعِ «connection for»
+    """اتصالِ کانالِ kind را برای فروشگاه برمی‌گرداند؛ نبود ⇒ None.
 
     ورودی: store, kind؛ خروجی: ChannelConnection | None.
     مدل‌ها ⇐ خواندن: ChannelConnection.
@@ -92,7 +92,7 @@ class _Bound:
 
 
 def adapter_for(connection: ChannelConnection):
-    """تابعِ «adapter for»
+    """آداپتورِ مناسبِ اتصال را می‌سازد؛ نوعِ ناشناخته ⇒ None.
 
     ورودی: connection؛ خروجی: cls(…).
     فراخوانی‌شده از: همین فایل: send, check_health؛ فایل‌های دیگر:
@@ -117,7 +117,7 @@ def is_ready(connection: ChannelConnection | None) -> bool:
 
 
 def configured(kind: str, store) -> bool:
-    """تابعِ «configured»
+    """آیا کانالِ kind برای فروشگاه تنظیم و آماده است؟
 
     ورودی: kind, store؛ خروجی: bool.
     فراخوانی می‌کند: is_ready, connection_for.

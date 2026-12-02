@@ -90,7 +90,7 @@ JS_LIST_STATE = r"""() => {
 
 
 def clock_fa(ts):
-    """تابعِ «clock fa»
+    """ساعتِ ts را به «HH:MM» با رقم‌های فارسی می‌نویسد.
 
     ورودی: ts؛ خروجی: fa(…).
     فراخوانی‌شده از: فایل‌های دیگر: processing/abagram/ig_browse.py.
@@ -99,7 +99,7 @@ def clock_fa(ts):
 
 
 def now_iso():
-    """تابعِ «now iso»
+    """زمانِ فعلی به‌صورتِ ISO (UTC، ثانیه‌ای).
 
     خروجی: isoformat(…).
     """
@@ -107,7 +107,7 @@ def now_iso():
 
 
 def key_of(p):
-    """تابعِ «key of»
+    """کلیدِ یکتای یک نفر: شناسه یا نامِ کاربری با حروفِ کوچک.
 
     ورودی: p؛ خروجی: مقدار | p['username'].lower(…).
     """
@@ -339,7 +339,7 @@ class HarvestReader:
             raise Fail("session_invalid", "اینستاگرام وسط فهرست این حساب را از حساب بیرون کرد؛ دوباره وارد شو تا ادامه دهد")
 
     async def _no_picture(self, route):
-        """تابعِ «no picture»
+        """درخواستِ تصویر را در حینِ برداشتِ فهرست قطع می‌کند (برای سرعت).
 
         ورودی: route.
         """
@@ -473,7 +473,7 @@ class HarvestReader:
                                   read_at=h["updated_at"], order="instagram", harvest=h))
 
     async def _harvest_end(self, username, which, saved, h, rec):
-        """تابعِ «harvest end»
+        """پایانِ برداشتِ فهرستِ دنبال‌کننده/دنبال‌شونده را (شمار، کل) ثبت و پیامش را می‌سازد.
 
         ورودی: username, which, saved, h, rec.
         فراخوانی‌شده از: متدهای همین کلاس: _harvest.

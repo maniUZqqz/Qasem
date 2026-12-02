@@ -44,7 +44,7 @@ def mine(key, share=None):
 
 
 def person_mine(username, pk=None, share=None):
-    """تابعِ «person mine»
+    """آیا این نفر سهمِ همین نسخه است؟ (بر پایهٔ شناسه/نام و قاعدهٔ تقسیم)
 
     ورودی: username, pk=None, share=None؛ خروجی: mine(…).
     فراخوانی می‌کند: mine, person_key.

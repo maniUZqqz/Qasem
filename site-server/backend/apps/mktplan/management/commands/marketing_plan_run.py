@@ -69,7 +69,7 @@ class Command(BaseCommand):
         self._report(plan)
 
     def _report(self, plan: MarketingPlan):
-        """تابعِ «report»
+        """گزارشِ پایانیِ اجرای برنامه (شمارنده‌ها) را چاپ می‌کند.
 
         ورودی: plan.
         فراخوانی‌شده از: متدهای همین کلاس: handle.

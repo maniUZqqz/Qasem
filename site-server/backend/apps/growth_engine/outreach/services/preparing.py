@@ -43,7 +43,7 @@ def make_fetcher() -> SafeFetcher:
 
 
 def sender_identity(settings_obj: GrowthSettings) -> SenderIdentity:
-    """تابعِ «sender identity»
+    """هویتِ فرستنده (نام، نشانی، راهِ لغو…) را از تنظیماتِ رشد می‌سازد.
 
     ورودی: settings_obj؛ خروجی: SenderIdentity.
     فراخوانی‌شده از: همین فایل: analyse.

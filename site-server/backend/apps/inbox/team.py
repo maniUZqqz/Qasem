@@ -37,7 +37,7 @@ OPEN_STATES = (Conversation.State.HUMAN, Conversation.State.ESCALATED)
 
 
 def settings_for(store) -> InboxSettings:
-    """تابعِ «settings for»
+    """تنظیماتِ صندوقِ فروشگاه را برمی‌گرداند یا می‌سازد.
 
     ورودی: store؛ خروجی: InboxSettings.
     مدل‌ها ⇐ نوشتن: InboxSettings.
@@ -57,7 +57,7 @@ def members(store) -> list[User]:
 
 
 def profile_for(store, user) -> AgentProfile:
-    """تابعِ «profile for»
+    """پروفایلِ عضوِ تیم را برمی‌گرداند یا می‌سازد.
 
     ورودی: store, user؛ خروجی: AgentProfile.
     مدل‌ها ⇐ نوشتن: AgentProfile.
@@ -100,7 +100,7 @@ def eligible(store, conversation: Conversation | None = None, *, only_online: bo
 
 
 def _least_recent(profiles: list[AgentProfile]) -> AgentProfile | None:
-    """تابعِ «least recent»
+    """از میانِ پروفایل‌ها کسی را که دیرتر از همه گفتگو گرفته (برای تقسیمِ عادلانه) برمی‌گرداند؛ خالی ⇒ None.
 
     ورودی: profiles؛ خروجی: AgentProfile | None.
     فراخوانی‌شده از: همین فایل: pick.

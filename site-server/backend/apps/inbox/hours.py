@@ -20,7 +20,7 @@ DEFAULT_HOURS = {"days": [5, 6, 0, 1, 2], "start": "09:00", "end": "18:00"}
 
 
 def _hm(text: str, fallback: str) -> tuple[int, int]:
-    """تابعِ «hm»
+    """«HH:MM» را به (ساعت، دقیقه) تبدیل می‌کند؛ نامعتبر ⇒ fallback.
 
     ورودی: text, fallback؛ خروجی: tuple[int, int].
     """
@@ -33,7 +33,7 @@ def _hm(text: str, fallback: str) -> tuple[int, int]:
 
 
 def configured(hours: dict | None) -> bool:
-    """تابعِ «configured»
+    """آیا ساعتِ کاری تنظیم شده است؟ (روزهایی داده شده باشد)
 
     ورودی: hours؛ خروجی: bool.
     """

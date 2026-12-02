@@ -14,7 +14,7 @@ from .util import iter_fcurves
 
 
 def _hermite(p0, p1, m0, m1, t):
-    """تابعِ «hermite»
+    """درونیابیِ هرمیتی بینِ دو کلید با مماس‌های m0 و m1 در t.
 
     ورودی: p0, p1, m0, m1, t؛ خروجی: مقدار.
     """
@@ -35,7 +35,7 @@ class Channel:
         self.default = list(default) if default is not None else [0.0] * dim
 
     def key(self, frame, value, mode='auto'):
-        """تابعِ «key»
+        """یک کلید (فریم، مقدار، حالت) به کانال اضافه می‌کند.
 
         ورودی: frame, value, mode='auto'.
         """
@@ -52,7 +52,7 @@ class Channel:
         self.keys = [k for k in self.keys if not (f0 < k[0] < f1)]
 
     def last_before(self, frame):
-        """تابعِ «last before»
+        """آخرین کلیدِ در/پیش از فریم را برمی‌گرداند؛ نبود ⇒ None.
 
         ورودی: frame؛ خروجی: مقدار.
         """
@@ -86,7 +86,7 @@ class Channel:
         return out
 
     def _tangent(self, i, c):
-        """تابعِ «tangent»
+        """مماسِ کلیدِ i را (برای حالتِ خودکار) از همسایه‌ها حساب می‌کند.
 
         ورودی: i, c؛ خروجی: max(…) | float.
         فراخوانی‌شده از: متدهای همین کلاس: value.
@@ -126,7 +126,7 @@ class QuatChannel:
         self.default = Quaternion(q)
 
     def key(self, frame, q, mode='auto'):
-        """تابعِ «key»
+        """کلیدِ چرخشی (کواترنیون نسبت به مرجع) به کانال اضافه می‌کند.
 
         ورودی: frame, q, mode='auto'.
         """
@@ -137,7 +137,7 @@ class QuatChannel:
         self.ch.key(frame, (axis * ang)[:], mode)
 
     def value(self, frame):
-        """تابعِ «value»
+        """چرخشِ کانال را در فریم می‌دهد؛ بدونِ کلید ⇒ چرخشِ مرجع.
 
         ورودی: frame؛ خروجی: مقدار | Quaternion(…).
         """
@@ -157,7 +157,7 @@ class QuatChannel:
         return self.ch.keys
 
     def last_before(self, frame):
-        """تابعِ «last before»
+        """آخرین کلیدِ چرخشِ در/پیش از فریم را برمی‌گرداند.
 
         ورودی: frame؛ خروجی: مقدار | None.
         """
@@ -184,7 +184,7 @@ def ensure_action(id_data, name):
 
 
 def _fcurve(id_data, action, data_path, index):
-    """تابعِ «fcurve»
+    """منحنیِ (fcurve) data_path/index را در action می‌سازد یا برمی‌گرداند (سازگار با نسخه‌های Blender).
 
     ورودی: id_data, action, data_path, index؛ خروجی: fc | action.fcurves.new(…) |
     fcurve_ensure_for_datablock(…).
@@ -225,7 +225,7 @@ def clear_animation(id_data):
 
 
 def frames_range(f0, f1, step=1):
-    """تابعِ «frames range»
+    """فهرستِ فریم‌ها از f0 تا f1 با گامِ step.
 
     ورودی: f0, f1, step=1؛ خروجی: list(…).
     فراخوانی‌شده از: فایل‌های دیگر: processing/engine/up3d_engine/keys.py,

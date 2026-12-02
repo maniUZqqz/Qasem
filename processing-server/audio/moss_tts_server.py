@@ -125,7 +125,7 @@ class MossTTS(Worker):
         self.device = "%s %s (codec %s)" % (device, str(dtype).replace("torch.", ""), str(codec_dtype).replace("torch.", ""))
 
     def _pieces(self, text):
-        """تابعِ «pieces»
+        """متنِ فارسی را (پس از نرمال‌سازی) به تکه‌های قابلِ سنتز می‌شکند.
 
         ورودی: text؛ خروجی: list.
         فراخوانی‌شده از: متدهای همین کلاس: run.

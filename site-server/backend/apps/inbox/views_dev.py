@@ -38,7 +38,7 @@ DOC_PATH = Path(__file__).parent / "docs" / "api-fa.md"
 
 
 def _admin(request, store_id):
-    """تابعِ «admin»
+    """فروشگاه را با دسترسیِ «تنظیمات» برای بخشِ توسعه‌دهنده‌ها برمی‌دارد.
 
     ورودی: request, store_id؛ خروجی: access.get_store(…).
     """

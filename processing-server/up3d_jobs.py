@@ -92,7 +92,7 @@ class _Hooks:
         self.last = 0.0
 
     def progress(self, state, data):
-        """تابعِ «progress»
+        """پیشرفتِ رندر (فریم از کل) را به کارِ نود گزارش می‌کند.
 
         ورودی: state, data.
         """
@@ -113,7 +113,7 @@ class _Hooks:
             pass
 
     def cancelled(self):
-        """تابعِ «cancelled»
+        """آیا کار لغو شده است؟
 
         خروجی: bool(…).
         """
@@ -121,7 +121,7 @@ class _Hooks:
 
 
 def _worker_class(agent):
-    """تابعِ «worker class»
+    """کلاسِ کارگرِ up3d را (با import تنبل) برمی‌گرداند.
 
     ورودی: agent؛ خروجی: Worker.
     فراخوانی‌شده از: همین فایل: _make_worker.
@@ -231,7 +231,7 @@ def _run_package(job, agent, exe):
     hooks = _Hooks(job)
 
     def ev(kind, data):
-        """تابعِ «ev»
+        """رویدادِ موتور را به گزارشِ کارِ بسته (پیشرفت…) تبدیل می‌کند.
 
         ورودی: kind, data.
         """

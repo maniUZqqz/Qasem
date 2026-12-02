@@ -29,7 +29,7 @@ from .models import ConversationMeta, InboxSettings
 
 
 def meta_for(conversation: Conversation) -> ConversationMeta:
-    """تابعِ «meta for»
+    """ConversationMeta ِ گفتگو را برمی‌گرداند یا می‌سازد.
 
     ورودی: conversation؛ خروجی: ConversationMeta.
     مدل‌ها ⇐ نوشتن: ConversationMeta.

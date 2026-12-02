@@ -133,7 +133,7 @@ def _release(item: OutreachItem, status: str, *, reason: str = "", text: str = "
 
 
 def _blocked(job: OutreachJob, item: OutreachItem, code: str, text: str, status: str, *, clear_approval: bool = False, plan=None) -> str:
-    """تابعِ «blocked»
+    """مورد را با کدِ دلیل «مسدودشده» می‌کند و آزاد می‌گذارد (ارسال انجام نمی‌شود).
 
     ورودی: job, item, code, text, status, clear_approval=False, plan=None؛ خروجی: str.
     فراخوانی می‌کند: _release, _bump.

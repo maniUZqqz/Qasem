@@ -25,7 +25,7 @@ API_VERSION = 1
 
 
 def _limit(request, default=30, cap=100):
-    """تابعِ «limit»
+    """limit و offset صفحه‌بندی را از درخواست می‌خواند (پیش‌فرض ۳۰، سقف ۱۰۰).
 
     ورودی: request, default=30, cap=100؛ خروجی: tuple(2).
     """
@@ -337,7 +337,7 @@ class SmsQueueView(MobileAPIView):
     """Staff (panel / other NM apps): queue an SMS, list the queue. The phone itself does not call this."""
 
     def _panel_only(self):
-        """تابعِ «panel only»
+        """اگر درخواست از دستگاه (نه پنل) باشد خطای دسترسی می‌دهد.
 
         خطا: MobileError.
         فراخوانی‌شده از: متدهای همین کلاس: post.

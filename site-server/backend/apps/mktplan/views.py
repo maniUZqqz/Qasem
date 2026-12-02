@@ -30,7 +30,7 @@ MAX_PER_DAY = 200
 
 
 def _err(msg: str, code: int = 400, **extra):
-    """تابعِ «err»
+    """پاسخِ خطای {detail, ...} با کدِ HTTP (پیش‌فرض ۴۰۰).
 
     ورودی: msg, code=400, **extra؛ خروجی: Response(…).
     """
@@ -46,7 +46,7 @@ def _store(request, store_id, *, write: bool):
 
 
 def _plan(store) -> MarketingPlan | None:
-    """تابعِ «plan»
+    """برنامهٔ بازاریابیِ فروشگاه را برمی‌گرداند؛ نبود ⇒ None.
 
     ورودی: store؛ خروجی: MarketingPlan | None.
     مدل‌ها ⇐ خواندن: MarketingPlan.
@@ -221,7 +221,7 @@ def _check_image(f) -> str | None:
 
 
 def bug_public(b: BugReport) -> dict:
-    """تابعِ «bug public»
+    """گزارشِ ایراد را برای API به dict تبدیل می‌کند (با نشانیِ عکسِ صفحه).
 
     ورودی: b؛ خروجی: dict.
     فراخوانی‌شده از: فایل‌های دیگر: mktplan/management/commands/bug_reports.py.

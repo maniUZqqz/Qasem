@@ -101,7 +101,7 @@ class VoiceBank:
         self.lock = threading.Lock()
 
     def builtin(self):
-        """تابعِ «builtin»
+        """فهرستِ صداهای داخلی را از voices.json می‌خواند.
 
         خروجی: list.
         """
@@ -110,7 +110,7 @@ class VoiceBank:
         return [dict(v, kind="builtin") for v in items if (self.builtin_dir / v["file"]).exists()]
 
     def cloned(self):
-        """تابعِ «cloned»
+        """فهرستِ صداهای کلون‌شده را از پوشهٔ کلون‌ها می‌خواند.
 
         خروجی: out.
         فراخوانی می‌کند: self._clips.
@@ -126,7 +126,7 @@ class VoiceBank:
         return out
 
     def all(self):
-        """تابعِ «all»
+        """همهٔ صداها (داخلی + کلون‌شده).
 
         خروجی: مقدار.
         فراخوانی می‌کند: self.builtin, self.cloned.
@@ -170,7 +170,7 @@ class VoiceBank:
         return meta
 
     def _dir(self, vid):
-        """تابعِ «dir»
+        """پوشهٔ یک صدای کلون‌شده را برمی‌گرداند.
 
         ورودی: vid؛ خروجی: d.
         خطا: HttpError.
@@ -182,7 +182,7 @@ class VoiceBank:
         return d
 
     def _clips(self, d):
-        """تابعِ «clips»
+        """فهرستِ کلیپ‌های مرجعِ یک صدا را از clips.json می‌خواند.
 
         ورودی: d؛ خروجی: json.loads(…).
         فراخوانی‌شده از: متدهای همین کلاس: cloned, add_clip.
@@ -252,7 +252,7 @@ def trim_edges(a, sr):
 
 
 def _words(s):
-    """تابعِ «words»
+    """متن را نرمال و به واژه‌ها می‌شکند.
 
     ورودی: s؛ خروجی: list.
     """
@@ -261,7 +261,7 @@ def _words(s):
 
 
 def word_error_rate(ref, hyp):
-    """تابعِ «word error rate»
+    """نرخِ خطای واژه (WER) را بینِ متنِ مرجع و فرضیه حساب می‌کند.
 
     ورودی: ref, hyp؛ خروجی: min(…) | float.
     فراخوانی می‌کند: _words.
@@ -338,7 +338,7 @@ class Engines:
         self._init_lock = threading.Lock()
 
     def status(self):
-        """تابعِ «status»
+        """وضعیتِ همهٔ موتورهای صدا (آماده‌؟ دلیل) را برمی‌گرداند.
 
         خروجی: out.
         فراخوانی می‌کند: self.available.
@@ -351,7 +351,7 @@ class Engines:
         return out
 
     def available(self, eid):
-        """تابعِ «available»
+        """آیا موتورِ eid آماده است؟
 
         ورودی: eid؛ خروجی: bool | …(…) | models / 'tts' / 'pocket-fa' / 'fl…(…).
         """
@@ -363,7 +363,7 @@ class Engines:
         return False
 
     def pocket(self):
-        """تابعِ «pocket»
+        """موتورِ Pocket-TTS را (در اولین استفاده، با قفل) می‌سازد و برمی‌گرداند.
 
         خروجی: self._pocket.
         خطا: HttpError.
@@ -381,7 +381,7 @@ class Engines:
             return self._pocket
 
     def sfx(self):
-        """تابعِ «sfx»
+        """موتورِ جلوه‌های صوتی را (در اولین استفاده، با قفل) می‌سازد و برمی‌گرداند.
 
         خروجی: self._sfx.
         خطا: HttpError.
@@ -409,7 +409,7 @@ class Engines:
             print(f"  حافظه کم بود ({free}MB) ⇒ Pocket موقتاً از حافظه بیرون رفت", flush=True)
 
     def translator(self):
-        """تابعِ «translator»
+        """مترجمِ درخواست‌ها را (در اولین استفاده، با قفل) می‌سازد و برمی‌گرداند.
 
         خروجی: self._tr.
         """
@@ -532,7 +532,7 @@ class App:
         t0 = time.time()
 
         def work():
-            """تابعِ «work»
+            """تولیدِ جلوه را (در صورتِ ایزوله‌بودنِ موتور در فرایندِ جدا) انجام می‌دهد.
 
             خروجی: eng.generate(…).
             """
@@ -588,7 +588,7 @@ def make_handler(app: App):
             self.wfile.write(body)
 
         def _body(self):
-            """تابعِ «body»
+            """بدنهٔ درخواست را به‌اندازهٔ Content-Length می‌خواند.
 
             خروجی: self.rfile.read(…).
             خطا: HttpError.
@@ -600,7 +600,7 @@ def make_handler(app: App):
             return self.rfile.read(n) if n else b""
 
         def _json(self):
-            """تابعِ «json»
+            """بدنهٔ درخواست را به JSON تبدیل می‌کند.
 
             خروجی: v | dict.
             خطا: HttpError.
@@ -619,7 +619,7 @@ def make_handler(app: App):
             return v
 
         def _route(self, method):
-            """تابعِ «route»
+            """مسیر و متدِ درخواست را به تابعِ مناسب هدایت می‌کند.
 
             ورودی: method.
             اثر جانبی: درخواستِ شبکه (HTTP).

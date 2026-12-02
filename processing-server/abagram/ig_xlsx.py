@@ -39,7 +39,7 @@ STYLES = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 
 
 def _col(i):
-    """تابعِ «col»
+    """نامِ ستونِ xlsx را از شمارهٔ ستون (A، B، …، AA) می‌سازد.
 
     ورودی: i؛ خروجی: s.
     """
@@ -52,7 +52,7 @@ def _col(i):
 
 
 def _cell(ref, value, style=0):
-    """تابعِ «cell»
+    """XMLِ یک سلولِ xlsx را (مرجع، مقدار، سبک) می‌سازد.
 
     ورودی: ref, value, style=0؛ خروجی: str.
     """

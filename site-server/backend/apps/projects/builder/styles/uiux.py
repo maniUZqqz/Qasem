@@ -71,7 +71,7 @@ def rows(kind):
 
 
 def index():
-    """تابعِ «index»
+    """نمایهٔ دادهٔ «ui-ux-pro-max» را می‌خواند؛ خطا ⇒ نمایهٔ خالی.
 
     خروجی: dict | json.load(…).
     """
@@ -88,7 +88,7 @@ def data():
 
 
 def attribution():
-    """تابعِ «attribution»
+    """نسبت‌دهی (attribution) و مجوزِ دادهٔ UI/UX را از نمایه برمی‌گرداند.
 
     خروجی: dict(source, license, copyright, commit, commit_date, retrieved, mirror…).
     فراخوانی می‌کند: index, rows.
@@ -113,7 +113,7 @@ def fold(text):
 
 
 def _words(text):
-    """تابعِ «words»
+    """واژه‌های متن (پس از یکدست‌سازی) را به فهرست می‌شکند.
 
     ورودی: text؛ خروجی: list.
     فراخوانی می‌کند: fold.

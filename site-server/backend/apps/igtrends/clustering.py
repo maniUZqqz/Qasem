@@ -39,7 +39,7 @@ def cluster_key(label_terms: list[str]) -> str:
 
 
 def _weight(term: str, count: int, n: int) -> float:
-    """تابعِ «weight»
+    """وزنِ یک واژه در خوشه‌بندی: بر پایهٔ نوعِ واژه (هشتگ/عبارت/کلمه)، فراوانیِ آن و تعدادِ پست‌ها.
 
     ورودی: term, count, n؛ خروجی: float.
     فراخوانی‌شده از: همین فایل: cluster_posts.
@@ -49,7 +49,7 @@ def _weight(term: str, count: int, n: int) -> float:
 
 
 def _top(counter: Counter, k: int):
-    """تابعِ «top»
+    """k مورد از شمارنده را به ترتیبِ فراوانیِ نزولی (و الفبا) برمی‌گرداند.
 
     ورودی: counter, k؛ خروجی: مقدار.
     فراخوانی‌شده از: همین فایل: _cluster_stats, cluster_posts.

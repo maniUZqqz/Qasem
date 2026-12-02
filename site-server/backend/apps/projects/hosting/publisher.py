@@ -53,7 +53,7 @@ class HostingError(Exception):
 
 
 def conf(name, default):
-    """تابعِ «conf»
+    """مقدارِ تنظیمِ name را از settings برمی‌گرداند؛ نبود ⇒ default.
 
     ورودی: name, default؛ خروجی: getattr(…).
     """
@@ -250,7 +250,7 @@ def render_vhost(site):
 
 # ─────────────────────────────── کمک‌ها
 def _key_for(project):
-    """تابعِ «key for»
+    """کلیدِ سایتِ منتشرشده را از slugِ پروژه می‌سازد.
 
     ورودی: project؛ خروجی: slug.
     فراخوانی‌شده از: همین فایل: get_site.
@@ -260,7 +260,7 @@ def _key_for(project):
 
 
 def public_address(site):
-    """تابعِ «public address»
+    """نشانیِ عمومیِ سایت را برمی‌گرداند: دامنهٔ فعال یا نشانیِ IP:پورت.
 
     ورودی: site؛ خروجی: مقدار.
     فراخوانی‌شده از: همین فایل: publish, rollback, connect_domain, disconnect_domain؛ فایل‌های دیگر:
@@ -272,7 +272,7 @@ def public_address(site):
 
 
 def port_range():
-    """تابعِ «port range»
+    """بازهٔ پورت‌های سایت‌های منتشرشده (پیش‌فرض ۸۶۲۱ تا ۸۶۵۰).
 
     خروجی: tuple(…).
     فراخوانی می‌کند: conf.
@@ -282,7 +282,7 @@ def port_range():
 
 
 def _used_ports():
-    """تابعِ «used ports»
+    """پورت‌های در اختیارِ سایت‌های منتشرشده را برمی‌گرداند.
 
     خروجی: set(…).
     مدل‌ها ⇐ خواندن: PublishedSite.
@@ -325,7 +325,7 @@ def get_site(project):
 
 
 def capacity():
-    """تابعِ «capacity»
+    """ظرفیتِ انتشار را برمی‌گرداند: بیشینهٔ سایت‌ها و تعدادِ استفاده‌شده.
 
     خروجی: dict(sites, max_sites, disk_free_mb, mem_available_mb, min_disk_mb, min_mem_mb).
     مدل‌ها ⇐ خواندن: PublishedSite.
@@ -353,7 +353,7 @@ def guard_capacity(site):
 
 
 def _env_values(site, secret=None):
-    """تابعِ «env values»
+    """مقدارهای فایلِ env سایت (رمز اختیاری) را می‌سازد.
 
     ورودی: site, secret=None؛ خروجی: dict(NM_SECRET_KEY, DJANGO_SECRET_KEY, DJANGO_DEBUG,
     NM_ALLOWED_HOSTS, DJANGO_ALLOWED_HOSTS, NM_CSRF_ORIGINS, NM_DB_PATH…).
@@ -444,7 +444,7 @@ class Steps:
         self.job.save(update_fields=['steps', 'updated_at'])
 
     def next(self):
-        """تابعِ «next»
+        """به گامِ بعدیِ انتشار می‌رود و آن را «در حال انجام» می‌کند.
 
         فراخوانی می‌کند: self._save.
         """
@@ -455,7 +455,7 @@ class Steps:
         self._save()
 
     def fail(self):
-        """تابعِ «fail»
+        """گامِ جاری را «ناموفق» علامت می‌زند.
 
         فراخوانی می‌کند: self._save.
         """
@@ -464,7 +464,7 @@ class Steps:
         self._save()
 
     def done(self):
-        """تابعِ «done»
+        """گامِ جاری را «انجام‌شده» علامت می‌زند.
 
         فراخوانی می‌کند: self._save.
         """
@@ -547,7 +547,7 @@ def _copy_migrations_back(project, release, before):
 
 
 def _extra_requirements(project, site, rid):
-    """تابعِ «extra requirements»
+    """نیازمندی‌های اضافیِ پروژه را در محیطِ سایت نصب می‌کند.
 
     ورودی: project, site, rid.
     خطا: HostingError.
@@ -644,7 +644,7 @@ def list_backups(site):
 
 
 def prune_backups(site):
-    """تابعِ «prune backups»
+    """پشتیبان‌های قدیمیِ سایت را (جز تازه‌ترین‌ها) پاک می‌کند.
 
     ورودی: site.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -661,7 +661,7 @@ def prune_backups(site):
 
 
 def _prune_releases(site):
-    """تابعِ «prune releases»
+    """انتشارهای (release) قدیمی را جز جاری و چندتای اخیر پاک می‌کند.
 
     ورودی: site.
     اثر جانبی: نوشتن در دیتابیس.
@@ -696,7 +696,7 @@ def _seed_first_db(site):
 
 
 def _migrations_pending(site, rid):
-    """تابعِ «migrations pending»
+    """آیا مهاجرتِ اجرانشده برای سایت هست؟ (migrate --check)
 
     ورودی: site, rid؛ خروجی: bool.
     فراخوانی‌شده از: همین فایل: publish.
@@ -706,7 +706,7 @@ def _migrations_pending(site, rid):
 
 
 def _smoke(site, rid):
-    """تابعِ «smoke»
+    """سایت را دودی (smoke) آزمایش می‌کند: صفحه‌های اصلی باید پاسخ بدهند.
 
     ورودی: site, rid؛ خروجی: results.
     خطا: HostingError.
@@ -887,7 +887,7 @@ sys.exit(0 if c.execute("select count(*) from sqlite_master where name='django_m
 
 
 def _db_exists(site):
-    """تابعِ «db exists»
+    """آیا پایگاهِ دادهٔ سایت از قبل ساخته شده است؟
 
     ورودی: site؛ خروجی: bool.
     فراخوانی‌شده از: همین فایل: publish.
@@ -996,7 +996,7 @@ def rollback(site, job):
 
 # ─────────────────────────────── دامنه
 def _restart_for_env(site):
-    """تابعِ «restart for env»
+    """env سایت را دوباره می‌نویسد و سرویسِ آن را ری‌استارت می‌کند.
 
     ورودی: site.
     خطا: HostingError.

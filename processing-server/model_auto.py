@@ -40,7 +40,7 @@ _mem = {"cfg": None, "loaded": False, "last": 0.0, "born": time.time(), "force":
 
 
 def _data_dir():
-    """تابعِ «data dir»
+    """پوشهٔ دادهٔ نود را برمی‌گرداند.
 
     خروجی: os.environ.get(…) | os.getcwd(…) | nm_data.data_root(…).
     فراخوانی‌شده از: همین فایل: _path, absorb, _save_state.
@@ -55,7 +55,7 @@ def _data_dir():
 
 
 def _path(name, data_dir=None):
-    """تابعِ «path»
+    """مسیرِ فایلِ name در پوشهٔ دادهٔ نود.
 
     ورودی: name, data_dir=None؛ خروجی: os.path.join(…).
     فراخوانی می‌کند: _data_dir.

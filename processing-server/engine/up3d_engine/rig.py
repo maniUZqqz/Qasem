@@ -91,7 +91,7 @@ def resolve_rigmap(bone_names, rigmap):
     missing = []
 
     def one(v, path, required=False):
-        """تابعِ «one»
+        """یک مقدارِ نگاشتِ اسکلت را به نامِ استخوانِ واقعی تبدیل می‌کند؛ لازم و ناموجود ⇒ خطا.
 
         ورودی: v, path, required=False؛ خروجی: r.
         """
@@ -189,7 +189,7 @@ class ActorRig:
 
     # ───────── اندازه‌ها
     def bone(self, name):
-        """تابعِ «bone»
+        """استخوانِ (Bone) name را برمی‌گرداند.
 
         ورودی: name؛ خروجی: مقدار.
         """
@@ -379,7 +379,7 @@ class ActorRig:
         return mw @ (hb.matrix @ off)
 
     def _world(self, bone_name, tail=False):
-        """تابعِ «world»
+        """جایگاهِ جهانیِ سرِ (یا دمِ) استخوانِ حالتِ pose را برمی‌گرداند.
 
         ورودی: bone_name, tail=False؛ خروجی: مقدار.
         فراخوانی‌شده از: متدهای همین کلاس: _calibrate, foot_world, head_world.
@@ -443,7 +443,7 @@ class ActorRig:
 
     # ───────── API ِ حرکت‌ها (همه در فضای بازیگر، زمان = فریم)
     def key_hand(self, s, frame, pos=None, rot=None, mode='auto'):
-        """تابعِ «key hand»
+        """برای دستِ سمتِ s در فریم، جایگاه/چرخش را کلید می‌زند.
 
         ورودی: s, frame, pos=None, rot=None, mode='auto'.
         """
@@ -453,7 +453,7 @@ class ActorRig:
             self.ch['handrot.' + s].key(frame, rot, mode)
 
     def key_fingers(self, s, frame, preset='relaxed', mode='auto', **override):
-        """تابعِ «key fingers»
+        """برای انگشت‌های سمتِ s یک حالتِ آماده (preset) را (با تغییرهای دلخواه) کلید می‌زند.
 
         ورودی: s, frame, preset='relaxed', mode='auto', **override.
         """
@@ -462,21 +462,21 @@ class ActorRig:
         self.ch['fingers.' + s].key(frame, [vals[f] for f in FINGERS], mode)
 
     def key_spine(self, frame, pitch=0.0, yaw=0.0, roll=0.0, mode='auto'):
-        """تابعِ «key spine»
+        """خمشِ ستون فقرات (pitch، yaw، roll) را کلید می‌زند.
 
         ورودی: frame, pitch=0.0, yaw=0.0, roll=0.0, mode='auto'.
         """
         self.ch['spine'].key(frame, (pitch, yaw, roll), mode)
 
     def key_hips(self, frame, offset=(0, 0, 0), yaw=0.0, mode='auto'):
-        """تابعِ «key hips»
+        """لگن را (جابه‌جایی و yaw) کلید می‌زند.
 
         ورودی: frame, offset=(0, 0, 0), yaw=0.0, mode='auto'.
         """
         self.ch['hips'].key(frame, (offset[0], offset[1], offset[2], yaw), mode)
 
     def key_head(self, frame, tilt=None, offset=None, follow=None, mode='auto'):
-        """تابعِ «key head»
+        """سر را (کج‌شدن، جابه‌جایی، دنبال‌کردنِ هدف) کلید می‌زند.
 
         ورودی: frame, tilt=None, offset=None, follow=None, mode='auto'.
         """
@@ -488,14 +488,14 @@ class ActorRig:
             self.ch['head_follow'].key(frame, follow, mode)
 
     def key_clav(self, s, frame, deg, mode='auto'):
-        """تابعِ «key clav»
+        """زاویهٔ ترقوهٔ سمتِ s را کلید می‌زند.
 
         ورودی: s, frame, deg, mode='auto'.
         """
         self.ch['clav.' + s].key(frame, deg, mode)
 
     def key_noise(self, s, frame, amount):
-        """تابعِ «key noise»
+        """میزانِ نویزِ حرکتِ سمتِ s را کلید می‌زند.
 
         ورودی: s, frame, amount.
         """
@@ -507,7 +507,7 @@ class ActorRig:
 
     # ───────── لایه‌های افزودنی (زندگی)
     def _speaking(self):
-        """تابعِ «speaking»
+        """بازه‌های «در حالِ صحبت» را (از دادهٔ چهره) برمی‌گرداند.
 
         خروجی: list.
         فراخوانی‌شده از: متدهای همین کلاس: _breath.
@@ -529,7 +529,7 @@ class ActorRig:
         return b
 
     def _sway(self, frame):
-        """تابعِ «sway»
+        """تاب‌خوردنِ بدن را در فریم حساب می‌کند.
 
         ورودی: frame؛ خروجی: tuple(3).
         فراخوانی‌شده از: متدهای همین کلاس: realize.
@@ -758,7 +758,7 @@ class ActorRig:
 
     # ───────── اندازه‌گیری
     def wrist_matrix_world(self, s):
-        """تابعِ «wrist matrix world»
+        """ماتریسِ جهانیِ مچِ سمتِ s.
 
         ورودی: s؛ خروجی: مقدار.
         """
@@ -766,7 +766,7 @@ class ActorRig:
         return self.arm.matrix_world @ pb.matrix
 
     def foot_world(self, s):
-        """تابعِ «foot world»
+        """جایگاهِ جهانیِ پای (foot) سمتِ s.
 
         ورودی: s؛ خروجی: self._world(…).
         فراخوانی می‌کند: self._world.
@@ -774,7 +774,7 @@ class ActorRig:
         return self._world(self.roles['leg.%s' % s]['foot'])
 
     def head_world(self):
-        """تابعِ «head world»
+        """جایگاهِ جهانیِ سر.
 
         خروجی: self._world(…).
         فراخوانی می‌کند: self._world.
@@ -782,28 +782,28 @@ class ActorRig:
         return self._world(self.roles['head'])
 
     def point_world(self, local):
-        """تابعِ «point world»
+        """نقطهٔ محلیِ بازیگر را به مختصاتِ جهانی می‌برد.
 
         ورودی: local؛ خروجی: مقدار.
         """
         return self.root.matrix_world @ Vector(local)
 
     def world_to_actor(self, p):
-        """تابعِ «world to actor»
+        """نقطهٔ جهانی را به مختصاتِ محلیِ بازیگر می‌برد.
 
         ورودی: p؛ خروجی: مقدار.
         """
         return self.root.matrix_world.inverted() @ Vector(p)
 
     def rot_world_to_actor(self, q):
-        """تابعِ «rot world to actor»
+        """چرخشِ جهانی را به چرخشِ محلیِ بازیگر می‌برد.
 
         ورودی: q؛ خروجی: مقدار.
         """
         return self.root.matrix_world.to_quaternion().inverted() @ q
 
     def hide_meshes(self, hide=True):
-        """تابعِ «hide meshes»
+        """مش‌های بازیگر را پنهان (یا آشکار) می‌کند.
 
         ورودی: hide=True.
         """

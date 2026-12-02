@@ -54,7 +54,7 @@ SYSTEM = (
 
 
 def _topic(cluster: IgTrendCluster) -> str:
-    """تابعِ «topic»
+    """عنوانِ موضوعِ خوشه (بخشِ نخستِ برچسب) را برمی‌گرداند.
 
     ورودی: cluster؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: template_brief.
@@ -81,7 +81,7 @@ def pick_product(store, cluster: IgTrendCluster, products=None):
 
 
 def examples(cluster: IgTrendCluster, limit: int = 4) -> list[dict]:
-    """تابعِ «examples»
+    """تا limit پستِ نمونه از خوشه را به‌صورتِ dict برمی‌گرداند.
 
     ورودی: cluster, limit=4؛ خروجی: list[dict].
     مدل‌ها ⇐ خواندن: IgPost.
@@ -94,7 +94,7 @@ def examples(cluster: IgTrendCluster, limit: int = 4) -> list[dict]:
 
 
 def template_brief(store, cluster: IgTrendCluster, product=None, matched: bool = True) -> dict:
-    """تابعِ «template brief»
+    """بریفِ محتوای قالبی (بدونِ هوش مصنوعی) برای یک خوشهٔ ترند می‌سازد.
 
     ورودی: store, cluster, product=None, matched=True؛ خروجی: dict.
     فراخوانی می‌کند: _topic.
@@ -145,7 +145,7 @@ def build_prompt(store, cluster: IgTrendCluster, products, product) -> str:
 
 
 def _valid(parsed) -> tuple[bool, list[str]]:
-    """تابعِ «valid»
+    """خروجیِ تجزیه‌شدهٔ هوش مصنوعی را می‌سنجد: (معتبر؟، فهرستِ مشکل‌ها).
 
     ورودی: parsed؛ خروجی: tuple[bool, list[str]].
     """
@@ -163,7 +163,7 @@ def _valid(parsed) -> tuple[bool, list[str]]:
 
 
 def ai_brief(store, cluster: IgTrendCluster, products, product) -> dict:
-    """تابعِ «ai brief»
+    """با هوش مصنوعی بریفِ محتوا برای خوشه می‌سازد؛ پاسخِ نامعتبر ⇒ خطا/None.
 
     ورودی: store, cluster, products, product؛ خروجی: dict.
     فراخوانی می‌کند: build_prompt.

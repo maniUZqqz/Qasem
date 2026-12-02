@@ -30,7 +30,7 @@ def available(store) -> tuple[bool, str]:
 
 
 def _prompt(f: dict, draft: str, kind: str) -> str:
-    """تابعِ «prompt»
+    """پرومپتِ پولیشِ پیش‌نویس را از واقعیت‌های فروشگاه، پیش‌نویس و نوعِ آن می‌سازد.
 
     ورودی: f, draft, kind؛ خروجی: str.
     """

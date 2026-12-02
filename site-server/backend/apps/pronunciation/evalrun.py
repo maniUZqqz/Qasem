@@ -162,7 +162,7 @@ def _enqueue_node(run: EvalRun, engine: str, voice: str, rows, store, depth: str
 # ------------------------------------------------------------------ Edge (cloud voice; sentences are public test text)
 
 def _edge_dir(run: EvalRun) -> Path:
-    """تابعِ «edge dir»
+    """پوشهٔ فایل‌های ارزیابیِ یک اجرا (زیرِ MEDIA_ROOT/pronunciation).
 
     ورودی: run؛ خروجی: Path.
     فراخوانی‌شده از: همین فایل: _start_edge, _edge_synth, _collect.
@@ -194,7 +194,7 @@ def _start_edge(run: EvalRun, rows, store, depth: str = "") -> None:
 
 
 def _thread_main(run_id: int, items: list[dict]) -> None:
-    """تابعِ «thread main»
+    """بدنهٔ رشتهٔ پس‌زمینهٔ ارزیابی: آیتم‌ها را یکی‌یکی اجرا و نتیجه را ذخیره می‌کند.
 
     ورودی: run_id, items؛ خروجی: None.
     فراخوانی می‌کند: _edge_synth.
@@ -238,7 +238,7 @@ def _edge_synth(run_id: int, items: list[dict]) -> None:
     folder.mkdir(parents=True, exist_ok=True)
 
     async def one(sem, it):
-        """تابعِ «one»
+        """یک آیتمِ ارزیابی را با موتورِ Edge به mp3 تبدیل می‌کند (تحتِ سمافورِ هم‌زمانی).
 
         ورودی: sem, it؛ خروجی: str | name.
         """
@@ -254,7 +254,7 @@ def _edge_synth(run_id: int, items: list[dict]) -> None:
         return ""
 
     async def all_():
-        """تابعِ «all»
+        """همهٔ آیتم‌ها را هم‌زمان (حداکثر ۴ کارِ هم‌زمان) صوت می‌سازد.
 
         خروجی: مقدار.
         """
@@ -285,7 +285,7 @@ def _edge_synth(run_id: int, items: list[dict]) -> None:
 
 
 def _fail(run_id: int, message: str) -> None:
-    """تابعِ «fail»
+    """اجرای ارزیابی را با پیامِ message «ناموفق» می‌کند.
 
     ورودی: run_id, message؛ خروجی: None.
     مدل‌ها ⇐ نوشتن: EvalRun.
@@ -442,7 +442,7 @@ def ensure_full_runs(days: int = 14) -> list[int]:
 
 
 def advance(limit: int = 6) -> dict:
-    """تابعِ «advance»
+    """چند گامِ ارزیابیِ در انتظار (حداکثر limit) را پیش می‌برد و نتیجه را برمی‌گرداند.
 
     ورودی: limit=6؛ خروجی: dict.
     مدل‌ها ⇐ خواندن: EvalRun.

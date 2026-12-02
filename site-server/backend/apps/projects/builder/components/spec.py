@@ -12,7 +12,7 @@ CAT_ICON = {k: i for k, _l, i in CATEGORIES}
 
 
 def _f(key, label, kind, default, **kw):
-    """تابعِ «f»
+    """تعریفِ یک فیلدِ قطعه می‌سازد (کلید، برچسب، نوع، پیش‌فرض).
 
     ورودی: key, label, kind, default, **kw؛ خروجی: d.
     """
@@ -22,7 +22,7 @@ def _f(key, label, kind, default, **kw):
 
 
 def T(key, label, default='', **kw):
-    """تابعِ «t»
+    """فیلدِ «متنِ تک‌خطی» با ویرایشِ درون‌خطی.
 
     ورودی: key, label, default='', **kw؛ خروجی: _f(…).
     فراخوانی می‌کند: _f.
@@ -31,7 +31,7 @@ def T(key, label, default='', **kw):
 
 
 def A(key, label, default='', **kw):
-    """تابعِ «a»
+    """فیلدِ «متنِ چندخطی» (textarea) با ویرایشِ درون‌خطی.
 
     ورودی: key, label, default='', **kw؛ خروجی: _f(…).
     فراخوانی می‌کند: _f.
@@ -40,7 +40,7 @@ def A(key, label, default='', **kw):
 
 
 def L(key, label, default='#'):
-    """تابعِ «l»
+    """فیلدِ «پیوند» (پیش‌فرض #).
 
     ورودی: key, label, default='#'؛ خروجی: _f(…).
     فراخوانی می‌کند: _f.
@@ -49,7 +49,7 @@ def L(key, label, default='#'):
 
 
 def IM(key, label, default=''):
-    """تابعِ «im»
+    """فیلدِ «تصویر».
 
     ورودی: key, label, default=''؛ خروجی: _f(…).
     فراخوانی می‌کند: _f.
@@ -58,7 +58,7 @@ def IM(key, label, default=''):
 
 
 def IC(key, label, default='star'):
-    """تابعِ «ic»
+    """فیلدِ «آیکن» (پیش‌فرض star).
 
     ورودی: key, label, default='star'؛ خروجی: _f(…).
     فراخوانی می‌کند: _f.
@@ -67,7 +67,7 @@ def IC(key, label, default='star'):
 
 
 def TG(key, label, default=False):
-    """تابعِ «tg»
+    """فیلدِ «کلید روشن/خاموش».
 
     ورودی: key, label, default=False؛ خروجی: _f(…).
     فراخوانی می‌کند: _f.
@@ -76,7 +76,7 @@ def TG(key, label, default=False):
 
 
 def SEL(key, label, options, default):
-    """تابعِ «sel»
+    """فیلدِ «انتخاب» از میانِ options.
 
     ورودی: key, label, options, default؛ خروجی: _f(…).
     فراخوانی می‌کند: _f.
@@ -106,7 +106,7 @@ def C(key, cat, label, desc, slots, html, css='', tags='', styles='', scope=None
 
 
 def row(**kw):
-    """تابعِ «row»
+    """یک ردیفِ دادهٔ قطعه را از آرگومان‌های نام‌دار می‌سازد.
 
     ورودی: **kw؛ خروجی: dict(…).
     """

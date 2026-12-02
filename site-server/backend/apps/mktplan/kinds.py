@@ -103,7 +103,7 @@ def page_paths() -> dict[str, str]:
 
 
 def page_titles() -> dict[str, str]:
-    """تابعِ «page titles»
+    """عنوانِ فارسیِ صفحه‌ها را به‌صورتِ {کلید: عنوان} برمی‌گرداند.
 
     خروجی: dict[str, str].
     فراخوانی‌شده از: فایل‌های دیگر: mktplan/guide.py.
@@ -116,7 +116,7 @@ def page_titles() -> dict[str, str]:
 
 
 def url_for(page_key: str, store_id: int) -> str:
-    """تابعِ «url for»
+    """نشانیِ صفحهٔ page_key برای فروشگاه؛ نبود ⇒ رشتهٔ خالی.
 
     ورودی: page_key, store_id؛ خروجی: str.
     فراخوانی می‌کند: page_paths.

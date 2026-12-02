@@ -131,11 +131,12 @@ class DeviceDetailView(PanelView):
 
 
 class DeviceRevokeView(PanelView):
-    """نمای «DeviceRevokeView» — POST: دسترسیِ یک دستگاه را باطل می‌کند."""
+    """نمای «DeviceRevokeView» — POST: دسترسیِ یک دستگاه را باطل می‌کند ؛ دستگاه را باطل می‌کند:
+    زمان و کاربرِ باطل‌کننده را ثبت می‌کند و پاسخ می‌دهد."""
     # متدها: revoke, post.
     # مسیر: POST /api/v1/mobile/admin/devices/<uuid:uid>/revoke/.
     def revoke(self, request, d: MobileDevice):
-        """تابعِ «revoke»
+        """دستگاه را باطل می‌کند: زمان و کاربرِ باطل‌کننده را ثبت می‌کند و پاسخ می‌دهد.
 
         ورودی: request, d؛ خروجی: Response(…).
         اثر جانبی: نوشتن در دیتابیس.
@@ -303,7 +304,7 @@ _INTS = ["max_sms_per_hour", "max_sms_per_day", "max_marketing_per_hour", "claim
 
 
 def _settings_full(s: MobileSettings) -> dict:
-    """تابعِ «settings full»
+    """تنظیماتِ کاملِ بخشِ موبایل را (بولی‌ها و عددها) به dict تبدیل می‌کند.
 
     ورودی: s؛ خروجی: dict.
     """
@@ -395,7 +396,7 @@ class AdminProductsView(PanelView):
 
 
 def _n(v):
-    """تابعِ «n»
+    """مقدارِ عددی را به عددِ صحیح (اگر درست باشد) یا همان مقدار برمی‌گرداند؛ None ⇒ None.
 
     ورودی: v.
     """

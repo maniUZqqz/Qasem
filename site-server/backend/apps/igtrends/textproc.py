@@ -66,7 +66,7 @@ def strip_caption(caption: str) -> str:
 
 
 def _stem(word: str) -> str:
-    """تابعِ «stem»
+    """واژه را ساده می‌کند (مثلاً حذفِ «ها» از آخرِ واژه‌های بلند).
 
     ورودی: word؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: words.
@@ -101,7 +101,7 @@ def terms(caption: str, tags: list[str] | None = None) -> set[str]:
 
 
 def display_term(term: str) -> str:
-    """تابعِ «display term»
+    """برچسبِ نمایشیِ یک واژه: هشتگ را خوانا و واژه را همان‌طور برمی‌گرداند.
 
     ورودی: term؛ خروجی: str.
     فراخوانی می‌کند: tag_phrase.
@@ -123,7 +123,7 @@ HOOK_TYPES = {"question": "پرسش", "number": "فهرستِ عددی", "contra
 
 
 def hook_type(text: str) -> str:
-    """تابعِ «hook type»
+    """نوعِ «قلاب» (hook) ابتدای کپشن را تشخیص می‌دهد.
 
     ورودی: text؛ خروجی: str.
     فراخوانی می‌کند: normalize.

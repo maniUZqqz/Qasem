@@ -10,7 +10,7 @@ SEC = dict(hero='', features='', pricing='', testimonials='', faq='', cta='', si
 
 
 def _sec(**kw):
-    """تابعِ «sec»
+    """بخشِ (section) پایه را با ویژگی‌های جایگزین می‌سازد.
 
     ورودی: **kw؛ خروجی: s.
     فراخوانی‌شده از: همین فایل: flat, soft, glass, neu….
@@ -30,7 +30,7 @@ def _base(P: Pal, solid=False, a=None, b=None, **kw):
 
 
 def _mesh(P: Pal, a=0.30, b=0.26, c=0.20):
-    """تابعِ «mesh»
+    """پس‌زمینهٔ «mesh» چندرنگ از پالت می‌سازد.
 
     ورودی: P, a=0.3, b=0.26, c=0.2؛ خروجی: مقدار.
     """
@@ -42,7 +42,7 @@ def _mesh(P: Pal, a=0.30, b=0.26, c=0.20):
 # ───────────────────────────── الگوها
 
 def flat(P, o):
-    """تابعِ «flat»
+    """الگوی «تخت» (flat): گوشهٔ ۱۰، دکمهٔ نرم.
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -54,7 +54,7 @@ def flat(P, o):
 
 
 def soft(P, o):
-    """تابعِ «soft»
+    """الگوی «نرم» (soft): گوشهٔ گرد ۲۴، دکمهٔ گرد.
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -66,7 +66,7 @@ def soft(P, o):
 
 
 def glass(P, o):
-    """تابعِ «glass»
+    """الگوی «شیشه‌ای» (glass).
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base, _mesh.
@@ -83,7 +83,7 @@ def glass(P, o):
 
 
 def vision(P, o):
-    """تابعِ «vision»
+    """الگوی «ویژن» (vision): گونهٔ شیشه‌ایِ روشن‌تر.
 
     ورودی: P, o؛ خروجی: g.
     فراخوانی می‌کند: glass.
@@ -96,7 +96,7 @@ def vision(P, o):
 
 
 def neu(P, o):
-    """تابعِ «neu»
+    """الگوی «نئومورفیک» (neu).
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -113,7 +113,7 @@ def neu(P, o):
 
 
 def clay(P, o):
-    """تابعِ «clay»
+    """الگوی «خمیری» (clay).
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -128,7 +128,7 @@ def clay(P, o):
 
 
 def tactile(P, o):
-    """تابعِ «tactile»
+    """الگوی «لمسی» (tactile): گونه‌ای از clay.
 
     ورودی: P, o؛ خروجی: c.
     فراخوانی می‌کند: clay.
@@ -141,7 +141,7 @@ def tactile(P, o):
 
 
 def brut(P, o):
-    """تابعِ «brut»
+    """الگوی «بروتالیست» (brut) با رنگِ متنِ پالت.
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec.
@@ -170,7 +170,7 @@ def raw(P, o):
 
 
 def dark(P, o):
-    """تابعِ «dark»
+    """الگوی «تیره» (dark).
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -184,7 +184,7 @@ def dark(P, o):
 
 
 def neon(P, o):
-    """تابعِ «neon»
+    """الگوی «نئون» (neon).
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -201,7 +201,7 @@ def neon(P, o):
 
 
 def hud(P, o):
-    """تابعِ «hud»
+    """الگوی «HUD»: گونه‌ای از neon.
 
     ورودی: P, o؛ خروجی: n.
     فراخوانی می‌کند: neon.
@@ -216,7 +216,7 @@ def hud(P, o):
 
 
 def glitch(P, o):
-    """تابعِ «glitch»
+    """الگوی «گلیچ» (glitch): گونه‌ای از neon.
 
     ورودی: P, o؛ خروجی: n.
     فراخوانی می‌کند: neon.
@@ -228,7 +228,7 @@ def glitch(P, o):
 
 
 def gradient(P, o):
-    """تابعِ «gradient»
+    """الگوی «گرادیان» (gradient).
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base, _mesh.
@@ -240,7 +240,7 @@ def gradient(P, o):
 
 
 def vapor(P, o):
-    """تابعِ «vapor»
+    """الگوی «ویپورویو» (vapor): گونه‌ای از gradient.
 
     ورودی: P, o؛ خروجی: g.
     فراخوانی می‌کند: gradient.
@@ -252,7 +252,7 @@ def vapor(P, o):
 
 
 def editorial(P, o):
-    """تابعِ «editorial»
+    """الگوی «ادیتوریال» (editorial): گوشهٔ تیز، دکمهٔ مربعی.
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -266,7 +266,7 @@ def editorial(P, o):
 
 
 def swiss(P, o):
-    """تابعِ «swiss»
+    """الگوی «سوئیسی» (swiss): بدونِ گردی، دکمهٔ مربعی.
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -279,7 +279,7 @@ def swiss(P, o):
 
 
 def exmin(P, o):
-    """تابعِ «exmin»
+    """الگوی «مینیمالِ افراطی» (exmin): گونه‌ای از swiss.
 
     ورودی: P, o؛ خروجی: s.
     فراخوانی می‌کند: swiss.
@@ -291,7 +291,7 @@ def exmin(P, o):
 
 
 def kinetic(P, o):
-    """تابعِ «kinetic»
+    """الگوی «جنبشی» (kinetic): گونه‌ای از flat.
 
     ورودی: P, o؛ خروجی: f.
     فراخوانی می‌کند: flat, _sec.
@@ -305,7 +305,7 @@ def kinetic(P, o):
 
 
 def story(P, o):
-    """تابعِ «story»
+    """الگوی «داستانی» (story): گونه‌ای از gradient.
 
     ورودی: P, o؛ خروجی: g.
     فراخوانی می‌کند: gradient, _sec.
@@ -317,7 +317,7 @@ def story(P, o):
 
 
 def luxury(P, o):
-    """تابعِ «luxury»
+    """الگوی «لوکس» (luxury) با رنگِ طلاییِ پالت.
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -333,7 +333,7 @@ def luxury(P, o):
 
 
 def organic(P, o):
-    """تابعِ «organic»
+    """الگوی «ارگانیک» (organic): گوشهٔ بسیار گرد.
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -347,7 +347,7 @@ def organic(P, o):
 
 
 def earth(P, o):
-    """تابعِ «earth»
+    """الگوی «خاکی» (earth): همان organic.
 
     ورودی: P, o؛ خروجی: organic(…).
     فراخوانی می‌کند: organic.
@@ -356,7 +356,7 @@ def earth(P, o):
 
 
 def memphis(P, o):
-    """تابعِ «memphis»
+    """الگوی «ممفیس» (memphis) با رنگِ دومِ پالت.
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -372,7 +372,7 @@ def memphis(P, o):
 
 
 def pixel(P, o):
-    """تابعِ «pixel»
+    """الگوی «پیکسلی» (pixel).
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -387,7 +387,7 @@ def pixel(P, o):
 
 
 def dash(P, o):
-    """تابعِ «dash»
+    """الگوی «داشبورد» (dash): گوشهٔ کم‌گرد و عرضِ زیاد.
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -400,7 +400,7 @@ def dash(P, o):
 
 
 def paper(P, o):
-    """تابعِ «paper»
+    """الگوی «کاغذی» (paper): گوشهٔ تیز و عرضِ باریک.
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -413,7 +413,7 @@ def paper(P, o):
 
 
 def sketch(P, o):
-    """تابعِ «sketch»
+    """الگوی «طرحِ دستی» (sketch).
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -428,7 +428,7 @@ def sketch(P, o):
 
 
 def corporate(P, o):
-    """تابعِ «corporate»
+    """الگوی «سازمانی» (corporate).
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -439,7 +439,7 @@ def corporate(P, o):
 
 
 def maximal(P, o):
-    """تابعِ «maximal»
+    """الگوی «ماکسیمال» (maximal) با رنگِ دومِ پالت.
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -455,7 +455,7 @@ def maximal(P, o):
 
 
 def layers(P, o):
-    """تابعِ «layers»
+    """الگوی «لایه‌ای» (layers) با سایه‌های چندلایه.
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -467,7 +467,7 @@ def layers(P, o):
 
 
 def material(P, o):
-    """تابعِ «material»
+    """الگوی «متریال» (material) با سطحِ تونال.
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -479,7 +479,7 @@ def material(P, o):
 
 
 def skeuo(P, o):
-    """تابعِ «skeuo»
+    """الگوی «اسکیومورف» (skeuo).
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -493,7 +493,7 @@ def skeuo(P, o):
 
 
 def blocks(P, o):
-    """تابعِ «blocks»
+    """الگوی «بلوکی» (blocks) با رنگِ دومِ پالت.
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -506,7 +506,7 @@ def blocks(P, o):
 
 
 def access(P, o):
-    """تابعِ «access»
+    """الگوی «دسترس‌پذیر» (access).
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -519,7 +519,7 @@ def access(P, o):
 
 
 def film(P, o):
-    """تابعِ «film»
+    """الگوی «سینمایی» (film).
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -532,7 +532,7 @@ def film(P, o):
 
 
 def studio(P, o):
-    """تابعِ «studio»
+    """الگوی «استودیو» (studio).
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.
@@ -543,7 +543,7 @@ def studio(P, o):
 
 
 def calm(P, o):
-    """تابعِ «calm»
+    """الگوی «آرام» (calm): گونه‌ای از soft.
 
     ورودی: P, o؛ خروجی: s.
     فراخوانی می‌کند: soft, _sec.
@@ -556,7 +556,7 @@ def calm(P, o):
 
 
 def ainative(P, o):
-    """تابعِ «ainative»
+    """الگوی «هوش‌مصنوعی‌بنیان» (ainative).
 
     ورودی: P, o؛ خروجی: dict(…).
     فراخوانی می‌کند: _sec, _base.

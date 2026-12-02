@@ -40,7 +40,7 @@ HEALTH_EVERY = timedelta(minutes=10)
 
 
 def _polling_connections():
-    """تابعِ «polling connections»
+    """اتصال‌های فعالی که باید poll شوند.
 
     خروجی: generator.
     مدل‌ها ⇐ خواندن: ChannelConnection.

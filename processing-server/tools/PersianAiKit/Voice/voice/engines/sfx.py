@@ -178,7 +178,7 @@ class PromptTranslator:
         self._tr = self._sp = None
 
     def _mt(self, text):
-        """تابعِ «mt»
+        """با ترجمهٔ M2M (در صورتِ وجودِ مدل) متنِ درخواستِ جلوهٔ صوتی را به انگلیسی می‌برد.
 
         ورودی: text؛ خروجی: None | sub('^(the )?(sound|voice|noise) of (…(…).
         فراخوانی‌شده از: متدهای همین کلاس: __call__.

@@ -19,7 +19,7 @@ LEGACY_DIR, LEGACY_META = DATA / "profile", DATA / "session.json"
 
 
 def now():
-    """تابعِ «now»
+    """زمانِ فعلی (ثانیه‌ای، عددِ صحیح).
 
     خروجی: int(…).
     """
@@ -67,7 +67,7 @@ def _find(data, username):
 
 
 def _folder(acc):
-    """تابعِ «folder»
+    """پوشهٔ داده‌های یک حساب را برمی‌گرداند.
 
     ورودی: acc؛ خروجی: مقدار.
     فراخوانی‌شده از: همین فایل: profile_dir, meta_file, listing, remove.
@@ -97,7 +97,7 @@ def profile_dir(name=None):
 
 
 def meta_file(name=None):
-    """تابعِ «meta file»
+    """فایلِ فراداده‌ی حسابِ name (یا حسابِ فعال) را برمی‌گرداند.
 
     ورودی: name=None؛ خروجی: LEGACY_META.
     خطا: KeyError.
@@ -111,7 +111,7 @@ def meta_file(name=None):
 
 
 def listing():
-    """تابعِ «listing»
+    """فهرستِ حساب‌ها و حسابِ فعال را برای نمایش برمی‌گرداند.
 
     خروجی: dict(active, items).
     فراخوانی می‌کند: _read, _folder.
@@ -145,7 +145,7 @@ def add(username):
 
 
 def switch(username):
-    """تابعِ «switch»
+    """حسابِ فعال را به username عوض می‌کند.
 
     ورودی: username؛ خروجی: مقدار | None.
     فراخوانی می‌کند: _read, _find, _write, now.

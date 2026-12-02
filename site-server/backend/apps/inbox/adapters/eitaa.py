@@ -47,7 +47,7 @@ class EitaaAdapter(TelegramCompat):
         return None
 
     def _url(self, method: str) -> str:
-        """تابعِ «url»
+        """نشانیِ کاملِ یک متدِ API ِ ایتا (ریشه + توکن + نام متد).
 
         ورودی: method؛ خروجی: str.
         """
@@ -70,7 +70,7 @@ class EitaaAdapter(TelegramCompat):
         return SendResult(True, "", str(result.get("message_id", "")))
 
     def health(self) -> Health:
-        """تابعِ «health»
+        """سلامتِ اتصالِ ایتا را می‌سنجد (پایهٔ سلامتِ عمومی + بررسیِ خاصِ ایتا).
 
         خروجی: Health.
         """

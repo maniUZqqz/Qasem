@@ -15,7 +15,7 @@ from pathlib import Path
 
 
 def _page(path: Path) -> None:
-    """تابعِ «page»
+    """صفحهٔ آزمایشیِ ساده (با Pillow) برای خودآزمون می‌سازد.
 
     ورودی: path؛ خروجی: None.
     """
@@ -102,7 +102,7 @@ def run_engine(url: str = "", wait_s: int = 150) -> dict:
         return bool(ok)
 
     def done() -> dict:
-        """تابعِ «done»
+        """نتیجهٔ نهاییِ خودآزمون: {ok: همهٔ گام‌ها، steps}.
 
         خروجی: dict.
         """

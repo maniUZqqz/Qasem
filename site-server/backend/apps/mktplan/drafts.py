@@ -16,7 +16,7 @@ SLOT = "[پیشنهادِ واقعیِ شما]"
 
 
 def _name(f) -> str:
-    """تابعِ «name»
+    """نامِ فروشگاه؛ خالی ⇒ «فروشگاه ما».
 
     ورودی: f؛ خروجی: str.
     """
@@ -24,7 +24,7 @@ def _name(f) -> str:
 
 
 def _one_liner(f) -> str:
-    """تابعِ «one liner»
+    """توضیحِ یک‌خطیِ فروشگاه (از one_liner یا about…).
 
     ورودی: f؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: bio_versions, _pillar_lines, caption_block, _spoken_beats…؛ فایل‌های
@@ -43,7 +43,7 @@ def _clip(text: str, n: int) -> str:
 
 
 def _product(f) -> str:
-    """تابعِ «product»
+    """نامِ محصولِ شاخص؛ خالی ⇒ «محصولِ ما».
 
     ورودی: f؛ خروجی: str.
     """
@@ -51,7 +51,7 @@ def _product(f) -> str:
 
 
 def _site(f) -> str:
-    """تابعِ «site»
+    """نشانیِ سایتِ فروشگاه؛ خالی ⇒ جای‌نگهدارِ «[نشانیِ سایت یا اپِ شما]».
 
     ورودی: f؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: highlights, profile_draft, _pillar_lines, email_draft؛ فایل‌های
@@ -63,7 +63,7 @@ def _site(f) -> str:
 # ----------------------------------------------------------------- پروفایل
 
 def bio_versions(f: dict) -> list[dict]:
-    """تابعِ «bio versions»
+    """سه نسخهٔ بایو (زیرِ سقفِ ۱۵۰ نویسه) را از واقعیت‌های فروشگاه می‌سازد.
 
     ورودی: f؛ خروجی: list[dict].
     فراخوانی می‌کند: _name, _one_liner.
@@ -84,7 +84,7 @@ def bio_versions(f: dict) -> list[dict]:
 
 
 def highlights(f: dict) -> list[dict]:
-    """تابعِ «highlights»
+    """عنوان‌های هایلایت‌های پروفایل را برای محصولِ شاخص می‌سازد.
 
     ورودی: f؛ خروجی: list[dict].
     فراخوانی می‌کند: _product, _name, _site.
@@ -101,7 +101,7 @@ def highlights(f: dict) -> list[dict]:
 
 
 def profile_draft(f: dict) -> str:
-    """تابعِ «profile draft»
+    """متنِ کاملِ پیش‌نویسِ پروفایل (بایو، هایلایت‌ها…) را می‌سازد.
 
     ورودی: f؛ خروجی: str.
     فراخوانی می‌کند: bio_versions, highlights, _site.
@@ -175,7 +175,7 @@ def hashtags_for(f: dict, limit: int = 6) -> list[str]:
 
 
 def caption_block(f: dict, pillar: str) -> str:
-    """تابعِ «caption block»
+    """کپشنِ یک پست را از ستونِ محتوایی (pillar) می‌سازد (قلاب، بدنه، فراخوان).
 
     ورودی: f, pillar؛ خروجی: str.
     فراخوانی می‌کند: _pillar_lines, hashtags_for, _one_liner.
@@ -188,7 +188,7 @@ def caption_block(f: dict, pillar: str) -> str:
 
 
 def content_draft(kind: str, pillar: str, f: dict) -> str:
-    """تابعِ «content draft»
+    """پیش‌نویسِ محتوا برای نوعِ kind و ستونِ pillar را می‌سازد.
 
     ورودی: kind, pillar, f؛ خروجی: str.
     فراخوانی می‌کند: _pillar_lines, caption_block.
@@ -314,7 +314,7 @@ def bg_preset(f: dict, pillar: str) -> str:
 # ----------------------------------------------------------------- پیام‌ها
 
 def email_draft(f: dict, pillar: str) -> str:
-    """تابعِ «email draft»
+    """پیش‌نویسِ ایمیل بازاریابی را برای ستونِ محتوایی می‌سازد.
 
     ورودی: f, pillar؛ خروجی: str.
     فراخوانی می‌کند: _pillar_lines, _name, _site, _one_liner.
@@ -366,7 +366,7 @@ def testimonial_request(f: dict) -> str:
 
 
 def thumb_content(f: dict, pillar: str) -> dict:
-    """تابعِ «thumb content»
+    """متنِ کاورِ (thumbnail) محتوا را (تیتر و زیرتیتر) از ستونِ محتوایی می‌سازد.
 
     ورودی: f, pillar؛ خروجی: dict.
     فراخوانی می‌کند: _pillar_lines, _name, _one_liner.

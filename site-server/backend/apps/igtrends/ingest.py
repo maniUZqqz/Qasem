@@ -18,7 +18,7 @@ GONE_AFTER = 2                     # a page reported «not found» this many tim
 
 
 def _dt(ts):
-    """تابعِ «dt»
+    """زمانِ unix را به datetimeِ UTC تبدیل می‌کند.
 
     ورودی: ts؛ خروجی: datetime.fromtimestamp(…).
     """
@@ -77,7 +77,7 @@ def _upsert_post(acc: IgAccount, row: dict, now) -> str:
 
 
 def _snapshot(post: IgPost, now, force: bool = False) -> None:
-    """تابعِ «snapshot»
+    """از پست یک عکسِ لحظه‌ای (snapshot) می‌گیرد، اگر از آخری فاصله کافی باشد (یا force).
 
     ورودی: post, now, force=False؛ خروجی: None.
     مدل‌ها ⇐ نوشتن: IgPostSnapshot.
@@ -123,7 +123,7 @@ def _apply_seed_statuses(store, per_account: dict, now) -> None:
 
 
 def prune_snapshots(now=None) -> int:
-    """تابعِ «prune snapshots»
+    """عکس‌های لحظه‌ایِ قدیمی را پاک می‌کند و تعدادِ حذف‌شده را برمی‌گرداند.
 
     ورودی: now=None؛ خروجی: int.
     مدل‌ها ⇐ نوشتن: IgPostSnapshot.

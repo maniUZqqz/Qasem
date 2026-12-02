@@ -47,7 +47,7 @@ def packs_stamp():
 
 
 def blender_binary():
-    """تابعِ «blender binary»
+    """مسیرِ اجرایی Blender را از متغیر/مسیرهای شناخته‌شده پیدا می‌کند؛ نبود ⇒ None.
 
     خروجی: None | c.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -75,7 +75,7 @@ def blender_user_resources():
 
 
 def ffmpeg_binary():
-    """تابعِ «ffmpeg binary»
+    """مسیرِ ffmpeg را از متغیر یا PATH پیدا می‌کند؛ نبود ⇒ None.
 
     خروجی: shutil.which(…) | local | مقدار.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -91,7 +91,7 @@ def ffmpeg_binary():
 
 
 def ffprobe_binary():
-    """تابعِ «ffprobe binary»
+    """مسیرِ ffprobe را (کنارِ ffmpeg یا PATH) برمی‌گرداند.
 
     خروجی: shutil.which(…) | str | cand.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -108,7 +108,7 @@ def ffprobe_binary():
 
 
 def fonts_dir():
-    """تابعِ «fonts dir»
+    """پوشهٔ فونت‌های موتور را برمی‌گرداند.
 
     خروجی: os.path.join(…).
     فراخوانی‌شده از: فایل‌های دیگر: processing/up3d/text3d.py, processing/up3d/fatext.py.
@@ -117,7 +117,7 @@ def fonts_dir():
 
 
 def job_dir(job_id):
-    """تابعِ «job dir»
+    """پوشهٔ کارِ job_id را (می‌سازد و) برمی‌گرداند.
 
     ورودی: job_id؛ خروجی: d.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.

@@ -11,7 +11,7 @@ from .util import log, stage
 
 
 def _bake_constraints(ctx):
-    """تابعِ «bake constraints»
+    """قیدهای (constraint) انیمیشن را برای خروجی «می‌پزد» (bake).
 
     ورودی: ctx.
     فراخوانی‌شده از: همین فایل: export.
@@ -97,7 +97,7 @@ def preview_glb(ctx, path, max_px=512):
         origin = next(iter(ctx.products.values())).root.matrix_world.inverted()
 
     def wanted(o):
-        """تابعِ «wanted»
+        """آیا شیء o باید در خروجیِ پیش‌نمایشِ GLB بیاید؟ (فقط مش‌ها و مانندش)
 
         ورودی: o؛ خروجی: any(…) | bool.
         """

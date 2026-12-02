@@ -26,7 +26,7 @@ MAX_NODES = 300          # ui_doc.MAX_NODES (سقفِ گره‌های یک سن�
 
 
 def enabled() -> bool:
-    """تابعِ «enabled»
+    """آیا قابلیتِ «باز کردن در طراحیِ UI» روشن است؟ (IMG2CODE_UI_DESIGN)
 
     خروجی: bool.
     """
@@ -34,7 +34,7 @@ def enabled() -> bool:
 
 
 def path_for(store_id: int, doc_id: int) -> str:
-    """تابعِ «path for»
+    """مسیرِ پنل برای باز کردنِ سندِ UI یک فروشگاه.
 
     ورودی: store_id, doc_id؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: create_doc؛ فایل‌های دیگر: img2code/services.py.
@@ -76,7 +76,7 @@ def _is_dark(hex_color: str) -> bool:
 
 
 def existing_doc(conv: Conversion):
-    """تابعِ «existing doc»
+    """سندِ UIِ ساخته‌شدهٔ این تبدیل را برمی‌گرداند؛ نبود ⇒ None.
 
     ورودی: conv؛ خروجی: ui_doc_…(…) | None.
     مدل‌ها ⇐ خواندن: DesignDoc.

@@ -8,7 +8,7 @@ from . import paths
 
 
 def _ff():
-    """تابعِ «ff»
+    """مسیرِ ffmpeg را برمی‌گرداند؛ نبود ⇒ «ffmpeg».
 
     خروجی: paths.ffmpeg_binary(…) | str.
     """

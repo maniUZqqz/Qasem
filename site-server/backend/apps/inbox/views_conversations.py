@@ -36,7 +36,7 @@ MAX_PAGE = 500
 
 
 def fail(code: str, message: str, http=status.HTTP_400_BAD_REQUEST) -> Response:
-    """تابعِ «fail»
+    """پاسخِ خطای هم‌شکل {error: {code, message}} با کدِ HTTP (پیش‌فرض ۴۰۰).
 
     ورودی: code, message, http=…؛ خروجی: Response.
     """
@@ -53,7 +53,7 @@ def store_of(request, store_id, *, write=False):
 
 
 def conversation_of(store, pk) -> Conversation:
-    """تابعِ «conversation of»
+    """گفتگوی pk را در همین فروشگاه برمی‌گرداند؛ نبود ⇒ ۴۰۴.
 
     ورودی: store, pk؛ خروجی: Conversation.
     مدل‌ها ⇐ خواندن: Conversation.

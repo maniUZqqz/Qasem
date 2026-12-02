@@ -134,7 +134,7 @@ MIN_FORM_SCORE = 3
 
 
 def _form_attr_hay(form, heading: str) -> str:
-    """تابعِ «form attr hay»
+    """متنِ برچسب‌ها و ویژگی‌های فرم و تیترش را برای تشخیصِ نوعِ فرم به یک رشتهٔ جست‌وجو تبدیل می‌کند.
 
     ورودی: form, heading؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: _score_form.
@@ -151,7 +151,7 @@ def _form_attr_hay(form, heading: str) -> str:
 
 
 def _heading_for(form) -> str:
-    """تابعِ «heading for»
+    """تیترِ فرم را (از h1..h4 یا legend داخلش) برمی‌گرداند.
 
     ورودی: form؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: analyze_page.

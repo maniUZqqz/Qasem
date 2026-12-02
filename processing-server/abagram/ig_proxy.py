@@ -39,7 +39,7 @@ def client():
 
 
 def allowed(url):
-    """تابعِ «allowed»
+    """آیا نشانیِ تصویر مجاز (https و میزبانِ اینستاگرام) است؟
 
     ورودی: url؛ خروجی: isinstance(…) | url.startswith(…) | pr.safe_image_url(…).
     """
@@ -60,7 +60,7 @@ class ImageCache:
         self._inflight = {}     # url -> task, so a picture shown twice at once is fetched once
 
     def path(self, url):
-        """تابعِ «path»
+        """مسیرِ فایلِ کشِ تصویر برای یک نشانی (نامِ فایل = هشِ SHA-1).
 
         ورودی: url؛ خروجی: مقدار.
         """

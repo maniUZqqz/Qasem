@@ -75,7 +75,7 @@ def get(name: str) -> MessageGenerator:
 
 
 def names() -> list[str]:
-    """تابعِ «names»
+    """نامِ مولدهای ثبت‌شدهٔ پیام را برمی‌گرداند.
 
     خروجی: list[str].
     """

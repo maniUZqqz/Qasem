@@ -38,7 +38,7 @@ _LOCK = threading.RLock()   # read → change → write of process.json, one at 
 
 
 def _locked(fn):
-    """تابعِ «locked»
+    """دکوراتور: اجرای تابع را با قفلِ مشترک ایمن می‌کند.
 
     ورودی: fn؛ خروجی: run | fn(…).
     """
@@ -73,7 +73,7 @@ def _write(data):
 
 
 def key(source, which):
-    """تابعِ «key»
+    """کلیدِ فهرستِ پردازش: «<منبع>/<which>».
 
     ورودی: source, which؛ خروجی: str.
     """
@@ -201,7 +201,7 @@ LINE_TRIES = 2                  # such a person comes again in his place this ma
 
 
 def _due(p):
-    """تابعِ «due»
+    """آیا نفر آمادهٔ پردازش است؟ (جدید یا ناموفقِ قابلِ تلاش)
 
     ورودی: p؛ خروجی: bool.
     """
@@ -276,7 +276,7 @@ _PROFILES = {}   # username -> (file time, saved profile): a page of results nev
 
 
 def _profile(store, name):
-    """تابعِ «profile»
+    """پروفایلِ ذخیره‌شدهٔ name را می‌خواند؛ نبود ⇒ None.
 
     ورودی: store, name؛ خروجی: prof | مقدار | None.
     """
@@ -316,7 +316,7 @@ def row(username, p, prof=None, words=()):
 
 
 def rows(source, which):
-    """تابعِ «rows»
+    """ردیف‌های یک فهرستِ پردازش (منبع، which) را برمی‌گرداند.
 
     ورودی: source, which؛ خروجی: tuple(2).
     فراخوانی می‌کند: get, row, _profile.

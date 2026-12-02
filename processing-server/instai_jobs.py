@@ -77,7 +77,7 @@ def log(msg):
 
 
 def _now():
-    """تابعِ «now»
+    """زمانِ فعلی (ثانیه‌ای).
 
     خروجی: time.time(…).
     """
@@ -85,7 +85,7 @@ def _now():
 
 
 def vtuple(v):
-    """تابعِ «vtuple»
+    """نسخه را به تاپلِ عددی تبدیل می‌کند (برای مقایسه).
 
     ورودی: v؛ خروجی: tuple(…) | tuple(1).
     فراخوانی‌شده از: همین فایل: find_folders.
@@ -203,7 +203,7 @@ def find_folders(env=None, remembered=""):
 # ───────────────────────────────────────────── looking at one folder
 
 def env_file(folder):
-    """تابعِ «env file»
+    """فایلِ .env پوشهٔ InstAI را به dict می‌خواند.
 
     ورودی: folder؛ خروجی: out.
     فراخوانی می‌کند: read_text.
@@ -219,7 +219,7 @@ def env_file(folder):
 
 
 def health(folder, timeout=1.5):
-    """تابعِ «health»
+    """سلامتِ InstAI را (HTTP روی پورتِ env) با مهلت می‌سنجد.
 
     ورودی: folder, timeout=1.5؛ خروجی: None | d.
     اثر جانبی: درخواستِ شبکه (HTTP).
@@ -252,7 +252,7 @@ def own_selftest(folder):
 
 
 def inspect_folder(folder):
-    """تابعِ «inspect folder»
+    """پوشهٔ InstAI را بررسی می‌کند: START.bat، نسخه و تنظیمات.
 
     ورودی: folder؛ خروجی: dict(dir, version, mode, start_bat_has_updater, updater_script, running,
     running_version…).
@@ -277,7 +277,7 @@ def inspect_folder(folder):
 # ───────────────────────────────────────────── GitHub
 
 def raw_urls(path, env=None):
-    """تابعِ «raw urls»
+    """نشانی‌های خامِ (raw) دریافتِ فایل‌ها را از محیط می‌سازد.
 
     ورودی: path, env=None؛ خروجی: list.
     فراخوانی‌شده از: همین فایل: fetch.
@@ -303,7 +303,7 @@ def fetch(path, timeout=15, limit=2000000):
 
 
 def remote_version():
-    """تابعِ «remote version»
+    """نسخهٔ جدیدِ InstAI را از فایلِ VERSION راه‌دور می‌خواند.
 
     خروجی: v | str.
     فراخوانی می‌کند: fetch.
@@ -421,7 +421,7 @@ class Service:
 
     # -- the remembered folder
     def _memo(self):
-        """تابعِ «memo» — یادداشتِ کد: -- the remembered folder
+        """مسیرِ فایلِ یادداشتِ پوشهٔ InstAI (instai-node.json).
 
         خروجی: os.path.join(…).
         فراخوانی‌شده از: متدهای همین کلاس: remembered, remember.
@@ -429,7 +429,7 @@ class Service:
         return os.path.join(self.data_dir, "instai-node.json") if self.data_dir else ""
 
     def remembered(self):
-        """تابعِ «remembered»
+        """پوشهٔ یادداشت‌شدهٔ InstAI را برمی‌گرداند؛ نبود ⇒ None.
 
         خروجی: (read_json(m, {}) or {}).get(…).
         فراخوانی می‌کند: self._memo, read_json.
@@ -438,7 +438,7 @@ class Service:
         return (read_json(m, {}) or {}).get("dir", "") if m else ""
 
     def remember(self, folder):
-        """تابعِ «remember»
+        """پوشهٔ InstAI را برای دفعهٔ بعد یادداشت می‌کند.
 
         ورودی: folder.
         اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -497,7 +497,7 @@ class Service:
         return self.state
 
     def _derive(self, now, info):
-        """تابعِ «derive»
+        """وضعیتِ مشتق (در حالِ اجرا/آماده/خطا) را از اطلاعاتِ فعلی می‌سازد.
 
         ورودی: now, info؛ خروجی: str.
         فراخوانی‌شده از: متدهای همین کلاس: tick, _do_update.
@@ -552,7 +552,7 @@ class Service:
             self.thread.start()
 
     def _loop(self):
-        """تابعِ «loop»
+        """حلقهٔ پایشِ دوره‌ایِ InstAI (پس از تأخیرِ اول).
 
         اثر جانبی: انتظار (sleep).
         فراخوانی می‌کند: self.tick, log.
@@ -567,7 +567,7 @@ class Service:
 
     # -- what the heartbeat carries
     def report(self):
-        """تابعِ «report» — یادداشتِ کد: -- what the heartbeat carries
+        """وضعیتِ فعلیِ InstAI را برای گزارش به سایت می‌سازد.
 
         خروجی: dict(found, dir, version, github, mode, has_updater, running…).
         فراخوانی می‌کند: self.sync_on.
@@ -606,7 +606,7 @@ def get_service(agent=None):
 
 
 def caps_for(agent):
-    """تابعِ «caps for»
+    """توانایی‌های InstAI را برای عامل از سرویسِ آن برمی‌گرداند.
 
     ورودی: agent؛ خروجی: dict(instai).
     فراخوانی می‌کند: get_service.

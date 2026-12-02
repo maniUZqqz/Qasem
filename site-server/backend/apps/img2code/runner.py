@@ -35,7 +35,7 @@ def emit(obj: dict) -> None:
 
 
 def fail(code: str, message: str, **extra) -> None:
-    """تابعِ «fail»
+    """خطای کارگر را به‌صورتِ JSON ({ok: False, error, message}) چاپ می‌کند.
 
     ورودی: code, message, **extra؛ خروجی: None.
     فراخوانی می‌کند: emit.
@@ -119,7 +119,7 @@ def _dom_lines(page, width: int, height: int) -> list:
 
 
 def _chrome_args() -> list[str]:
-    """تابعِ «chrome args»
+    """آرگومان‌های Chrome برای اجرای بی‌سر در کارگر.
 
     خروجی: list[str].
     فراخوانی‌شده از: همین فایل: cmd_shot.
@@ -152,7 +152,7 @@ def cmd_shot(args) -> None:
     verdicts: dict[str, bool] = {}
 
     def host_ok(u: str) -> bool:
-        """تابعِ «host ok»
+        """آیا میزبانِ u اجازهٔ بارگذاری در عکسِ صفحه را دارد؟
 
         ورودی: u؛ خروجی: bool.
         """
@@ -174,7 +174,7 @@ def cmd_shot(args) -> None:
     blocked = []
 
     def guard(route):
-        """تابعِ «guard»
+        """درخواستِ مرورگر را در حینِ عکس‌گرفتن بررسی می‌کند و مسیرهای غیرمجاز را قطع می‌کند.
 
         ورودی: route؛ خروجی: route.continue_(…) | route.abort(…).
         """

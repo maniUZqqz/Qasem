@@ -21,7 +21,7 @@ MANUAL = "manual"
 
 
 def csv_ref(file_name: str, row_number: int) -> str:
-    """تابعِ «csv ref»
+    """مرجعِ منشأِ یک سطرِ CSV: «csv:<فایل>:<شماره سطر>» (نویسه‌های ناجور پاک می‌شوند).
 
     ورودی: file_name, row_number؛ خروجی: str.
     فراخوانی‌شده از: فایل‌های دیگر: growth_engine/discovery/services/csv_import.py.
@@ -40,7 +40,7 @@ def extract_ref(run_id: int) -> str:
 
 
 def osm_ref(osm_type: str, osm_id) -> str:
-    """تابعِ «osm ref»
+    """مرجعِ منشأِ یک شیءِ OSM: «osm:<نوع>/<شناسه>».
 
     ورودی: osm_type, osm_id؛ خروجی: str.
     """

@@ -63,7 +63,7 @@ class Asset(dict):
         return self.get('_folder', '')
 
     def path(self, rel):
-        """تابعِ «path»
+        """مسیرِ مطلقِ فایلِ rel دارایی را برمی‌گرداند؛ خالی ⇒ None.
 
         ورودی: rel؛ خروجی: rel | None.
         """
@@ -80,7 +80,7 @@ class Asset(dict):
         return n.get(lang) or n.get('en') or self.id
 
     def public(self, lang='fa'):
-        """تابعِ «public»
+        """دارایی را برای نمایش به زبان lang می‌دهد (بدونِ کلیدهای داخلیِ _).
 
         ورودی: lang='fa'؛ خروجی: out.
         فراخوانی می‌کند: self.label, self.path.
@@ -171,7 +171,7 @@ class Registry:
         return sorted(vals, key=lambda a: (a.get('order', 100), a.id))
 
     def ids(self, kind):
-        """تابعِ «ids»
+        """شناسهٔ همهٔ دارایی‌های نوعِ kind.
 
         ورودی: kind؛ خروجی: list.
         فراخوانی می‌کند: self.list.
@@ -179,7 +179,7 @@ class Registry:
         return [a.id for a in self.list(kind)]
 
     def counts(self):
-        """تابعِ «counts»
+        """شمارِ دارایی‌ها به‌تفکیکِ نوع.
 
         خروجی: dict.
         """
@@ -246,7 +246,7 @@ class Registry:
         lines = []
 
         def row(a, extra=''):
-            """تابعِ «row»
+            """یک ردیفِ فهرستِ دارایی‌ها برای پرامپتِ هوش مصنوعی (شناسه + توضیح) می‌سازد.
 
             ورودی: a, extra=''؛ خروجی: مقدار.
             """
@@ -287,7 +287,7 @@ class Registry:
         return '\n'.join(lines)
 
     def public(self, kind=None, lang='fa'):
-        """تابعِ «public»
+        """دارایی‌ها را (یک نوع یا همه) برای نمایش به زبان lang برمی‌گرداند.
 
         ورودی: kind=None, lang='fa'؛ خروجی: dict.
         فراخوانی می‌کند: self.list.

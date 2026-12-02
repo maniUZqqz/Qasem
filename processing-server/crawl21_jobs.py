@@ -83,7 +83,7 @@ class Robots(object):
             self.groups.append((agents, rules))
 
     def _rules(self, ua):
-        """تابعِ «rules»
+        """قاعده‌های robots.txt را برای user-agent برمی‌گرداند.
 
         ورودی: ua؛ خروجی: list | rules | best.
         فراخوانی‌شده از: متدهای همین کلاس: allowed.
@@ -116,7 +116,7 @@ class Robots(object):
         return len(pat) if re.match(rx + ("$" if anchored else ""), path) else -1
 
     def allowed(self, url, ua=UA_TOKEN):
-        """تابعِ «allowed»
+        """آیا robots.txt اجازهٔ خزیدنِ نشانی را به user-agent می‌دهد؟
 
         ورودی: url, ua=UA_TOKEN؛ خروجی: best_allow | bool.
         فراخوانی می‌کند: self._rules, self._match.
@@ -199,7 +199,7 @@ def crawl(payload, out_path, progress=None, say=print, sync_playwright=None):
             robots = Robots(robots_text, ok=robots_ok)
 
             def gate(route):
-                """تابعِ «gate»
+                """درخواستِ مرورگر را در حینِ خزش بررسی می‌کند و مسیرهای غیرمجاز را قطع می‌کند.
 
                 ورودی: route؛ خروجی: route.continue_(…) | route.abort(…).
                 فراخوانی می‌کند: is_21st.
@@ -267,7 +267,7 @@ def crawl(payload, out_path, progress=None, say=print, sync_playwright=None):
 # ───────────────────────────── the agent side
 
 def venv_python(agent):
-    """تابعِ «venv python»
+    """مسیرِ پایتونِ محیطِ مجازیِ خزنده را برای عامل برمی‌گرداند.
 
     ورودی: agent؛ خروجی: gpu.venv_python(…).
     """

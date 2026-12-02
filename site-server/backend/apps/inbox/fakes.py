@@ -103,7 +103,7 @@ class FakePlatform:
         self._server.server_close()
 
     def paths(self) -> list[str]:
-        """تابعِ «paths»
+        """نشانیِ درخواست‌های دریافتیِ پلتفرمِ جعلی را برمی‌گرداند.
 
         خروجی: list[str].
         """

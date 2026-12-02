@@ -55,7 +55,7 @@ JS_LIST_PANE = r"""() => {
 
 
 def now_iso():
-    """تابعِ «now iso»
+    """زمانِ فعلی به‌صورتِ ISO (UTC، ثانیه‌ای).
 
     خروجی: isoformat(…).
     """

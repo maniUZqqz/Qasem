@@ -59,7 +59,7 @@ PICKABLE = [k for k in ICONS if k not in {
 
 
 def svg(name, size=None):
-    """تابعِ «svg»
+    """آیکنِ SVGِ خطیِ name را (با اندازهٔ size) برمی‌گرداند؛ ناشناخته ⇒ star.
 
     ورودی: name, size=None؛ خروجی: مقدار.
     """

@@ -234,7 +234,7 @@ def output_worker():
 threading.Thread(target=output_worker, daemon=True).start()
 
 def sorted_jobs():
-    """تابعِ «sorted jobs»
+    """کارهای ثبت‌شده را (با قفل) به ترتیبِ زمان مرتب برمی‌گرداند.
 
     خروجی: sorted(…).
     فراخوانی‌شده از: همین فایل: index, api_jobs, api_v1_jobs.
@@ -310,7 +310,7 @@ def submit_request(req, api_mode=False):
 
 @app.route("/")
 def index():
-    """تابعِ «index»
+    """GET /: صفحهٔ اصلیِ پنل (index.html) را با تنظیمات رندر می‌کند.
 
     خروجی: render_template(…).
     فراخوانی می‌کند: load_config, sorted_jobs, load_profiles.
@@ -329,7 +329,7 @@ def generate():
 
 @app.route("/api/jobs")
 def api_jobs():
-    """تابعِ «api jobs»
+    """GET /api/jobs: فهرستِ کارها (مرتب) به‌صورتِ JSON.
 
     خروجی: jsonify(…).
     فراخوانی می‌کند: sorted_jobs.
@@ -361,7 +361,7 @@ def require_api_key(fn):
     """
     @wraps(fn)
     def wrapped(*args, **kwargs):
-        """تابعِ «wrapped»
+        """دکوراتور: درخواست را فقط با کلیدِ API ِ درست (config) می‌پذیرد.
 
         ورودی: *args, **kwargs؛ خروجی: fn(…) | tuple(2).
         فراخوانی می‌کند: load_config.
@@ -396,7 +396,7 @@ def api_v1_status():
 @app.route("/api/v1/workflows")
 @require_api_key
 def api_v1_workflows():
-    """تابعِ «api v 1 workflows»
+    """GET /api/v1/workflows: فهرستِ گردش‌کارهای موجود (id و نام).
 
     خروجی: jsonify(…).
     فراخوانی می‌کند: load_profiles.
@@ -417,7 +417,7 @@ def api_v1_generate():
 @app.route("/api/v1/jobs")
 @require_api_key
 def api_v1_jobs():
-    """تابعِ «api v 1 jobs»
+    """GET /api/v1/jobs: فهرستِ کارها (مرتب) با ok.
 
     خروجی: jsonify(…).
     فراخوانی می‌کند: sorted_jobs.
@@ -548,7 +548,7 @@ def upload_workflow():
 
 @app.route("/outputs/<path:filename>")
 def outputs(filename):
-    """تابعِ «outputs»
+    """GET /outputs/<نام>: فایلِ خروجیِ ساخته‌شده را می‌فرستد.
 
     ورودی: filename؛ خروجی: tuple(2) | Response(…).
     اثر جانبی: درخواستِ شبکه (HTTP).

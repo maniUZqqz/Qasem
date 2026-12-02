@@ -152,7 +152,7 @@ class Row:
 
 def _stage_for(*, paying, subscription_over, outputs, published, quiet_days,
                has_products) -> str:
-    """تابعِ «stage for»
+    """مرحلهٔ مشتری در قیفِ CRM را از نشانه‌ها (پرداخت، پایانِ اشتراک، خروجی‌ها، انتشار، روزهای ساکت…) تعیین می‌کند.
 
     ورودی: paying, subscription_over, outputs, published, quiet_days, has_products؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: customers.

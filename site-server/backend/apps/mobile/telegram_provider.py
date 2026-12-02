@@ -40,7 +40,7 @@ class ProviderError(Exception):
 
 
 def _dir() -> Path:
-    """تابعِ «dir»
+    """پوشهٔ دادهٔ تلگرام (نشست و وضعیت) را برمی‌گرداند.
 
     خروجی: Path.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -107,7 +107,7 @@ def session_path() -> str:
 
 
 def installed() -> bool:
-    """تابعِ «installed»
+    """آیا کتابخانهٔ Telethon نصب است؟
 
     خروجی: bool.
     """
@@ -131,7 +131,7 @@ class TelethonBackend:
         self.api_id, self.api_hash, self.session = api_id, api_hash, session
 
     def _client(self):
-        """تابعِ «client»
+        """کلاینتِ Telethon را (با نشستِ ذخیره‌شده) می‌سازد.
 
         خروجی: TelegramClient(…).
         فراخوانی‌شده از: متدهای همین کلاس: send_code, sign_in, sign_in_password, is_authorized.
@@ -159,7 +159,7 @@ class TelethonBackend:
             await c.disconnect()
 
     async def sign_in(self, phone: str, code: str, code_hash: str):
-        """تابعِ «sign in»
+        """ورود با کدِ تأیید (phone، code، code_hash) را انجام می‌دهد؛ خطای ۲FA ⇒ نیازِ رمز.
 
         ورودی: phone, code, code_hash؛ خروجی: مقدار | str.
         فراخوانی می‌کند: self._client, self._me.
@@ -178,7 +178,7 @@ class TelethonBackend:
             await c.disconnect()
 
     async def sign_in_password(self, password: str):
-        """تابعِ «sign in password»
+        """ورودِ دومرحله‌ای را با رمز کامل می‌کند.
 
         ورودی: password؛ خروجی: مقدار.
         فراخوانی می‌کند: self._client, self._me.
@@ -192,7 +192,7 @@ class TelethonBackend:
             await c.disconnect()
 
     async def _me(self, c):
-        """تابعِ «me»
+        """اطلاعاتِ حسابِ واردشده (get_me) را می‌خواند.
 
         ورودی: c؛ خروجی: dict(id, name, username).
         فراخوانی‌شده از: متدهای همین کلاس: sign_in, sign_in_password.
@@ -274,7 +274,7 @@ class TelethonBackend:
 
 
 def _flood(seconds) -> ProviderError:
-    """تابعِ «flood»
+    """خطای محدودیتِ نرخ (flood) را با زمانِ آزادشدن به ProviderError تبدیل می‌کند.
 
     ورودی: seconds؛ خروجی: ProviderError.
     فراخوانی می‌کند: _write.
@@ -290,7 +290,7 @@ BACKEND_FACTORY = None
 
 
 def _backend() -> TelethonBackend:
-    """تابعِ «backend»
+    """پیاده‌سازیِ فعالِ تلگرام را برمی‌گرداند (در آزمون، BACKEND_FACTORY).
 
     خروجی: TelethonBackend.
     خطا: ProviderError.
@@ -320,7 +320,7 @@ def _run(coro):
 # ------------------------------------------------------------------ linking (panel)
 
 def status() -> dict:
-    """تابعِ «status»
+    """وضعیتِ اتصالِ حسابِ تلگرام (نصب، واردشده، شمارهٔ ماسک‌شده…) را برمی‌گرداند.
 
     خروجی: dict.
     فراخوانی می‌کند: _read, installed, _mask.
@@ -336,7 +336,7 @@ def status() -> dict:
 
 
 def _mask(p: str) -> str:
-    """تابعِ «mask»
+    """شماره را ماسک می‌کند (چهار رقمِ اول و سه رقمِ آخر).
 
     ورودی: p؛ خروجی: str.
     """
@@ -392,7 +392,7 @@ def start(phone_input: str):
 
 
 def confirm_code(code: str):
-    """تابعِ «confirm code»
+    """کدِ تأییدِ دریافتی را برای ورودِ در حال انتظار تأیید می‌کند.
 
     ورودی: code؛ خروجی: dict(stage, account) | dict(stage).
     خطا: ProviderError.
@@ -416,7 +416,7 @@ def confirm_code(code: str):
 
 
 def confirm_password(password: str):
-    """تابعِ «confirm password»
+    """رمزِ دومرحله‌ای را برای ورودِ در حال انتظار تأیید می‌کند.
 
     ورودی: password؛ خروجی: dict(stage, account).
     خطا: ProviderError.
@@ -459,7 +459,7 @@ def unlink():
 
 
 def _nice(exc: Exception) -> str:
-    """تابعِ «nice»
+    """متنِ خطا را (با دانستنِ مسیرِ egress) خوانا می‌کند.
 
     ورودی: exc؛ خروجی: str.
     """

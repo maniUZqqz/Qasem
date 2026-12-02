@@ -46,7 +46,7 @@ def web_addresses(stickers):
 
 
 def music_of(item):
-    """تابعِ «music of»
+    """آهنگِ استیکرِ استوری را برمی‌گرداند؛ نبود ⇒ None.
 
     ورودی: item؛ خروجی: None | dict(title, artist).
     """

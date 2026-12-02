@@ -16,7 +16,7 @@ class DomainError(ValueError):
 
 
 def registrable(name):
-    """تابعِ «registrable»
+    """دامنهٔ ثبت‌پذیر (apex) را از نامِ کامل برمی‌گرداند.
 
     ورودی: name؛ خروجی: '.'.join(…).
     فراخوانی‌شده از: همین فایل: is_apex, check_allowed, records_for.
@@ -76,7 +76,7 @@ def check_allowed(name, key):
 
 
 def names_for(name):
-    """تابعِ «names for»
+    """نام‌های لازم برای دامنه را برمی‌گرداند: apex به‌همراهِ www.
 
     ورودی: name؛ خروجی: list.
     فراخوانی می‌کند: is_apex.
@@ -95,7 +95,7 @@ def records_for(name):
 
 
 def instruction(name):
-    """تابعِ «instruction»
+    """دستورالعملِ DNS ِ لازم برای دامنه (رکوردها) را متن می‌کند.
 
     ورودی: name؛ خروجی: lines.
     فراخوانی می‌کند: records_for.

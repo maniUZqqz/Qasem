@@ -85,7 +85,7 @@ FINAL_MAX = 128   # 20 + 30 business + 20 label + 15 phone + 5 mail + 5 link + 2
 
 
 def _folded(words):
-    """تابعِ «folded»
+    """واژه‌ها را به جفتِ (واژه، شکلِ یکدست‌شدهٔ آن) تبدیل می‌کند؛ خالی‌ها حذف می‌شوند.
 
     ورودی: words؛ خروجی: list.
     فراخوانی می‌کند: fold.

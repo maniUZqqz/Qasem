@@ -49,7 +49,7 @@ def suppressed():
 
 
 def _off() -> bool:
-    """تابعِ «off»
+    """آیا سیگنال‌های صندوق در این رشته موقتاً خاموش شده‌اند؟
 
     خروجی: bool.
     فراخوانی‌شده از: همین فایل: on_conversation_saved, on_message_saved.
@@ -260,7 +260,7 @@ def _customer_message(message: Message) -> None:
 
 
 def _ai_message(message: Message) -> None:
-    """تابعِ «ai message»
+    """پیامِ هوش مصنوعی را به وب‌هوک‌ها اعلام می‌کند.
 
     ورودی: message؛ خروجی: None.
     فراخوانی می‌کند: _is_test.

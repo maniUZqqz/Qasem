@@ -14,7 +14,7 @@ COUNT_KEYS = ("view_count", "play_count", "ig_play_count", "fb_play_count")
 
 
 def owned_by(node, want, user_id):
-    """تابعِ «owned by»
+    """آیا پستِ node مالِ کاربرِ user_id است؟ (کلیدِ user یا owner)
 
     ورودی: node, want, user_id؛ خروجی: bool.
     فراخوانی‌شده از: همین فایل: media_nodes.
@@ -90,7 +90,7 @@ def tagged_of(node):
 
 
 def music_of(node):
-    """تابعِ «music of»
+    """آهنگِ پست/ریلز را (clips_metadata) از گره برمی‌گرداند؛ نبود ⇒ None.
 
     ورودی: node؛ خروجی: None | dict(kind, title, artist).
     """
@@ -107,7 +107,7 @@ def music_of(node):
 
 
 def location_of(node):
-    """تابعِ «location of»
+    """مکانِ پست را از گره برمی‌گرداند؛ نبود ⇒ None.
 
     ورودی: node؛ خروجی: dict(name, id, city, address, lat, lng) | None.
     فراخوانی‌شده از: همین فایل: post_from_node.

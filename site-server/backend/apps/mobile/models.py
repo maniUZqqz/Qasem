@@ -35,7 +35,7 @@ def new_device_token() -> str:
 
 
 def hash_token(token: str) -> str:
-    """تابعِ «hash token»
+    """هشِ SHA-256 توکن را برمی‌گرداند (توکنِ دستگاه خام نگه داشته نمی‌شود).
 
     ورودی: token؛ خروجی: str.
     فراخوانی‌شده از: فایل‌های دیگر: mobile/base.py, mobile/views.py؛ آزمون‌ها.
@@ -106,7 +106,7 @@ class MobileSettings(models.Model):
         return obj
 
     def platform_enabled(self, key: str) -> bool:
-        """تابعِ «platform enabled»
+        """آیا جست‌وجوی پروفایل برای پلتفرمِ key صریحاً روشن شده است؟
 
         ورودی: key؛ خروجی: bool.
         """

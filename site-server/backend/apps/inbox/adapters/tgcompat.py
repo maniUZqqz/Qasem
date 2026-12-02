@@ -41,7 +41,7 @@ class TelegramCompat(Adapter):
     egress_service = ""
 
     def _root(self) -> str:
-        """تابعِ «root»
+        """ریشهٔ نشانیِ API ربات: مقدارِ جایگزینِ کانال یا میزبانِ پیش‌فرض.
 
         خروجی: str.
         فراخوانی‌شده از: متدهای همین کلاس: _url, file_url.
@@ -49,7 +49,7 @@ class TelegramCompat(Adapter):
         return base.api_base_override(self.key) or self.host
 
     def _url(self, method: str) -> str:
-        """تابعِ «url»
+        """نشانیِ کاملِ یک متدِ API: ریشه/bot<توکن>/<متد>.
 
         ورودی: method؛ خروجی: str.
         فراخوانی می‌کند: self._root.
@@ -108,7 +108,7 @@ class TelegramCompat(Adapter):
         return SendResult(True, "", str(mid))
 
     def health(self) -> Health:
-        """تابعِ «health»
+        """سلامتِ اتصال را با یک فراخوانیِ API ِ ربات می‌سنجد.
 
         خروجی: Health.
         فراخوانی می‌کند: self._call.
@@ -227,7 +227,7 @@ class TelegramCompat(Adapter):
         )]
 
     def _image(self, message: dict) -> dict | None:
-        """تابعِ «image»
+        """عکسِ یک پیامِ دریافتی را برمی‌گرداند؛ بدونِ عکس ⇒ None.
 
         ورودی: message؛ خروجی: dict | None.
         فراخوانی‌شده از: متدهای همین کلاس: parse.

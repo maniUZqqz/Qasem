@@ -18,7 +18,7 @@ from dataclasses import dataclass
 # ───────────────────────────── رنگ
 
 def h2r(h: str) -> tuple[int, int, int]:
-    """تابعِ «h 2 r»
+    """هگز را به (R, G, B) تبدیل می‌کند.
 
     ورودی: h؛ خروجی: tuple[int, int, int].
     """
@@ -27,7 +27,7 @@ def h2r(h: str) -> tuple[int, int, int]:
 
 
 def r2h(c) -> str:
-    """تابعِ «r 2 h»
+    """(R, G, B) را به هگزِ #rrggbb تبدیل می‌کند (با گرد و محدودسازی).
 
     ورودی: c؛ خروجی: str.
     """
@@ -41,13 +41,13 @@ def mix(a: str, b: str, t: float) -> str:
 
 
 def lum(h: str) -> float:
-    """تابعِ «lum»
+    """درخشندگیِ نسبیِ رنگِ هگز.
 
     ورودی: h؛ خروجی: float.
     فراخوانی می‌کند: h2r.
     """
     def ch(v):
-        """تابعِ «ch»
+        """تابعِ کمکیِ درخشندگی: مؤلفه را خطی می‌کند.
 
         ورودی: v؛ خروجی: مقدار.
         """
@@ -58,7 +58,7 @@ def lum(h: str) -> float:
 
 
 def contrast(a: str, b: str) -> float:
-    """تابعِ «contrast»
+    """نسبتِ تباینِ WCAG بینِ دو رنگ.
 
     ورودی: a, b؛ خروجی: float.
     فراخوانی می‌کند: lum.
@@ -89,7 +89,7 @@ def on_color(h: str) -> str:
 
 
 def shade(h: str, t: float) -> str:
-    """تابعِ «shade»
+    """رنگ را به‌اندازهٔ t تیره‌تر (آمیخته با سیاه) می‌کند.
 
     ورودی: h, t؛ خروجی: str.
     فراخوانی می‌کند: mix.
@@ -98,7 +98,7 @@ def shade(h: str, t: float) -> str:
 
 
 def tint(h: str, t: float) -> str:
-    """تابعِ «tint»
+    """رنگ را به‌اندازهٔ t روشن‌تر (آمیخته با سفید) می‌کند.
 
     ورودی: h, t؛ خروجی: str.
     فراخوانی می‌کند: mix.
@@ -109,7 +109,7 @@ def tint(h: str, t: float) -> str:
 
 
 def rgba(h: str, a: float) -> str:
-    """تابعِ «rgba»
+    """رنگِ هگز و شفافیتِ a را به «rgba(...)» تبدیل می‌کند.
 
     ورودی: h, a؛ خروجی: str.
     فراخوانی می‌کند: h2r.
@@ -145,7 +145,7 @@ class Pal:
     dark: bool
 
     def colors(self) -> dict:
-        """تابعِ «colors»
+        """رنگ‌های پالت را (اصلی، روی‌اصلی، …) به‌صورتِ dict برمی‌گرداند.
 
         خروجی: dict.
         """

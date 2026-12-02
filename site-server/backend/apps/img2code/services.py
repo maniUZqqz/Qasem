@@ -79,7 +79,7 @@ _PROBE: dict = {"at": 0.0, "data": None}
 
 
 def _env() -> dict:
-    """تابعِ «env»
+    """محیطِ اجرای زیرفرایندِ کارگر را (از محیطِ فعلی) می‌سازد.
 
     خروجی: dict.
     """
@@ -158,7 +158,7 @@ def run_process(args: list[str], timeout: float, mem: int = 0, tick: Optional[Ca
 
 
 def _kill(proc) -> None:
-    """تابعِ «kill»
+    """زیرفرایند را (و فرزندانش) متوقف می‌کند؛ خطا نادیده گرفته می‌شود.
 
     ورودی: proc؛ خروجی: None.
     """
@@ -201,7 +201,7 @@ def engine_status(refresh: bool = False) -> dict:
 
 
 def options() -> dict:
-    """تابعِ «options»
+    """گزینه‌های قابل‌انتخابِ «تصویر به کد» را برای فرم می‌دهد.
 
     خروجی: dict.
     """
@@ -436,7 +436,7 @@ def _set(conv: Conversion, **kw) -> bool:
 
 
 def _cancelled(conv_id: int) -> bool:
-    """تابعِ «cancelled»
+    """آیا تبدیلِ conv_id لغو شده است؟
 
     ورودی: conv_id؛ خروجی: bool.
     مدل‌ها ⇐ خواندن: Conversion.
@@ -445,7 +445,7 @@ def _cancelled(conv_id: int) -> bool:
 
 
 def _fail(conv: Conversion, message: str, detail: str = "") -> Conversion:
-    """تابعِ «fail»
+    """تبدیل را با پیامِ message ناموفق می‌کند و لاگ می‌گذارد.
 
     ورودی: conv, message, detail=''؛ خروجی: Conversion.
     فراخوانی می‌کند: _set.
@@ -609,7 +609,7 @@ def measure_image_share(tree_path: Path) -> Optional[float]:
                 grid[yy * gw + x0:yy * gw + x1] = b"" * max(0, x1 - x0)
 
         def walk(n):
-            """تابعِ «walk»
+            """درخت را می‌پیماید و سهمِ مساحتِ تصویرها را حساب می‌کند.
 
             ورودی: n.
             """
@@ -679,7 +679,7 @@ def _slim_report(rep: dict) -> dict:
 
 
 def _verdict(v: float, good: float, ok: float) -> str:
-    """تابعِ «verdict»
+    """داوریِ عددی را به good/ok/warn برمی‌گرداند (بر پایهٔ دو آستانه).
 
     ورودی: v, good, ok؛ خروجی: str.
     """
@@ -690,7 +690,7 @@ VERDICT_FA = {"good": "خوب", "ok": "متوسط", "weak": "ضعیف"}
 
 
 def _pct(v: float) -> str:
-    """تابعِ «pct»
+    """کسر را به درصدِ فارسی (با «٪») تبدیل می‌کند.
 
     ورودی: v؛ خروجی: str.
     فراخوانی می‌کند: _fa_digits.
@@ -699,7 +699,7 @@ def _pct(v: float) -> str:
 
 
 def _fa_digits(s: str) -> str:
-    """تابعِ «fa digits»
+    """ارقامِ لاتینِ متن را به فارسی تبدیل می‌کند.
 
     ورودی: s؛ خروجی: str.
     """
@@ -807,7 +807,7 @@ def file_path(conv: Conversion, name: str) -> Optional[Path]:
 
 
 def files_available(conv: Conversion) -> dict:
-    """تابعِ «files available»
+    """کدام فایل‌های خروجی برای تبدیل موجودند (اصلی، پیش‌نمایش…) برمی‌گرداند.
 
     ورودی: conv؛ خروجی: dict.
     فراخوانی می‌کند: file_path.
@@ -818,7 +818,7 @@ def files_available(conv: Conversion) -> dict:
 
 
 def zip_bytes(conv: Conversion) -> bytes:
-    """تابعِ «zip bytes»
+    """فایل‌های خروجیِ تبدیل را در یک zip می‌گذارد و بایت‌هایش را برمی‌گرداند.
 
     ورودی: conv؛ خروجی: bytes.
     خطا: Img2CodeError.

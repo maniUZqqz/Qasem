@@ -68,7 +68,7 @@ class UpdateError(Exception):
 # ───────────────────────────────────────────── small helpers
 
 def _root(root=None):
-    """تابعِ «root»
+    """ریشهٔ پوشهٔ عامل را برمی‌گرداند (root یا پوشهٔ همین فایل).
 
     ورودی: root=None؛ خروجی: root | HERE.
     """
@@ -76,7 +76,7 @@ def _root(root=None):
 
 
 def data_dir(root=None):
-    """تابعِ «data dir»
+    """پوشهٔ دادهٔ نود را برمی‌گرداند.
 
     ورودی: root=None؛ خروجی: nm_data.data_root(…).
     فراخوانی می‌کند: _root.
@@ -85,7 +85,7 @@ def data_dir(root=None):
 
 
 def upd_dir(root=None):
-    """تابعِ «upd dir»
+    """پوشهٔ به‌روزرسانی‌ها (updates) را در دادهٔ نود برمی‌گرداند.
 
     ورودی: root=None؛ خروجی: os.path.join(…).
     فراخوانی می‌کند: data_dir.
@@ -132,7 +132,7 @@ def save_json(path, obj):
 
 
 def sha256_file(path):
-    """تابعِ «sha 256 file»
+    """هشِ SHA-256 فایل را با ابزارِ nm_fetch حساب می‌کند.
 
     ورودی: path؛ خروجی: nm_fetch.sha256_file(…).
     """
@@ -203,7 +203,7 @@ def version_path(root=None):
 
 
 def local_version(root=None):
-    """تابعِ «local version»
+    """نسخهٔ نصب‌شدهٔ محلی را از فایلِ نسخه می‌خواند.
 
     ورودی: root=None؛ خروجی: load_json(…).
     فراخوانی می‌کند: load_json, version_path.
@@ -213,7 +213,7 @@ def local_version(root=None):
 
 
 def _vtuple(v):
-    """تابعِ «vtuple»
+    """نسخه را به تاپلِ عددی تبدیل می‌کند؛ نامعتبر ⇒ ۰.
 
     ورودی: v؛ خروجی: tuple(1) | tuple(…).
     """
@@ -448,7 +448,7 @@ def write_version(manifest, root=None):
 
 
 def _prune_backups(keep=KEEP_BACKUPS, root=None):
-    """تابعِ «prune backups»
+    """پشتیبان‌های قدیمیِ به‌روزرسانی را (جز KEEP_BACKUPS تای آخر) پاک می‌کند.
 
     ورودی: keep=KEEP_BACKUPS, root=None.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -500,7 +500,7 @@ def rollback(out=print, reason="asked by hand", root=None):
 # ───────────────────────────────────────────── START.bat hooks
 
 def restart_flag(root=None):
-    """تابعِ «restart flag»
+    """مسیرِ پرچمِ «نیازِ ری‌استارت» را برمی‌گرداند.
 
     ورودی: root=None؛ خروجی: os.path.join(…).
     فراخوانی می‌کند: upd_dir.
@@ -604,7 +604,7 @@ def running_nodes(root=None, procs=None):
 
 
 def _taskkill(pid):
-    """تابعِ «taskkill»
+    """فرایندِ pid را (در ویندوز با taskkill) می‌کُشد.
 
     ورودی: pid.
     اثر جانبی: اجرای فرایندِ خارجی، نوشتن/تغییرِ فایل یا پوشه.

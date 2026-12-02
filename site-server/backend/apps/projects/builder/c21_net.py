@@ -48,7 +48,7 @@ def _race_connect(addresses: list[str], port: int, *, parallel: int, timeout: fl
         stop = threading.Event()
 
         def attempt(ip):
-            """تابعِ «attempt»
+            """تلاشِ اتصال به یک IP (در رقابتِ چند IP) را انجام می‌دهد و نتیجه را برمی‌گرداند.
 
             ورودی: ip.
             """
@@ -78,7 +78,7 @@ def _race_connect(addresses: list[str], port: int, *, parallel: int, timeout: fl
         stop.set()
         if got is not None:
             def drain(count=n - seen):
-                """تابعِ «drain»
+                """نتیجه‌های باقی‌ماندهٔ تلاش‌های رقابتِ اتصال را تخلیه می‌کند.
 
                 ورودی: count=n - seen.
                 """
@@ -171,7 +171,7 @@ def _decode(body: bytes, enc: str, max_bytes: int) -> bytes:
 
 
 def _bounded(fh, max_bytes: int) -> bytes:
-    """تابعِ «bounded»
+    """حداکثر max_bytes بایت از جریان می‌خواند (یک بایتِ اضافه برای تشخیصِ بزرگ‌بودن).
 
     ورودی: fh, max_bytes؛ خروجی: bytes.
     خطا: FetchError.

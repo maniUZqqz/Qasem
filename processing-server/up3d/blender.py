@@ -20,7 +20,7 @@ class EngineError(Exception):
 
 
 def engine_cmd(mode, compiled_path, out_dir, extra=()):
-    """تابعِ «engine cmd»
+    """فرمانِ اجرای Blender (بی‌مانیتور) را برای حالتِ mode و پوشهٔ خروجی می‌سازد.
 
     ورودی: mode, compiled_path, out_dir, extra=()؛ خروجی: مقدار.
     خطا: EngineError.
@@ -68,7 +68,7 @@ def run_engine(mode, compiled_path, out_dir, on_event=None, should_cancel=None, 
     lines = queue.Queue()
 
     def pump():
-        """تابعِ «pump»"""
+        """خروجیِ Blender را خط‌به‌خط می‌خواند و رویدادها را به callback می‌دهد."""
         for ln in proc.stdout:
             lines.put(ln)
         lines.put(None)
@@ -76,7 +76,7 @@ def run_engine(mode, compiled_path, out_dir, on_event=None, should_cancel=None, 
     tail = []
 
     def stream():
-        """تابعِ «stream»
+        """رویدادهای موتور را از جریانِ خروجی می‌خواند تا تمام شود.
 
         خروجی: generator.
         خطا: EngineError.

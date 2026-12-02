@@ -203,7 +203,7 @@ def _answer_later(outcome: Received) -> None:
 
 
 def text_of(value) -> str:
-    """تابعِ «text of»
+    """مقدار را به متنِ بدونِ فاصلهٔ اضافی و با ارقامِ لاتین درمی‌آورد.
 
     ورودی: value؛ خروجی: str.
     """

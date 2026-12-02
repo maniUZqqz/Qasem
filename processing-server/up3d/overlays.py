@@ -16,7 +16,7 @@ DEFAULT_STYLE = {
 
 
 def _rgba(h):
-    """تابعِ «rgba»
+    """رنگِ هگز را به RGBA تبدیل می‌کند؛ خالی ⇒ None.
 
     ورودی: h؛ خروجی: T.hex_rgb(…) | None.
     """

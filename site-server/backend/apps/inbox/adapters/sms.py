@@ -44,7 +44,7 @@ class SmsAdapter(Adapter):
         return SendResult(True, "", str(message.uid))
 
     def health(self) -> Health:
-        """تابعِ «health»
+        """سلامتِ کانالِ پیامک را از وضعیتِ دروازهٔ گوشی‌ها می‌سنجد.
 
         خروجی: Health.
         """

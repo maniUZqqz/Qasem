@@ -69,7 +69,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def say(msg):
-    """تابعِ «say»
+    """یک خطِ پیشرفت با پیشوندِ [crawl] چاپ می‌کند.
 
     ورودی: msg.
     """
@@ -166,13 +166,13 @@ def _split(url):
 
 
 def same_site(a, b):
-    """تابعِ «same site»
+    """آیا دو نشانی به یک سایت اشاره دارند؟
 
     ورودی: a, b؛ خروجی: bool | مقدار.
     اثر جانبی: درخواستِ شبکه (HTTP).
     """
     def key(u):
-        """تابعِ «key»
+        """کلیدِ مقایسهٔ میزبانِ نشانی (حروفِ کوچک، بدونِ www).
 
         ورودی: u؛ خروجی: مقدار.
         اثر جانبی: درخواستِ شبکه (HTTP).
@@ -484,7 +484,7 @@ def clean_html(html, limit):
 # ───────────────────────────────────────────── the browser (a child process in the crawl venv)
 
 def data_root():
-    """تابعِ «data root»
+    """پوشهٔ دادهٔ نود را برمی‌گرداند.
 
     خروجی: os.environ.get(…) | os.path.join(…) | nm_data.data_root(…).
     """
@@ -497,7 +497,7 @@ def data_root():
 
 
 def venv_python(root=None):
-    """تابعِ «venv python»
+    """مسیرِ پایتونِ محیطِ مجازیِ خزنده را برمی‌گرداند.
 
     ورودی: root=None؛ خروجی: os.path.join(…).
     فراخوانی می‌کند: data_root.
@@ -507,7 +507,7 @@ def venv_python(root=None):
 
 
 def playwright_installed(root=None):
-    """تابعِ «playwright installed»
+    """آیا Playwright در محیطِ مجازیِ خزنده نصب است؟
 
     ورودی: root=None؛ خروجی: any(…).
     فراخوانی می‌کند: data_root.
@@ -615,7 +615,7 @@ def worker_render(infile, outfile):
                 start_host = (urllib.parse.urlsplit(item["url"]).hostname or "").lower()
 
                 def guard(route, request, _host=start_host):
-                    """تابعِ «guard»
+                    """درخواست‌های سنگینِ مرورگر (تصویر، رسانه، فونت) را در حینِ رندر قطع می‌کند.
 
                     ورودی: route, request, _host=start_host؛ خروجی: route.continue_(…) | route.abort(…).
                     اثر جانبی: درخواستِ شبکه (HTTP).
@@ -658,7 +658,7 @@ def worker_render(infile, outfile):
 # ───────────────────────────────────────────── crawling the sites
 
 def _page(url, kind, res, rendered=False, limit=150_000, note=""):
-    """تابعِ «page»
+    """نتیجهٔ یک صفحه را (نشانیِ نهایی، نوع، …) به‌صورتِ dict می‌سازد.
 
     ورودی: url, kind, res, rendered=False, limit=150000, note=''؛ خروجی: dict(url, kind, status,
     outcome, rendered, html, note).
@@ -780,7 +780,7 @@ def crawl_sites(sites, opts, progress=lambda f, m: None, fetcher=None, renderer=
 # ───────────────────────────────────────────── the job handlers
 
 def _opts(p, kind):
-    """تابعِ «opts»
+    """گزینه‌های اجرای خزش را از payload می‌سازد.
 
     ورودی: p, kind؛ خروجی: dict(render, max_pages_per_site, domain_delay, max_html_bytes,
     total_bytes).
@@ -807,7 +807,7 @@ def run(job, agent=None, kind="crawl.run"):
     say("%s: %d site(s), render=%s" % (kind, len(sites), opts["render"]))
 
     def progress(f, m):
-        """تابعِ «progress»
+        """پیشرفتِ کار را (۲٪ تا ۹۷٪) با پیامِ کوتاه گزارش می‌کند.
 
         ورودی: f, m.
         """
@@ -902,7 +902,7 @@ def selftest(job=None):
 # ───────────────────────────────────────────── registration into agent.py (one guarded line there)
 
 def caps(agent=None):
-    """تابعِ «caps»
+    """توانایی‌های خزنده روی این نود (آیا Playwright نصب است…) را برای گزارش به سایت برمی‌گرداند.
 
     ورودی: agent=None؛ خروجی: dict(crawl, crawl_ready, crawl_runtime).
     فراخوانی می‌کند: state.
@@ -947,7 +947,7 @@ def register(handlers, agent):
 # ───────────────────────────────────────────── command line (the install list uses check-browser; render-urls is the child process)
 
 def main(argv=None):
-    """تابعِ «main»
+    """نقطهٔ ورودیِ خط‌فرمانِ کارِ خزش (آرگومان‌ها را می‌خواند و اجرا می‌کند).
 
     ورودی: argv=None؛ خروجی: int | worker_render(…).
     فراخوانی می‌کند: worker_render, find_browser, selftest, state.

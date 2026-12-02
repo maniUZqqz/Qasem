@@ -260,7 +260,7 @@ def options(btype):
 
 
 def css_for(btype, key):
-    """تابعِ «css for»
+    """CSSِ گونهٔ (variant) key از نوعِ بلوک را برمی‌گرداند؛ نبود ⇒ رشتهٔ خالی.
 
     ورودی: btype, key؛ خروجی: مقدار.
     فراخوانی می‌کند: has.
@@ -269,7 +269,7 @@ def css_for(btype, key):
 
 
 def root_class(btype):
-    """تابعِ «root class»
+    """کلاسِ ریشهٔ CSS یک نوعِ بلوک را برمی‌گرداند.
 
     ورودی: btype؛ خروجی: مقدار.
     """

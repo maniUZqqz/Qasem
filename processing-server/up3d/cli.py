@@ -40,7 +40,7 @@ def _dump(obj, path=None):
 
 
 def ai_settings_from_env():
-    """تابعِ «ai settings from env»
+    """تنظیماتِ هوش مصنوعی (کلید، مدل، نشانی) را از متغیرهای محیطی می‌سازد.
 
     خروجی: dict(api_key, base_url, model).
     فراخوانی‌شده از: همین فایل: main.

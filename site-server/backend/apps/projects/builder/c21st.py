@@ -65,7 +65,7 @@ _cache: dict = {"mtime": 0.0, "rows": []}
 
 
 def root() -> Path:
-    """تابعِ «root»
+    """پوشهٔ ریشهٔ دادهٔ کاتالوگِ 21st (NM_DATA_DIR/c21st) را برمی‌گرداند.
 
     خروجی: Path.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -76,7 +76,7 @@ def root() -> Path:
 
 
 def _atomic(path: Path, text: str, mode: int | None = None) -> None:
-    """تابعِ «atomic»
+    """فایل را اتمیک می‌نویسد (ابتدا .tmp، سپس جایگزینی)؛ mode اختیاری.
 
     ورودی: path, text, mode=None؛ خروجی: None.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -193,7 +193,7 @@ def parse_category_md(md: str) -> list[dict]:
 
 
 def _field(md: str, name: str) -> str:
-    """تابعِ «field»
+    """مقدارِ فیلدِ «- name: …» را از متنِ markdown برمی‌گرداند.
 
     ورودی: md, name؛ خروجی: str.
     """
@@ -335,7 +335,7 @@ def crawl(*, fetch=None, categories=None, detail_limit: int = 400, max_seconds: 
     errors = st.get("errors", [])[-20:]
 
     def out_of_time() -> bool:
-        """تابعِ «out of time»
+        """آیا زمانِ مجازِ خزشِ این نوبت تمام شده است؟
 
         خروجی: bool.
         """
@@ -388,7 +388,7 @@ def crawl(*, fetch=None, categories=None, detail_limit: int = 400, max_seconds: 
 
 
 def _now() -> str:
-    """تابعِ «now»
+    """زمانِ فعلی را به‌صورتِ ISO متنی برمی‌گرداند.
 
     خروجی: str.
     """
@@ -400,7 +400,7 @@ def _now() -> str:
 # ───────────────────────────── جست‌وجو
 
 def _words(text: str) -> set[str]:
-    """تابعِ «words»
+    """واژه‌های (فارسی/لاتین) متن را به‌صورتِ مجموعه برمی‌گرداند.
 
     ورودی: text؛ خروجی: set[str].
     """
@@ -529,7 +529,7 @@ def insertable(r: dict) -> bool:
 
 
 def public(r: dict) -> dict:
-    """تابعِ «public»
+    """ردیفِ کاتالوگ را برای API آماده می‌کند (با اطلاعاتِ کدِ ذخیره‌شده).
 
     ورودی: r؛ خروجی: dict.
     فراخوانی می‌کند: link_text, nearest_components, insertable, shown_license, kind_of,
@@ -556,7 +556,7 @@ def safe_name(cid: str) -> str:
 # ───────────────────────────── «نزدیک‌ترین قطعهٔ ما» (حالتِ دستی)
 
 def nearest_components(r: dict, limit: int = 2) -> list[dict]:
-    """تابعِ «nearest components»
+    """نزدیک‌ترین قطعه‌های آمادهٔ سایت‌ساز را به یک قطعهٔ 21st پیدا می‌کند (تا limit).
 
     ورودی: r, limit=2؛ خروجی: list[dict].
     فراخوانی می‌کند: _words.
@@ -632,7 +632,7 @@ def clear_key() -> None:
 
 
 def daily_limit() -> int:
-    """تابعِ «daily limit»
+    """سقفِ روزانهٔ دریافتِ کد را از تنظیمات می‌خواند.
 
     خروجی: int.
     """
@@ -643,7 +643,7 @@ def daily_limit() -> int:
 
 
 def quota_used(today: str | None = None) -> int:
-    """تابعِ «quota used»
+    """تعدادِ دریافت‌های کدِ امروز را برمی‌گرداند.
 
     ورودی: today=None؛ خروجی: int.
     فراخوانی می‌کند: root.
@@ -728,7 +728,7 @@ def fetch_code(cid: str, *, fetch=None) -> dict:
 
 
 def code_excerpt(cid: str, limit: int = EXCERPT_CHARS) -> str:
-    """تابعِ «code excerpt»
+    """بخشِ ابتداییِ کدِ قطعه (تا limit نویسه) را برمی‌گرداند؛ نبود ⇒ رشتهٔ خالی.
 
     ورودی: cid, limit=EXCERPT_CHARS؛ خروجی: str.
     فراخوانی می‌کند: root, safe_name.

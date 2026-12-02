@@ -24,7 +24,7 @@ from . import ai, bank, fill, generator, handoff
 from .catalog import TARGETS
 
 def _err(message: str, code: str = "ideabank", http=status.HTTP_400_BAD_REQUEST):
-    """تابعِ «err»
+    """پاسخِ خطای هم‌شکل {error: {code, message}} با کدِ HTTP (پیش‌فرض ۴۰۰).
 
     ورودی: message, code='ideabank', http=…؛ خروجی: Response(…).
     """
@@ -32,7 +32,7 @@ def _err(message: str, code: str = "ideabank", http=status.HTTP_400_BAD_REQUEST)
 
 
 def _bank_err(exc: bank.BankError):
-    """تابعِ «bank err»
+    """خطای بانکِ ایده (BankError) را به پاسخِ خطا تبدیل می‌کند.
 
     ورودی: exc؛ خروجی: _err(…).
     فراخوانی می‌کند: _err.
@@ -49,7 +49,7 @@ def _store(request, store_id, write: bool = True, permission=access.CONTENT):
 
 
 def _flag(v) -> bool:
-    """تابعِ «flag»
+    """مقدارِ بولیِ پارامتر را می‌خواند (۱/true/yes/on).
 
     ورودی: v؛ خروجی: bool.
     """
@@ -57,7 +57,7 @@ def _flag(v) -> bool:
 
 
 def _int(v, default: int) -> int:
-    """تابعِ «int»
+    """مقدارِ صحیحِ پارامتر را می‌خواند؛ نامعتبر ⇒ default.
 
     ورودی: v, default؛ خروجی: int.
     """
@@ -68,7 +68,7 @@ def _int(v, default: int) -> int:
 
 
 def _product(store, raw):
-    """تابعِ «product»
+    """محصولِ فروشگاه را از شناسه برمی‌گرداند؛ خالی/۰ ⇒ None.
 
     ورودی: store, raw؛ خروجی: None | filter(store=store, pk=i…(…).
     مدل‌ها ⇐ خواندن: Product.
@@ -84,7 +84,7 @@ def _product(store, raw):
 
 
 def _data(request) -> dict:
-    """تابعِ «data»
+    """بدنهٔ درخواست را به‌صورتِ dict می‌دهد (غیرِ dict ⇒ {}).
 
     ورودی: request؛ خروجی: dict.
     """

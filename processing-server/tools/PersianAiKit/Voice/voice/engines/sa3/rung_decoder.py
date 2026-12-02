@@ -46,7 +46,7 @@ class RungDecoder:
         self._bufs = {}                  # sig_idx -> (in_bufs, out_bufs) (lazy per rung)
 
     def _tileable(self, R):
-        """تابعِ «tileable»
+        """آیا پنجرهٔ R بعد از تراشِ trim هنوز بخشِ مفید دارد؟
 
         ورودی: R؛ خروجی: bool.
         فراخوانی‌شده از: متدهای همین کلاس: _rung_le, _best_rung.
@@ -63,7 +63,7 @@ class RungDecoder:
         return ge[0] if ge else self.sizes[-1]
 
     def _nwin(self, L, C):
-        """تابعِ «nwin»
+        """تعدادِ پنجره‌های لازم برای پوشاندنِ طولِ L با پنجره‌هایی به اندازهٔ C.
 
         ورودی: L, C؛ خروجی: len(…) | مقدار | int.
         فراخوانی‌شده از: متدهای همین کلاس: _best_rung.
@@ -111,7 +111,7 @@ class RungDecoder:
         return y[:, :, :L * SAMPLES_PER_LATENT]
 
     def _limit(self, a):
-        """تابعِ «limit»
+        """محدودکنندهٔ دامنه (limiter) را روی صدا اعمال می‌کند؛ بدونِ محدودکننده همان صدا.
 
         ورودی: a؛ خروجی: self.limiter.apply(…).
         فراخوانی‌شده از: متدهای همین کلاس: decode.

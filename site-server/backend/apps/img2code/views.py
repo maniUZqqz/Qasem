@@ -36,7 +36,7 @@ log = logging.getLogger(__name__)
 
 
 def _err(message: str, code: str = "img2code", http=status.HTTP_400_BAD_REQUEST):
-    """تابعِ «err»
+    """پاسخِ خطای هم‌شکل {error: {code, message}} با کدِ HTTP (پیش‌فرض ۴۰۰).
 
     ورودی: message, code='img2code', http=…؛ خروجی: Response(…).
     """

@@ -33,7 +33,7 @@ def is_rtl(text):
 
 
 def _kwargs(text):
-    """تابعِ «kwargs»
+    """آرگومان‌های رسمِ متنِ فارسی را (اگر raqm نصب باشد) برمی‌گرداند.
 
     ورودی: text؛ خروجی: dict | dict(direction, language).
     فراخوانی می‌کند: is_rtl.
@@ -184,7 +184,7 @@ def trace(mask, width_m, eps=0.9, min_area=10.0, smooth=0.0):
 
 
 def _num(v, d, lo, hi):
-    """تابعِ «num»
+    """مقدار را به عددِ محدود به [lo, hi] تبدیل می‌کند؛ نامعتبر ⇒ d.
 
     ورودی: v, d, lo, hi؛ خروجی: min(…).
     """
@@ -224,7 +224,7 @@ def text_outline(params):
 
 
 def _font_stamp(weight):
-    """تابعِ «font stamp»
+    """مهرِ فایلِ فونتِ Vazirmatnِ وزنِ weight را (برای کش) برمی‌گرداند.
 
     ورودی: weight؛ خروجی: list.
     فراخوانی‌شده از: همین فایل: text_outline.

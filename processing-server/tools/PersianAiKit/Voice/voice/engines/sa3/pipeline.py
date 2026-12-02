@@ -18,7 +18,7 @@ COND_DIM = 768
 
 
 def valid_T_lat(seconds):
-    """تابعِ «valid t lat»
+    """طولِ نهفتهٔ (latent) متناظر با seconds ثانیه (حداقل ۱).
 
     ورودی: seconds؛ خروجی: max(…).
     فراخوانی‌شده از: فایل‌های دیگر: processing/tools/PersianAiKit/Voice/voice/engines/sfx.py.
@@ -51,7 +51,7 @@ class Tokenizer:
 
 
 def _interp(path, threads):
-    """تابعِ «interp»
+    """مفسرِ TFLite (ai_edge_litert) را با تعدادِ رشتهٔ threads برای مدلِ path می‌سازد.
 
     ورودی: path, threads؛ خروجی: it.
     """
@@ -126,7 +126,7 @@ class BakedDiT:
 
 
 def _logsnr_shift(t, anchor=-6.2, end=2.0):
-    """تابعِ «logsnr shift»
+    """جابه‌جاییِ log-SNR را برای زمان‌بندیِ نویززدایی (بین anchor و end) حساب می‌کند.
 
     ورودی: t, anchor=-6.2, end=2.0؛ خروجی: out.astype(…).
     فراخوانی‌شده از: همین فایل: pingpong_schedule.

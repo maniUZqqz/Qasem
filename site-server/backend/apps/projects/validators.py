@@ -107,7 +107,7 @@ def url_pattern(v):
 
 
 def url_prefix(v):
-    """تابعِ «url prefix»
+    """پیشوندِ نشانی را نرمال می‌کند: بدونِ اسلشِ ابتدا/انتها.
 
     ورودی: v؛ خروجی: مقدار.
     خطا: ValueError.
@@ -120,7 +120,7 @@ def url_prefix(v):
 
 
 def page_slug(v):
-    """تابعِ «page slug»
+    """slugِ صفحه را نرمال و اعتبارسنجی می‌کند؛ نامعتبر ⇒ خطا.
 
     ورودی: v؛ خروجی: v.
     خطا: ValueError.
@@ -176,7 +176,7 @@ def field_default(v, ftype):
 
 
 def python_code(v, what='کد'):
-    """تابعِ «python code»
+    """کدِ پایتون را از نظرِ نحو می‌سنجد؛ خطا با نامِ what.
 
     ورودی: v, what='کد'؛ خروجی: v | str.
     خطا: ValueError.
@@ -193,7 +193,7 @@ def python_code(v, what='کد'):
 
 
 def dotted_lines(v):
-    """تابعِ «dotted lines»
+    """هر خط را یک مسیرِ نقطه‌دار (dotted path) معتبر می‌کند.
 
     ورودی: v؛ خروجی: '/n'.join(…).
     خطا: ValueError.
@@ -211,7 +211,7 @@ def dotted_lines(v):
 
 
 def requirement_lines(v):
-    """تابعِ «requirement lines»
+    """هر خط را یک نیازمندیِ pip معتبر می‌کند.
 
     ورودی: v؛ خروجی: '/n'.join(…).
     خطا: ValueError.
@@ -232,7 +232,7 @@ LANGUAGES = [(c, n) for c, n in global_settings.LANGUAGES]
 
 
 def language(v):
-    """تابعِ «language»
+    """کدِ زبان را معتبر می‌کند؛ خالی ⇒ «fa».
 
     ورودی: v؛ خروجی: v.
     خطا: ValueError.
@@ -262,7 +262,7 @@ def timezone_name(v):
 
 
 def hosts(v):
-    """تابعِ «hosts»
+    """فهرستِ میزبان‌های مجاز (ALLOWED_HOSTS) را از رشتهٔ جداشده معتبر می‌کند؛ خالی ⇒ «*».
 
     ورودی: v؛ خروجی: ','.join(…) | str.
     خطا: ValueError.
@@ -275,7 +275,7 @@ def hosts(v):
 
 
 def color(v):
-    """تابعِ «color»
+    """رنگ را به هگزِ معتبر تبدیل می‌کند؛ نامعتبر ⇒ خطا.
 
     ورودی: v؛ خروجی: v.
     خطا: ValueError.

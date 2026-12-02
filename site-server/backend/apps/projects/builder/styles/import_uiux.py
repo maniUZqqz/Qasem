@@ -22,7 +22,7 @@ REPO_URL = 'https://github.com/nextlevelbuilder/ui-ux-pro-max-skill'
 
 
 def rows(path):
-    """تابعِ «rows»
+    """ردیف‌های یک فایلِ CSV را می‌خواند و به فهرستِ dict برمی‌گرداند.
 
     ورودی: path؛ خروجی: list(…).
     """

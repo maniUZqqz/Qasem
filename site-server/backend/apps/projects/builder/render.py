@@ -31,7 +31,7 @@ PLACEHOLDER_IMG = ('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/sv
 
 
 def color_css(v):
-    """تابعِ «color css»
+    """مقدارِ رنگ را به CSS معتبر تبدیل می‌کند؛ خالی ⇒ رشتهٔ خالی.
 
     ورودی: v؛ خروجی: v | TOKENS.get(…) | str.
     """
@@ -161,7 +161,7 @@ class Renderer:
         self.c21_runtime = False      # قطعه‌ای که با رانتایمِ باز/بسته زنده می‌شود (c21_runtime) در سند هست ⇒ یک اسکریپتِ کوچک به صفحه می‌چسبد
 
     def use_variant(self, btype, key):
-        """تابعِ «use variant»
+        """نوعِ بلوک و گونهٔ (variant) آن را به فهرستِ گونه‌های به‌کاررفته اضافه می‌کند.
 
         ورودی: btype, key.
         """
@@ -169,7 +169,7 @@ class Renderer:
             self.used_variants.append((btype, key))
 
     def use_component(self, key):
-        """تابعِ «use component»
+        """قطعهٔ آمادهٔ key را به فهرستِ قطعه‌های به‌کاررفته اضافه می‌کند.
 
         ورودی: key.
         """
@@ -177,7 +177,7 @@ class Renderer:
             self.used_components.append(key)
 
     def use_c21(self, key):
-        """تابعِ «use c 21»
+        """قطعهٔ 21stِ key را به فهرستِ قطعه‌های به‌کاررفته اضافه می‌کند.
 
         ورودی: key.
         """
@@ -201,7 +201,7 @@ class Renderer:
         return out
 
     def ed(self, path, rich=False, multi=False):
-        """تابعِ «ed»
+        """نشانگرِ ویرایش‌پذیری (data-ed) را برای مسیرِ path می‌سازد؛ فقط وقتی لازم است (بومِ ویرایشگر یا mark).
 
         ورودی: path, rich=False, multi=False؛ خروجی: مقدار | str.
         """
@@ -211,7 +211,7 @@ class Renderer:
         return ' data-nb-edit="%s" data-nb-mode="%s"' % (esc(path), mode)
 
     def line(self, text):
-        """تابعِ «line»
+        """متنِ چندخطی را برای HTML escape می‌کند و خط‌ها را به <br> تبدیل می‌کند.
 
         ورودی: text؛ خروجی: esc(text).replace(…).
         """
@@ -251,7 +251,7 @@ class Renderer:
         return u or '#'
 
     def asset(self, ref):
-        """تابعِ «asset»
+        """ارجاعِ رسانه («m:<شناسه>») را به نشانیِ فایل تبدیل می‌کند؛ نامعتبر ⇒ رشتهٔ خالی.
 
         ورودی: ref؛ خروجی: self.ctx.media.get(…).
         """
@@ -284,7 +284,7 @@ class Renderer:
         return esc(ref) if re.match(r'^(https?://|/)', ref or '') else ''
 
     def img(self, ref, alt='', cls='', sizes='100vw', lazy=True, extra=''):
-        """تابعِ «img»
+        """تگِ <img> را با ارجاعِ رسانه، alt، کلاس و sizes می‌سازد.
 
         ورودی: ref, alt='', sizes='100vw', lazy=True, extra=''؛ خروجی: str | مقدار.
         فراخوانی می‌کند: self.asset, self.media_url.
@@ -312,7 +312,7 @@ class Renderer:
         self.warnings.append({'id': b['id'], 'type': b['type'], 'text': text, 'kind': kind})
 
     def rule(self, selector, decls):
-        """تابعِ «rule»
+        """یک قاعدهٔ CSS (انتخابگر و تعریف‌ها) به خروجیِ پایه اضافه می‌کند.
 
         ورودی: selector, decls.
         """
@@ -395,7 +395,7 @@ class Renderer:
                 self.rule_at(media, sel, ['display:none!important'])
 
     def rule_at(self, media, selector, decls):
-        """تابعِ «rule at»
+        """یک قاعدهٔ CSS را در media query ِ مشخص (تبلت/موبایل) اضافه می‌کند.
 
         ورودی: media, selector, decls.
         """
@@ -404,7 +404,7 @@ class Renderer:
             self.rules.append((media, selector, ';'.join(decls)))
 
     def css(self):
-        """تابعِ «css»
+        """CSSِ جمع‌شدهٔ همهٔ قاعده‌ها را (پایه، تبلت، موبایل) برمی‌گرداند.
 
         خروجی: '/n'.join(…).
         فراخوانی می‌کند: self.extra_css.
@@ -438,7 +438,7 @@ class Renderer:
 
     # ── درخت ──
     def children(self, b):
-        """تابعِ «children»
+        """HTMLِ فرزندانِ یک بلوک را به هم می‌چسباند.
 
         ورودی: b؛ خروجی: str | '/n'.join(…).
         فراخوانی می‌کند: self.block.
@@ -451,7 +451,7 @@ class Renderer:
         return ''
 
     def block(self, b):
-        """تابعِ «block»
+        """یک بلوک را رندر می‌کند: سبکش را ثبت و متدِ r_<نوع> را صدا می‌زند.
 
         ورودی: b؛ خروجی: fn(…) | c21_embed.render(…) | comps.render(…).
         فراخوانی می‌کند: self.style_css.
@@ -476,7 +476,7 @@ class Renderer:
         return '<div class="nb-head">%s</div>' % ''.join(parts) if parts else ''
 
     def cols_css(self, b, cls, key='cols', default=3):
-        """تابعِ «cols css»
+        """CSSِ تعدادِ ستون‌های شبکه را برای یک بلوک می‌سازد (cols، پیش‌فرض ۳).
 
         ورودی: b, key='cols', default=3.
         فراخوانی می‌کند: self.rule_at.
@@ -491,7 +491,7 @@ class Renderer:
 
     # ── چیدمان ──
     def r_section(self, b):
-        """تابعِ «r section»
+        """بلوکِ «بخش» (section) را رندر می‌کند.
 
         ورودی: b؛ خروجی: مقدار.
         فراخوانی می‌کند: self.children, self.attrs.
@@ -505,7 +505,7 @@ class Renderer:
         return '<section %s>\n<div class="%s">\n%s\n</div>\n</section>' % (self.attrs(b, cls), esc(inner_cls or 'nb-wrap'), kids)
 
     def r_columns(self, b):
-        """تابعِ «r columns»
+        """بلوکِ «ستون‌ها» (columns) را با نسبتِ ستون‌ها رندر می‌کند.
 
         ورودی: b؛ خروجی: مقدار.
         فراخوانی می‌کند: self.rule_at, self.block, self.attrs.
@@ -528,7 +528,7 @@ class Renderer:
         return '<div %s>\n%s\n</div>' % (self.attrs(b, 'nb-cols'), kids)
 
     def r_column(self, b):
-        """تابعِ «r column»
+        """بلوکِ «ستون» را رندر می‌کند.
 
         ورودی: b؛ خروجی: مقدار.
         فراخوانی می‌کند: self.attrs, self.children.
@@ -537,7 +537,7 @@ class Renderer:
 
     # ── پایه ──
     def r_heading(self, b):
-        """تابعِ «r heading»
+        """بلوکِ «تیتر» (heading) را با سطحِ h1..h6 رندر می‌کند.
 
         ورودی: b؛ خروجی: مقدار.
         فراخوانی می‌کند: self.attrs, self.ed, self.line.
@@ -558,7 +558,7 @@ class Renderer:
         return '<div %s%s>%s</div>' % (self.attrs(b, '' if b['props'].get('legacy') else 'nb-text'), self.ed('html', rich=True), html)
 
     def r_image(self, b):
-        """تابعِ «r image»
+        """بلوکِ «تصویر» را رندر می‌کند (لینک و زیرنویسِ اختیاری).
 
         ورودی: b؛ خروجی: مقدار | str.
         فراخوانی می‌کند: self.img, self.warn, self.attrs, self.asset, self.link.
@@ -578,7 +578,7 @@ class Renderer:
         return '<figure %s>%s%s</figure>' % (self.attrs(b, 'nb-image'), img, cap)
 
     def btn(self, text, link, cls='nb-btn', path=None, new_tab=False):
-        """تابعِ «btn»
+        """دکمه/پیوند را با متن، لینک و کلاس می‌سازد؛ متنِ خالی ⇒ رشتهٔ خالی.
 
         ورودی: text, link, path=None, new_tab=False؛ خروجی: مقدار | str.
         فراخوانی می‌کند: self.link, self.ed.
@@ -589,7 +589,7 @@ class Renderer:
         return '<a class="%s" href="%s"%s%s>%s</a>' % (cls, esc(self.link(link)), k, self.ed(path) if path else '', esc(text or ''))
 
     def r_button(self, b):
-        """تابعِ «r button»
+        """بلوکِ «دکمه» را رندر می‌کند.
 
         ورودی: b؛ خروجی: مقدار.
         فراخوانی می‌کند: self.attrs, self.btn.
@@ -625,7 +625,7 @@ class Renderer:
         return '<div %s>%s</div>' % (self.attrs(b, 'nb-video'), inner)
 
     def r_spacer(self, b):
-        """تابعِ «r spacer»
+        """بلوکِ «فاصله» را رندر می‌کند (ارتفاع در CSS).
 
         ورودی: b؛ خروجی: مقدار.
         فراخوانی می‌کند: self.rule_at, self.attrs.
@@ -634,7 +634,7 @@ class Renderer:
         return '<div %s aria-hidden="true"></div>' % self.attrs(b, 'nb-spacer')
 
     def r_divider(self, b):
-        """تابعِ «r divider»
+        """بلوکِ «جداکننده» را رندر می‌کند.
 
         ورودی: b؛ خروجی: مقدار.
         فراخوانی می‌کند: self.rule_at, self.attrs, color_css.
@@ -644,7 +644,7 @@ class Renderer:
         return '<hr %s>' % self.attrs(b, 'nb-divider')
 
     def r_icon(self, b):
-        """تابعِ «r icon»
+        """بلوکِ «آیکن» را رندر می‌کند.
 
         ورودی: b؛ خروجی: مقدار.
         فراخوانی می‌کند: self.rule_at, self.attrs, color_css, self.link.
@@ -699,7 +699,7 @@ class Renderer:
 
     # ── بخش‌های آماده ──
     def r_hero(self, b):
-        """تابعِ «r hero»
+        """بلوکِ «هیرو» (تیتر بزرگ، متن، دکمه‌ها و تصویر) را رندر می‌کند.
 
         ورودی: b؛ خروجی: self.shell(…).
         فراخوانی می‌کند: self.shell, self.img, self.warn, self.btn, self.txt, self.asset.
@@ -724,7 +724,7 @@ class Renderer:
         return self.shell(b, 'nb-hero', inner)
 
     def r_brand_hero(self, b):
-        """تابعِ «r brand hero»
+        """بلوکِ «هیروی برند» را رندر می‌کند.
 
         ورودی: b؛ خروجی: self.shell(…).
         فراخوانی می‌کند: self.btn, self.shell, self.txt, self.warn, self.img, self.asset.
@@ -746,7 +746,7 @@ class Renderer:
         return self.shell(b, 'nb-hero nb-hero-brand', inner)
 
     def r_features(self, b):
-        """تابعِ «r features»
+        """بلوکِ «ویژگی‌ها» (شبکهٔ کارت‌ها) را رندر می‌کند.
 
         ورودی: b؛ خروجی: self.shell(…).
         فراخوانی می‌کند: self.cols_css, self.shell, self.head, self.txt.
@@ -763,7 +763,7 @@ class Renderer:
         return self.shell(b, 'nb-features', '%s<div class="nb-grid">%s</div>' % (self.head(b), '\n'.join(cards)))
 
     def r_pricing(self, b):
-        """تابعِ «r pricing»
+        """بلوکِ «قیمت‌گذاری» (پلن‌ها) را رندر می‌کند.
 
         ورودی: b؛ خروجی: self.shell(…).
         فراخوانی می‌کند: self.rule_at, self.shell, self.head, self.txt, self.btn.
@@ -788,7 +788,7 @@ class Renderer:
         return self.shell(b, 'nb-pricing', '%s<div class="nb-grid">%s</div>' % (self.head(b), '\n'.join(cards)))
 
     def r_testimonials(self, b):
-        """تابعِ «r testimonials»
+        """بلوکِ «نظرها» (testimonials) را رندر می‌کند.
 
         ورودی: b؛ خروجی: self.shell(…).
         فراخوانی می‌کند: self.shell, self.img, self.head, self.txt.
@@ -806,7 +806,7 @@ class Renderer:
         return self.shell(b, 'nb-testimonials', '%s<div class="nb-grid">%s</div>' % (self.head(b), '\n'.join(cards)))
 
     def r_faq(self, b):
-        """تابعِ «r faq»
+        """بلوکِ «پرسش‌های متداول» (FAQ) را رندر می‌کند.
 
         ورودی: b؛ خروجی: self.shell(…).
         فراخوانی می‌کند: self.shell, self.head, self.txt.
@@ -821,7 +821,7 @@ class Renderer:
         return self.shell(b, 'nb-faq', '%s<div class="nb-faq-list">%s</div>' % (self.head(b), '\n'.join(rows)))
 
     def r_cta(self, b):
-        """تابعِ «r cta»
+        """بلوکِ «فراخوان به اقدام» (CTA) را رندر می‌کند.
 
         ورودی: b؛ خروجی: self.shell(…).
         فراخوانی می‌کند: self.shell, self.txt, self.btn.
@@ -903,7 +903,7 @@ class Renderer:
 
     # ── دادهٔ سایت ──
     def _model(self, b):
-        """تابعِ «model»
+        """مدلِ داده‌ایِ انتخاب‌شدهٔ بلوک (برای بلوک‌های داده‌محور) را برمی‌گرداند؛ نبود ⇒ None.
 
         ورودی: b؛ خروجی: tuple(2).
         فراخوانی می‌کند: self.warn.
@@ -929,7 +929,7 @@ class Renderer:
 
     @staticmethod
     def data_var(model, sort=''):
-        """تابعِ «data var»
+        """نامِ متغیرِ دادهٔ قالب برای یک مدل (DATA.<app>.<model>) را با مرتب‌سازیِ اختیاری می‌سازد.
 
         ورودی: model, sort=''؛ خروجی: var.
         """
@@ -1094,7 +1094,7 @@ class Renderer:
                 % (self.attrs(b, cls), brand, nav, extra))
 
     def r_menu_links(self, b):
-        """تابعِ «r menu links»
+        """بلوکِ «پیوندهای منو» را به <nav> با حلقهٔ قالب رندر می‌کند.
 
         ورودی: b؛ خروجی: مقدار.
         فراخوانی می‌کند: self.attrs.
@@ -1103,7 +1103,7 @@ class Renderer:
                 % self.attrs(b, 'nb-menu-links'))
 
     def r_copyright(self, b):
-        """تابعِ «r copyright»
+        """بلوکِ «حقِ نشر» را رندر می‌کند (نامِ سایت و سال).
 
         ورودی: b؛ خروجی: مقدار.
         فراخوانی می‌کند: self.attrs, self.ed.
@@ -1178,7 +1178,7 @@ def canvas_safe(code):
 
 # ─────────────────────────────── وارسیِ دسترس‌پذیری
 def _lum(hexv):
-    """تابعِ «lum»
+    """درخشندگیِ نسبیِ رنگِ هگز (WCAG).
 
     ورودی: hexv؛ خروجی: مقدار.
     """
@@ -1191,7 +1191,7 @@ def _lum(hexv):
 
 
 def contrast(a, b):
-    """تابعِ «contrast»
+    """نسبتِ تباینِ WCAG بینِ دو رنگ.
 
     ورودی: a, b؛ خروجی: مقدار.
     فراخوانی می‌کند: _lum.
@@ -1202,7 +1202,7 @@ def contrast(a, b):
 
 
 def _hex_of(v, theme):
-    """تابعِ «hex of»
+    """رنگِ واقعیِ مقدار را (با توجه به تمِ سایت) برمی‌گرداند؛ خالی ⇒ None.
 
     ورودی: v, theme؛ خروجی: مقدار | {'white': '#ffffff', 'black': '#000000'}…(…) | theme.get(…) |
     None.

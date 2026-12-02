@@ -52,7 +52,7 @@ def _norm(text: str) -> str:
 
 
 def digit_runs(text: str) -> list[str]:
-    """تابعِ «digit runs»
+    """رشته‌های ارقامِ (نرمال‌شدهٔ لاتین) متن را برمی‌گرداند؛ پایهٔ تشخیصِ عددِ ساختگی.
 
     ورودی: text؛ خروجی: list[str].
     فراخوانی می‌کند: _norm.

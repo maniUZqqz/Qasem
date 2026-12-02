@@ -210,7 +210,7 @@ def _take_identity_along(old: Contact, fresh: Contact, customer: Customer) -> No
 
 
 def customers_of(contact: Contact):
-    """تابعِ «customers of»
+    """ردیف‌های مشتری (Customer) که به این مخاطب وصل‌اند.
 
     ورودی: contact؛ خروجی: Customer.objects.filter(…).
     مدل‌ها ⇐ خواندن: Customer.

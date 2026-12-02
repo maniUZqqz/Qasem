@@ -9,7 +9,7 @@ from .icons import ICONS
 
 
 def F(key, label, kind='text', **kw):
-    """تابعِ «f»
+    """مشخصهٔ یک فیلدِ تنظیماتِ بلوک را (کلید، برچسب، نوع، گزینه‌ها) به dict می‌سازد.
 
     ورودی: key, label, kind='text', **kw؛ خروجی: d.
     """
@@ -19,7 +19,7 @@ def F(key, label, kind='text', **kw):
 
 
 def _opts(*pairs):
-    """تابعِ «opts»
+    """از جفت‌های (مقدار، برچسب) فهرستِ گزینه‌های {value, label} می‌سازد.
 
     ورودی: *pairs؛ خروجی: list.
     """

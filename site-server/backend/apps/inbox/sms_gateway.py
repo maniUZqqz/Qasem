@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 
 def devices_for(store):
-    """تابعِ «devices for»
+    """دستگاه‌های موبایلِ اعضای تیمِ فروشگاه را برمی‌گرداند.
 
     ورودی: store؛ خروجی: MobileDevice.objects.filter(…).
     مدل‌ها ⇐ خواندن: MobileDevice.
@@ -43,7 +43,7 @@ def devices_for(store):
 
 
 def status(store) -> dict:
-    """تابعِ «status»
+    """وضعیتِ دروازهٔ پیامک برای فروشگاه (روشن؟ دستگاه‌ها؟ دلیل) را برمی‌گرداند.
 
     ورودی: store؛ خروجی: dict.
     فراخوانی می‌کند: devices_for.
@@ -63,7 +63,7 @@ def status(store) -> dict:
 
 
 def available(store) -> bool:
-    """تابعِ «available»
+    """آیا دروازهٔ پیامکِ گوشی برای این فروشگاه آماده است؟
 
     ورودی: store؛ خروجی: bool.
     فراخوانی می‌کند: status.
@@ -80,7 +80,7 @@ def start(connection: ChannelConnection) -> None:
 
 
 def _known(store, number_norm: str) -> bool:
-    """تابعِ «known»
+    """آیا این شماره از قبل برای فروشگاه شناخته‌شده است؟
 
     ورودی: store, number_norm؛ خروجی: bool.
     مدل‌ها ⇐ خواندن: SmsMessage، Contact.
@@ -93,7 +93,7 @@ def _known(store, number_norm: str) -> bool:
 
 
 def _real_mobile(number_norm: str) -> bool:
-    """تابعِ «real mobile»
+    """آیا شمارهٔ نرمال‌شده یک موبایلِ ایرانی کامل است (۹۸۹…)؟
 
     ورودی: number_norm؛ خروجی: bool.
     فراخوانی‌شده از: همین فایل: pull.
@@ -159,7 +159,7 @@ def approve_campaign(broadcast, user) -> None:
 
 
 def revoke_campaign(broadcast) -> None:
-    """تابعِ «revoke campaign»
+    """ارسالِ کمپینِ پیامکِ یک ارسالِ گروهی را باطل می‌کند.
 
     ورودی: broadcast؛ خروجی: None.
     فراخوانی می‌کند: campaign_ref.
@@ -170,7 +170,7 @@ def revoke_campaign(broadcast) -> None:
 
 
 def campaign_ref(broadcast) -> str:
-    """تابعِ «campaign ref»
+    """مرجعِ کمپینِ پیامک برای یک ارسالِ گروهی: «inbox-broadcast-<pk>».
 
     ورودی: broadcast؛ خروجی: str.
     """

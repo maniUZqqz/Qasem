@@ -63,7 +63,7 @@ def page_for(css: str, html: str, colors=None) -> str:
 
 
 def available() -> tuple[bool, str]:
-    """تابعِ «available»
+    """آیا Playwright برای سنجشِ RTL در دسترس است؟ (در دسترس؟، دلیل)
 
     خروجی: tuple[bool, str].
     """
@@ -92,7 +92,7 @@ def ink_of(png_path, bg=PAGE_BG, step: int = 2, delta: int = 40):
 
 
 def _ctx_file(k: str, name: str) -> str:
-    """تابعِ «ctx file»
+    """نامِ فایلِ زمینهٔ سنجش را از کلید و نام می‌سازد.
 
     ورودی: k, name؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: _read_ctx, check.

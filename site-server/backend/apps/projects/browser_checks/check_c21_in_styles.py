@@ -36,7 +36,7 @@ EMPTY = {"v": 1, "blocks": []}
 
 
 def arg(name, default=None):
-    """تابعِ «arg»
+    """مقدارِ آرگومانِ خط‌فرمانِ name را برمی‌گرداند؛ نبود ⇒ default.
 
     ورودی: name, default=None؛ خروجی: مقدار.
     """

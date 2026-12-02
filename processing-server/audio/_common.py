@@ -39,7 +39,7 @@ class WorkerError(Exception):
 
 
 def parent_alive(pid):
-    """تابعِ «parent alive»
+    """آیا فرایندِ والد (pid) هنوز زنده است؟ (برای خروجِ کارگرِ یتیم)
 
     ورودی: pid؛ خروجی: bool | bool(…) | bool.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -76,7 +76,7 @@ def write_wav(path, samples, rate):
 
 
 def fake_tone(seconds, rate=24000, freq=220.0):
-    """تابعِ «fake tone»
+    """صوتِ ساختگیِ ساده (سینوسی) برای آزمونِ کارگر بدونِ مدل می‌سازد.
 
     ورودی: seconds, rate=24000, freq=220.0؛ خروجی: list.
     فراخوانی‌شده از: فایل‌های دیگر: processing/audio/moss_tts_server.py,
@@ -120,7 +120,7 @@ class Worker:
         فراخوانی می‌کند: self.load.
         """
         def target():
-            """تابعِ «target»
+            """بارگذاریِ مدل را در رشتهٔ جدا اجرا می‌کند و زمانش را ثبت می‌کند.
 
             اثر جانبی: انتظار (sleep).
             """
@@ -141,7 +141,7 @@ class Worker:
         threading.Thread(target=target, daemon=True).start()
 
     def health(self):
-        """تابعِ «health»
+        """وضعیتِ سلامتِ کارگر را (موتور، وضعیت، خطا) برمی‌گرداند.
 
         خروجی: dict(engine, status, error, device, load_seconds, busy, pid).
         """
@@ -179,7 +179,7 @@ class Worker:
                 self.busy -= 1
 
     def free_memory(self):
-        """تابعِ «free memory»"""
+        """حافظهٔ GPU را آزاد می‌کند (در صورتِ امکان)."""
         try:
             import torch
 
@@ -296,7 +296,7 @@ def serve(worker_cls, default_port, extra_args=None):
     worker.start_loading()
 
     def watchdog():
-        """تابعِ «watchdog»
+        """نگهبانِ والد: اگر فرایندِ والد مرد، کارگر را می‌بندد.
 
         اثر جانبی: انتظار (sleep).
         فراخوانی می‌کند: parent_alive.

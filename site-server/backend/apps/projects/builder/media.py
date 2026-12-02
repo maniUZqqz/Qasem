@@ -30,7 +30,7 @@ class MediaError(ValueError):
 
 
 def _sniff_video(head):
-    """تابعِ «sniff video»
+    """نوعِ ویدیو را از سرِ فایل تشخیص می‌دهد (ftyp ⇒ mp4…)؛ ناشناخته ⇒ None.
 
     ورودی: head؛ خروجی: None | str.
     فراخوانی‌شده از: همین فایل: save_upload.
@@ -67,7 +67,7 @@ def _write(project, name, data):
 
 
 def used_bytes(project):
-    """تابعِ «used bytes»
+    """مجموعِ حجمِ رسانه‌های پروژه را (به بایت) برمی‌گرداند.
 
     ورودی: project؛ خروجی: sum(…).
     مدل‌ها ⇐ خواندن: MediaAsset.

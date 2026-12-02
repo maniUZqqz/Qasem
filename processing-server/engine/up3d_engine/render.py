@@ -364,7 +364,7 @@ def render_frames(ctx, frames_dir, frames=None):
 
 
 def still(ctx, path, frame):
-    """تابعِ «still»
+    """یک فریمِ ثابت را در مسیرِ path رندر می‌کند.
 
     ورودی: ctx, path, frame.
     فراخوانی می‌کند: render_one.

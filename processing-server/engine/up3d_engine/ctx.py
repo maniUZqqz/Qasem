@@ -36,7 +36,7 @@ class Context:
         self.energy = {}        # actor -> {frame: 0..1}
 
     def coll(self, name):
-        """تابعِ «coll»
+        """مجموعه‌ای (collection) به نامِ name را می‌سازد یا برمی‌گرداند.
 
         ورودی: name؛ خروجی: مقدار.
         """
@@ -55,7 +55,7 @@ class Context:
 
     # ── محیط
     def surface_matrix(self, sid):
-        """تابعِ «surface matrix»
+        """ماتریسِ سطحِ sid را از محیطِ صحنه می‌دهد.
 
         ورودی: sid؛ خروجی: Matrix.LocRotScale(…).
         """
@@ -82,7 +82,7 @@ class Context:
         return None
 
     def begin_hold(self, pid, actor, side, f_grasp, gp):
-        """تابعِ «begin hold»
+        """آغازِ نگه‌داشتنِ یک شیء را (بازیگر، دست، فریمِ گرفتن) ثبت می‌کند.
 
         ورودی: pid, actor, side, f_grasp, gp.
         """
@@ -91,7 +91,7 @@ class Context:
                                          'gp': gp, 'release_world': None})
 
     def end_hold(self, pid, f_release, release_world, surface_id):
-        """تابعِ «end hold»
+        """پایانِ نگه‌داشتن را (فریمِ رها، جایگاه، سطح) ثبت می‌کند.
 
         ورودی: pid, f_release, release_world, surface_id.
         """
@@ -118,7 +118,7 @@ class Context:
                 d[seg['f0'] + i] = max(v, d.get(seg['f0'] + i, 0.0))
 
     def energy_at(self, actor, frame):
-        """تابعِ «energy at»
+        """انرژیِ حرکتیِ بازیگر را در فریم برمی‌گرداند؛ نبود ⇒ ۰.
 
         ورودی: actor, frame؛ خروجی: get(…).
         """
@@ -150,7 +150,7 @@ class Context:
         return peaks
 
     def warn(self, msg):
-        """تابعِ «warn»
+        """یک هشدار به گزارشِ ساختِ صحنه اضافه می‌کند.
 
         ورودی: msg.
         """

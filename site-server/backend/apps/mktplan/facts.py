@@ -17,7 +17,7 @@ UNCONFIRMED_PRICE = re.compile(r"منتشر[\s\u200c]*نشده|تأیید[\s\u20
 
 
 def _first_sentences(text: str, n: int = 2, limit: int = 220) -> str:
-    """تابعِ «first sentences»
+    """n جملهٔ اولِ متن را (حداکثر limit نویسه) برمی‌گرداند.
 
     ورودی: text, n=2, limit=220؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: _products, store_facts.
@@ -41,7 +41,7 @@ def _persona(store) -> dict:
 
 
 def _products(store, limit: int = 8) -> list[dict]:
-    """تابعِ «products»
+    """محصول‌های فروشگاه را (حداکثر limit) به‌صورتِ dict برای واقعیت‌های برنامه می‌دهد.
 
     ورودی: store, limit=8؛ خروجی: list[dict].
     مدل‌ها ⇐ خواندن: Product.

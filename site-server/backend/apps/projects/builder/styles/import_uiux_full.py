@@ -95,7 +95,7 @@ def clean_text(text):
 
 
 def slug(h):
-    """تابعِ «slug»
+    """از یک عنوان یک slugِ «a-z0-9_» می‌سازد.
 
     ورودی: h؛ خروجی: str…(…) | str.
     """

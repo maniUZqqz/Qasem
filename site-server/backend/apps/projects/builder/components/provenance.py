@@ -53,7 +53,7 @@ PATTERN_REF = {
 
 
 def original(cat):
-    """تابعِ «original»
+    """مبدأ و مجوزِ یک قطعهٔ «اورجینال» (ساختهٔ خودمان) را برای دسته‌ی cat می‌سازد.
 
     ورودی: cat؛ خروجی: dict(origin, library, author, license, source_url, pattern_ref, note).
     فراخوانی‌شده از: همین فایل: src_of؛ آزمون‌ها.

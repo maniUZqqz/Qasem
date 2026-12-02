@@ -29,7 +29,7 @@ TARGETS = ('page', 'header', 'footer')
 
 
 def _project(slug):
-    """تابعِ «project»
+    """پروژهٔ slug را برمی‌گرداند؛ نبود ⇒ ۴۰۴.
 
     ورودی: slug؛ خروجی: p.
     """
@@ -38,7 +38,7 @@ def _project(slug):
 
 
 def _guard(p):
-    """تابعِ «guard»
+    """اگر پروژه واردشده (imported) باشد ویرایشگرِ دیداری مجاز نیست؛ پاسخِ خطا می‌دهد.
 
     ورودی: p؛ خروجی: None | bad(…).
     """
@@ -48,7 +48,7 @@ def _guard(p):
 
 
 def _target(request_data, p):
-    """تابعِ «target»
+    """هدفِ ویرایش را (صفحه یا نمایی در پروژه) از دادهٔ درخواست تعیین می‌کند.
 
     ورودی: request_data, p؛ خروجی: tuple(2).
     خطا: Http404.
@@ -124,7 +124,7 @@ def _theme_json(p):
 
 
 def _preview(request, p):
-    """تابعِ «preview»
+    """وضعیتِ پیش‌نمایشِ زندهٔ پروژه (نشانی و آماده‌بودن) را برای پاسخ می‌سازد.
 
     ورودی: request, p؛ خروجی: dict(running, url, admin_user, admin_password).
     فراخوانی‌شده از: همین فایل: bootstrap, publish.
@@ -331,7 +331,7 @@ def shared_roundtrip_check(request, slug, kind):
 
 # ─────────────────────────────── ویرایشِ متن و عکسِ قالب‌های کدی
 def _quick_target(p, kind, pk):
-    """تابعِ «quick target»
+    """هدفِ «ویرایشِ سریع» (kind، pk) را در پروژه پیدا می‌کند.
 
     ورودی: p, kind, pk؛ خروجی: tuple(5).
     مدل‌ها ⇐ خواندن: View.
@@ -399,7 +399,7 @@ def quick_upload(request, slug):
 
 
 def _walk(blocks):
-    """تابعِ «walk»
+    """بلوک‌ها را (و فرزندانشان) پیمایش می‌کند و هرکدام را می‌دهد.
 
     ورودی: blocks؛ خروجی: generator.
     """
@@ -410,7 +410,7 @@ def _walk(blocks):
 
 # ─────────────────────────────── صفحه‌ها
 def _free_slug(p, wanted):
-    """تابعِ «free slug»
+    """slugِ یکتا برای صفحهٔ تازه می‌سازد (wanted با پسوندِ عدد در صورتِ تکراری).
 
     ورودی: p, wanted؛ خروجی: مقدار | wanted.
     فراخوانی‌شده از: همین فایل: page_create.
@@ -736,7 +736,7 @@ def model_seed(request, slug, pk):
 
 # ─────────────────────────────── فایل‌های عمومی (بی‌ورود، فقط خواندن)
 def _serve(path):
-    """تابعِ «serve»
+    """فایلِ ثابتِ path را با نوعِ محتوایش (از پسوند) به‌صورتِ پاسخ می‌فرستد.
 
     ورودی: path؛ خروجی: resp.
     """
@@ -750,7 +750,7 @@ def _serve(path):
 
 @require_GET
 def public_media(request, slug, name):
-    """تابعِ «public media»
+    """رسانهٔ عمومیِ سایتِ پروژه (name) را می‌فرستد؛ نبود ⇒ ۴۰۴.
 
     مسیر: /api/v1/studio/builder-media/<slug:slug>/<str:name>.
     ورودی: request, slug, name؛ خروجی: _serve(…).
@@ -782,7 +782,7 @@ def public_user_media(request, slug, rel):
 
 @require_GET
 def public_font(request, name):
-    """تابعِ «public font»
+    """فایلِ فونتِ عمومیِ سایت‌ساز را می‌فرستد؛ فونتِ ناشناخته ⇒ ۴۰۴.
 
     مسیر: /api/v1/studio/builder-fonts/<str:name>.
     ورودی: request, name؛ خروجی: resp.

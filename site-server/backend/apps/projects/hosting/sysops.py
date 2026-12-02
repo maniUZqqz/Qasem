@@ -33,7 +33,7 @@ class SysError(Exception):
 
 
 def conf(name, default):
-    """تابعِ «conf»
+    """مقدارِ تنظیمِ name را از settings برمی‌گرداند؛ نبود ⇒ default.
 
     ورودی: name, default؛ خروجی: getattr(…).
     """
@@ -41,7 +41,7 @@ def conf(name, default):
 
 
 def sites_root():
-    """تابعِ «sites root»
+    """ریشهٔ پوشهٔ سایت‌های منتشرشده (NM_SITES_ROOT).
 
     خروجی: str(…).
     فراخوانی می‌کند: conf.
@@ -50,7 +50,7 @@ def sites_root():
 
 
 def vhost_dir():
-    """تابعِ «vhost dir»
+    """پوشهٔ vhost ِ nginx ِ سایت‌ها (NM_SITES_VHOST_DIR).
 
     خروجی: str(…).
     فراخوانی می‌کند: conf.
@@ -60,7 +60,7 @@ def vhost_dir():
 
 
 def unit_dir():
-    """تابعِ «unit dir»
+    """پوشهٔ unit های systemd ِ سایت‌ها (NM_SITES_UNIT_DIR).
 
     خروجی: str(…).
     فراخوانی می‌کند: conf.
@@ -70,7 +70,7 @@ def unit_dir():
 
 
 def webroot():
-    """تابعِ «webroot»
+    """پوشهٔ webroot (برای صدورِ گواهی) را برمی‌گرداند.
 
     خروجی: str(…).
     فراخوانی می‌کند: conf.
@@ -80,7 +80,7 @@ def webroot():
 
 
 def runtime_python():
-    """تابعِ «runtime python»
+    """مسیرِ پایتونِ مشترکِ اجرای سایت‌ها (_runtime/venv).
 
     خروجی: os.path.join(…).
     فراخوانی می‌کند: sites_root.
@@ -142,7 +142,7 @@ def check_port(port):
 
 
 def site_root(key):
-    """تابعِ «site root»
+    """پوشهٔ ریشهٔ یک سایت (بر پایهٔ کلیدش).
 
     ورودی: key؛ خروجی: os.path.join(…).
     فراخوانی می‌کند: sites_root, check_key.
@@ -151,7 +151,7 @@ def site_root(key):
 
 
 def user_of(key):
-    """تابعِ «user of»
+    """نامِ کاربرِ سیستمیِ سایت: «nms-<کلید>».
 
     ورودی: key؛ خروجی: مقدار.
     فراخوانی می‌کند: check_key.
@@ -161,7 +161,7 @@ def user_of(key):
 
 
 def unit_of(key):
-    """تابعِ «unit of»
+    """نامِ unit ِ systemd ِ سایت (پیشوند + کلید).
 
     ورودی: key؛ خروجی: مقدار.
     فراخوانی می‌کند: check_key.
@@ -170,7 +170,7 @@ def unit_of(key):
 
 
 def lineage_of(key):
-    """تابعِ «lineage of»
+    """نامِ lineage ِ گواهیِ سایت (پیشوند + کلید).
 
     ورودی: key؛ خروجی: مقدار.
     فراخوانی می‌کند: check_key.
@@ -269,7 +269,7 @@ def ensure_user(key):
 
 
 def _ids(key):
-    """تابعِ «ids»
+    """شناسهٔ کاربر و گروهِ سیستمیِ سایت را برمی‌گرداند.
 
     ورودی: key؛ خروجی: tuple(2).
     فراخوانی می‌کند: user_of.
@@ -428,7 +428,7 @@ def sandbox_props(key, extra_rw=(), memory_mb=None, cpu=None):
 
 
 def public_ip():
-    """تابعِ «public ip»
+    """نشانیِ IP عمومیِ سرور (NM_SITES_PUBLIC_IP).
 
     خروجی: str(…).
     فراخوانی می‌کند: conf.
@@ -439,7 +439,7 @@ def public_ip():
 
 
 def _env_props(key, release_path, extra=None):
-    """تابعِ «env props»
+    """متغیرهای محیطیِ اجرای دستورهای سایت را می‌سازد.
 
     ورودی: key, release_path, extra=None؛ خروجی: env.
     فراخوانی‌شده از: همین فایل: sandbox_run, _unit_text.
@@ -483,7 +483,7 @@ def sandbox_run(key, argv, release=None, rw_release=False, stdin=None, timeout=3
 
 
 def manage(key, args, release, **kw):
-    """تابعِ «manage»
+    """دستورِ manage.py را در محیطِ ایزولهٔ سایت اجرا می‌کند.
 
     ورودی: key, args, release, **kw؛ خروجی: sandbox_run(…).
     فراخوانی می‌کند: sandbox_run, runtime_python.
@@ -526,7 +526,7 @@ def seal_release(key, rid):
 
 
 def _chown_tree(top, uid, gid):
-    """تابعِ «chown tree»
+    """مالکیتِ یک پوشه و همهٔ محتوایش را به uid/gid می‌دهد.
 
     ورودی: top, uid, gid.
     فراخوانی‌شده از: همین فایل: open_release_for_build, seal_release.
@@ -654,7 +654,7 @@ def unit_start(key):
 
 
 def unit_restart(key):
-    """تابعِ «unit restart»
+    """سرویسِ سایت را ری‌استارت می‌کند.
 
     ورودی: key.
     فراخوانی می‌کند: unit_of, run.
@@ -693,7 +693,7 @@ def unit_remove(key):
 
 
 def unit_active(key):
-    """تابعِ «unit active»
+    """آیا سرویسِ سایت فعال (active) است؟
 
     ورودی: key؛ خروجی: out.strip(…) | str.
     فراخوانی می‌کند: run, unit_of.
@@ -704,7 +704,7 @@ def unit_active(key):
 
 
 def unit_exists(key):
-    """تابعِ «unit exists»
+    """آیا فایلِ unit ِ سایت وجود دارد؟
 
     ورودی: key؛ خروجی: os.path.exists(…).
     فراخوانی می‌کند: unit_dir, unit_of.
@@ -722,7 +722,7 @@ def unit_restarts(key):
 
 
 def unit_memory_mb(key):
-    """تابعِ «unit memory mb»
+    """مصرفِ حافظهٔ سرویسِ سایت را به مگابایت برمی‌گرداند.
 
     ورودی: key؛ خروجی: None | round(…).
     فراخوانی می‌کند: run, unit_of.
@@ -736,7 +736,7 @@ def unit_memory_mb(key):
 
 
 def journal_tail(key, lines=40):
-    """تابعِ «journal tail»
+    """آخرین خط‌های لاگِ سرویسِ سایت (journalctl) را برمی‌گرداند.
 
     ورودی: key, lines=40؛ خروجی: out.
     فراخوانی می‌کند: run, unit_of.
@@ -747,7 +747,7 @@ def journal_tail(key, lines=40):
 
 # ─────────────────────────────── nginx
 def nginx_test():
-    """تابعِ «nginx test»
+    """پیکربندیِ nginx را آزمایش می‌کند (nginx -t).
 
     خروجی: run(…).
     فراخوانی می‌کند: run.
@@ -757,7 +757,7 @@ def nginx_test():
 
 
 def _nginx_reload():
-    """تابعِ «nginx reload»
+    """nginx را بدونِ قطع دوباره بار می‌کند.
 
     فراخوانی می‌کند: run.
     فراخوانی‌شده از: همین فایل: write_vhost, remove_vhost.
@@ -831,7 +831,7 @@ def remove_vhost(key):
 
 
 def vhost_exists(key):
-    """تابعِ «vhost exists»
+    """آیا vhost ِ nginx ِ سایت وجود دارد؟
 
     ورودی: key؛ خروجی: os.path.exists(…).
     فراخوانی می‌کند: vhost_path.
@@ -889,7 +889,7 @@ def certbot_delete(key):
 
 
 def cert_paths(key):
-    """تابعِ «cert paths»
+    """مسیرِ فایل‌های گواهی (fullchain و کلید) سایت را برمی‌گرداند.
 
     ورودی: key؛ خروجی: tuple(2).
     فراخوانی می‌کند: lineage_of.
@@ -899,7 +899,7 @@ def cert_paths(key):
 
 
 def cert_enddate(key):
-    """تابعِ «cert enddate»
+    """تاریخِ پایانِ گواهیِ سایت را (با openssl) می‌خواند.
 
     ورودی: key؛ خروجی: out.split('=', 1)[1].strip(…).
     فراخوانی می‌کند: run, cert_paths.
@@ -932,7 +932,7 @@ def dig_a(name, rtype='A'):
 
 # ─────────────────────────────── ظرفیت
 def disk_free_mb():
-    """تابعِ «disk free mb»
+    """فضای آزادِ دیسک را (مگابایت) برمی‌گرداند.
 
     خروجی: مقدار.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -942,7 +942,7 @@ def disk_free_mb():
 
 
 def mem_available_mb():
-    """تابعِ «mem available mb»
+    """حافظهٔ در دسترس (MemAvailable) را به مگابایت برمی‌گرداند.
 
     خروجی: int | مقدار.
     """
@@ -954,7 +954,7 @@ def mem_available_mb():
 
 
 def port_in_use(port):
-    """تابعِ «port in use»
+    """آیا پورتِ port روی همین ماشین مشغول است؟
 
     ورودی: port؛ خروجی: bool.
     فراخوانی می‌کند: check_port.
@@ -966,7 +966,7 @@ def port_in_use(port):
 
 
 def dir_size_mb(key):
-    """تابعِ «dir size mb»
+    """حجمِ پوشهٔ سایت را (مگابایت) برمی‌گرداند.
 
     ورودی: key؛ خروجی: None | int(…).
     فراخوانی می‌کند: run, site_root.

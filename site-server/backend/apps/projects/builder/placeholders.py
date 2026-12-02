@@ -60,7 +60,7 @@ def norm(value):
 
 
 def _sentence_like(n):
-    """تابعِ «sentence like»
+    """آیا متن شبیهِ جملهٔ نمونه (طولِ کافی و چند واژه) است؟
 
     ورودی: n؛ خروجی: bool.
     فراخوانی‌شده از: همین فایل: sample_sentences.
@@ -79,7 +79,7 @@ def sample_sentences():
     out = set()
 
     def take(v):
-        """تابعِ «take»
+        """مقدارِ رشته‌ای را به فهرستِ جمله‌های نمونه اضافه می‌کند.
 
         ورودی: v.
         فراخوانی می‌کند: norm, _sentence_like.
@@ -109,7 +109,7 @@ def sample_sentences():
 
 
 def _fa(n):
-    """تابعِ «fa»
+    """عددِ n را با رقم‌های فارسی می‌نویسد.
 
     ورودی: n؛ خروجی: str(n).translate(…).
     """

@@ -46,7 +46,7 @@ def remove(item, type_: str, id_=None) -> None:
 
 
 def of_type(item, type_: str) -> list[dict]:
-    """تابعِ «of type»
+    """مرجع‌های آیتم را که از نوعِ type_ هستند برمی‌گرداند.
 
     ورودی: item, type_؛ خروجی: list[dict].
     فراخوانی‌شده از: فایل‌های دیگر: mktplan/runner.py, mktplan/producers.py؛ آزمون‌ها.
@@ -91,7 +91,7 @@ def _job_state(uid) -> tuple[str, str]:
 
 
 def node_online() -> bool:
-    """تابعِ «node online»
+    """آیا نودِ پردازش آنلاین است؟
 
     خروجی: bool.
     مدل‌ها ⇐ خواندن: ComputeNode.
@@ -121,7 +121,7 @@ def _campaign_task(ref) -> tuple[str, str]:
 
 
 def _motion(ref) -> tuple[str, str]:
-    """تابعِ «motion»
+    """وضعیتِ (کد، متن) یک مرجعِ «حرکت» (MotionRender) را برمی‌گرداند.
 
     ورودی: ref؛ خروجی: tuple[str, str].
     مدل‌ها ⇐ خواندن: M.
@@ -144,7 +144,7 @@ def _motion(ref) -> tuple[str, str]:
 
 
 def _thumbnail(ref) -> tuple[str, str]:
-    """تابعِ «thumbnail»
+    """وضعیتِ (کد، متن) یک مرجعِ «کاور» (Thumbnail) را برمی‌گرداند.
 
     ورودی: ref؛ خروجی: tuple[str, str].
     مدل‌ها ⇐ خواندن: T.
@@ -162,7 +162,7 @@ def _thumbnail(ref) -> tuple[str, str]:
 
 
 def _audio(ref) -> tuple[str, str]:
-    """تابعِ «audio»
+    """وضعیتِ (کد، متن) یک مرجعِ «صدا» (AudioAsset) را برمی‌گرداند.
 
     ورودی: ref؛ خروجی: tuple[str, str].
     مدل‌ها ⇐ خواندن: A.
@@ -203,7 +203,7 @@ def _char_job(ref) -> tuple[str, str]:
 
 
 def _design_doc(ref) -> tuple[str, str]:
-    """تابعِ «design doc»
+    """وضعیتِ (کد، متن) یک مرجعِ «سندِ طراحی» را برمی‌گرداند.
 
     ورودی: ref؛ خروجی: tuple[str, str].
     مدل‌ها ⇐ خواندن: DesignDoc.
@@ -240,7 +240,7 @@ def _design_export(ref) -> tuple[str, str]:
 
 
 def _mission(ref) -> tuple[str, str]:
-    """تابعِ «mission»
+    """وضعیتِ (کد، متن) یک مرجعِ «ماموریتِ مشتری‌یاب» را برمی‌گرداند.
 
     ورودی: ref؛ خروجی: tuple[str, str].
     مدل‌ها ⇐ خواندن: CrawlMission.
@@ -325,7 +325,7 @@ def _up3d_job(ref) -> tuple[str, str]:
 
 
 def _exists(model_path: str, label: str, state: str = READY):
-    """تابعِ «exists»
+    """بررسی‌کنندهٔ وجودِ یک مرجع در مدلِ model_path می‌سازد؛ (وضع، برچسب).
 
     ورودی: model_path, label, state=READY؛ خروجی: check | tuple(2).
     """
@@ -368,7 +368,7 @@ CHECKS = {
 
 
 def state_of(ref: dict) -> tuple[str, str]:
-    """تابعِ «state of»
+    """وضعیتِ (کد، متن) یک مرجع را بر پایهٔ نوعش برمی‌گرداند.
 
     ورودی: ref؛ خروجی: tuple[str, str].
     فراخوانی‌شده از: فایل‌های دیگر: mktplan/runner.py, mktplan/producers.py.

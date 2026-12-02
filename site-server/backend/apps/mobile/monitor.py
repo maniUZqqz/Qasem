@@ -35,7 +35,7 @@ ACTION_KEYS = {a["action"] for a in ACTIONS}
 
 
 def _iso(v):
-    """تابعِ «iso»
+    """زمان را به ISO برمی‌گرداند؛ خالی ⇒ None.
 
     ورودی: v؛ خروجی: v.isoformat(…).
     """
@@ -43,7 +43,7 @@ def _iso(v):
 
 
 def _disk(path="/"):
-    """تابعِ «disk»
+    """وضعیتِ فضای دیسکِ مسیرِ path را برمی‌گرداند؛ خطا ⇒ None.
 
     ورودی: path='/'؛ خروجی: dict(path, total_gb, used_gb, free_gb, percent_used, low) | None.
     اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
@@ -78,7 +78,7 @@ def _queue_lengths():
 
 
 def _checks(nodes_online, disk, queue):
-    """تابعِ «checks»
+    """فهرستِ بررسی‌های سلامت (نودها، دیسک، صف) را با وضعِ هر کدام می‌سازد.
 
     ورودی: nodes_online, disk, queue؛ خروجی: checks.
     """
@@ -296,7 +296,7 @@ def _compute_retry(request, target, params):
 
 
 def _node(target):
-    """تابعِ «node»
+    """کنشِ «نود» پایش: وضعیتِ یک نودِ پردازش را برمی‌گرداند.
 
     ورودی: target؛ خروجی: node.
     مدل‌ها ⇐ خواندن: ComputeNode.
@@ -351,7 +351,7 @@ def _ai_reset(request, target, params):
 
 
 def _sms_pause(request, target, params):
-    """تابعِ «sms pause»
+    """کنشِ پایش: ارسالِ پیامک را موقتاً متوقف می‌کند.
 
     ورودی: request, target, params؛ خروجی: str.
     اثر جانبی: نوشتن در دیتابیس.
@@ -363,7 +363,7 @@ def _sms_pause(request, target, params):
 
 
 def _sms_resume(request, target, params):
-    """تابعِ «sms resume»
+    """کنشِ پایش: ارسالِ پیامک را از سر می‌گیرد.
 
     ورودی: request, target, params؛ خروجی: str.
     اثر جانبی: نوشتن در دیتابیس.

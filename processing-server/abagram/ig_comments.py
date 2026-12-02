@@ -24,7 +24,7 @@ def docs_from_html(html):
 
 
 def comment_of(node):
-    """تابعِ «comment of»
+    """نظرِ یک گره را به dict (کاربر، متن، زمان…) تبدیل می‌کند.
 
     ورودی: node؛ خروجی: dict(id, user, user_id, verified, avatar, text, at…).
     فراخوانی‌شده از: همین فایل: comments_from_docs.
@@ -65,7 +65,7 @@ def comment_paging(docs):
 
 
 def liker_of(user):
-    """تابعِ «liker of»
+    """یک لایک‌کننده را به dict (نام‌کاربری، نامِ کامل…) تبدیل می‌کند.
 
     ورودی: user؛ خروجی: dict(username, full_name, id, private, verified, avatar, story_at).
     فراخوانی‌شده از: همین فایل: likers_from_api.

@@ -36,7 +36,7 @@ def _fake_ai(store, prompt: str, system: str):
 
 
 def _unavailable(store, prompt: str, system: str):
-    """تابعِ «unavailable»
+    """جایگزینِ تولیدکننده در خودآزمون: همیشه «سرویسِ ابری در دسترس نیست» می‌دهد (AIUnavailable).
 
     ورودی: store, prompt, system.
     خطا: AIUnavailable.

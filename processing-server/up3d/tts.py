@@ -22,7 +22,7 @@ class TTSError(Exception):
 
 
 def _ffmpeg():
-    """تابعِ «ffmpeg»
+    """مسیرِ ffmpeg را برمی‌گرداند؛ نبود ⇒ «ffmpeg».
 
     خروجی: paths.ffmpeg_binary(…) | str.
     """
@@ -40,7 +40,7 @@ def _to_wav(src, dst, rate=48000):
 
 
 def settings_from_env():
-    """تابعِ «settings from env»
+    """تنظیماتِ گفتار را از متغیرهای محیطی می‌سازد.
 
     خروجی: dict(base_url, api_key, model).
     فراخوانی‌شده از: همین فایل: synthesize.
@@ -117,7 +117,7 @@ def _openai(text, voice, settings, wav, style):
 
 
 def _piper(text, voice, wav):
-    """تابعِ «piper»
+    """با Piper از متنِ voice یک فایلِ WAV می‌سازد.
 
     ورودی: text, voice, wav.
     اثر جانبی: اجرای فرایندِ خارجی، نوشتن/تغییرِ فایل یا پوشه.
@@ -137,7 +137,7 @@ def _piper(text, voice, wav):
 
 
 def _silent(text, wav):
-    """تابعِ «silent»
+    """جایگزینِ بی‌صدا: WAVِ سکوت به اندازهٔ مدتِ تخمینیِ گفتار می‌سازد.
 
     ورودی: text, wav.
     اثر جانبی: اجرای فرایندِ خارجی.

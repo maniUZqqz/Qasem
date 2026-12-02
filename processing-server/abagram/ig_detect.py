@@ -171,7 +171,7 @@ JS_WHO = """() => {
 
 
 async def pause(lo=0.5, hi=1.2):
-    """تابعِ «pause»
+    """مکثِ تصادفی بینِ lo و hi ثانیه (برای رفتارِ انسانی).
 
     ورودی: lo=0.5, hi=1.2.
     """
@@ -179,7 +179,7 @@ async def pause(lo=0.5, hi=1.2):
 
 
 async def human_type(page, text):
-    """تابعِ «human type»
+    """متن را نویسه‌به‌نویسه با مکثِ تصادفی تایپ می‌کند.
 
     ورودی: page, text.
     فراخوانی‌شده از: فایل‌های دیگر: processing/abagram/ig_login.py.
@@ -226,7 +226,7 @@ async def find_visible(page, pattern):
 
 
 async def dismiss_cookie_banner(page):
-    """تابعِ «dismiss cookie banner»
+    """بنرِ کوکی را (اگر بود) با دکمه‌های شناخته‌شده می‌بندد.
 
     ورودی: page؛ خروجی: None | pattern.
     فراخوانی می‌کند: click_button.
@@ -261,7 +261,7 @@ async def mark_code_input(page):
 
 
 async def code_locator(page):
-    """تابعِ «code locator»
+    """جایگاهِ ورودِ کدِ تأیید را در صفحه پیدا می‌کند؛ نبود ⇒ None.
 
     ورودی: page؛ خروجی: page.locator('[data-igs-code="… | page.locator(SEL_CODE).first.
     فراخوانی می‌کند: is_visible.
@@ -273,7 +273,7 @@ async def code_locator(page):
 
 
 async def page_lines(page):
-    """تابعِ «page lines»
+    """خط‌های متنِ صفحه را برای تشخیصِ وضعیت برمی‌گرداند.
 
     ورودی: page؛ خروجی: list | مقدار.
     فراخوانی‌شده از: همین فایل: not_found_text, page_text, chooser_account.
@@ -358,7 +358,7 @@ async def auth_cookies(ctx, base):
 
 
 async def ui_logged_in(page):
-    """تابعِ «ui logged in»
+    """آیا صفحه وارد شده است؟ (خانه دیده می‌شود و فرمِ ورود نیست)
 
     ورودی: page؛ خروجی: مقدار | bool.
     فراخوانی می‌کند: is_visible.

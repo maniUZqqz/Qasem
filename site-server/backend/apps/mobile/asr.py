@@ -39,7 +39,7 @@ class AsrUnavailable(Exception):
 
 
 def _ffmpeg() -> str:
-    """تابعِ «ffmpeg»
+    """مسیرِ ffmpeg را از محیط/تنظیمات برمی‌گرداند.
 
     خروجی: str.
     """
@@ -67,7 +67,7 @@ def to_wav(src: Path, dst: Path) -> None:
 
 
 def segments_from_words(words, per=10) -> list[dict]:
-    """تابعِ «segments from words»
+    """واژه‌های زمان‌دار را به بخش‌های per‌واژه‌ای (segment) تقسیم می‌کند.
 
     ورودی: words, per=10؛ خروجی: list[dict].
     فراخوانی‌شده از: همین فایل: _local؛ آزمون‌ها.
@@ -81,7 +81,7 @@ def segments_from_words(words, per=10) -> list[dict]:
 
 
 def _local(path: Path, store) -> dict:
-    """تابعِ «local»
+    """رونویسیِ محلی (روی همین ماشین) صدا را اجرا می‌کند و dict برمی‌گرداند.
 
     ورودی: path, store؛ خروجی: dict.
     خطا: AsrUnavailable.
@@ -161,7 +161,7 @@ def _metis(path: Path, store) -> dict:
 
 
 def order() -> list[str]:
-    """تابعِ «order»
+    """ترتیبِ اولویتِ موتورهای تشخیصِ گفتار را برمی‌گرداند.
 
     خروجی: list[str].
     """

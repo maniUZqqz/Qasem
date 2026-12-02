@@ -61,7 +61,7 @@ SMI_QUERY = "utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw
 
 
 def _num(text):
-    """تابعِ «num»
+    """متن را به عدد تبدیل می‌کند؛ نامعتبر ⇒ None.
 
     ورودی: text؛ خروجی: None | float(…).
     """
@@ -72,7 +72,7 @@ def _num(text):
 
 
 def smi_exe(which=None):
-    """تابعِ «smi exe»
+    """مسیرِ nvidia-smi را برمی‌گرداند؛ نبود ⇒ None.
 
     ورودی: which=None؛ خروجی: which or shutil.which(…).
     فراخوانی‌شده از: همین فایل: snapshot, driver_info, compute_apps.
@@ -166,7 +166,7 @@ class GpuSampler:
         self._thread = None
 
     def sample(self):
-        """تابعِ «sample»
+        """یک نمونه از وضعیتِ GPU می‌گیرد و به ردیف‌ها اضافه می‌کند.
 
         خروجی: s | None.
         """
@@ -179,7 +179,7 @@ class GpuSampler:
         return s
 
     def _loop(self):
-        """تابعِ «loop»
+        """حلقهٔ نمونه‌برداریِ دوره‌ای تا توقف.
 
         فراخوانی می‌کند: self.sample.
         """
@@ -218,7 +218,7 @@ class GpuSampler:
         return self.summary()
 
     def summary(self):
-        """تابعِ «summary»
+        """خلاصهٔ نمونه‌ها (میانگین/بیشینهٔ مصرف و حافظه) را برمی‌گرداند.
 
         خروجی: summarize(…).
         فراخوانی می‌کند: summarize.
@@ -256,7 +256,7 @@ ACTIVE_VRAM_MB = 250      # MB: ...and one whose memory never grew by this much 
 
 
 def gpu_was_busy(summary):
-    """تابعِ «gpu was busy»
+    """آیا GPU در این کار مشغول بوده است؟ (بر پایهٔ خلاصه)
 
     ورودی: summary؛ خروجی: bool(…) | None.
     فراخوانی‌شده از: همین فایل: classify.
@@ -606,7 +606,7 @@ def nvidia_dll_dirs(site_packages):
 
 
 def venv_site_packages(venv):
-    """تابعِ «venv site packages»
+    """پوشهٔ site-packages محیطِ مجازی را برمی‌گرداند.
 
     ورودی: venv؛ خروجی: str | d.
     فراخوانی‌شده از: همین فایل: env_with_cuda_dlls.
@@ -627,7 +627,7 @@ def venv_site_packages(venv):
 
 
 def venv_python(venv):
-    """تابعِ «venv python»
+    """مسیرِ پایتونِ محیطِ مجازی را (ویندوز/لینوکس) برمی‌گرداند.
 
     ورودی: venv؛ خروجی: str | p.
     """

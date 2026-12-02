@@ -45,7 +45,7 @@ class FormData:
 
     @staticmethod
     def _s(v):
-        """تابعِ «s»
+        """مقدار را به رشتهٔ تمیز تبدیل می‌کند؛ None ⇒ رشتهٔ خالی.
 
         ورودی: v؛ خروجی: str(…) | FormData._s(…) | str.
         فراخوانی‌شده از: متدهای همین کلاس: get, getlist.
@@ -71,7 +71,7 @@ class FormData:
         return self._s(self.data.get(key))
 
     def getlist(self, key):
-        """تابعِ «getlist»
+        """مقدارهای چندگانهٔ یک کلید را برمی‌گرداند (از getlist یا مقدارِ تکی).
 
         ورودی: key؛ خروجی: list.
         فراخوانی می‌کند: self._s.
@@ -87,7 +87,7 @@ class FormData:
 
 
 def _dt(v):
-    """تابعِ «dt»
+    """زمان را به ISO برمی‌گرداند؛ خالی ⇒ None.
 
     ورودی: v؛ خروجی: v.isoformat(…).
     """
@@ -373,7 +373,7 @@ def app_json(a, models=False, views=False, routes=False, counts=False):
 
 
 def model_option(m):
-    """تابعِ «model option»
+    """یک مدل را به گزینهٔ انتخابگر (شناسه، اپ، نام…) تبدیل می‌کند.
 
     ورودی: m؛ خروجی: dict(id, app_id, app_name, name, verbose_name_fa, label).
     فراخوانی‌شده از: فایل‌های دیگر: projects/api.py.
@@ -432,7 +432,7 @@ def field_json(f):
 
 
 def view_option(v):
-    """تابعِ «view option»
+    """یک view را به گزینهٔ انتخابگر (شناسه، اپ، نام…) تبدیل می‌کند.
 
     ورودی: v؛ خروجی: dict(id, app_id, app_name, name, kind_display, label).
     فراخوانی‌شده از: فایل‌های دیگر: projects/api.py.

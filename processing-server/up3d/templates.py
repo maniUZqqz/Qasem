@@ -26,7 +26,7 @@ TEMPLATES.update({k: dict(v, group='ad') for k, v in AD_TEMPLATES.items()})
 
 
 def _sentences(text):
-    """تابعِ «sentences»
+    """متن را به جمله‌ها می‌شکند (بر پایهٔ نقطه، علامتِ تعجب و پرسش).
 
     ورودی: text؛ خروجی: parts.
     """

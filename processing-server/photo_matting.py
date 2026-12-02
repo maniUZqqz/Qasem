@@ -101,7 +101,7 @@ class Unavailable(Exception):
 
 
 def enabled():
-    """تابعِ «enabled»
+    """آیا حذفِ پس‌زمینهٔ عکس روی این نود روشن است؟ (NM_MATTING، پیش‌فرض روشن)
 
     خروجی: bool.
     """
@@ -111,7 +111,7 @@ def enabled():
 # ───────────────────────────────────────────── where the files are / what is installed
 
 def model_file(data_root, key):
-    """تابعِ «model file»
+    """مسیرِ فایلِ مدلِ key را در دادهٔ نود برمی‌گرداند.
 
     ورودی: data_root, key؛ خروجی: os.path.join(…).
     """
@@ -222,7 +222,7 @@ def runtime(agent=None, wait=False):
         running = t is not None and t.is_alive()
 
     def work():
-        """تابعِ «work»
+        """محیطِ اجرای matting (پایتون و اطلاعاتش) را پیدا می‌کند.
 
         فراخوانی می‌کند: find_python.
         """
@@ -301,7 +301,7 @@ def caps(agent=None):
 # ───────────────────────────────────────────── the job
 
 def _json_line(line, tag):
-    """تابعِ «json line»
+    """اگر خط با tag شروع شود JSONِ پس از آن را برمی‌گرداند؛ وگرنه None.
 
     ورودی: line, tag؛ خروجی: None | json.loads(…).
     فراخوانی‌شده از: همین فایل: run.
@@ -478,7 +478,7 @@ class Matter:
             return cv2.resize(arr, (w, h), interpolation=interp)
 
     def _feed(self, rgb):
-        """تابعِ «feed»
+        """یک تصویرِ RGB را به مدل می‌دهد و آلفای (ماسک) خروجی را برمی‌گرداند.
 
         ورودی: rgb؛ خروجی: dict.
         فراخوانی می‌کند: self._resize.
@@ -547,7 +547,7 @@ def _read_rgb(path):
 
 
 def _feather(alpha, radius):
-    """تابعِ «feather»
+    """لبهٔ ماسکِ آلفا را به‌اندازهٔ radius نرم می‌کند.
 
     ورودی: alpha, radius؛ خروجی: cv2.GaussianBlur(…) | مقدار | alpha.
     فراخوانی‌شده از: همین فایل: cut.
@@ -610,7 +610,7 @@ def synthetic_photo(w=1024, h=768):
 
 
 def _data_root():
-    """تابعِ «data root»
+    """پوشهٔ دادهٔ نود را برمی‌گرداند.
 
     خروجی: os.environ.get(…) | os.path.join(…) | nm_data.data_root(…).
     فراخوانی‌شده از: همین فایل: _cli_status, _cli_test, _cli_bench.

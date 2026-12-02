@@ -30,7 +30,7 @@ PROBLEM_FA = {
 
 
 def evaluate(step: str, meta: dict) -> dict:
-    """تابعِ «evaluate»
+    """نتیجهٔ یک گامِ آزمونِ پذیرش را از فراداده می‌سنجد: {ok، پیام…}.
 
     ورودی: step, meta؛ خروجی: dict.
     """

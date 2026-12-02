@@ -98,7 +98,7 @@ class Worker:
         self.caps = None
 
     def capabilities(self):
-        """تابعِ «capabilities»
+        """توانایی‌های کارگر (Blender، ffmpeg، GPU…) را یک بار می‌سنجد و کش می‌کند.
 
         خروجی: self.caps.
         فراخوانی می‌کند: probe_devices.
@@ -177,7 +177,7 @@ class Worker:
 
     @staticmethod
     def _digest(path):
-        """تابعِ «digest»
+        """هشِ فایل را برمی‌گرداند؛ نبود ⇒ رشتهٔ خالی.
 
         ورودی: path؛ خروجی: hexdigest(…) | None.
         فراخوانی‌شده از: متدهای همین کلاس: run_job.
@@ -214,7 +214,7 @@ class Worker:
         cur_state = ['SCENE_BUILDING']
 
         def report(state, **kw):
-            """تابعِ «report»
+            """وضعیتِ کار را به‌روز می‌کند و به سایت گزارش می‌دهد.
 
             ورودی: state, **kw.
             """
@@ -241,7 +241,7 @@ class Worker:
         stop = threading.Event()
 
         def pinger():
-            """تابعِ «pinger»"""
+            """هر ۳۰ ثانیه یک ضربان برای زنده‌ماندنِ کار می‌فرستد تا کار تمام شود."""
             while not stop.wait(30):
                 report(cur_state[0])
         threading.Thread(target=pinger, daemon=True).start()
@@ -283,7 +283,7 @@ class Worker:
             self._gpu_policy(jdir, job)
 
             def ev(k, d):
-                """تابعِ «ev»
+                """رویدادِ موتور را به گزارشِ وضعیت (رندر، خروجی…) تبدیل می‌کند.
 
                 ورودی: k, d.
                 """

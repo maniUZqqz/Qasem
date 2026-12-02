@@ -114,7 +114,7 @@ def apply_to_doc(doc, key, only=None):
     sections = st.get('sections') or {}
 
     def walk(blocks):
-        """تابعِ «walk»
+        """تمِ سبک را روی همهٔ بلوک‌های سند اعمال می‌کند.
 
         ورودی: blocks.
         """
@@ -137,7 +137,7 @@ def clear_doc(doc):
     out = copy.deepcopy(doc or {'v': 1, 'blocks': []})
 
     def walk(blocks):
-        """تابعِ «walk»
+        """تنظیماتِ سبک را از همهٔ بلوک‌های سند پاک می‌کند.
 
         ورودی: blocks.
         """

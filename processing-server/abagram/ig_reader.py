@@ -61,7 +61,7 @@ class ProfileReader:
             return
 
     async def _profile(self, username, proxy, fresh):
-        """تابعِ «profile»
+        """پروفایلِ username را (با پراکسی؛ fresh = بدونِ کش) می‌خواند و ذخیره می‌کند.
 
         ورودی: username, proxy, fresh؛ خروجی: self._serve_saved(…).
         فراخوانی می‌کند: self._serve_saved, self._open_profile, self._read_page, self._keep, self._grab.
@@ -179,7 +179,7 @@ class ProfileReader:
             await asyncio.sleep(0.5)
 
     def _say_sources(self, merged, had_api):
-        """تابعِ «say sources»
+        """گزارش می‌دهد پروفایل از کدام منبع‌ها (API/صفحه) پر شد.
 
         ورودی: merged, had_api.
         فراخوانی‌شده از: متدهای همین کلاس: _read_page.
@@ -261,7 +261,7 @@ class ProfileReader:
             self.say(f"{fa(len(self._similar))} حساب مشابه خوانده شد", "ok")
 
     async def _keep(self, store, merged):
-        """تابعِ «keep»
+        """نتیجهٔ ادغام‌شدهٔ پروفایل را در انبار ذخیره می‌کند (گامِ «save»).
 
         ورودی: store, merged.
         فراخوانی می‌کند: self._download, self._keep_posts, self._keep_extras.

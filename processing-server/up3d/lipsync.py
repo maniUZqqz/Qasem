@@ -174,7 +174,7 @@ def energy_envelope(samples, rate, hop=0.01):
 
 
 def voiced_segments(env, rate, thresh=0.12, min_gap=0.12, min_len=0.06):
-    """تابعِ «voiced segments»
+    """بازه‌های «دارای صدا» را از پوشهٔ انرژی (env) برمی‌گرداند (با حداقلِ فاصله و طول).
 
     ورودی: env, rate, thresh=0.12, min_gap=0.12, min_len=0.06؛ خروجی: list.
     فراخوانی‌شده از: همین فایل: align_to_audio.
@@ -209,7 +209,7 @@ def align_to_audio(text, audio_path, ffmpeg='ffmpeg'):
     total_v = sum(b - a for a, b in segs)
 
     def voiced_to_real(x):
-        """تابعِ «voiced to real»
+        """زمانِ بازهٔ فشرده‌شدهٔ صدادار را به زمانِ واقعیِ صوت برمی‌گرداند.
 
         ورودی: x؛ خروجی: مقدار.
         """
@@ -235,7 +235,7 @@ def align_to_audio(text, audio_path, ffmpeg='ffmpeg'):
 
 
 def wav_duration(path, ffmpeg='ffprobe'):
-    """تابعِ «wav duration»
+    """مدتِ فایلِ صوتی را (با ffprobe) به ثانیه برمی‌گرداند.
 
     ورودی: path, ffmpeg='ffprobe'؛ خروجی: None | float(…).
     اثر جانبی: اجرای فرایندِ خارجی.

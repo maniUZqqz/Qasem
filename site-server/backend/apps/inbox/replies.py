@@ -85,7 +85,7 @@ def render_name(text: str, first: str) -> str:
 
 
 def _target(conversation: Conversation) -> str:
-    """تابعِ «target»
+    """شناسهٔ مقصدِ ارسال برای گفتگو: شناسهٔ بیرونی یا شناسهٔ مشتری.
 
     ورودی: conversation؛ خروجی: str.
     """
@@ -93,7 +93,7 @@ def _target(conversation: Conversation) -> str:
 
 
 def _deliver(conversation: Conversation, text: str) -> dict:
-    """تابعِ «deliver»
+    """متن را از راهِ کانالِ گفتگو می‌فرستد و نتیجه (ok، خطا) را برمی‌گرداند.
 
     ورودی: conversation, text؛ خروجی: dict.
     فراخوانی می‌کند: _target.

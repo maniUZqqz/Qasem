@@ -114,7 +114,7 @@ def clean_theme(data, project=None):
 
 
 def _expand_hex(v):
-    """تابعِ «expand hex»
+    """رنگِ سه‌رقمی را شش‌رقمی می‌کند.
 
     ورودی: v؛ خروجی: v | مقدار.
     فراخوانی‌شده از: همین فایل: effective_colors.
@@ -168,7 +168,7 @@ def brand_fg(c):
 
 
 def colors_zone(theme):
-    """تابعِ «colors zone»
+    """رنگ‌های «ناحیه»های تم (پس‌زمینه، متن…) را از تم استخراج می‌کند.
 
     ورودی: theme؛ خروجی: مقدار.
     فراخوانی می‌کند: brand_fg.
@@ -187,7 +187,7 @@ def apply_zone(base_css, theme):
 
 
 def font_faces(theme, prefix='../fonts/'):
-    """تابعِ «font faces»
+    """CSSِ @font-faceِ فونت‌های به‌کاررفتهٔ تم را با پیشوندِ مسیر می‌سازد.
 
     ورودی: theme, prefix='../fonts/'؛ خروجی: tuple(2).
     فراخوانی‌شده از: همین فایل: blocks_css؛ فایل‌های دیگر:

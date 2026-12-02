@@ -24,7 +24,7 @@ RECENT_H = 72
 
 
 def epoch(dt: datetime) -> float:
-    """تابعِ «epoch»
+    """زمان را به ثانیهٔ epoch (عدد) تبدیل می‌کند.
 
     ورودی: dt؛ خروجی: float.
     فراخوانی‌شده از: همین فایل: rescore_accounts, growth_of, _post_dict, rebuild_store….
@@ -84,7 +84,7 @@ def growth_of(post: IgPost, inter_now: float, now) -> float | None:
 # ---- the store's view ---------------------------------------------------------------------------------------------------------
 
 def watched_usernames(store) -> list[str]:
-    """تابعِ «watched usernames»
+    """نامِ کاربریِ صفحه‌هایی را که فروشگاه می‌پاید (seedهای فعالِ نوعِ صفحه) برمی‌گرداند.
 
     ورودی: store؛ خروجی: list[str].
     مدل‌ها ⇐ خواندن: IgSeed.
@@ -94,7 +94,7 @@ def watched_usernames(store) -> list[str]:
 
 
 def niche_terms(store) -> set[str]:
-    """تابعِ «niche terms»
+    """واژه‌های حوزهٔ فروشگاه (از seedهای هشتگ/کلمه) را به‌صورتِ مجموعه برمی‌گرداند.
 
     ورودی: store؛ خروجی: set[str].
     مدل‌ها ⇐ خواندن: IgSeed.

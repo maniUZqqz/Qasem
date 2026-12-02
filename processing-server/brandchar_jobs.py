@@ -29,7 +29,7 @@ IDENTITY_NEEDLES = (("ipadapter", "ipadapter"), ("pulid", "pulid"))
 
 
 def _profiles(agent=None):
-    """تابعِ «profiles»
+    """پروفایل‌های مدلِ هر عامل (یا پیش‌فرض) را برمی‌گرداند.
 
     ورودی: agent=None؛ خروجی: list | json.load(…) | agent.load_profiles(…).
     فراخوانی‌شده از: همین فایل: run, caps, check.
@@ -60,7 +60,7 @@ def pick_profile(profiles, wanted="", has_reference=True):
 
 
 def identity_tools(comfy_nodes):
-    """تابعِ «identity tools»
+    """از فهرستِ نودهای ComfyUI ابزارهای حفظِ هویت (identity) را تعیین می‌کند.
 
     ورودی: comfy_nodes؛ خروجی: list.
     فراخوانی‌شده از: همین فایل: run, caps, register؛ آزمون‌ها.

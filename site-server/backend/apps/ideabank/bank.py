@@ -56,7 +56,7 @@ def fold(text: Any) -> str:
 
 
 def _s(v: Any, limit: int = 2000) -> str:
-    """تابعِ «s»
+    """مقدار را به رشتهٔ تمیز (فاصله‌های اضافی فشرده، حداکثر limit نویسه) تبدیل می‌کند.
 
     ورودی: v, limit=2000؛ خروجی: str.
     """
@@ -64,7 +64,7 @@ def _s(v: Any, limit: int = 2000) -> str:
 
 
 def _tags(v: Any) -> list[str]:
-    """تابعِ «tags»
+    """برچسب‌ها را از رشته (جداشده با ، یا خط) یا فهرست به فهرستِ تمیز تبدیل می‌کند.
 
     ورودی: v؛ خروجی: list[str].
     فراخوانی می‌کند: _s.
@@ -80,7 +80,7 @@ def _tags(v: Any) -> list[str]:
 
 
 def _occasion(v: Any) -> dict | None:
-    """تابعِ «occasion»
+    """مناسبت (تاریخ و بازه) را از dict می‌خواند؛ غیرِ dict ⇒ None.
 
     ورودی: v؛ خروجی: dict | None.
     فراخوانی می‌کند: _s.
@@ -158,7 +158,7 @@ def _user_rows(store) -> dict[str, StoreIdea]:
 
 
 def _marks(store) -> dict[str, IdeaMark]:
-    """تابعِ «marks»
+    """نشانگرهای (ذخیره/پنهان/…) فروشگاه را به‌صورتِ {کلید ایده: IdeaMark} برمی‌گرداند.
 
     ورودی: store؛ خروجی: dict[str, IdeaMark].
     مدل‌ها ⇐ خواندن: IdeaMark.
@@ -173,7 +173,7 @@ def _marks(store) -> dict[str, IdeaMark]:
 
 
 def _uses(store) -> dict[str, int]:
-    """تابعِ «uses»
+    """شمارِ استفاده از هر ایده را برای فروشگاه برمی‌گرداند ({کلید: تعداد}).
 
     ورودی: store؛ خروجی: dict[str, int].
     مدل‌ها ⇐ خواندن: IdeaUse.
@@ -190,7 +190,7 @@ def _uses(store) -> dict[str, int]:
 
 @functools.lru_cache(maxsize=1)
 def _builtin_normalized() -> dict[str, dict]:
-    """تابعِ «builtin normalized»
+    """ایده‌های داخلیِ برنامه را نرمال‌شده برمی‌گرداند.
 
     خروجی: dict[str, dict].
     فراخوانی می‌کند: normalize.
@@ -209,7 +209,7 @@ def occasion_info(occ: dict | None, today: _dt.date | None = None) -> dict | Non
 
 
 def _entry(key: str, data: dict, *, builtin: bool, origin: str, based_on: str, marks: dict, uses: dict, ctx: dict | None, today: _dt.date | None) -> dict:
-    """تابعِ «entry»
+    """یک ایده را (داخلی یا ساخته‌شدهٔ فروشگاه) با نشانگر و تعدادِ استفاده‌اش به dictِ نمایشی تبدیل می‌کند.
 
     ورودی: key, data, builtin, origin, based_on, marks, uses, ctx…؛ خروجی: dict.
     فراخوانی می‌کند: occasion_info.
@@ -225,7 +225,7 @@ def _entry(key: str, data: dict, *, builtin: bool, origin: str, based_on: str, m
 
 
 def all_ideas(store, ctx: dict | None = None, today: _dt.date | None = None) -> list[dict]:
-    """تابعِ «all ideas»
+    """همهٔ ایده‌های فروشگاه (داخلی + ساخته‌شده) را با نشانگر و مناسبتِ امروز برمی‌گرداند.
 
     ورودی: store, ctx=None, today=None؛ خروجی: list[dict].
     فراخوانی می‌کند: _marks, _uses, _entry, normalize, _builtin_normalized, _user_rows.
@@ -253,7 +253,7 @@ def get_idea(store, key: str, ctx: dict | None = None, today: _dt.date | None = 
 # ------------------------------------------------------------------ جست‌وجو و فیلتر
 
 def matches(idea: dict, q: str) -> bool:
-    """تابعِ «matches»
+    """آیا ایده با جست‌وجوی q می‌خواند؟ (همهٔ واژه‌ها، بدونِ حساسیت به شکلِ حروف)
 
     ورودی: idea, q؛ خروجی: bool.
     فراخوانی می‌کند: fold.
@@ -330,7 +330,7 @@ def facets(rows: list[dict]) -> dict:
 
 
 def random_idea(store, category: str = "", ctx: dict | None = None) -> dict | None:
-    """تابعِ «random idea»
+    """یک ایدهٔ تصادفی (با فیلترِ دسته‌بندی) برمی‌گرداند.
 
     ورودی: store, category='', ctx=None؛ خروجی: dict | None.
     فراخوانی می‌کند: list_ideas.
@@ -410,7 +410,7 @@ def delete_idea(store, key: str) -> None:
 
 
 def duplicate_idea(store, key: str, overrides: dict | None = None, ctx: dict | None = None) -> dict:
-    """تابعِ «duplicate idea»
+    """کپیِ یک ایده را (با تغییرهای overrides) برای فروشگاه می‌سازد.
 
     ورودی: store, key, overrides=None, ctx=None؛ خروجی: dict.
     خطا: BankError.

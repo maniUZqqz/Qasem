@@ -48,7 +48,7 @@ FIELD_KEYS = {"display_name", "username", "bio", "avatar", "on_platform", "deep_
 
 
 def _telegram():
-    """تابعِ «telegram»
+    """ماژولِ تلگرام (telegram_provider) را (با import تنبل) برمی‌گرداند.
 
     خروجی: telegram_provider.
     """
@@ -92,7 +92,7 @@ def config_for(device: MobileDevice | None) -> dict:
 # ------------------------------------------------------------------ authorize
 
 def _latest(norm, platform, newer_than=None):
-    """تابعِ «latest»
+    """آخرین نتیجهٔ جست‌وجوی پروفایلِ شماره روی یک پلتفرم را برمی‌گرداند (می‌شود فقط تازه‌تر از newer_than).
 
     ورودی: norm, platform, newer_than=None؛ خروجی: firs…(…).
     مدل‌ها ⇐ خواندن: ProfileLookup.
@@ -197,7 +197,7 @@ def _is_uuid(value) -> bool:
 # ------------------------------------------------------------------ submit
 
 def _take_ticket(device: MobileDevice, token, now) -> LookupTicket:
-    """تابعِ «take ticket»
+    """تیکتِ جست‌وجوی دستگاه را (یک‌بارمصرف و معتبر) برمی‌دارد؛ نامعتبر ⇒ خطا.
 
     ورودی: device, token, now؛ خروجی: LookupTicket.
     مدل‌ها ⇐ نوشتن: LookupTicket.
@@ -220,7 +220,7 @@ def _take_ticket(device: MobileDevice, token, now) -> LookupTicket:
 
 
 def _clip(value, n):
-    """تابعِ «clip»
+    """مقدار را به متنِ تمیز و حداکثر n نویسه تبدیل می‌کند؛ خالی ⇒ رشتهٔ خالی.
 
     ورودی: value, n؛ خروجی: مقدار.
     """
@@ -372,7 +372,7 @@ def profile_dict(row: ProfileLookup, now=None) -> dict:
 
 
 def latest_profiles(number, now=None) -> list[dict]:
-    """تابعِ «latest profiles»
+    """آخرین پروفایل‌های یافت‌شدهٔ یک شماره را (هر پلتفرم یکی) برمی‌گرداند.
 
     ورودی: number, now=None؛ خروجی: list[dict].
     مدل‌ها ⇐ خواندن: ProfileLookup.
@@ -390,7 +390,7 @@ def latest_profiles(number, now=None) -> list[dict]:
 
 
 def timeline(number, platform=None, limit=50) -> list[dict]:
-    """تابعِ «timeline»
+    """تاریخچهٔ جست‌وجوی پروفایلِ یک شماره را (تازه‌ترین اول، تا limit) برمی‌گرداند.
 
     ورودی: number, platform=None, limit=50؛ خروجی: list[dict].
     مدل‌ها ⇐ خواندن: ProfileLookup.
@@ -403,7 +403,7 @@ def timeline(number, platform=None, limit=50) -> list[dict]:
 
 
 def avatar_file(row: ProfileLookup):
-    """تابعِ «avatar file»
+    """مسیرِ عکسِ پروفایلِ یک جست‌وجو را برمی‌گرداند؛ نبود ⇒ None.
 
     ورودی: row؛ خروجی: p | None.
     فراخوانی‌شده از: فایل‌های دیگر: mobile/views.py.

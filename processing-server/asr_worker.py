@@ -114,7 +114,7 @@ def transcribe(args):
 
 
 def main(argv=None):
-    """تابعِ «main»
+    """نقطهٔ ورودیِ کارگرِ گفتار به متن: آرگومان‌ها را می‌خواند و رونویسی را انجام می‌دهد.
 
     ورودی: argv=None؛ خروجی: transcribe(…) | check(…).
     فراخوانی می‌کند: transcribe, check.

@@ -82,7 +82,7 @@ def unknown_placeholders(*texts: str) -> list[str]:
 
 
 def used_placeholders(text: str) -> list[str]:
-    """تابعِ «used placeholders»
+    """نامِ جایگزین‌های ({name}) به‌کاررفته در متن را بدونِ تکرار و به ترتیبِ ظهور برمی‌گرداند.
 
     ورودی: text؛ خروجی: list[str].
     """

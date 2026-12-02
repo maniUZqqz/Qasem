@@ -35,7 +35,7 @@ def _read(path):
 
 
 def _unparse(node):
-    """تابعِ «unparse»
+    """نودِ AST را به متنِ کوتاه (unparse) تبدیل می‌کند؛ خطا ⇒ رشتهٔ خالی.
 
     ورودی: node؛ خروجی: str | ast.unparse(…).
     فراخوانی‌شده از: همین فایل: analyze_models, analyze_urls.
@@ -47,7 +47,7 @@ def _unparse(node):
 
 
 def _const(node):
-    """تابعِ «const»
+    """مقدارِ ثابتِ یک نودِ AST را برمی‌گرداند؛ ثابت نبود ⇒ None.
 
     ورودی: node؛ خروجی: node.value.
     فراخوانی‌شده از: همین فایل: analyze_settings, analyze_models, analyze_urls.
@@ -155,7 +155,7 @@ def _local_apps(project_root, installed):
 
 # ──────────────────────────────────────────────── models.py
 def _base_names(cls):
-    """تابعِ «base names»
+    """نامِ کلاس‌های پایهٔ یک کلاس را برمی‌گرداند.
 
     خروجی: names.
     فراخوانی‌شده از: همین فایل: analyze_models, analyze_views.
@@ -170,7 +170,7 @@ def _base_names(cls):
 
 
 def _kw(call, key):
-    """تابعِ «kw»
+    """مقدارِ آرگومانِ نام‌دارِ key یک فراخوانی را برمی‌گرداند؛ نبود ⇒ None.
 
     ورودی: call, key؛ خروجی: None | k.value.
     """

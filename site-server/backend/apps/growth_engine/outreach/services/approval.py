@@ -50,7 +50,7 @@ def approve_items(campaign: Campaign, *, item_ids: list[int] | None = None, all_
 
 
 def _approve_one(item: OutreachItem, actor) -> None:
-    """تابعِ «approve one»
+    """یک مورد را تأیید می‌کند (برای فرمِ تماس، با بررسیِ ویژهٔ فرم) و اثرانگشتش را ثبت می‌کند.
 
     ورودی: item, actor؛ خروجی: None.
     مدل‌ها ⇐ نوشتن: ApprovalRecord، OutreachItem.

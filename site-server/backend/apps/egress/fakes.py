@@ -30,7 +30,7 @@ HOSTS = ("api.telegram.org", "graph.facebook.com", "api.search.brave.com", "grap
 
 
 def free_port() -> int:
-    """تابعِ «free port»
+    """یک پورتِ آزادِ TCP روی ماشینِ محلی پیدا می‌کند.
 
     خروجی: int.
     """
@@ -131,7 +131,7 @@ class Target:
         self.thread.start()
 
     def url(self, path="/") -> str:
-        """تابعِ «url»
+        """نشانیِ کاملِ مقصدِ جعلی (http/https + پورت + path).
 
         ورودی: path='/'؛ خروجی: str.
         """
@@ -146,7 +146,7 @@ class Target:
 # ------------------------------------------------------------------------------------------------ shared helpers
 
 def _pipe(a: socket.socket, b: socket.socket, idle: float = 20.0) -> None:
-    """تابعِ «pipe»
+    """دادهٔ دو سوکت را دوطرفه رد و بدل می‌کند تا یکی ببندد یا idle ثانیه بیکار بماند.
 
     ورودی: a, b, idle=20.0؛ خروجی: None.
     """
@@ -195,7 +195,7 @@ class _Base:
         self.server.server_close()
 
     def upstream(self) -> socket.socket:
-        """تابعِ «upstream»
+        """اتصالی به پورتِ بالادستِ پراکسیِ جعلی باز می‌کند.
 
         خروجی: socket.socket.
         """
@@ -319,7 +319,7 @@ class _SocksHandler(socketserver.BaseRequestHandler):
     متدها: _recv, handle.
     """
     def _recv(self, n):
-        """تابعِ «recv»
+        """n بایت از سوکتِ SOCKS را کامل می‌خواند.
 
         ورودی: n؛ خروجی: data.
         خطا: OSError.
@@ -437,7 +437,7 @@ class SilentServer:
 
 
 def tmpdir() -> str:
-    """تابعِ «tmpdir»
+    """پوشهٔ موقتِ یکتایی برای آزمون‌های egress می‌سازد.
 
     خروجی: str.
     """

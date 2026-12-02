@@ -18,7 +18,7 @@ PRICE_HINT = "قیمت را وارد کنید"
 
 
 def _url(value: str, errors: list[dict]) -> str:
-    """تابعِ «url»
+    """نشانیِ ورودی را پاک و اعتبارسنجی می‌کند؛ خطا به errors می‌رود.
 
     ورودی: value, errors؛ خروجی: str.
     """
@@ -93,7 +93,7 @@ def item_json(item: KnowledgeItem) -> dict:
 
 
 def listing(product: str = P.DEFAULT) -> dict:
-    """تابعِ «listing»
+    """فهرستِ مورد‌های دانشِ محصول را (برای نمایش) می‌سازد.
 
     ورودی: product=P.DEFAULT؛ خروجی: dict.
     مدل‌ها ⇐ خواندن: KnowledgeItem.

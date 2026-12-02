@@ -91,22 +91,18 @@ def _node_state() -> dict:
 
 
 class OverviewView(APIView):
-    """ViewSet/APIِ «OverviewView»
-
-    متدها: get.
-    مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای کلیِ بخشِ «تلفظ»: تنظیمات، فرهنگ، واژه‌های مشکل‌دار و آخرین ارزیابی‌ها."""
+    # متدها: get.
+    # مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """نمای کلیِ تلفظ: تنظیمات، فرهنگ، واژه‌های مشکل‌دار و آخرین ارزیابی‌ها.
-
-        مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: EvalRun، LexiconEntry، ProblemWord.
-        فراخوانی می‌کند: _store, _node_state.
-        """
+        """نمای کلیِ تلفظ: تنظیمات، فرهنگ، واژه‌های مشکل‌دار و آخرین ارزیابی‌ها."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: EvalRun، LexiconEntry، ProblemWord.
+        # فراخوانی می‌کند: _store, _node_state.
         store = _store(request, store_id, write=False)
         s = svc.settings_for(store)
         svc.seed_baseline()
@@ -148,21 +144,17 @@ class OverviewView(APIView):
 
 
 class SettingsView(APIView):
-    """ViewSet/APIِ «SettingsView»
-
-    متدها: patch.
-    مسیر: PATCH /api/v1/stores/<int:store_id>/pronunciation/settings/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «SettingsView» — PATCH: تنظیماتِ تلفظِ فروشگاه را ویرایش می‌کند."""
+    # متدها: patch.
+    # مسیر: PATCH /api/v1/stores/<int:store_id>/pronunciation/settings/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, store_id):
-        """پاسخ به درخواستِ PATCH
-
-        مسیر: PATCH /api/v1/stores/<int:store_id>/pronunciation/settings/.
-        ورودی: request, store_id؛ خروجی: _err(…) | Response(…).
-        فراخوانی می‌کند: _store, _body, _err.
-        """
+        """PATCH: تنظیماتِ تلفظِ فروشگاه را ویرایش می‌کند."""
+        # مسیر: PATCH /api/v1/stores/<int:store_id>/pronunciation/settings/.
+        # ورودی: request, store_id؛ خروجی: _err(…) | Response(…).
+        # فراخوانی می‌کند: _store, _body, _err.
         store = _store(request, store_id)
         d = _body(request)
         try:
@@ -172,21 +164,17 @@ class SettingsView(APIView):
 
 
 class PreviewView(APIView):
-    """ViewSet/APIِ «PreviewView»
-
-    متدها: post.
-    مسیر: POST /api/v1/stores/<int:store_id>/pronunciation/preview/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «PreviewView» — POST: پیش‌نمایشِ تلفظِ یک متن را می‌سازد (بدونِ ذخیره)"""
+    # متدها: post.
+    # مسیر: POST /api/v1/stores/<int:store_id>/pronunciation/preview/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/pronunciation/preview/.
-        ورودی: request, store_id؛ خروجی: _err(…) | Response(…).
-        فراخوانی می‌کند: _store, _body, _err.
-        """
+        """POST: پیش‌نمایشِ تلفظِ یک متن را می‌سازد (بدونِ ذخیره)."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/pronunciation/preview/.
+        # ورودی: request, store_id؛ خروجی: _err(…) | Response(…).
+        # فراخوانی می‌کند: _store, _body, _err.
         store = _store(request, store_id, write=False)
         d = _body(request)
         try:
@@ -197,21 +185,17 @@ class PreviewView(APIView):
 
 
 class ConvertView(APIView):
-    """ViewSet/APIِ «ConvertView»
-
-    متدها: post.
-    مسیر: POST /api/v1/stores/<int:store_id>/pronunciation/convert/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «ConvertView» — POST: متن را به شکلِ مناسبِ موتورِ گفتار تبدیل می‌کند."""
+    # متدها: post.
+    # مسیر: POST /api/v1/stores/<int:store_id>/pronunciation/convert/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/pronunciation/convert/.
-        ورودی: request, store_id؛ خروجی: _err(…) | Response(…).
-        فراخوانی می‌کند: _store, _err, _body.
-        """
+        """POST: متن را به شکلِ مناسبِ موتورِ گفتار تبدیل می‌کند."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/pronunciation/convert/.
+        # ورودی: request, store_id؛ خروجی: _err(…) | Response(…).
+        # فراخوانی می‌کند: _store, _err, _body.
         _store(request, store_id, write=False)
         try:
             return Response(svc.convert(str(_body(request).get("respelling") or "")))
@@ -227,12 +211,10 @@ class ListenView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
-        """یک متن را با موتورِ انتخاب‌شده می‌سازد تا کاربر تلفظ را بشنود.
-
-        مسیر: POST /api/v1/stores/<int:store_id>/pronunciation/listen/.
-        ورودی: request, store_id؛ خروجی: Response(…) | _err(…) | self._moss(…).
-        فراخوانی می‌کند: _store, _body, _err, self._moss, _audio_dir.
-        """
+        """یک متن را با موتورِ انتخاب‌شده می‌سازد تا کاربر تلفظ را بشنود."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/pronunciation/listen/.
+        # ورودی: request, store_id؛ خروجی: Response(…) | _err(…) | self._moss(…).
+        # فراخوانی می‌کند: _store, _body, _err, self._moss, _audio_dir.
         store = _store(request, store_id, write=False)
         d = _body(request)
         text = str(d.get("text") or "").strip()[:600]
@@ -302,24 +284,20 @@ class ListenView(APIView):
 
 
 class ListenResultView(APIView):
-    """ViewSet/APIِ «ListenResultView»
-
-    متدها: get.
-    مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/listen/<str:token>/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای ثبتِ نتیجهٔ «گوش‌دادن» (ارزیابیِ شنیداریِ یک جمله)."""
+    # متدها: get.
+    # مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/listen/<str:token>/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, token):
-        """نتیجهٔ یک «بشنو» (با توکن): فایل صوتی یا وضعیتِ آماده‌نبودن.
-
-        مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/listen/<str:token>/.
-        ورودی: request, store_id, token؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: ComputeJob.
-        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
-        خطا: Http404.
-        فراخوانی می‌کند: _store, _audio_dir.
-        """
+        """نتیجهٔ یک «بشنو» (با توکن): فایل صوتی یا وضعیتِ آماده‌نبودن."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/listen/<str:token>/.
+        # ورودی: request, store_id, token؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: ComputeJob.
+        # اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        # خطا: Http404.
+        # فراخوانی می‌کند: _store, _audio_dir.
         store = _store(request, store_id, write=False)
         from apps.compute import services as compute
         from apps.compute.models import ComputeJob
@@ -349,22 +327,18 @@ class ListenResultView(APIView):
 
 
 class AudioFileView(APIView):
-    """ViewSet/APIِ «AudioFileView»
-
-    متدها: get.
-    مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/audio/<str:name>.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «AudioFileView» — GET: فایلِ صوتیِ ساخته‌شده (name) را می‌فرستد."""
+    # متدها: get.
+    # مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/audio/<str:name>.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, name):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/audio/<str:name>.
-        ورودی: request, store_id, name؛ خروجی: FileResponse(…).
-        خطا: Http404.
-        فراخوانی می‌کند: _store, _audio_dir.
-        """
+        """GET: فایلِ صوتیِ ساخته‌شده (name) را می‌فرستد."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/audio/<str:name>.
+        # ورودی: request, store_id, name؛ خروجی: FileResponse(…).
+        # خطا: Http404.
+        # فراخوانی می‌کند: _store, _audio_dir.
         store = _store(request, store_id, write=False)
         if not re.fullmatch(r"[0-9a-f]{12}\.(wav|mp3)", name):
             raise Http404
@@ -377,21 +351,17 @@ class AudioFileView(APIView):
 # ------------------------------------------------------------------ lexicon
 
 class SharedView(APIView):
-    """ViewSet/APIِ «SharedView»
-
-    متدها: get.
-    مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/shared/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «SharedView» — GET: دادهٔ مشترکِ تلفظ برای همهٔ فروشگاه‌ها (فقط‌خواندنی)"""
+    # متدها: get.
+    # مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/shared/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/shared/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        فراخوانی می‌کند: _store.
-        """
+        """GET: دادهٔ مشترکِ تلفظ برای همهٔ فروشگاه‌ها (فقط‌خواندنی)."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/shared/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # فراخوانی می‌کند: _store.
         _store(request, store_id, write=False)
         q = request.query_params
         try:
@@ -403,22 +373,18 @@ class SharedView(APIView):
 
 
 class LexiconView(APIView):
-    """ViewSet/APIِ «LexiconView»
-
-    متدها: get, post.
-    مسیر: GET / POST /api/v1/stores/<int:store_id>/pronunciation/lexicon/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «LexiconView» — GET: فرهنگِ (lexicon) تلفظِ فروشگاه ؛ POST: واژهٔ تازه به فرهنگِ تلفظ اضافه می‌کند."""
+    # متدها: get, post.
+    # مسیر: GET / POST /api/v1/stores/<int:store_id>/pronunciation/lexicon/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/lexicon/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: LexiconEntry.
-        فراخوانی می‌کند: _store.
-        """
+        """GET: فرهنگِ (lexicon) تلفظِ فروشگاه."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/lexicon/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: LexiconEntry.
+        # فراخوانی می‌کند: _store.
         store = _store(request, store_id, write=False)
         scope = request.query_params.get("scope", "store")
         qs = LexiconEntry.objects.filter(store=store) if scope == "store" else LexiconEntry.objects.filter(store__isnull=True)
@@ -428,12 +394,10 @@ class LexiconView(APIView):
         return Response({"scope": scope, "rows": [svc.entry_dict(e) for e in qs.order_by("word")[:500]]})
 
     def post(self, request, store_id):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/pronunciation/lexicon/.
-        ورودی: request, store_id؛ خروجی: Response(…) | _err(…).
-        فراخوانی می‌کند: _store, _body, _err.
-        """
+        """POST: واژهٔ تازه به فرهنگِ تلفظ اضافه می‌کند."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/pronunciation/lexicon/.
+        # ورودی: request, store_id؛ خروجی: Response(…) | _err(…).
+        # فراخوانی می‌کند: _store, _body, _err.
         store = _store(request, store_id)
         d = _body(request)
         target = store
@@ -450,12 +414,10 @@ class LexiconView(APIView):
 
 
 class LexiconItemView(APIView):
-    """ViewSet/APIِ «LexiconItemView»
-
-    متدها: _row, patch, delete.
-    مسیر: DELETE / PATCH /api/v1/stores/<int:store_id>/pronunciation/lexicon/<int:pk>/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «LexiconItemView» — PATCH: یک واژهٔ فرهنگ را ویرایش می‌کند ؛ DELETE: یک واژهٔ فرهنگ را حذف می‌کند."""
+    # متدها: _row, patch, delete.
+    # مسیر: DELETE / PATCH /api/v1/stores/<int:store_id>/pronunciation/lexicon/<int:pk>/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def _row(self, request, store, pk):
@@ -471,14 +433,12 @@ class LexiconItemView(APIView):
         return row
 
     def patch(self, request, store_id, pk):
-        """پاسخ به درخواستِ PATCH
-
-        مسیر: PATCH /api/v1/stores/<int:store_id>/pronunciation/lexicon/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | _err(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        خطا: Http404.
-        فراخوانی می‌کند: _store, self._row, _body, _err.
-        """
+        """PATCH: یک واژهٔ فرهنگ را ویرایش می‌کند."""
+        # مسیر: PATCH /api/v1/stores/<int:store_id>/pronunciation/lexicon/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | _err(…).
+        # اثر جانبی: نوشتن در دیتابیس.
+        # خطا: Http404.
+        # فراخوانی می‌کند: _store, self._row, _body, _err.
         store = _store(request, store_id)
         row = self._row(request, store, pk)
         if row is None:
@@ -496,14 +456,12 @@ class LexiconItemView(APIView):
         return Response(svc.entry_dict(row))
 
     def delete(self, request, store_id, pk):
-        """پاسخ به درخواستِ DELETE
-
-        مسیر: DELETE /api/v1/stores/<int:store_id>/pronunciation/lexicon/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        خطا: Http404.
-        فراخوانی می‌کند: _store, self._row.
-        """
+        """DELETE: یک واژهٔ فرهنگ را حذف می‌کند."""
+        # مسیر: DELETE /api/v1/stores/<int:store_id>/pronunciation/lexicon/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # اثر جانبی: نوشتن در دیتابیس.
+        # خطا: Http404.
+        # فراخوانی می‌کند: _store, self._row.
         store = _store(request, store_id)
         row = self._row(request, store, pk)
         if row is None:
@@ -515,22 +473,18 @@ class LexiconItemView(APIView):
 # ------------------------------------------------------------------ problems
 
 class ProblemsView(APIView):
-    """ViewSet/APIِ «ProblemsView»
-
-    متدها: get, post.
-    مسیر: GET / POST /api/v1/stores/<int:store_id>/pronunciation/problems/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «ProblemsView» — GET: فهرستِ واژه‌های مشکل‌دارِ تلفظ ؛ POST: واژهٔ مشکل‌دارِ تازه ثبت می‌کند."""
+    # متدها: get, post.
+    # مسیر: GET / POST /api/v1/stores/<int:store_id>/pronunciation/problems/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/problems/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: ProblemWord.
-        فراخوانی می‌کند: _store.
-        """
+        """GET: فهرستِ واژه‌های مشکل‌دارِ تلفظ."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/problems/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: ProblemWord.
+        # فراخوانی می‌کند: _store.
         store = _store(request, store_id, write=False)
         st = request.query_params.get("status", "open")
         svc.refresh_problems(store)
@@ -540,13 +494,11 @@ class ProblemsView(APIView):
         return Response({"rows": [svc.problem_dict(p) for p in qs[:300]]})
 
     def post(self, request, store_id):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/pronunciation/problems/.
-        ورودی: request, store_id؛ خروجی: Response(…) | _err(…).
-        مدل‌ها ⇐ خواندن: ProblemWord.
-        فراخوانی می‌کند: _store, _body, _err.
-        """
+        """POST: واژهٔ مشکل‌دارِ تازه ثبت می‌کند."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/pronunciation/problems/.
+        # ورودی: request, store_id؛ خروجی: Response(…) | _err(…).
+        # مدل‌ها ⇐ خواندن: ProblemWord.
+        # فراخوانی می‌کند: _store, _body, _err.
         store = _store(request, store_id)
         d = _body(request)
         word = str(d.get("word") or "").strip()
@@ -559,24 +511,20 @@ class ProblemsView(APIView):
 
 
 class ProblemItemView(APIView):
-    """ViewSet/APIِ «ProblemItemView»
-
-    متدها: patch, delete.
-    مسیر: DELETE / PATCH /api/v1/stores/<int:store_id>/pronunciation/problems/<int:pk>/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «ProblemItemView» — PATCH: یک واژهٔ مشکل‌دار را ویرایش می‌کند ؛ DELETE: یک واژهٔ مشکل‌دار را حذف می‌کند."""
+    # متدها: patch, delete.
+    # مسیر: DELETE / PATCH /api/v1/stores/<int:store_id>/pronunciation/problems/<int:pk>/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, store_id, pk):
-        """پاسخ به درخواستِ PATCH
-
-        مسیر: PATCH /api/v1/stores/<int:store_id>/pronunciation/problems/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | _err(…).
-        مدل‌ها ⇐ خواندن: ProblemWord.
-        اثر جانبی: نوشتن در دیتابیس.
-        خطا: Http404.
-        فراخوانی می‌کند: _store, _body, _err.
-        """
+        """PATCH: یک واژهٔ مشکل‌دار را ویرایش می‌کند."""
+        # مسیر: PATCH /api/v1/stores/<int:store_id>/pronunciation/problems/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | _err(…).
+        # مدل‌ها ⇐ خواندن: ProblemWord.
+        # اثر جانبی: نوشتن در دیتابیس.
+        # خطا: Http404.
+        # فراخوانی می‌کند: _store, _body, _err.
         store = _store(request, store_id)
         row = ProblemWord.objects.filter(store=store, pk=pk).first()
         if row is None:
@@ -595,14 +543,12 @@ class ProblemItemView(APIView):
         return Response({"problem": svc.problem_dict(row)})
 
     def delete(self, request, store_id, pk):
-        """پاسخ به درخواستِ DELETE
-
-        مسیر: DELETE /api/v1/stores/<int:store_id>/pronunciation/problems/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        مدل‌ها ⇐ نوشتن: ProblemWord.
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: _store.
-        """
+        """DELETE: یک واژهٔ مشکل‌دار را حذف می‌کند."""
+        # مسیر: DELETE /api/v1/stores/<int:store_id>/pronunciation/problems/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # مدل‌ها ⇐ نوشتن: ProblemWord.
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: _store.
         store = _store(request, store_id)
         ProblemWord.objects.filter(store=store, pk=pk).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -616,12 +562,10 @@ class EzafeCheckView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/ezafe-check/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        فراخوانی می‌کند: _store.
-        """
+        """GET: ایزافه‌های خودکارِ غلط/جاافتاده روی جمله‌های بازاریابیِ بازبینی‌شده با دست."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/ezafe-check/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # فراخوانی می‌کند: _store.
         _store(request, store_id, write=False)
         return Response(svc.ezafe_check())
 
@@ -629,22 +573,18 @@ class EzafeCheckView(APIView):
 # ------------------------------------------------------------------ eval
 
 class EvalListView(APIView):
-    """ViewSet/APIِ «EvalListView»
-
-    متدها: get, post.
-    مسیر: GET / POST /api/v1/stores/<int:store_id>/pronunciation/eval/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «EvalListView» — GET: فهرستِ ارزیابی‌های تلفظ ؛ POST: ارزیابیِ تلفظِ تازه می‌سازد."""
+    # متدها: get, post.
+    # مسیر: GET / POST /api/v1/stores/<int:store_id>/pronunciation/eval/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/eval/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: EvalRun.
-        فراخوانی می‌کند: _store.
-        """
+        """GET: فهرستِ ارزیابی‌های تلفظ."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/eval/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: EvalRun.
+        # فراخوانی می‌کند: _store.
         store = _store(request, store_id, write=False)
         svc.seed_baseline()
         evalrun.advance(limit=3)
@@ -652,12 +592,10 @@ class EvalListView(APIView):
         return Response({"runs": [svc.run_dict(r) for r in qs], "tags": fa_pron.eval_set.TAGS})
 
     def post(self, request, store_id):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/pronunciation/eval/.
-        ورودی: request, store_id؛ خروجی: Response(…) | _err(…).
-        فراخوانی می‌کند: _store, _body, _err.
-        """
+        """POST: ارزیابیِ تلفظِ تازه می‌سازد."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/pronunciation/eval/.
+        # ورودی: request, store_id؛ خروجی: Response(…) | _err(…).
+        # فراخوانی می‌کند: _store, _body, _err.
         store = _store(request, store_id)
         d = _body(request)
         sample = "full" if d.get("sample") == "full" else "quick"
@@ -671,23 +609,19 @@ class EvalListView(APIView):
 
 
 class EvalItemView(APIView):
-    """ViewSet/APIِ «EvalItemView»
-
-    متدها: get, delete.
-    مسیر: DELETE / GET /api/v1/stores/<int:store_id>/pronunciation/eval/<int:pk>/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «EvalItemView» — GET: یک ارزیابیِ تلفظ ؛ DELETE: یک ارزیابیِ تلفظ را حذف می‌کند."""
+    # متدها: get, delete.
+    # مسیر: DELETE / GET /api/v1/stores/<int:store_id>/pronunciation/eval/<int:pk>/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/eval/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: EvalRun.
-        خطا: Http404.
-        فراخوانی می‌کند: _store.
-        """
+        """GET: یک ارزیابیِ تلفظ."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/eval/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: EvalRun.
+        # خطا: Http404.
+        # فراخوانی می‌کند: _store.
         store = _store(request, store_id, write=False)
         run = EvalRun.objects.filter(Q(store=store) | Q(store__isnull=True), pk=pk).first()
         if run is None:
@@ -697,14 +631,12 @@ class EvalItemView(APIView):
         return Response(svc.run_dict(run, rows=True))
 
     def delete(self, request, store_id, pk):
-        """پاسخ به درخواستِ DELETE
-
-        مسیر: DELETE /api/v1/stores/<int:store_id>/pronunciation/eval/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: EvalRun.
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: _store.
-        """
+        """DELETE: یک ارزیابیِ تلفظ را حذف می‌کند."""
+        # مسیر: DELETE /api/v1/stores/<int:store_id>/pronunciation/eval/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: EvalRun.
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: _store.
         store = _store(request, store_id)
         for run in EvalRun.objects.filter(pk=pk, store=store, baseline=False):
             svc.remove_run_files(run.pk)                  # the run's audio files go with it
@@ -754,42 +686,34 @@ def load_sample_sets(store_id) -> list[dict]:
 
 
 class SamplesView(APIView):
-    """ViewSet/APIِ «SamplesView»
-
-    متدها: get.
-    مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/samples/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «SamplesView» — GET: نمونه‌های صوتیِ تلفظ."""
+    # متدها: get.
+    # مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/samples/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/samples/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        فراخوانی می‌کند: _store, load_sample_sets.
-        """
+        """GET: نمونه‌های صوتیِ تلفظ."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/samples/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # فراخوانی می‌کند: _store, load_sample_sets.
         _store(request, store_id, write=False)
         return Response({"sets": load_sample_sets(store_id)})
 
 
 class SampleFileView(APIView):
-    """ViewSet/APIِ «SampleFileView»
-
-    متدها: get.
-    مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/samples/<str:set_id>/<str:name>.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «SampleFileView» — GET: فایلِ یکی از نمونه‌های صوتی (set_id، name) را می‌فرستد."""
+    # متدها: get.
+    # مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/samples/<str:set_id>/<str:name>.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, set_id, name):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/samples/<str:set_id>/<str:name>.
-        ورودی: request, store_id, set_id, name؛ خروجی: FileResponse(…).
-        خطا: Http404.
-        فراخوانی می‌کند: _store, samples_root.
-        """
+        """GET: فایلِ یکی از نمونه‌های صوتی (set_id، name) را می‌فرستد."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/pronunciation/samples/<str:set_id>/<str:name>.
+        # ورودی: request, store_id, set_id, name؛ خروجی: FileResponse(…).
+        # خطا: Http404.
+        # فراخوانی می‌کند: _store, samples_root.
         _store(request, store_id, write=False)
         if not _SET_ID.match(set_id) or not _SAMPLE_FILE.match(name):
             raise Http404

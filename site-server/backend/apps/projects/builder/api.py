@@ -194,12 +194,10 @@ def bootstrap(request, slug):
 # ─────────────────────────────── سند
 @studio_api('PUT', 'POST')
 def design_save(request, slug):
-    """ذخیرهٔ «design»
-
-    مسیر: POST / PUT /api/v1/studio/projects/<slug:slug>/builder/design/.
-    ورودی: request, slug؛ خروجی: Response(…) | bad(…) | g.
-    فراخوانی می‌کند: _project, _guard, _target.
-    """
+    """PUT/POST: طرحِ دیداریِ سایت را ذخیره می‌کند."""
+    # مسیر: POST / PUT /api/v1/studio/projects/<slug:slug>/builder/design/.
+    # ورودی: request, slug؛ خروجی: Response(…) | bad(…) | g.
+    # فراخوانی می‌کند: _project, _guard, _target.
     p = _project(slug)
     g = _guard(p)
     if g:
@@ -217,12 +215,10 @@ def design_save(request, slug):
 
 @studio_api('POST')
 def render_canvas(request, slug):
-    """ساختِ خروجیِ «canvas»
-
-    مسیر: POST /api/v1/studio/projects/<slug:slug>/builder/render/.
-    ورودی: request, slug؛ خروجی: Response(…) | bad(…) | g.
-    فراخوانی می‌کند: _project, _guard, _target, _theme_json, _clean_menu, _theme_row.
-    """
+    """POST: بومِ طرح را رندر می‌کند (HTML/پیش‌نمایش)."""
+    # مسیر: POST /api/v1/studio/projects/<slug:slug>/builder/render/.
+    # ورودی: request, slug؛ خروجی: Response(…) | bad(…) | g.
+    # فراخوانی می‌کند: _project, _guard, _target, _theme_json, _clean_menu, _theme_row.
     p = _project(slug)
     g = _guard(p)
     if g:
@@ -239,12 +235,10 @@ def render_canvas(request, slug):
 
 @studio_api('POST')
 def publish(request, slug):
-    """انتشار (متدِ «publish»)
-
-    مسیر: POST /api/v1/studio/projects/<slug:slug>/builder/publish/.
-    ورودی: request, slug؛ خروجی: Response(…) | bad(…) | g.
-    فراخوانی می‌کند: _project, _guard, _target, _pages_json, _preview, _version_json.
-    """
+    """POST: سایتِ ساخته‌شده با ویرایشگرِ دیداری را منتشر می‌کند. (متدِ «publish»)"""
+    # مسیر: POST /api/v1/studio/projects/<slug:slug>/builder/publish/.
+    # ورودی: request, slug؛ خروجی: Response(…) | bad(…) | g.
+    # فراخوانی می‌کند: _project, _guard, _target, _pages_json, _preview, _version_json.
     p = _project(slug)
     g = _guard(p)
     if g:
@@ -488,13 +482,11 @@ def page_starter(request, slug, pk):
 
 @studio_api('POST', 'PUT')
 def page_meta(request, slug, pk):
-    """فراداده‌یِ «page»
-
-    مسیر: POST / PUT /api/v1/studio/projects/<slug:slug>/builder/pages/<int:pk>/meta/.
-    ورودی: request, slug, pk؛ خروجی: Response(…).
-    اثر جانبی: نوشتن در دیتابیس.
-    فراخوانی می‌کند: _project, _pages_json.
-    """
+    """POST/PUT: فراداده‌ی (عنوان، سئو و…) یک صفحه را ثبت می‌کند."""
+    # مسیر: POST / PUT /api/v1/studio/projects/<slug:slug>/builder/pages/<int:pk>/meta/.
+    # ورودی: request, slug, pk؛ خروجی: Response(…).
+    # اثر جانبی: نوشتن در دیتابیس.
+    # فراخوانی می‌کند: _project, _pages_json.
     p = _project(slug)
     page = get_object_or_404(Page, pk=pk, project=p)
     title = str(request.data.get('title') or '').strip()
@@ -545,13 +537,11 @@ def _clean_menu(rows, p, depth=0):
 
 @studio_api('GET', 'PUT', 'POST')
 def theme_detail(request, slug):
-    """جزئیات و ویرایشِ «theme»
-
-    مسیر: GET / POST / PUT /api/v1/studio/projects/<slug:slug>/builder/theme/.
-    ورودی: request, slug؛ خروجی: Response(…) | g.
-    اثر جانبی: نوشتن در دیتابیس.
-    فراخوانی می‌کند: _project, _guard, _theme_row, _theme_json, _clean_menu.
-    """
+    """GET/PUT/POST: تمِ سایت (رنگ‌ها و فونت‌ها) را می‌خواند یا ذخیره می‌کند."""
+    # مسیر: GET / POST / PUT /api/v1/studio/projects/<slug:slug>/builder/theme/.
+    # ورودی: request, slug؛ خروجی: Response(…) | g.
+    # اثر جانبی: نوشتن در دیتابیس.
+    # فراخوانی می‌کند: _project, _guard, _theme_row, _theme_json, _clean_menu.
     p = _project(slug)
     g = _guard(p)
     if g:
@@ -644,13 +634,11 @@ def ai_context_preview(request, slug):
 # ─────────────────────────────── رسانه
 @studio_api('GET', 'POST')
 def media_list(request, slug):
-    """فهرستِ «media»
-
-    مسیر: GET / POST /api/v1/studio/projects/<slug:slug>/builder/media/.
-    ورودی: request, slug؛ خروجی: Response(…) | bad(…) | g.
-    مدل‌ها ⇐ خواندن: MediaAsset.
-    فراخوانی می‌کند: _project, _guard.
-    """
+    """GET/POST: فهرستِ رسانه‌های سایت و بارگذاریِ رسانهٔ تازه."""
+    # مسیر: GET / POST /api/v1/studio/projects/<slug:slug>/builder/media/.
+    # ورودی: request, slug؛ خروجی: Response(…) | bad(…) | g.
+    # مدل‌ها ⇐ خواندن: MediaAsset.
+    # فراخوانی می‌کند: _project, _guard.
     p = _project(slug)
     g = _guard(p)
     if g:
@@ -669,13 +657,11 @@ def media_list(request, slug):
 
 @studio_api('PUT', 'POST', 'DELETE')
 def media_detail(request, slug, pk):
-    """جزئیات و ویرایشِ «media»
-
-    مسیر: DELETE / POST / PUT /api/v1/studio/projects/<slug:slug>/builder/media/<int:pk>/.
-    ورودی: request, slug, pk؛ خروجی: Response(…).
-    اثر جانبی: نوشتن در دیتابیس.
-    فراخوانی می‌کند: _project.
-    """
+    """PUT/POST/DELETE: یک رسانهٔ سایت را ویرایش یا حذف می‌کند."""
+    # مسیر: DELETE / POST / PUT /api/v1/studio/projects/<slug:slug>/builder/media/<int:pk>/.
+    # ورودی: request, slug, pk؛ خروجی: Response(…).
+    # اثر جانبی: نوشتن در دیتابیس.
+    # فراخوانی می‌کند: _project.
     p = _project(slug)
     asset = get_object_or_404(MediaAsset, pk=pk, project=p)
     if request.method == 'DELETE':
@@ -694,14 +680,12 @@ def media_detail(request, slug, pk):
 # ─────────────────────────────── بخش‌های ذخیره‌شده
 @studio_api('GET', 'POST')
 def section_list(request, slug):
-    """فهرستِ «section»
-
-    مسیر: GET / POST /api/v1/studio/projects/<slug:slug>/builder/sections/.
-    ورودی: request, slug؛ خروجی: Response(…) | bad(…) | g.
-    مدل‌ها ⇐ نوشتن: SavedSection.
-    اثر جانبی: نوشتن در دیتابیس.
-    فراخوانی می‌کند: _project, _guard, _section_json.
-    """
+    """GET/POST: فهرستِ بخش‌های (section) سایت و افزودنِ بخشِ تازه."""
+    # مسیر: GET / POST /api/v1/studio/projects/<slug:slug>/builder/sections/.
+    # ورودی: request, slug؛ خروجی: Response(…) | bad(…) | g.
+    # مدل‌ها ⇐ نوشتن: SavedSection.
+    # اثر جانبی: نوشتن در دیتابیس.
+    # فراخوانی می‌کند: _project, _guard, _section_json.
     p = _project(slug)
     g = _guard(p)
     if g:
@@ -720,13 +704,11 @@ def section_list(request, slug):
 
 @studio_api('GET', 'DELETE')
 def section_detail(request, slug, pk):
-    """جزئیات و ویرایشِ «section»
-
-    مسیر: DELETE / GET /api/v1/studio/projects/<slug:slug>/builder/sections/<int:pk>/.
-    ورودی: request, slug, pk؛ خروجی: Response(…).
-    اثر جانبی: نوشتن در دیتابیس.
-    فراخوانی می‌کند: _project, _section_json.
-    """
+    """GET/DELETE: یک بخشِ سایت را می‌خواند یا حذف می‌کند."""
+    # مسیر: DELETE / GET /api/v1/studio/projects/<slug:slug>/builder/sections/<int:pk>/.
+    # ورودی: request, slug, pk؛ خروجی: Response(…).
+    # اثر جانبی: نوشتن در دیتابیس.
+    # فراخوانی می‌کند: _project, _section_json.
     p = _project(slug)
     s = get_object_or_404(SavedSection, pk=pk, project=p)
     if request.method == 'DELETE':

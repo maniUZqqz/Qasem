@@ -239,7 +239,7 @@ def place_of(obj: Found | CrawlCandidate) -> place.Place:
 
 
 def _same_place(f: Found, c: CrawlCandidate) -> bool:
-    """تابعِ «same place»
+    """آیا یافتهٔ f و کاندیدای c به یک مکان اشاره دارند (بدونِ تضادِ شهر/مختصات)؟
 
     ورودی: f, c؛ خروجی: bool.
     فراخوانی می‌کند: place_of, _city_key.
@@ -257,7 +257,7 @@ def _same_place(f: Found, c: CrawlCandidate) -> bool:
 
 
 def _union(a: list, b: list, limit: int) -> list:
-    """تابعِ «union»
+    """دو فهرست را بدونِ تکرار به هم می‌پیوندد و به limit مورد می‌رساند.
 
     ورودی: a, b, limit؛ خروجی: list.
     """

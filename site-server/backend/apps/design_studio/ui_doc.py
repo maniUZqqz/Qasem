@@ -72,7 +72,7 @@ def _mark_blocks(node: dict) -> None:
 
 
 def _from_builder_blocks(blocks: list[dict]) -> list[dict]:
-    """تابعِ «from builder blocks»
+    """بلوک‌های سایت‌ساز را به گره‌های فریمِ UI تبدیل می‌کند.
 
     ورودی: blocks؛ خروجی: list[dict].
     فراخوانی می‌کند: _mark_blocks.
@@ -141,7 +141,7 @@ def new_doc(info, *, template: str = "landing", settings: dict | None = None, de
 # ───────────────────────────── ویرایش‌ها (ops)
 
 def _frame(data: dict, fid: str) -> dict | None:
-    """تابعِ «frame»
+    """فریمِ fid را از دادهٔ سند پیدا می‌کند؛ نبود ⇒ None.
 
     ورودی: data, fid؛ خروجی: dict | None.
     """
@@ -149,7 +149,7 @@ def _frame(data: dict, fid: str) -> dict | None:
 
 
 def _walk(nodes: list[dict]):
-    """تابعِ «walk»
+    """درختِ گره‌ها را عمقی پیمایش می‌کند و هر گره را می‌دهد (generator).
 
     ورودی: nodes؛ خروجی: generator.
     """
@@ -163,7 +163,7 @@ def _walk(nodes: list[dict]):
 def find_node(frame: dict, nid: str) -> tuple[list, int] | None:
     """(فهرستِ والد، شاخص) برای یک گره."""
     def rec(lst):
-        """تابعِ «rec»
+        """تابعِ بازگشتیِ جست‌وجوی گره در فهرستِ lst (و فرزندانش).
 
         ورودی: lst؛ خروجی: None | r | tuple(2).
         """
@@ -212,7 +212,7 @@ def clean_node(n, depth: int = 0) -> dict | None:
 
 
 def _block_family(n: dict) -> str:
-    """تابعِ «block family»
+    """خانوادهٔ یک بلوک (nav/hero/pricing…) را از نوعِ گره برمی‌گرداند.
 
     ورودی: n؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: _default_index.
@@ -351,7 +351,7 @@ def apply_ops(data: dict, ops: list[dict]) -> dict:
 
 
 def _regen_ids(nodes: list[dict]) -> None:
-    """تابعِ «regen ids»
+    """شناسهٔ همهٔ گره‌ها را (برای کپیِ یکتا) از نو می‌سازد.
 
     ورودی: nodes؛ خروجی: None.
     فراخوانی می‌کند: new_id.
@@ -420,7 +420,7 @@ def tokens_json(tokens: dict, settings: dict) -> dict:
 
 
 def tokens_css(tokens: dict, settings: dict) -> str:
-    """تابعِ «tokens css»
+    """توکن‌های طراحی را به CSS (متغیرهای :root، تمِ روشن و تیره) تبدیل می‌کند.
 
     ورودی: tokens, settings؛ خروجی: str.
     فراخوانی‌شده از: فایل‌های دیگر: design_studio/exports.py.
@@ -429,7 +429,7 @@ def tokens_css(tokens: dict, settings: dict) -> str:
     fam = lambda k: fonts.FONT_INFO.get(k, {}).get("family", "Vazirmatn")  # noqa: E731
 
     def block(sel, pal):
-        """تابعِ «block»
+        """بلوکِ متغیرهای CSS یک پالت را برای انتخابگرِ sel می‌سازد.
 
         ورودی: sel, pal؛ خروجی: str.
         """
@@ -466,7 +466,7 @@ def _unique_slug(base: str) -> str:
 
 
 def _slug_for(name: str, used: set[str], i: int) -> str:
-    """تابعِ «slug for»
+    """از نامِ فریم یک slug لاتینِ یکتا (در used) می‌سازد.
 
     ورودی: name, used, i؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: site_plan.
@@ -552,7 +552,7 @@ def to_site(data: dict, info, *, name: str = "", slug: str = "", logo_bytes: byt
             logo_ref = ""
 
     def fix(block):
-        """تابعِ «fix»
+        """پیوندهای یک بلوک را به مسیرهای صفحه‌های سایتِ ساخته‌شده تبدیل می‌کند.
 
         ورودی: block؛ خروجی: b.
         فراخوانی می‌کند: _apply_links.

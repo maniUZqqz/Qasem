@@ -17,7 +17,7 @@ AA = 3                      # بیش‌نمونه‌گیریِ شکل‌ها
 
 
 def px_per_mm(dpi: float) -> float:
-    """تابعِ «px per mm»
+    """تعدادِ پیکسل در هر میلی‌متر را برای dpi حساب می‌کند.
 
     ورودی: dpi؛ خروجی: float.
     فراخوانی‌شده از: فایل‌های دیگر: design_studio/exports.py؛ آزمون‌ها.
@@ -28,7 +28,7 @@ def px_per_mm(dpi: float) -> float:
 # ───────────────────────────── شکل‌ها
 
 def _radii(r, w: float, h: float) -> list[float]:
-    """تابعِ «radii»
+    """شعاعِ گوشه را به فهرستِ چهارتاییِ معتبر (کوچک‌تر از نصفِ ضلع) تبدیل می‌کند.
 
     ورودی: r, w, h؛ خروجی: list[float].
     فراخوانی‌شده از: همین فایل: shape_mask؛ فایل‌های دیگر: design_studio/pdf.py,
@@ -102,7 +102,7 @@ def _fill_layer(w: int, h: int, fill) -> Image.Image | None:
 
 
 def _with_alpha(layer: Image.Image, mask: Image.Image, opacity: float) -> Image.Image:
-    """تابعِ «with alpha»
+    """شفافیتِ یک لایه را با ماسک و opacity ترکیب می‌کند و لایهٔ تازه برمی‌گرداند.
 
     ورودی: layer, mask, opacity؛ خروجی: Image.Image.
     """
@@ -145,7 +145,7 @@ class Renderer:
 
     # ---- مختصات ----
     def _box(self, e: dict, ox: float, oy: float) -> tuple[int, int, int, int]:
-        """تابعِ «box»
+        """جعبهٔ پیکسلیِ عنصر (x0, y0, x1, y1) را با افستِ بوم می‌دهد؛ برای خط جعبهٔ کران‌دارِ دو سر.
 
         ورودی: e, ox, oy؛ خروجی: tuple[int, int, int, int].
         فراخوانی‌شده از: متدهای همین کلاس: _rotated, _shape, _image, _text.
@@ -156,7 +156,7 @@ class Renderer:
         return (round((x + ox) * self.s), round((y + oy) * self.s), max(1, round(w * self.s)), max(1, round(h * self.s)))
 
     def element(self, canvas: Image.Image, e: dict, ox: float, oy: float) -> None:
-        """تابعِ «element»
+        """یک عنصرِ صحنه را روی بوم می‌کشد (با چرخش، سایه و تراشِ لازم).
 
         ورودی: canvas, e, ox, oy؛ خروجی: None.
         فراخوانی می‌کند: self._rotated, self._shape, self._image, self._text, self._line.
@@ -177,7 +177,7 @@ class Renderer:
             self._line(canvas, e, ox, oy)
 
     def _rotated(self, canvas: Image.Image, e: dict, ox: float, oy: float) -> None:
-        """تابعِ «rotated»
+        """عنصرِ چرخیده را روی لایهٔ جدا می‌کشد، می‌چرخاند و روی بوم می‌گذارد.
 
         ورودی: canvas, e, ox, oy؛ خروجی: None.
         فراخوانی می‌کند: self._box, self.element, _blit.
@@ -195,7 +195,7 @@ class Renderer:
         _blit(canvas, lay, round(cx - lay.width / 2), round(cy - lay.height / 2))
 
     def _shadow(self, canvas: Image.Image, e: dict, mask: Image.Image, x: int, y: int) -> None:
-        """تابعِ «shadow»
+        """سایهٔ عنصر را با محو (blur) و ماسکش می‌سازد و روی بوم می‌گذارد.
 
         ورودی: canvas, e, mask, x, y؛ خروجی: None.
         فراخوانی می‌کند: _blit.

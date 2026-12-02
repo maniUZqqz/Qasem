@@ -127,7 +127,7 @@ def page_label(i: int, page: dict) -> str:
 
 
 def _bg_color(page: dict) -> tuple:
-    """تابعِ «bg color»
+    """رنگِ زمینهٔ صفحه را به (R, G, B) تبدیل می‌کند؛ بی‌زمینه ⇒ سفید.
 
     ورودی: page؛ خروجی: tuple.
     فراخوانی‌شده از: همین فایل: social_files.
@@ -168,7 +168,7 @@ def page_scale(b: Bundle, page: dict, params: dict) -> float:
 
 
 def pages_zip(b: Bundle, fmt: str, params: dict, progress=None) -> bytes:
-    """تابعِ «pages zip»
+    """همهٔ صفحه‌ها را با قالبِ fmt (png/jpg) رندر و در یک zip برمی‌گرداند؛ progress اختیاری است.
 
     ورودی: b, fmt, params, progress=None؛ خروجی: bytes.
     فراخوانی می‌کند: to_bytes, page_scale, page_label.
@@ -198,7 +198,7 @@ def fit_canvas(im: Image.Image, w: int, h: int, bg: tuple) -> Image.Image:
 
 
 def social_files(b: Bundle) -> dict[str, bytes]:
-    """تابعِ «social files»
+    """تصویرهای آمادهٔ شبکه‌های اجتماعی را برای صفحه‌ها می‌سازد: {نامِ فایل: بایت‌ها}.
 
     ورودی: b؛ خروجی: dict[str, bytes].
     فراخوانی می‌کند: _bg_color, to_bytes, fit_canvas, page_label.
@@ -231,7 +231,7 @@ def print_pdf(b: Bundle, params: dict | None = None, marks: bool = True) -> tupl
 
 
 def screen_pdf(b: Bundle) -> tuple[bytes, dict]:
-    """تابعِ «screen pdf»
+    """PDFِ صفحه‌نمایشی (screen) را می‌سازد و (بایت‌های PDF، فراداده) را برمی‌گرداند.
 
     ورودی: b؛ خروجی: tuple[bytes, dict].
     فراخوانی‌شده از: همین فایل: build؛ آزمون‌ها.
@@ -247,7 +247,7 @@ def screen_pdf(b: Bundle) -> tuple[bytes, dict]:
 
 
 def pptx_bytes(b: Bundle, slideshow: bool = False) -> bytes:
-    """تابعِ «pptx bytes»
+    """سند را به فایلِ PPTX تبدیل می‌کند؛ slideshow=True آن را ارائه‌ای (پخشِ خودکار) می‌کند.
 
     ورودی: b, slideshow=False؛ خروجی: bytes.
     فراخوانی‌شده از: همین فایل: build؛ فایل‌های دیگر: design_studio/selftest.py؛ آزمون‌ها.
@@ -270,7 +270,7 @@ def pptx_bytes(b: Bundle, slideshow: bool = False) -> bytes:
 
 
 def svg_files(b: Bundle, text_mode: str = "outline") -> dict[str, bytes]:
-    """تابعِ «svg files»
+    """هر صفحه را به SVG برمی‌گرداند؛ text_mode تعیین می‌کند متن‌ها outline شوند یا متن بمانند.
 
     ورودی: b, text_mode='outline'؛ خروجی: dict[str, bytes].
     فراخوانی می‌کند: page_label.
@@ -287,7 +287,7 @@ def svg_files(b: Bundle, text_mode: str = "outline") -> dict[str, bytes]:
 
 
 def source_files(b: Bundle) -> dict[str, bytes]:
-    """تابعِ «source files»
+    """فایل‌های «منبع» را می‌سازد: سندِ JSON و تصویرهایی که به آن ارجاع دارند.
 
     ورودی: b؛ خروجی: dict[str, bytes].
     """
@@ -398,7 +398,7 @@ def readme(kind: str, b: Bundle, extra: dict | None = None) -> str:
 # ───────────────────────────── ساختن
 
 def zip_of(files: dict[str, bytes]) -> bytes:
-    """تابعِ «zip of»
+    """نگاشتِ {نام: بایت} را در یک فایلِ zip می‌گذارد و بایت‌های آن را برمی‌گرداند.
 
     ورودی: files؛ خروجی: bytes.
     فراخوانی‌شده از: همین فایل: build.
@@ -516,7 +516,7 @@ def build(kind: str, b: Bundle, params: dict | None = None, progress=None) -> tu
 # ───────────────────────────── پیش‌نمایش
 
 def preview_png(b: Bundle, index: int, width: int = 900, *, styleguide: bool = False) -> bytes:
-    """تابعِ «preview png»
+    """PNGِ پیش‌نمایشِ صفحهٔ index (یا صفحهٔ راهنمای سبک) را با عرضِ width می‌سازد.
 
     ورودی: b, index, width=900, styleguide=False؛ خروجی: bytes.
     فراخوانی می‌کند: to_bytes.
@@ -528,7 +528,7 @@ def preview_png(b: Bundle, index: int, width: int = 900, *, styleguide: bool = F
 
 
 def data_root() -> Path:
-    """تابعِ «data root»
+    """پوشهٔ دادهٔ NM (NM_DATA_DIR) را برمی‌گرداند.
 
     خروجی: Path.
     """

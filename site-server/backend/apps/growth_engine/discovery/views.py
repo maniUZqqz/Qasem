@@ -51,7 +51,7 @@ class GrowthView(APIView):
 
 
 def _manual_input(serializer: ManualSerializer) -> tuple[str, dict, dict | None]:
-    """تابعِ «manual input»
+    """ورودیِ دستی را از سریالایزرِ معتبر به (منبع، دادهٔ خام، …) برای ساختِ سرنخ تبدیل می‌کند.
 
     ورودی: serializer؛ خروجی: tuple[str, dict, dict | None].
     """
@@ -65,12 +65,10 @@ class ManualCheckView(GrowthView):
     """POST /growth/discovery/manual/check/ - validation + duplicates, writes nothing."""
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/growth/discovery/manual/check/.
-        ورودی: request؛ خروجی: Response(…).
-        فراخوانی می‌کند: _manual_input.
-        """
+        """POST: ورودِ دستیِ یک مورد را فقط اعتبارسنجی و تکراری‌یابی می‌کند (چیزی نمی‌نویسد)."""
+        # مسیر: POST /api/v1/growth/discovery/manual/check/.
+        # ورودی: request؛ خروجی: Response(…).
+        # فراخوانی می‌کند: _manual_input.
         serializer = ManualSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         mode, raw, _ = _manual_input(serializer)
@@ -89,12 +87,10 @@ class ManualSubmitView(GrowthView):
     """POST /growth/discovery/manual/ - create the lead, or apply the user's merge/skip decision."""
 
     def post(self, request):
-        """ثبتِ دستیِ یک کسب‌وکار؛ تکراری ⇒ پاسخِ duplicate، نامعتبر ⇒ خطای اعتبارسنجی.
-
-        مسیر: POST /api/v1/growth/discovery/manual/.
-        ورودی: request؛ خروجی: Response(…) | validation_response(…) | duplicate_response(…).
-        فراخوانی می‌کند: _manual_input.
-        """
+        """ثبتِ دستیِ یک کسب‌وکار؛ تکراری ⇒ پاسخِ duplicate، نامعتبر ⇒ خطای اعتبارسنجی."""
+        # مسیر: POST /api/v1/growth/discovery/manual/.
+        # ورودی: request؛ خروجی: Response(…) | validation_response(…) | duplicate_response(…).
+        # فراخوانی می‌کند: _manual_input.
         serializer = ManualSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         mode, raw, resolution = _manual_input(serializer)
@@ -127,11 +123,10 @@ class CsvUploadView(GrowthView):
     throttle_classes = [GrowthUploadThrottle]
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/growth/discovery/csv/upload/.
-        ورودی: request؛ خروجی: Response(…) | validation_response(…).
-        """
+        """POST: فایلِ CSV (multipart، فیلدِ file) را می‌گیرد و شناسهٔ آپلود، سرستون‌ها، نمونه‌ها و
+        حدسِ اولیهٔ نگاشت را برمی‌گرداند."""
+        # مسیر: POST /api/v1/growth/discovery/csv/upload/.
+        # ورودی: request؛ خروجی: Response(…) | validation_response(…).
         uploaded = request.FILES.get("file")
         if uploaded is None:
             return validation_response(ValidationFailed([{"field": "file", "code": "required", "message": "فایلی فرستاده نشد."}]))
@@ -157,12 +152,10 @@ class CsvCheckView(GrowthView):
     parser_classes = [JSONParser]
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/growth/discovery/csv/check/.
-        ورودی: request؛ خروجی: Response(…) | validation_response(…).
-        فراخوانی می‌کند: _load.
-        """
+        """POST: پیش‌اجرای سطر‌به‌سطرِ CSV با نگاشتِ داده‌شده (بدونِ نوشتن در دیتابیس)."""
+        # مسیر: POST /api/v1/growth/discovery/csv/check/.
+        # ورودی: request؛ خروجی: Response(…) | validation_response(…).
+        # فراخوانی می‌کند: _load.
         serializer = CsvCheckSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -187,11 +180,9 @@ class CsvImportView(GrowthView):
     throttle_classes = [GrowthUploadThrottle]
 
     def post(self, request):
-        """شروعِ وارد کردنِ CSV (ساختِ کار و صف‌کردنِ اجرا).
-
-        مسیر: POST /api/v1/growth/discovery/csv/import/.
-        ورودی: request؛ خروجی: Response(…) | validation_response(…).
-        """
+        """شروعِ وارد کردنِ CSV (ساختِ کار و صف‌کردنِ اجرا)."""
+        # مسیر: POST /api/v1/growth/discovery/csv/import/.
+        # ورودی: request؛ خروجی: Response(…) | validation_response(…).
         serializer = CsvImportSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -220,39 +211,31 @@ class ProviderListView(GrowthView):
     """GET - every provider: what it is, whether it is ready, its categories, its non-secret settings, which secrets are SET (never their values)."""
 
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/growth/discovery/providers/.
-        ورودی: request؛ خروجی: Response(…).
-        """
+        """GET: همهٔ ارائه‌دهنده‌ها: چه هستند، آماده‌اند یا نه، دسته‌ها و تنظیماتِ غیرِ محرمانه‌شان."""
+        # مسیر: GET /api/v1/growth/discovery/providers/.
+        # ورودی: request؛ خروجی: Response(…).
         return Response({"providers": providers_config.snapshot_all()})
 
 
 class ProviderDetailView(GrowthView):
-    """ViewSet/APIِ «ProviderDetailView»
-
-    متدها: get, patch.
-    مسیر: GET / PATCH /api/v1/growth/discovery/providers/<str:key>/.
-    """
+    """نمای یک ارائه‌دهنده (provider) در کشف: خواندن و ویرایشِ تنظیماتِ غیرمحرمانهٔ آن."""
+    # متدها: get, patch.
+    # مسیر: GET / PATCH /api/v1/growth/discovery/providers/<str:key>/.
     parser_classes = [JSONParser]
 
     def get(self, request, key):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/growth/discovery/providers/<str:key>/.
-        ورودی: request, key؛ خروجی: Response(…).
-        """
+        """GET: وضعیت، دسته‌ها و تنظیماتِ غیرمحرمانهٔ یک ارائه‌دهنده (با کلیدِ key)."""
+        # مسیر: GET /api/v1/growth/discovery/providers/<str:key>/.
+        # ورودی: request, key؛ خروجی: Response(…).
         try:
             return Response(providers_config.snapshot(providers_config.provider_or_404(key)))
         except providers_config.UnknownProvider:
             return Response({"code": "not_found", "detail": "این منبع وجود ندارد."}, status=status.HTTP_404_NOT_FOUND)
 
     def patch(self, request, key):
-        """پاسخ به درخواستِ PATCH
-
-        مسیر: PATCH /api/v1/growth/discovery/providers/<str:key>/.
-        ورودی: request, key؛ خروجی: Response(…) | validation_response(…).
-        """
+        """PATCH: تنظیماتِ یک ارائه‌دهنده را (طبقِ ProviderUpdateSerializer) به‌روز می‌کند."""
+        # مسیر: PATCH /api/v1/growth/discovery/providers/<str:key>/.
+        # ورودی: request, key؛ خروجی: Response(…) | validation_response(…).
         try:
             provider = providers_config.provider_or_404(key)
         except providers_config.UnknownProvider:
@@ -273,11 +256,10 @@ class SearchCheckView(GrowthView):
     throttle_classes = [GrowthUploadThrottle]
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/growth/discovery/search/check/.
-        ورودی: request؛ خروجی: validation_response(…) | Response(…).
-        """
+        """POST: درخواستِ جست‌وجو را اعتبارسنجی و شهر را (برای ارائه‌دهندهٔ نقشه) پیدا می‌کند؛ چیزی
+        شروع نمی‌کند."""
+        # مسیر: POST /api/v1/growth/discovery/search/check/.
+        # ورودی: request؛ خروجی: validation_response(…) | Response(…).
         serializer = SearchRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
@@ -293,11 +275,10 @@ class SearchStartView(GrowthView):
     throttle_classes = [GrowthUploadThrottle]
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/growth/discovery/search/.
-        ورودی: request؛ خروجی: Response(…) | validation_response(…).
-        """
+        """POST: کارِ جست‌وجو را می‌سازد (۲۰۲)؛ کار از ارائه‌دهنده می‌پرسد و هر پاسخ را مثلِ ورودِ
+        دستی ثبت می‌کند."""
+        # مسیر: POST /api/v1/growth/discovery/search/.
+        # ورودی: request؛ خروجی: Response(…) | validation_response(…).
         serializer = SearchRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
@@ -313,18 +294,14 @@ class SearchStartView(GrowthView):
 
 
 class JobListView(GrowthView):
-    """ViewSet/APIِ «JobListView»
-
-    متدها: get.
-    مسیر: GET /api/v1/growth/discovery/jobs/.
-    """
+    """نمای فهرستِ کارهای کشف (جست‌وجو/وارد کردنِ CSV)."""
+    # متدها: get.
+    # مسیر: GET /api/v1/growth/discovery/jobs/.
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/growth/discovery/jobs/.
-        ورودی: request؛ خروجی: get_paginated_response(…).
-        مدل‌ها ⇐ خواندن: DiscoveryJob.
-        """
+        """GET: فهرستِ کارهای کشف با صفحه‌بندی (تازه‌ترین اول)."""
+        # مسیر: GET /api/v1/growth/discovery/jobs/.
+        # ورودی: request؛ خروجی: get_paginated_response(…).
+        # مدل‌ها ⇐ خواندن: DiscoveryJob.
         queryset = DiscoveryJob.objects.select_related("created_by")
         paginator = GrowthPagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
@@ -332,18 +309,14 @@ class JobListView(GrowthView):
 
 
 class JobDetailView(GrowthView):
-    """ViewSet/APIِ «JobDetailView»
-
-    متدها: get.
-    مسیر: GET /api/v1/growth/discovery/jobs/<int:pk>/.
-    """
+    """نمای جزئیاتِ یک کارِ کشف."""
+    # متدها: get.
+    # مسیر: GET /api/v1/growth/discovery/jobs/<int:pk>/.
     def get(self, request, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/growth/discovery/jobs/<int:pk>/.
-        ورودی: request, pk؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: DiscoveryJob.
-        """
+        """GET: جزئیاتِ یک کارِ کشف (وضعیت، شمارنده‌ها، خطاها)."""
+        # مسیر: GET /api/v1/growth/discovery/jobs/<int:pk>/.
+        # ورودی: request, pk؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: DiscoveryJob.
         job = get_object_or_404(DiscoveryJob.objects.select_related("created_by"), pk=pk)
         return Response(JobSerializer(job).data)
 
@@ -352,12 +325,10 @@ class JobRowsView(GrowthView):
     """GET ?status=error|duplicate|merged|skipped|created - the row-level report."""
 
     def get(self, request, pk):
-        """ردیف‌های یک کارِ کشف با صفحه‌بندی.
-
-        مسیر: GET /api/v1/growth/discovery/jobs/<int:pk>/rows/.
-        ورودی: request, pk؛ خروجی: get_paginated_response(…).
-        مدل‌ها ⇐ خواندن: Lead.
-        """
+        """ردیف‌های یک کارِ کشف با صفحه‌بندی."""
+        # مسیر: GET /api/v1/growth/discovery/jobs/<int:pk>/rows/.
+        # ورودی: request, pk؛ خروجی: get_paginated_response(…).
+        # مدل‌ها ⇐ خواندن: Lead.
         job = get_object_or_404(DiscoveryJob, pk=pk)
         queryset = job.rows.all()
         wanted = request.query_params.get("status")
@@ -386,17 +357,13 @@ class JobRowsView(GrowthView):
 
 
 class JobErrorsCsvView(GrowthView):
-    """ViewSet/APIِ «JobErrorsCsvView»
-
-    متدها: get.
-    مسیر: GET /api/v1/growth/discovery/jobs/<int:pk>/errors.csv.
-    """
+    """نمای دانلودِ خطاهای یک کارِ کشف به‌صورتِ CSV."""
+    # متدها: get.
+    # مسیر: GET /api/v1/growth/discovery/jobs/<int:pk>/errors.csv.
     def get(self, request, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/growth/discovery/jobs/<int:pk>/errors.csv.
-        ورودی: request, pk؛ خروجی: response.
-        """
+        """GET: خطاهای سطرهای رد‌شدهٔ یک کارِ کشف را به‌صورتِ فایلِ CSV می‌فرستد."""
+        # مسیر: GET /api/v1/growth/discovery/jobs/<int:pk>/errors.csv.
+        # ورودی: request, pk؛ خروجی: response.
         job = get_object_or_404(DiscoveryJob, pk=pk)
         response = StreamingHttpResponse(csv_import.errors_csv_stream(job), content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = f'attachment; filename="import-{job.pk}-errors.csv"'
@@ -405,34 +372,26 @@ class JobErrorsCsvView(GrowthView):
 
 
 class JobCancelView(GrowthView):
-    """ViewSet/APIِ «JobCancelView»
-
-    متدها: post.
-    مسیر: POST /api/v1/growth/discovery/jobs/<int:pk>/cancel/.
-    """
+    """نمای لغوِ یک کارِ کشف."""
+    # متدها: post.
+    # مسیر: POST /api/v1/growth/discovery/jobs/<int:pk>/cancel/.
     def post(self, request, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/growth/discovery/jobs/<int:pk>/cancel/.
-        ورودی: request, pk؛ خروجی: Response(…).
-        """
+        """POST: لغوِ کارِ کشف را درخواست می‌کند و کارِ به‌روز را برمی‌گرداند."""
+        # مسیر: POST /api/v1/growth/discovery/jobs/<int:pk>/cancel/.
+        # ورودی: request, pk؛ خروجی: Response(…).
         job = get_object_or_404(DiscoveryJob, pk=pk)
         job = csv_import.request_cancel(job)
         return Response(JobSerializer(job).data)
 
 
 class JobResumeView(GrowthView):
-    """ViewSet/APIِ «JobResumeView»
-
-    متدها: post.
-    مسیر: POST /api/v1/growth/discovery/jobs/<int:pk>/resume/.
-    """
+    """نمای ادامهٔ یک کارِ کشفِ متوقف‌شده."""
+    # متدها: post.
+    # مسیر: POST /api/v1/growth/discovery/jobs/<int:pk>/resume/.
     def post(self, request, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/growth/discovery/jobs/<int:pk>/resume/.
-        ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
-        """
+        """POST: کارِ کشفِ متوقف یا ناتمام را از ادامه می‌اندازد؛ اگر قابلِ ادامه نباشد خطا می‌دهد."""
+        # مسیر: POST /api/v1/growth/discovery/jobs/<int:pk>/resume/.
+        # ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
         job = get_object_or_404(DiscoveryJob, pk=pk)
         if not csv_import.prepare_resume(job):
             return validation_response(
@@ -449,11 +408,9 @@ class JobResolveView(GrowthView):
     parser_classes = [JSONParser]
 
     def post(self, request, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/growth/discovery/jobs/<int:pk>/resolve/.
-        ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
-        """
+        """POST: تکراری‌های یک کارِ وارد کردن را حل می‌کند (action: merge|skip روی ردیف‌های مشخص یا همه)."""
+        # مسیر: POST /api/v1/growth/discovery/jobs/<int:pk>/resolve/.
+        # ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
         job = get_object_or_404(DiscoveryJob, pk=pk)
         serializer = ResolveSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

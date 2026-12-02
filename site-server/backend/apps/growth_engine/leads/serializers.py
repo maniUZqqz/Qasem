@@ -54,7 +54,7 @@ class ContactSerializer(serializers.ModelSerializer):
 
 
 def _primary(contacts, kind: str) -> str:
-    """تابعِ «primary»
+    """مقدارِ نخستین راهِ تماس از نوعِ kind؛ نبود ⇒ رشتهٔ خالی.
 
     ورودی: contacts, kind؛ خروجی: str.
     """
@@ -88,7 +88,7 @@ class LeadListSerializer(serializers.ModelSerializer):
         return scoring.score(obj, self._all_contacts(obj), suppressed=obj.pk in self.context.get("suppressed_ids", ()))
 
     def _all_contacts(self, obj):
-        """تابعِ «all contacts»
+        """همهٔ راه‌های تماسِ سرنخ را (از پیش‌واکشی‌شده یا پایگاه) برمی‌گرداند.
 
         ورودی: obj؛ خروجی: cached.
         فراخوانی‌شده از: متدهای همین کلاس: get_reach.
@@ -108,7 +108,7 @@ class LeadListSerializer(serializers.ModelSerializer):
         return nz.country_name_fa(obj.country) if obj.country else ""
 
     def _contacts(self, obj):
-        """تابعِ «contacts»
+        """راه‌های تماسِ سرنخ را (از پیش‌واکشی‌شده یا پایگاه) برای فهرست می‌دهد.
 
         ورودی: obj؛ خروجی: cached.
         فراخوانی‌شده از: متدهای همین کلاس: get_phone, get_email.
@@ -225,7 +225,7 @@ class LeadDetailSerializer(LeadListSerializer):
         return obj.notes.count()
 
     def _contacts(self, obj):
-        """تابعِ «contacts»
+        """راه‌های تماسِ سرنخ را به‌صورتِ فهرست برمی‌گرداند.
 
         ورودی: obj؛ خروجی: list(…).
         """

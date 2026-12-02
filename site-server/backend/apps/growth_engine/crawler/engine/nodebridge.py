@@ -54,7 +54,7 @@ def capable(kind: str) -> bool:
 
 
 def online(kind: str) -> bool:
-    """تابعِ «online»
+    """آیا نودِ پردازش برای نوعِ کارِ kind آنلاین است؟ خطا ⇒ False.
 
     ورودی: kind؛ خروجی: bool.
     """
@@ -139,7 +139,7 @@ def read_sites(job: ComputeJob, name: str = "pages.jsonl.gz") -> list[dict]:
 
 
 def stamp() -> str:
-    """تابعِ «stamp»
+    """زمانِ فعلی را به‌صورتِ ISO (بدونِ میلی‌ثانیه) می‌دهد.
 
     خروجی: str.
     """

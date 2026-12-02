@@ -39,7 +39,7 @@ def visible_text(html: str, limit: int = MAX_TEXT) -> str:
 
 
 def _json_ld(soup: BeautifulSoup) -> list[dict]:
-    """تابعِ «json ld»
+    """دادهٔ ساخت‌یافتهٔ JSON-LD صفحه را به فهرستِ dict درمی‌آورد.
 
     ورودی: soup؛ خروجی: list[dict].
     فراخوانی‌شده از: همین فایل: find_hours؛ فایل‌های دیگر:

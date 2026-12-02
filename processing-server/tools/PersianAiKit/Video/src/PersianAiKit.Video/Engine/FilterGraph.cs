@@ -1,3 +1,5 @@
+// FilterGraph.cs - از دستورِ ویرایشِ ویدیو گرافِ فیلترِ ffmpeg می‌سازد؛ نوعِ رندر (RenderKind): فریم، پیش‌نمایش یا خروجیِ نهایی.
+// نتیجهٔ پاسِ اولِ loudnorm (LoudnessMeasure) را برای هم‌سطح‌سازیِ دقیقِ پاسِ دوم نگه می‌دارد.
 using System.Globalization;
 using System.Text;
 using System.Text.Json;

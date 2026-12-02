@@ -20,7 +20,7 @@ _PERSIAN = re.compile(r"[؀-ۿ]")
 
 
 def node_prompt() -> tuple[str, str]:
-    """تابعِ «node prompt»
+    """پرومپت و پیامِ سیستمِ خودآزمونِ «طراحِ هوش مصنوعی» را می‌سازد: (پرومپت، سیستم).
 
     خروجی: tuple[str, str].
     """
@@ -30,7 +30,7 @@ def node_prompt() -> tuple[str, str]:
 
 
 def node_spec(model: str) -> dict:
-    """تابعِ «node spec»
+    """مشخصاتِ کارِ خودآزمون برای مدلِ model را می‌سازد (پرومپت + سیستم).
 
     ورودی: model؛ خروجی: dict.
     فراخوانی می‌کند: node_prompt.

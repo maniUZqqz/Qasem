@@ -202,7 +202,7 @@ class SearchProvider:
         return {f["name"]: f.get("default") for f in self.settings_schema()}
 
     def categories(self) -> list[dict]:
-        """تابعِ «categories»
+        """دسته‌های آمادهٔ ارائه‌دهنده؛ پیش‌فرض: هیچ.
 
         خروجی: list[dict].
         """

@@ -1,4 +1,6 @@
-"""The channels of outreach: what each one is, what it needs, who it can reach.
+"""کانال‌های ارتباط‌گیری: هر کدام چیست، چه می‌خواهد و به چه کسی می‌رسد؛ سه کانال پس از تأییدِ انسان توسطِ سیستم فرستاده می‌شوند.
+
+The channels of outreach: what each one is, what it needs, who it can reach.
 
 Three channels are SENT BY THE SYSTEM after a human approval (every round-1 guardrail applies to each of them):
 
@@ -97,7 +99,7 @@ SPECS: dict[str, ChannelSpec] = {
 
 
 def spec(channel: str) -> ChannelSpec:
-    """تابعِ «spec»
+    """مشخصاتِ ثابتِ کانالِ channel را برمی‌گرداند.
 
     ورودی: channel؛ خروجی: ChannelSpec.
     """

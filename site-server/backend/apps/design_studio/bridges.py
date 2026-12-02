@@ -32,7 +32,7 @@ def _page_fingerprint(page: dict) -> str:
 
 
 def _reuse_designer(doc: DesignDoc, page_id: str, fp: str) -> dict | None:
-    """تابعِ «reuse designer»
+    """اگر برای این صفحه (page_id) و اثرانگشت (fp) پروژهٔ طراحِ عکس ساخته شده باشد همان را برمی‌گرداند؛ وگرنه None.
 
     ورودی: doc, page_id, fp؛ خروجی: dict | None.
     مدل‌ها ⇐ خواندن: PhotoProject.
@@ -51,7 +51,8 @@ def _reuse_designer(doc: DesignDoc, page_id: str, fp: str) -> dict | None:
 
 
 def _remember_designer(doc: DesignDoc, page_id: str, fp: str, project_id: int, asset_id: int) -> None:
-    """تابعِ «remember designer»
+    """شناسهٔ پروژهٔ طراحِ عکس (project_id) و اثرانگشتِ ورودی را در فراداده‌ی صفحهٔ سند به‌خاطر
+    می‌سپارد تا دفعهٔ بعد دوباره‌ساخته نشود.
 
     ورودی: doc, page_id, fp, project_id, asset_id؛ خروجی: None.
     مدل‌ها ⇐ نوشتن: DesignDoc.

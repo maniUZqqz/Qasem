@@ -98,7 +98,7 @@ def create_campaign(*, name: str, template: MessageTemplate, mode: str, user=Non
 
 
 def _audit(campaign: Campaign, actor, summary: str) -> None:
-    """تابعِ «audit»
+    """یک ردیفِ حسابرسی برای کنشِ کمپین ثبت می‌کند.
 
     ورودی: campaign, actor, summary؛ خروجی: None.
     فراخوانی‌شده از: همین فایل: create_campaign, add_leads, remove_items, _activate….
@@ -143,7 +143,7 @@ def add_leads(campaign: Campaign, lead_ids: list[int], *, user=None, force: bool
     manual = campaign.mode == Campaign.Mode.MANUAL
 
     def skip(lead_id: int, reason: str) -> None:
-        """تابعِ «skip»
+        """یک سرنخ را از افزودن به کمپین کنار می‌گذارد و دلیلش را در گزارش می‌گذارد.
 
         ورودی: lead_id, reason؛ خروجی: None.
         """
@@ -278,7 +278,7 @@ def start(campaign: Campaign, user=None) -> tuple[Campaign, OutreachJob | None, 
 
 
 def _activate(campaign: Campaign, user) -> None:
-    """تابعِ «activate»
+    """کمپین را فعال می‌کند؛ اگر از قبل فعال باشد کاری نمی‌کند.
 
     ورودی: campaign, user؛ خروجی: None.
     اثر جانبی: نوشتن در دیتابیس.
@@ -293,7 +293,7 @@ def _activate(campaign: Campaign, user) -> None:
 
 
 def pause(campaign: Campaign, user=None) -> Campaign:
-    """تابعِ «pause»
+    """کمپینِ فعال را موقتاً متوقف می‌کند؛ از وضعیتِ دیگر خطا می‌دهد.
 
     ورودی: campaign, user=None؛ خروجی: Campaign.
     مدل‌ها ⇐ نوشتن: OutreachJob.

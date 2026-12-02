@@ -49,7 +49,7 @@ class Context:
     numbers: set[str] = field(default_factory=set)
 
     def by_ref(self) -> dict[str, Fact]:
-        """تابعِ «by ref»
+        """واقعیت‌های زمینه را بر پایهٔ ref به‌صورتِ dict برمی‌گرداند.
 
         خروجی: dict[str, Fact].
         """
@@ -65,7 +65,7 @@ def numbers_in(text: str) -> list[str]:
 
 
 def numbers_known(texts: list[str]) -> set[str]:
-    """تابعِ «numbers known»
+    """مجموعهٔ عددهای موجود در متن‌ها (برای تشخیصِ عددِ ساختگی).
 
     ورودی: texts؛ خروجی: set[str].
     فراخوانی می‌کند: numbers_in.

@@ -21,7 +21,7 @@ KAPPA = 0.5522847498
 
 
 def _f(v: float) -> str:
-    """تابعِ «f»
+    """عددِ ممیزدار را برای PDF کوتاه می‌نویسد (سه رقمِ اعشار، بی‌صفرِ زائد).
 
     ورودی: v؛ خروجی: str.
     """
@@ -57,7 +57,7 @@ class PdfDoc:
         self.pages_ref = self._reserve()
 
     def _reserve(self) -> int:
-        """تابعِ «reserve»
+        """یک جای خالی در فهرستِ اشیاءِ PDF رزرو می‌کند و شمارهٔ آن را می‌دهد.
 
         خروجی: int.
         فراخوانی‌شده از: متدهای همین کلاس: __init__, add, add_stream, text_runs.
@@ -106,7 +106,7 @@ class PdfDoc:
         return pb
 
     def bookmark(self, title: str, page_index: int, level: int = 0) -> None:
-        """تابعِ «bookmark»
+        """نشانکِ (bookmark) PDF را با عنوان، صفحه و سطح ثبت می‌کند.
 
         ورودی: title, page_index, level=0؛ خروجی: None.
         """
@@ -215,7 +215,7 @@ class PdfDoc:
                 children.setdefault(last_top, []).append(i)
 
         def siblings(lst):
-            """تابعِ «siblings»
+            """گره‌های هم‌سطحِ فهرستِ نشانک‌ها را به هم زنجیر می‌کند (فهرستِ lst).
 
             ورودی: lst.
             فراخوانی می‌کند: _pdf_str.
@@ -263,7 +263,7 @@ class _TextFont:
         return f"TL{self.number}"
 
     def cmap_bytes(self) -> bytes:
-        """تابعِ «cmap bytes»
+        """نگاشتِ CMap ِ فونت (کدِ glyph به یونیکد) را به‌صورتِ بایت می‌سازد.
 
         خروجی: bytes.
         """
@@ -303,35 +303,35 @@ class PageBuilder:
 
     # ---- مختصات ----
     def X(self, x: float) -> float:
-        """تابعِ «x»
+        """مختصاتِ x سند را به واحدِ PDF می‌برد (با افستِ لبه).
 
         ورودی: x؛ خروجی: float.
         """
         return (x + self.off) * self.ptu
 
     def Y(self, y: float) -> float:
-        """تابعِ «y»
+        """مختصاتِ y سند را به مختصاتِ PDF (بالا⇄پایین‌شده) می‌برد.
 
         ورودی: y؛ خروجی: float.
         """
         return self.mh - (y + self.off) * self.ptu
 
     def L(self, v: float) -> float:
-        """تابعِ «l»
+        """طول را از واحدِ سند به واحدِ PDF می‌برد.
 
         ورودی: v؛ خروجی: float.
         """
         return v * self.ptu
 
     def op(self, s: str) -> None:
-        """تابعِ «op»
+        """یک دستورِ محتوای PDF را به فهرستِ دستورهای صفحه اضافه می‌کند.
 
         ورودی: s؛ خروجی: None.
         """
         self.ops.append(s)
 
     def _name(self, prefix: str) -> str:
-        """تابعِ «name»
+        """نامِ یکتای منبع (با پیشوندِ prefix) برای این صفحه می‌سازد.
 
         ورودی: prefix؛ خروجی: str.
         فراخوانی‌شده از: متدهای همین کلاس: shading, add_image.
@@ -341,7 +341,7 @@ class PageBuilder:
 
     # ---- رنگ و شفافیت ----
     def alpha(self, a: float) -> str:
-        """تابعِ «alpha»
+        """حالتِ شفافیتِ a را در منابع ثبت می‌کند و نامش را برمی‌گرداند (شفافیتِ کامل ⇒ رشتهٔ خالی).
 
         ورودی: a؛ خروجی: str.
         """
@@ -357,7 +357,7 @@ class PageBuilder:
 
     @staticmethod
     def rgb(c: str, stroke: bool = False) -> str:
-        """تابعِ «rgb»
+        """رنگِ هگز را به دستورِ رنگِ PDF (RG برای خط، rg برای پر) تبدیل می‌کند.
 
         ورودی: c, stroke=False؛ خروجی: str.
         فراخوانی می‌کند: _f.
@@ -395,7 +395,7 @@ class PageBuilder:
         return " ".join(p)
 
     def path_ellipse(self, x: float, y: float, w: float, h: float) -> str:
-        """تابعِ «path ellipse»
+        """مسیرِ بیضی را (با منحنی‌های بزیه) به‌صورتِ دستورِ PDF می‌سازد.
 
         ورودی: x, y, w, h؛ خروجی: str.
         فراخوانی می‌کند: self.X, self.Y, self.L, _f.
@@ -575,7 +575,7 @@ def render_png_bbox(e):
 
 
 def _marks(pb: PageBuilder, page: dict) -> None:
-    """تابعِ «marks»
+    """علامت‌های برشِ چاپ (crop marks) را در گوشه‌های صفحه می‌کشد.
 
     ورودی: pb, page؛ خروجی: None.
     فراخوانی می‌کند: _f.
@@ -591,7 +591,7 @@ def _marks(pb: PageBuilder, page: dict) -> None:
 
 
 def _alpha_gradient(g: dict) -> bool:
-    """تابعِ «alpha gradient»
+    """آیا شیبِ داده‌شده ایستگاهِ شفاف (آلفا کمتر از ۱) دارد؟
 
     ورودی: g؛ خروجی: bool.
     فراخوانی‌شده از: همین فایل: _fill_box.
@@ -620,7 +620,7 @@ def _fill_box(pb: PageBuilder, fill, x, y, w, h, opacity, radius, report, o, pat
 
 
 def _stroke_ops(pb: PageBuilder, stroke: dict, path: str, dash=None) -> None:
-    """تابعِ «stroke ops»
+    """دستورهای PDF را برای کشیدنِ خطِ دورِ (stroke) مسیر می‌سازد (با خط‌چین اختیاری).
 
     ورودی: pb, stroke, path, dash=None؛ خروجی: None.
     فراخوانی می‌کند: _f.
@@ -631,7 +631,7 @@ def _stroke_ops(pb: PageBuilder, stroke: dict, path: str, dash=None) -> None:
 
 
 def _shadow_raster(pb: PageBuilder, e: dict, o: Options) -> None:
-    """تابعِ «shadow raster»
+    """سایه را به‌صورتِ تصویرِ خام (raster) می‌سازد و در صفحه می‌گذارد؛ بی‌سایه ⇒ هیچ.
 
     ورودی: pb, e, o؛ خروجی: None.
     فراخوانی‌شده از: همین فایل: _draw_element, _draw_image.
@@ -782,7 +782,7 @@ def _draw_text(pb: PageBuilder, e: dict, o: Options, report: dict) -> None:
 
 
 def _zero_width(ch: str) -> bool:
-    """تابعِ «zero width»
+    """آیا نویسه از نوعِ بدون‌عرض (ترکیبی/قالب) است؟
 
     ورودی: ch؛ خروجی: bool.
     فراخوانی‌شده از: همین فایل: _text_layer.

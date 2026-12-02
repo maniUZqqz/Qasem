@@ -31,7 +31,7 @@
 | `owed.py` | «چه کسی منتظرِ جواب است؟»: یک تعریف که همهٔ عددهای صفحه استفاده می‌کنند. |
 | `publicurl.py` | نشانیِ عمومی که دنیای بیرون با آن به این سایت می‌رسد (برای وب‌هوک‌ها و لینک‌ها). |
 | `replies.py` | هر چیزی که آدم (یا سیستم) در یک گفتگو می‌نویسد: پاسخ، یادداشت، انتقال و بستن. |
-| `segments.py` | Segments: a saved question about contacts («مشتریِ دائمی»). |
+| `segments.py` | بخش‌ها: پرسشِ ذخیره‌شده دربارهٔ مخاطب‌ها (مثلاً «مشتریِ دائمی»). |
 | `serializers.py` | شکل‌های JSON APIِ صندوق (دیکشنری‌های ساده، در یک جا ساخته می‌شوند). |
 | `shared.py` | شمارنده‌ها و پرچم‌هایی که باید در همهٔ پروسه‌های worker یکسان باشند. |
 | `signals.py` | کارهایی که باید انجام شود، از هر دری که پیام آمده باشد. |
@@ -57,23 +57,23 @@
 
 ## مدل‌های دیتابیس
 
-- `ChannelConnection` — One platform account a store has plugged into the inbox.
-- `InboxSettings` — Everything about how a store's inbox behaves, in one row.
-- `AgentProfile` — A team member as the inbox sees them.
-- `ConversationMeta` — The inbox's bookkeeping for one `customers.Conversation`.
-- `MessageMeta` — Who wrote an outgoing message, how fast, and whether it arrived.
-- `InternalNote` — A note only the team sees. Never sent, never read by the AI.
+- `ChannelConnection` — یک حسابِ پلتفرم که فروشگاه به صندوق وصل کرده.
+- `InboxSettings` — هر چیز دربارهٔ رفتارِ صندوقِ یک فروشگاه، در یک ردیف.
+- `AgentProfile` — یک عضوِ تیم آن‌طور که صندوق می‌بیند.
+- `ConversationMeta` — حسابداریِ صندوق برای یک customers.Conversation.
+- `MessageMeta` — چه کسی پیامِ خروجی را نوشت، با چه سرعتی، و آیا رسید.
+- `InternalNote` — یادداشتی که فقط تیم می‌بیند؛ هرگز فرستاده یا توسط هوش مصنوعی خوانده نمی‌شود.
 - `CannedReply` — پاسخِ آماده (عنوان، میان‌بر، متن، کانال‌ها) برای اپراتورها.
-- `Contact` — One real person, however many channels they wrote from.
-- `ContactLink` — Which `customers.Customer` rows are this contact (one per channel).
+- `Contact` — یک آدمِ واقعی، از هر تعداد کانال که نوشته باشد.
+- `ContactLink` — کدام ردیف‌های customers.Customer همین مخاطب‌اند (یکی به‌ازای هر کانال).
 - `Segment` — بخش‌بندیِ مخاطب‌ها با قاعده‌های JSON (یا بخشِ ازپیش‌ساخته).
 - `Broadcast` — یک ارسالِ گروهی (متن، کانال‌ها، بخش، وضعیت).
 - `BroadcastRecipient` — یک گیرنده در ارسالِ گروهی با وضعیتِ تحویلِ او.
 - `FollowUp` — پیگیریِ برنامه‌ریزی‌شده (یادآوری به گفتگو/سفارش در زمانِ مشخص).
 - `SatisfactionSurvey` — نظرسنجیِ رضایت بعد از گفتگو (زمان ارسال/پاسخ، امتیاز، توضیح).
-- `WebhookEndpoint` — Where we POST inbox events (message.received, conversation.closed ...).
+- `WebhookEndpoint` — جایی که رویدادهای صندوق (message.received، conversation.closed …) به آن POST می‌شوند.
 - `WebhookDelivery` — یک تلاشِ تحویلِ رویداد به وب‌هوکِ مشتری (رویداد، بار، وضعیت، شمارِ تلاش).
-- `WidgetSession` — One browser tab talking to the site-chat widget.
+- `WidgetSession` — یک تبِ مرورگر که با ویجتِ چتِ سایت حرف می‌زند.
 
 > تغییرِ مدل یعنی مهاجرت: `cd backend && ../venv/bin/python manage.py makemigrations <app>` سپس `migrate`؛ پیش از مهاجرتِ دیتابیسِ زنده نسخهٔ پشتیبان بگیرید.
 

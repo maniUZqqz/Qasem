@@ -22,9 +22,9 @@
 
 ## مدل‌های دیتابیس
 
-- `GrowthSettings` — One row (pk=1) with everything an operator may change about outreach. Safe defaults: sending is OFF.
-- `SuppressionEntry` — An identifier that must never be contacted. No link to a lead: the identifier itself is what is blocked.
-- `AuditEntry` — Append-only trail of the actions that matter for outreach compliance.
+- `GrowthSettings` — یک ردیف (pk=1) با هر آنچه اپراتور می‌تواند دربارهٔ ارتباط‌گیری عوض کند؛ پیش‌فرضِ امن: ارسال خاموش است.
+- `SuppressionEntry` — شناسه‌ای که هرگز نباید با آن تماس گرفت؛ به سرنخ وصل نیست — خودِ شناسه مسدود می‌شود.
+- `AuditEntry` — سابقهٔ فقط‌افزودنیِ کارهای مهم برای انطباقِ ارتباط‌گیری.
 
 > تغییرِ مدل یعنی مهاجرت: `cd backend && ../venv/bin/python manage.py makemigrations <app>` سپس `migrate`؛ پیش از مهاجرتِ دیتابیسِ زنده نسخهٔ پشتیبان بگیرید.
 

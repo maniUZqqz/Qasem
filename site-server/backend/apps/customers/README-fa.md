@@ -14,10 +14,10 @@
 | `agent.py` | هماهنگیِ عاملِ فروش: داده‌های واقعیِ فروشگاه را می‌گیرد، یک بار مدل (qwq) را صدا می‌زند و سپس در کد پاسخ را به واقعیت‌ها گره می‌زند (اعتبارسنجیِ شناسهٔ محصول و …). |
 | `ai_retry.py` | وقتی هوش مصنوعی نتوانست به مشتری جواب بدهد: این را می‌گوید و هر وقت توانست جواب می‌دهد. |
 | `apps.py` | پیکربندیِ AppConfig این اپ در Django (اپ «customers»). |
-| `calls.py` | Call recording and what to do with it — صفحه ۷، the half that was held. |
+| `calls.py` | ضبطِ تماس و کاری که با آن می‌شود — صفحه ۷، نیمه‌ای که برگزار شد. |
 | `links.py` | مقصدِ هر اعلان: وقتی مالک روی آن می‌زند به کدام صفحه می‌رود. |
 | `models.py` | مدل‌های مشتری/گفتگو/پیام/سفارش/رسید پرداخت/تیکت پشتیبانی/اعلان؛ تابعِ notify اعلانِ درون‌برنامه می‌سازد. |
-| `outreach.py` | Outbound sales — صفحه ۷، minus the two parts the law does not allow yet. |
+| `outreach.py` | فروشِ خروجی — صفحه ۷، منهای دو بخشی که قانون هنوز اجازه نمی‌دهد. |
 | `receipts.py` | تبدیلِ عکسِ رسیده در چت به رسیدِ پرداخت. |
 | `serializers.py` | سریالایزرهای مشتری، گفتگو، پیام، سفارش (با اقلام) و رسید پرداخت. |
 | `stock.py` | موجودی: رزرو، فروخته‌شده و برگشتِ موجودی. |
@@ -25,7 +25,7 @@
 | `turn.py` | ثبتِ یک «نوبتِ» عامل (پرسش و پاسخ) برای هر کس که بخواهد. |
 | `urls.py` | مسیرهای API مشتری‌ها: چت، صندوقِ ورودی، سفارش‌ها، رسیدها، تیکت‌ها، تماس‌ها، outreach و وب‌هوکِ ورودیِ کانال‌ها. استفاده‌کننده‌ها: config/urls.py. |
 | `views.py` | viewهای اصلیِ مشتری: چتِ عمومیِ فروشگاه، فهرستِ گفتگو/پیام/سفارش/تیکت، رسیدِ پرداخت و تصمیمِ سفارش. |
-| `views_calls.py` | Consent, recordings, and what to say before you dial. صفحه ۷. |
+| `views_calls.py` | رضایت، ضبط‌ها و آنچه پیش از شماره‌گیری باید گفت. صفحه ۷. |
 | `views_inbox.py` | صندوقِ ورودیِ یکپارچه برای همهٔ کانال‌ها (فهرست، پاسخ، تلاشِ دوباره). |
 | `views_outreach.py` | The outbound sales list (`ایده‌ها پنل.md` صفحه ۷). |
 | `views_webhook.py` | نقطهٔ ورودیِ وب‌هوک که پلتفرم‌های پیام‌رسان به آن POST می‌کنند. |
@@ -36,11 +36,11 @@
 - `Customer` — مشتریِ یک فروشگاه (نام، تلفن، شناسهٔ بیرونی در کانال، کانال).
 - `Conversation` — یک گفتگوی مشتری با فروشگاه؛ وضعیتِ آن (دستِ هوش مصنوعی/اپراتور…) تعیین می‌کند چه کسی جواب بدهد.
 - `Message` — یک پیام در گفتگو (مشتری، هوش مصنوعی یا اپراتور).
-- `Order` — Order foundation. Created ONLY from real database data, never AI claims.
+- `Order` — پایهٔ سفارش؛ فقط از دادهٔ واقعیِ دیتابیس ساخته می‌شود، هرگز از ادعای هوش مصنوعی.
 - `OrderItem` — یک ردیفِ سفارش: محصول، تنوع، تعداد و قیمتِ واحد.
-- `PaymentReceipt` — A payment receipt image the customer sends for an order.
-- `SupportTicket` — A tracked support issue/complaint, usually opened by the AI agent.
-- `Notification` — In-app notification for the store owner — fired whenever the AI needs a
+- `PaymentReceipt` — تصویرِ رسیدِ پرداختی که مشتری برای یک سفارش می‌فرستد.
+- `SupportTicket` — یک مسئلهٔ پشتیبانی/شکایتِ پی‌گیری‌شده، معمولاً توسط عاملِ هوش مصنوعی باز می‌شود.
+- `Notification` — اعلانِ درون‌برنامه برای مالکِ فروشگاه؛ هر وقت هوش مصنوعی به کمکِ انسان نیاز دارد فعال می‌شود.
 
 > تغییرِ مدل یعنی مهاجرت: `cd backend && ../venv/bin/python manage.py makemigrations <app>` سپس `migrate`؛ پیش از مهاجرتِ دیتابیسِ زنده نسخهٔ پشتیبان بگیرید.
 

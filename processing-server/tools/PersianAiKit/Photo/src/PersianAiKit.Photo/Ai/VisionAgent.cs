@@ -1,3 +1,5 @@
+// VisionAgent.cs - ویرایشگرِ هوشمندِ عکس: تصویر را به هر سرویسِ سازگار با OpenAI که عکس می‌پذیرد می‌فرستد و پیشنهادِ ویرایش می‌گیرد.
+// تنظیمات (نشانی/کلید/مدل) در همین فایل تعریف شده است؛ سرورِ عکس آن را صدا می‌زند.
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;

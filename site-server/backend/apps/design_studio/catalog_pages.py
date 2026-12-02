@@ -19,7 +19,7 @@ DEFAULTS = {"page_size": "A4", "orientation": "portrait", "bleed": 3.0, "margin"
 
 
 def page_geometry(settings: dict) -> tuple[float, float, float]:
-    """تابعِ «page geometry»
+    """اندازهٔ صفحهٔ کاتالوگ را از تنظیمات (قطع و جهت) می‌دهد: (عرض، ارتفاع، حاشیه).
 
     ورودی: settings؛ خروجی: tuple[float, float, float].
     """
@@ -65,14 +65,14 @@ class Ctx:
         return self.W - 2 * self.m
 
     def T(self, text) -> str:
-        """تابعِ «t»
+        """اعدادِ متن را با رقم‌های انتخاب‌شدهٔ سند (فارسی/لاتین) تایپ‌ست می‌کند.
 
         ورودی: text؛ خروجی: str.
         """
         return typeset.digits(text, self.digits)
 
     def price(self, p: dict) -> str:
-        """تابعِ «price»
+        """قیمتِ محصول را به متنِ نمایشی تبدیل می‌کند؛ اگر نمایشِ قیمت خاموش باشد رشتهٔ خالی.
 
         ورودی: p؛ خروجی: str.
         """
@@ -84,7 +84,7 @@ class Ctx:
 # ───────────────────────────── اجزای مشترک
 
 def _footer(c: Ctx, els: list, dark: bool = False) -> None:
-    """تابعِ «footer»
+    """پاورقیِ صفحه (نام فروشگاه/شمارهٔ صفحه) را به فهرستِ عناصر اضافه می‌کند.
 
     ورودی: c, els, dark=False؛ خروجی: None.
     فراخوانی‌شده از: همین فایل: toc, text_page, steps_page, divider….
@@ -115,7 +115,7 @@ def _heading(c: Ctx, els: list, title: str, kicker: str = "", dark: bool = False
 
 
 def _logo_tile(c: Ctx, els: list, x: float, y: float, size: float, *, id: str = "logo") -> None:
-    """تابعِ «logo tile»
+    """کاشیِ لوگو را در جای داده‌شده می‌گذارد؛ بدونِ لوگو چیزی نمی‌افزاید.
 
     ورودی: c, els, x, y, size, id='logo'؛ خروجی: None.
     """
@@ -138,7 +138,7 @@ def _pill(c: Ctx, els: list, id: str, x: float, y: float, text: str, *, size: fl
 
 
 def _placeholder(c: Ctx, els: list, id: str, x: float, y: float, w: float, h: float, label: str, radius: float) -> None:
-    """تابعِ «placeholder»
+    """جای‌نگهدارِ تصویر (مستطیلِ گرادیانی) را به عناصر اضافه می‌کند.
 
     ورودی: c, els, id, x, y, w, h, label…؛ خروجی: None.
     فراخوانی‌شده از: همین فایل: _product_image.
@@ -150,7 +150,7 @@ def _placeholder(c: Ctx, els: list, id: str, x: float, y: float, w: float, h: fl
 
 
 def _product_image(c: Ctx, els: list, id: str, p: dict, x, y, w, h, radius) -> None:
-    """تابعِ «product image»
+    """عکسِ محصول را در کادر می‌گذارد؛ اگر عکس نبود جای‌نگهدار.
 
     ورودی: c, els, id, p, x, y, w, h…؛ خروجی: None.
     فراخوانی می‌کند: _placeholder.
@@ -164,7 +164,7 @@ def _product_image(c: Ctx, els: list, id: str, p: dict, x, y, w, h, radius) -> N
 
 
 def _pids(spec: dict, c: Ctx) -> list[dict]:
-    """تابعِ «pids»
+    """شناسه‌های محصولِ spec را به فهرستِ محصول‌های همان سند تبدیل می‌کند.
 
     ورودی: spec, c؛ خروجی: list[dict].
     فراخوانی‌شده از: همین فایل: grid, hero, price_list.
@@ -217,7 +217,7 @@ def cover(spec: dict, c: Ctx) -> dict:
 # ───────────────────────────── فهرست
 
 def toc(spec: dict, c: Ctx) -> dict:
-    """تابعِ «toc»
+    """صفحهٔ «فهرستِ مطالب» کاتالوگ را از روی spec می‌سازد و صحنهٔ صفحه را برمی‌گرداند.
 
     ورودی: spec, c؛ خروجی: dict.
     فراخوانی می‌کند: _heading, _footer.
@@ -299,7 +299,7 @@ def steps_page(spec: dict, c: Ctx) -> dict:
 
 
 def divider(spec: dict, c: Ctx) -> dict:
-    """تابعِ «divider»
+    """صفحهٔ «جداکنندهٔ بخش» کاتالوگ را می‌سازد.
 
     ورودی: spec, c؛ خروجی: dict.
     فراخوانی می‌کند: _footer.
@@ -489,7 +489,7 @@ def lookbook(spec: dict, c: Ctx) -> dict:
         return {"bg": pal["bg"], "elements": els}
 
     def cap(i: int, x: float, y: float, w: float, h: float) -> None:
-        """تابعِ «cap»
+        """زیرنویسِ عکسِ شمارهٔ i را در لوک‌بوک جای می‌دهد (اگر زیرنویس باشد).
 
         ورودی: i, x, y, w, h؛ خروجی: None.
         """
@@ -533,7 +533,7 @@ def lookbook(spec: dict, c: Ctx) -> dict:
 # ───────────────────────────── پشتِ جلد
 
 def back(spec: dict, c: Ctx) -> dict:
-    """تابعِ «back»
+    """صفحهٔ پشتِ جلدِ کاتالوگ را می‌سازد.
 
     ورودی: spec, c؛ خروجی: dict.
     فراخوانی می‌کند: _logo_tile.

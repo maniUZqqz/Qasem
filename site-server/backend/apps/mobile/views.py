@@ -72,12 +72,10 @@ def user_dict(u) -> dict:
 # ------------------------------------------------------------------ pairing
 
 class PairView(MobileAPIView):
-    """ViewSet/APIِ «PairView»
-
-    متدها: post.
-    مسیر: POST /api/v1/mobile/pair/.
-    permission_classes = [AllowAny].
-    """
+    """نمای جفت‌کردنِ گوشی با سرور (بی‌احراز هویت؛ با کدِ جفت‌سازی)."""
+    # متدها: post.
+    # مسیر: POST /api/v1/mobile/pair/.
+    # permission_classes = [AllowAny].
     authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = [PairThrottle]
@@ -85,14 +83,13 @@ class PairView(MobileAPIView):
     def post(self, request):
         """جفت‌سازیِ گوشی با حسابِ کاربر با کدِ یک‌بارمصرف؛ MobileDevice می‌سازد و توکنِ دستگاه را
         برمی‌گرداند.
-
-        مسیر: POST /api/v1/mobile/pair/.
-        ورودی: request؛ خروجی: Response(…).
-        مدل‌ها ⇐ نوشتن: MobileDevice.
-        اثر جانبی: نوشتن در کش، نوشتن در دیتابیس.
-        خطا: MobileError.
-        فراخوانی می‌کند: device_dict, user_dict, settings_payload.
         """
+        # مسیر: POST /api/v1/mobile/pair/.
+        # ورودی: request؛ خروجی: Response(…).
+        # مدل‌ها ⇐ نوشتن: MobileDevice.
+        # اثر جانبی: نوشتن در کش، نوشتن در دیتابیس.
+        # خطا: MobileError.
+        # فراخوانی می‌کند: device_dict, user_dict, settings_payload.
         data = request.data
         require_fields(data, "username", "password", "device_name", "install_id")
         username = str(data["username"]).strip()
@@ -128,21 +125,17 @@ class PairView(MobileAPIView):
 
 
 class MeView(MobileAPIView):
-    """ViewSet/APIِ «MeView»
-
-    متدها: get.
-    مسیر: GET /api/v1/mobile/me/.
-    permission_classes = [IsDevice].
-    """
+    """نمای «MeView» — GET: هویت و تنظیماتِ دستگاهِ جفت‌شده."""
+    # متدها: get.
+    # مسیر: GET /api/v1/mobile/me/.
+    # permission_classes = [IsDevice].
     permission_classes = [IsDevice]
 
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/mobile/me/.
-        ورودی: request؛ خروجی: Response(…).
-        فراخوانی می‌کند: device_dict, user_dict, settings_payload.
-        """
+        """GET: هویت و تنظیماتِ دستگاهِ جفت‌شده."""
+        # مسیر: GET /api/v1/mobile/me/.
+        # ورودی: request؛ خروجی: Response(…).
+        # فراخوانی می‌کند: device_dict, user_dict, settings_payload.
         s = MobileSettings.get()
         use = sms.usage(self.device, s)
         return Response({"device": device_dict(self.device), "user": user_dict(request.user), "server_time": timezone.now(),
@@ -151,23 +144,19 @@ class MeView(MobileAPIView):
 
 
 class HeartbeatView(MobileAPIView):
-    """ViewSet/APIِ «HeartbeatView»
-
-    متدها: post.
-    مسیر: POST /api/v1/mobile/heartbeat/.
-    permission_classes = [IsDevice].
-    """
+    """نمای «HeartbeatView» — POST: ضربانِ دستگاه را ثبت می‌کند و وضعیتِ آن را به‌روز می‌کند."""
+    # متدها: post.
+    # مسیر: POST /api/v1/mobile/heartbeat/.
+    # permission_classes = [IsDevice].
     permission_classes = [IsDevice]
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/mobile/heartbeat/.
-        ورودی: request؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: SmsMessage.
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: settings_payload.
-        """
+        """POST: ضربانِ دستگاه را ثبت می‌کند و وضعیتِ آن را به‌روز می‌کند."""
+        # مسیر: POST /api/v1/mobile/heartbeat/.
+        # ورودی: request؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: SmsMessage.
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: settings_payload.
         d, data = self.device, request.data
         batt = data.get("battery_percent")
         d.battery_percent = batt if isinstance(batt, int) and 0 <= batt <= 100 else None
@@ -185,21 +174,17 @@ class HeartbeatView(MobileAPIView):
 
 
 class UnpairView(MobileAPIView):
-    """ViewSet/APIِ «UnpairView»
-
-    متدها: post.
-    مسیر: POST /api/v1/mobile/unpair/.
-    permission_classes = [IsDevice].
-    """
+    """نمای «UnpairView» — POST: جفتِ دستگاه را باطل می‌کند."""
+    # متدها: post.
+    # مسیر: POST /api/v1/mobile/unpair/.
+    # permission_classes = [IsDevice].
     permission_classes = [IsDevice]
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/mobile/unpair/.
-        ورودی: request؛ خروجی: Response(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        """
+        """POST: جفتِ دستگاه را باطل می‌کند."""
+        # مسیر: POST /api/v1/mobile/unpair/.
+        # ورودی: request؛ خروجی: Response(…).
+        # اثر جانبی: نوشتن در دیتابیس.
         d = self.device
         d.revoked_at, d.revoked_by = timezone.now(), request.user
         d.save(update_fields=["revoked_at", "revoked_by", "updated_at"])
@@ -210,34 +195,27 @@ class UnpairView(MobileAPIView):
 # ------------------------------------------------------------------ monitoring
 
 class MonitorSummaryView(MobileAPIView):
-    """ViewSet/APIِ «MonitorSummaryView»
-
-    متدها: get.
-    مسیر: GET /api/v1/mobile/monitor/summary/.
-    """
+    """نمای «MonitorSummaryView» — GET: خلاصهٔ وضعیتِ پایشِ موبایل (دستگاه‌ها، پیامک، تماس)"""
+    # متدها: get.
+    # مسیر: GET /api/v1/mobile/monitor/summary/.
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/mobile/monitor/summary/.
-        ورودی: request؛ خروجی: Response(…).
-        """
+        """GET: خلاصهٔ وضعیتِ پایشِ موبایل (دستگاه‌ها، پیامک، تماس)."""
+        # مسیر: GET /api/v1/mobile/monitor/summary/.
+        # ورودی: request؛ خروجی: Response(…).
         return Response(monitor.summary())
 
 
 class MonitorActionsView(MobileAPIView):
-    """ViewSet/APIِ «MonitorActionsView»
-
-    متدها: get, post.
-    مسیر: GET / POST /api/v1/mobile/monitor/actions/.
-    """
+    """نمای «MonitorActionsView» — GET: فهرستِ کنش‌های پایش (با limit/offset) ؛ POST: یک کنشِ پایش
+    (action) را اجرا می‌کند."""
+    # متدها: get, post.
+    # مسیر: GET / POST /api/v1/mobile/monitor/actions/.
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/mobile/monitor/actions/.
-        ورودی: request؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: MobileActionLog.
-        فراخوانی می‌کند: _limit.
-        """
+        """GET: فهرستِ کنش‌های پایش (با limit/offset)."""
+        # مسیر: GET /api/v1/mobile/monitor/actions/.
+        # ورودی: request؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: MobileActionLog.
+        # فراخوانی می‌کند: _limit.
         limit, offset = _limit(request)
         qs = MobileActionLog.objects.select_related("user", "device")
         rows = qs[offset:offset + limit]
@@ -246,11 +224,9 @@ class MonitorActionsView(MobileAPIView):
             "action": r.action, "target": r.target, "ok": r.ok, "message": r.message} for r in rows]})
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/mobile/monitor/actions/.
-        ورودی: request؛ خروجی: Response(…).
-        """
+        """POST: یک کنشِ پایش (action) را اجرا می‌کند."""
+        # مسیر: POST /api/v1/mobile/monitor/actions/.
+        # ورودی: request؛ خروجی: Response(…).
         require_fields(request.data, "action")
         return Response(monitor.run_action(request, str(request.data["action"]), request.data.get("target"), request.data.get("params")))
 
@@ -258,21 +234,17 @@ class MonitorActionsView(MobileAPIView):
 # ------------------------------------------------------------------ SMS
 
 class SmsClaimView(MobileAPIView):
-    """ViewSet/APIِ «SmsClaimView»
-
-    متدها: post.
-    مسیر: POST /api/v1/mobile/sms/claim/.
-    permission_classes = [IsDevice].
-    """
+    """نمای «SmsClaimView» — POST: دستگاه پیامکِ آمادهٔ ارسال را برمی‌دارد (claim)"""
+    # متدها: post.
+    # مسیر: POST /api/v1/mobile/sms/claim/.
+    # permission_classes = [IsDevice].
     permission_classes = [IsDevice]
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/mobile/sms/claim/.
-        ورودی: request؛ خروجی: Response(…).
-        خطا: MobileError.
-        """
+        """POST: دستگاه پیامکِ آمادهٔ ارسال را برمی‌دارد (claim)."""
+        # مسیر: POST /api/v1/mobile/sms/claim/.
+        # ورودی: request؛ خروجی: Response(…).
+        # خطا: MobileError.
         data = request.data
         try:
             max_n = int(data["max"]) if data.get("max") not in (None, "") else None
@@ -283,22 +255,18 @@ class SmsClaimView(MobileAPIView):
 
 
 class SmsReportView(MobileAPIView):
-    """ViewSet/APIِ «SmsReportView»
-
-    متدها: post.
-    مسیر: POST /api/v1/mobile/sms/<uuid:uid>/report/.
-    permission_classes = [IsDevice].
-    """
+    """نمای «SmsReportView» — POST: دستگاه نتیجهٔ ارسالِ یک پیامک (uid) را گزارش می‌دهد."""
+    # متدها: post.
+    # مسیر: POST /api/v1/mobile/sms/<uuid:uid>/report/.
+    # permission_classes = [IsDevice].
     permission_classes = [IsDevice]
 
     def post(self, request, uid):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/mobile/sms/<uuid:uid>/report/.
-        ورودی: request, uid؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: SmsMessage.
-        خطا: MobileError.
-        """
+        """POST: دستگاه نتیجهٔ ارسالِ یک پیامک (uid) را گزارش می‌دهد."""
+        # مسیر: POST /api/v1/mobile/sms/<uuid:uid>/report/.
+        # ورودی: request, uid؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: SmsMessage.
+        # خطا: MobileError.
         msg = SmsMessage.objects.filter(uid=uid).first()
         if msg is None:
             raise MobileError("not_found", "پیامک پیدا نشد.", 404)
@@ -309,21 +277,17 @@ class SmsReportView(MobileAPIView):
 
 
 class SmsIncomingView(MobileAPIView):
-    """ViewSet/APIِ «SmsIncomingView»
-
-    متدها: post.
-    مسیر: POST /api/v1/mobile/sms/incoming/.
-    permission_classes = [IsDevice].
-    """
+    """نمای «SmsIncomingView» — POST: دستگاه پیامک‌های دریافتی (messages) را برای ذخیره می‌فرستد."""
+    # متدها: post.
+    # مسیر: POST /api/v1/mobile/sms/incoming/.
+    # permission_classes = [IsDevice].
     permission_classes = [IsDevice]
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/mobile/sms/incoming/.
-        ورودی: request؛ خروجی: Response(…).
-        خطا: MobileError.
-        """
+        """POST: دستگاه پیامک‌های دریافتی (messages) را برای ذخیره می‌فرستد."""
+        # مسیر: POST /api/v1/mobile/sms/incoming/.
+        # ورودی: request؛ خروجی: Response(…).
+        # خطا: MobileError.
         items = request.data.get("messages")
         if not isinstance(items, list):
             raise MobileError("invalid", "messages باید فهرست باشد.", 400)
@@ -336,12 +300,10 @@ class OptOutsFeedView(MobileAPIView):
     permission_classes = [IsDevice]
 
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/mobile/sms/optouts/.
-        ورودی: request؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: SmsOptOut.
-        """
+        """GET: فهرستِ سراسریِ «دیگر پیام نده» برای کمپین‌های محلیِ گوشی (با مکان‌نمای زمانی)."""
+        # مسیر: GET /api/v1/mobile/sms/optouts/.
+        # ورودی: request؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: SmsOptOut.
         from .models import SmsOptOut
 
         try:
@@ -384,13 +346,11 @@ class SmsQueueView(MobileAPIView):
             raise MobileError("panel_only", "این بخش از پنل است، نه از گوشی.", 403)
 
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/mobile/sms/queue/.
-        ورودی: request؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: SmsMessage.
-        فراخوانی می‌کند: _limit, sms_dict.
-        """
+        """GET: صفِ پیامک (فقط کارکنان/برنامه‌های NM)؛ خودِ گوشی این را صدا نمی‌زند."""
+        # مسیر: GET /api/v1/mobile/sms/queue/.
+        # ورودی: request؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: SmsMessage.
+        # فراخوانی می‌کند: _limit, sms_dict.
         limit, offset = _limit(request)
         qs = SmsMessage.objects.select_related("device")
         if request.query_params.get("state"):
@@ -401,12 +361,10 @@ class SmsQueueView(MobileAPIView):
         return Response({"count": qs.count(), "results": [sms_dict(m) for m in qs[offset:offset + limit]]})
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/mobile/sms/queue/.
-        ورودی: request؛ خروجی: Response(…).
-        فراخوانی می‌کند: self._panel_only.
-        """
+        """POST: یک پیامک را در صف می‌گذارد (فقط پنل)."""
+        # مسیر: POST /api/v1/mobile/sms/queue/.
+        # ورودی: request؛ خروجی: Response(…).
+        # فراخوانی می‌کند: self._panel_only.
         self._panel_only()
         data = request.data
         require_fields(data, "to", "body")
@@ -426,21 +384,17 @@ class SmsQueueView(MobileAPIView):
 # ------------------------------------------------------------------ calls
 
 class CallsLogView(MobileAPIView):
-    """ViewSet/APIِ «CallsLogView»
-
-    متدها: post.
-    مسیر: POST /api/v1/mobile/calls/log/.
-    permission_classes = [IsDevice].
-    """
+    """نمای «CallsLogView» — POST: دستگاه سابقهٔ تماس‌ها (calls) را می‌فرستد."""
+    # متدها: post.
+    # مسیر: POST /api/v1/mobile/calls/log/.
+    # permission_classes = [IsDevice].
     permission_classes = [IsDevice]
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/mobile/calls/log/.
-        ورودی: request؛ خروجی: Response(…).
-        خطا: MobileError.
-        """
+        """POST: دستگاه سابقهٔ تماس‌ها (calls) را می‌فرستد."""
+        # مسیر: POST /api/v1/mobile/calls/log/.
+        # ورودی: request؛ خروجی: Response(…).
+        # خطا: MobileError.
         entries = request.data.get("calls")
         if not isinstance(entries, list):
             raise MobileError("invalid", "calls باید فهرست باشد.", 400)
@@ -448,20 +402,16 @@ class CallsLogView(MobileAPIView):
 
 
 class CallsLiveView(MobileAPIView):
-    """ViewSet/APIِ «CallsLiveView»
-
-    متدها: post.
-    مسیر: POST /api/v1/mobile/calls/live/.
-    permission_classes = [IsDevice].
-    """
+    """نمای «CallsLiveView» — POST: دستگاه وضعیتِ زندهٔ یک تماس را اعلام می‌کند."""
+    # متدها: post.
+    # مسیر: POST /api/v1/mobile/calls/live/.
+    # permission_classes = [IsDevice].
     permission_classes = [IsDevice]
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/mobile/calls/live/.
-        ورودی: request؛ خروجی: Response(…).
-        """
+        """POST: دستگاه وضعیتِ زندهٔ یک تماس را اعلام می‌کند."""
+        # مسیر: POST /api/v1/mobile/calls/live/.
+        # ورودی: request؛ خروجی: Response(…).
         data = request.data
         require_fields(data, "number")
         call, created = calls.register_live(self.device, data["number"], data.get("direction") or "in", data.get("started_at"),
@@ -471,19 +421,15 @@ class CallsLiveView(MobileAPIView):
 
 
 class CallsListView(MobileAPIView):
-    """ViewSet/APIِ «CallsListView»
-
-    متدها: get.
-    مسیر: GET /api/v1/mobile/calls/.
-    """
+    """نمای «CallsListView» — GET: فهرستِ تماس‌های ثبت‌شده (با limit/offset)"""
+    # متدها: get.
+    # مسیر: GET /api/v1/mobile/calls/.
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/mobile/calls/.
-        ورودی: request؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: MobileCall.
-        فراخوانی می‌کند: _limit.
-        """
+        """GET: فهرستِ تماس‌های ثبت‌شده (با limit/offset)."""
+        # مسیر: GET /api/v1/mobile/calls/.
+        # ورودی: request؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: MobileCall.
+        # فراخوانی می‌کند: _limit.
         limit, offset = _limit(request)
         qs = MobileCall.objects.all()
         number = request.query_params.get("number")
@@ -513,18 +459,14 @@ def _call_or_404(uid) -> MobileCall:
 
 
 class CallDetailView(MobileAPIView):
-    """ViewSet/APIِ «CallDetailView»
-
-    متدها: get.
-    مسیر: GET /api/v1/mobile/calls/<uuid:uid>/.
-    """
+    """نمای «CallDetailView» — GET: جزئیاتِ یک تماس (uid)"""
+    # متدها: get.
+    # مسیر: GET /api/v1/mobile/calls/<uuid:uid>/.
     def get(self, request, uid):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/mobile/calls/<uuid:uid>/.
-        ورودی: request, uid؛ خروجی: Response(…).
-        فراخوانی می‌کند: _call_or_404.
-        """
+        """GET: جزئیاتِ یک تماس (uid)."""
+        # مسیر: GET /api/v1/mobile/calls/<uuid:uid>/.
+        # ورودی: request, uid؛ خروجی: Response(…).
+        # فراخوانی می‌کند: _call_or_404.
         c = _call_or_404(uid)
         data = calls.call_dict(c, detail=True)
         data["profiles"] = lookups.latest_profiles(c.number)
@@ -533,19 +475,15 @@ class CallDetailView(MobileAPIView):
 
 
 class CallAudioView(MobileAPIView):
-    """ViewSet/APIِ «CallAudioView»
-
-    متدها: get.
-    مسیر: GET /api/v1/mobile/calls/<uuid:uid>/audio/.
-    """
+    """نمای «CallAudioView» — GET: فایلِ صوتیِ یک تماس را برای پخش می‌فرستد."""
+    # متدها: get.
+    # مسیر: GET /api/v1/mobile/calls/<uuid:uid>/audio/.
     def get(self, request, uid):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/mobile/calls/<uuid:uid>/audio/.
-        ورودی: request, uid؛ خروجی: resp.
-        خطا: MobileError.
-        فراخوانی می‌کند: _call_or_404.
-        """
+        """GET: فایلِ صوتیِ یک تماس را برای پخش می‌فرستد."""
+        # مسیر: GET /api/v1/mobile/calls/<uuid:uid>/audio/.
+        # ورودی: request, uid؛ خروجی: resp.
+        # خطا: MobileError.
+        # فراخوانی می‌کند: _call_or_404.
         c = _call_or_404(uid)
         path = calls.audio_file(c)
         if path is None:
@@ -558,23 +496,19 @@ class CallAudioView(MobileAPIView):
 
 
 class CallRecordingView(MobileAPIView):
-    """ViewSet/APIِ «CallRecordingView»
-
-    متدها: post.
-    مسیر: POST /api/v1/mobile/calls/<uuid:uid>/recording/.
-    permission_classes = [IsDevice].
-    """
+    """نمای «CallRecordingView» — POST: دستگاه فایلِ ضبطِ یک تماس را بارگذاری می‌کند."""
+    # متدها: post.
+    # مسیر: POST /api/v1/mobile/calls/<uuid:uid>/recording/.
+    # permission_classes = [IsDevice].
     permission_classes = [IsDevice]
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, uid):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/mobile/calls/<uuid:uid>/recording/.
-        ورودی: request, uid؛ خروجی: Response(…).
-        خطا: MobileError.
-        فراخوانی می‌کند: _call_or_404, _dispatch_processing.
-        """
+        """POST: دستگاه فایلِ ضبطِ یک تماس را بارگذاری می‌کند."""
+        # مسیر: POST /api/v1/mobile/calls/<uuid:uid>/recording/.
+        # ورودی: request, uid؛ خروجی: Response(…).
+        # خطا: MobileError.
+        # فراخوانی می‌کند: _call_or_404, _dispatch_processing.
         c = _call_or_404(uid)
         upload = request.FILES.get("audio")
         if upload is None:
@@ -601,20 +535,16 @@ def _dispatch_processing(call: MobileCall):
 
 
 class CallReprocessView(MobileAPIView):
-    """ViewSet/APIِ «CallReprocessView»
-
-    متدها: post.
-    مسیر: POST /api/v1/mobile/calls/<uuid:uid>/reprocess/.
-    """
+    """نمای «CallReprocessView» — POST: پردازشِ تماس (رونویسی/خلاصه) را دوباره اجرا می‌کند."""
+    # متدها: post.
+    # مسیر: POST /api/v1/mobile/calls/<uuid:uid>/reprocess/.
     def post(self, request, uid):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/mobile/calls/<uuid:uid>/reprocess/.
-        ورودی: request, uid؛ خروجی: Response(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        خطا: MobileError.
-        فراخوانی می‌کند: _call_or_404, _dispatch_processing.
-        """
+        """POST: پردازشِ تماس (رونویسی/خلاصه) را دوباره اجرا می‌کند."""
+        # مسیر: POST /api/v1/mobile/calls/<uuid:uid>/reprocess/.
+        # ورودی: request, uid؛ خروجی: Response(…).
+        # اثر جانبی: نوشتن در دیتابیس.
+        # خطا: MobileError.
+        # فراخوانی می‌کند: _call_or_404, _dispatch_processing.
         c = _call_or_404(uid)
         if not c.audio_path:
             raise MobileError("bad_state", "این تماس فایلِ صدا ندارد.", 409)
@@ -626,29 +556,24 @@ class CallReprocessView(MobileAPIView):
 
 
 class ConsentView(MobileAPIView):
-    """ViewSet/APIِ «ConsentView»
-
-    متدها: get, post.
-    مسیر: GET / POST /api/v1/mobile/calls/consent/.
-    """
+    """نمای «ConsentView» — GET: وضعیتِ رضایتِ ضبطِ تماس برای یک شماره (?number) ؛ POST: رضایتِ ضبطِ
+    تماس را برای یک شماره ثبت می‌کند."""
+    # متدها: get, post.
+    # مسیر: GET / POST /api/v1/mobile/calls/consent/.
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/mobile/calls/consent/.
-        ورودی: request؛ خروجی: Response(…).
-        خطا: MobileError.
-        """
+        """GET: وضعیتِ رضایتِ ضبطِ تماس برای یک شماره (?number)."""
+        # مسیر: GET /api/v1/mobile/calls/consent/.
+        # ورودی: request؛ خروجی: Response(…).
+        # خطا: MobileError.
         number = request.query_params.get("number") or ""
         if not phone.is_valid(phone.normalize(number)):
             raise MobileError("bad_number", "شماره درست نیست.", 400)
         return Response(calls.consent_state(number))
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/mobile/calls/consent/.
-        ورودی: request؛ خروجی: Response(…).
-        """
+        """POST: رضایتِ ضبطِ تماس را برای یک شماره ثبت می‌کند."""
+        # مسیر: POST /api/v1/mobile/calls/consent/.
+        # ورودی: request؛ خروجی: Response(…).
         data = request.data
         require_fields(data, "number")
         row = calls.grant_consent(data["number"], data.get("how"), data.get("obtained_how"), request.user, self.device)
@@ -657,17 +582,13 @@ class ConsentView(MobileAPIView):
 
 
 class ConsentRevokeView(MobileAPIView):
-    """ViewSet/APIِ «ConsentRevokeView»
-
-    متدها: post.
-    مسیر: POST /api/v1/mobile/calls/consent/revoke/.
-    """
+    """نمای «ConsentRevokeView» — POST: رضایتِ ضبطِ یک شماره را لغو می‌کند."""
+    # متدها: post.
+    # مسیر: POST /api/v1/mobile/calls/consent/revoke/.
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/mobile/calls/consent/revoke/.
-        ورودی: request؛ خروجی: Response(…).
-        """
+        """POST: رضایتِ ضبطِ یک شماره را لغو می‌کند."""
+        # مسیر: POST /api/v1/mobile/calls/consent/revoke/.
+        # ورودی: request؛ خروجی: Response(…).
         require_fields(request.data, "number")
         calls.revoke_consent(request.data["number"])
         log_action(request, "consent.revoke", phone.normalize(request.data["number"]), message="رضایتِ ضبط پس گرفته شد")
@@ -677,18 +598,14 @@ class ConsentRevokeView(MobileAPIView):
 # ------------------------------------------------------------------ helpers for the call screen
 
 class ProductSearchView(MobileAPIView):
-    """ViewSet/APIِ «ProductSearchView»
-
-    متدها: get.
-    مسیر: GET /api/v1/mobile/products/search/.
-    """
+    """نمای «ProductSearchView» — GET: جست‌وجوی محصول برای دستیارِ گوشی (?q)"""
+    # متدها: get.
+    # مسیر: GET /api/v1/mobile/products/search/.
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/mobile/products/search/.
-        ورودی: request؛ خروجی: Response(…).
-        فراخوانی می‌کند: _limit.
-        """
+        """GET: جست‌وجوی محصول برای دستیارِ گوشی (?q)."""
+        # مسیر: GET /api/v1/mobile/products/search/.
+        # ورودی: request؛ خروجی: Response(…).
+        # فراخوانی می‌کند: _limit.
         q = request.query_params.get("q") or ""
         limit, _ = _limit(request, 20, 50)
         results = products.search(request.user, q, limit) if q.strip() else []
@@ -696,18 +613,14 @@ class ProductSearchView(MobileAPIView):
 
 
 class CallerIdView(MobileAPIView):
-    """ViewSet/APIِ «CallerIdView»
-
-    متدها: get.
-    مسیر: GET /api/v1/mobile/callerid/.
-    """
+    """نمای «CallerIdView» — GET: شناساییِ تماس‌گیرنده از روی شماره (?number)"""
+    # متدها: get.
+    # مسیر: GET /api/v1/mobile/callerid/.
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/mobile/callerid/.
-        ورودی: request؛ خروجی: Response(…).
-        خطا: MobileError.
-        """
+        """GET: شناساییِ تماس‌گیرنده از روی شماره (?number)."""
+        # مسیر: GET /api/v1/mobile/callerid/.
+        # ورودی: request؛ خروجی: Response(…).
+        # خطا: MobileError.
         number = request.query_params.get("number") or ""
         if not phone.is_valid(phone.normalize(number)):
             raise MobileError("bad_number", "شماره درست نیست.", 400)
@@ -720,18 +633,14 @@ class CallerIdView(MobileAPIView):
 
 
 class AssistantAskView(MobileAPIView):
-    """ViewSet/APIِ «AssistantAskView»
-
-    متدها: post.
-    مسیر: POST /api/v1/mobile/assistant/ask/.
-    """
+    """نمای «AssistantAskView» — POST: پرسشِ کاربر را به دستیارِ هوشمندِ تماس می‌رساند و پاسخ می‌گیرد."""
+    # متدها: post.
+    # مسیر: POST /api/v1/mobile/assistant/ask/.
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/mobile/assistant/ask/.
-        ورودی: request؛ خروجی: Response(…).
-        خطا: MobileError.
-        """
+        """POST: پرسشِ کاربر را به دستیارِ هوشمندِ تماس می‌رساند و پاسخ می‌گیرد."""
+        # مسیر: POST /api/v1/mobile/assistant/ask/.
+        # ورودی: request؛ خروجی: Response(…).
+        # خطا: MobileError.
         from . import notes
 
         data = request.data
@@ -747,23 +656,20 @@ class AssistantAskView(MobileAPIView):
 
 
 class ContactsSyncView(MobileAPIView):
-    """ViewSet/APIِ «ContactsSyncView»
-
-    متدها: post, delete.
-    مسیر: DELETE / POST /api/v1/mobile/contacts/sync/.
-    permission_classes = [IsDevice].
-    """
+    """نمای «ContactsSyncView» — POST: مخاطب‌های گوشی را برای شناساییِ تماس‌گیرنده همگام می‌کند ؛
+    DELETE: مخاطب‌های همگام‌شدهٔ این دستگاه را پاک می‌کند."""
+    # متدها: post, delete.
+    # مسیر: DELETE / POST /api/v1/mobile/contacts/sync/.
+    # permission_classes = [IsDevice].
     permission_classes = [IsDevice]
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/mobile/contacts/sync/.
-        ورودی: request؛ خروجی: Response(…).
-        مدل‌ها ⇐ نوشتن: MobileContact.
-        اثر جانبی: نوشتن در دیتابیس.
-        خطا: MobileError.
-        """
+        """POST: مخاطب‌های گوشی را برای شناساییِ تماس‌گیرنده همگام می‌کند."""
+        # مسیر: POST /api/v1/mobile/contacts/sync/.
+        # ورودی: request؛ خروجی: Response(…).
+        # مدل‌ها ⇐ نوشتن: MobileContact.
+        # اثر جانبی: نوشتن در دیتابیس.
+        # خطا: MobileError.
         items = request.data.get("contacts")
         if not isinstance(items, list):
             raise MobileError("invalid", "contacts باید فهرست باشد.", 400)
@@ -782,13 +688,11 @@ class ContactsSyncView(MobileAPIView):
         return Response({"count": MobileContact.objects.filter(device=self.device).count()})
 
     def delete(self, request):
-        """پاسخ به درخواستِ DELETE
-
-        مسیر: DELETE /api/v1/mobile/contacts/sync/.
-        ورودی: request؛ خروجی: Response(…).
-        مدل‌ها ⇐ نوشتن: MobileContact.
-        اثر جانبی: نوشتن در دیتابیس.
-        """
+        """DELETE: مخاطب‌های همگام‌شدهٔ این دستگاه را پاک می‌کند."""
+        # مسیر: DELETE /api/v1/mobile/contacts/sync/.
+        # ورودی: request؛ خروجی: Response(…).
+        # مدل‌ها ⇐ نوشتن: MobileContact.
+        # اثر جانبی: نوشتن در دیتابیس.
         n, _ = MobileContact.objects.filter(device=self.device).delete()
         return Response({"count": 0, "deleted": n})
 
@@ -796,35 +700,27 @@ class ContactsSyncView(MobileAPIView):
 # ------------------------------------------------------------------ messenger lookups
 
 class LookupConfigView(MobileAPIView):
-    """ViewSet/APIِ «LookupConfigView»
-
-    متدها: get.
-    مسیر: GET /api/v1/mobile/lookups/config/.
-    """
+    """نمای «LookupConfigView» — GET: تنظیماتِ «جست‌وجوی پروفایل» برای این دستگاه."""
+    # متدها: get.
+    # مسیر: GET /api/v1/mobile/lookups/config/.
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/mobile/lookups/config/.
-        ورودی: request؛ خروجی: Response(…).
-        """
+        """GET: تنظیماتِ «جست‌وجوی پروفایل» برای این دستگاه."""
+        # مسیر: GET /api/v1/mobile/lookups/config/.
+        # ورودی: request؛ خروجی: Response(…).
         return Response(lookups.config_for(self.device))
 
 
 class LookupAuthorizeView(MobileAPIView):
-    """ViewSet/APIِ «LookupAuthorizeView»
-
-    متدها: post.
-    مسیر: POST /api/v1/mobile/lookups/authorize/.
-    permission_classes = [IsDevice].
-    """
+    """نمای «LookupAuthorizeView» — POST: دستگاه برای یک جست‌وجوی پروفایل مجوز می‌گیرد."""
+    # متدها: post.
+    # مسیر: POST /api/v1/mobile/lookups/authorize/.
+    # permission_classes = [IsDevice].
     permission_classes = [IsDevice]
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/mobile/lookups/authorize/.
-        ورودی: request؛ خروجی: Response(…).
-        """
+        """POST: دستگاه برای یک جست‌وجوی پروفایل مجوز می‌گیرد."""
+        # مسیر: POST /api/v1/mobile/lookups/authorize/.
+        # ورودی: request؛ خروجی: Response(…).
         d = request.data
         require_fields(d, "number", "platform", "trigger")
         out = lookups.authorize(request.user, self.device, d["number"], d["platform"], d["trigger"], d.get("call_uid"),
@@ -835,11 +731,9 @@ class LookupAuthorizeView(MobileAPIView):
 
 
 class LookupListView(MobileAPIView):
-    """ViewSet/APIِ «LookupListView»
-
-    متدها: post, get.
-    مسیر: GET / POST /api/v1/mobile/lookups/.
-    """
+    """نمای «LookupListView» — GET: نتیجه‌های جست‌وجوی پروفایلِ یک شماره (?number)"""
+    # متدها: post, get.
+    # مسیر: GET / POST /api/v1/mobile/lookups/.
     def post(self, request):
         """The phone submits what it read in a messenger WebView (needs a ticket from `authorize`)."""
         if self.device is None:
@@ -849,12 +743,10 @@ class LookupListView(MobileAPIView):
         return Response(lookups.profile_dict(row), status=201)
 
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/mobile/lookups/.
-        ورودی: request؛ خروجی: Response(…).
-        خطا: MobileError.
-        """
+        """GET: نتیجه‌های جست‌وجوی پروفایلِ یک شماره (?number)."""
+        # مسیر: GET /api/v1/mobile/lookups/.
+        # ورودی: request؛ خروجی: Response(…).
+        # خطا: MobileError.
         number = request.query_params.get("number") or ""
         if not phone.is_valid(phone.normalize(number)):
             raise MobileError("bad_number", "شماره درست نیست.", 400)
@@ -863,18 +755,14 @@ class LookupListView(MobileAPIView):
 
 
 class LookupLatestView(MobileAPIView):
-    """ViewSet/APIِ «LookupLatestView»
-
-    متدها: get.
-    مسیر: GET /api/v1/mobile/lookups/latest/.
-    """
+    """نمای «LookupLatestView» — GET: آخرین نتیجهٔ جست‌وجوی پروفایلِ یک شماره (?number)"""
+    # متدها: get.
+    # مسیر: GET /api/v1/mobile/lookups/latest/.
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/mobile/lookups/latest/.
-        ورودی: request؛ خروجی: Response(…).
-        خطا: MobileError.
-        """
+        """GET: آخرین نتیجهٔ جست‌وجوی پروفایلِ یک شماره (?number)."""
+        # مسیر: GET /api/v1/mobile/lookups/latest/.
+        # ورودی: request؛ خروجی: Response(…).
+        # خطا: MobileError.
         number = request.query_params.get("number") or ""
         if not phone.is_valid(phone.normalize(number)):
             raise MobileError("bad_number", "شماره درست نیست.", 400)
@@ -882,20 +770,16 @@ class LookupLatestView(MobileAPIView):
 
 
 class LookupServerView(MobileAPIView):
-    """ViewSet/APIِ «LookupServerView»
-
-    متدها: post.
-    مسیر: POST /api/v1/mobile/lookups/server/.
-    permission_classes = [IsDevice].
-    """
+    """نمای «LookupServerView» — POST: دستگاه نتیجهٔ جست‌وجوی پروفایل را با تیکتِ آن به سرور می‌فرستد."""
+    # متدها: post.
+    # مسیر: POST /api/v1/mobile/lookups/server/.
+    # permission_classes = [IsDevice].
     permission_classes = [IsDevice]
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/mobile/lookups/server/.
-        ورودی: request؛ خروجی: Response(…).
-        """
+        """POST: دستگاه نتیجهٔ جست‌وجوی پروفایل را با تیکتِ آن به سرور می‌فرستد."""
+        # مسیر: POST /api/v1/mobile/lookups/server/.
+        # ورودی: request؛ خروجی: Response(…).
         require_fields(request.data, "ticket")
         row = lookups.run_server(self.device, request.data["ticket"])
         log_action(request, "lookup.server", row.number, {"platform": row.platform, "status": row.status}, message=row.status)
@@ -903,19 +787,15 @@ class LookupServerView(MobileAPIView):
 
 
 class LookupAvatarView(MobileAPIView):
-    """ViewSet/APIِ «LookupAvatarView»
-
-    متدها: get.
-    مسیر: GET /api/v1/mobile/lookups/<uuid:uid>/avatar/.
-    """
+    """نمای «LookupAvatarView» — GET: عکسِ پروفایلِ یک نتیجهٔ جست‌وجو (uid)"""
+    # متدها: get.
+    # مسیر: GET /api/v1/mobile/lookups/<uuid:uid>/avatar/.
     def get(self, request, uid):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/mobile/lookups/<uuid:uid>/avatar/.
-        ورودی: request, uid؛ خروجی: resp.
-        مدل‌ها ⇐ خواندن: ProfileLookup.
-        خطا: Http404.
-        """
+        """GET: عکسِ پروفایلِ یک نتیجهٔ جست‌وجو (uid)."""
+        # مسیر: GET /api/v1/mobile/lookups/<uuid:uid>/avatar/.
+        # ورودی: request, uid؛ خروجی: resp.
+        # مدل‌ها ⇐ خواندن: ProfileLookup.
+        # خطا: Http404.
         from .models import ProfileLookup
 
         row = ProfileLookup.objects.filter(uid=uid).first()

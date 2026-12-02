@@ -30,7 +30,7 @@ def sent_on(day: date) -> int:
 
 
 def sent_today() -> int:
-    """تابعِ «sent today»
+    """تعدادِ ارسال‌های امروز (به تاریخِ محلی).
 
     خروجی: int.
     فراخوانی می‌کند: sent_on.
@@ -39,7 +39,7 @@ def sent_today() -> int:
 
 
 def cap_remaining(settings_obj: GrowthSettings | None = None) -> int:
-    """تابعِ «cap remaining»
+    """سهمِ باقی‌ماندهٔ سقفِ روزانهٔ سراسریِ ارسال برای امروز.
 
     ورودی: settings_obj=None؛ خروجی: int.
     فراخوانی می‌کند: sent_today.

@@ -59,7 +59,7 @@ def segments(text: str) -> dict:
 
 
 def _mobile():
-    """تابعِ «mobile»
+    """ماژولِ اپِ موبایل را (اگر نصب باشد) برمی‌گرداند؛ نبود ⇒ None.
 
     خروجی: None | tuple(4).
     """
@@ -144,7 +144,7 @@ class QueueResult:
 
 
 def campaign_ref(campaign_id: int) -> str:
-    """تابعِ «campaign ref»
+    """مرجعِ کمپین برای صفِ پیامک: «ge:<شناسه>».
 
     ورودی: campaign_id؛ خروجی: str.
     """
@@ -286,7 +286,7 @@ def revoke_pending(campaign_id: int | None = None) -> int:
 
 
 def body_sha256(text: str) -> str:
-    """تابعِ «body sha 256»
+    """SHA-256 متنِ پیام (برای اثرانگشتِ تأیید).
 
     ورودی: text؛ خروجی: str.
     """
@@ -294,7 +294,7 @@ def body_sha256(text: str) -> str:
 
 
 def digits_of(recipient: str) -> str:
-    """تابعِ «digits of»
+    """فقط ارقامِ گیرنده را برمی‌گرداند.
 
     ورودی: recipient؛ خروجی: str.
     """

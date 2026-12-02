@@ -46,7 +46,7 @@ class Ctx:
         self.count = 0
 
     def nid(self, node: dict, kind: str) -> str:
-        """تابعِ «nid»
+        """شناسهٔ یک گره را برمی‌گرداند: id خودِ گره یا شناسهٔ خودکار (شمارنده).
 
         ورودی: node, kind؛ خروجی: str.
         """
@@ -76,7 +76,7 @@ def _pad(n: dict) -> tuple[float, float, float, float]:
 
 
 def _dim(v):
-    """تابعِ «dim»
+    """بعدِ «fill» یا «hug» را معتبر می‌کند؛ عدد را همان‌طور نگه می‌دارد و چیزِ دیگر ⇒ None.
 
     ورودی: v؛ خروجی: v | float(…).
     فراخوانی‌شده از: همین فایل: size, _size_frame, _row_widths, _place_frame….
@@ -87,7 +87,7 @@ def _dim(v):
 
 
 def _txt(n: dict, ctx: Ctx, w: float | None, h_limit: float | None = None) -> dict:
-    """تابعِ «txt»
+    """متنِ گره را با رقم‌ها و عرض/ارتفاعِ مجاز چیده و اندازه‌اش را برمی‌گرداند.
 
     ورودی: n, ctx, w, h_limit=None؛ خروجی: dict.
     فراخوانی‌شده از: همین فایل: size.
@@ -216,7 +216,7 @@ def _size_frame(n: dict, avail_w: float, ctx: Ctx, avail_h: float | None, depth:
 
 
 def _cols(n: dict, inner_w: float) -> int:
-    """تابعِ «cols»
+    """تعدادِ ستون‌های یک گره را از cols یا از کمینهٔ عرضِ ستون (min_col_w) حساب می‌کند.
 
     ورودی: n, inner_w؛ خروجی: int.
     """
@@ -329,7 +329,7 @@ def place(node: dict, x: float, y: float, w: float, h: float, ctx: Ctx, out: lis
 
 
 def _col(c, var):
-    """تابعِ «col»
+    """رنگِ داده‌شده را با var تفسیر می‌کند؛ مقدارِ خالی ⇒ None.
 
     ورودی: c, var؛ خروجی: var(…) | dict(stops).
     """
@@ -339,7 +339,7 @@ def _col(c, var):
 
 
 def _stroke(s, var):
-    """تابعِ «stroke»
+    """قلمِ (stroke) داده‌شده را با var تفسیر می‌کند؛ بی‌ضخامت ⇒ None.
 
     ورودی: s, var؛ خروجی: None | dict(color, w).
     """
@@ -455,7 +455,7 @@ def _place_frame(n: dict, x: float, y: float, W: float, H: float, ctx: Ctx, out:
 
 
 def _place_abs(c: dict, x: float, y: float, W: float, H: float, iw: float, ctx: Ctx, out: list, depth: int) -> None:
-    """تابعِ «place abs»
+    """فرزندِ «مطلق‌چین» (abs) را در جای دلخواهش از قابِ والد می‌گذارد.
 
     ورودی: c, x, y, W, H, iw, ctx, out…؛ خروجی: None.
     فراخوانی می‌کند: size, place.
@@ -471,7 +471,7 @@ def _place_abs(c: dict, x: float, y: float, W: float, H: float, iw: float, ctx: 
 
 
 def _cross_x(ix: float, iw: float, cw: float, align: str, rtl: bool) -> float:
-    """تابعِ «cross x»
+    """مختصاتِ x عمودِ متقاطع را برحسبِ align (start/center/end) و جهتِ RTL حساب می‌کند.
 
     ورودی: ix, iw, cw, align, rtl؛ خروجی: float.
     فراخوانی‌شده از: همین فایل: _place_frame.

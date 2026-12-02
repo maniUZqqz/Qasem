@@ -77,7 +77,7 @@ class ArticleAdmin(admin.ModelAdmin):
 
     @admin.display(description="وضعیت")
     def state(self, obj):
-        """تابعِ «state»
+        """ستونِ «وضعیت» مقاله در فهرستِ ادمین (زمان‌بندی‌شده یا نه).
 
         ورودی: obj؛ خروجی: obj.get_status_display(…) | format_html(…).
         """
@@ -383,7 +383,7 @@ class CaseStudyAdmin(admin.ModelAdmin):
 
     @admin.display(description="مشتری")
     def who(self, obj):
-        """تابعِ «who»
+        """ستونِ «چه کسی» نمونه‌کار در فهرستِ ادمین؛ خالی ⇒ «—».
 
         ورودی: obj؛ خروجی: obj.who | str.
         """

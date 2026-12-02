@@ -64,7 +64,7 @@ def is_finder_lead(lead: Lead) -> bool:
 
 
 def touched_by_person(lead: Lead) -> bool:
-    """تابعِ «touched by person»
+    """آیا آدمی به سرنخ دست زده است؟ (وضعیتی غیر از «جدید» یا یادداشت/ویرایش)
 
     ورودی: lead؛ خروجی: bool.
     مدل‌ها ⇐ خواندن: OutreachDraft، LeadReminder، OutreachItem.
@@ -89,7 +89,7 @@ def touched_by_person(lead: Lead) -> bool:
 
 
 def _directory_hosts(lead: Lead) -> list[str]:
-    """تابعِ «directory hosts»
+    """میزبان‌های دایرکتوری‌ای که راه‌های تماسِ سرنخ از آن آمده‌اند.
 
     ورودی: lead؛ خروجی: list[str].
     فراخوانی‌شده از: همین فایل: bad_contacts, trainer_tag_is_wrong, trainer_type_is_wrong,
@@ -152,7 +152,7 @@ def bad_contacts(lead: Lead, *, touched: bool = False) -> list[tuple[ContactPoin
 
 
 def _address_of(lead: Lead) -> str:
-    """تابعِ «address of»
+    """نشانیِ سرنخ را (از بینش یا پروفایل) برمی‌گرداند؛ خطا ⇒ رشتهٔ خالی.
 
     ورودی: lead؛ خروجی: str.
     """
@@ -163,7 +163,7 @@ def _address_of(lead: Lead) -> str:
 
 
 def _insight_of(lead: Lead):
-    """تابعِ «insight of»
+    """بینشِ (LeadInsight) سرنخ را برمی‌گرداند؛ نبود ⇒ None.
 
     ورودی: lead؛ خروجی: None | lead.insight.
     فراخوانی‌شده از: همین فایل: geo_contradicts_address, verdict_for, lead_types,
@@ -195,7 +195,7 @@ def geo_contradicts_address(lead: Lead) -> bool:
 
 
 def verdict_for(lead: Lead, mission: CrawlMission):
-    """تابعِ «verdict for»
+    """حکمِ مکانیِ سرنخ برای یک ماموریت (داخل/بیرونِ محدوده/نامعلوم) را از بینشش می‌دهد.
 
     ورودی: lead, mission؛ خروجی: place.verdict(…).
     فراخوانی می‌کند: _insight_of, _address_of.
@@ -236,7 +236,7 @@ def trainer_tag_is_wrong(lead: Lead) -> bool:
 
 
 def lead_types(lead: Lead, finding: CrawlFinding | None = None) -> list[str]:
-    """تابعِ «lead types»
+    """نوع‌های کسب‌وکارِ سرنخ را (از بینش یا یافته) برمی‌گرداند.
 
     ورودی: lead, finding=None؛ خروجی: list[str].
     فراخوانی می‌کند: _insight_of.
@@ -282,7 +282,7 @@ def trainer_type_is_wrong(lead: Lead) -> bool:
 
 
 def type_label_of(lead: Lead) -> str:
-    """تابعِ «type label of»
+    """برچسبِ نوعِ کسب‌وکارِ سرنخ (نخستین نوعِ شناخته‌شده) را برمی‌گرداند.
 
     ورودی: lead؛ خروجی: str.
     فراخوانی می‌کند: lead_types.
@@ -444,7 +444,7 @@ def repair_lead(lead: Lead, *, apply: bool, report: Counter, notes: list[str]) -
 
 
 def resync_presets(*, apply: bool, report: Counter) -> None:
-    """تابعِ «resync presets»
+    """پیش‌تنظیم‌های ماموریت‌های ذخیره‌شده را با تعریفِ فعلی هم‌سو می‌کند؛ apply=False فقط گزارش می‌دهد.
 
     ورودی: apply, report؛ خروجی: None.
     مدل‌ها ⇐ نوشتن: CrawlMission.

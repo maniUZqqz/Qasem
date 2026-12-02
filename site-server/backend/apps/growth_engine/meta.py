@@ -11,20 +11,16 @@ from .leads.serializers import choices_payload
 
 
 class MetaView(APIView):
-    """ViewSet/APIِ «MetaView»
-
-    متدها: get.
-    مسیر: GET /api/v1/growth/meta/.
-    permission_classes = [IsGrowthStaff].
-    """
+    """نمای فراداده‌ی موتورِ رشد: واژگان و محدودیت‌هایی که فرانت لازم دارد."""
+    # متدها: get.
+    # مسیر: GET /api/v1/growth/meta/.
+    # permission_classes = [IsGrowthStaff].
     permission_classes = [IsGrowthStaff]
 
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/growth/meta/.
-        ورودی: request؛ خروجی: Response(…).
-        """
+        """GET: واژگان و محدودیت‌های مشترکِ موتورِ رشد برای فرانت (از یک منبعِ واحد)."""
+        # مسیر: GET /api/v1/growth/meta/.
+        # ورودی: request؛ خروجی: Response(…).
         return Response(
             {
                 **choices_payload(),

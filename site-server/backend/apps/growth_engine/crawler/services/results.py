@@ -36,7 +36,7 @@ MAP_MAX_POINTS = 3000
 
 
 def _csv(value) -> list[str]:
-    """تابعِ «csv»
+    """رشتهٔ جداشده با کاما را به فهرستِ مقدارهای پاک تبدیل می‌کند.
 
     ورودی: value؛ خروجی: list[str].
     """
@@ -124,7 +124,7 @@ def filter_findings(qs: QuerySet[CrawlFinding], params: Mapping) -> QuerySet[Cra
 
 
 def order(qs: QuerySet[CrawlFinding], ordering: str | None) -> QuerySet[CrawlFinding]:
-    """تابعِ «order»
+    """نتیجه‌ها را بر پایهٔ ordering مرتب می‌کند (پیش‌فرض: امتیازِ نزولی).
 
     ورودی: qs, ordering؛ خروجی: QuerySet[CrawlFinding].
     """
@@ -132,7 +132,7 @@ def order(qs: QuerySet[CrawlFinding], ordering: str | None) -> QuerySet[CrawlFin
 
 
 def with_prefetch(qs: QuerySet[CrawlFinding]) -> QuerySet[CrawlFinding]:
-    """تابعِ «with prefetch»
+    """پیش‌واکشیِ رابطه‌های لازم را روی queryset اعمال می‌کند تا پرس‌وجوها کم شود.
 
     ورودی: qs؛ خروجی: QuerySet[CrawlFinding].
     مدل‌ها ⇐ خواندن: CrawlFinding.
@@ -147,7 +147,7 @@ def with_prefetch(qs: QuerySet[CrawlFinding]) -> QuerySet[CrawlFinding]:
 
 
 def _insight(lead):
-    """تابعِ «insight»
+    """بینشِ سرنخ را برمی‌گرداند؛ نبود ⇒ None.
 
     ورودی: lead؛ خروجی: None | lead.insight.
     فراخوانی‌شده از: همین فایل: result_dict.
@@ -159,7 +159,7 @@ def _insight(lead):
 
 
 def phones_of(lead) -> list[dict]:
-    """تابعِ «phones of»
+    """تلفن‌های سرنخ را به‌صورتِ فهرستِ dict (مقدار و نوع: موبایل/ثابت) برمی‌گرداند.
 
     ورودی: lead؛ خروجی: list[dict].
     فراخوانی‌شده از: همین فایل: result_dict.
@@ -176,7 +176,7 @@ def phones_of(lead) -> list[dict]:
 
 
 def contacts_of(lead, kind: str) -> list[str]:
-    """تابعِ «contacts of»
+    """مقدارهای راهِ تماس از نوعِ kind را برمی‌گرداند.
 
     ورودی: lead, kind؛ خروجی: list[str].
     """
@@ -195,7 +195,7 @@ def _category(lead, f: CrawlFinding, ins) -> str:
 
 
 def mission_names_of(lead) -> list[str]:
-    """تابعِ «mission names of»
+    """نامِ ماموریت‌هایی که این سرنخ را یافته‌اند.
 
     ورودی: lead؛ خروجی: list[str].
     مدل‌ها ⇐ خواندن: CrawlFinding.
@@ -228,7 +228,7 @@ def result_dict(f: CrawlFinding) -> dict:
 
 
 def address_of(lead) -> str:
-    """تابعِ «address of»
+    """نشانیِ سرنخ را برمی‌گرداند؛ خطا ⇒ رشتهٔ خالی.
 
     ورودی: lead؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: result_dict, export_rows.
@@ -278,7 +278,7 @@ def export_rows(qs: QuerySet[CrawlFinding]) -> Iterator[list[object]]:
 
 
 def stream_csv(qs: QuerySet[CrawlFinding]) -> Iterator[bytes]:
-    """تابعِ «stream csv»
+    """نتیجه‌ها را به‌صورتِ جریانِ CSV (بایت) می‌دهد.
 
     ورودی: qs؛ خروجی: Iterator[bytes].
     فراخوانی می‌کند: export_rows.

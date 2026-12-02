@@ -44,7 +44,7 @@ class SendResult:
 
 
 def _connection(cfg: dict):
-    """تابعِ «connection»
+    """اتصالِ SMTP را از تنظیماتِ ایمیل (cfg) می‌سازد.
 
     ورودی: cfg؛ خروجی: get_connection(…).
     """

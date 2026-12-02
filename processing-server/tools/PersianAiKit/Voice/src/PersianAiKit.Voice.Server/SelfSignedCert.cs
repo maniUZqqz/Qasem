@@ -1,3 +1,5 @@
+// SelfSignedCert.cs - گواهیِ خودامضای https برای شبکهٔ داخلی تا مرورگرِ گوشی اجازهٔ میکروفون بدهد.
+// همهٔ IPهای این کامپیوتر در گواهی‌اند؛ اگر IP عوض شود گواهیِ تازه ساخته می‌شود.
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;

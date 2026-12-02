@@ -79,7 +79,7 @@ def make_var(pal: dict):
     فراخوانی‌شده از: همین فایل: frame_page, styleguide_page.
     """
     def var(c):
-        """تابعِ «var»
+        """رنگِ توکنی (var:...) را به مقدارِ واقعیِ آن تبدیل می‌کند؛ غیرِ رشته ⇒ همان مقدار.
 
         ورودی: c؛ خروجی: c | colors.norm(…) | colors.mix(…).
         """
@@ -220,7 +220,7 @@ def frame_page(frame: dict, tokens: dict, settings: dict, info, *, mode: str | N
 
 
 def hotspots(page: dict) -> list[dict]:
-    """تابعِ «hotspots»
+    """نقاطِ داغِ (hotspot) قابلِ کلیکِ یک صفحهٔ UI را از پیوندهای گره‌ها می‌سازد.
 
     ورودی: page؛ خروجی: list[dict].
     فراخوانی‌شده از: همین فایل: frame_page.
@@ -244,7 +244,7 @@ def styleguide_page(tokens: dict, settings: dict, info) -> dict:
     L, D = tokens["light"], tokens["dark"]
 
     def swatch(name_fa, key, pal):
-        """تابعِ «swatch»
+        """کاشیِ نمایشِ یک رنگِ پالت (نام فارسی، کلید، مقدار) را برای راهنمای سبک می‌سازد.
 
         ورودی: name_fa, key, pal؛ خروجی: kit.frame(…).
         """
@@ -261,7 +261,7 @@ def styleguide_page(tokens: dict, settings: dict, info) -> dict:
                ("accent", "تأکیدِ ملایم"), ("line", "خط"), ("danger", "خطا")]
 
     def palette_block(title, pal):
-        """تابعِ «palette block»
+        """بلوکِ یک پالت (عنوان + کاشیِ رنگ‌های نقش‌ها) را برای راهنمای سبک می‌سازد.
 
         ورودی: title, pal؛ خروجی: kit.frame(…).
         """
@@ -283,7 +283,7 @@ def styleguide_page(tokens: dict, settings: dict, info) -> dict:
                                                                                                 radius=kit.radius * 0.7, stroke={"color": "var:line", "w": 1.5}, w="fill")], gap=6, w=260)], dir="h", gap=16, w="fill", align="end")
 
     def section(title, body):
-        """تابعِ «section»
+        """بخشِ راهنمای سبک با عنوان و بدنه را می‌سازد.
 
         ورودی: title, body؛ خروجی: kit.frame(…).
         """

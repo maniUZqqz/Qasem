@@ -63,7 +63,7 @@ def _find(items: list[dict], needle: str) -> int | None:
 
 
 def _landing_blocks() -> list[dict]:
-    """تابعِ «landing blocks»
+    """بلوک‌های صفحهٔ فرودِ چغر (ناوبری، صفحه، پاورقی) را از پیش‌نویسِ سایت‌ساز می‌گیرد.
 
     خروجی: list[dict].
     فراخوانی‌شده از: همین فایل: ensure_drafts.

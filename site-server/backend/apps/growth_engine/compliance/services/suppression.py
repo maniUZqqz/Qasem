@@ -68,7 +68,7 @@ def add_entries(items: Iterable[tuple[str, str, str]], reason: str, note: str, a
 
 
 def _lead_identifiers(lead: Lead) -> list[ContactPoint]:
-    """تابعِ «lead identifiers»
+    """راه‌های تماسِ شناسه‌دارِ یک سرنخ (تلفن، ایمیل، شبکه‌ها) را برمی‌گرداند.
 
     ورودی: lead؛ خروجی: list[ContactPoint].
     فراخوانی‌شده از: همین فایل: suppress_lead, unsuppress_lead, matches_for_lead.
@@ -77,7 +77,8 @@ def _lead_identifiers(lead: Lead) -> list[ContactPoint]:
 
 
 def suppress_lead(lead: Lead, reason: str, note: str, actor) -> list[SuppressionEntry]:
-    """تابعِ «suppress lead»
+    """همهٔ شناسه‌های یک سرنخ را با دلیل و یادداشت در فهرستِ «تماس نگیر» می‌گذارد و موردهای
+    ساخته‌شده را برمی‌گرداند.
 
     ورودی: lead, reason, note, actor؛ خروجی: list[SuppressionEntry].
     خطا: NothingToSuppress.
@@ -97,7 +98,7 @@ def suppress_lead(lead: Lead, reason: str, note: str, actor) -> list[Suppression
 
 
 def unsuppress_lead(lead: Lead, actor) -> int:
-    """تابعِ «unsuppress lead»
+    """همهٔ شناسه‌های یک سرنخ را از فهرستِ «تماس نگیر» برمی‌دارد و تعدادِ حذف‌شده را برمی‌گرداند.
 
     ورودی: lead, actor؛ خروجی: int.
     مدل‌ها ⇐ نوشتن: SuppressionEntry.

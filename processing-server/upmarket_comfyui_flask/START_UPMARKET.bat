@@ -1,4 +1,6 @@
 @echo off
+REM START_UPMARKET.bat - ComfyUI را (اگر بالا نیست) اجرا می‌کند و سپس پنلِ Flask (app.py) را بالا می‌آورد.
+REM مسیرِ COMFY_BAT را با نصبِ خودتان تطبیق دهید (README_FA.md).
 setlocal EnableExtensions
 title UpMarket - ComfyUI + Flask
 cd /d "%~dp0"

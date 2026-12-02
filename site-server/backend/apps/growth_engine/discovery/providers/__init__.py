@@ -1,4 +1,6 @@
-"""Discovery providers: ``registry.get("osm")`` -> a ``SearchProvider``."""
+"""ارائه‌دهنده‌های کشف: registry.get("osm") یک SearchProvider برمی‌گرداند.
+
+Discovery providers: ``registry.get("osm")`` -> a ``SearchProvider``."""
 from __future__ import annotations
 
 from .base import Candidate, ProviderContext, ProviderError, SearchProvider, SearchQuery
@@ -25,7 +27,7 @@ def get(key: str) -> SearchProvider | None:
 
 
 def all_providers() -> list[SearchProvider]:
-    """تابعِ «all providers»
+    """همهٔ ارائه‌دهنده‌های کشفِ ثبت‌شده را برمی‌گرداند.
 
     خروجی: list[SearchProvider].
     """

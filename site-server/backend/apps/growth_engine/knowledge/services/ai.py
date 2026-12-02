@@ -33,7 +33,7 @@ class AiUnavailable(Exception):
 
 
 def _reason(exc: Exception) -> str:
-    """تابعِ «reason»
+    """متنِ خطای هوش مصنوعی را کوتاه و خوانا می‌کند.
 
     ورودی: exc؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: complete_json, status.

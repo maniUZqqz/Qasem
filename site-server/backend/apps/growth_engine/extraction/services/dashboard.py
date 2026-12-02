@@ -7,7 +7,7 @@ from ..models import ExtractionJob, ExtractionRun
 
 
 def block() -> dict:
-    """تابعِ «block»
+    """بلوکِ «استخراج» داشبوردِ رشد: آخرین کار و شمارنده‌ها.
 
     خروجی: dict.
     مدل‌ها ⇐ خواندن: ExtractionJob، ExtractionRun، ContactPoint.

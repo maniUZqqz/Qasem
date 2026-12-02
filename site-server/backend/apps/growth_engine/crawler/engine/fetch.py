@@ -77,7 +77,7 @@ class Budget:
 
     @classmethod
     def from_spec(cls, spec: Mapping | None, *, used: Mapping | None = None) -> "Budget":
-        """تابعِ «from spec»
+        """بودجهٔ درخواست‌ها (تعداد، بایت، کش) را از spec می‌سازد؛ used مصرفِ قبلی را می‌دهد.
 
         ورودی: spec, used=None؛ خروجی: 'Budget'.
         """
@@ -114,7 +114,7 @@ class Budget:
             raise BudgetExceeded("seconds", f"سقفِ زمانِ اجرا ({self.max_seconds // 60} دقیقه) پر شد.")
 
     def snapshot(self) -> dict:
-        """تابعِ «snapshot»
+        """وضعیتِ فعلیِ بودجه (درخواست‌ها، بایت‌ها، کش) را به dict برمی‌گرداند.
 
         خروجی: dict.
         """
@@ -135,7 +135,7 @@ class CrawlFetcher(sh.SafeFetcher):
         self.domain_delay = domain_delay
 
     def _timeout(self) -> httpx.Timeout:
-        """تابعِ «timeout» — یادداشتِ کد: the direct client AND the clients bound to a proxy (egress) share
+        """مهلتِ خواندنِ HTTP را (از read_timeout یا تنظیمات) به شیءِ httpx.Timeout تبدیل می‌کند.
         this read timeout
 
         خروجی: httpx.Timeout.
@@ -171,7 +171,7 @@ def cache_dir() -> Path:
 
 
 def _key(method: str, url: str) -> str:
-    """تابعِ «key»
+    """کلیدِ کشِ یک درخواست: sha1 از «روش + نشانی».
 
     ورودی: method, url؛ خروجی: str.
     """
@@ -293,7 +293,7 @@ class WebClient:
 
     # -- internals
     def _gate(self) -> None:
-        """تابعِ «gate» — یادداشتِ کد: -- internals
+        """قبل از هر درخواست ضربانِ اجرا را می‌زند تا کارِ طولانی «زنده» بماند.
 
         خروجی: None.
         خطا: BudgetExceeded.
@@ -310,7 +310,7 @@ class WebClient:
         self.budget.check()
 
     def _account(self, url: str, result: sh.FetchResult, *, cached: bool) -> None:
-        """تابعِ «account»
+        """مصرفِ بودجه را برای یک پاسخ ثبت می‌کند؛ پاسخِ کش‌شده هزینهٔ شبکه ندارد.
 
         ورودی: url, result, cached؛ خروجی: None.
         فراخوانی‌شده از: متدهای همین کلاس: page, api.

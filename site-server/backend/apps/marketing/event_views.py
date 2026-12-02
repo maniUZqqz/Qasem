@@ -90,14 +90,12 @@ class EventIngestView(APIView):
     throttle_classes = [EventThrottle]
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/events/.
-        ورودی: request؛ خروجی: Response(…).
-        مدل‌ها ⇐ نوشتن: Event.
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: _clean.
-        """
+        """POST: رویدادهای سایتِ عمومی را ({"events": [...]}) دریافت و ذخیره می‌کند."""
+        # مسیر: POST /api/v1/events/.
+        # ورودی: request؛ خروجی: Response(…).
+        # مدل‌ها ⇐ نوشتن: Event.
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: _clean.
         raw = request.data.get("events")
         if not isinstance(raw, list):
             return Response({"ok": True, "stored": 0}, status=status.HTTP_202_ACCEPTED)

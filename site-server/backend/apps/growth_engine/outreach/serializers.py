@@ -117,7 +117,7 @@ def manual_block(item: OutreachItem) -> dict | None:
 
 
 def sms_block(item: OutreachItem) -> dict | None:
-    """تابعِ «sms block»
+    """بلوکِ پیامکِ یک مورد (بخش‌ها، طول، هزینه) را برای پاسخِ API می‌سازد؛ مورد غیرِ پیامک ⇒ None.
 
     ورودی: item؛ خروجی: dict | None.
     فراخوانی‌شده از: همین فایل: item_json.

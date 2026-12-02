@@ -27,7 +27,7 @@ def normalize(value) -> str:
 
 
 def valid(value) -> bool:
-    """تابعِ «valid»
+    """آیا مقدار یکی از محصول‌های شناخته‌شده است؟
 
     ورودی: value؛ خروجی: bool.
     """
@@ -35,7 +35,7 @@ def valid(value) -> bool:
 
 
 def public() -> list[dict]:
-    """تابعِ «public»
+    """فهرستِ محصول‌ها را برای نمایش به API (کلید، برچسب، کوتاه) برمی‌گرداند.
 
     خروجی: list[dict].
     """

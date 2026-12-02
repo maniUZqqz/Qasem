@@ -73,7 +73,7 @@ def strip_boilerplate(run: CrawlRun) -> dict:
 
 
 def _own_social(value: str, directory_host: str) -> bool:
-    """تابعِ «own social»
+    """آیا این شبکهٔ اجتماعی مالِ خودِ دایرکتوری است (نه کسب‌وکار)؟
 
     ورودی: value, directory_host؛ خروجی: bool.
     فراخوانی‌شده از: همین فایل: strip_boilerplate.
@@ -97,7 +97,8 @@ def type_mismatch(c: CrawlCandidate, spec: dict) -> str:
 
 
 def place_verdict(c: CrawlCandidate, spec: dict) -> place.Verdict:
-    """تابعِ «place verdict»
+    """حکمِ مکانیِ کاندیدا را می‌دهد: داخلِ محدودهٔ ماموریت، بیرون یا نامعلوم (مگر منبعِ «بدونِ
+    محدودهٔ مکانی» باشد).
 
     ورودی: c, spec؛ خروجی: place.Verdict.
     فراخوانی‌شده از: همین فایل: finalize_candidate.
@@ -144,7 +145,7 @@ def category_of(c: CrawlCandidate) -> str:
 
 
 def _raw_for(c: CrawlCandidate, tags: list[str]) -> dict:
-    """تابعِ «raw for»
+    """دادهٔ خامِ سرنخ را برای ساختِ Lead از روی کاندیدا و برچسب‌ها می‌سازد.
 
     ورودی: c, tags؛ خروجی: dict.
     فراخوانی می‌کند: category_of.
@@ -166,7 +167,7 @@ def clean_tag(text: str) -> str:
 
 
 def _tags_for(mission: CrawlMission, c: CrawlCandidate) -> list[str]:
-    """تابعِ «tags for»
+    """برچسب‌های سرنخ را از ماموریت و کاندیدا می‌سازد (مثلاً «مشتری‌یاب» و نامِ ماموریت).
 
     ورودی: mission, c؛ خروجی: list[str].
     فراخوانی می‌کند: is_individual, clean_tag.
@@ -336,7 +337,7 @@ def finalize_candidate(run: CrawlRun, c: CrawlCandidate, spec: dict, mission: Cr
     result = result or scoring.score(c, spec)
 
     def skip(reason: str) -> str:
-        """تابعِ «skip»
+        """کاندیدا را با دلیلِ reason «ردشده» می‌کند و دلیل را برمی‌گرداند.
 
         ورودی: reason؛ خروجی: str.
         اثر جانبی: نوشتن در دیتابیس.
@@ -425,7 +426,7 @@ def finalize_run(run: CrawlRun, spec: dict, *, stop=None, log=lambda level, msg:
             continue
 
         def work(c=c, result=result) -> str:
-            """تابعِ «work»
+            """کارِ نهاییِ یک کاندیدا را (در یک تراکنش) انجام می‌دهد و نتیجهٔ آن را برمی‌گرداند.
 
             ورودی: c=c, result=result؛ خروجی: str.
             فراخوانی می‌کند: finalize_candidate.

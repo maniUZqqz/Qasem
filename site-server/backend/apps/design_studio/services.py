@@ -46,7 +46,7 @@ def store_info(store, settings: dict | None = None) -> catalog_doc.StoreInfo:
 
 
 def image_source(store) -> images.ImageSource:
-    """تابعِ «image source»
+    """منبعِ تصویرِ فروشگاه را برمی‌گرداند (ImageSource).
 
     ورودی: store؛ خروجی: images.ImageSource.
     فراخوانی‌شده از: همین فایل: create_doc, bundle_for.
@@ -64,7 +64,7 @@ def _title_default(kind: str, store) -> str:
 
 
 def _clip(v, n=200) -> str:
-    """تابعِ «clip»
+    """متن را پاک و تا n نویسه کوتاه می‌کند.
 
     ورودی: v, n=200؛ خروجی: str.
     """
@@ -253,7 +253,7 @@ def doc_summary(doc: DesignDoc) -> dict:
 
 
 def doc_public(doc: DesignDoc) -> dict:
-    """تابعِ «doc public»
+    """سند را برای پاسخِ API آماده می‌کند: خلاصه + بخش‌های عمومیِ آن.
 
     ورودی: doc؛ خروجی: dict.
     فراخوانی می‌کند: doc_summary.
@@ -327,7 +327,7 @@ def bundle_for(doc: DesignDoc, *, with_checks: bool = True, mode: str | None = N
 
 
 def scene_public(doc: DesignDoc, *, mode: str | None = None) -> dict:
-    """تابعِ «scene public»
+    """صحنهٔ سند (در حالتِ mode) را برای ارسال به پنل آماده می‌کند.
 
     ورودی: doc, mode=None؛ خروجی: dict.
     فراخوانی می‌کند: bundle_for.
@@ -681,7 +681,7 @@ def rename(doc: DesignDoc, title: str) -> DesignDoc:
 # ───────────────────────────── پاک‌کردنِ سند
 
 def doc_dir(store_id: int, doc_id: int) -> Path:
-    """تابعِ «doc dir»
+    """پوشهٔ دادهٔ یک سند: <دادهٔ NM>/s<store>/d<doc>.
 
     ورودی: store_id, doc_id؛ خروجی: Path.
     فراخوانی‌شده از: همین فایل: remove_doc_files؛ آزمون‌ها.
@@ -762,7 +762,7 @@ def start_export(doc: DesignDoc, kind: str, params: dict | None, user) -> Design
 
 
 def _prune_exports(doc: DesignDoc) -> None:
-    """تابعِ «prune exports»
+    """خروجی‌های قدیمیِ سند را (به‌جز KEEP_EXPORTS تای آخر) با فایل‌هایشان پاک می‌کند.
 
     ورودی: doc؛ خروجی: None.
     اثر جانبی: نوشتن در دیتابیس، نوشتن/تغییرِ فایل یا پوشه.
@@ -794,7 +794,7 @@ def run_export(export_id: int) -> None:
     e.save(update_fields=["state", "message", "progress", "updated_at"])
 
     def progress(frac, msg):
-        """تابعِ «progress»
+        """پیشرفتِ خروجی (کسرِ frac و پیامِ msg) را در رکوردِ DesignExport به‌روز می‌کند.
 
         ورودی: frac, msg.
         مدل‌ها ⇐ نوشتن: DesignExport.

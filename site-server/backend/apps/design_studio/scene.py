@@ -25,7 +25,7 @@ DEVICE_SIZES = {"desktop": (1440.0, 900.0), "tablet": (834.0, 1112.0), "phone": 
 
 
 def _num(v, lo, hi, default):
-    """تابعِ «num»
+    """مقدار را به عدد درمی‌آورد و در بازهٔ [lo, hi] نگه می‌دارد؛ نامعتبر/بی‌نهایت ⇒ default.
 
     ورودی: v, lo, hi, default؛ خروجی: max(…) | default.
     """
@@ -39,7 +39,7 @@ def _num(v, lo, hi, default):
 
 
 def _r(x, n=3):
-    """تابعِ «r»
+    """عدد را به n رقمِ اعشار گرد می‌کند.
 
     ورودی: x, n=3؛ خروجی: round(…).
     """
@@ -49,7 +49,7 @@ def _r(x, n=3):
 # ───────────────────────────── سازنده‌ها
 
 def rect(id, x, y, w, h, fill=None, *, radius=0, stroke=None, opacity=1.0, shadow=None, **kw) -> dict:
-    """تابعِ «rect»
+    """عنصرِ «مستطیل» صحنه را به‌صورتِ dict می‌سازد (مختصات، رنگ، شعاع، خط، سایه).
 
     ورودی: id, x, y, w, h, fill=None, radius=0, stroke=None…؛ خروجی: dict.
     """
@@ -58,7 +58,7 @@ def rect(id, x, y, w, h, fill=None, *, radius=0, stroke=None, opacity=1.0, shado
 
 
 def ellipse(id, x, y, w, h, fill=None, *, stroke=None, opacity=1.0, **kw) -> dict:
-    """تابعِ «ellipse»
+    """عنصرِ «بیضی» صحنه را به‌صورتِ dict می‌سازد.
 
     ورودی: id, x, y, w, h, fill=None, stroke=None, opacity=1.0…؛ خروجی: dict.
     """
@@ -66,7 +66,7 @@ def ellipse(id, x, y, w, h, fill=None, *, stroke=None, opacity=1.0, **kw) -> dic
 
 
 def line(id, x1, y1, x2, y2, color="#000000", width=0.3, *, dash=None, opacity=1.0, **kw) -> dict:
-    """تابعِ «line»
+    """عنصرِ «خط» صحنه را به‌صورتِ dict می‌سازد (دو سر، رنگ، ضخامت، خط‌چین).
 
     ورودی: id, x1, y1, x2, y2, color='#000000', width=0.3, dash=None…؛ خروجی: dict.
     """
@@ -76,7 +76,7 @@ def line(id, x1, y1, x2, y2, color="#000000", width=0.3, *, dash=None, opacity=1
 
 def text(id, x, y, w, h, value, *, font="vazirmatn", weight=400, size=4.0, color="#000000", align="auto", dir="auto", lh=1.5, max_lines=None,
          shrink=0.0, justify=False, valign="top", opacity=1.0, **kw) -> dict:
-    """تابعِ «text»
+    """عنصرِ «متن» صحنه را به‌صورتِ dict می‌سازد (فونت، وزن، اندازه، رنگ، تراز).
 
     ورودی: id, x, y, w, h, value, font='vazirmatn', weight=400…؛ خروجی: dict.
     """
@@ -86,7 +86,7 @@ def text(id, x, y, w, h, value, *, font="vazirmatn", weight=400, size=4.0, color
 
 
 def image(id, x, y, w, h, src, *, fit="cover", focus=(0.5, 0.5), radius=0, opacity=1.0, stroke=None, shadow=None, **kw) -> dict:
-    """تابعِ «image»
+    """عنصرِ «تصویر» صحنه را به‌صورتِ dict می‌سازد (مرجعِ src، نحوهٔ جاگیری و نقطهٔ تمرکز).
 
     ورودی: id, x, y, w, h, src, fit='cover', focus=(0.5, 0.5)…؛ خروجی: dict.
     """
@@ -322,7 +322,7 @@ def finalize_page(page: dict, *, digits_mode: str = "keep") -> dict:
 
 
 def bbox(e: dict) -> tuple[float, float, float, float]:
-    """تابعِ «bbox»
+    """کران‌های عنصر را به‌شکلِ (x0, y0, x1, y1) برمی‌گرداند.
 
     ورودی: e؛ خروجی: tuple[float, float, float, float].
     """
@@ -356,7 +356,7 @@ def public_page(page: dict) -> dict:
 
 
 def deepcopy(x):
-    """تابعِ «deepcopy»
+    """رونوشتِ عمیقِ x (copy.deepcopy) را برمی‌گرداند.
 
     ورودی: x؛ خروجی: copy.deepcopy(…).
     فراخوانی‌شده از: فایل‌های دیگر: thumbs/services.py, mktplan/producers.py, common/versioning.py

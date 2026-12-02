@@ -17,7 +17,7 @@ from .form_analysis import FormPlan
 
 
 def message_sha256(text: str) -> str:
-    """تابعِ «message sha 256»
+    """SHA-256 متنِ پیام (برای اثرانگشتِ تأیید).
 
     ورودی: text؛ خروجی: str.
     فراخوانی‌شده از: فایل‌های دیگر: growth_engine/outreach/services/approval.py,

@@ -59,7 +59,7 @@ def update_settings(data: Mapping, actor) -> GrowthSettings:
     new: dict = {}
 
     def err(field: str, code: str, message: str) -> None:
-        """تابعِ «err»
+        """یک خطای اعتبارسنجی (فیلد، کد، پیام) به فهرستِ خطاهای ذخیره‌سازیِ تنظیمات اضافه می‌کند.
 
         ورودی: field, code, message؛ خروجی: None.
         """
@@ -141,7 +141,7 @@ def update_settings(data: Mapping, actor) -> GrowthSettings:
 
 
 def snapshot_fields(obj: GrowthSettings) -> dict:
-    """تابعِ «snapshot fields»
+    """فیلدهای تنظیماتِ رشد را برای پاسخِ API به dict تبدیل می‌کند.
 
     ورودی: obj؛ خروجی: dict.
     فراخوانی‌شده از: همین فایل: update_settings.

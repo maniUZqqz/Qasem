@@ -108,7 +108,7 @@ class MergeResult:
 
 
 def _actor(actor):
-    """تابعِ «actor»
+    """کاربرِ عملگر را برمی‌گرداند؛ ناشناس یا نامعتبر ⇒ None.
 
     ورودی: actor؛ خروجی: actor.
     """
@@ -120,7 +120,7 @@ SEARCH_PROVIDERS = ("osm_overpass", "brave_search", "google_cse", "crawl_osm", "
 
 
 def _origin_for(provider: str) -> str:
-    """تابعِ «origin for»
+    """منشأ (origin) سرنخ را از نامِ ارائه‌دهنده تعیین می‌کند.
 
     ورودی: provider؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: _insert.
@@ -247,7 +247,7 @@ def _create_profile(lead: Lead, profile: dict, ref: str, actor_id) -> BusinessPr
 
 
 def _same(name: str, existing, incoming) -> bool:
-    """تابعِ «same»
+    """آیا نامِ موجود و نامِ ورودی (پس از نرمال‌سازی) یکی‌اند؟
 
     ورودی: name, existing, incoming؛ خروجی: bool.
     """
@@ -257,7 +257,7 @@ def _same(name: str, existing, incoming) -> bool:
 
 
 def _website_same(existing: str, incoming: ContactDraft) -> bool:
-    """تابعِ «website same»
+    """آیا وب‌سایتِ موجود با وب‌سایتِ ورودی یکی است؟
 
     ورودی: existing, incoming؛ خروجی: bool.
     """
@@ -268,7 +268,7 @@ def _website_same(existing: str, incoming: ContactDraft) -> bool:
 
 
 def _instagram_same(existing: str, incoming: ContactDraft) -> bool:
-    """تابعِ «instagram same»
+    """آیا اینستاگرامِ موجود با اینستاگرامِ ورودی یکی است؟
 
     ورودی: existing, incoming؛ خروجی: bool.
     """

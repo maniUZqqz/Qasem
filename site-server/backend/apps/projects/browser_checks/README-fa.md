@@ -13,7 +13,7 @@
 | `check_all_styles.py` | بررسیِ مرورگریِ همهٔ سبک‌های سایت‌ساز (۱۴ دست‌ساز + تولیدشده از ui-ux-pro-max) از جمله پیش‌نویسِ فرودِ چغر. |
 | `check_c21_in_styles.py` | بررسیِ مرورگری: آیا کامپوننت‌های واردشدهٔ 21st.dev داخلِ صفحه‌های تم‌دار خوانا می‌مانند؟ |
 | `check_c21_runtime_e2e.py` | بررسیِ سرتاسریِ مرورگری صفحهٔ منتشرشدهٔ بخش‌های تعاملیِ 21st.dev. |
-| `check_panel_pages.py` | Real-browser check of the new panel pages with the REAL backend: «منبع‌های طراحی» (design sources), the style picker (89 styles, search, groups) and the 21st.dev browser… |
+| `check_panel_pages.py` | بررسیِ مرورگرِ واقعی صفحه‌های تازهٔ پنل با بک‌اندِ واقعی: «منبع‌های طراحی»، انتخابگرِ سبک (۸۹ سبک، جست‌وجو، گروه‌ها) و مرورگرِ 21st.dev… |
 | `check_style_layout.py` | بررسیِ چیدمانِ ۱۴ سبکِ سایت‌ساز در مرورگرِ واقعی (فارسی/راست‌به‌چپ). |
 | `check_text_contrast.py` | بررسیِ کنتراستِ متنِ رندرشدهٔ سبک‌ها (WCAG AA) در مرورگرِ واقعی. |
 | `render_style_pages.py` | صفحهٔ خانهٔ هر سبک را بدونِ دیتابیس به‌صورتِ HTML مستقل رندر می‌کند و فونت‌ها را کنارش کپی می‌کند. |

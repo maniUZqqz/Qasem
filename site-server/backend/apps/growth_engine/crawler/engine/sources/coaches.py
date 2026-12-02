@@ -69,7 +69,7 @@ def plan(spec: dict) -> list[TaskSpec]:
 
 
 def _mode_of(text: str) -> str:
-    """تابعِ «mode of»
+    """حالتِ آگهیِ مربی (آنلاین/حضوری/…) را از متن تشخیص می‌دهد.
 
     ورودی: text؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: parse_cards.
@@ -118,7 +118,7 @@ def last_page(html: str) -> int:
 
 
 def fitness_coach(specialties: str) -> bool:
-    """تابعِ «fitness coach»
+    """آیا تخصص‌ها نشانهٔ مربیِ بدنسازی/تناسب‌اندام است؟
 
     ورودی: specialties؛ خروجی: bool.
     فراخوانی‌شده از: همین فایل: wanted_card.
@@ -232,7 +232,7 @@ def _list(task, ctx: SourceContext, directory) -> dict:
 
 
 def _detail(task, ctx: SourceContext, directory) -> dict:
-    """تابعِ «detail»
+    """صفحهٔ جزئیاتِ یک مربی را می‌خواند و داده‌های آن را برمی‌گرداند.
 
     ورودی: task, ctx, directory؛ خروجی: dict.
     فراخوانی می‌کند: parse_profile.

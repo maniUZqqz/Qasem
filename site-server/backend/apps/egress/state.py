@@ -49,7 +49,7 @@ def proxy_json(proxy: EgressProxy) -> dict:
 
 
 def _health(row: EgressRoute, via: str, proxy_name: str) -> dict:
-    """تابعِ «health»
+    """وضعِ سلامتِ یک مسیر را برای نمایش می‌سازد (از طریقِ via، با نامِ پراکسی).
 
     ورودی: row, via, proxy_name؛ خروجی: dict.
     فراخوانی‌شده از: همین فایل: service_json.
@@ -108,7 +108,7 @@ def node_status() -> list[dict]:
 
 
 def overview() -> dict:
-    """تابعِ «overview»
+    """نمای کلیِ egress برای صفحهٔ تنظیمات: کلیدِ اصلی، پراکسی‌ها و وضعِ هر سرویس.
 
     خروجی: dict.
     مدل‌ها ⇐ خواندن: EgressProxy.
@@ -196,7 +196,7 @@ def apply_proxy_fields(proxy: EgressProxy, data: dict, *, creating: bool) -> Non
 
 
 def route_of(proxy: EgressProxy, service: str = "") -> egress.Route:
-    """تابعِ «route of»
+    """از رکوردِ پراکسی شیءِ Route برای یک سرویس می‌سازد.
 
     ورودی: proxy, service=''؛ خروجی: egress.Route.
     فراخوانی‌شده از: فایل‌های دیگر: egress/views.py.

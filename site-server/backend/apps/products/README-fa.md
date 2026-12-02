@@ -23,7 +23,7 @@
 - `Category` — دسته‌بندیِ محصولاتِ فروشگاه (درختی با parent).
 - `Product` — محصولِ فروشگاه (نام، slug، sku، قیمت‌ها، موجودی)؛ موجودیِ در دسترس و سود/حاشیه محاسبه می‌شود؛
 - `ProductVariant` — تنوعِ یک محصول (ویژگی‌ها، قیمتِ جایگزین، موجودی و رزرو).
-- `ProductAttribute` — Key/value specs — port of the legacy `ProductFeature` model.
+- `ProductAttribute` — ویژگی‌های کلید/مقدار — درگاهِ مدلِ قدیمیِ ProductFeature.
 - `ProductImage` — تصویرِ یک محصول (اصلی‌بودن، متنِ جایگزین، ترتیب).
 
 > تغییرِ مدل یعنی مهاجرت: `cd backend && ../venv/bin/python manage.py makemigrations <app>` سپس `migrate`؛ پیش از مهاجرتِ دیتابیسِ زنده نسخهٔ پشتیبان بگیرید.

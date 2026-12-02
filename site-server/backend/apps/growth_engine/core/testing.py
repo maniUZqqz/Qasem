@@ -1,4 +1,6 @@
-"""Test helpers shared by every Growth Engine test module."""
+"""کمک‌های مشترکِ آزمون برای همهٔ ماژول‌های تستِ موتورِ رشد.
+
+Test helpers shared by every Growth Engine test module."""
 from unittest import mock
 
 from django.contrib.auth import get_user_model

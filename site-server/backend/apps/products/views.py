@@ -21,12 +21,10 @@ from apps.stores import access
 
 
 class CategoryViewSet(viewsets.ModelViewSet):
-    """ViewSet/APIِ «CategoryViewSet»
-
-    متدها: get_queryset.
-    مسیر: GET / POST /api/v1/categories/ ؛ GET / PUT / PATCH / DELETE /api/v1/categories/<pk>/.
-    serializer_class = CategorySerializer.
-    """
+    """ViewSetِ دسته‌بندیِ محصول‌ها: فهرست، ساخت، ویرایش و حذف."""
+    # متدها: get_queryset.
+    # مسیر: GET / POST /api/v1/categories/ ؛ GET / PUT / PATCH / DELETE /api/v1/categories/<pk>/.
+    # serializer_class = CategorySerializer.
     serializer_class = CategorySerializer
 
     def get_queryset(self):
@@ -43,13 +41,11 @@ class CategoryViewSet(viewsets.ModelViewSet):
 
 
 class ProductViewSet(viewsets.ModelViewSet):
-    """ViewSet/APIِ «ProductViewSet»
-
-    متدها: get_queryset, images, delete_image, variants, add_attribute.
-    مسیر: GET / POST /api/v1/products/ ؛ GET / PUT / PATCH / DELETE /api/v1/products/<pk>/ ؛ POST
-    /api/v1/products/<pk>/attributes/ (+3).
-    serializer_class = ProductSerializer.
-    """
+    """ViewSetِ محصول‌ها: فهرست، ساخت، ویرایش و حذف + اکشن‌های تصویر، تنوع و ویژگی."""
+    # متدها: get_queryset, images, delete_image, variants, add_attribute.
+    # مسیر: GET / POST /api/v1/products/ ؛ GET / PUT / PATCH / DELETE /api/v1/products/<pk>/ ؛ POST
+    # /api/v1/products/<pk>/attributes/ (+3).
+    # serializer_class = ProductSerializer.
     serializer_class = ProductSerializer
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
@@ -71,11 +67,9 @@ class ProductViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"], parser_classes=[MultiPartParser, FormParser])
     def images(self, request, pk=None):
-        """افزودنِ تصویر به محصول (POST آپلودِ چندفایلی).
-
-        مسیر: POST /api/v1/products/<pk>/images/.
-        ورودی: request, pk=None؛ خروجی: Response(…).
-        """
+        """افزودنِ تصویر به محصول (POST آپلودِ چندفایلی)."""
+        # مسیر: POST /api/v1/products/<pk>/images/.
+        # ورودی: request, pk=None؛ خروجی: Response(…).
         from django.conf import settings
 
         product = self.get_object()
@@ -126,12 +120,10 @@ class ProductViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["delete"], url_path=r"images/(?P<image_id>\d+)")
     def delete_image(self, request, pk=None, image_id=None):
-        """اکشنِ سفارشیِ ViewSet: «delete image»
-
-        مسیر: DELETE /api/v1/products/<pk>/images/<image_id>/.
-        ورودی: request, pk=None, image_id=None؛ خروجی: Response(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        """
+        """اکشن: تصویرِ image_id را از محصول حذف می‌کند."""
+        # مسیر: DELETE /api/v1/products/<pk>/images/<image_id>/.
+        # ورودی: request, pk=None, image_id=None؛ خروجی: Response(…).
+        # اثر جانبی: نوشتن در دیتابیس.
         product = self.get_object()
         image = get_object_or_404(product.images, pk=image_id)
         image.delete()
@@ -139,12 +131,10 @@ class ProductViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"])
     def variants(self, request, pk=None):
-        """اکشنِ سفارشیِ ViewSet: «variants»
-
-        مسیر: POST /api/v1/products/<pk>/variants/.
-        ورودی: request, pk=None؛ خروجی: Response(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        """
+        """اکشن: تنوع‌های (variant) یک محصول را برمی‌گرداند یا ثبت می‌کند."""
+        # مسیر: POST /api/v1/products/<pk>/variants/.
+        # ورودی: request, pk=None؛ خروجی: Response(…).
+        # اثر جانبی: نوشتن در دیتابیس.
         product = self.get_object()
         serializer = ProductVariantSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -153,12 +143,10 @@ class ProductViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"], url_path="attributes")
     def add_attribute(self, request, pk=None):
-        """اکشنِ سفارشیِ ViewSet: «add attribute»
-
-        مسیر: POST /api/v1/products/<pk>/attributes/.
-        ورودی: request, pk=None؛ خروجی: Response(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        """
+        """اکشن: ویژگیِ تازه به یک محصول اضافه می‌کند."""
+        # مسیر: POST /api/v1/products/<pk>/attributes/.
+        # ورودی: request, pk=None؛ خروجی: Response(…).
+        # اثر جانبی: نوشتن در دیتابیس.
         product = self.get_object()
         serializer = ProductAttributeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

@@ -24,7 +24,7 @@ def numbers_in(text: str) -> set[str]:
 
 
 def corpus_numbers(*texts) -> set[str]:
-    """تابعِ «corpus numbers»
+    """همهٔ عددهای (رشته) موجود در متن‌های داده‌شده را به مجموعه‌ای جمع می‌کند؛ مبنای تشخیصِ «عددِ ساختگی».
 
     ورودی: *texts؛ خروجی: set[str].
     فراخوانی می‌کند: numbers_in.

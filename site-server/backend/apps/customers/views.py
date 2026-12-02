@@ -59,13 +59,12 @@ class ChatView(APIView):
     def post(self, request, store_id):
         """نقطهٔ ورودیِ چتِ مشتری: پیام را می‌گیرد، Customer/Conversation/Message می‌سازد، عاملِ فروش (هوش
         مصنوعی) را صدا می‌زند و پاسخ را برمی‌گرداند.
-
-        مسیر: POST /api/v1/stores/<int:store_id>/chat/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ نوشتن: Message، Customer، Conversation.
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: _owned_store.
         """
+        # مسیر: POST /api/v1/stores/<int:store_id>/chat/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ نوشتن: Message، Customer، Conversation.
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: _owned_store.
         store = _owned_store(request, store_id)
         text = str(request.data.get("message", "") or "").strip()
         if not text:
@@ -208,12 +207,10 @@ class ChatView(APIView):
 
 
 class ConversationListView(generics.ListAPIView):
-    """فهرستِ گفتگوهای یک فروشگاه.
-
-    متدها: get_queryset.
-    مسیر: GET /api/v1/stores/<int:store_id>/conversations/.
-    serializer_class = ConversationSerializer.
-    """
+    """فهرستِ گفتگوهای یک فروشگاه."""
+    # متدها: get_queryset.
+    # مسیر: GET /api/v1/stores/<int:store_id>/conversations/.
+    # serializer_class = ConversationSerializer.
     serializer_class = ConversationSerializer
 
     def get_queryset(self):
@@ -228,12 +225,10 @@ class ConversationListView(generics.ListAPIView):
 
 
 class MessageListView(generics.ListAPIView):
-    """فهرستِ پیام‌های یک گفتگو.
-
-    متدها: get_queryset.
-    مسیر: GET /api/v1/conversations/<int:pk>/messages/.
-    serializer_class = MessageSerializer.
-    """
+    """فهرستِ پیام‌های یک گفتگو."""
+    # متدها: get_queryset.
+    # مسیر: GET /api/v1/conversations/<int:pk>/messages/.
+    # serializer_class = MessageSerializer.
     serializer_class = MessageSerializer
     pagination_class = None
 
@@ -253,13 +248,11 @@ class HandoffView(APIView):
     """POST /api/v1/conversations/{id}/handoff/ {"state": "HUMAN"|"AI"|"RESOLVED"}"""
 
     def post(self, request, pk):
-        """تحویلِ گفتگو از هوش مصنوعی به آدم یا برعکس (تغییرِ state گفتگو).
-
-        مسیر: POST /api/v1/conversations/<int:pk>/handoff/.
-        ورودی: request, pk؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: Conversation.
-        اثر جانبی: نوشتن در دیتابیس.
-        """
+        """تحویلِ گفتگو از هوش مصنوعی به آدم یا برعکس (تغییرِ state گفتگو)."""
+        # مسیر: POST /api/v1/conversations/<int:pk>/handoff/.
+        # ورودی: request, pk؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: Conversation.
+        # اثر جانبی: نوشتن در دیتابیس.
         conversation = get_object_or_404(
             Conversation.objects.filter(store__in=access.stores_for(request.user)), pk=pk
         )
@@ -286,12 +279,10 @@ class HandoffView(APIView):
 
 
 class OrderListView(generics.ListAPIView):
-    """فهرستِ سفارش‌های یک فروشگاه.
-
-    متدها: get_queryset.
-    مسیر: GET /api/v1/stores/<int:store_id>/orders/.
-    serializer_class = OrderSerializer.
-    """
+    """فهرستِ سفارش‌های یک فروشگاه."""
+    # متدها: get_queryset.
+    # مسیر: GET /api/v1/stores/<int:store_id>/orders/.
+    # serializer_class = OrderSerializer.
     serializer_class = OrderSerializer
 
     def get_queryset(self):
@@ -310,7 +301,7 @@ class OrderListView(generics.ListAPIView):
 
 
 def _owned_order(request, pk) -> Order:
-    """تابعِ «owned order»
+    """سفارشِ pk را فقط اگر مالِ کاربرِ درخواست‌دهنده باشد برمی‌گرداند؛ وگرنه ۴۰۴.
 
     ورودی: request, pk؛ خروجی: Order.
     مدل‌ها ⇐ خواندن: Order.
@@ -327,14 +318,12 @@ class OrderReceiptView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, pk):
-        """ثبتِ رسیدِ پرداختِ یک سفارش (تصویر/مبلغ) و تحلیلِ آن؛ سفارش را برای تأیید آماده می‌کند.
-
-        مسیر: POST /api/v1/orders/<int:pk>/receipt/.
-        ورودی: request, pk؛ خروجی: Response(…).
-        مدل‌ها ⇐ نوشتن: PaymentReceipt.
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: _owned_order.
-        """
+        """ثبتِ رسیدِ پرداختِ یک سفارش (تصویر/مبلغ) و تحلیلِ آن؛ سفارش را برای تأیید آماده می‌کند."""
+        # مسیر: POST /api/v1/orders/<int:pk>/receipt/.
+        # ورودی: request, pk؛ خروجی: Response(…).
+        # مدل‌ها ⇐ نوشتن: PaymentReceipt.
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: _owned_order.
         order = _owned_order(request, pk)
         if order.status not in {
             Order.Status.DRAFT,
@@ -416,13 +405,11 @@ class OrderDecisionView(APIView):
     """
 
     def post(self, request, pk, decision):
-        """تصمیمِ مالک دربارهٔ سفارش (تأیید/رد/…)؛ وضعیتِ سفارش را تغییر می‌دهد.
-
-        مسیر: POST /api/v1/orders/<int:pk>/confirm/ ؛ POST /api/v1/orders/<int:pk>/reject/ (+2).
-        ورودی: request, pk, decision؛ خروجی: Response(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: _owned_order.
-        """
+        """تصمیمِ مالک دربارهٔ سفارش (تأیید/رد/…)؛ وضعیتِ سفارش را تغییر می‌دهد."""
+        # مسیر: POST /api/v1/orders/<int:pk>/confirm/ ؛ POST /api/v1/orders/<int:pk>/reject/ (+2).
+        # ورودی: request, pk, decision؛ خروجی: Response(…).
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: _owned_order.
         order = _owned_order(request, pk)
         note = str(request.data.get("note", "") or "")[:300]
         latest_receipt = order.receipts.filter(status=PaymentReceipt.Status.PENDING).first()
@@ -514,12 +501,10 @@ class OrderDecisionView(APIView):
 
 
 class TicketListView(generics.ListAPIView):
-    """فهرستِ تیکت‌های پشتیبانیِ یک فروشگاه.
-
-    متدها: get_queryset.
-    مسیر: GET /api/v1/stores/<int:store_id>/tickets/.
-    serializer_class = SupportTicketSerializer.
-    """
+    """فهرستِ تیکت‌های پشتیبانیِ یک فروشگاه."""
+    # متدها: get_queryset.
+    # مسیر: GET /api/v1/stores/<int:store_id>/tickets/.
+    # serializer_class = SupportTicketSerializer.
     serializer_class = SupportTicketSerializer
 
     def get_queryset(self):
@@ -541,13 +526,11 @@ class TicketResolveView(APIView):
     """POST /api/v1/tickets/{id}/resolve/ {"note"?: "..."}"""
 
     def post(self, request, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/tickets/<int:pk>/resolve/.
-        ورودی: request, pk؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: SupportTicket.
-        اثر جانبی: نوشتن در دیتابیس.
-        """
+        """POST: تیکتِ پشتیبانی را «حل‌شده» می‌کند و یادداشتِ اختیاریِ note را در resolution_note می‌گذارد."""
+        # مسیر: POST /api/v1/tickets/<int:pk>/resolve/.
+        # ورودی: request, pk؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: SupportTicket.
+        # اثر جانبی: نوشتن در دیتابیس.
         ticket = get_object_or_404(SupportTicket.objects.filter(store__in=access.stores_for(request.user)), pk=pk)
         ticket.status = SupportTicket.Status.RESOLVED
         ticket.resolution_note = str(request.data.get("note", "") or "")
@@ -592,12 +575,11 @@ class NotificationReadView(APIView):
     """POST /api/v1/notifications/{id}/read/ — or /notifications/read-all/."""
 
     def post(self, request, pk=None):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/notifications/read-all/ ؛ POST /api/v1/notifications/<int:pk>/read/.
-        ورودی: request, pk=None؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: Notification.
-        """
+        """POST: یک اعلانِ کاربر را خوانده‌شده می‌کند؛ بدونِ pk (مسیرِ read-all) همهٔ اعلان‌های
+        خواندنی‌نشده را یک‌جا می‌خواند."""
+        # مسیر: POST /api/v1/notifications/read-all/ ؛ POST /api/v1/notifications/<int:pk>/read/.
+        # ورودی: request, pk=None؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: Notification.
         qs = Notification.objects.filter(store__in=access.stores_for(request.user))
         if pk is not None:
             get_object_or_404(qs, pk=pk)

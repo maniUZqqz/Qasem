@@ -1,3 +1,5 @@
+// VideoService.cs - خدمتِ کتابخانهٔ ویدیو: هر ویدیو (VideoDoc) با فایلِ اصلیِ دست‌نخورده و مشخصات، کارهای رندر (VideoJob) و اجرای ffmpeg.
+// سرورِ ویدیو (Server/Program.cs) آن را صدا می‌زند؛ گرافِ فیلتر در Engine/FilterGraph.cs ساخته می‌شود.
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Security.Cryptography;

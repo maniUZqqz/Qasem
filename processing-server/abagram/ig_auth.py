@@ -1,4 +1,6 @@
-"""Who may use the site (his order 2026-11-05): a login with an AbaOne account — LoginApi, the same four steps as the AbaOne
+"""احرازِ هویتِ کاربرِ سایتِ اباگرام: ورود با حسابِ اباوان (LoginApi، چهار گامِ /chk ⇒ /getCo ⇒ /getYear ⇒ /token و سپس /GetUserID).
+
+Who may use the site (his order 2026-11-05): a login with an AbaOne account — LoginApi, the same four steps as the AbaOne
 site's own login page (/chk → /getCo → /getYear → /token), then /GetUserID names the account — and only the people he added.
 Two roles: 'full' (everything) and 'json' (see the saved pages, download and upload their JSON). The admins come from
 IGS_ADMINS (his AbaOne user id) and keep the list in «کاربران».

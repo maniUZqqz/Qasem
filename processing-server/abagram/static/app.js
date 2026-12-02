@@ -1,3 +1,7 @@
+/**
+ * app.js - اسکریپتِ اصلیِ رابطِ وبِ اباگرام (پنلِ خزشِ اینستاگرام): گام‌های ورود، فهرستِ کارها و نتیجه‌ها.
+ * با API ِ app.py (Flask) حرف می‌زند؛ ماژول‌های جداگانه در js/ (core، views، vendor) هستند.
+ */
 "use strict";
 
 const $ = (id) => document.getElementById(id);

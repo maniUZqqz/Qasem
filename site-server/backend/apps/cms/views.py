@@ -81,12 +81,10 @@ class ArticleDetailSerializer(ArticleListSerializer):
 
 
 class ArticleList(ListAPIView):
-    """فهرستِ مقاله‌های منتشرشده.
-
-    متدها: get_queryset.
-    مسیر: GET /api/v1/blog/articles/.
-    permission_classes = [AllowAny].
-    """
+    """فهرستِ مقاله‌های منتشرشده."""
+    # متدها: get_queryset.
+    # مسیر: GET /api/v1/blog/articles/.
+    # permission_classes = [AllowAny].
     permission_classes = [AllowAny]
     authentication_classes = []
     serializer_class = ArticleListSerializer
@@ -109,12 +107,10 @@ class ArticleList(ListAPIView):
 
 
 class ArticleDetail(RetrieveAPIView):
-    """جزئیاتِ یک مقاله.
-
-    متدها: get_queryset.
-    مسیر: GET /api/v1/blog/articles/<str:slug>/.
-    permission_classes = [AllowAny].
-    """
+    """جزئیاتِ یک مقاله."""
+    # متدها: get_queryset.
+    # مسیر: GET /api/v1/blog/articles/<str:slug>/.
+    # permission_classes = [AllowAny].
     permission_classes = [AllowAny]
     authentication_classes = []
     serializer_class = ArticleDetailSerializer
@@ -130,22 +126,18 @@ class ArticleDetail(RetrieveAPIView):
 
 
 class CategoryList(APIView):
-    """فهرستِ دسته‌بندی مقاله‌ها.
-
-    متدها: get.
-    مسیر: GET /api/v1/blog/categories/.
-    permission_classes = [AllowAny].
-    """
+    """فهرستِ دسته‌بندی مقاله‌ها."""
+    # متدها: get.
+    # مسیر: GET /api/v1/blog/categories/.
+    # permission_classes = [AllowAny].
     permission_classes = [AllowAny]
     authentication_classes = []
 
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/blog/categories/.
-        ورودی: request؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: Category.
-        """
+        """GET: فهرستِ دسته‌بندیِ مقاله‌های عمومیِ سایت."""
+        # مسیر: GET /api/v1/blog/categories/.
+        # ورودی: request؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: Category.
         rows = Category.objects.all()
         return Response([
             {
@@ -174,12 +166,10 @@ class RedirectList(APIView):
     authentication_classes = []
 
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/blog/redirects/.
-        ورودی: request؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: Redirect.
-        """
+        """GET: فهرستِ ریدایرکت‌های قدیمی که سایت هنوز باید نگه دارد."""
+        # مسیر: GET /api/v1/blog/redirects/.
+        # ورودی: request؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: Redirect.
         return Response([
             {"from": r.old_path, "to": r.new_path}
             for r in Redirect.objects.all()[:500]
@@ -205,21 +195,17 @@ def _abs(request, filefield) -> str | None:
 
 
 class SiteSettingsView(APIView):
-    """تنظیماتِ عمومیِ سایت (نام، تماس، شبکه‌ها و…).
-
-    متدها: get.
-    مسیر: GET /api/v1/site/settings/.
-    permission_classes = [AllowAny].
-    """
+    """تنظیماتِ عمومیِ سایت (نام، تماس، شبکه‌ها و…)."""
+    # متدها: get.
+    # مسیر: GET /api/v1/site/settings/.
+    # permission_classes = [AllowAny].
     permission_classes = [AllowAny]
     authentication_classes = []
 
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/site/settings/.
-        ورودی: request؛ خروجی: Response(…).
-        """
+        """GET: تنظیماتِ عمومیِ سایت (نام، تماس، شبکه‌های اجتماعی و…)."""
+        # مسیر: GET /api/v1/site/settings/.
+        # ورودی: request؛ خروجی: Response(…).
         row = SiteSettings.load()
         return Response({
             "name": row.name,
@@ -251,13 +237,11 @@ class ShowcaseList(APIView):
     authentication_classes = []
 
     def get(self, request):
-        """نمونه‌کارهای منتشرشدهٔ سایت با نشانی‌های مطلق رسانه.
-
-        مسیر: GET /api/v1/site/showcase/.
-        ورودی: request؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: ShowcaseItem.
-        فراخوانی می‌کند: _abs.
-        """
+        """نمونه‌کارهای منتشرشدهٔ سایت با نشانی‌های مطلق رسانه."""
+        # مسیر: GET /api/v1/site/showcase/.
+        # ورودی: request؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: ShowcaseItem.
+        # فراخوانی می‌کند: _abs.
         rows = ShowcaseItem.objects.filter(published=True).prefetch_related("segments")
         return Response([
             {
@@ -282,22 +266,18 @@ class ShowcaseList(APIView):
 
 
 class FaqList(APIView):
-    """پرسش‌های متداولِ سایت.
-
-    متدها: get.
-    مسیر: GET /api/v1/site/faq/.
-    permission_classes = [AllowAny].
-    """
+    """پرسش‌های متداولِ سایت."""
+    # متدها: get.
+    # مسیر: GET /api/v1/site/faq/.
+    # permission_classes = [AllowAny].
     permission_classes = [AllowAny]
     authentication_classes = []
 
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/site/faq/.
-        ورودی: request؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: FaqItem.
-        """
+        """GET: پرسش‌های متداولِ منتشرشده؛ با ?home=1 فقط آن‌هایی که در صفحهٔ اصلی می‌آیند."""
+        # مسیر: GET /api/v1/site/faq/.
+        # ورودی: request؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: FaqItem.
         rows = FaqItem.objects.filter(published=True)
         if request.query_params.get("home") in ("1", "true"):
             rows = rows.filter(on_home=True)
@@ -331,13 +311,11 @@ class SeoPageList(APIView):
     authentication_classes = []
 
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/site/pages/.
-        ورودی: request؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: SeoPage.
-        فراخوانی می‌کند: self._page.
-        """
+        """GET: صفحه‌های سئوی منتشرشده (نوشته‌شده در ادمین)؛ با ?kind فیلتر می‌شود."""
+        # مسیر: GET /api/v1/site/pages/.
+        # ورودی: request؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: SeoPage.
+        # فراخوانی می‌کند: self._page.
         rows = SeoPage.objects.filter(published=True).prefetch_related(
             "bullets", "steps", "rows",
         )
@@ -351,7 +329,7 @@ class SeoPageList(APIView):
         return Response([self._page(page) for page in rows])
 
     def _page(self, page) -> dict:
-        """تابعِ «page»
+        """یک صفحهٔ سئو را با بخش‌ها و بولت‌هایش به dict خروجی تبدیل می‌کند.
 
         ورودی: page؛ خروجی: dict.
         فراخوانی‌شده از: متدهای همین کلاس: get.
@@ -408,13 +386,11 @@ class ProofView(APIView):
     authentication_classes = []
 
     def get(self, request):
-        """شواهدِ اعتماد: نمونه‌کارِ موردی، لوگوی مشتری‌ها و نظرها را برای صفحهٔ اصلی برمی‌گرداند.
-
-        مسیر: GET /api/v1/site/proof/.
-        ورودی: request؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: CaseStudy، CustomerLogo، Testimonial.
-        فراخوانی می‌کند: self._case, self._quote, _abs.
-        """
+        """شواهدِ اعتماد: نمونه‌کارِ موردی، لوگوی مشتری‌ها و نظرها را برای صفحهٔ اصلی برمی‌گرداند."""
+        # مسیر: GET /api/v1/site/proof/.
+        # ورودی: request؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: CaseStudy، CustomerLogo، Testimonial.
+        # فراخوانی می‌کند: self._case, self._quote, _abs.
         cases = (
             CaseStudy.objects.filter(published=True)
             .select_related("customer")
@@ -473,7 +449,7 @@ class ProofView(APIView):
         }
 
     def _quote(self, request, row) -> dict:
-        """تابعِ «quote»
+        """یک نظرِ مشتری را به dict خروجیِ «شواهدِ اعتماد» تبدیل می‌کند.
 
         ورودی: request, row؛ خروجی: dict.
         فراخوانی می‌کند: _abs.
@@ -497,13 +473,11 @@ class ResourceList(APIView):
     authentication_classes = []
 
     def get(self, request):
-        """فهرستِ منبع‌های آموزشیِ منتشرشدهٔ سایت.
-
-        مسیر: GET /api/v1/site/resources/.
-        ورودی: request؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: Resource.
-        فراخوانی می‌کند: _abs.
-        """
+        """فهرستِ منبع‌های آموزشیِ منتشرشدهٔ سایت."""
+        # مسیر: GET /api/v1/site/resources/.
+        # ورودی: request؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: Resource.
+        # فراخوانی می‌کند: _abs.
         rows = Resource.objects.filter(published=True)
         kind = request.query_params.get("kind")
         if kind:

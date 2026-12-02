@@ -1,4 +1,5 @@
-"""ردگیریِ حرکت: دنبال‌کردنِ یک نقطه یا ناحیهٔ کوچک در بازه‌ای از ویدئو (OpenCV Lucas–Kanade).
+"""ردیابیِ حرکت: دنبال‌کردنِ یک نقطه یا ناحیهٔ کوچک در بخشی از ویدیو (OpenCV Lucas–Kanade):
+`track(...)`؛ خطاها: `TrackError`، `TrackCancelled`.
 
 Motion tracking: follow a point or a small region through a stretch of a video (OpenCV Lucas–Kanade). §23.4
 
@@ -27,12 +28,14 @@ MAX_SIDE = 640
 
 
 class TrackError(RuntimeError):
-    """استثناءِ «TrackError»"""
+    """خطای ردیابی (ویدیو/ناحیه نامعتبر یا ردیابی گم شد)."""
+
     pass
 
 
 class TrackCancelled(Exception):
-    """استثناءِ «TrackCancelled»"""
+    """استثنای «کاربر ردیابی را لغو کرد»."""
+
     pass
 
 
@@ -61,10 +64,7 @@ def _frames(ffmpeg: str, video: str, s0: float, dur: float, fps: float, w: int, 
 
 
 def _seed(cv2, np, gray, cx: float, cy: float, hw: float, hh: float):
-    """بذرگذاری (متدِ «seed»)
-
-    ورودی: cv2, np, gray, cx, cy, hw, hh؛ خروجی: pts | None.
-    """
+    """نقاطِ ویژگیِ اولیه را در ناحیهٔ مرکزِ `(cx, cy)` با نیم‌اندازهٔ `(hw, hh)` از تصویرِ خاکستری می‌یابد."""
     h, w = gray.shape
     mask = np.zeros_like(gray)
     x0, x1 = int(max(0, cx - hw)), int(min(w, cx + hw))

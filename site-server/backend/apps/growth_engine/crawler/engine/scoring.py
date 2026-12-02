@@ -25,7 +25,7 @@ LEVELS = {"high": "مناسب", "medium": "متوسط", "low": "کم"}
 
 
 def level(value: int) -> str:
-    """تابعِ «level»
+    """سطحِ امتیاز را برمی‌گرداند: high (۷۰+)، medium (۴۵+) و low.
 
     ورودی: value؛ خروجی: str.
     """
@@ -33,7 +33,7 @@ def level(value: int) -> str:
 
 
 def _fa(n) -> str:
-    """تابعِ «fa»
+    """عددِ n را با رقم‌های فارسی می‌نویسد.
 
     ورودی: n؛ خروجی: str.
     """

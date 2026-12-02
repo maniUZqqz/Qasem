@@ -143,20 +143,16 @@ class StoreView(APIView):
 
 
 class OverviewView(StoreView):
-    """ViewSet/APIِ «OverviewView»
-
-    متدها: get.
-    مسیر: GET /api/v1/stores/<int:store_id>/igtrends/.
-    """
+    """نمای کلیِ ترندهای اینستاگرامِ فروشگاه: پست‌های برتر، خوشه‌ها، seedها و وضعیتِ اسکن."""
+    # متدها: get.
+    # مسیر: GET /api/v1/stores/<int:store_id>/igtrends/.
     def get(self, request, store_id):
-        """نمای کلیِ ترندها: پست‌های برتر، خوشه‌ها، seedها و وضعیتِ اسکن.
-
-        مسیر: GET /api/v1/stores/<int:store_id>/igtrends/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: IgPost، IgTrendCluster، IgSeed، IgHashtag، IgAudio؛ نوشتن: IgStoreConfig.
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: node_json, seed_json, cluster_json, post_json, run_json.
-        """
+        """نمای کلیِ ترندها: پست‌های برتر، خوشه‌ها، seedها و وضعیتِ اسکن."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/igtrends/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: IgPost، IgTrendCluster، IgSeed، IgHashtag، IgAudio؛ نوشتن: IgStoreConfig.
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: node_json, seed_json, cluster_json, post_json, run_json.
         store = self.store(request, store_id)
         cfg, _ = IgStoreConfig.objects.get_or_create(store=store)
         if not cfg.seeded and access.can(request.user, store, access.CONTENT, write=True):
@@ -188,18 +184,14 @@ class OverviewView(StoreView):
 
 
 class ScanView(StoreView):
-    """ViewSet/APIِ «ScanView»
-
-    متدها: post.
-    مسیر: POST /api/v1/stores/<int:store_id>/igtrends/scan/.
-    """
+    """نمای «ScanView» — POST: اسکنِ ترندها را برای فروشگاه شروع می‌کند."""
+    # متدها: post.
+    # مسیر: POST /api/v1/stores/<int:store_id>/igtrends/scan/.
     def post(self, request, store_id):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/igtrends/scan/.
-        ورودی: request, store_id؛ خروجی: Response(…) | err(…).
-        فراخوانی می‌کند: run_json, err.
-        """
+        """POST: اسکنِ ترندها را برای فروشگاه شروع می‌کند."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/igtrends/scan/.
+        # ورودی: request, store_id؛ خروجی: Response(…) | err(…).
+        # فراخوانی می‌کند: run_json, err.
         store = self.store(request, store_id, write=True)
         body = request.data if isinstance(request.data, dict) else {}
         names = [seeds.clean_value("account", n) for n in (body.get("accounts") or [])][:12]
@@ -212,31 +204,26 @@ class ScanView(StoreView):
 
 
 class SeedsView(StoreView):
-    """ViewSet/APIِ «SeedsView»
-
-    متدها: get, post.
-    مسیر: GET / POST /api/v1/stores/<int:store_id>/igtrends/seeds/.
-    """
+    """نمای «SeedsView» — GET: فهرستِ seedهای (واژه/هشتگِ ردیابی) فروشگاه ؛ POST: seedِ تازه برای
+    ردیابیِ ترند اضافه می‌کند."""
+    # متدها: get, post.
+    # مسیر: GET / POST /api/v1/stores/<int:store_id>/igtrends/seeds/.
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/igtrends/seeds/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: IgSeed.
-        فراخوانی می‌کند: seed_json.
-        """
+        """GET: فهرستِ seedهای (واژه/هشتگِ ردیابی) فروشگاه."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/igtrends/seeds/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: IgSeed.
+        # فراخوانی می‌کند: seed_json.
         store = self.store(request, store_id)
         return Response({"seeds": [seed_json(s) for s in IgSeed.objects.filter(store=store)]})
 
     def post(self, request, store_id):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/igtrends/seeds/.
-        ورودی: request, store_id؛ خروجی: Response(…) | err(…).
-        مدل‌ها ⇐ نوشتن: IgStoreConfig.
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: err, seed_json.
-        """
+        """POST: seedِ تازه برای ردیابیِ ترند اضافه می‌کند."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/igtrends/seeds/.
+        # ورودی: request, store_id؛ خروجی: Response(…) | err(…).
+        # مدل‌ها ⇐ نوشتن: IgStoreConfig.
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: err, seed_json.
         store = self.store(request, store_id, write=True)
         body = request.data if isinstance(request.data, dict) else {}
         kind = body.get("kind")
@@ -255,20 +242,16 @@ class SeedsView(StoreView):
 
 
 class SeedView(StoreView):
-    """ViewSet/APIِ «SeedView»
-
-    متدها: patch, delete.
-    مسیر: DELETE / PATCH /api/v1/stores/<int:store_id>/igtrends/seeds/<int:pk>/.
-    """
+    """نمای «SeedView» — PATCH: یک seed را ویرایش می‌کند ؛ DELETE: یک seed را حذف می‌کند."""
+    # متدها: patch, delete.
+    # مسیر: DELETE / PATCH /api/v1/stores/<int:store_id>/igtrends/seeds/<int:pk>/.
     def patch(self, request, store_id, pk):
-        """پاسخ به درخواستِ PATCH
-
-        مسیر: PATCH /api/v1/stores/<int:store_id>/igtrends/seeds/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        مدل‌ها ⇐ نوشتن: IgStoreConfig.
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: seed_json.
-        """
+        """PATCH: یک seed را ویرایش می‌کند."""
+        # مسیر: PATCH /api/v1/stores/<int:store_id>/igtrends/seeds/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # مدل‌ها ⇐ نوشتن: IgStoreConfig.
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: seed_json.
         store = self.store(request, store_id, write=True)
         seed = get_object_or_404(IgSeed, pk=pk, store=store)
         body = request.data if isinstance(request.data, dict) else {}
@@ -284,13 +267,11 @@ class SeedView(StoreView):
         return Response(seed_json(seed))
 
     def delete(self, request, store_id, pk):
-        """پاسخ به درخواستِ DELETE
-
-        مسیر: DELETE /api/v1/stores/<int:store_id>/igtrends/seeds/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        مدل‌ها ⇐ نوشتن: IgStoreConfig.
-        اثر جانبی: نوشتن در دیتابیس.
-        """
+        """DELETE: یک seed را حذف می‌کند."""
+        # مسیر: DELETE /api/v1/stores/<int:store_id>/igtrends/seeds/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # مدل‌ها ⇐ نوشتن: IgStoreConfig.
+        # اثر جانبی: نوشتن در دیتابیس.
         store = self.store(request, store_id, write=True)
         get_object_or_404(IgSeed, pk=pk, store=store).delete()
         IgStoreConfig.objects.update_or_create(store=store, defaults={"dirty": True})
@@ -298,39 +279,31 @@ class SeedView(StoreView):
 
 
 class SeedsResetView(StoreView):
-    """ViewSet/APIِ «SeedsResetView»
-
-    متدها: post.
-    مسیر: POST /api/v1/stores/<int:store_id>/igtrends/seeds/reset/.
-    """
+    """نمای «SeedsResetView» — POST: seedها را به مقادیرِ پیش‌فرض برمی‌گرداند."""
+    # متدها: post.
+    # مسیر: POST /api/v1/stores/<int:store_id>/igtrends/seeds/reset/.
     def post(self, request, store_id):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/igtrends/seeds/reset/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: IgSeed.
-        فراخوانی می‌کند: seed_json.
-        """
+        """POST: seedها را به مقادیرِ پیش‌فرض برمی‌گرداند."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/igtrends/seeds/reset/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: IgSeed.
+        # فراخوانی می‌کند: seed_json.
         store = self.store(request, store_id, write=True)
         added = seeds.apply_defaults(store, force=True)
         return Response({"added": added, "seeds": [seed_json(s) for s in IgSeed.objects.filter(store=store)]})
 
 
 class ConfigView(StoreView):
-    """ViewSet/APIِ «ConfigView»
-
-    متدها: post.
-    مسیر: POST /api/v1/stores/<int:store_id>/igtrends/config/.
-    """
+    """نمای «ConfigView» — POST: تنظیماتِ ترندهای فروشگاه را ذخیره می‌کند."""
+    # متدها: post.
+    # مسیر: POST /api/v1/stores/<int:store_id>/igtrends/config/.
     def post(self, request, store_id):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/igtrends/config/.
-        ورودی: request, store_id؛ خروجی: Response(…) | err(…).
-        مدل‌ها ⇐ نوشتن: IgStoreConfig.
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: err.
-        """
+        """POST: تنظیماتِ ترندهای فروشگاه را ذخیره می‌کند."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/igtrends/config/.
+        # ورودی: request, store_id؛ خروجی: Response(…) | err(…).
+        # مدل‌ها ⇐ نوشتن: IgStoreConfig.
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: err.
         store = self.store(request, store_id, write=True)
         body = request.data if isinstance(request.data, dict) else {}
         cfg, _ = IgStoreConfig.objects.get_or_create(store=store)
@@ -351,14 +324,12 @@ class ImportView(StoreView):
     lists inside an export are skipped without being stored."""
 
     def post(self, request, store_id):
-        """وارد کردنِ دستیِ حساب‌ها/پست‌ها برای اسکن؛ یک IgScanRun می‌سازد.
-
-        مسیر: POST /api/v1/stores/<int:store_id>/igtrends/import/.
-        ورودی: request, store_id؛ خروجی: Response(…) | err(…).
-        مدل‌ها ⇐ نوشتن: IgScanRun.
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: err, run_json.
-        """
+        """وارد کردنِ دستیِ حساب‌ها/پست‌ها برای اسکن؛ یک IgScanRun می‌سازد."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/igtrends/import/.
+        # ورودی: request, store_id؛ خروجی: Response(…) | err(…).
+        # مدل‌ها ⇐ نوشتن: IgScanRun.
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: err, run_json.
         store = self.store(request, store_id, write=True)
         docs, problems = [], []
         files = request.FILES.getlist("files") or request.FILES.getlist("file")
@@ -408,17 +379,13 @@ class ImportView(StoreView):
 
 
 class ClusterBriefView(StoreView):
-    """ViewSet/APIِ «ClusterBriefView»
-
-    متدها: post.
-    مسیر: POST /api/v1/stores/<int:store_id>/igtrends/clusters/<int:pk>/brief/.
-    """
+    """نمای «ClusterBriefView» — POST: برای یک خوشهٔ ترند بریفِ محتوا می‌سازد."""
+    # متدها: post.
+    # مسیر: POST /api/v1/stores/<int:store_id>/igtrends/clusters/<int:pk>/brief/.
     def post(self, request, store_id, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/igtrends/clusters/<int:pk>/brief/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        """
+        """POST: برای یک خوشهٔ ترند بریفِ محتوا می‌سازد."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/igtrends/clusters/<int:pk>/brief/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
         store = self.store(request, store_id, write=True)
         cluster = get_object_or_404(IgTrendCluster, pk=pk, store=store)
         body = request.data if isinstance(request.data, dict) else {}
@@ -435,18 +402,14 @@ class ClusterBriefView(StoreView):
 
 
 class ClusterDismissView(StoreView):
-    """ViewSet/APIِ «ClusterDismissView»
-
-    متدها: post.
-    مسیر: POST /api/v1/stores/<int:store_id>/igtrends/clusters/<int:pk>/dismiss/.
-    """
+    """نمای «ClusterDismissView» — POST: یک خوشهٔ ترند را کنار می‌گذارد (dismiss)"""
+    # متدها: post.
+    # مسیر: POST /api/v1/stores/<int:store_id>/igtrends/clusters/<int:pk>/dismiss/.
     def post(self, request, store_id, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/igtrends/clusters/<int:pk>/dismiss/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        """
+        """POST: یک خوشهٔ ترند را کنار می‌گذارد (dismiss)."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/igtrends/clusters/<int:pk>/dismiss/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # اثر جانبی: نوشتن در دیتابیس.
         store = self.store(request, store_id, write=True)
         cluster = get_object_or_404(IgTrendCluster, pk=pk, store=store)
         body = request.data if isinstance(request.data, dict) else {}
@@ -477,14 +440,12 @@ def _authorized(request) -> str | None:
 @permission_classes([permissions.AllowAny])
 @throttle_classes([])
 def ingest_view(request):
-    """نقطهٔ push برای دریافتِ دسته‌دادهٔ اینستاگرام (با کلیدِ مجاز) و ساختِ IgScanRun.
-
-    مسیر: POST /api/v1/igtrends/ingest/.
-    ورودی: request؛ خروجی: Response(…) | err(…).
-    مدل‌ها ⇐ خواندن: Store؛ نوشتن: IgScanRun.
-    اثر جانبی: نوشتن در دیتابیس.
-    فراخوانی می‌کند: _authorized, err.
-    """
+    """نقطهٔ push برای دریافتِ دسته‌دادهٔ اینستاگرام (با کلیدِ مجاز) و ساختِ IgScanRun."""
+    # مسیر: POST /api/v1/igtrends/ingest/.
+    # ورودی: request؛ خروجی: Response(…) | err(…).
+    # مدل‌ها ⇐ خواندن: Store؛ نوشتن: IgScanRun.
+    # اثر جانبی: نوشتن در دیتابیس.
+    # فراخوانی می‌کند: _authorized, err.
     who = _authorized(request)
     if who is None:
         return Response({"error": {"code": "auth", "message": "کلید یا توکنِ معتبر نیست."}}, status=http.HTTP_401_UNAUTHORIZED)
@@ -517,12 +478,10 @@ def ingest_view(request):
 @api_view(["GET", "POST"])
 @permission_classes([permissions.IsAdminUser])
 def settings_view(request):
-    """نقطهٔ پایانیِ API (GET,POST): «settings view»
-
-    مسیر: GET / POST /api/v1/igtrends/settings/.
-    ورودی: request؛ خروجی: Response(…).
-    اثر جانبی: نوشتن در دیتابیس.
-    """
+    """نمای تنظیماتِ سراسریِ ترندهای اینستاگرام (خواندن/ذخیره؛ فقط کارکنان)."""
+    # مسیر: GET / POST /api/v1/igtrends/settings/.
+    # ورودی: request؛ خروجی: Response(…).
+    # اثر جانبی: نوشتن در دیتابیس.
     s = IgSettings.get()
     if request.method == "POST" and (request.data or {}).get("rotate"):
         s.ingest_key = secrets.token_urlsafe(32)

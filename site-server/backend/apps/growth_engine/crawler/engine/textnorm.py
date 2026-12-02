@@ -59,7 +59,7 @@ def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 
 def valid_geo(lat, lon) -> bool:
-    """تابعِ «valid geo»
+    """آیا (lat, lon) مختصاتِ معتبر است؟
 
     ورودی: lat, lon؛ خروجی: bool.
     فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/engine/candidates.py,
@@ -134,7 +134,7 @@ def exclude_hits(text: str, words) -> list[str]:
 
 
 def clip(text: str, n: int) -> str:
-    """تابعِ «clip»
+    """متن را نرمال و تا n نویسه کوتاه می‌کند.
 
     ورودی: text, n؛ خروجی: str.
     """

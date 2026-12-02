@@ -48,23 +48,20 @@ class JobListCreateView(GrowthView):
         return throttles + [GrowthBulkThrottle()] if self.request.method == "POST" else throttles
 
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/growth/extraction/jobs/.
-        ورودی: request؛ خروجی: get_paginated_response(…).
-        مدل‌ها ⇐ خواندن: ExtractionJob.
-        """
+        """GET: کارهای استخراج (تازه‌ترین اول)؛ POST: کارِ استخراجِ تازه برای سرنخ‌ها (lead_ids یا
+        discovery_job_id) شروع می‌کند."""
+        # مسیر: GET /api/v1/growth/extraction/jobs/.
+        # ورودی: request؛ خروجی: get_paginated_response(…).
+        # مدل‌ها ⇐ خواندن: ExtractionJob.
         queryset = ExtractionJob.objects.select_related("created_by")
         paginator = GrowthPagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
         return paginator.get_paginated_response(JobSerializer(page, many=True).data)
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/growth/extraction/jobs/.
-        ورودی: request؛ خروجی: Response(…) | validation_response(…).
-        """
+        """POST: یک کارِ استخراج را برای lead_ids یا discovery_job_id می‌سازد و شروع می‌کند (force اختیاری)."""
+        # مسیر: POST /api/v1/growth/extraction/jobs/.
+        # ورودی: request؛ خروجی: Response(…) | validation_response(…).
         serializer = JobCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -84,50 +81,38 @@ class JobListCreateView(GrowthView):
 
 
 class JobDetailView(GrowthView):
-    """ViewSet/APIِ «JobDetailView»
-
-    متدها: get.
-    مسیر: GET /api/v1/growth/extraction/jobs/<int:pk>/.
-    """
+    """نمای جزئیاتِ یک کارِ استخراج."""
+    # متدها: get.
+    # مسیر: GET /api/v1/growth/extraction/jobs/<int:pk>/.
     def get(self, request, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/growth/extraction/jobs/<int:pk>/.
-        ورودی: request, pk؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: ExtractionJob.
-        """
+        """GET: جزئیاتِ یک کارِ استخراج به‌همراهِ اجراهایش."""
+        # مسیر: GET /api/v1/growth/extraction/jobs/<int:pk>/.
+        # ورودی: request, pk؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: ExtractionJob.
         job = get_object_or_404(ExtractionJob.objects.select_related("created_by"), pk=pk)
         return Response(JobDetailSerializer(job).data)
 
 
 class JobCancelView(GrowthView):
-    """ViewSet/APIِ «JobCancelView»
-
-    متدها: post.
-    مسیر: POST /api/v1/growth/extraction/jobs/<int:pk>/cancel/.
-    """
+    """نمای لغوِ یک کارِ استخراج."""
+    # متدها: post.
+    # مسیر: POST /api/v1/growth/extraction/jobs/<int:pk>/cancel/.
     def post(self, request, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/growth/extraction/jobs/<int:pk>/cancel/.
-        ورودی: request, pk؛ خروجی: Response(…).
-        """
+        """POST: لغوِ کارِ استخراج را درخواست می‌کند و کارِ به‌روز را برمی‌گرداند."""
+        # مسیر: POST /api/v1/growth/extraction/jobs/<int:pk>/cancel/.
+        # ورودی: request, pk؛ خروجی: Response(…).
         job = runner.request_cancel(get_object_or_404(ExtractionJob, pk=pk))
         return Response(JobSerializer(job).data)
 
 
 class JobResumeView(GrowthView):
-    """ViewSet/APIِ «JobResumeView»
-
-    متدها: post.
-    مسیر: POST /api/v1/growth/extraction/jobs/<int:pk>/resume/.
-    """
+    """نمای ادامهٔ یک کارِ استخراجِ متوقف‌شده."""
+    # متدها: post.
+    # مسیر: POST /api/v1/growth/extraction/jobs/<int:pk>/resume/.
     def post(self, request, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/growth/extraction/jobs/<int:pk>/resume/.
-        ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
-        """
+        """POST: کارِ استخراجِ ناتمام را از سر می‌گیرد؛ اگر قابلِ ادامه نباشد خطا می‌دهد."""
+        # مسیر: POST /api/v1/growth/extraction/jobs/<int:pk>/resume/.
+        # ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
         job = get_object_or_404(ExtractionJob, pk=pk)
         if not runner.prepare_resume(job):
             return validation_response(
@@ -142,12 +127,10 @@ class LeadExtractionView(GrowthView):
     """The latest runs of one lead: findings (with source page, evidence, confidence) and the page log."""
 
     def get(self, request, lead_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/growth/leads/<int:lead_id>/extraction/.
-        ورودی: request, lead_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: ExtractionRun.
-        """
+        """GET: آخرین اجراهای استخراجِ یک سرنخ: یافته‌ها (با صفحهٔ منبع، شاهد و اطمینان) و صفحه‌های خوانده‌شده."""
+        # مسیر: GET /api/v1/growth/leads/<int:lead_id>/extraction/.
+        # ورودی: request, lead_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: ExtractionRun.
         lead = get_object_or_404(Lead, pk=lead_id)
         runs = ExtractionRun.objects.filter(lead=lead).exclude(status=ExtractionRun.Status.QUEUED).prefetch_related("pages").order_by("-id")[:5]
         return Response({"runs": RunSerializer(runs, many=True).data})

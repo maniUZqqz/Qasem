@@ -1,3 +1,6 @@
+/* style.css - استایلِ اصلیِ رابطِ وبِ اباگرام: فونتِ Vazirmatn، متغیرهای رنگ/فاصله و تمِ روشن/تیره.
+ * بخش‌های جداگانه (ورود، پروفایل، پست، گفتگو و…) در پوشهٔ css/ هستند.
+ */
 @font-face {
   font-family: "Vazirmatn";
   src: url("/static/fonts/Vazirmatn-var.woff2") format("woff2");

@@ -64,7 +64,7 @@ def build_query(tags: list[tuple[str, str]], place: dict, limit: int, *, use_are
 
 
 def _first(tags: dict, names: tuple[str, ...]) -> list[str]:
-    """تابعِ «first»
+    """اولین تگ‌های موجود از میانِ names را به‌صورتِ فهرست برمی‌گرداند.
 
     ورودی: tags, names؛ خروجی: list[str].
     """
@@ -75,7 +75,7 @@ def _first(tags: dict, names: tuple[str, ...]) -> list[str]:
 
 
 def _address(tags: dict) -> str:
-    """تابعِ «address»
+    """نشانیِ کامل را از تگ‌های OSM (addr:*) می‌سازد.
 
     ورودی: tags؛ خروجی: str.
     """
@@ -138,7 +138,7 @@ class OsmProvider(SearchProvider):
     source_provider = "osm_overpass"
 
     def settings_schema(self) -> list[dict]:
-        """تابعِ «settings schema»
+        """فهرستِ تنظیماتِ قابلِ ویرایشِ ارائه‌دهندهٔ OSM (برای فرمِ پنل).
 
         خروجی: list[dict].
         """
@@ -150,14 +150,14 @@ class OsmProvider(SearchProvider):
         ]
 
     def categories(self) -> list[dict]:
-        """تابعِ «categories»
+        """دسته‌های آمادهٔ این ارائه‌دهنده (از categories.listing).
 
         خروجی: list[dict].
         """
         return categories.listing()
 
     def endpoints(self, settings: dict) -> list[str]:
-        """تابعِ «endpoints»
+        """نشانیِ سرورهای Overpass را از تنظیمات (یا پیش‌فرض) برمی‌گرداند.
 
         ورودی: settings؛ خروجی: list[str].
         """

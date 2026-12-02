@@ -26,7 +26,7 @@
 
 ## مدل‌های دیتابیس
 
-- `Lead` — Someone who filled the contact form on the public site.
+- `Lead` — کسی که فرمِ تماسِ سایتِ عمومی را پر کرده.
 
 > تغییرِ مدل یعنی مهاجرت: `cd backend && ../venv/bin/python manage.py makemigrations <app>` سپس `migrate`؛ پیش از مهاجرتِ دیتابیسِ زنده نسخهٔ پشتیبان بگیرید.
 

@@ -71,7 +71,7 @@ class LeadDraft:
 
     # ---------------------------------------------------------------- derived
     def contacts_of(self, kind: str) -> list[ContactDraft]:
-        """تابعِ «contacts of»
+        """راه‌های تماسِ پیش‌نویس را از نوعِ kind برمی‌گرداند.
 
         ورودی: kind؛ خروجی: list[ContactDraft].
         """
@@ -214,7 +214,7 @@ def build_draft(
     draft = LeadDraft()
 
     def text_field(key: str, multiline: bool = False) -> str:
-        """تابعِ «text field»
+        """مقدارِ متنیِ فیلدِ key از ورودیِ خام را نرمال می‌کند (چندخطی اختیاری).
 
         ورودی: key, multiline=False؛ خروجی: str.
         فراخوانی می‌کند: _as_text.

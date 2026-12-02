@@ -46,7 +46,7 @@ class JobRequestError(ValueError):
 
 
 def _recent_success_ids(lead_ids, *, exclude_job_id: int | None = None) -> set[int]:
-    """تابعِ «recent success ids»
+    """شناسهٔ سرنخ‌هایی که اخیراً با موفقیت استخراج شده‌اند (در بازهٔ تنظیم‌شده).
 
     ورودی: lead_ids, exclude_job_id=None؛ خروجی: set[int].
     مدل‌ها ⇐ خواندن: ExtractionRun.
@@ -125,7 +125,7 @@ def _bump(job_id: int, index: int, **counters: int) -> None:
 
 
 def _heartbeat(job_id: int) -> None:
-    """تابعِ «heartbeat»
+    """ضربانِ کارِ استخراج را به‌روز می‌کند تا کارِ طولانی «زنده» بماند.
 
     ورودی: job_id؛ خروجی: None.
     مدل‌ها ⇐ نوشتن: ExtractionJob.
@@ -191,7 +191,7 @@ def _cancel(job: ExtractionJob) -> str:
 
 
 def _recently_extracted(lead_id: int, job_id: int) -> bool:
-    """تابعِ «recently extracted»
+    """آیا سرنخ اخیراً (جز در کارِ job_id) استخراج شده است؟
 
     ورودی: lead_id, job_id؛ خروجی: bool.
     فراخوانی می‌کند: _recent_success_ids.

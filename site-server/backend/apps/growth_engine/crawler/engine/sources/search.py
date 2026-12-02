@@ -144,7 +144,7 @@ def parse_mojeek(html: str) -> list[Hit]:
 
 
 def _text(node) -> str:
-    """تابعِ «text»
+    """متنِ یک گره را نرمال‌شده برمی‌گرداند.
 
     ورودی: node؛ خروجی: str.
     """
@@ -343,7 +343,7 @@ def usable_engines(spec: dict, *, persian: bool, site_op: bool) -> tuple[list[st
 
 
 def host_of(url: str) -> str:
-    """تابعِ «host of»
+    """میزبانِ نشانی را با حروفِ کوچک (بدونِ www) برمی‌گرداند.
 
     ورودی: url؛ خروجی: str.
     """
@@ -352,7 +352,7 @@ def host_of(url: str) -> str:
 
 
 def blocked_host(host: str) -> bool:
-    """تابعِ «blocked host»
+    """آیا میزبان در فهرستِ سیاهِ نتایجِ جست‌وجو (شبکه‌ها، دایرکتوری‌ها…) است؟
 
     ورودی: host؛ خروجی: bool.
     فراخوانی‌شده از: همین فایل: hit_to_found؛ آزمون‌ها.
@@ -503,7 +503,7 @@ def build_queries(spec: dict, limit: int) -> list[dict]:
     types = [presets.get_type(t) for t in spec.get("business_types", []) if presets.get_type(t)]
 
     def for_city(city: str) -> list[dict]:
-        """تابعِ «for city»
+        """پرس‌وجوهای جست‌وجو را برای یک شهر می‌سازد.
 
         ورودی: city؛ خروجی: list[dict].
         """
@@ -540,7 +540,7 @@ def build_queries(spec: dict, limit: int) -> list[dict]:
 
 
 def plan(spec: dict) -> list[TaskSpec]:
-    """تابعِ «plan»
+    """کارهای کشفِ منبعِ «جست‌وجو» را (پرس‌وجوها، تا سقفِ بودجه) می‌سازد.
 
     ورودی: spec؛ خروجی: list[TaskSpec].
     فراخوانی می‌کند: build_queries.

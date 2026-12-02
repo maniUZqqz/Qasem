@@ -40,7 +40,7 @@ HAS_CONTACT_KINDS = {"phone": ContactKind.PHONE, "email": ContactKind.EMAIL}
 
 
 def _csv(value: str | None) -> list[str]:
-    """تابعِ «csv»
+    """رشتهٔ جداشده با کاما را به فهرستِ مقدارهای پاک تبدیل می‌کند.
 
     ورودی: value؛ خروجی: list[str].
     """

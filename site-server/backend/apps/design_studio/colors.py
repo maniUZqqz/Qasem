@@ -33,7 +33,7 @@ def norm(v, default="#000000") -> str:
 
 
 def rgb(h: str) -> tuple[int, int, int]:
-    """تابعِ «rgb»
+    """رنگِ هگزِ h را به سه‌تاییِ (R, G, B) تبدیل می‌کند.
 
     ورودی: h؛ خروجی: tuple[int, int, int].
     فراخوانی می‌کند: norm.
@@ -58,7 +58,7 @@ def mix(a: str, b: str, t: float) -> str:
 
 
 def lighten(c: str, t: float) -> str:
-    """تابعِ «lighten»
+    """رنگ را به‌اندازهٔ t به سفید نزدیک می‌کند (روشن‌تر).
 
     ورودی: c, t؛ خروجی: str.
     فراخوانی می‌کند: mix.
@@ -68,7 +68,7 @@ def lighten(c: str, t: float) -> str:
 
 
 def darken(c: str, t: float) -> str:
-    """تابعِ «darken»
+    """رنگ را به‌اندازهٔ t به سیاه نزدیک می‌کند (تیره‌تر).
 
     ورودی: c, t؛ خروجی: str.
     فراخوانی می‌کند: mix.
@@ -77,13 +77,13 @@ def darken(c: str, t: float) -> str:
 
 
 def luminance(c: str) -> float:
-    """تابعِ «luminance»
+    """درخشندگیِ نسبیِ رنگ (طبقِ WCAG) را حساب می‌کند.
 
     ورودی: c؛ خروجی: float.
     فراخوانی می‌کند: rgb.
     """
     def lin(v):
-        """تابعِ «lin»
+        """تابعِ کمکیِ درخشندگی: مؤلفهٔ ۰..۲۵۵ را به مقدارِ خطیِ sRGB برمی‌گرداند.
 
         ورودی: v؛ خروجی: مقدار.
         """
@@ -95,7 +95,7 @@ def luminance(c: str) -> float:
 
 
 def contrast(a: str, b: str) -> float:
-    """تابعِ «contrast»
+    """نسبتِ تباینِ WCAG بینِ دو رنگ (۱ تا ۲۱).
 
     ورودی: a, b؛ خروجی: float.
     فراخوانی می‌کند: luminance.
@@ -127,7 +127,7 @@ def ensure_contrast(fg: str, bg: str, minimum: float = 4.5) -> str:
 
 
 def rgba(c: str, a: float) -> tuple[int, int, int, int]:
-    """تابعِ «rgba»
+    """رنگِ هگز و شفافیتِ a (۰..۱) را به چهارتاییِ (R, G, B, A) تبدیل می‌کند.
 
     ورودی: c, a؛ خروجی: tuple[int, int, int, int].
     فراخوانی می‌کند: rgb.

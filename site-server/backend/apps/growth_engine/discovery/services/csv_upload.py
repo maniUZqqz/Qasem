@@ -46,7 +46,7 @@ def safe_file_name(name: str) -> str:
 
 
 def _paths(user_id: int, token: str) -> tuple[str, str]:
-    """تابعِ «paths»
+    """مسیرِ فایلِ CSVِ آپلودشده و فایلِ فراداده‌اش را برای کاربر و توکن می‌سازد.
 
     ورودی: user_id, token؛ خروجی: tuple[str, str].
     """

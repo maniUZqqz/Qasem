@@ -66,7 +66,7 @@ def price_text(value, currency: str = "IRT", mode: str = "fa", zero_label: str =
 
 @lru_cache(maxsize=256)
 def _ref_font(path: str):
-    """تابعِ «ref font»
+    """فونتِ مرجع (اندازهٔ ثابتِ REF) را برای اندازه‌گیری باز می‌کند.
 
     ورودی: path؛ خروجی: ImageFont.truetype(…).
     فراخوانی‌شده از: همین فایل: _ref_len, metrics.
@@ -76,7 +76,7 @@ def _ref_font(path: str):
 
 @lru_cache(maxsize=64)
 def _px_font(path: str, px: int):
-    """تابعِ «px font»
+    """فونت را با اندازهٔ px (حداقل ۴) باز می‌کند.
 
     ورودی: path, px؛ خروجی: ImageFont.truetype(…).
     فراخوانی‌شده از: همین فایل: draw_line, line_width_px.
@@ -98,7 +98,7 @@ def is_rtl(text: str, direction: str = "auto") -> bool:
 
 @lru_cache(maxsize=20000)
 def _ref_len(path: str, text: str, rtl: bool) -> float:
-    """تابعِ «ref len»
+    """طولِ متن را با فونتِ مرجع می‌سنجد (rtl جهتِ شکل‌دهی را تعیین می‌کند).
 
     ورودی: path, text, rtl؛ خروجی: float.
     فراخوانی می‌کند: _ref_font.
@@ -278,7 +278,7 @@ def draw_line(draw: ImageDraw.ImageDraw, x: float, baseline: float, text: str, f
 
 
 def line_width_px(text: str, font: str, weight: int, px_size: float, rtl: bool) -> float:
-    """تابعِ «line width px»
+    """عرضِ متن را بر حسبِ پیکسل برای فونت، وزن و اندازه می‌سنجد.
 
     ورودی: text, font, weight, px_size, rtl؛ خروجی: float.
     فراخوانی می‌کند: _px_font.

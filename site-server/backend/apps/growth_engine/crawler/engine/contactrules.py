@@ -82,7 +82,7 @@ def is_placeholder_phone(value: str) -> bool:
 
 
 def email_domain(address: str) -> str:
-    """تابعِ «email domain»
+    """دامنهٔ ایمیل (بعد از @) را با حروفِ کوچک برمی‌گرداند.
 
     ورودی: address؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: is_free_mail, same_site_domain.
@@ -107,7 +107,7 @@ def looks_like_agency_mail(address: str) -> bool:
 
 
 def _registrable(host: str) -> str:
-    """تابعِ «registrable»
+    """دامنهٔ ثبت‌پذیرِ میزبان (بدونِ زیردامنه) را برمی‌گرداند.
 
     ورودی: host؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: same_site_domain, own_handle.
@@ -122,7 +122,7 @@ def _registrable(host: str) -> str:
 
 
 def same_site_domain(address: str, site_host: str) -> bool:
-    """تابعِ «same site domain»
+    """آیا دامنهٔ ایمیل همان دامنهٔ سایتِ کسب‌وکار است؟ (بر پایهٔ دامنهٔ ثبت‌پذیر)
 
     ورودی: address, site_host؛ خروجی: bool.
     فراخوانی می‌کند: _registrable, email_domain.

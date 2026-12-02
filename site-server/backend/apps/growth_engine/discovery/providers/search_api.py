@@ -36,7 +36,7 @@ _TITLE_SPLIT = re.compile(r"\s*[|–—»«:•·]\s*|\s+-\s+")
 
 
 def host_of(url: str) -> str:
-    """تابعِ «host of»
+    """میزبانِ نشانی را با حروفِ کوچک برمی‌گرداند؛ خطا ⇒ رشتهٔ خالی.
 
     ورودی: url؛ خروجی: str.
     """
@@ -83,7 +83,7 @@ def candidates_from_results(results: list[dict], *, provider: str, category: str
 
 
 def _json(result, what: str):
-    """تابعِ «json»
+    """نتیجهٔ HTTP را به JSON می‌خواند؛ خطا ⇒ استثنای مناسب با توضیحِ what.
 
     ورودی: result, what؛ خروجی: json.loads(…).
     خطا: ProviderError.
@@ -106,7 +106,7 @@ class _KeyedSearch(SearchProvider):
     default_daily_cap = 20
 
     def settings_schema(self) -> list[dict]:
-        """تابعِ «settings schema»
+        """فهرستِ تنظیماتِ ارائه‌دهندهٔ جست‌وجوی کلیددار (سقفِ روزانه و…) برای فرمِ پنل.
 
         خروجی: list[dict].
         """
@@ -114,7 +114,7 @@ class _KeyedSearch(SearchProvider):
                  "help": "برای اینکه سهمیهٔ رایگانِ شما تمام نشود. هر صفحهٔ نتیجه یک درخواست حساب می‌شود."}]
 
     def pages_for(self, max_results: int) -> int:
-        """تابعِ «pages for»
+        """چند صفحه لازم است تا max_results نتیجه برسد (حداقل ۱).
 
         ورودی: max_results؛ خروجی: int.
         """
@@ -128,7 +128,7 @@ class _KeyedSearch(SearchProvider):
         return " ".join(p for p in (query.category.strip(), query.city.strip()) if p)
 
     def daily_cap(self, settings: dict) -> int:
-        """تابعِ «daily cap»
+        """سقفِ روزانهٔ درخواست‌های ارائه‌دهنده را از تنظیمات می‌خواند.
 
         ورودی: settings؛ خروجی: int.
         """

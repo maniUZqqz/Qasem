@@ -1,3 +1,5 @@
+// VoskAsr.cs - تشخیصِ گفتار (ASR) با Vosk: صدا را به متنِ فارسی با زمانِ شروع/پایان و اطمینانِ هر واژه تبدیل می‌کند.
+// نتیجه: متن، مدتِ صدا و فهرستِ واژه‌ها؛ سرورِ صدا آن را صدا می‌زند.
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;

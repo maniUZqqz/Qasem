@@ -134,32 +134,26 @@ def _clean(kind, rule, value):
 
 
 class SettingsView(APIView):
-    """ViewSet/APIِ «SettingsView»
-
-    متدها: get, patch.
-    مسیر: GET / PATCH /api/v1/stores/<int:store_id>/inbox/settings/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «SettingsView» — GET: تنظیماتِ صندوقِ ورودیِ فروشگاه ؛ PATCH: تنظیماتِ صندوقِ ورودی را ویرایش می‌کند."""
+    # متدها: get, patch.
+    # مسیر: GET / PATCH /api/v1/stores/<int:store_id>/inbox/settings/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/inbox/settings/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        فراخوانی می‌کند: settings_json.
-        """
+        """GET: تنظیماتِ صندوقِ ورودیِ فروشگاه."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/inbox/settings/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # فراخوانی می‌کند: settings_json.
         store = access.get_store(request.user, store_id, access.CONVERSATIONS, write=False)
         return Response(settings_json(team.settings_for(store)))
 
     def patch(self, request, store_id):
-        """پاسخ به درخواستِ PATCH
-
-        مسیر: PATCH /api/v1/stores/<int:store_id>/inbox/settings/.
-        ورودی: request, store_id؛ خروجی: Response(…) | fail(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: settings_json, _clean.
-        """
+        """PATCH: تنظیماتِ صندوقِ ورودی را ویرایش می‌کند."""
+        # مسیر: PATCH /api/v1/stores/<int:store_id>/inbox/settings/.
+        # ورودی: request, store_id؛ خروجی: Response(…) | fail(…).
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: settings_json, _clean.
         store = access.get_store(request.user, store_id, access.SETTINGS)
         cfg = team.settings_for(store)
         changed = []
@@ -183,11 +177,9 @@ class PresenceView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/inbox/presence/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        """
+        """POST: پنل تا وقتی صندوق باز است این را می‌زند؛ وضعیتِ حضور را خودِ شخص انتخاب می‌کند."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/inbox/presence/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
         store = access.get_store(request.user, store_id, access.CONVERSATIONS)
         wanted = request.data.get("status")
         if wanted in AgentProfile.Status.values:
@@ -198,21 +190,17 @@ class PresenceView(APIView):
 
 
 class TeamView(APIView):
-    """ViewSet/APIِ «TeamView»
-
-    متدها: get.
-    مسیر: GET /api/v1/stores/<int:store_id>/inbox/team/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «TeamView» — GET: اعضای تیمِ فروشگاه (با وضعِ حضور)"""
+    # متدها: get.
+    # مسیر: GET /api/v1/stores/<int:store_id>/inbox/team/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/inbox/team/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: Conversation.
-        """
+        """GET: اعضای تیمِ فروشگاه (با وضعِ حضور)."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/inbox/team/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: Conversation.
         store = access.get_store(request.user, store_id, access.CONVERSATIONS, write=False)
         days = max(1, min(int(request.query_params.get("days", 30) or 30), 365))
         return Response({
@@ -227,21 +215,17 @@ class TeamView(APIView):
 
 
 class TeamMemberView(APIView):
-    """ViewSet/APIِ «TeamMemberView»
-
-    متدها: patch.
-    مسیر: PATCH /api/v1/stores/<int:store_id>/inbox/team/<str:username>/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای ویرایش/برداشتنِ یک عضوِ تیمِ صندوق."""
+    # متدها: patch.
+    # مسیر: PATCH /api/v1/stores/<int:store_id>/inbox/team/<str:username>/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, store_id, username):
-        """ویرایشِ تنظیماتِ یک عضوِ تیم (نقش، ظرفیت، ساعتِ کار).
-
-        مسیر: PATCH /api/v1/stores/<int:store_id>/inbox/team/<str:username>/.
-        ورودی: request, store_id, username؛ خروجی: Response(…) | fail(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        """
+        """ویرایشِ تنظیماتِ یک عضوِ تیم (نقش، ظرفیت، ساعتِ کار)."""
+        # مسیر: PATCH /api/v1/stores/<int:store_id>/inbox/team/<str:username>/.
+        # ورودی: request, store_id, username؛ خروجی: Response(…) | fail(…).
+        # اثر جانبی: نوشتن در دیتابیس.
         store = access.get_store(request.user, store_id, access.SETTINGS)
         user = get_object_or_404(User, username=username)
         if not access.can(user, store, access.CONVERSATIONS, write=True):
@@ -271,12 +255,10 @@ class StatsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """آمارِ صندوقِ ورودی (حجم، زمانِ پاسخ، وضعیت‌ها) برای داشبورد.
-
-        مسیر: GET /api/v1/stores/<int:store_id>/inbox/stats/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: ConversationMeta، Conversation.
-        """
+        """آمارِ صندوقِ ورودی (حجم، زمانِ پاسخ، وضعیت‌ها) برای داشبورد."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/inbox/stats/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: ConversationMeta، Conversation.
         store = access.get_store(request.user, store_id, access.CONVERSATIONS, write=False)
         days = max(1, min(int(request.query_params.get("days", 30) or 30), 365))
         since = timezone.now() - timedelta(days=days)

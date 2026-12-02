@@ -1,4 +1,6 @@
-"""Synthetic data for the tests of apps.igtrends: invented pages and posts in Abagram's shapes. No real person, no real post."""
+"""دادهٔ ساختگیِ آزمون‌های apps.igtrends: صفحه‌ها و پست‌های اختراعی در قالبِ اباگرام؛ هیچ شخص یا پستِ واقعی نیست.
+
+Synthetic data for the tests of apps.igtrends: invented pages and posts in Abagram's shapes. No real person, no real post."""
 from __future__ import annotations
 
 import time

@@ -22,7 +22,7 @@ MAX_IMG_SIDE = 2200
 
 
 def _hex(c: str) -> str:
-    """تابعِ «hex»
+    """رنگ را به هگزِ بزرگِ بدونِ # تبدیل می‌کند (برای XML).
 
     ورودی: c؛ خروجی: str.
     """
@@ -30,7 +30,7 @@ def _hex(c: str) -> str:
 
 
 def _x(s) -> str:
-    """تابعِ «x»
+    """متن را برای XML escape می‌کند (شاملِ گیومه).
 
     ورودی: s؛ خروجی: str.
     """
@@ -59,7 +59,7 @@ class Deck:
         self.media: dict[str, bytes] = {}
 
     def emu(self, v: float) -> int:
-        """تابعِ «emu»
+        """واحدِ سند را به EMU (واحدِ PPTX) می‌برد.
 
         ورودی: v؛ خروجی: int.
         """
@@ -92,7 +92,7 @@ def _fill_xml(fill, opacity: float = 1.0) -> str:
 
 
 def _ln_xml(d: Deck, stroke, dash=None) -> str:
-    """تابعِ «ln xml»
+    """XMLِ خطِ دور (a:ln) را می‌سازد؛ بدونِ ضخامت ⇒ رشتهٔ خالی.
 
     ورودی: d, stroke, dash=None؛ خروجی: str.
     فراخوانی می‌کند: _hex.
@@ -105,7 +105,7 @@ def _ln_xml(d: Deck, stroke, dash=None) -> str:
 
 
 def _shadow_xml(d: Deck, sh) -> str:
-    """تابعِ «shadow xml»
+    """XMLِ سایه (a:outerShdw) را می‌سازد؛ بی‌سایه ⇒ رشتهٔ خالی.
 
     ورودی: d, sh؛ خروجی: str.
     فراخوانی می‌کند: _hex.
@@ -135,7 +135,7 @@ class SlideBuilder:
         self.next_id = 2
 
     def sid(self) -> int:
-        """تابعِ «sid»
+        """شناسهٔ تازهٔ شکل در اسلاید می‌دهد (شمارنده).
 
         خروجی: int.
         """
@@ -143,7 +143,7 @@ class SlideBuilder:
         return self.next_id
 
     def rel(self, typ: str, target: str, external: bool = False) -> str:
-        """تابعِ «rel»
+        """یک رابطه (relationship) به اسلاید اضافه می‌کند و rIdِ آن را برمی‌گرداند (تکراری ⇒ همان قبلی).
 
         ورودی: typ, target, external=False؛ خروجی: str.
         """
@@ -155,7 +155,7 @@ class SlideBuilder:
         return rid
 
     def hlink(self, link: dict | None, page_ids: dict[str, int]) -> str:
-        """تابعِ «hlink»
+        """XMLِ پیوندِ شیء (آدرس یا صفحهٔ دیگر) را می‌سازد؛ بی‌پیوند ⇒ رشتهٔ خالی.
 
         ورودی: link, page_ids؛ خروجی: str.
         فراخوانی می‌کند: self.rel.
@@ -173,7 +173,7 @@ class SlideBuilder:
 
 
 def _xfrm(d: Deck, e: dict, tag: str = "a:xfrm") -> str:
-    """تابعِ «xfrm»
+    """XMLِ جایگاه و اندازهٔ (xfrm) عنصر را به EMU می‌سازد (با چرخش).
 
     ورودی: d, e, tag='a:xfrm'؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: _shape, _picture, _text.
@@ -183,7 +183,7 @@ def _xfrm(d: Deck, e: dict, tag: str = "a:xfrm") -> str:
 
 
 def _geom(d: Deck, e: dict, kind: str) -> str:
-    """تابعِ «geom»
+    """XMLِ هندسهٔ شکل (مستطیل/گردگوشه/بیضی) را می‌سازد.
 
     ورودی: d, e, kind؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: _shape, _picture.
@@ -198,7 +198,7 @@ def _geom(d: Deck, e: dict, kind: str) -> str:
 
 
 def _shape(sb: SlideBuilder, e: dict, page_ids: dict) -> None:
-    """تابعِ «shape»
+    """عنصرِ شکل را به‌صورتِ <p:sp> به اسلاید اضافه می‌کند.
 
     ورودی: sb, e, page_ids؛ خروجی: None.
     فراخوانی می‌کند: _x, _xfrm, _geom, _fill_xml, _ln_xml, _shadow_xml.
@@ -215,7 +215,7 @@ def _shape(sb: SlideBuilder, e: dict, page_ids: dict) -> None:
 
 
 def _line(sb: SlideBuilder, e: dict) -> None:
-    """تابعِ «line»
+    """عنصرِ خط را به‌صورتِ شکلِ خط به اسلاید اضافه می‌کند.
 
     ورودی: sb, e؛ خروجی: None.
     فراخوانی می‌کند: _x, _ln_xml.
@@ -346,7 +346,7 @@ def add_slide(deck: Deck, page: dict, src: images.ImageSource, *, page_ids: dict
 
 
 def _bg_xml(bg) -> str:
-    """تابعِ «bg xml»
+    """XMLِ پس‌زمینهٔ اسلاید را می‌سازد؛ بی‌پس‌زمینه ⇒ رشتهٔ خالی.
 
     ورودی: bg؛ خروجی: str.
     فراخوانی می‌کند: _fill_xml.
@@ -358,7 +358,7 @@ def _bg_xml(bg) -> str:
 
 
 def _slide_xml(sl: dict) -> str:
-    """تابعِ «slide xml»
+    """XMLِ کاملِ یک اسلاید (اسلایدِ sl) را می‌سازد.
 
     ورودی: sl؛ خروجی: str.
     فراخوانی می‌کند: _x, _bg_xml.
@@ -372,7 +372,7 @@ def _slide_xml(sl: dict) -> str:
 
 
 def _rels_xml(items: list[tuple[str, str, str, bool]]) -> str:
-    """تابعِ «rels xml»
+    """XMLِ فایلِ روابط (.rels) را از فهرستِ (rId، نوع، هدف، بیرونی؟) می‌سازد.
 
     ورودی: items؛ خروجی: str.
     فراخوانی می‌کند: _x.
@@ -383,7 +383,7 @@ def _rels_xml(items: list[tuple[str, str, str, bool]]) -> str:
 
 
 def _theme_xml(deck: Deck, name: str = "NM") -> str:
-    """تابعِ «theme xml»
+    """XMLِ تمِ PPTX را با رنگِ تأکیدِ دک می‌سازد.
 
     ورودی: deck, name='NM'؛ خروجی: str.
     فراخوانی می‌کند: _hex.
@@ -396,7 +396,7 @@ def _theme_xml(deck: Deck, name: str = "NM") -> str:
 
 
 def _master_xml() -> str:
-    """تابعِ «master xml»
+    """XMLِ اسلایدِ مادر (master) راست‌به‌چپ را می‌سازد.
 
     خروجی: str.
     فراخوانی‌شده از: همین فایل: save.
@@ -409,7 +409,7 @@ def _master_xml() -> str:
 
 
 def _layout_xml() -> str:
-    """تابعِ «layout xml»
+    """XMLِ چیدمانِ (layout) پایهٔ اسلاید را می‌سازد.
 
     خروجی: str.
     فراخوانی‌شده از: همین فایل: save.
@@ -419,7 +419,7 @@ def _layout_xml() -> str:
 
 
 def _notes_master_xml(deck: Deck) -> str:
-    """تابعِ «notes master xml»
+    """XMLِ مادرِ یادداشت‌ها (notes master) را می‌سازد.
 
     ورودی: deck؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: save.
@@ -436,7 +436,7 @@ def _notes_master_xml(deck: Deck) -> str:
 
 
 def _notes_xml(text: str) -> str:
-    """تابعِ «notes xml»
+    """XMLِ صفحهٔ یادداشتِ یک اسلاید را (یک پاراگراف برای هر خط) می‌سازد.
 
     ورودی: text؛ خروجی: str.
     فراخوانی می‌کند: _x.

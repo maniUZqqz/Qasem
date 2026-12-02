@@ -35,7 +35,7 @@ _BY_KEY = {key: (label, tags) for key, label, tags in PRESETS}
 
 
 def listing() -> list[dict]:
-    """تابعِ «listing»
+    """فهرستِ دسته‌های آمادهٔ کسب‌وکار را (کلید، برچسب، برچسب‌های OSM) برمی‌گرداند.
 
     خروجی: list[dict].
     """

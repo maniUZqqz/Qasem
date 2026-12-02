@@ -31,7 +31,7 @@ ACTIVE = (CrawlRun.Status.QUEUED, CrawlRun.Status.RUNNING)
 
 
 def _err(errors: list[dict], field: str, code: str, message: str) -> None:
-    """تابعِ «err»
+    """یک خطای اعتبارسنجی (فیلد، کد، پیام) به فهرستِ errors اضافه می‌کند.
 
     ورودی: errors, field, code, message؛ خروجی: None.
     """
@@ -39,7 +39,7 @@ def _err(errors: list[dict], field: str, code: str, message: str) -> None:
 
 
 def _strings(raw, field: str, errors: list[dict], *, limit: int, max_len: int, label: str) -> list[str]:
-    """تابعِ «strings»
+    """ورودیِ فهرستِ رشته‌ها را پاک و محدود (تعداد و طولِ هر مورد) می‌کند؛ خطا به errors می‌رود.
 
     ورودی: raw, field, errors, limit, max_len, label؛ خروجی: list[str].
     فراخوانی می‌کند: _err.
@@ -385,7 +385,7 @@ def cancel_run(run: CrawlRun) -> CrawlRun:
 
 
 def due_missions(now=None):
-    """تابعِ «due missions»
+    """ماموریت‌هایی که زمانِ اجرای دوره‌ایشان رسیده است.
 
     ورودی: now=None؛ خروجی: CrawlMission.objects.filter(…).
     مدل‌ها ⇐ خواندن: CrawlMission.

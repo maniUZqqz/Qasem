@@ -49,7 +49,7 @@ def _is_mobile(value: str) -> bool:
 
 
 def level(value: int) -> str:
-    """تابعِ «level»
+    """سطحِ امتیاز را برمی‌گرداند: high (۷۰+)، medium (۴۰+) و low.
 
     ورودی: value؛ خروجی: str.
     """

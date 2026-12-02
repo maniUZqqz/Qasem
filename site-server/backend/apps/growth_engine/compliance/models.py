@@ -51,7 +51,7 @@ class GrowthSettings(models.Model):
         super().save(*args, **kwargs)
 
     def identity_problems(self) -> list[str]:
-        """تابعِ «identity problems»
+        """فهرستِ کمبودهای هویتِ فرستنده (نام، نشانی، راهِ لغو…) که ارسال را مسدود می‌کند.
 
         خروجی: list[str].
         """

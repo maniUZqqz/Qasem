@@ -47,7 +47,7 @@ def _rank(contact: ContactPoint) -> tuple[int, int, int]:
 
 
 def _best(contacts) -> ContactPoint | None:
-    """تابعِ «best»
+    """بهترین راهِ تماس را از میانِ contacts انتخاب می‌کند؛ نبود ⇒ None.
 
     ورودی: contacts؛ خروجی: ContactPoint | None.
     فراخوانی‌شده از: همین فایل: resolve.
@@ -57,7 +57,7 @@ def _best(contacts) -> ContactPoint | None:
 
 
 def _mobile(contact: ContactPoint) -> bool:
-    """تابعِ «mobile»
+    """آیا راهِ تماس یک شمارهٔ موبایل است؟
 
     ورودی: contact؛ خروجی: bool.
     """
@@ -104,7 +104,7 @@ def resolve(lead: Lead, channel: str) -> Target | None:
 
 
 def no_target(channel: str) -> tuple[str, str]:
-    """تابعِ «no target»
+    """(کد، پیام) علتِ نبودنِ مقصد برای یک کانال را برمی‌گرداند.
 
     ورودی: channel؛ خروجی: tuple[str, str].
     فراخوانی‌شده از: فایل‌های دیگر: growth_engine/outreach/services/preparing.py,

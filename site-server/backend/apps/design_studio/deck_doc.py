@@ -44,7 +44,7 @@ def auto_facts(items: list[dict], digits: str = "fa") -> list[dict]:
 
 
 def _sentences(text: str, n: int = 4) -> list[str]:
-    """تابعِ «sentences»
+    """متن را به جمله‌ها می‌شکند و حداکثر n جملهٔ اول را برمی‌گرداند.
 
     ورودی: text, n=4؛ خروجی: list[str].
     """
@@ -119,7 +119,7 @@ def rule_slides(info: StoreInfo, items: list[dict], settings: dict, options: dic
 
 
 def _note_title(persona: dict) -> str:
-    """تابعِ «note title»
+    """یادداشتِ اسلایدِ عنوان را از پرسونا (لحن و…) می‌سازد.
 
     ورودی: persona؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: rule_slides.
@@ -142,7 +142,7 @@ def _note_text(persona: dict) -> str:
 
 
 def _note_product(p: dict, s: dict) -> str:
-    """تابعِ «note product»
+    """یادداشتِ اسلایدِ محصول را از توضیحِ کوتاهِ محصول می‌سازد.
 
     ورودی: p, s؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: rule_slides.
@@ -199,7 +199,7 @@ def clean_ai(parsed, items: list[dict], facts: list[dict], brief: str, info: Sto
     out: list[dict] = []
 
     def txt(v, n=200):
-        """تابعِ «txt»
+        """متنِ خروجیِ هوش مصنوعی را پاک و کوتاه می‌کند؛ عددِ ساختگی (خارج از مجاز) ⇒ رشتهٔ خالی.
 
         ورودی: v, n=200؛ خروجی: str.
         """

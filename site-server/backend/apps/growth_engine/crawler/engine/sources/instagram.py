@@ -48,7 +48,7 @@ def handle_of(candidate) -> str:
 
 
 def task_for(candidate, priority: int = 80) -> TaskSpec:
-    """تابعِ «task for»
+    """کارِ خزشِ اینستاگرام را برای یک کاندیدا می‌سازد (priority پیش‌فرض ۸۰).
 
     ورودی: candidate, priority=80؛ خروجی: TaskSpec.
     فراخوانی می‌کند: handle_of.
@@ -70,7 +70,7 @@ def build_payload(handles: list[str], run_id: int) -> dict:
 
 
 def timeout_for(n: int) -> int:
-    """تابعِ «timeout for»
+    """مهلتِ (ثانیه) پردازشِ n حساب را برمی‌گرداند.
 
     ورودی: n؛ خروجی: int.
     فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/engine/runner.py.

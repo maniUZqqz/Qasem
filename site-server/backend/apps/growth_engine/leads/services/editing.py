@@ -38,7 +38,7 @@ class ValidationFailed(Exception):
 
 
 def _actor(actor):
-    """تابعِ «actor»
+    """کاربرِ عملگر را برمی‌گرداند؛ ناشناس یا نامعتبر ⇒ None.
 
     ورودی: actor؛ خروجی: actor.
     """
@@ -436,7 +436,7 @@ def add_note(lead: Lead, body: str, actor=None) -> LeadNote:
 
 
 def edit_note(note: LeadNote, body: str, actor=None) -> LeadNote:
-    """تابعِ «edit note»
+    """متنِ یک یادداشتِ سرنخ را ویرایش می‌کند و در تاریخچه ثبت می‌کند.
 
     ورودی: note, body, actor=None؛ خروجی: LeadNote.
     اثر جانبی: نوشتن در دیتابیس.

@@ -189,12 +189,12 @@ def is_public_ip(address: str) -> bool:
 
 
 def _same_site(a: str, b: str) -> bool:
-    """تابعِ «same site»
+    """آیا دو نشانی به یک سایت اشاره دارند؟
 
     ورودی: a, b؛ خروجی: bool.
     """
     def key(u: str) -> str:
-        """تابعِ «key»
+        """کلیدِ مقایسهٔ میزبانِ نشانی (حروفِ کوچک، بدونِ www).
 
         ورودی: u؛ خروجی: str.
         """
@@ -337,7 +337,7 @@ class SafeFetcher:
         self._egress_clients = {}
 
     def _timeout(self) -> httpx.Timeout:
-        """تابعِ «timeout»
+        """مهلتِ HTTP (خواندن و اتصال) را از تنظیمات می‌سازد.
 
         خروجی: httpx.Timeout.
         اثر جانبی: درخواستِ شبکه (HTTP).
@@ -346,7 +346,7 @@ class SafeFetcher:
         return httpx.Timeout(conf.get("HTTP_READ_TIMEOUT"), connect=conf.get("HTTP_CONNECT_TIMEOUT"))
 
     def _http(self) -> httpx.Client:
-        """تابعِ «http»
+        """کلاینتِ HTTP مشترکِ fetcher را (در اولین استفاده) می‌سازد و برمی‌گرداند.
 
         خروجی: httpx.Client.
         اثر جانبی: درخواستِ شبکه (HTTP).
@@ -371,7 +371,7 @@ class SafeFetcher:
         return route if route.proxied else None
 
     def _egress_client(self, target: "_Target") -> httpx.Client:
-        """تابعِ «egress client»
+        """کلاینتِ HTTP را مطابقِ مسیرِ egress (پراکسی/مستقیم) سرویسِ مقصد می‌سازد.
 
         ورودی: target؛ خروجی: httpx.Client.
         فراخوانی می‌کند: self._timeout.
@@ -431,7 +431,7 @@ class SafeFetcher:
         return _Target(scheme=scheme, host=host, port=port, ip=addresses[0], path_query=path_query)
 
     def _headers(self, target: _Target, *, referer: str | None = None, extra: Mapping | None = None) -> dict:
-        """تابعِ «headers»
+        """سرآیندهای درخواست (user-agent، زبان، referer…) را برای مقصد می‌سازد.
 
         ورودی: target, referer=None, extra=None؛ خروجی: dict.
         فراخوانی‌شده از: متدهای همین کلاس: _send.

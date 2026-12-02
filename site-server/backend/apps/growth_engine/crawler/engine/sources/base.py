@@ -80,21 +80,21 @@ class SourceContext:
 
     # convenience
     def types(self) -> list[str]:
-        """تابعِ «types» — یادداشتِ کد: convenience
+        """نوع‌های کسب‌وکارِ ماموریت (business_types) را به‌صورتِ فهرست می‌دهد.
 
         خروجی: list[str].
         """
         return [t for t in (self.spec.get("business_types") or []) if t]
 
     def cities(self) -> list[str]:
-        """تابعِ «cities»
+        """شهرهای ماموریت را به‌صورتِ فهرست می‌دهد.
 
         خروجی: list[str].
         """
         return [c for c in (self.spec.get("cities") or []) if c]
 
     def budget(self, name: str, default: int) -> int:
-        """تابعِ «budget»
+        """بودجهٔ منبعِ name را از ماموریت می‌خواند؛ نامعتبر ⇒ default.
 
         ورودی: name, default؛ خروجی: int.
         """

@@ -17,9 +17,7 @@ class DashboardView(APIView):
     permission_classes = [IsGrowthStaff]
 
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/growth/dashboard/.
-        ورودی: request؛ خروجی: Response(…).
-        """
+        """GET: داشبوردِ موتورِ رشد (فقط شمارش‌های واقعی از دیتابیس)."""
+        # مسیر: GET /api/v1/growth/dashboard/.
+        # ورودی: request؛ خروجی: Response(…).
         return Response(services.build_dashboard())

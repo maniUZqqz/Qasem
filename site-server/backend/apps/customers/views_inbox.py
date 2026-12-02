@@ -105,12 +105,10 @@ class InboxView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """صندوقِ ورودیِ فروشگاه: گفتگوهای نیازمندِ پاسخ را با فیلتر/صفحه‌بندی برمی‌گرداند.
-
-        مسیر: GET /api/v1/stores/<int:store_id>/inbox/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: Conversation.
-        """
+        """صندوقِ ورودیِ فروشگاه: گفتگوهای نیازمندِ پاسخ را با فیلتر/صفحه‌بندی برمی‌گرداند."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/inbox/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: Conversation.
         store = access.get_store(request.user, store_id, access.CONVERSATIONS, write=False)
 
         everything = Conversation.objects.filter(store=store)
@@ -172,13 +170,11 @@ class ConversationAssignView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """اختصاصِ یک گفتگو به یک عضوِ تیم.
-
-        مسیر: POST /api/v1/stores/<int:store_id>/inbox/<int:pk>/assign/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: User.
-        اثر جانبی: نوشتن در دیتابیس.
-        """
+        """اختصاصِ یک گفتگو به یک عضوِ تیم."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/inbox/<int:pk>/assign/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: User.
+        # اثر جانبی: نوشتن در دیتابیس.
         store = access.get_store(request.user, store_id, access.CONVERSATIONS)
         conversation = get_object_or_404(Conversation, pk=pk, store=store)
 
@@ -207,12 +203,10 @@ class ConversationTagsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/inbox/<int:pk>/tags/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        """
+        """POST: برچسب‌های یک گفتگو را (از tags در بدنه) جایگزین می‌کند."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/inbox/<int:pk>/tags/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # اثر جانبی: نوشتن در دیتابیس.
         store = access.get_store(request.user, store_id, access.CONVERSATIONS)
         conversation = get_object_or_404(Conversation, pk=pk, store=store)
 
@@ -239,13 +233,11 @@ class InboxReplyView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """پاسخِ اپراتور در یک گفتگو: پیام را ذخیره می‌کند و برای مشتری می‌فرستد.
-
-        مسیر: POST /api/v1/stores/<int:store_id>/inbox/<int:pk>/reply/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: Conversation؛ نوشتن: Message.
-        اثر جانبی: نوشتن در دیتابیس.
-        """
+        """پاسخِ اپراتور در یک گفتگو: پیام را ذخیره می‌کند و برای مشتری می‌فرستد."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/inbox/<int:pk>/reply/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: Conversation؛ نوشتن: Message.
+        # اثر جانبی: نوشتن در دیتابیس.
         store = access.get_store(request.user, store_id, access.CONVERSATIONS)
         conversation = get_object_or_404(
             Conversation.objects.select_related("customer"), pk=pk, store=store,
@@ -300,13 +292,11 @@ class ConversationRetryView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """تلاشِ دوباره برای جوابِ هوش مصنوعی در گفتگویی که قبلاً شکست خورده بود (صف‌کردنِ تسک).
-
-        مسیر: POST /api/v1/stores/<int:store_id>/inbox/<int:pk>/retry/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: Conversation.
-        اثر جانبی: صف‌کردنِ تسک Celery.
-        """
+        """تلاشِ دوباره برای جوابِ هوش مصنوعی در گفتگویی که قبلاً شکست خورده بود (صف‌کردنِ تسک)."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/inbox/<int:pk>/retry/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: Conversation.
+        # اثر جانبی: صف‌کردنِ تسک Celery.
         store = access.get_store(request.user, store_id, access.CONVERSATIONS)
         conversation = get_object_or_404(
             Conversation.objects.select_related("customer"), pk=pk, store=store,
@@ -348,13 +338,11 @@ class ConversationResolveView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/inbox/<int:pk>/resolve/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: Conversation.
-        اثر جانبی: نوشتن در دیتابیس.
-        """
+        """POST: گفتگویی را که نیازی به پاسخ ندارد (آزمون/تکراری/اسپم) «حل‌شده» می‌بندد."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/inbox/<int:pk>/resolve/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: Conversation.
+        # اثر جانبی: نوشتن در دیتابیس.
         store = access.get_store(request.user, store_id, access.CONVERSATIONS)
         conversation = get_object_or_404(
             Conversation.objects.select_related("customer", "assigned_to"), pk=pk, store=store,

@@ -127,7 +127,7 @@ def set_state(run_id: int, **fields) -> None:
 
 
 def plan_discovery(spec: dict) -> list[TaskSpec]:
-    """تابعِ «plan discovery»
+    """از spec ماموریت فهرستِ کارهای کشفِ اولیه (برای هر منبع) را می‌سازد.
 
     ورودی: spec؛ خروجی: list[TaskSpec].
     فراخوانی‌شده از: همین فایل: _drive.
@@ -232,7 +232,7 @@ class Engine:
 
     # -- context handed to a source
     def context(self) -> SourceContext:
-        """تابعِ «context» — یادداشتِ کد: -- context handed to a source
+        """زمینهٔ منبع (SourceContext) را برای این اجرا می‌سازد؛ هر یافته را به emit می‌دهد.
 
         خروجی: SourceContext.
         مدل‌ها ⇐ نوشتن: CrawlRun.
@@ -322,7 +322,7 @@ class Engine:
                 .filter(models_q_ready(now)).order_by("priority", "id").first())
 
     def pending_delayed(self, stage: str) -> CrawlTask | None:
-        """تابعِ «pending delayed»
+        """کارِ تأخیردارِ هنوز اجرانشدهٔ مرحلهٔ stage را برمی‌گرداند؛ نبود ⇒ None.
 
         ورودی: stage؛ خروجی: CrawlTask | None.
         مدل‌ها ⇐ خواندن: CrawlTask.
@@ -372,7 +372,7 @@ class Engine:
 
 
 def models_q_ready(now):
-    """تابعِ «models q ready»
+    """شرطِ Q «کار آماده»: بدونِ تأخیر یا زمانِ تأخیرش گذشته (now).
 
     ورودی: now؛ خروجی: مقدار.
     """
@@ -422,7 +422,7 @@ def plan_enrichment(engine: Engine) -> dict:
 
 
 def _members(run: CrawlRun, kinds: tuple[str, ...]) -> list[CrawlTask]:
-    """تابعِ «members»
+    """کارهای اجرا را که نوعشان در kinds است به‌صورتِ فهرست برمی‌گرداند.
 
     ورودی: run, kinds؛ خروجی: list[CrawlTask].
     مدل‌ها ⇐ خواندن: CrawlTask.

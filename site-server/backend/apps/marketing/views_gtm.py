@@ -46,11 +46,9 @@ class CodeCheckView(APIView):
     throttle_classes = [CodeThrottle]
 
     def post(self, request):
-        """بررسیِ عمومیِ یک کدِ معرفی/تبلیغ پیش از ثبت‌نام (معتبر/ناشناخته).
-
-        مسیر: POST /api/v1/codes/check/.
-        ورودی: request؛ خروجی: Response(…).
-        """
+        """بررسیِ عمومیِ یک کدِ معرفی/تبلیغ پیش از ثبت‌نام (معتبر/ناشناخته)."""
+        # مسیر: POST /api/v1/codes/check/.
+        # ورودی: request؛ خروجی: Response(…).
         kind, found = resolve_code(str(request.data.get("code", "")))
 
         if kind in ("none", "unknown") or found is None:
@@ -104,13 +102,11 @@ class MyReferralView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/referral/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: ReferralCode.
-        فراخوانی می‌کند: self._payload.
-        """
+        """GET: کدِ معرفیِ خودِ فروشگاه و وضعیتِ آن."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/referral/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: ReferralCode.
+        # فراخوانی می‌کند: self._payload.
         store = access.get_store(request.user, store_id, access.SETTINGS, write=False)
         code = ReferralCode.objects.filter(store=store).first()
         if code is None:
@@ -118,14 +114,12 @@ class MyReferralView(APIView):
         return Response(self._payload(code))
 
     def post(self, request, store_id):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/referral/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ نوشتن: ReferralCode.
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: self._payload.
-        """
+        """POST: کدِ معرفیِ فروشگاه را می‌سازد/تغییر می‌دهد."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/referral/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ نوشتن: ReferralCode.
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: self._payload.
         store = access.get_store(request.user, store_id, access.SETTINGS)
         # The code belongs to the **store**, and the reward goes to whoever
         # owns it — not to whichever colleague happened to press the button.
@@ -179,11 +173,9 @@ class MarketingReportView(APIView):
     permission_classes = [IsAdminUser]
 
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/marketing/report/.
-        ورودی: request؛ خروجی: Response(…).
-        """
+        """GET: گزارشِ «مشتری‌های ما از کجا می‌آیند» (فقط کارکنان؛ همهٔ فروشگاه‌ها)."""
+        # مسیر: GET /api/v1/marketing/report/.
+        # ورودی: request؛ خروجی: Response(…).
         try:
             days = max(1, min(730, int(request.query_params.get("days", 90))))
         except (TypeError, ValueError):
@@ -201,12 +193,10 @@ class RewardListView(APIView):
     permission_classes = [IsAdminUser]
 
     def get(self, request):
-        """فهرستِ پاداش‌های معرفی با فیلترِ وضعیت.
-
-        مسیر: GET /api/v1/marketing/rewards/.
-        ورودی: request؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: Reward.
-        """
+        """فهرستِ پاداش‌های معرفی با فیلترِ وضعیت."""
+        # مسیر: GET /api/v1/marketing/rewards/.
+        # ورودی: request؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: Reward.
         state = request.query_params.get("state") or Reward.State.PENDING
         rows = Reward.objects.filter(state=state).select_related(
             "user", "affiliate", "attribution__store",
@@ -231,13 +221,11 @@ class RewardListView(APIView):
         })
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/marketing/rewards/.
-        ورودی: request؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: Reward.
-        اثر جانبی: نوشتن در دیتابیس.
-        """
+        """POST: پاداشِ معرفی را «پرداخت‌شده» علامت می‌زند؛ فقط کارکنان."""
+        # مسیر: POST /api/v1/marketing/rewards/.
+        # ورودی: request؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: Reward.
+        # اثر جانبی: نوشتن در دیتابیس.
         reward = Reward.objects.filter(pk=request.data.get("id")).first()
         if reward is None:
             return Response(
@@ -266,12 +254,10 @@ class AttributionView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/attribution/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: Attribution.
-        """
+        """GET: «از کجا آمدیم» برای یک فروشگاه (فقط‌خواندنی)."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/attribution/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: Attribution.
         store = access.get_store(request.user, store_id, access.SETTINGS, write=False)
         row = Attribution.objects.filter(store=store).first()
         if row is None:
@@ -298,11 +284,9 @@ class CRMView(APIView):
     permission_classes = [IsAdminUser]
 
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/marketing/crm/.
-        ورودی: request؛ خروجی: Response(…).
-        """
+        """GET: سرنخ ⇒ مشتری ⇒ آغاز به کار ⇒ پشتیبانی ⇒ نگه‌داشت، در یک خواندن."""
+        # مسیر: GET /api/v1/marketing/crm/.
+        # ورودی: request؛ خروجی: Response(…).
         from . import crm
 
         try:

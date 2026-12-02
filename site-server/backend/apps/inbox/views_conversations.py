@@ -65,22 +65,18 @@ def conversation_of(store, pk) -> Conversation:
 
 
 class ListView(APIView):
-    """ViewSet/APIِ «ListView»
-
-    متدها: get.
-    مسیر: GET /api/v1/stores/<int:store_id>/inbox/v2/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای فهرستِ گفتگوهای صندوق (سه‌ستونه) با فیلتر و صفحه‌بندی."""
+    # متدها: get.
+    # مسیر: GET /api/v1/stores/<int:store_id>/inbox/v2/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """فهرستِ گفتگوهای صندوقِ ورودیِ نسخهٔ ۲ با فیلتر، جست‌وجو، صفحه‌بندی و شمارنده‌های نوار کناری.
-
-        مسیر: GET /api/v1/stores/<int:store_id>/inbox/v2/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: Conversation.
-        فراخوانی می‌کند: store_of, _page_of.
-        """
+        """فهرستِ گفتگوهای صندوقِ ورودیِ نسخهٔ ۲ با فیلتر، جست‌وجو، صفحه‌بندی و شمارنده‌های نوار کناری."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/inbox/v2/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: Conversation.
+        # فراخوانی می‌کند: store_of, _page_of.
         store = store_of(request, store_id)
         qp = request.query_params
         base = Conversation.objects.filter(store=store)
@@ -226,12 +222,10 @@ class ThreadView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
-        """رشتهٔ پیام‌های یک گفتگو (پیام‌ها، یادداشت‌ها، رویدادها).
-
-        مسیر: GET /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        فراخوانی می‌کند: store_of, conversation_of.
-        """
+        """رشتهٔ پیام‌های یک گفتگو (پیام‌ها، یادداشت‌ها، رویدادها)."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # فراخوانی می‌کند: store_of, conversation_of.
         store = store_of(request, store_id)
         conversation = conversation_of(store, pk)
         messages = list(
@@ -258,22 +252,18 @@ class ThreadView(APIView):
 
 
 class ReplyView(APIView):
-    """ViewSet/APIِ «ReplyView»
-
-    متدها: post.
-    مسیر: POST /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/reply/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «ReplyView» — POST: به یک گفتگو پاسخ می‌دهد (از راهِ کانالِ همان گفتگو)"""
+    # متدها: post.
+    # مسیر: POST /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/reply/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/reply/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
-        مدل‌ها ⇐ خواندن: CannedReply.
-        فراخوانی می‌کند: store_of, conversation_of, fail.
-        """
+        """POST: به یک گفتگو پاسخ می‌دهد (از راهِ کانالِ همان گفتگو)."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/reply/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
+        # مدل‌ها ⇐ خواندن: CannedReply.
+        # فراخوانی می‌کند: store_of, conversation_of, fail.
         store = store_of(request, store_id, write=True)
         conversation = conversation_of(store, pk)
         text = str(request.data.get("text", "")).strip()
@@ -294,21 +284,17 @@ class ReplyView(APIView):
 
 
 class NoteView(APIView):
-    """ViewSet/APIِ «NoteView»
-
-    متدها: post.
-    مسیر: POST /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/note/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «NoteView» — POST: یادداشتِ داخلی روی گفتگو می‌گذارد (@منشن ممکن است)"""
+    # متدها: post.
+    # مسیر: POST /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/note/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/note/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
-        فراخوانی می‌کند: store_of, conversation_of, fail.
-        """
+        """POST: یادداشتِ داخلی روی گفتگو می‌گذارد (@منشن ممکن است)."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/note/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
+        # فراخوانی می‌کند: store_of, conversation_of, fail.
         store = store_of(request, store_id, write=True)
         conversation = conversation_of(store, pk)
         text = str(request.data.get("text", "")).strip()
@@ -324,13 +310,11 @@ class AssignView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/assign/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
-        مدل‌ها ⇐ خواندن: User.
-        فراخوانی می‌کند: store_of, conversation_of, fail.
-        """
+        """POST: گفتگو را برمی‌دارد، به دیگری واگذار می‌کند (با یادداشت) یا به صفِ بی‌مسئول برمی‌گرداند."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/assign/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
+        # مدل‌ها ⇐ خواندن: User.
+        # فراخوانی می‌کند: store_of, conversation_of, fail.
         store = store_of(request, store_id, write=True)
         conversation = conversation_of(store, pk)
         username = request.data.get("username")
@@ -352,13 +336,11 @@ class StateView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """تغییرِ وضعیتِ گفتگو (باز/بسته/منتظر/…) با قواعدِ مجاز.
-
-        مسیر: POST /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/state/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: store_of, conversation_of, fail.
-        """
+        """تغییرِ وضعیتِ گفتگو (باز/بسته/منتظر/…) با قواعدِ مجاز."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/state/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: store_of, conversation_of, fail.
         store = store_of(request, store_id, write=True)
         conversation = conversation_of(store, pk)
         action = request.data.get("action")
@@ -388,22 +370,18 @@ class StateView(APIView):
 
 
 class TagsView(APIView):
-    """ViewSet/APIِ «TagsView»
-
-    متدها: post.
-    مسیر: POST /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/tags/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «TagsView» — POST: برچسب‌های یک گفتگو را تنظیم می‌کند."""
+    # متدها: post.
+    # مسیر: POST /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/tags/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/tags/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: store_of, conversation_of, fail.
-        """
+        """POST: برچسب‌های یک گفتگو را تنظیم می‌کند."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/tags/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: store_of, conversation_of, fail.
         store = store_of(request, store_id, write=True)
         conversation = conversation_of(store, pk)
         tags = request.data.get("tags")
@@ -426,12 +404,10 @@ class FollowUpCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """ساختِ یک پیگیریِ زمان‌بندی‌شده برای گفتگو.
-
-        مسیر: POST /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/followup/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
-        فراخوانی می‌کند: store_of, conversation_of, fail.
-        """
+        """ساختِ یک پیگیریِ زمان‌بندی‌شده برای گفتگو."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/followup/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
+        # فراخوانی می‌کند: store_of, conversation_of, fail.
         store = store_of(request, store_id, write=True)
         conversation = conversation_of(store, pk)
         text = str(request.data.get("text", "")).strip()
@@ -456,22 +432,18 @@ class FollowUpCreateView(APIView):
 
 
 class CannedListView(APIView):
-    """ViewSet/APIِ «CannedListView»
-
-    متدها: get, post.
-    مسیر: GET / POST /api/v1/stores/<int:store_id>/inbox/canned/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «CannedListView» — GET: فهرستِ پاسخ‌های آماده (canned) ؛ POST: پاسخِ آمادهٔ تازه می‌سازد."""
+    # متدها: get, post.
+    # مسیر: GET / POST /api/v1/stores/<int:store_id>/inbox/canned/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/inbox/canned/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: CannedReply.
-        فراخوانی می‌کند: store_of.
-        """
+        """GET: فهرستِ پاسخ‌های آماده (canned)."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/inbox/canned/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: CannedReply.
+        # فراخوانی می‌کند: store_of.
         store = store_of(request, store_id)
         rows = CannedReply.objects.filter(store=store)
         channel = (request.query_params.get("channel") or "").upper()
@@ -479,14 +451,12 @@ class CannedListView(APIView):
         return Response({"replies": data})
 
     def post(self, request, store_id):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/inbox/canned/.
-        ورودی: request, store_id؛ خروجی: Response(…) | fail(…).
-        مدل‌ها ⇐ نوشتن: CannedReply.
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: store_of, fail.
-        """
+        """POST: پاسخِ آمادهٔ تازه می‌سازد."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/inbox/canned/.
+        # ورودی: request, store_id؛ خروجی: Response(…) | fail(…).
+        # مدل‌ها ⇐ نوشتن: CannedReply.
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: store_of, fail.
         store = store_of(request, store_id, write=True)
         title = str(request.data.get("title", "")).strip()[:80]
         text = str(request.data.get("text", "")).strip()
@@ -501,22 +471,18 @@ class CannedListView(APIView):
 
 
 class CannedDetailView(APIView):
-    """ViewSet/APIِ «CannedDetailView»
-
-    متدها: patch, delete.
-    مسیر: DELETE / PATCH /api/v1/stores/<int:store_id>/inbox/canned/<int:pk>/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «CannedDetailView» — PATCH: یک پاسخِ آماده را ویرایش می‌کند ؛ DELETE: یک پاسخِ آماده را حذف می‌کند."""
+    # متدها: patch, delete.
+    # مسیر: DELETE / PATCH /api/v1/stores/<int:store_id>/inbox/canned/<int:pk>/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, store_id, pk):
-        """پاسخ به درخواستِ PATCH
-
-        مسیر: PATCH /api/v1/stores/<int:store_id>/inbox/canned/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: store_of.
-        """
+        """PATCH: یک پاسخِ آماده را ویرایش می‌کند."""
+        # مسیر: PATCH /api/v1/stores/<int:store_id>/inbox/canned/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: store_of.
         store = store_of(request, store_id, write=True)
         row = get_object_or_404(CannedReply, pk=pk, store=store)
         for field, limit in (("title", 80), ("text", 4000), ("shortcut", 30)):
@@ -529,13 +495,11 @@ class CannedDetailView(APIView):
         return Response(ser.canned_json(row))
 
     def delete(self, request, store_id, pk):
-        """پاسخ به درخواستِ DELETE
-
-        مسیر: DELETE /api/v1/stores/<int:store_id>/inbox/canned/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: store_of.
-        """
+        """DELETE: یک پاسخِ آماده را حذف می‌کند."""
+        # مسیر: DELETE /api/v1/stores/<int:store_id>/inbox/canned/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: store_of.
         store = store_of(request, store_id, write=True)
         get_object_or_404(CannedReply, pk=pk, store=store).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -547,13 +511,11 @@ class MentionsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/inbox/mentions/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: InternalNote.
-        فراخوانی می‌کند: store_of.
-        """
+        """GET: یادداشت‌هایی که در آن‌ها همکاری مرا @منشن کرده (تازه‌ترین اول)."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/inbox/mentions/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: InternalNote.
+        # فراخوانی می‌کند: store_of.
         store = store_of(request, store_id)
         mine = []
         notes = (

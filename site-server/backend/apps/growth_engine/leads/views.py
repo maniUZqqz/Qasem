@@ -63,7 +63,7 @@ def suppressed_ids(lead_ids) -> set[int]:
 
 
 def _detail_queryset():
-    """تابعِ «detail queryset»
+    """queryset جزئیاتِ سرنخ را با رابطه‌های پیش‌واکشی‌شده می‌سازد.
 
     خروجی: select_related('profile', '…(…).
     مدل‌ها ⇐ خواندن: Lead.
@@ -77,13 +77,11 @@ class LeadListView(GrowthView):
     """GET /growth/leads/  - search, filters, sorting, pagination."""
 
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/growth/leads/.
-        ورودی: request؛ خروجی: get_paginated_response(…).
-        مدل‌ها ⇐ خواندن: Lead.
-        فراخوانی می‌کند: suppressed_ids.
-        """
+        """GET: فهرستِ سرنخ‌ها با جست‌وجو، فیلتر، مرتب‌سازی و صفحه‌بندی."""
+        # مسیر: GET /api/v1/growth/leads/.
+        # ورودی: request؛ خروجی: get_paginated_response(…).
+        # مدل‌ها ⇐ خواندن: Lead.
+        # فراخوانی می‌کند: suppressed_ids.
         queryset = queries.filter_leads(Lead.objects.all(), request.query_params)
         queryset = queries.with_list_prefetch(queries.apply_ordering(queryset, request.query_params.get("ordering")))
         paginator = GrowthPagination()
@@ -93,28 +91,22 @@ class LeadListView(GrowthView):
 
 
 class LeadDetailView(GrowthView):
-    """ViewSet/APIِ «LeadDetailView»
-
-    متدها: get, patch, delete.
-    مسیر: DELETE / GET / PATCH /api/v1/growth/leads/<int:pk>/.
-    """
+    """نمای جزئیات، ویرایش و حذفِ یک سرنخ."""
+    # متدها: get, patch, delete.
+    # مسیر: DELETE / GET / PATCH /api/v1/growth/leads/<int:pk>/.
     def get(self, request, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/growth/leads/<int:pk>/.
-        ورودی: request, pk؛ خروجی: Response(…).
-        فراخوانی می‌کند: _detail_queryset, suppressed_ids.
-        """
+        """GET: جزئیاتِ کاملِ یک سرنخ (راه‌های تماس، امتیاز، وضعِ مسدودی…)."""
+        # مسیر: GET /api/v1/growth/leads/<int:pk>/.
+        # ورودی: request, pk؛ خروجی: Response(…).
+        # فراخوانی می‌کند: _detail_queryset, suppressed_ids.
         lead = get_object_or_404(_detail_queryset(), pk=pk)
         return Response(LeadDetailSerializer(lead, context={"suppressed_ids": suppressed_ids([lead.pk])}).data)
 
     def patch(self, request, pk):
-        """پاسخ به درخواستِ PATCH
-
-        مسیر: PATCH /api/v1/growth/leads/<int:pk>/.
-        ورودی: request, pk؛ خروجی: Response(…) | duplicate_response(…) | validation_response(…).
-        فراخوانی می‌کند: _detail_queryset, suppressed_ids.
-        """
+        """PATCH: فیلدهای یک سرنخ را جزئی ویرایش می‌کند (LeadUpdateSerializer)."""
+        # مسیر: PATCH /api/v1/growth/leads/<int:pk>/.
+        # ورودی: request, pk؛ خروجی: Response(…) | duplicate_response(…) | validation_response(…).
+        # فراخوانی می‌کند: _detail_queryset, suppressed_ids.
         lead = get_object_or_404(Lead, pk=pk)
         serializer = LeadUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
@@ -128,12 +120,10 @@ class LeadDetailView(GrowthView):
         return Response({**LeadDetailSerializer(lead, context={"suppressed_ids": suppressed_ids([lead.pk])}).data, "changed": changed})
 
     def delete(self, request, pk):
-        """پاسخ به درخواستِ DELETE
-
-        مسیر: DELETE /api/v1/growth/leads/<int:pk>/.
-        ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        """
+        """DELETE: یک سرنخ را حذف می‌کند؛ فقط با ?confirm=1."""
+        # مسیر: DELETE /api/v1/growth/leads/<int:pk>/.
+        # ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
+        # اثر جانبی: نوشتن در دیتابیس.
         lead = get_object_or_404(Lead, pk=pk)
         if request.query_params.get("confirm") != "1":
             return validation_response(ValidationFailed([{"field": "confirm", "code": "confirm_required", "message": "حذف باید تأیید شود."}]))
@@ -143,18 +133,14 @@ class LeadDetailView(GrowthView):
 
 
 class LeadActivityView(GrowthView):
-    """ViewSet/APIِ «LeadActivityView»
-
-    متدها: get.
-    مسیر: GET /api/v1/growth/leads/<int:pk>/activity/.
-    """
+    """نمای تاریخچهٔ فعالیتِ یک سرنخ."""
+    # متدها: get.
+    # مسیر: GET /api/v1/growth/leads/<int:pk>/activity/.
     def get(self, request, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/growth/leads/<int:pk>/activity/.
-        ورودی: request, pk؛ خروجی: get_paginated_response(…).
-        مدل‌ها ⇐ خواندن: LeadActivity.
-        """
+        """GET: فعالیت‌های ثبت‌شدهٔ یک سرنخ (تازه‌ترین اول، صفحه‌بندی‌شده)."""
+        # مسیر: GET /api/v1/growth/leads/<int:pk>/activity/.
+        # ورودی: request, pk؛ خروجی: get_paginated_response(…).
+        # مدل‌ها ⇐ خواندن: LeadActivity.
         lead = get_object_or_404(Lead, pk=pk)
         queryset = LeadActivity.objects.filter(lead=lead).select_related("actor")
         kind = request.query_params.get("kind")
@@ -166,28 +152,22 @@ class LeadActivityView(GrowthView):
 
 
 class LeadNotesView(GrowthView):
-    """ViewSet/APIِ «LeadNotesView»
-
-    متدها: get, post.
-    مسیر: GET / POST /api/v1/growth/leads/<int:pk>/notes/.
-    """
+    """نمای یادداشت‌های یک سرنخ."""
+    # متدها: get, post.
+    # مسیر: GET / POST /api/v1/growth/leads/<int:pk>/notes/.
     def get(self, request, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/growth/leads/<int:pk>/notes/.
-        ورودی: request, pk؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: LeadNote.
-        """
+        """GET: یادداشت‌های یک سرنخ."""
+        # مسیر: GET /api/v1/growth/leads/<int:pk>/notes/.
+        # ورودی: request, pk؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: LeadNote.
         lead = get_object_or_404(Lead, pk=pk)
         notes = LeadNote.objects.filter(lead=lead).select_related("author")
         return Response(NoteSerializer(notes, many=True).data)
 
     def post(self, request, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/growth/leads/<int:pk>/notes/.
-        ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
-        """
+        """POST: یادداشتِ تازه برای یک سرنخ ثبت می‌کند."""
+        # مسیر: POST /api/v1/growth/leads/<int:pk>/notes/.
+        # ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
         lead = get_object_or_404(Lead, pk=pk)
         serializer = NoteInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -199,18 +179,14 @@ class LeadNotesView(GrowthView):
 
 
 class LeadNoteDetailView(GrowthView):
-    """ViewSet/APIِ «LeadNoteDetailView»
-
-    متدها: patch, delete.
-    مسیر: DELETE / PATCH /api/v1/growth/leads/<int:pk>/notes/<int:note_id>/.
-    """
+    """نمای ویرایش و حذفِ یادداشتِ یک سرنخ."""
+    # متدها: patch, delete.
+    # مسیر: DELETE / PATCH /api/v1/growth/leads/<int:pk>/notes/<int:note_id>/.
     def patch(self, request, pk, note_id):
-        """پاسخ به درخواستِ PATCH
-
-        مسیر: PATCH /api/v1/growth/leads/<int:pk>/notes/<int:note_id>/.
-        ورودی: request, pk, note_id؛ خروجی: Response(…) | validation_response(…).
-        مدل‌ها ⇐ خواندن: LeadNote.
-        """
+        """PATCH: متنِ یک یادداشت را ویرایش می‌کند."""
+        # مسیر: PATCH /api/v1/growth/leads/<int:pk>/notes/<int:note_id>/.
+        # ورودی: request, pk, note_id؛ خروجی: Response(…) | validation_response(…).
+        # مدل‌ها ⇐ خواندن: LeadNote.
         note = get_object_or_404(LeadNote.objects.select_related("lead", "author"), pk=note_id, lead_id=pk)
         serializer = NoteInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -221,29 +197,23 @@ class LeadNoteDetailView(GrowthView):
         return Response(NoteSerializer(note).data)
 
     def delete(self, request, pk, note_id):
-        """پاسخ به درخواستِ DELETE
-
-        مسیر: DELETE /api/v1/growth/leads/<int:pk>/notes/<int:note_id>/.
-        ورودی: request, pk, note_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: LeadNote.
-        """
+        """DELETE: یک یادداشت را حذف می‌کند و در تاریخچه ثبت می‌شود."""
+        # مسیر: DELETE /api/v1/growth/leads/<int:pk>/notes/<int:note_id>/.
+        # ورودی: request, pk, note_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: LeadNote.
         note = get_object_or_404(LeadNote.objects.select_related("lead"), pk=note_id, lead_id=pk)
         editing.delete_note(note, request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class LeadContactsView(GrowthView):
-    """ViewSet/APIِ «LeadContactsView»
-
-    متدها: post.
-    مسیر: POST /api/v1/growth/leads/<int:pk>/contacts/.
-    """
+    """نمای افزودنِ راهِ تماس به یک سرنخ."""
+    # متدها: post.
+    # مسیر: POST /api/v1/growth/leads/<int:pk>/contacts/.
     def post(self, request, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/growth/leads/<int:pk>/contacts/.
-        ورودی: request, pk؛ خروجی: Response(…) | duplicate_response(…) | validation_response(…).
-        """
+        """POST: راهِ تماسِ تازه (تلفن/ایمیل/…) به سرنخ اضافه می‌کند (ContactInputSerializer)."""
+        # مسیر: POST /api/v1/growth/leads/<int:pk>/contacts/.
+        # ورودی: request, pk؛ خروجی: Response(…) | duplicate_response(…) | validation_response(…).
         lead = get_object_or_404(Lead, pk=pk)
         serializer = ContactInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -258,19 +228,15 @@ class LeadContactsView(GrowthView):
 
 
 class LeadContactDetailView(GrowthView):
-    """ViewSet/APIِ «LeadContactDetailView»
-
-    متدها: patch, delete.
-    مسیر: DELETE / PATCH /api/v1/growth/leads/<int:pk>/contacts/<int:contact_id>/.
-    """
+    """نمای ویرایش و حذفِ یک راهِ تماس."""
+    # متدها: patch, delete.
+    # مسیر: DELETE / PATCH /api/v1/growth/leads/<int:pk>/contacts/<int:contact_id>/.
     def patch(self, request, pk, contact_id):
-        """پاسخ به درخواستِ PATCH
-
-        مسیر: PATCH /api/v1/growth/leads/<int:pk>/contacts/<int:contact_id>/.
-        ورودی: request, pk, contact_id؛ خروجی: Response(…) | duplicate_response(…) |
-        validation_response(…).
-        مدل‌ها ⇐ خواندن: ContactPoint.
-        """
+        """PATCH: یک راهِ تماس را جزئی ویرایش می‌کند."""
+        # مسیر: PATCH /api/v1/growth/leads/<int:pk>/contacts/<int:contact_id>/.
+        # ورودی: request, pk, contact_id؛ خروجی: Response(…) | duplicate_response(…) |
+        # validation_response(…).
+        # مدل‌ها ⇐ خواندن: ContactPoint.
         contact = get_object_or_404(ContactPoint.objects.select_related("lead"), pk=contact_id, lead_id=pk)
         serializer = ContactUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
@@ -283,12 +249,10 @@ class LeadContactDetailView(GrowthView):
         return Response(ContactSerializer(contact).data)
 
     def delete(self, request, pk, contact_id):
-        """پاسخ به درخواستِ DELETE
-
-        مسیر: DELETE /api/v1/growth/leads/<int:pk>/contacts/<int:contact_id>/.
-        ورودی: request, pk, contact_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: ContactPoint.
-        """
+        """DELETE: یک راهِ تماس را از سرنخ برمی‌دارد."""
+        # مسیر: DELETE /api/v1/growth/leads/<int:pk>/contacts/<int:contact_id>/.
+        # ورودی: request, pk, contact_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: ContactPoint.
         contact = get_object_or_404(ContactPoint.objects.select_related("lead"), pk=contact_id, lead_id=pk)
         editing.remove_contact(contact, request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -300,11 +264,9 @@ class LeadBulkView(GrowthView):
     throttle_classes = [GrowthBulkThrottle]
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/growth/leads/bulk/.
-        ورودی: request؛ خروجی: Response(…) | validation_response(…).
-        """
+        """POST: روی چند سرنخ (ids) یک‌جا یک کنش (action با status/tag اختیاری و confirm) اعمال می‌کند."""
+        # مسیر: POST /api/v1/growth/leads/bulk/.
+        # ورودی: request؛ خروجی: Response(…) | validation_response(…).
         serializer = BulkInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -325,12 +287,10 @@ class LeadExportView(GrowthView):
     throttle_classes = [GrowthExportThrottle]
 
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/growth/leads/export/.
-        ورودی: request؛ خروجی: response.
-        مدل‌ها ⇐ خواندن: Lead.
-        """
+        """GET: خروجیِ CSV (UTF-8 با BOM) از سرنخ‌ها با همان فیلترهای فهرست یا ?ids=1,2,3."""
+        # مسیر: GET /api/v1/growth/leads/export/.
+        # ورودی: request؛ خروجی: response.
+        # مدل‌ها ⇐ خواندن: Lead.
         queryset = queries.filter_leads(Lead.objects.all(), request.query_params)
         ids = [int(i) for i in (request.query_params.get("ids") or "").split(",") if i.strip().isdigit()]
         if ids:
@@ -344,18 +304,14 @@ class LeadExportView(GrowthView):
 
 
 class TagListView(GrowthView):
-    """ViewSet/APIِ «TagListView»
-
-    متدها: get.
-    مسیر: GET /api/v1/growth/tags/.
-    """
+    """نمای فهرستِ برچسب‌های سرنخ‌ها."""
+    # متدها: get.
+    # مسیر: GET /api/v1/growth/tags/.
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/growth/tags/.
-        ورودی: request؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: LeadTag.
-        """
+        """GET: برچسب‌های سرنخ‌ها با شمارِ سرنخِ هر برچسب."""
+        # مسیر: GET /api/v1/growth/tags/.
+        # ورودی: request؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: LeadTag.
         tags = LeadTag.objects.annotate(lead_count=Count("leads")).order_by("name")
         data = [{**TagSerializer(t).data, "lead_count": t.lead_count} for t in tags]
         return Response(data)

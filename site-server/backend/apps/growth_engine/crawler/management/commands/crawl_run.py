@@ -86,7 +86,7 @@ class Command(BaseCommand):
         )
 
     def _mission(self, opts) -> CrawlMission:
-        """تابعِ «mission»
+        """ماموریتِ اجرا را از گزینه‌ها (شناسه یا پیش‌تنظیم) برمی‌دارد.
 
         ورودی: opts؛ خروجی: CrawlMission.
         مدل‌ها ⇐ خواندن: CrawlMission.

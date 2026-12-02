@@ -34,7 +34,7 @@ _STAGE_OF_STATUS = {status: s["key"] for s in STAGES for status in s["statuses"]
 
 
 def stage_of(status: str) -> str:
-    """تابعِ «stage of»
+    """مرحلهٔ قیفِ فروش را از روی وضعیتِ سرنخ برمی‌گرداند؛ ناشناخته ⇒ «new».
 
     ورودی: status؛ خروجی: str.
     فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/views.py,
@@ -68,7 +68,7 @@ def move(lead: Lead, stage_key: str, actor=None) -> Lead:
 
 
 def _best_score_subquery(mission_id=None):
-    """تابعِ «best score subquery»
+    """زیرپرس‌وجوی بهترین امتیازِ یافتهٔ یک سرنخ (محدود به ماموریت اگر داده شود).
 
     ورودی: mission_id=None؛ خروجی: Subquery(…).
     مدل‌ها ⇐ خواندن: CrawlFinding.
@@ -104,7 +104,7 @@ def board(*, mission_id=None, q: str = "", per_stage: int = 40, scope: str = "fi
 
 
 def card(lead: Lead, now=None) -> dict:
-    """تابعِ «card»
+    """کارتِ یک سرنخ برای بردِ قیف: نام، امتیاز، مرحله و اطلاعاتِ نمایشی.
 
     ورودی: lead, now=None؛ خروجی: dict.
     """

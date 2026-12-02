@@ -105,7 +105,7 @@ class ImageSource:
         return im
 
     def size(self, ref: str) -> tuple[int, int] | None:
-        """تابعِ «size»
+        """اندازهٔ (عرض، ارتفاع) تصویرِ ref را می‌دهد؛ نبودنِ فایل ⇒ None.
 
         ورودی: ref؛ خروجی: tuple[int, int] | None.
         فراخوانی می‌کند: self.path.
@@ -164,7 +164,7 @@ def fit_rect(iw: int, ih: int, bw: float, bh: float, fit: str, focus) -> tuple[t
 
 
 def jpeg_bytes(im: Image.Image, quality: int = 88, dpi: int | None = None) -> bytes:
-    """تابعِ «jpeg bytes»
+    """تصویرِ Pillow را با کیفیتِ quality (و dpi) به بایت‌های JPEG تبدیل می‌کند.
 
     ورودی: im, quality=88, dpi=None؛ خروجی: bytes.
     """

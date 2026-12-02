@@ -38,7 +38,7 @@ WEIGHTS = (300, 400, 500, 600, 700, 800)
 
 
 def available() -> list[str]:
-    """تابعِ «available»
+    """کلیدِ فونت‌هایی که فایلشان واقعاً روی دیسک هست.
 
     خروجی: list[str].
     """
@@ -53,7 +53,7 @@ def available() -> list[str]:
 
 
 def known(key) -> bool:
-    """تابعِ «known»
+    """آیا key یکی از فونت‌های موجود است؟
 
     ورودی: key؛ خروجی: bool.
     فراخوانی می‌کند: available.
@@ -76,7 +76,7 @@ def resolve(key: str, weight: int = 400) -> str:
 
 
 def weights_of(key: str) -> list[int]:
-    """تابعِ «weights of»
+    """وزن‌های (۴۰۰، ۷۰۰…) در دسترسِ فونتِ key؛ فونتِ ناشناخته ⇒ [].
 
     ورودی: key؛ خروجی: list[int].
     فراخوانی می‌کند: known.
@@ -88,7 +88,7 @@ def weights_of(key: str) -> list[int]:
 
 
 def catalogue() -> list[dict]:
-    """تابعِ «catalogue»
+    """فهرستِ فونت‌های موجود با مشخصاتِ هر کدام برای انتخابگر.
 
     خروجی: list[dict].
     فراخوانی می‌کند: available, weights_of.

@@ -24,8 +24,8 @@
 
 ## مدل‌های دیتابیس
 
-- `Campaign` — Groups approved marketing content for one product (Phase 14).
-- `PublishJob` — One delivery attempt of a campaign package to n8n for one platform.
+- `Campaign` — محتوای تأییدشدهٔ بازاریابی را برای یک محصول گروه می‌کند (فاز ۱۴).
+- `PublishJob` — یک تلاشِ تحویلِ بستهٔ کمپین به n8n برای یک پلتفرم.
 
 > تغییرِ مدل یعنی مهاجرت: `cd backend && ../venv/bin/python manage.py makemigrations <app>` سپس `migrate`؛ پیش از مهاجرتِ دیتابیسِ زنده نسخهٔ پشتیبان بگیرید.
 

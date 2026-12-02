@@ -52,35 +52,29 @@ def _store(request, store_id, write=False):
 
 
 class OverviewView(APIView):
-    """ViewSet/APIِ «OverviewView»
-
-    متدها: get, post.
-    مسیر: GET / POST /api/v1/stores/<int:store_id>/image-to-code/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «OverviewView» — GET: نمای کلیِ «تصویر به کد» برای فروشگاه (کارها و وضعیتِ ابزار)"""
+    # متدها: get, post.
+    # مسیر: GET / POST /api/v1/stores/<int:store_id>/image-to-code/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/image-to-code/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: Conversion.
-        فراخوانی می‌کند: _store.
-        """
+        """GET: نمای کلیِ «تصویر به کد» برای فروشگاه (کارها و وضعیتِ ابزار)."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/image-to-code/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: Conversion.
+        # فراخوانی می‌کند: _store.
         store = _store(request, store_id)
         rows = list(Conversion.objects.filter(store=store).order_by("-created_at", "-id")[:60])
         return Response({"items": [services.item_dict(c) for c in rows], "options": services.options(), "engine": services.engine_status(),
                          "can_draft": bool(getattr(request.user, "is_staff", False)), "steps": [{"key": k, "label": l} for k, l in services.STEPS]})
 
     def post(self, request, store_id):
-        """ساختِ تبدیلِ تازه از آپلودِ تصویر یا نشانیِ صفحه؛ خطا ⇒ پیامِ فارسی.
-
-        مسیر: POST /api/v1/stores/<int:store_id>/image-to-code/.
-        ورودی: request, store_id؛ خروجی: Response(…) | _err(…).
-        فراخوانی می‌کند: _store, _err.
-        """
+        """ساختِ تبدیلِ تازه از آپلودِ تصویر یا نشانیِ صفحه؛ خطا ⇒ پیامِ فارسی."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/image-to-code/.
+        # ورودی: request, store_id؛ خروجی: Response(…) | _err(…).
+        # فراخوانی می‌کند: _store, _err.
         store = _store(request, store_id, write=True)
         data = request.data
         mode = data.get("mode") or "responsive"
@@ -107,32 +101,27 @@ class OverviewView(APIView):
 
 
 class ItemView(APIView):
-    """ViewSet/APIِ «ItemView»
-
-    متدها: get, delete.
-    مسیر: DELETE / GET /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «ItemView» — GET: یک کارِ تبدیلِ تصویر به کد (با شناسهٔ pk) ؛ DELETE: یک کارِ تبدیلِ
+    تصویر به کد را حذف می‌کند."""
+    # متدها: get, delete.
+    # مسیر: DELETE / GET /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        فراخوانی می‌کند: _store.
-        """
+        """GET: یک کارِ تبدیلِ تصویر به کد (با شناسهٔ pk)."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # فراخوانی می‌کند: _store.
         store = _store(request, store_id)
         conv = get_object_or_404(Conversion, pk=pk, store=store)
         return Response({"item": services.item_dict(conv, detail=True)})
 
     def delete(self, request, store_id, pk):
-        """پاسخ به درخواستِ DELETE
-
-        مسیر: DELETE /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        فراخوانی می‌کند: _store.
-        """
+        """DELETE: یک کارِ تبدیلِ تصویر به کد را حذف می‌کند."""
+        # مسیر: DELETE /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # فراخوانی می‌کند: _store.
         store = _store(request, store_id, write=True)
         conv = get_object_or_404(Conversion, pk=pk, store=store)
         services.delete(conv)
@@ -140,21 +129,17 @@ class ItemView(APIView):
 
 
 class CancelView(APIView):
-    """ViewSet/APIِ «CancelView»
-
-    متدها: post.
-    مسیر: POST /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/cancel/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «CancelView» — POST: کارِ در حالِ انجام را لغو می‌کند."""
+    # متدها: post.
+    # مسیر: POST /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/cancel/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/cancel/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        فراخوانی می‌کند: _store.
-        """
+        """POST: کارِ در حالِ انجام را لغو می‌کند."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/cancel/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # فراخوانی می‌کند: _store.
         store = _store(request, store_id, write=True)
         conv = get_object_or_404(Conversion, pk=pk, store=store)
         services.cancel(conv)
@@ -162,21 +147,17 @@ class CancelView(APIView):
 
 
 class AgainView(APIView):
-    """ViewSet/APIِ «AgainView»
-
-    متدها: post.
-    مسیر: POST /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/again/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «AgainView» — POST: کارِ تبدیل را دوباره اجرا می‌کند."""
+    # متدها: post.
+    # مسیر: POST /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/again/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/again/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | _err(…).
-        فراخوانی می‌کند: _store, _err.
-        """
+        """POST: کارِ تبدیل را دوباره اجرا می‌کند."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/again/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | _err(…).
+        # فراخوانی می‌کند: _store, _err.
         store = _store(request, store_id, write=True)
         conv = get_object_or_404(Conversion, pk=pk, store=store)
         try:
@@ -188,21 +169,17 @@ class AgainView(APIView):
 
 
 class CodeView(APIView):
-    """ViewSet/APIِ «CodeView»
-
-    متدها: get.
-    مسیر: GET /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/code/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «CodeView» — GET: کدِ تولیدشده برای یک کار."""
+    # متدها: get.
+    # مسیر: GET /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/code/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/code/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | _err(…).
-        فراخوانی می‌کند: _store, _err.
-        """
+        """GET: کدِ تولیدشده برای یک کار."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/code/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | _err(…).
+        # فراخوانی می‌کند: _store, _err.
         store = _store(request, store_id)
         conv = get_object_or_404(Conversion, pk=pk, store=store)
         if conv.state != Conversion.State.READY:
@@ -211,21 +188,17 @@ class CodeView(APIView):
 
 
 class FileView(APIView):
-    """ViewSet/APIِ «FileView»
-
-    متدها: get.
-    مسیر: GET /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/files/<str:name>.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای فایل‌های خروجیِ یک کارِ تبدیلِ تصویر به کد (دانلود/نمایش)."""
+    # متدها: get.
+    # مسیر: GET /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/files/<str:name>.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk, name):
-        """دانلود/نمایشِ یکی از فایل‌های خروجیِ یک تبدیل.
-
-        مسیر: GET /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/files/<str:name>.
-        ورودی: request, store_id, pk, name؛ خروجی: resp | _err(…).
-        فراخوانی می‌کند: _store, _err.
-        """
+        """دانلود/نمایشِ یکی از فایل‌های خروجیِ یک تبدیل."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/files/<str:name>.
+        # ورودی: request, store_id, pk, name؛ خروجی: resp | _err(…).
+        # فراخوانی می‌کند: _store, _err.
         store = _store(request, store_id)
         conv = get_object_or_404(Conversion, pk=pk, store=store)
         if name == "result.zip":
@@ -252,21 +225,17 @@ class FileView(APIView):
 
 
 class SiteTargetsView(APIView):
-    """ViewSet/APIِ «SiteTargetsView»
-
-    متدها: get.
-    مسیر: GET /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/site-targets/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «SiteTargetsView» — GET: مقصدهای سایتی که می‌شود کدِ تولیدشده را در آن‌ها گذاشت."""
+    # متدها: get.
+    # مسیر: GET /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/site-targets/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/site-targets/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | _err(…).
-        فراخوانی می‌کند: _store, _err.
-        """
+        """GET: مقصدهای سایتی که می‌شود کدِ تولیدشده را در آن‌ها گذاشت."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/site-targets/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | _err(…).
+        # فراخوانی می‌کند: _store, _err.
         store = _store(request, store_id)
         if not getattr(request.user, "is_staff", False):
             return _err("سایت‌ساز ابزارِ کارکنان است.", "staff_only", status.HTTP_403_FORBIDDEN)
@@ -279,12 +248,10 @@ class UiDesignView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/ui-design/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | _err(…).
-        فراخوانی می‌کند: _store, _err.
-        """
+        """POST: «باز کردن در طراحیِ UI»: برای کار یک سندِ UI/UX در استودیوی طراحی می‌سازد (یا باز می‌کند)."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/ui-design/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | _err(…).
+        # فراخوانی می‌کند: _store, _err.
         store = _store(request, store_id, write=True)
         conv = get_object_or_404(Conversion, pk=pk, store=store)
         try:
@@ -296,21 +263,17 @@ class UiDesignView(APIView):
 
 
 class SiteDraftView(APIView):
-    """ViewSet/APIِ «SiteDraftView»
-
-    متدها: post.
-    مسیر: POST /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/site-draft/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «SiteDraftView» — POST: از کدِ تولیدشده پیش‌نویسِ سایت می‌سازد."""
+    # متدها: post.
+    # مسیر: POST /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/site-draft/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/site-draft/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | _err(…).
-        فراخوانی می‌کند: _store, _err.
-        """
+        """POST: از کدِ تولیدشده پیش‌نویسِ سایت می‌سازد."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/image-to-code/<int:pk>/site-draft/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | _err(…).
+        # فراخوانی می‌کند: _store, _err.
         store = _store(request, store_id, write=True)
         if not getattr(request.user, "is_staff", False):
             return _err("سایت‌ساز ابزارِ کارکنان است؛ ساختِ صفحه در آن فقط برای کارکنان باز است.", "staff_only", status.HTTP_403_FORBIDDEN)

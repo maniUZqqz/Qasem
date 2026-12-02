@@ -8,7 +8,7 @@ from ..models import CrawlFinding, CrawlMission, CrawlRun, LeadReminder, Outreac
 
 
 def block() -> dict:
-    """تابعِ «block»
+    """بلوکِ «یابنده» داشبوردِ رشد: آخرین اجرا و شمارنده‌ها.
 
     خروجی: dict.
     مدل‌ها ⇐ خواندن: CrawlFinding، CrawlRun، CrawlMission، LeadReminder، OutreachDraft.

@@ -43,13 +43,11 @@ def bad(msg, field=None, code=400):
 
 @studio_api('GET', 'POST')
 def import_form(request):
-    """فرمِ واردکردن (GET) و اجرای واردکردنِ ZIP پروژه (POST).
-
-    مسیر: GET / POST /api/v1/studio/import/.
-    ورودی: request؛ خروجی: Response(…) | bad(…).
-    مدل‌ها ⇐ خواندن: Project.
-    فراخوانی می‌کند: studio_api, bad, _report_json.
-    """
+    """فرمِ واردکردن (GET) و اجرای واردکردنِ ZIP پروژه (POST)."""
+    # مسیر: GET / POST /api/v1/studio/import/.
+    # ورودی: request؛ خروجی: Response(…) | bad(…).
+    # مدل‌ها ⇐ خواندن: Project.
+    # فراخوانی می‌کند: studio_api, bad, _report_json.
     if request.method == 'POST':
         post = FormData(request.data)
         name = (post.get('name') or '').strip()
@@ -84,12 +82,10 @@ def _report_json(report):
 
 @studio_api('GET')
 def import_report(request, slug):
-    """گزارشِ سازگاریِ واردکردنِ یک پروژه.
-
-    مسیر: GET /api/v1/studio/projects/<slug:slug>/import-report/.
-    ورودی: request, slug؛ خروجی: Response(…).
-    فراخوانی می‌کند: studio_api, _report_json.
-    """
+    """گزارشِ سازگاریِ واردکردنِ یک پروژه."""
+    # مسیر: GET /api/v1/studio/projects/<slug:slug>/import-report/.
+    # ورودی: request, slug؛ خروجی: Response(…).
+    # فراخوانی می‌کند: studio_api, _report_json.
     p = get_object_or_404(Project, slug=slug)
     report = getattr(p, 'import_report', None)
     if report is None:
@@ -113,12 +109,10 @@ def import_report(request, slug):
 
 @studio_api('POST')
 def deps_install(request, slug):
-    """نصبِ «deps»
-
-    مسیر: POST /api/v1/studio/projects/<slug:slug>/deps/.
-    ورودی: request, slug؛ خروجی: Response(…).
-    فراخوانی می‌کند: studio_api.
-    """
+    """POST: وابستگی‌های پروژهٔ واردشده را نصب می‌کند."""
+    # مسیر: POST /api/v1/studio/projects/<slug:slug>/deps/.
+    # ورودی: request, slug؛ خروجی: Response(…).
+    # فراخوانی می‌کند: studio_api.
     p = get_object_or_404(Project, slug=slug)
     if envs.install(p):
         msg = ('ساختِ محیطِ جدا و نصبِ وابستگی‌ها شروع شد؛ چند دقیقه طول می‌کشد. '

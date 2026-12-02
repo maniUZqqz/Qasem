@@ -25,21 +25,21 @@
 
 ## مدل‌های دیتابیس
 
-- `Category` — One shelf. An article has exactly one.
+- `Category` — یک قفسه؛ هر مقاله دقیقاً یکی دارد.
 - `Article` — One blog post.
-- `Redirect` — An old URL that should keep working.
-- `SiteSettings` — The handful of strings that appear on every page.
-- `ShowcaseItem` — One real output: a product, its poster, its video and its caption.
-- `ShowcaseSegment` — A five-second clip, kept because the stitched file is derived from it.
+- `Redirect` — نشانیِ قدیمی که باید همچنان کار کند.
+- `SiteSettings` — چند رشتهٔ کوچک که در هر صفحه می‌آید.
+- `ShowcaseItem` — یک خروجیِ واقعی: محصول، پوستر، ویدیو و کپشنش.
+- `ShowcaseSegment` — کلیپِ پنج‌ثانیه‌ای که نگه داشته می‌شود چون فایلِ دوخته‌شده از آن ساخته می‌شود.
 - `FaqItem` — One question and its answer.
-- `SeoPage` — One marketing page, written in the admin.
+- `SeoPage` — یک صفحهٔ بازاریابی که در ادمین نوشته می‌شود.
 - `SeoBullet` — One line in one of a page's lists.
-- `SeoStep` — A titled paragraph: a step, an answer, a "how".
+- `SeoStep` — یک پاراگرافِ عنوان‌دار: یک گام، یک پاسخ، یک «چگونه».
 - `SeoRow` — One line of a comparison table.
-- `CustomerLogo` — A business that uses the product (§12).
-- `CaseStudy` — One customer's before and after (§11).
-- `Testimonial` — What a customer said (§13), in their words.
-- `Resource` — A guide, template, checklist or e-book (§19).
+- `CustomerLogo` — کسب‌وکاری که از محصول استفاده می‌کند (§12).
+- `CaseStudy` — پیش و پسِ یک مشتری (§11).
+- `Testimonial` — آنچه مشتری گفته (§13)، با کلماتِ خودش.
+- `Resource` — راهنما، قالب، چک‌لیست یا کتابِ الکترونیکی (§19).
 
 > تغییرِ مدل یعنی مهاجرت: `cd backend && ../venv/bin/python manage.py makemigrations <app>` سپس `migrate`؛ پیش از مهاجرتِ دیتابیسِ زنده نسخهٔ پشتیبان بگیرید.
 

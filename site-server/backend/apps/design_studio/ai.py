@@ -47,7 +47,7 @@ _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.M)
 
 
 def _outage(exc) -> bool:
-    """تابعِ «outage»
+    """آیا خطای exc از قطعیِ سرویسِ هوش مصنوعی است (نه ورودیِ بد)؟ True/False.
 
     ورودی: exc؛ خروجی: bool.
     """
@@ -117,7 +117,7 @@ def _ask_router(store, prompt: str, system: str, validate=None) -> tuple[dict, d
 
 
 def status(store) -> tuple[bool, str]:
-    """تابعِ «status»
+    """وضعیتِ هوش مصنوعیِ استودیو برای فروشگاه: (آماده؟، دلیل).
 
     ورودی: store؛ خروجی: tuple[bool, str].
     """

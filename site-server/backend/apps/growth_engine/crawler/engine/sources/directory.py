@@ -49,7 +49,7 @@ _SHAPE = re.compile(r"\d+")
 
 
 def _digits(s: str) -> str:
-    """تابعِ «digits»
+    """ارقامِ متن را به لاتین (ASCII) تبدیل می‌کند.
 
     ورودی: s؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: parse_badanfit_cards.
@@ -183,7 +183,7 @@ def detail_links(html: str, page_url: str) -> list[str]:
 
 
 def _geo_of(node: dict) -> tuple[float | None, float | None]:
-    """تابعِ «geo of»
+    """مختصاتِ (lat, lon) را از گرهٔ geo برمی‌گرداند؛ نبود ⇒ (None, None).
 
     ورودی: node؛ خروجی: tuple[float | None, float | None].
     فراخوانی‌شده از: همین فایل: parse_detail.
@@ -196,7 +196,7 @@ def _geo_of(node: dict) -> tuple[float | None, float | None]:
 
 
 def _address_of(node: dict) -> tuple[str, str]:
-    """تابعِ «address of»
+    """نشانیِ یک گره را (خیابان و شهر) به‌صورتِ (نشانی، شهر) برمی‌گرداند.
 
     ورودی: node؛ خروجی: tuple[str, str].
     """
@@ -337,7 +337,7 @@ def _list(task, ctx: SourceContext) -> dict:
 
 
 def _detail(task, ctx: SourceContext) -> dict:
-    """تابعِ «detail»
+    """صفحهٔ جزئیاتِ یک کسب‌وکار را از دایرکتوری می‌خواند و داده‌هایش را برمی‌گرداند.
 
     ورودی: task, ctx؛ خروجی: dict.
     فراخوانی می‌کند: _fetch, parse_detail.

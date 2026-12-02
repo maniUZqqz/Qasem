@@ -30,7 +30,7 @@ CAN_WRITE = (ItemStatus.PENDING, ItemStatus.READY, ItemStatus.NEEDS_MANUAL, Item
 
 
 def _fail(field: str, code: str, message: str):
-    """تابعِ «fail»
+    """خطای اعتبارسنجیِ (فیلد، کد، پیام) را به‌صورتِ ValidationFailed بالا می‌آورد.
 
     ورودی: field, code, message.
     خطا: ValidationFailed.
@@ -120,7 +120,7 @@ def approve(version: GeneratedMessage, user, *, acknowledge_warnings: bool = Fal
 
 
 def reject(version: GeneratedMessage, user) -> GeneratedMessage:
-    """تابعِ «reject»
+    """نسخهٔ پیشنهادی را رد می‌کند (فقط از وضعیت‌های مجاز) و نسخهٔ به‌روز را برمی‌گرداند.
 
     ورودی: version, user؛ خروجی: GeneratedMessage.
     اثر جانبی: نوشتن در دیتابیس.

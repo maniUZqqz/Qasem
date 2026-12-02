@@ -1,4 +1,6 @@
-"""Adapter registry: channel key -> adapter class.
+"""ثبتِ آداپتورها: کلیدِ کانال ⇒ کلاسِ آداپتور؛ بقیهٔ اپ فقط for_connection(conn) را صدا می‌زند.
+
+Adapter registry: channel key -> adapter class.
 
 `for_connection(conn)` is the only thing the rest of the app calls. SMS and the
 website widget have no HTTP bot API to wrap; they live in `sms.py` /

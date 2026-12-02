@@ -64,14 +64,12 @@ class LeadCreateView(APIView):
     serializer_class = LeadCreateSerializer
 
     def post(self, request):
-        """ثبتِ سرنخ از فرمِ عمومیِ سایت (با IPِ کلاینت) و اطلاع‌رسانی.
-
-        مسیر: POST /api/v1/leads/.
-        ورودی: request؛ خروجی: Response(…).
-        مدل‌ها ⇐ نوشتن: Lead.
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: _client_ip.
-        """
+        """ثبتِ سرنخ از فرمِ عمومیِ سایت (با IPِ کلاینت) و اطلاع‌رسانی."""
+        # مسیر: POST /api/v1/leads/.
+        # ورودی: request؛ خروجی: Response(…).
+        # مدل‌ها ⇐ نوشتن: Lead.
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: _client_ip.
         serializer = LeadCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data

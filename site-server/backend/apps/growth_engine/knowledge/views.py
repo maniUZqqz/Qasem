@@ -60,25 +60,19 @@ class ApproveSerializer(serializers.Serializer):
 
 
 class KnowledgeListView(GrowthView):
-    """ViewSet/APIِ «KnowledgeListView»
-
-    متدها: get, post.
-    مسیر: GET / POST /api/v1/growth/knowledge/.
-    """
+    """نمای فهرست و افزودنِ موردِ دانش (محصول/پیام‌های آماده)."""
+    # متدها: get, post.
+    # مسیر: GET / POST /api/v1/growth/knowledge/.
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/growth/knowledge/.
-        ورودی: request؛ خروجی: Response(…).
-        """
+        """GET: فهرستِ موردهای دانش (با فیلترِ ?product)."""
+        # مسیر: GET /api/v1/growth/knowledge/.
+        # ورودی: request؛ خروجی: Response(…).
         return Response(kb.listing(request.query_params.get("product") or "nm"))
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/growth/knowledge/.
-        ورودی: request؛ خروجی: Response(…) | validation_response(…).
-        """
+        """POST: موردِ دانشِ تازه می‌سازد (KnowledgeInputSerializer)."""
+        # مسیر: POST /api/v1/growth/knowledge/.
+        # ورودی: request؛ خروجی: Response(…) | validation_response(…).
         serializer = KnowledgeInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
@@ -89,17 +83,13 @@ class KnowledgeListView(GrowthView):
 
 
 class KnowledgeDetailView(GrowthView):
-    """ViewSet/APIِ «KnowledgeDetailView»
-
-    متدها: patch, delete.
-    مسیر: DELETE / PATCH /api/v1/growth/knowledge/<int:pk>/.
-    """
+    """نمای ویرایش و حذفِ یک موردِ دانش."""
+    # متدها: patch, delete.
+    # مسیر: DELETE / PATCH /api/v1/growth/knowledge/<int:pk>/.
     def patch(self, request, pk):
-        """پاسخ به درخواستِ PATCH
-
-        مسیر: PATCH /api/v1/growth/knowledge/<int:pk>/.
-        ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
-        """
+        """PATCH: یک موردِ دانش را جزئی ویرایش می‌کند."""
+        # مسیر: PATCH /api/v1/growth/knowledge/<int:pk>/.
+        # ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
         item = get_object_or_404(KnowledgeItem, pk=pk)
         serializer = KnowledgeInputSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
@@ -110,28 +100,22 @@ class KnowledgeDetailView(GrowthView):
         return Response(kb.item_json(item))
 
     def delete(self, request, pk):
-        """پاسخ به درخواستِ DELETE
-
-        مسیر: DELETE /api/v1/growth/knowledge/<int:pk>/.
-        ورودی: request, pk؛ خروجی: Response(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        """
+        """DELETE: یک موردِ دانش را حذف می‌کند (۲۰۴)."""
+        # مسیر: DELETE /api/v1/growth/knowledge/<int:pk>/.
+        # ورودی: request, pk؛ خروجی: Response(…).
+        # اثر جانبی: نوشتن در دیتابیس.
         get_object_or_404(KnowledgeItem, pk=pk).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class KnowledgeResetView(GrowthView):
-    """ViewSet/APIِ «KnowledgeResetView»
-
-    متدها: post.
-    مسیر: POST /api/v1/growth/knowledge/<int:pk>/reset/.
-    """
+    """نمای بازگرداندنِ یک موردِ دانش به متنِ پیش‌فرض."""
+    # متدها: post.
+    # مسیر: POST /api/v1/growth/knowledge/<int:pk>/reset/.
     def post(self, request, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/growth/knowledge/<int:pk>/reset/.
-        ورودی: request, pk؛ خروجی: validation_response(…) | Response(…).
-        """
+        """POST: موردِ دانش را به مقدارِ پیش‌فرضش برمی‌گرداند؛ اگر پیش‌فرض نداشته باشد خطا می‌دهد."""
+        # مسیر: POST /api/v1/growth/knowledge/<int:pk>/reset/.
+        # ورودی: request, pk؛ خروجی: validation_response(…) | Response(…).
         item = get_object_or_404(KnowledgeItem, pk=pk)
         try:
             return Response(kb.item_json(kb.reset_to_default(item, request.user)))
@@ -143,11 +127,10 @@ class RestoreDefaultsView(GrowthView):
     """POST - put back the default knowledge items and default templates that were deleted (nothing edited is touched)."""
 
     def post(self, request):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/growth/knowledge/restore-defaults/.
-        ورودی: request؛ خروجی: Response(…).
-        """
+        """POST: موردهای دانش و قالب‌های پیش‌فرضِ حذف‌شده را برمی‌گرداند (چیزِ موجود را عوض
+        نمی‌کند)؛ با product می‌شود محدودش کرد."""
+        # مسیر: POST /api/v1/growth/knowledge/restore-defaults/.
+        # ورودی: request؛ خروجی: Response(…).
         out = seed.restore_defaults()
         wants = (request.data.get("product") if hasattr(request.data, "get") else "") or request.query_params.get("product")
         if wants == "chagher":
@@ -159,11 +142,9 @@ class WriterStatusView(GrowthView):
     """GET - what the AI routing looks like right now (best effort)."""
 
     def get(self, request):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/growth/knowledge/writer-status/.
-        ورودی: request؛ خروجی: Response(…).
-        """
+        """GET: مسیریابیِ فعلیِ هوش مصنوعی برای نوشتنِ پیام (تلاشِ بهینه)."""
+        # مسیر: GET /api/v1/growth/knowledge/writer-status/.
+        # ورودی: request؛ خروجی: Response(…).
         return Response(ai.status())
 
 
@@ -171,7 +152,7 @@ class WriterStatusView(GrowthView):
 
 
 def _item(pk: int, item_id: int) -> OutreachItem:
-    """تابعِ «item»
+    """موردِ ارتباط‌گیری را در کمپینِ pk پیدا می‌کند؛ نبود ⇒ ۴۰۴.
 
     ورودی: pk, item_id؛ خروجی: OutreachItem.
     مدل‌ها ⇐ خواندن: OutreachItem.
@@ -182,7 +163,7 @@ def _item(pk: int, item_id: int) -> OutreachItem:
 
 
 def _version(pk: int, item_id: int, vid: int) -> GeneratedMessage:
-    """تابعِ «version»
+    """نسخهٔ vid را برای مورد پیدا می‌کند؛ نبود ⇒ ۴۰۴.
 
     ورودی: pk, item_id, vid؛ خروجی: GeneratedMessage.
     مدل‌ها ⇐ خواندن: GeneratedMessage.
@@ -201,12 +182,10 @@ class WriteView(GrowthView):
         return super().get_throttles() + [GrowthBulkThrottle()]
 
     def post(self, request, pk, item_id):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/ai/.
-        ورودی: request, pk, item_id؛ خروجی: Response(…) | validation_response(…).
-        فراخوانی می‌کند: _item.
-        """
+        """POST: از هوش مصنوعی نسخهٔ تازه‌ای از پیامِ این مورد می‌خواهد (۲۰۲)؛ نسخه‌ها را باید پایش کرد."""
+        # مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/ai/.
+        # ورودی: request, pk, item_id؛ خروجی: Response(…) | validation_response(…).
+        # فراخوانی می‌کند: _item.
         item = _item(pk, item_id)
         serializer = WriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -230,12 +209,10 @@ class BulkWriteView(GrowthView):
         return super().get_throttles() + [GrowthBulkThrottle()]
 
     def post(self, request, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/ai-write/.
-        ورودی: request, pk؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: OutreachItem.
-        """
+        """POST: برای چند مورد (item_ids، حداکثر ۳۰) یک‌جا نسخهٔ تازه می‌خواهد؛ instructions اختیاری است."""
+        # مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/ai-write/.
+        # ورودی: request, pk؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: OutreachItem.
         serializer = BulkWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -253,18 +230,14 @@ class BulkWriteView(GrowthView):
 
 
 class VersionListView(GrowthView):
-    """ViewSet/APIِ «VersionListView»
-
-    متدها: get.
-    مسیر: GET /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/versions/.
-    """
+    """نمای فهرستِ نسخه‌های پیشنهادیِ یک مورد."""
+    # متدها: get.
+    # مسیر: GET /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/versions/.
     def get(self, request, pk, item_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/versions/.
-        ورودی: request, pk, item_id؛ خروجی: Response(…).
-        فراخوانی می‌کند: _item.
-        """
+        """GET: نسخه‌های پیشنهادیِ یک موردِ دانش (با سازنده و تصمیم‌گیرنده)."""
+        # مسیر: GET /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/versions/.
+        # ورودی: request, pk, item_id؛ خروجی: Response(…).
+        # فراخوانی می‌کند: _item.
         item = _item(pk, item_id)
         rows = item.versions.select_related("created_by", "decided_by")
         return Response({"versions": [versions.version_json(v, current_text=item.rendered_text) for v in rows], "current_text": item.rendered_text, "current_subject": item.subject})
@@ -274,17 +247,15 @@ class VersionCompareView(GrowthView):
     """GET ?a=<version id | current>&b=<version id | current> - a word-level difference (old side ``a``, new side ``b``)."""
 
     def get(self, request, pk, item_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/versions/compare/.
-        ورودی: request, pk, item_id؛ خروجی: Response(…) | validation_response(…) | tuple(2).
-        خطا: ValidationFailed.
-        فراخوانی می‌کند: _item.
-        """
+        """GET: تفاوتِ واژه‌به‌واژهٔ دو نسخه (?a و ?b: شناسهٔ نسخه یا current) را می‌دهد."""
+        # مسیر: GET /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/versions/compare/.
+        # ورودی: request, pk, item_id؛ خروجی: Response(…) | validation_response(…) | tuple(2).
+        # خطا: ValidationFailed.
+        # فراخوانی می‌کند: _item.
         item = _item(pk, item_id)
 
         def side(token: str) -> tuple[str, str]:
-            """تابعِ «side»
+            """یک سوی مقایسه را (شناسهٔ نسخه یا current) به (متن، برچسب) تبدیل می‌کند.
 
             ورودی: token؛ خروجی: tuple[str, str].
             خطا: ValidationFailed.
@@ -304,20 +275,16 @@ class VersionCompareView(GrowthView):
 
 
 class VersionApproveView(GrowthView):
-    """ViewSet/APIِ «VersionApproveView»
-
-    متدها: post.
-    مسیر: POST
-    /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/versions/<int:vid>/approve/.
-    """
+    """نمای تأییدِ یک نسخهٔ پیشنهادی."""
+    # متدها: post.
+    # مسیر: POST
+    # /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/versions/<int:vid>/approve/.
     def post(self, request, pk, item_id, vid):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST
-        /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/versions/<int:vid>/approve/.
-        ورودی: request, pk, item_id, vid؛ خروجی: Response(…) | validation_response(…).
-        فراخوانی می‌کند: _version, _item.
-        """
+        """POST: نسخه را تأیید می‌کند (ApproveSerializer) تا متنِ جاریِ مورد شود."""
+        # مسیر: POST
+        # /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/versions/<int:vid>/approve/.
+        # ورودی: request, pk, item_id, vid؛ خروجی: Response(…) | validation_response(…).
+        # فراخوانی می‌کند: _version, _item.
         version = _version(pk, item_id, vid)
         serializer = ApproveSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -330,20 +297,16 @@ class VersionApproveView(GrowthView):
 
 
 class VersionRejectView(GrowthView):
-    """ViewSet/APIِ «VersionRejectView»
-
-    متدها: post.
-    مسیر: POST
-    /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/versions/<int:vid>/reject/.
-    """
+    """نمای ردِ یک نسخهٔ پیشنهادی."""
+    # متدها: post.
+    # مسیر: POST
+    # /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/versions/<int:vid>/reject/.
     def post(self, request, pk, item_id, vid):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST
-        /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/versions/<int:vid>/reject/.
-        ورودی: request, pk, item_id, vid؛ خروجی: Response(…) | validation_response(…).
-        فراخوانی می‌کند: _version.
-        """
+        """POST: نسخه را رد می‌کند؛ نسخهٔ نامناسب ⇒ خطا."""
+        # مسیر: POST
+        # /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/versions/<int:vid>/reject/.
+        # ورودی: request, pk, item_id, vid؛ خروجی: Response(…) | validation_response(…).
+        # فراخوانی می‌کند: _version.
         version = _version(pk, item_id, vid)
         try:
             versions.reject(version, request.user)

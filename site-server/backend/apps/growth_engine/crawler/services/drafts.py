@@ -74,7 +74,7 @@ def pitch_of(mission: CrawlMission) -> dict:
 
 
 def _short(text: str, n: int) -> str:
-    """تابعِ «short»
+    """متن را نرمال و تا n نویسه کوتاه می‌کند.
 
     ورودی: text, n؛ خروجی: str.
     """
@@ -88,7 +88,7 @@ _FA = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 
 
 def _fa(n) -> str:
-    """تابعِ «fa»
+    """عددِ n را با رقم‌های فارسی می‌نویسد.
 
     ورودی: n؛ خروجی: str.
     """
@@ -205,7 +205,7 @@ def _recipient(lead: Lead, channel: str):
 
 
 def _warnings(pitch: dict, channel: str, text: str) -> list[str]:
-    """تابعِ «warnings»
+    """هشدارهای یک پیش‌نویس را برای پیچ، کانال و متن می‌سازد (مثلاً کوتاهی/بلندی یا بی‌لینک).
 
     ورودی: pitch, channel, text؛ خروجی: list[str].
     فراخوانی می‌کند: _fa.
@@ -318,7 +318,7 @@ def edit(draft: OutreachDraft, *, body: str | None = None, subject: str | None =
 
 
 def approve(draft: OutreachDraft, user=None) -> OutreachDraft:
-    """تابعِ «approve»
+    """پیش‌نویس را تأیید می‌کند (پیش‌نویسِ مسدودشده تأیید نمی‌شود) و پیش‌نویسِ به‌روز را برمی‌گرداند.
 
     ورودی: draft, user=None؛ خروجی: OutreachDraft.
     مدل‌ها ⇐ نوشتن: OutreachDraft.
@@ -340,7 +340,7 @@ def approve(draft: OutreachDraft, user=None) -> OutreachDraft:
 
 
 def reject(draft: OutreachDraft, user=None) -> OutreachDraft:
-    """تابعِ «reject»
+    """پیش‌نویس را رد می‌کند (اگر در صف/تأییدشده باشد از صف درمی‌آید) و آن را برمی‌گرداند.
 
     ورودی: draft, user=None؛ خروجی: OutreachDraft.
     اثر جانبی: نوشتن در دیتابیس.
@@ -395,7 +395,7 @@ def queue(draft: OutreachDraft, user=None) -> OutreachDraft:
 
 
 def _campaign_for(mission: CrawlMission, channel: str, user=None) -> Campaign:
-    """تابعِ «campaign for»
+    """کمپینِ ارتباط‌گیریِ ماموریت را برای یک کانال پیدا یا می‌سازد.
 
     ورودی: mission, channel, user=None؛ خروجی: Campaign.
     مدل‌ها ⇐ خواندن: Campaign؛ نوشتن: CrawlMission.

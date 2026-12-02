@@ -89,7 +89,7 @@ class Draft:
 
 
 def warning(code: str, text: str, *, blocking: bool = False) -> dict:
-    """تابعِ «warning»
+    """یک هشدارِ ساخت‌یافته (کد، متن، مسدودکننده؟) برای نسخهٔ نوشته‌شده می‌سازد.
 
     ورودی: code, text, blocking=False؛ خروجی: dict.
     فراخوانی‌شده از: همین فایل: check؛ فایل‌های دیگر: content/tasks.py, content/media_cleanup.py,

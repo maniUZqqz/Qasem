@@ -38,12 +38,10 @@ def _int(v, d):
 
 @studio_api("GET")
 def c21st_list(request):
-    """فهرستِ «c 21 st»
-
-    مسیر: GET /api/v1/studio/c21st/.
-    ورودی: request؛ خروجی: Response(…).
-    فراخوانی می‌کند: _crawl_json, _int.
-    """
+    """GET: فهرستِ قطعه‌های کاتالوگِ 21st.dev با جست‌وجو/فیلتر."""
+    # مسیر: GET /api/v1/studio/c21st/.
+    # ورودی: request؛ خروجی: Response(…).
+    # فراخوانی می‌کند: _crawl_json, _int.
     q = request.query_params
     out = c21st.search(q.get("q", "")[:80], q.get("cat", ""), q.get("usable") == "1", _int(q.get("page"), 1), _int(q.get("size"), 24), q.get("insertable") == "1",
                        kind=q.get("kind", "") if q.get("kind", "") in ("section", "widget") else "")
@@ -60,13 +58,11 @@ def c21st_list(request):
 
 @studio_api("POST")
 def c21st_crawl(request):
-    """خزشِ «c 21 st»
-
-    مسیر: POST /api/v1/studio/c21st/crawl/.
-    ورودی: request؛ خروجی: Response(…).
-    اثر جانبی: صف‌کردنِ تسک Celery.
-    فراخوانی می‌کند: _crawl_json.
-    """
+    """POST: به‌روزرسانیِ کاتالوگِ 21st.dev (خزش) را شروع می‌کند."""
+    # مسیر: POST /api/v1/studio/c21st/crawl/.
+    # ورودی: request؛ خروجی: Response(…).
+    # اثر جانبی: صف‌کردنِ تسک Celery.
+    # فراخوانی می‌کند: _crawl_json.
     from .tasks import c21st_refresh
 
     if c21st.is_running():
@@ -77,11 +73,9 @@ def c21st_crawl(request):
 
 @studio_api("POST", "DELETE")
 def c21st_key(request):
-    """کلیدِ «c 21 st»
-
-    مسیر: DELETE / POST /api/v1/studio/c21st/key/.
-    ورودی: request؛ خروجی: Response(…) | bad(…).
-    """
+    """POST/DELETE: کلیدِ API ِ 21st.dev را ذخیره یا پاک می‌کند."""
+    # مسیر: DELETE / POST /api/v1/studio/c21st/key/.
+    # ورودی: request؛ خروجی: Response(…) | bad(…).
     if request.method == "DELETE":
         c21st.clear_key()
         return Response({"ok": True, "key": c21st.key_status()})
@@ -94,11 +88,9 @@ def c21st_key(request):
 
 @studio_api("POST")
 def c21st_code(request):
-    """تابعِ «c 21 st code»
-
-    مسیر: POST /api/v1/studio/c21st/code/.
-    ورودی: request؛ خروجی: Response(…) | bad(…).
-    """
+    """POST: کدِ یک قطعهٔ کاتالوگِ 21st.dev را (با id) می‌گیرد و برمی‌گرداند؛ خطای کاتالوگ ⇒ ۴۰۹."""
+    # مسیر: POST /api/v1/studio/c21st/code/.
+    # ورودی: request؛ خروجی: Response(…) | bad(…).
     try:
         out = c21st.fetch_code(str(request.data.get("id") or ""))
     except c21st.CatalogError as exc:

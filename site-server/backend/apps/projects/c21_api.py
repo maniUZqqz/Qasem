@@ -23,12 +23,10 @@ _ID = re.compile(r"^[A-Za-z0-9._-]{1,60}/[A-Za-z0-9._-]{1,120}$")
 
 @studio_api("GET")
 def c21_image(request, cid):
-    """تابعِ «c 21 image»
-
-    مسیر: GET /api/v1/studio/c21st/image/<path:cid>/.
-    ورودی: request, cid؛ خروجی: resp.
-    خطا: Http404.
-    """
+    """GET: تصویرِ پیش‌نمایشِ یک قطعهٔ 21st (شناسهٔ cid)."""
+    # مسیر: GET /api/v1/studio/c21st/image/<path:cid>/.
+    # ورودی: request, cid؛ خروجی: resp.
+    # خطا: Http404.
     if not _ID.match(cid or ""):
         raise Http404
     p = c21_crawl.preview_path(cid)
@@ -148,12 +146,10 @@ def c21_preview_free(request, key):
 
 @studio_api("GET")
 def c21_block_free(request, key):
-    """تابعِ «c 21 block free»
-
-    مسیر: GET /api/v1/studio/c21st/block/<str:key>/.
-    ورودی: request, key؛ خروجی: Response(…) | bad(…).
-    فراخوانی می‌کند: _rec, _blocked_message, _block_for.
-    """
+    """GET: بلوکِ سایت‌سازِ تبدیل‌شدهٔ قطعهٔ key را (بدونِ نیاز به پروژه) می‌دهد؛ قطعهٔ ردشده در آزمونِ RTL ⇒ ۴۰۹."""
+    # مسیر: GET /api/v1/studio/c21st/block/<str:key>/.
+    # ورودی: request, key؛ خروجی: Response(…) | bad(…).
+    # فراخوانی می‌کند: _rec, _blocked_message, _block_for.
     rec = _rec(key)
     if (rec.get("rtl") or {}).get("status") == "fail":
         return bad(_blocked_message(rec), code=409)
@@ -163,13 +159,11 @@ def c21_block_free(request, key):
 
 @studio_api("POST")
 def c21_convert_start(request):
-    """شروعِ «c 21 convert»
-
-    مسیر: POST /api/v1/studio/c21st/convert/.
-    ورودی: request؛ خروجی: Response(…) | bad(…).
-    اثر جانبی: صف‌کردنِ تسک Celery.
-    فراخوانی می‌کند: pipeline_json.
-    """
+    """POST: تبدیلِ قطعه‌های 21st به بلوک‌های سایت‌ساز را (به‌صورتِ تسک) شروع می‌کند."""
+    # مسیر: POST /api/v1/studio/c21st/convert/.
+    # ورودی: request؛ خروجی: Response(…) | bad(…).
+    # اثر جانبی: صف‌کردنِ تسک Celery.
+    # فراخوانی می‌کند: pipeline_json.
     from .tasks import c21_convert
 
     if not CV.toolchain_ready():
@@ -218,12 +212,10 @@ def pipeline_json() -> dict:
 
 @studio_api("GET")
 def c21_pipeline_status(request):
-    """وضعیتِ «c 21 pipeline»
-
-    مسیر: GET /api/v1/studio/c21st/pipeline/.
-    ورودی: request؛ خروجی: Response(…).
-    فراخوانی می‌کند: pipeline_json.
-    """
+    """GET: وضعیتِ خطِ خزش و تبدیلِ قطعه‌های 21st."""
+    # مسیر: GET /api/v1/studio/c21st/pipeline/.
+    # ورودی: request؛ خروجی: Response(…).
+    # فراخوانی می‌کند: pipeline_json.
     from .c21st_api import _crawl_json
 
     return Response({"crawl": _crawl_json(), "pipeline": pipeline_json()})

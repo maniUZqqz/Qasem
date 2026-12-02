@@ -10,7 +10,7 @@ from ..models import Campaign, Channel, ItemStatus, OutreachItem
 
 
 def block() -> dict:
-    """تابعِ «block»
+    """بلوکِ «ارتباط‌گیری» داشبوردِ رشد: شمارنده‌ها به‌تفکیکِ کانال.
 
     خروجی: dict.
     مدل‌ها ⇐ خواندن: OutreachItem، Campaign.

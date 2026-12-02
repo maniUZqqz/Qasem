@@ -14,7 +14,7 @@ DEVICES = {
 
 
 def _g(props: dict, key: str, default: str = "") -> str:
-    """تابعِ «g»
+    """مقدارِ رشته‌ایِ کلیدِ key از props را برمی‌گرداند؛ نبود ⇒ default.
 
     ورودی: props, key, default=''؛ خروجی: str.
     """
@@ -23,7 +23,7 @@ def _g(props: dict, key: str, default: str = "") -> str:
 
 
 def _items(props: dict, key: str = "items") -> list[dict]:
-    """تابعِ «items»
+    """فهرستِ آیتم‌های props[key] را (فقط dictها) برمی‌گرداند.
 
     ورودی: props, key='items'؛ خروجی: list[dict].
     """
@@ -32,7 +32,7 @@ def _items(props: dict, key: str = "items") -> list[dict]:
 
 
 def _lines(text: str) -> list[str]:
-    """تابعِ «lines»
+    """متن را خط‌به‌خط می‌شکند و خطوطِ تمیزِ غیرخالی را برمی‌گرداند.
 
     ورودی: text؛ خروجی: list[str].
     """
@@ -62,7 +62,7 @@ class Kit:
 
     # ---- ساخت‌ها ----
     def text(self, text, size=None, weight=400, color="var:text", **kw) -> dict:
-        """تابعِ «text»
+        """گرهٔ «متن» Auto Layout را می‌سازد (اندازه، وزن، رنگِ توکنی).
 
         ورودی: text, size=None, weight=400, color='var:text', **kw؛ خروجی: dict.
         """
@@ -71,7 +71,7 @@ class Kit:
         return n
 
     def head(self, text, size=None, color="var:text", **kw) -> dict:
-        """تابعِ «head»
+        """گرهٔ تیتر (متنِ پررنگ با اندازهٔ h2) را می‌سازد.
 
         ورودی: text, size=None, color='var:text', **kw؛ خروجی: dict.
         فراخوانی می‌کند: self.text.
@@ -79,7 +79,7 @@ class Kit:
         return self.text(text, size or self.d["h2"], 800, color, font=self.fh, lh=kw.pop("lh", 1.3), **kw)
 
     def frame(self, children, **kw) -> dict:
-        """تابعِ «frame»
+        """قابِ Auto Layout با فرزندانِ children می‌سازد (جهتِ پیش‌فرض عمودی).
 
         ورودی: children, **kw؛ خروجی: dict.
         """
@@ -88,14 +88,14 @@ class Kit:
         return n
 
     def spacer(self, h) -> dict:
-        """تابعِ «spacer»
+        """فاصلهٔ عمودیِ h را به‌صورتِ گره می‌سازد.
 
         ورودی: h؛ خروجی: dict.
         """
         return {"t": "spacer", "h": h, "w": "fill"}
 
     def button(self, label, variant="filled", link=None, size=None, id=None) -> dict:
-        """تابعِ «button»
+        """گرهٔ دکمه (filled/outline…) را با برچسب و پیوند می‌سازد؛ برچسبِ خالی ⇒ None.
 
         ورودی: label, variant='filled', link=None, size=None, id=None؛ خروجی: dict.
         فراخوانی می‌کند: self.frame, self.text.
@@ -116,7 +116,7 @@ class Kit:
         return node
 
     def icon(self, size=52) -> dict:
-        """تابعِ «icon»
+        """گرهٔ آیکنِ نمادین (کاشیِ مربعی) را با اندازهٔ size می‌سازد.
 
         ورودی: size=52؛ خروجی: dict.
         فراخوانی می‌کند: self.frame.
@@ -132,7 +132,7 @@ class Kit:
         return node
 
     def card(self, children, **kw) -> dict:
-        """تابعِ «card»
+        """گرهٔ «کارت» را (قابِ دارای حاشیه، گوشهٔ گرد و پس‌زمینه) می‌سازد.
 
         ورودی: children, **kw؛ خروجی: dict.
         فراخوانی می‌کند: self.frame.
@@ -143,7 +143,7 @@ class Kit:
         return n
 
     def grid(self, children, cols=None, gap=None, **kw) -> dict:
-        """تابعِ «grid»
+        """قابِ شبکه‌ای (دارای cols ستون و فاصلهٔ gap) را می‌سازد.
 
         ورودی: children, cols=None, gap=None, **kw؛ خروجی: dict.
         فراخوانی می‌کند: self.frame.
@@ -151,7 +151,7 @@ class Kit:
         return self.frame(children, dir="grid", cols=cols or self.d["cols"], gap=gap or self.d["gap"], w="fill", **kw)
 
     def section(self, children, bg=None, py=None, id=None, name="", align_center=False, gap=None) -> dict:
-        """تابعِ «section»
+        """گرهٔ «بخش» (section) را با پس‌زمینه و فاصلهٔ عمودی می‌سازد.
 
         ورودی: children, bg=None, py=None, id=None, name='', align_center=False, gap=None؛ خروجی: dict.
         فراخوانی می‌کند: self.frame.
@@ -164,7 +164,7 @@ class Kit:
         return n
 
     def title_block(self, props: dict, center=True, light=False) -> dict | None:
-        """تابعِ «title block»
+        """عنوان و زیرعنوانِ بلوک را به‌صورتِ یک قاب می‌سازد؛ بدونِ هر دو ⇒ None.
 
         ورودی: props, center=True, light=False؛ خروجی: dict | None.
         فراخوانی می‌کند: _g, self.frame, self.pill, self.head, self.text.
@@ -181,7 +181,7 @@ class Kit:
         return self.frame(kids, gap=12, align="center" if center else "stretch", w="fill") if kids else None
 
     def pill(self, text, light=False) -> dict:
-        """تابعِ «pill»
+        """گرهٔ «قرص» (برچسبِ گرد) را با متن می‌سازد.
 
         ورودی: text, light=False؛ خروجی: dict.
         فراخوانی می‌کند: self.frame, self.text.
@@ -193,7 +193,7 @@ class Kit:
 # ───────────────────────────── ساختِ هر خانواده
 
 def nav(k: Kit, props: dict, block_id: str) -> dict:
-    """تابعِ «nav»
+    """بلوکِ «نوار ناوبری» را به گرهٔ Auto Layout تبدیل می‌کند (لوگو/نام برند، پیوندها، دکمه).
 
     ورودی: k, props, block_id؛ خروجی: dict.
     فراخوانی می‌کند: _g.
@@ -269,7 +269,7 @@ def hero(k: Kit, props: dict, block_id: str, key: str) -> dict:
 
 
 def gradient_var() -> dict:
-    """تابعِ «gradient var»
+    """گرادیانِ پیش‌فرضِ برند را (با متغیرِ رنگ) برمی‌گرداند.
 
     خروجی: dict.
     فراخوانی‌شده از: همین فایل: hero, cta.
@@ -309,7 +309,7 @@ def features(k: Kit, props: dict, block_id: str, key: str) -> dict:
 
 
 def steps(k: Kit, props: dict, block_id: str, key: str) -> dict:
-    """تابعِ «steps»
+    """بلوکِ «گام‌ها/روند» را به گرهٔ Auto Layout تبدیل می‌کند.
 
     ورودی: k, props, block_id, key؛ خروجی: dict.
     فراخوانی می‌کند: _items, _g.
@@ -327,7 +327,7 @@ def steps(k: Kit, props: dict, block_id: str, key: str) -> dict:
 
 
 def pricing(k: Kit, props: dict, block_id: str, key: str) -> dict:
-    """تابعِ «pricing»
+    """بلوکِ «قیمت‌گذاری» را به گرهٔ Auto Layout تبدیل می‌کند.
 
     ورودی: k, props, block_id, key؛ خروجی: dict.
     فراخوانی می‌کند: _items, _lines, _g.
@@ -353,7 +353,7 @@ def pricing(k: Kit, props: dict, block_id: str, key: str) -> dict:
 
 
 def testimonials(k: Kit, props: dict, block_id: str, key: str) -> dict:
-    """تابعِ «testimonials»
+    """بلوکِ «نظرها» را به گرهٔ Auto Layout تبدیل می‌کند.
 
     ورودی: k, props, block_id, key؛ خروجی: dict.
     فراخوانی می‌کند: _items, _g.
@@ -372,7 +372,7 @@ def testimonials(k: Kit, props: dict, block_id: str, key: str) -> dict:
 
 
 def faq(k: Kit, props: dict, block_id: str, key: str) -> dict:
-    """تابعِ «faq»
+    """بلوکِ «پرسش‌های متداول» (FAQ) را به گرهٔ Auto Layout تبدیل می‌کند.
 
     ورودی: k, props, block_id, key؛ خروجی: dict.
     فراخوانی می‌کند: _items, _g.
@@ -393,7 +393,7 @@ def faq(k: Kit, props: dict, block_id: str, key: str) -> dict:
 
 
 def cta(k: Kit, props: dict, block_id: str, key: str) -> dict:
-    """تابعِ «cta»
+    """بلوکِ «فراخوان به اقدام» (CTA) را به گرهٔ Auto Layout تبدیل می‌کند.
 
     ورودی: k, props, block_id, key؛ خروجی: dict.
     فراخوانی می‌کند: gradient_var, _g.
@@ -409,7 +409,7 @@ def cta(k: Kit, props: dict, block_id: str, key: str) -> dict:
 
 
 def cards_family(k: Kit, props: dict, block_id: str, key: str) -> dict:
-    """تابعِ «cards family»
+    """بلوک‌های خانوادهٔ «کارت‌ها» (ویژگی‌ها، آمار…) را به گرهٔ Auto Layout تبدیل می‌کند.
 
     ورودی: k, props, block_id, key؛ خروجی: dict.
     فراخوانی می‌کند: _items, _g.
@@ -431,7 +431,7 @@ def cards_family(k: Kit, props: dict, block_id: str, key: str) -> dict:
 
 
 def gallery(k: Kit, props: dict, block_id: str, key: str) -> dict:
-    """تابعِ «gallery»
+    """بلوکِ «گالری» را به گرهٔ Auto Layout تبدیل می‌کند.
 
     ورودی: k, props, block_id, key؛ خروجی: dict.
     فراخوانی می‌کند: _items, _g.
@@ -475,7 +475,7 @@ def footer(k: Kit, props: dict, block_id: str, key: str) -> dict:
 
 
 def contact_form(k: Kit, props: dict, block_id: str) -> dict:
-    """تابعِ «contact form»
+    """بلوکِ «فرمِ تماس» را به گرهٔ Auto Layout تبدیل می‌کند.
 
     ورودی: k, props, block_id؛ خروجی: dict.
     فراخوانی می‌کند: _items, _g.

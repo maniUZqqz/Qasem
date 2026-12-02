@@ -27,9 +27,9 @@
 ## مدل‌های دیتابیس
 
 - `DiscoveryJob` — یک کارِ کشفِ سرنخ (نوع، فایلِ ورودی، رمزگذاری، شمارندهٔ ساخته/ادغام‌شده) که از BackgroundJob ارث
-- `DiscoveryJobRow` — A row of an import that did not simply become a lead: it has errors, or it is a duplicate
-- `ProviderConfig` — The operator's settings of one discovery provider (one row per provider key).
-- `GeoCache` — Answers of the city lookup (Nominatim), kept so the same city is never asked twice within ``max_age``.
+- `DiscoveryJobRow` — یک ردیفِ ورودی که ساده به سرنخ تبدیل نشد: خطا دارد یا تکراری است.
+- `ProviderConfig` — تنظیماتِ اپراتور برای یک ارائه‌دهندهٔ کشف (یک ردیف به‌ازای هر کلیدِ ارائه‌دهنده).
+- `GeoCache` — پاسخ‌های جست‌وجوی شهر (Nominatim) که نگه داشته می‌شوند تا یک شهر در max_age دو بار پرسیده نشود.
 
 > تغییرِ مدل یعنی مهاجرت: `cd backend && ../venv/bin/python manage.py makemigrations <app>` سپس `migrate`؛ پیش از مهاجرتِ دیتابیسِ زنده نسخهٔ پشتیبان بگیرید.
 

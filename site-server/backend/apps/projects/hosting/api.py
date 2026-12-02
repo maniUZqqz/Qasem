@@ -181,13 +181,11 @@ def site_json(site, light=False):
 
 @studio_api('GET')
 def status(request, slug):
-    """تابعِ «status»
-
-    مسیر: GET /api/v1/studio/projects/<slug:slug>/hosting/ ؛ GET
-    /api/v1/studio/projects/<slug:slug>/hosting/.
-    ورودی: request, slug؛ خروجی: Response(…).
-    فراخوانی می‌کند: _project, _active_job, site_json, _job_json.
-    """
+    """GET: وضعیتِ انتشارِ سایتِ پروژه روی اینترنت."""
+    # مسیر: GET /api/v1/studio/projects/<slug:slug>/hosting/ ؛ GET
+    # /api/v1/studio/projects/<slug:slug>/hosting/.
+    # ورودی: request, slug؛ خروجی: Response(…).
+    # فراخوانی می‌کند: _project, _active_job, site_json, _job_json.
     p = _project(slug)
     site = publisher.get_site(p)
     light = request.query_params.get('light') == '1'
@@ -197,13 +195,11 @@ def status(request, slug):
 
 @studio_api('POST')
 def do_publish(request, slug):
-    """انجامِ «publish»
-
-    مسیر: POST /api/v1/studio/projects/<slug:slug>/hosting/publish/ ؛ POST
-    /api/v1/studio/projects/<slug:slug>/hosting/publish/.
-    ورودی: request, slug؛ خروجی: Response(…) | err | bad(…).
-    فراخوانی می‌کند: _project, start_job, _job_json.
-    """
+    """POST: سایتِ پروژه را روی اینترنت منتشر می‌کند."""
+    # مسیر: POST /api/v1/studio/projects/<slug:slug>/hosting/publish/ ؛ POST
+    # /api/v1/studio/projects/<slug:slug>/hosting/publish/.
+    # ورودی: request, slug؛ خروجی: Response(…) | err | bad(…).
+    # فراخوانی می‌کند: _project, start_job, _job_json.
     p = _project(slug)
     if p.is_imported:
         return bad('پروژهٔ واردشده هنوز از این راه منتشر نمی‌شود (تنظیمات و دیتابیسِ خودش را دارد). می‌توانی ZIP را بگیری.')
@@ -228,11 +224,9 @@ def _simple(kind, need_published=True):
     """
     @studio_api('POST')
     def view(request, slug):
-        """تابعِ «view»
-
-        ورودی: request, slug؛ خروجی: Response(…) | err | bad(…).
-        فراخوانی می‌کند: _project, start_job, _job_json.
-        """
+        """تابعِ «view»"""
+        # ورودی: request, slug؛ خروجی: Response(…) | err | bad(…).
+        # فراخوانی می‌کند: _project, start_job, _job_json.
         p = _project(slug)
         site = publisher.get_site(p)
         if need_published and not site.port:

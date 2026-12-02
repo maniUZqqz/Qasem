@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 def _forget_reachability() -> None:
-    """تابعِ «forget reachability»
+    """کشِ «دسترسی‌پذیریِ پراکسی» را پاک می‌کند تا تغییرِ تنظیمات فوراً اثر کند.
 
     خروجی: None.
     فراخوانی‌شده از: همین فایل: _changed.

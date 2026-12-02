@@ -20,7 +20,7 @@ SEPARATOR = " | "
 
 
 def _phones(values: list[str]) -> str:
-    """تابعِ «phones»
+    """شماره‌ها را قالب‌بندی‌شده و با جداکننده برای CSV به هم می‌چسباند.
 
     ورودی: values؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: export_rows.

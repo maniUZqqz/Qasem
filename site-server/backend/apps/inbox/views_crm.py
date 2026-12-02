@@ -37,21 +37,17 @@ def _marketing_store(request, store_id, *, write=False):
 
 
 class ContactListView(APIView):
-    """ViewSet/APIِ «ContactListView»
-
-    متدها: get, post.
-    مسیر: GET / POST /api/v1/stores/<int:store_id>/inbox/contacts/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای فهرست/ساختِ مخاطب‌های CRM."""
+    # متدها: get, post.
+    # مسیر: GET / POST /api/v1/stores/<int:store_id>/inbox/contacts/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """فهرستِ مخاطب‌های CRM با جست‌وجو و فیلتر.
-
-        مسیر: GET /api/v1/stores/<int:store_id>/inbox/contacts/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: Contact.
-        """
+        """فهرستِ مخاطب‌های CRM با جست‌وجو و فیلتر."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/inbox/contacts/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: Contact.
         store = store_of(request, store_id)
         qp = request.query_params
         rows = Contact.objects.filter(store=store)
@@ -105,34 +101,28 @@ class ContactListView(APIView):
 
 
 class ContactDetailView(APIView):
-    """ViewSet/APIِ «ContactDetailView»
-
-    متدها: get, patch.
-    مسیر: GET / PATCH /api/v1/stores/<int:store_id>/inbox/contacts/<int:pk>/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «ContactDetailView» — GET: یک مخاطبِ CRM با سابقهٔ گفتگوها."""
+    # متدها: get, patch.
+    # مسیر: GET / PATCH /api/v1/stores/<int:store_id>/inbox/contacts/<int:pk>/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/inbox/contacts/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        فراخوانی می‌کند: _contact_panel.
-        """
+        """GET: یک مخاطبِ CRM با سابقهٔ گفتگوها."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/inbox/contacts/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # فراخوانی می‌کند: _contact_panel.
         store = store_of(request, store_id)
         contact = get_object_or_404(Contact, pk=pk, store=store)
         return Response(_contact_panel(contact))
 
     def patch(self, request, store_id, pk):
-        """ویرایشِ مخاطب (نام، برچسب، یادداشت).
-
-        مسیر: PATCH /api/v1/stores/<int:store_id>/inbox/contacts/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
-        مدل‌ها ⇐ خواندن: Contact.
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: _contact_panel.
-        """
+        """ویرایشِ مخاطب (نام، برچسب، یادداشت)."""
+        # مسیر: PATCH /api/v1/stores/<int:store_id>/inbox/contacts/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
+        # مدل‌ها ⇐ خواندن: Contact.
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: _contact_panel.
         store = store_of(request, store_id, write=True)
         contact = get_object_or_404(Contact, pk=pk, store=store)
         data = request.data
@@ -204,12 +194,10 @@ class ConversationContactView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/contact/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        فراخوانی می‌کند: _contact_panel.
-        """
+        """GET: پنلِ مشتری برای گفتگوی بازِ فعلی (مخاطبِ مربوط و سابقه‌اش)."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/inbox/v2/<int:pk>/contact/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # فراخوانی می‌کند: _contact_panel.
         store = store_of(request, store_id)
         conversation = conversation_of(store, pk)
         link = getattr(conversation.customer, "inbox_link", None)
@@ -225,21 +213,17 @@ class ConversationContactView(APIView):
 
 
 class ContactMergeView(APIView):
-    """ViewSet/APIِ «ContactMergeView»
-
-    متدها: post.
-    مسیر: POST /api/v1/stores/<int:store_id>/inbox/contacts/<int:pk>/merge/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «ContactMergeView» — POST: مخاطبِ دیگری را در این مخاطب ادغام می‌کند."""
+    # متدها: post.
+    # مسیر: POST /api/v1/stores/<int:store_id>/inbox/contacts/<int:pk>/merge/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/inbox/contacts/<int:pk>/merge/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        فراخوانی می‌کند: _contact_panel.
-        """
+        """POST: مخاطبِ دیگری را در این مخاطب ادغام می‌کند."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/inbox/contacts/<int:pk>/merge/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # فراخوانی می‌کند: _contact_panel.
         store = store_of(request, store_id, write=True)
         keep = get_object_or_404(Contact, pk=pk, store=store)
         other = get_object_or_404(Contact, pk=request.data.get("with_contact"), store=store)
@@ -253,13 +237,11 @@ class CustomerUnlinkView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, customer_id):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/inbox/customers/<int:customer_id>/unlink/.
-        ورودی: request, store_id, customer_id؛ خروجی: Response(…).
-        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
-        فراخوانی می‌کند: _contact_panel.
-        """
+        """POST: ادغامِ اشتباه را برمی‌گرداند: هویتِ این کانال دوباره مخاطبِ جداگانه می‌شود."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/inbox/customers/<int:customer_id>/unlink/.
+        # ورودی: request, store_id, customer_id؛ خروجی: Response(…).
+        # اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        # فراخوانی می‌کند: _contact_panel.
         store = store_of(request, store_id, write=True)
         customer = get_object_or_404(Customer, pk=customer_id, store=store)
         fresh = contacts_mod.unlink(customer)
@@ -270,21 +252,18 @@ class CustomerUnlinkView(APIView):
 
 
 class SegmentListView(APIView):
-    """ViewSet/APIِ «SegmentListView»
-
-    متدها: get, post.
-    مسیر: GET / POST /api/v1/stores/<int:store_id>/inbox/segments/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «SegmentListView» — GET: فهرستِ بخش‌ها (segment) برای دسته‌بندیِ مخاطب‌ها ؛ POST: بخشِ
+    تازه (segment) می‌سازد."""
+    # متدها: get, post.
+    # مسیر: GET / POST /api/v1/stores/<int:store_id>/inbox/segments/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/inbox/segments/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: Segment، Contact.
-        """
+        """GET: فهرستِ بخش‌ها (segment) برای دسته‌بندیِ مخاطب‌ها."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/inbox/segments/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: Segment، Contact.
         store = store_of(request, store_id)
         segments.ensure_builtin(store)
         rows = Segment.objects.filter(store=store)
@@ -304,13 +283,11 @@ class SegmentListView(APIView):
         })
 
     def post(self, request, store_id):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/inbox/segments/.
-        ورودی: request, store_id؛ خروجی: Response(…) | fail(…).
-        مدل‌ها ⇐ نوشتن: Segment.
-        اثر جانبی: نوشتن در دیتابیس.
-        """
+        """POST: بخشِ تازه (segment) می‌سازد."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/inbox/segments/.
+        # ورودی: request, store_id؛ خروجی: Response(…) | fail(…).
+        # مدل‌ها ⇐ نوشتن: Segment.
+        # اثر جانبی: نوشتن در دیتابیس.
         store = store_of(request, store_id, write=True)
         name = str(request.data.get("name", "")).strip()[:80]
         if not name:
@@ -326,21 +303,17 @@ class SegmentListView(APIView):
 
 
 class SegmentDetailView(APIView):
-    """ViewSet/APIِ «SegmentDetailView»
-
-    متدها: patch, delete.
-    مسیر: DELETE / PATCH /api/v1/stores/<int:store_id>/inbox/segments/<int:pk>/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «SegmentDetailView» — PATCH: یک بخش را ویرایش می‌کند ؛ DELETE: یک بخش را حذف می‌کند."""
+    # متدها: patch, delete.
+    # مسیر: DELETE / PATCH /api/v1/stores/<int:store_id>/inbox/segments/<int:pk>/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, store_id, pk):
-        """پاسخ به درخواستِ PATCH
-
-        مسیر: PATCH /api/v1/stores/<int:store_id>/inbox/segments/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        """
+        """PATCH: یک بخش را ویرایش می‌کند."""
+        # مسیر: PATCH /api/v1/stores/<int:store_id>/inbox/segments/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
+        # اثر جانبی: نوشتن در دیتابیس.
         store = store_of(request, store_id, write=True)
         row = get_object_or_404(Segment, pk=pk, store=store)
         if row.builtin_key:
@@ -358,12 +331,10 @@ class SegmentDetailView(APIView):
         return Response(ser.segment_json(row, segments.count_in(store, row.rules)))
 
     def delete(self, request, store_id, pk):
-        """پاسخ به درخواستِ DELETE
-
-        مسیر: DELETE /api/v1/stores/<int:store_id>/inbox/segments/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        """
+        """DELETE: یک بخش را حذف می‌کند."""
+        # مسیر: DELETE /api/v1/stores/<int:store_id>/inbox/segments/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
+        # اثر جانبی: نوشتن در دیتابیس.
         store = store_of(request, store_id, write=True)
         row = get_object_or_404(Segment, pk=pk, store=store)
         if row.builtin_key:
@@ -378,11 +349,9 @@ class SegmentPreviewView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/inbox/segments/preview/.
-        ورودی: request, store_id؛ خروجی: Response(…) | fail(…).
-        """
+        """POST: می‌گوید این پرس‌وجو چند نفر را انتخاب می‌کند (چیزی ذخیره نمی‌شود)."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/inbox/segments/preview/.
+        # ورودی: request, store_id؛ خروجی: Response(…) | fail(…).
         store = store_of(request, store_id)
         try:
             rules = segments.validate(request.data.get("rules") or {})
@@ -405,21 +374,18 @@ def _broadcast_of(store, pk) -> Broadcast:
 
 
 class BroadcastListView(APIView):
-    """ViewSet/APIِ «BroadcastListView»
-
-    متدها: get, post.
-    مسیر: GET / POST /api/v1/stores/<int:store_id>/inbox/broadcasts/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «BroadcastListView» — GET: فهرستِ ارسال‌های گروهی ؛ POST: ارسالِ گروهیِ تازه می‌سازد
+    (نیازمندِ دسترسیِ بازاریابی)"""
+    # متدها: get, post.
+    # مسیر: GET / POST /api/v1/stores/<int:store_id>/inbox/broadcasts/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/inbox/broadcasts/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: Broadcast.
-        """
+        """GET: فهرستِ ارسال‌های گروهی."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/inbox/broadcasts/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: Broadcast.
         store = store_of(request, store_id)
         rows = Broadcast.objects.filter(store=store).select_related("segment", "created_by", "approved_by")[:100]
         can_approve = access.can(request.user, store, access.SETTINGS, write=True)
@@ -431,14 +397,12 @@ class BroadcastListView(APIView):
         })
 
     def post(self, request, store_id):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/inbox/broadcasts/.
-        ورودی: request, store_id؛ خروجی: Response(…) | fail(…).
-        مدل‌ها ⇐ نوشتن: Broadcast.
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: _marketing_store.
-        """
+        """POST: ارسالِ گروهیِ تازه می‌سازد (نیازمندِ دسترسیِ بازاریابی)."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/inbox/broadcasts/.
+        # ورودی: request, store_id؛ خروجی: Response(…) | fail(…).
+        # مدل‌ها ⇐ نوشتن: Broadcast.
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: _marketing_store.
         store = _marketing_store(request, store_id, write=True)
         name = str(request.data.get("name", "")).strip()[:120]
         text = str(request.data.get("text", "")).strip()
@@ -460,21 +424,18 @@ class BroadcastListView(APIView):
 
 
 class BroadcastDetailView(APIView):
-    """ViewSet/APIِ «BroadcastDetailView»
-
-    متدها: get, patch, delete.
-    مسیر: DELETE / GET / PATCH /api/v1/stores/<int:store_id>/inbox/broadcasts/<int:pk>/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «BroadcastDetailView» — GET: جزئیاتِ یک ارسالِ گروهی و وضعیتِ هر گیرنده ؛ DELETE: یک
+    ارسالِ گروهی را حذف می‌کند."""
+    # متدها: get, patch, delete.
+    # مسیر: DELETE / GET / PATCH /api/v1/stores/<int:store_id>/inbox/broadcasts/<int:pk>/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/inbox/broadcasts/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        فراخوانی می‌کند: _broadcast_of.
-        """
+        """GET: جزئیاتِ یک ارسالِ گروهی و وضعیتِ هر گیرنده."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/inbox/broadcasts/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # فراخوانی می‌کند: _broadcast_of.
         store = store_of(request, store_id)
         row = _broadcast_of(store, pk)
         data = ser.broadcast_json(row, request.user)
@@ -491,13 +452,11 @@ class BroadcastDetailView(APIView):
         return Response(data)
 
     def patch(self, request, store_id, pk):
-        """ویرایشِ پیش‌نویسِ ارسالِ گروهی.
-
-        مسیر: PATCH /api/v1/stores/<int:store_id>/inbox/broadcasts/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: _marketing_store, _broadcast_of.
-        """
+        """ویرایشِ پیش‌نویسِ ارسالِ گروهی."""
+        # مسیر: PATCH /api/v1/stores/<int:store_id>/inbox/broadcasts/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: _marketing_store, _broadcast_of.
         store = _marketing_store(request, store_id, write=True)
         row = _broadcast_of(store, pk)
         if row.status not in (Broadcast.Status.DRAFT, Broadcast.Status.REJECTED):
@@ -520,13 +479,11 @@ class BroadcastDetailView(APIView):
         return Response(ser.broadcast_json(row, request.user))
 
     def delete(self, request, store_id, pk):
-        """پاسخ به درخواستِ DELETE
-
-        مسیر: DELETE /api/v1/stores/<int:store_id>/inbox/broadcasts/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: _marketing_store, _broadcast_of.
-        """
+        """DELETE: یک ارسالِ گروهی را حذف می‌کند."""
+        # مسیر: DELETE /api/v1/stores/<int:store_id>/inbox/broadcasts/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: _marketing_store, _broadcast_of.
         store = _marketing_store(request, store_id, write=True)
         row = _broadcast_of(store, pk)
         if row.status not in (Broadcast.Status.DRAFT, Broadcast.Status.REJECTED, Broadcast.Status.CANCELLED):
@@ -536,21 +493,17 @@ class BroadcastDetailView(APIView):
 
 
 class BroadcastPreviewView(APIView):
-    """ViewSet/APIِ «BroadcastPreviewView»
-
-    متدها: get.
-    مسیر: GET /api/v1/stores/<int:store_id>/inbox/broadcasts/<int:pk>/preview/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «BroadcastPreviewView» — GET: پیش‌نمایشِ یک ارسالِ گروهی (گیرندگان و متنِ ساخته‌شده)"""
+    # متدها: get.
+    # مسیر: GET /api/v1/stores/<int:store_id>/inbox/broadcasts/<int:pk>/preview/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/inbox/broadcasts/<int:pk>/preview/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        فراخوانی می‌کند: _broadcast_of.
-        """
+        """GET: پیش‌نمایشِ یک ارسالِ گروهی (گیرندگان و متنِ ساخته‌شده)."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/inbox/broadcasts/<int:pk>/preview/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # فراخوانی می‌کند: _broadcast_of.
         store = store_of(request, store_id)
         return Response(bc.preview(_broadcast_of(store, pk)))
 
@@ -561,12 +514,10 @@ class BroadcastActionView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk, action):
-        """عملیاتِ ارسالِ گروهی (تأیید، شروع، توقف، لغو) بر اساسِ action.
-
-        مسیر: POST /api/v1/stores/<int:store_id>/inbox/broadcasts/<int:pk>/<str:action>/.
-        ورودی: request, store_id, pk, action؛ خروجی: Response(…) | fail(…).
-        فراخوانی می‌کند: _broadcast_of, _marketing_store.
-        """
+        """عملیاتِ ارسالِ گروهی (تأیید، شروع، توقف، لغو) بر اساسِ action."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/inbox/broadcasts/<int:pk>/<str:action>/.
+        # ورودی: request, store_id, pk, action؛ خروجی: Response(…) | fail(…).
+        # فراخوانی می‌کند: _broadcast_of, _marketing_store.
         store = _marketing_store(request, store_id, write=True) if action in ("submit", "cancel") \
             else access.get_store(request.user, store_id)
         row = _broadcast_of(store, pk)
@@ -594,21 +545,17 @@ class BroadcastActionView(APIView):
 
 
 class FollowUpListView(APIView):
-    """ViewSet/APIِ «FollowUpListView»
-
-    متدها: get.
-    مسیر: GET /api/v1/stores/<int:store_id>/inbox/followups/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «FollowUpListView» — GET: فهرستِ پیگیری‌های برنامه‌ریزی‌شده."""
+    # متدها: get.
+    # مسیر: GET /api/v1/stores/<int:store_id>/inbox/followups/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/inbox/followups/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: FollowUp.
-        """
+        """GET: فهرستِ پیگیری‌های برنامه‌ریزی‌شده."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/inbox/followups/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: FollowUp.
         store = store_of(request, store_id)
         qp = request.query_params
         rows = FollowUp.objects.filter(store=store).select_related("assigned_to", "conversation__customer")
@@ -628,20 +575,16 @@ class FollowUpListView(APIView):
 
 
 class FollowUpDetailView(APIView):
-    """ViewSet/APIِ «FollowUpDetailView»
-
-    متدها: delete.
-    مسیر: DELETE /api/v1/stores/<int:store_id>/inbox/followups/<int:pk>/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای «FollowUpDetailView» — DELETE: یک پیگیریِ برنامه‌ریزی‌شده را لغو می‌کند."""
+    # متدها: delete.
+    # مسیر: DELETE /api/v1/stores/<int:store_id>/inbox/followups/<int:pk>/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def delete(self, request, store_id, pk):
-        """پاسخ به درخواستِ DELETE
-
-        مسیر: DELETE /api/v1/stores/<int:store_id>/inbox/followups/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        """
+        """DELETE: یک پیگیریِ برنامه‌ریزی‌شده را لغو می‌کند."""
+        # مسیر: DELETE /api/v1/stores/<int:store_id>/inbox/followups/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
         store = store_of(request, store_id, write=True)
         row = get_object_or_404(FollowUp, pk=pk, store=store)
         followups.cancel(row)

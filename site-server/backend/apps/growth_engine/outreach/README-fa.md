@@ -25,12 +25,12 @@
 
 ## مدل‌های دیتابیس
 
-- `ChannelConfig` — The operator's settings of one channel (one row per channel, created on first change; a missing row means the defaults).
+- `ChannelConfig` — تنظیماتِ اپراتور برای یک کانال (یک ردیف به‌ازای هر کانال؛ با اولین تغییر ساخته می‌شود و نبودنش یعنی پیش‌فرض‌ها).
 - `MessageTemplate` — قالبِ پیام (موضوع، متن، زبان، مولد، کانال).
 - `Campaign` — کمپینِ ارتباط‌گیری: قالب، حالت، کانال، محصول و وضعیت.
 - `OutreachItem` — یک پیامِ برنامه‌ریزی‌شده برای یک سرنخ در یک کمپین (گیرنده، کانال، وضعیت).
-- `ApprovalRecord` — Who approved exactly what, when. Never updated, never deleted except together with its item.
-- `SendAttempt` — The one and only attempt to post an item's message. Its existence blocks any second attempt.
+- `ApprovalRecord` — چه کسی دقیقاً چه چیزی را کی تأیید کرد؛ هرگز به‌روز یا حذف نمی‌شود مگر همراهِ ردیفش.
+- `SendAttempt` — تنها تلاش برای ارسالِ پیامِ یک ردیف؛ وجودش هر تلاشِ دومی را مسدود می‌کند.
 - `OutreachJob` — کارِ پس‌زمینهٔ ارسال/آماده‌سازیِ پیام‌های یک کمپین با شمارندهٔ ارسال/شکست/مسدود.
 
 > تغییرِ مدل یعنی مهاجرت: `cd backend && ../venv/bin/python manage.py makemigrations <app>` سپس `migrate`؛ پیش از مهاجرتِ دیتابیسِ زنده نسخهٔ پشتیبان بگیرید.

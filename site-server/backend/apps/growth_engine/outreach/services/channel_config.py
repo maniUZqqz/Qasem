@@ -34,7 +34,7 @@ class UnknownChannel(Exception):
 
 
 def spec_or_404(key: str):
-    """تابعِ «spec or 404»
+    """مشخصاتِ کانالِ key را برمی‌گرداند؛ ناشناخته ⇒ ۴۰۴.
 
     ورودی: key؛ خروجی: مقدار.
     خطا: UnknownChannel.
@@ -61,7 +61,7 @@ class Effective:
 
 
 def effective(channel: str) -> Effective:
-    """تابعِ «effective»
+    """تنظیمِ مؤثرِ کانال: مقدارِ ذخیره‌شده روی پیش‌فرض‌های مشخصاتِ کانال.
 
     ورودی: channel؛ خروجی: Effective.
     مدل‌ها ⇐ خواندن: ChannelConfig.
@@ -77,7 +77,7 @@ def effective(channel: str) -> Effective:
 
 
 def all_effective() -> list[Effective]:
-    """تابعِ «all effective»
+    """تنظیمِ مؤثرِ همهٔ کانال‌ها را برمی‌گرداند.
 
     خروجی: list[Effective].
     مدل‌ها ⇐ خواندن: ChannelConfig.
@@ -133,7 +133,7 @@ def smtp_settings(eff: Effective | None = None) -> dict:
 
 
 def email_problems(eff: Effective | None = None) -> list[str]:
-    """تابعِ «email problems»
+    """فهرستِ کمبودهای تنظیماتِ SMTP (میزبان، فرستنده…) را برمی‌گرداند.
 
     ورودی: eff=None؛ خروجی: list[str].
     فراخوانی می‌کند: smtp_settings.
@@ -162,7 +162,7 @@ def email_problems(eff: Effective | None = None) -> list[str]:
 
 
 def sms_availability() -> tuple[bool, str, dict]:
-    """تابعِ «sms availability»
+    """آیا کانالِ پیامک در دسترس است؟ (دردسترس؟، دلیل، جزئیات)
 
     خروجی: tuple[bool, str, dict].
     فراخوانی‌شده از: همین فایل: readiness.
@@ -187,7 +187,7 @@ def readiness(channel: str) -> tuple[bool, str]:
 
 
 def sent_today(channel: str) -> int:
-    """تابعِ «sent today»
+    """تعدادِ ارسال‌های امروزِ یک کانال.
 
     ورودی: channel؛ خروجی: int.
     مدل‌ها ⇐ خواندن: SendAttempt.
@@ -234,7 +234,7 @@ def view_config(channel: str, eff: Effective) -> dict:
 
 
 def sms_max_parts(eff: Effective | None = None) -> int:
-    """تابعِ «sms max parts»
+    """بیشینهٔ بخش‌های (parts) مجازِ یک پیامک را از تنظیماتِ مؤثر می‌خواند.
 
     ورودی: eff=None؛ خروجی: int.
     فراخوانی می‌کند: effective.
@@ -250,7 +250,7 @@ def sms_max_parts(eff: Effective | None = None) -> int:
 
 
 def snapshot(channel: str) -> dict:
-    """تابعِ «snapshot»
+    """وضعیتِ کاملِ یک کانال را برای API می‌سازد؛ رمزها نمی‌آیند.
 
     ورودی: channel؛ خروجی: dict.
     مدل‌ها ⇐ خواندن: MessageTemplate.
@@ -277,7 +277,7 @@ def snapshot(channel: str) -> dict:
 
 
 def snapshot_all() -> list[dict]:
-    """تابعِ «snapshot all»
+    """وضعیتِ همهٔ کانال‌ها را به ترتیبِ اولویت برمی‌گرداند.
 
     خروجی: list[dict].
     فراخوانی می‌کند: snapshot, all_effective.
@@ -290,7 +290,7 @@ def snapshot_all() -> list[dict]:
 
 
 def _int(value, low, high, label, field_name, errors, *, allow_none=False):
-    """تابعِ «int»
+    """عددِ ورودی را اعتبارسنجی و در بازهٔ [low, high] نگه می‌دارد؛ خطا به errors با برچسبِ label.
 
     ورودی: value, low, high, label, field_name, errors, allow_none=False؛ خروجی: number | None.
     """

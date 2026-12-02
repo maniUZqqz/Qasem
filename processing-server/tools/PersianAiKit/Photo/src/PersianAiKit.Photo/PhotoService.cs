@@ -1,3 +1,5 @@
+// PhotoService.cs - کتابخانهٔ عکس: هر عکس (PhotoDoc) با فایلِ اصلیِ دست‌نخورده، نسخهٔ ویرایش و ماسک؛ ویرایش با OpenCV (Engine/) و هوش مصنوعی (Ai/).
+// سرورِ عکس (Server/Program.cs) آن را صدا می‌زند.
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text.Json;

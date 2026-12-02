@@ -198,7 +198,7 @@ def analyze_site(pages: list[PageData], *, home_url: str, type_words: list[str],
 
 
 def words_for(types: list[str], spec: dict) -> tuple[list[str], list[str]]:
-    """تابعِ «words for»
+    """کلمه‌های مثبت و منفیِ جست‌وجوی سایت را برای نوع‌ها می‌سازد: (کلمه‌ها، حذف‌ها).
 
     ورودی: types, spec؛ خروجی: tuple[list[str], list[str]].
     فراخوانی‌شده از: همین فایل: execute؛ فایل‌های دیگر: growth_engine/crawler/engine/runner.py؛
@@ -243,7 +243,7 @@ def apply_to_candidate(c, info: SiteInfo) -> bool:
 
 
 def task_for(candidate, priority: int = 50, kind: str = "site") -> TaskSpec:
-    """تابعِ «task for»
+    """کارِ خزشِ سایتِ یک کاندیدا را می‌سازد (priority پیش‌فرض ۵۰).
 
     ورودی: candidate, priority=50, kind='site'؛ خروجی: TaskSpec.
     """

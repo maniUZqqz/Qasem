@@ -45,7 +45,7 @@ def make_images(n: int = 6, size=(1400, 1000), folder: str | None = None) -> lis
 
 
 def products(refs: list[str], n: int = 6) -> list[dict]:
-    """تابعِ «products»
+    """n محصولِ ساختگی (نام و قیمتِ نمونه) برای آزمون و خودآزمون می‌سازد.
 
     ورودی: refs, n=6؛ خروجی: list[dict].
     فراخوانی‌شده از: فایل‌های دیگر: design_studio/selftest.py؛ آزمون‌ها.
@@ -61,7 +61,7 @@ def products(refs: list[str], n: int = 6) -> list[dict]:
 
 
 def info(name: str = "فروشگاهِ نمونه", colors=None, about: str = "این یک توضیحِ نمونه است.\nبرای آزمونِ صفحهٔ متن.") -> catalog_doc.StoreInfo:
-    """تابعِ «info»
+    """شیءِ StoreInfoِ نمونه (فروشگاه با کیتِ برند، تماس و درباره) برای آزمون می‌سازد.
 
     ورودی: name='فروشگاهِ نمونه', colors=None, about=…؛ خروجی: catalog_doc.StoreInfo.
     """
@@ -71,7 +71,7 @@ def info(name: str = "فروشگاهِ نمونه", colors=None, about: str = "�
 
 
 def source() -> images.ImageSource:
-    """تابعِ «source»
+    """منبعِ تصویرِ آزمون که خواندنِ فایل را مجاز می‌کند.
 
     خروجی: images.ImageSource.
     فراخوانی‌شده از: فایل‌های دیگر: mobile/callerid.py, design_studio/selftest.py؛ آزمون‌ها.

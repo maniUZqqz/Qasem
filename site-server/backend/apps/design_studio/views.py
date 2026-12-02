@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 
 def _err(message: str, code: str = "design", http=status.HTTP_400_BAD_REQUEST, **extra):
-    """تابعِ «err»
+    """پاسخِ خطای هم‌شکل {error: {code, message}} با کدِ HTTP (پیش‌فرض ۴۰۰).
 
     ورودی: message, code='design', http=…, **extra؛ خروجی: Response(…).
     """
@@ -45,7 +45,7 @@ def _store(request, store_id, write: bool = True):
 
 
 def _doc(store, pk) -> DesignDoc | None:
-    """تابعِ «doc»
+    """سندِ طراحیِ pk را فقط در همین فروشگاه برمی‌گرداند؛ نبود ⇒ None.
 
     ورودی: store, pk؛ خروجی: DesignDoc | None.
     مدل‌ها ⇐ خواندن: DesignDoc.
@@ -54,7 +54,7 @@ def _doc(store, pk) -> DesignDoc | None:
 
 
 def _nf():
-    """تابعِ «nf»
+    """پاسخِ استانداردِ ۴۰۴ «پیدا نشد».
 
     خروجی: _err(…).
     فراخوانی می‌کند: _err.
@@ -63,7 +63,7 @@ def _nf():
 
 
 def _body(request) -> dict:
-    """تابعِ «body»
+    """بدنهٔ درخواست را به‌صورتِ dict می‌دهد (غیرِ dict ⇒ {}).
 
     ورودی: request؛ خروجی: dict.
     """
@@ -71,7 +71,7 @@ def _body(request) -> dict:
 
 
 def _guard(fn):
-    """تابعِ «guard»
+    """تابعِ fn را اجرا می‌کند و خطای دامنه (مثلاً مقدارِ نامعتبر) را به پاسخِ ۴۰۰ تبدیل می‌کند.
 
     ورودی: fn؛ خروجی: tuple(2).
     فراخوانی می‌کند: _err.
@@ -113,22 +113,18 @@ def _product_rows(store) -> list[dict]:
 
 
 class OverviewView(APIView):
-    """نمای کلیِ استودیوی طراحی: نوع‌های سند، قالب‌ها و وضعیتِ قابلیت‌ها.
-
-    متدها: get.
-    مسیر: GET /api/v1/stores/<int:store_id>/design/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نمای کلیِ استودیوی طراحی: نوع‌های سند، قالب‌ها و وضعیتِ قابلیت‌ها."""
+    # متدها: get.
+    # مسیر: GET /api/v1/stores/<int:store_id>/design/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/design/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: DesignDoc.
-        فراخوانی می‌کند: _store, _product_rows.
-        """
+        """GET: نمای کلیِ استودیوی طراحیِ فروشگاه: نوع‌های سند، قالب‌ها، وضعیتِ هوش مصنوعی و سندهای موجود."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/design/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: DesignDoc.
+        # فراخوانی می‌کند: _store, _product_rows.
         store = _store(request, store_id, write=False)
         ok, why = ai_mod.status(store)
         docs = [services.doc_summary(d) for d in DesignDoc.objects.filter(store=store)[:200]]
@@ -153,12 +149,10 @@ class FontFileView(APIView):
     authentication_classes: list = []
 
     def get(self, request, key, weight):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/design/fonts/<str:key>/<int:weight>.ttf.
-        ورودی: request, key, weight؛ خروجی: r.
-        خطا: Http404.
-        """
+        """GET: فایلِ فونتِ (key، weight) را برای @font-face می‌فرستد؛ فونتِ ناشناخته یا نبودنِ فایل ⇒ ۴۰۴."""
+        # مسیر: GET /api/v1/design/fonts/<str:key>/<int:weight>.ttf.
+        # ورودی: request, key, weight؛ خروجی: r.
+        # خطا: Http404.
         if not fonts.known(key) or int(weight) not in fonts.weights_of(key):
             raise Http404
         p = Path(fonts.resolve(key, int(weight)))
@@ -172,22 +166,18 @@ class FontFileView(APIView):
 # ───────────────────────────── سندها
 
 class DocListView(APIView):
-    """فهرستِ سندهای طراحیِ فروشگاه (GET) و ساختِ سندِ تازه (POST).
-
-    متدها: get, post.
-    مسیر: GET / POST /api/v1/stores/<int:store_id>/design/docs/.
-    permission_classes = [IsAuthenticated].
-    """
+    """فهرستِ سندهای طراحیِ فروشگاه (GET) و ساختِ سندِ تازه (POST)."""
+    # متدها: get, post.
+    # مسیر: GET / POST /api/v1/stores/<int:store_id>/design/docs/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/design/docs/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: DesignDoc.
-        فراخوانی می‌کند: _store.
-        """
+        """GET: سندهای طراحیِ فروشگاه (با فیلترِ ?kind=catalog|deck|ui)."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/design/docs/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: DesignDoc.
+        # فراخوانی می‌کند: _store.
         store = _store(request, store_id, write=False)
         qs = DesignDoc.objects.filter(store=store)
         if request.query_params.get("kind") in ("catalog", "deck", "ui"):
@@ -195,12 +185,10 @@ class DocListView(APIView):
         return Response({"docs": [services.doc_summary(d) for d in qs[:200]]})
 
     def post(self, request, store_id):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/design/docs/.
-        ورودی: request, store_id؛ خروجی: Response(…) | err.
-        فراخوانی می‌کند: _store, _body, _guard.
-        """
+        """POST: سندِ طراحیِ تازه می‌سازد (نوع، عنوان و… از بدنه) و برمی‌گرداند."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/design/docs/.
+        # ورودی: request, store_id؛ خروجی: Response(…) | err.
+        # فراخوانی می‌کند: _store, _body, _guard.
         store = _store(request, store_id)
         d = _body(request)
         doc, err = _guard(lambda: services.create_doc(store, request.user, str(d.get("kind") or ""), title=str(d.get("title") or ""), options=d.get("options") if isinstance(d.get("options"), dict) else {}))
@@ -210,32 +198,26 @@ class DocListView(APIView):
 
 
 class DocView(APIView):
-    """خواندن/ویرایش/حذفِ یک سندِ طراحی.
-
-    متدها: get, patch, delete.
-    مسیر: DELETE / GET / PATCH /api/v1/stores/<int:store_id>/design/docs/<int:pk>/.
-    permission_classes = [IsAuthenticated].
-    """
+    """خواندن/ویرایش/حذفِ یک سندِ طراحی."""
+    # متدها: get, patch, delete.
+    # مسیر: DELETE / GET / PATCH /api/v1/stores/<int:store_id>/design/docs/<int:pk>/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/design/docs/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: _nf(…).
-        فراخوانی می‌کند: _store, _doc, _nf.
-        """
+        """GET: سندِ طراحی به‌همراهِ جزئیاتش؛ نبود ⇒ ۴۰۴."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/design/docs/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: _nf(…).
+        # فراخوانی می‌کند: _store, _doc, _nf.
         store = _store(request, store_id, write=False)
         doc = _doc(store, pk)
         return _nf() if doc is None else Response({"doc": services.doc_public(doc)})
 
     def patch(self, request, store_id, pk):
-        """پاسخ به درخواستِ PATCH
-
-        مسیر: PATCH /api/v1/stores/<int:store_id>/design/docs/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | _nf(…).
-        فراخوانی می‌کند: _store, _doc, _body, _nf.
-        """
+        """PATCH: یک سندِ طراحی را جزئی ویرایش می‌کند و سندِ به‌روز را برمی‌گرداند."""
+        # مسیر: PATCH /api/v1/stores/<int:store_id>/design/docs/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | _nf(…).
+        # فراخوانی می‌کند: _store, _doc, _body, _nf.
         store = _store(request, store_id)
         doc = _doc(store, pk)
         if doc is None:
@@ -246,12 +228,10 @@ class DocView(APIView):
         return Response({"doc": services.doc_public(doc)})
 
     def delete(self, request, store_id, pk):
-        """پاسخ به درخواستِ DELETE
-
-        مسیر: DELETE /api/v1/stores/<int:store_id>/design/docs/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | _nf(…).
-        فراخوانی می‌کند: _store, _doc, _nf.
-        """
+        """DELETE: سندِ طراحی را حذف می‌کند."""
+        # مسیر: DELETE /api/v1/stores/<int:store_id>/design/docs/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | _nf(…).
+        # فراخوانی می‌کند: _store, _doc, _nf.
         store = _store(request, store_id)
         doc = _doc(store, pk)
         if doc is None:
@@ -261,21 +241,17 @@ class DocView(APIView):
 
 
 class OpsView(APIView):
-    """اعمالِ دسته‌ایِ عملیاتِ ویرایشی (ops) روی سند و برگرداندنِ سندِ به‌روز.
-
-    متدها: post.
-    مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/ops/.
-    permission_classes = [IsAuthenticated].
-    """
+    """اعمالِ دسته‌ایِ عملیاتِ ویرایشی (ops) روی سند و برگرداندنِ سندِ به‌روز."""
+    # متدها: post.
+    # مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/ops/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/ops/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | err | _nf(…).
-        فراخوانی می‌کند: _store, _doc, _body, _guard, _nf.
-        """
+        """POST: دسته‌ای از عملیاتِ ویرایشی (ops) را روی سند اعمال می‌کند و سندِ به‌روز را برمی‌گرداند."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/ops/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | err | _nf(…).
+        # فراخوانی می‌کند: _store, _doc, _body, _guard, _nf.
         store = _store(request, store_id)
         doc = _doc(store, pk)
         if doc is None:
@@ -289,21 +265,17 @@ class OpsView(APIView):
 
 
 class SceneView(APIView):
-    """صحنهٔ چیده‌شدهٔ سند (عناصر با مختصاتِ نهایی) برای ویرایشگر.
-
-    متدها: get.
-    مسیر: GET /api/v1/stores/<int:store_id>/design/docs/<int:pk>/scene/.
-    permission_classes = [IsAuthenticated].
-    """
+    """صحنهٔ چیده‌شدهٔ سند (عناصر با مختصاتِ نهایی) برای ویرایشگر."""
+    # متدها: get.
+    # مسیر: GET /api/v1/stores/<int:store_id>/design/docs/<int:pk>/scene/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/design/docs/<int:pk>/scene/.
-        ورودی: request, store_id, pk؛ خروجی: err | Response(…) | _nf(…).
-        فراخوانی می‌کند: _store, _doc, _guard, _nf.
-        """
+        """GET: صحنهٔ چیده‌شدهٔ سند (عناصر با مختصاتِ نهایی) برای ویرایشگرِ پنل."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/design/docs/<int:pk>/scene/.
+        # ورودی: request, store_id, pk؛ خروجی: err | Response(…) | _nf(…).
+        # فراخوانی می‌کند: _store, _doc, _guard, _nf.
         store = _store(request, store_id, write=False)
         doc = _doc(store, pk)
         if doc is None:
@@ -314,21 +286,17 @@ class SceneView(APIView):
 
 
 class PreviewView(APIView):
-    """پیش‌نمایشِ تصویریِ یک صفحهٔ سند.
-
-    متدها: get.
-    مسیر: GET /api/v1/stores/<int:store_id>/design/docs/<int:pk>/preview/<str:page>.png.
-    permission_classes = [IsAuthenticated].
-    """
+    """پیش‌نمایشِ تصویریِ یک صفحهٔ سند."""
+    # متدها: get.
+    # مسیر: GET /api/v1/stores/<int:store_id>/design/docs/<int:pk>/preview/<str:page>.png.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk, page):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/design/docs/<int:pk>/preview/<str:page>.png.
-        ورودی: request, store_id, pk, page؛ خروجی: r | err | _nf(…).
-        فراخوانی می‌کند: _store, _doc, _guard, _nf.
-        """
+        """GET: پیش‌نمایشِ تصویریِ (PNG) یک صفحهٔ سند."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/design/docs/<int:pk>/preview/<str:page>.png.
+        # ورودی: request, store_id, pk, page؛ خروجی: r | err | _nf(…).
+        # فراخوانی می‌کند: _store, _doc, _guard, _nf.
         store = _store(request, store_id, write=False)
         doc = _doc(store, pk)
         if doc is None:
@@ -349,21 +317,17 @@ class PreviewView(APIView):
 # ───────────────────────────── خروجی‌ها
 
 class ExportListView(APIView):
-    """فهرستِ خروجی‌های یک سند (GET) و درخواستِ خروجیِ تازه (POST).
-
-    متدها: get, post.
-    مسیر: GET / POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/exports/.
-    permission_classes = [IsAuthenticated].
-    """
+    """فهرستِ خروجی‌های یک سند (GET) و درخواستِ خروجیِ تازه (POST)."""
+    # متدها: get, post.
+    # مسیر: GET / POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/exports/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/design/docs/<int:pk>/exports/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | _nf(…).
-        فراخوانی می‌کند: _store, _doc, _nf.
-        """
+        """GET: فهرستِ خروجی‌های یک سند و وضعیتِ هر کدام."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/design/docs/<int:pk>/exports/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | _nf(…).
+        # فراخوانی می‌کند: _store, _doc, _nf.
         store = _store(request, store_id, write=False)
         doc = _doc(store, pk)
         if doc is None:
@@ -375,12 +339,10 @@ class ExportListView(APIView):
         return Response({"exports": [services.export_dict(e) for e in rows]})
 
     def post(self, request, store_id, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/exports/.
-        ورودی: request, store_id, pk؛ خروجی: err | Response(…) | _nf(…).
-        فراخوانی می‌کند: _store, _doc, _body, _guard, _nf.
-        """
+        """POST: خروجیِ تازه از سند را درخواست می‌کند و رکوردِ آن را برمی‌گرداند."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/exports/.
+        # ورودی: request, store_id, pk؛ خروجی: err | Response(…) | _nf(…).
+        # فراخوانی می‌کند: _store, _doc, _body, _guard, _nf.
         store = _store(request, store_id)
         doc = _doc(store, pk)
         if doc is None:
@@ -391,12 +353,10 @@ class ExportListView(APIView):
 
 
 class ExportView(APIView):
-    """وضعیتِ یک خروجی (GET) یا حذفِ آن (DELETE).
-
-    متدها: _get, get, delete.
-    مسیر: DELETE / GET /api/v1/stores/<int:store_id>/design/exports/<int:pk>/.
-    permission_classes = [IsAuthenticated].
-    """
+    """وضعیتِ یک خروجی (GET) یا حذفِ آن (DELETE)."""
+    # متدها: _get, get, delete.
+    # مسیر: DELETE / GET /api/v1/stores/<int:store_id>/design/exports/<int:pk>/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def _get(self, request, store_id, pk, write=False):
@@ -411,12 +371,10 @@ class ExportView(APIView):
         return DesignExport.objects.filter(pk=pk, doc__store=store).select_related("doc", "doc__store").first()
 
     def get(self, request, store_id, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/design/exports/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | _nf(…).
-        فراخوانی می‌کند: self._get, _nf.
-        """
+        """GET: وضعیتِ یک خروجی؛ برای mp4ِ فعال وضعِ کارِ پردازش را هم می‌آورد."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/design/exports/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | _nf(…).
+        # فراخوانی می‌کند: self._get, _nf.
         e = self._get(request, store_id, pk)
         if e is None:
             return _nf()
@@ -425,13 +383,11 @@ class ExportView(APIView):
         return Response({"export": services.export_dict(e)})
 
     def delete(self, request, store_id, pk):
-        """پاسخ به درخواستِ DELETE
-
-        مسیر: DELETE /api/v1/stores/<int:store_id>/design/exports/<int:pk>/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | _nf(…).
-        اثر جانبی: نوشتن در دیتابیس، نوشتن/تغییرِ فایل یا پوشه.
-        فراخوانی می‌کند: self._get, _nf.
-        """
+        """DELETE: یک خروجی را با فایلش پاک می‌کند."""
+        # مسیر: DELETE /api/v1/stores/<int:store_id>/design/exports/<int:pk>/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | _nf(…).
+        # اثر جانبی: نوشتن در دیتابیس، نوشتن/تغییرِ فایل یا پوشه.
+        # فراخوانی می‌کند: self._get, _nf.
         e = self._get(request, store_id, pk, write=True)
         if e is None:
             return _nf()
@@ -445,22 +401,18 @@ class ExportView(APIView):
 
 
 class ExportDownloadView(APIView):
-    """دانلودِ فایلِ خروجیِ آماده.
-
-    متدها: get.
-    مسیر: GET /api/v1/stores/<int:store_id>/design/exports/<int:pk>/download/.
-    permission_classes = [IsAuthenticated].
-    """
+    """دانلودِ فایلِ خروجیِ آماده."""
+    # متدها: get.
+    # مسیر: GET /api/v1/stores/<int:store_id>/design/exports/<int:pk>/download/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/design/exports/<int:pk>/download/.
-        ورودی: request, store_id, pk؛ خروجی: r | _nf(…).
-        مدل‌ها ⇐ خواندن: DesignExport.
-        فراخوانی می‌کند: _store, _nf.
-        """
+        """GET: فایلِ خروجیِ آماده را برای دانلود می‌فرستد؛ نبود ⇒ ۴۰۴."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/design/exports/<int:pk>/download/.
+        # ورودی: request, store_id, pk؛ خروجی: r | _nf(…).
+        # مدل‌ها ⇐ خواندن: DesignExport.
+        # فراخوانی می‌کند: _store, _nf.
         store = _store(request, store_id, write=False)
         e = DesignExport.objects.filter(pk=pk, doc__store=store).first()
         p = services.export_file(e) if e else None
@@ -475,21 +427,17 @@ class ExportDownloadView(APIView):
 # ───────────────────────────── پل‌ها
 
 class DesignerView(APIView):
-    """ساختِ سند با «طراحِ هوش مصنوعی» از روی توضیحِ کاربر.
-
-    متدها: post.
-    مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/designer/.
-    permission_classes = [IsAuthenticated].
-    """
+    """ساختِ سند با «طراحِ هوش مصنوعی» از روی توضیحِ کاربر."""
+    # متدها: post.
+    # مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/designer/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/designer/.
-        ورودی: request, store_id, pk؛ خروجی: err | Response(…) | _nf(…).
-        فراخوانی می‌کند: _store, _doc, _guard, _nf, _body.
-        """
+        """POST: «طراحِ هوش مصنوعی»: از روی توضیحِ کاربر محتوای سند را می‌سازد/بازنویسی می‌کند."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/designer/.
+        # ورودی: request, store_id, pk؛ خروجی: err | Response(…) | _nf(…).
+        # فراخوانی می‌کند: _store, _doc, _guard, _nf, _body.
         store = _store(request, store_id)
         doc = _doc(store, pk)
         if doc is None:
@@ -499,21 +447,17 @@ class DesignerView(APIView):
 
 
 class VideoView(APIView):
-    """ساختِ ویدئو از سند (به نودِ پردازش سپرده می‌شود).
-
-    متدها: post.
-    مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/video/.
-    permission_classes = [IsAuthenticated].
-    """
+    """ساختِ ویدئو از سند (به نودِ پردازش سپرده می‌شود)."""
+    # متدها: post.
+    # مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/video/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/video/.
-        ورودی: request, store_id, pk؛ خروجی: err | Response(…) | _nf(…).
-        فراخوانی می‌کند: _store, _doc, _guard, _nf, _body.
-        """
+        """POST: از روی سند ویدئو می‌سازد (کارِ رندر به نودِ پردازش سپرده می‌شود)."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/video/.
+        # ورودی: request, store_id, pk؛ خروجی: err | Response(…) | _nf(…).
+        # فراخوانی می‌کند: _store, _doc, _guard, _nf, _body.
         store = _store(request, store_id)
         doc = _doc(store, pk)
         if doc is None:
@@ -523,21 +467,17 @@ class VideoView(APIView):
 
 
 class SiteView(APIView):
-    """ساختِ سایت از سند.
-
-    متدها: post.
-    مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/site/.
-    permission_classes = [IsAuthenticated].
-    """
+    """ساختِ سایت از سند."""
+    # متدها: post.
+    # مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/site/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/site/.
-        ورودی: request, store_id, pk؛ خروجی: err | Response(…) | _err(…) | _nf(…).
-        فراخوانی می‌کند: _store, _doc, _guard, _nf, _err, _body.
-        """
+        """POST: از روی سند یک سایت می‌سازد."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/site/.
+        # ورودی: request, store_id, pk؛ خروجی: err | Response(…) | _err(…) | _nf(…).
+        # فراخوانی می‌کند: _store, _doc, _guard, _nf, _err, _body.
         store = _store(request, store_id)
         doc = _doc(store, pk)
         if doc is None:
@@ -553,13 +493,11 @@ class AiView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
-        """درخواستِ کمکِ هوش مصنوعی روی سند (پیشنهاد متن/چیدمان) و برگرداندنِ نتیجه.
-
-        مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/ai/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | _nf(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: _store, _doc, _body, _nf.
-        """
+        """درخواستِ کمکِ هوش مصنوعی روی سند (پیشنهاد متن/چیدمان) و برگرداندنِ نتیجه."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/ai/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | _nf(…).
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: _store, _doc, _body, _nf.
         store = _store(request, store_id)
         doc = _doc(store, pk)
         if doc is None or doc.kind != "deck":
@@ -588,21 +526,17 @@ class AiView(APIView):
 # ───────────────────────────── نظرها
 
 class CommentListView(APIView):
-    """نظرهای یک سند: فهرست و افزودن.
-
-    متدها: get, post.
-    مسیر: GET / POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/comments/.
-    permission_classes = [IsAuthenticated].
-    """
+    """نظرهای یک سند: فهرست و افزودن."""
+    # متدها: get, post.
+    # مسیر: GET / POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/comments/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/design/docs/<int:pk>/comments/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…) | _nf(…).
-        فراخوانی می‌کند: _store, _doc, _nf.
-        """
+        """GET: نظرهای یک سند."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/design/docs/<int:pk>/comments/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…) | _nf(…).
+        # فراخوانی می‌کند: _store, _doc, _nf.
         store = _store(request, store_id, write=False)
         doc = _doc(store, pk)
         if doc is None:
@@ -610,12 +544,10 @@ class CommentListView(APIView):
         return Response({"comments": [services.comment_dict(c) for c in doc.comments.all()[:500]]})
 
     def post(self, request, store_id, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/comments/.
-        ورودی: request, store_id, pk؛ خروجی: err | Response(…) | _nf(…).
-        فراخوانی می‌کند: _store, _doc, _guard, _nf, _body.
-        """
+        """POST: نظرِ تازه برای یک سند ثبت می‌کند."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/comments/.
+        # ورودی: request, store_id, pk؛ خروجی: err | Response(…) | _nf(…).
+        # فراخوانی می‌کند: _store, _doc, _guard, _nf, _body.
         store = _store(request, store_id)
         doc = _doc(store, pk)
         if doc is None:
@@ -625,12 +557,10 @@ class CommentListView(APIView):
 
 
 class CommentView(APIView):
-    """ویرایش/حذفِ یک نظر.
-
-    متدها: _get, patch, delete.
-    مسیر: DELETE / PATCH /api/v1/stores/<int:store_id>/design/comments/<int:cid>/.
-    permission_classes = [IsAuthenticated].
-    """
+    """ویرایش/حذفِ یک نظر."""
+    # متدها: _get, patch, delete.
+    # مسیر: DELETE / PATCH /api/v1/stores/<int:store_id>/design/comments/<int:cid>/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def _get(self, request, store_id, cid, write=True):
@@ -645,13 +575,11 @@ class CommentView(APIView):
         return DesignComment.objects.filter(pk=cid, doc__store=store).first()
 
     def patch(self, request, store_id, cid):
-        """پاسخ به درخواستِ PATCH
-
-        مسیر: PATCH /api/v1/stores/<int:store_id>/design/comments/<int:cid>/.
-        ورودی: request, store_id, cid؛ خروجی: Response(…) | _nf(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: self._get, _body, _nf.
-        """
+        """PATCH: یک نظرِ سند را ویرایش می‌کند."""
+        # مسیر: PATCH /api/v1/stores/<int:store_id>/design/comments/<int:cid>/.
+        # ورودی: request, store_id, cid؛ خروجی: Response(…) | _nf(…).
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: self._get, _body, _nf.
         c = self._get(request, store_id, cid)
         if c is None:
             return _nf()
@@ -664,13 +592,11 @@ class CommentView(APIView):
         return Response({"comment": services.comment_dict(c)})
 
     def delete(self, request, store_id, cid):
-        """پاسخ به درخواستِ DELETE
-
-        مسیر: DELETE /api/v1/stores/<int:store_id>/design/comments/<int:cid>/.
-        ورودی: request, store_id, cid؛ خروجی: Response(…) | _nf(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: self._get, _nf.
-        """
+        """DELETE: یک نظرِ سند را حذف می‌کند."""
+        # مسیر: DELETE /api/v1/stores/<int:store_id>/design/comments/<int:cid>/.
+        # ورودی: request, store_id, cid؛ خروجی: Response(…) | _nf(…).
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: self._get, _nf.
         c = self._get(request, store_id, cid)
         if c is None:
             return _nf()
@@ -683,12 +609,11 @@ class SampleView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/design/sample/.
-        ورودی: request, store_id؛ خروجی: err | Response(…).
-        فراخوانی می‌کند: _store, _guard, _body.
-        """
+        """POST: «نمونهٔ آماده» می‌سازد (برای چغر: کاتالوگ + ارائهٔ کوتاه + طرحِ صفحهٔ فرود از دادهٔ
+        واقعیِ فروشگاه)."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/design/sample/.
+        # ورودی: request, store_id؛ خروجی: err | Response(…).
+        # فراخوانی می‌کند: _store, _guard, _body.
         store = _store(request, store_id)
         out, err = _guard(lambda: services.create_sample(store, request.user, send_to_site=bool(request.user.is_staff and _body(request).get("site", True))))
         return err or Response(out, status=status.HTTP_201_CREATED)
@@ -699,11 +624,9 @@ class UiCatalogView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/design/ui/catalog/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        فراخوانی می‌کند: _store.
-        """
+        """GET: فهرستِ بلوک‌های سایت‌ساز (با فرمِ هر بلوک) برای افزودن به یک فریمِ طراحی."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/design/ui/catalog/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # فراخوانی می‌کند: _store.
         _store(request, store_id, write=False)
         return Response(ui_doc.block_catalog())

@@ -50,7 +50,7 @@ class BusinessType:
 
 
 def _t(key, fa, group, osm=(), terms_fa=(), terms_en=(), words=(), fit_words=(), exclude=()) -> BusinessType:
-    """تابعِ «t»
+    """یک نوعِ کسب‌وکار (BusinessType) را با کلید، نامِ فارسی، گروه، گزینه‌های OSM و واژه‌های جست‌وجو می‌سازد.
 
     ورودی: key, fa, group, osm=(), terms_fa=(), terms_en=(), words=(), fit_words=()…؛ خروجی:
     BusinessType.
@@ -365,7 +365,7 @@ PRESETS: dict[str, Preset] = {
 
 
 def preset_listing() -> list[dict]:
-    """تابعِ «preset listing»
+    """فهرستِ پیش‌تنظیم‌های قابلِ انتخاب را به‌صورتِ dict برمی‌گرداند.
 
     خروجی: list[dict].
     فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/views.py,
@@ -380,7 +380,7 @@ def preset_listing() -> list[dict]:
 
 
 def pitch_for(key: str) -> Pitch | None:
-    """تابعِ «pitch for»
+    """متنِ فروشِ (Pitch) پیش‌تنظیمِ key را برمی‌گرداند؛ نبود ⇒ None.
 
     ورودی: key؛ خروجی: Pitch | None.
     فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/services/drafts.py.

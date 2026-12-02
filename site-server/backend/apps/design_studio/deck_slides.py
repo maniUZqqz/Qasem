@@ -53,7 +53,7 @@ class Ctx:
         self.total = 1
 
     def T(self, t) -> str:
-        """تابعِ «t»
+        """اعدادِ متن را با رقم‌های انتخاب‌شدهٔ سند تایپ‌ست می‌کند.
 
         ورودی: t؛ خروجی: str.
         """
@@ -80,7 +80,7 @@ class Ctx:
                 "on_primary": L["on_primary"], "dark": False}
 
     def price(self, p: dict) -> str:
-        """تابعِ «price»
+        """قیمتِ محصول را به متنِ نمایشی تبدیل می‌کند؛ اگر نمایشِ قیمت خاموش باشد رشتهٔ خالی.
 
         ورودی: p؛ خروجی: str.
         """
@@ -99,7 +99,7 @@ def _t(ctx: Ctx, els: list, id: str, x, y, w, h, text, *, ph_text: str = "", siz
 
 
 def _logo(ctx: Ctx, els: list, x: float, y: float, size: float, th: dict) -> None:
-    """تابعِ «logo»
+    """لوگو را در اسلاید (جای و اندازهٔ مشخص) می‌گذارد؛ بدونِ لوگو چیزی نمی‌افزاید.
 
     ورودی: ctx, els, x, y, size, th؛ خروجی: None.
     فراخوانی‌شده از: همین فایل: s_title, s_cta.
@@ -111,7 +111,7 @@ def _logo(ctx: Ctx, els: list, x: float, y: float, size: float, th: dict) -> Non
 
 
 def _chrome(ctx: Ctx, els: list, th: dict) -> None:
-    """تابعِ «chrome»
+    """قابِ ثابتِ اسلاید را می‌افزاید: شمارهٔ اسلاید و متنِ پاورقی (اگر روشن باشد).
 
     ورودی: ctx, els, th؛ خروجی: None.
     فراخوانی‌شده از: همین فایل: s_agenda, s_text, s_product, s_comparison….
@@ -123,7 +123,7 @@ def _chrome(ctx: Ctx, els: list, th: dict) -> None:
 
 
 def _title(ctx: Ctx, els: list, spec: dict, th: dict, *, ph: str = "عنوانِ اسلاید", kicker: str = "") -> float:
-    """تابعِ «title»
+    """عنوانِ اسلاید (و kicker) را در بالای صفحه می‌چیند و عناصرش را به els اضافه می‌کند.
 
     ورودی: ctx, els, spec, th, ph='عنوانِ اسلاید', kicker=''؛ خروجی: float.
     فراخوانی می‌کند: _t.
@@ -138,7 +138,7 @@ def _title(ctx: Ctx, els: list, spec: dict, th: dict, *, ph: str = "عنوانِ
 
 
 def _product_ref(ctx: Ctx, spec: dict) -> dict | None:
-    """تابعِ «product ref»
+    """محصولِ اشاره‌شده در spec را برمی‌گرداند؛ نبود یا خطا ⇒ None.
 
     ورودی: ctx, spec؛ خروجی: dict | None.
     فراخوانی‌شده از: همین فایل: s_product, slide_title.
@@ -152,7 +152,7 @@ def _product_ref(ctx: Ctx, spec: dict) -> dict | None:
 # ───────────────────────────── اسلایدها
 
 def s_title(spec, ctx):
-    """تابعِ «s title»
+    """اسلایدِ «عنوان» را می‌سازد.
 
     ورودی: spec, ctx؛ خروجی: tuple(2).
     فراخوانی می‌کند: _logo, _t.
@@ -370,7 +370,7 @@ def s_stats(spec, ctx):
 
 
 def s_timeline(spec, ctx):
-    """تابعِ «s timeline»
+    """اسلایدِ «خط زمان» را می‌سازد.
 
     ورودی: spec, ctx؛ خروجی: tuple(2).
     فراخوانی می‌کند: _title, _chrome, _t.
@@ -430,7 +430,7 @@ def s_team(spec, ctx):
 
 
 def s_cta(spec, ctx):
-    """تابعِ «s cta»
+    """اسلایدِ «فراخوان به اقدام» (CTA) را می‌سازد.
 
     ورودی: spec, ctx؛ خروجی: tuple(2).
     فراخوانی می‌کند: _logo, _t.
@@ -453,7 +453,7 @@ def s_cta(spec, ctx):
 
 
 def s_section(spec, ctx):
-    """تابعِ «s section»
+    """اسلایدِ «شروعِ بخش» را می‌سازد.
 
     ورودی: spec, ctx؛ خروجی: tuple(2).
     فراخوانی می‌کند: _t.
@@ -467,7 +467,7 @@ def s_section(spec, ctx):
 
 
 def s_image(spec, ctx):
-    """تابعِ «s image»
+    """اسلایدِ «تصویرِ تمام‌صفحه» را می‌سازد.
 
     ورودی: spec, ctx؛ خروجی: tuple(2).
     """
@@ -488,7 +488,7 @@ BUILDERS = {"title": s_title, "agenda": s_agenda, "text": s_text, "product": s_p
 
 
 def slide_title(spec: dict, ctx: Ctx) -> str:
-    """تابعِ «slide title»
+    """عنوانِ نمایشیِ اسلاید را برمی‌گرداند (از title یا، برای اسلایدِ محصول، از نامِ محصول).
 
     ورودی: spec, ctx؛ خروجی: str.
     فراخوانی می‌کند: _product_ref.

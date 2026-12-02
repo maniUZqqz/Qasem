@@ -15,8 +15,8 @@
 | `clustering.py` | خوشه‌بندیِ موضوعیِ پست‌های اینستاگرام: «صفحه‌های این نیش همین الان چه می‌سازند». |
 | `dispatch.py` | درخواست از نودِ پردازش برای خواندنِ اینستاگرام (کارِ ig.scrape) و گرفتنِ پاسخ در دیتابیس. |
 | `engine.py` | امتیازدهیِ پست‌های یک صفحه و بازسازیِ خوشه‌های موضوعی، آمارِ هشتگ و آمارِ آهنگِ یک فروشگاه. |
-| `explain.py` | Persian sentences for the numbers: «چرا ترند است» for a topic and for a post. Pure functions. |
-| `ideas.py` | «ایده بساز» for an Instagram topic: a content brief (hook, what to film, outline, caption draft, hashtags) and a `TrendIdea`. |
+| `explain.py` | جمله‌های فارسی برای عددها: «چرا ترند است» برای یک موضوع و یک پست؛ توابعِ خالص. |
+| `ideas.py` | «ایده بساز» برای یک موضوعِ اینستاگرام: بریفِ محتوا (قلاب، چه چیزی فیلم شود، طرحِ کلی، پیش‌نویسِ کپشن، هشتگ‌ها) و TrendIdea. |
 | `ingest.py` | اعمالِ یک دسته داده (از نود، درخواستِ push یا فایلِ خروجیِ اباگرام) روی دیتابیس؛ idempotent است. |
 | `models.py` | دادهٔ ترندِ اینستاگرام: حساب‌ها، پست‌ها (با عددها در زمان)، هشتگ، آهنگ، seedِ هر فروشگاه، خوشه‌ها و اجراهای اسکن. |
 | `normalize.py` | یک شکلِ یکسان برای هر چیزی که می‌رسد: دستهٔ نود، دستهٔ push و خروجیِ JSON اباگرام. |
@@ -25,9 +25,9 @@
 | `selftest.py` | آزمونِ پذیرشِ خواننده‌ی اینستاگرام روی نودِ پردازش (برای اجرای خودکارِ خودآزماییِ نود). |
 | `status.py` | «نود الان می‌تواند اینستاگرام را بخواند؟ اگر نه، آدم دقیقاً چه کند»؛ فقط خواندنِ گزارشِ نود. |
 | `tasks.py` | تسک‌های Celery ترندهای اینستاگرام: auto_scan (اسکنِ خودکار) و sync (همگام‌سازیِ نتایجِ نود)؛ زمان‌بندی در config/settings.py. |
-| `textproc.py` | Persian-aware text handling for Instagram captions: normalization, hashtags, topic terms, and the «قلاب» (hook). |
+| `textproc.py` | پردازشِ متنِ فارسیِ کپشن‌های اینستاگرام: یکدست‌سازی، هشتگ‌ها، واژه‌های موضوع و «قلاب» (hook). |
 | `urls.py` | مسیرهای ترندهای اینستاگرام که زیرِ /api/v1/ سوار می‌شوند. |
-| `views.py` | The panel's «ترندهای اینستاگرام» tab and the token-authenticated ingest door. |
+| `views.py` | تبِ «ترندهای اینستاگرام» پنل و درگاهِ ورودیِ دادهٔ توکن‌دار. |
 
 زیرپوشه‌ها:
 
@@ -35,16 +35,16 @@
 
 ## مدل‌های دیتابیس
 
-- `IgSeed` — A page, hashtag or keyword a store watches. Pages are scanned; hashtags/keywords say what the niche is about.
+- `IgSeed` — صفحه، هشتگ یا کلمه‌ای که فروشگاه می‌پاید؛ صفحه‌ها اسکن می‌شوند و هشتگ/کلمه نشان می‌دهند حوزه دربارهٔ چیست.
 - `IgAccount` — یک حسابِ اینستاگرامِ خوانده‌شده (نام کاربری، بیو، دنبال‌کننده/دنبال‌شونده).
 - `IgPost` — یک پستِ اینستاگرام (کد، قالب، نوع، زمان) متعلق به یک حساب.
-- `IgPostSnapshot` — The numbers of a post at one reading; two readings give the growth.
-- `IgHashtag` — How a hashtag does among the pages a store watches (recomputed with the clusters).
-- `IgAudio` — A sound used by reels of the watched pages.
-- `IgTrendCluster` — One topic the watched pages are making right now (rebuilt after every ingest; identified by `key`).
+- `IgPostSnapshot` — اعدادِ یک پست در یک بار خواندن؛ دو خواندن رشد را می‌دهد.
+- `IgHashtag` — وضعیتِ یک هشتگ میانِ صفحه‌های زیرِ نظرِ فروشگاه (با خوشه‌ها دوباره محاسبه می‌شود).
+- `IgAudio` — صدایی که ریلزِ صفحه‌های زیرِ نظر استفاده کرده‌اند.
+- `IgTrendCluster` — یک موضوع که صفحه‌های زیرِ نظر همین حالا می‌سازند (بعد از هر ورود دوباره ساخته می‌شود؛ با key شناخته می‌شود).
 - `IgStoreConfig` — تنظیمِ اسکنِ خودکارِ ترندها برای هر فروشگاه (فاصله، سقفِ حساب، …).
 - `IgScanRun` — یک اجرای اسکن (وضعیت، شناسهٔ کارِ نود، تعدادِ حساب‌ها).
-- `IgSettings` — One row: the key that lets something other than the node (e.g. an Abagram on another computer) post a batch.
+- `IgSettings` — یک ردیف: کلیدی که اجازه می‌دهد چیزی غیر از نود (مثلاً اباگرام روی کامپیوترِ دیگر) یک دسته داده بفرستد.
 
 > تغییرِ مدل یعنی مهاجرت: `cd backend && ../venv/bin/python manage.py makemigrations <app>` سپس `migrate`؛ پیش از مهاجرتِ دیتابیسِ زنده نسخهٔ پشتیبان بگیرید.
 

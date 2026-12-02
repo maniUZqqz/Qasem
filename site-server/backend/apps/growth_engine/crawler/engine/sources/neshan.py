@@ -38,7 +38,7 @@ def api_key() -> str:
 
 
 def plan(spec: dict) -> list[TaskSpec]:
-    """تابعِ «plan»
+    """کارهای کشفِ منبعِ «نشان» را می‌سازد؛ اگر منبع خاموش باشد فهرستِ خالی.
 
     ورودی: spec؛ خروجی: list[TaskSpec].
     """

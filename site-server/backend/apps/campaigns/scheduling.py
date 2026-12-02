@@ -98,7 +98,7 @@ def due(now=None):
 
 
 def too_late(job, now=None) -> bool:
-    """تابعِ «too late»
+    """آیا مهلتِ انتشارِ کارِ زمان‌بندی‌شده گذشته است؟ (True/False؛ now اختیاری).
 
     ورودی: job, now=None؛ خروجی: bool.
     فراخوانی‌شده از: همین فایل: run_due.

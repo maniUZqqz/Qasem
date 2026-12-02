@@ -53,7 +53,7 @@ def _record(f: Finding, applied: bool, reason: str) -> dict:
 
 
 def _same(a: str, b: str) -> bool:
-    """تابعِ «same»
+    """آیا دو مقدار از نظرِ کلیدِ جست‌وجو یکی‌اند؟
 
     ورودی: a, b؛ خروجی: bool.
     """

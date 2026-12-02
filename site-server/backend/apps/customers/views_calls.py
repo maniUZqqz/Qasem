@@ -64,7 +64,7 @@ class RecordingSerializer(serializers.ModelSerializer):
 
 
 def _prospect(request, store_id, pk) -> Prospect:
-    """تابعِ «prospect»
+    """مشتریِ بالقوهٔ pk را با بررسیِ دسترسیِ فروشگاه برمی‌دارد؛ نبود ⇒ ۴۰۴.
 
     ورودی: request, store_id, pk؛ خروجی: Prospect.
     """
@@ -78,13 +78,11 @@ class ConsentView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/prospects/<int:pk>/consent/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: CallConsent.
-        فراخوانی می‌کند: _prospect.
-        """
+        """GET: وضعیتِ رضایتِ ضبطِ تماس برای یک مشتریِ بالقوه (فروشگاه + pk)."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/prospects/<int:pk>/consent/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: CallConsent.
+        # فراخوانی می‌کند: _prospect.
         prospect = _prospect(request, store_id, pk)
         row = CallConsent.objects.filter(prospect=prospect).first()
         return Response({
@@ -102,14 +100,12 @@ class ConsentView(APIView):
         })
 
     def post(self, request, store_id, pk):
-        """پاسخ به درخواستِ POST
-
-        مسیر: POST /api/v1/stores/<int:store_id>/prospects/<int:pk>/consent/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: CallConsent.
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: _prospect.
-        """
+        """POST: رضایتِ ضبطِ تماس را ثبت یا لغو می‌کند (ساخت یا به‌روزرسانیِ ردیفِ CallConsent)."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/prospects/<int:pk>/consent/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: CallConsent.
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: _prospect.
         prospect = _prospect(request, store_id, pk)
         row = CallConsent.objects.filter(prospect=prospect).first()
         serializer = ConsentSerializer(row, data=request.data, partial=bool(row))
@@ -141,13 +137,11 @@ class RecordingListView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     def get(self, request, store_id, pk):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/prospects/<int:pk>/recordings/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: Recording، CallConsent.
-        فراخوانی می‌کند: _prospect.
-        """
+        """GET: فهرستِ تماس‌های ضبط‌شدهٔ یک مشتریِ بالقوه به‌همراهِ وضعیتِ رضایتش."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/prospects/<int:pk>/recordings/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: Recording، CallConsent.
+        # فراخوانی می‌کند: _prospect.
         prospect = _prospect(request, store_id, pk)
         rows = Recording.objects.filter(prospect=prospect)
         consent = CallConsent.objects.filter(prospect=prospect).first()
@@ -157,13 +151,11 @@ class RecordingListView(APIView):
         })
 
     def post(self, request, store_id, pk):
-        """آپلودِ ضبطِ تماس با یک مشتریِ بالقوه (فایل + رضایت) و ثبتِ آن.
-
-        مسیر: POST /api/v1/stores/<int:store_id>/prospects/<int:pk>/recordings/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        اثر جانبی: صف‌کردنِ تسک Celery، نوشتن در دیتابیس.
-        فراخوانی می‌کند: _prospect.
-        """
+        """آپلودِ ضبطِ تماس با یک مشتریِ بالقوه (فایل + رضایت) و ثبتِ آن."""
+        # مسیر: POST /api/v1/stores/<int:store_id>/prospects/<int:pk>/recordings/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # اثر جانبی: صف‌کردنِ تسک Celery، نوشتن در دیتابیس.
+        # فراخوانی می‌کند: _prospect.
         prospect = _prospect(request, store_id, pk)
         audio = request.FILES.get("audio")
         if not audio:
@@ -205,13 +197,11 @@ class CallPrepView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
-        """خلاصهٔ آماده‌سازیِ تماس با یک مشتریِ بالقوه (prospect) از روی ضبط‌ها و سابقه.
-
-        مسیر: GET /api/v1/stores/<int:store_id>/prospects/<int:pk>/prep/.
-        ورودی: request, store_id, pk؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: Recording.
-        فراخوانی می‌کند: _prospect.
-        """
+        """خلاصهٔ آماده‌سازیِ تماس با یک مشتریِ بالقوه (prospect) از روی ضبط‌ها و سابقه."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/prospects/<int:pk>/prep/.
+        # ورودی: request, store_id, pk؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: Recording.
+        # فراخوانی می‌کند: _prospect.
         prospect = _prospect(request, store_id, pk)
         calls = list(Recording.objects.filter(prospect=prospect)[:5])
 

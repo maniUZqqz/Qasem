@@ -1,3 +1,5 @@
+// PiperTts.cs - موتورِ گفتارِ (TTS) Piper: تنظیمات (PiperTtsOptions) و ساختِ صدا از متنِ فارسی با piper.exe.
+// متن پیش از ارسال با PersianAiKit.Text آماده می‌شود؛ سرورِ صدا (Server/Program.cs) آن را صدا می‌زند.
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;

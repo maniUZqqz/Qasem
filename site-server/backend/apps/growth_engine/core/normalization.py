@@ -157,7 +157,7 @@ def _is_shared_platform(host_ascii: str) -> bool:
 
 
 def _idna_host(host: str) -> str:
-    """تابعِ «idna host»
+    """نامِ میزبان را به شکلِ IDNA (punycode) درمی‌آورد؛ خطا ⇒ همان ورودی.
 
     ورودی: host؛ خروجی: str.
     خطا: NormalizationError.
@@ -373,7 +373,7 @@ def normalize_phone(raw: str | None) -> PhoneRef:
 
 
 def _iranian(national: str, raw: str | None) -> PhoneRef:
-    """تابعِ «iranian»
+    """شمارهٔ ملیِ ایران را (موبایل/ثابت) می‌شناسد و PhoneRef برمی‌گرداند.
 
     ورودی: national, raw؛ خروجی: PhoneRef.
     خطا: NormalizationError.
@@ -503,7 +503,7 @@ def normalize_country(raw: str | None) -> str:
 
 
 def country_name_fa(code: str) -> str:
-    """تابعِ «country name fa»
+    """نامِ فارسیِ کشور از روی کدِ آن؛ ناشناخته ⇒ خودِ کد.
 
     ورودی: code؛ خروجی: str.
     فراخوانی‌شده از: فایل‌های دیگر: growth_engine/outreach/services/rendering.py,

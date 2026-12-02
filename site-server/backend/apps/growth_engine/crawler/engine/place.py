@@ -94,7 +94,7 @@ def _clean(text: str) -> str:
 
 
 def _all_patterns():
-    """تابعِ «all patterns»
+    """همهٔ الگوهای تشخیصِ شهر را (اصلی + اضافه) برمی‌گرداند.
 
     خروجی: list.
     فراخوانی‌شده از: همین فایل: address_cities.
@@ -256,7 +256,7 @@ class Place:
 
 
 def place_of(address: str = "", city_ev=(), lat=None, lon=None) -> Place:
-    """تابعِ «place of»
+    """مکانِ یک کسب‌وکار (شهر، مختصات) را از نشانی و شاهدها می‌سازد.
 
     ورودی: address='', city_ev=(), lat=None, lon=None؛ خروجی: Place.
     فراخوانی می‌کند: _named.

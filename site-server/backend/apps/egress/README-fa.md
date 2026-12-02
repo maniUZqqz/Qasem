@@ -19,13 +19,13 @@
 | `state.py` | وضعیتِ egress برای صفحهٔ تنظیمات، کارت‌های صندوق و نودِ GPU (بدونِ هیچ رمزی). |
 | `tasks.py` | بررسیِ سلامتِ زمان‌بندی‌شدهٔ سرویس‌هایی که از پراکسی می‌روند (تا VPNِ مرده زود دیده شود). |
 | `urls.py` | مسیرهای URLِ این اپ (به urls اصلی include می‌شود) (اپ «egress»). استفاده‌کننده‌ها: config/urls.py. |
-| `views.py` | The API of the «پراکسی و VPN» settings page (staff only) and the one endpoint the GPU node reads. |
+| `views.py` | APIِ صفحهٔ تنظیماتِ «پراکسی و VPN» (فقط کارکنان) و تنها نقطه‌ای که نودِ GPU می‌خواند. |
 
 ## مدل‌های دیتابیس
 
 - `EgressProxy` — یک پراکسی/VPNِ خروجی (نوع، میزبان، پورت، کاربر/رمز) که سرویس‌های NM می‌توانند ترافیکِ خروجی‌شان
-- `EgressSwitch` — The master switch (one row, pk=1): off = EVERY service goes direct, whatever the table says. The table is kept, so switching it on
-- `EgressRoute` — One row per catalogue service: through which proxy does it leave? No proxy = direct (the default).
+- `EgressSwitch` — کلیدِ اصلی (یک ردیف، pk=1): خاموش = همهٔ سرویس‌ها مستقیم می‌روند، جدول هرچه باشد؛ جدول نگه داشته می‌شود.
+- `EgressRoute` — یک ردیف به‌ازای هر سرویسِ کاتالوگ: از کدام پراکسی بیرون برود؟ بدونِ پراکسی = مستقیم (پیش‌فرض).
 
 > تغییرِ مدل یعنی مهاجرت: `cd backend && ../venv/bin/python manage.py makemigrations <app>` سپس `migrate`؛ پیش از مهاجرتِ دیتابیسِ زنده نسخهٔ پشتیبان بگیرید.
 

@@ -52,7 +52,7 @@ def make_fetcher() -> SafeFetcher:
 
 
 def _err(errors: list[dict], field: str, code: str, message: str) -> None:
-    """تابعِ «err»
+    """یک خطای اعتبارسنجی (فیلد، کد، پیام) به errors اضافه می‌کند.
 
     ورودی: errors, field, code, message؛ خروجی: None.
     """
@@ -153,7 +153,7 @@ def create_job(user, data: Mapping) -> DiscoveryJob:
 
 
 def _path(job_id: int) -> str:
-    """تابعِ «path»
+    """مسیرِ فایلِ نتیجهٔ کارِ جست‌وجوی job_id.
 
     ورودی: job_id؛ خروجی: str.
     """
@@ -192,7 +192,7 @@ def _load(job: DiscoveryJob) -> list[dict] | None:
 
 
 def _fail(job: DiscoveryJob, message: str) -> str:
-    """تابعِ «fail»
+    """کارِ جست‌وجو را با پیامِ message ناموفق علامت می‌زند و پیام را برمی‌گرداند.
 
     ورودی: job, message؛ خروجی: str.
     """

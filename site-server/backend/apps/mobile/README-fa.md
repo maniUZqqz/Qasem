@@ -31,23 +31,23 @@
 | `telegram_provider.py` | جست‌وجوی تلگرامیِ تماس‌گیرنده با MTProto رسمی (Telethon) و با حسابِ تلگرامِ خودِ مالک. |
 | `urls.py` | مسیرهای /api/v1/mobile/ (قرارداد در مخزنِ NM-Mobile). |
 | `views.py` | APIِ موبایل (/api/v1/mobile/…): نقطه‌هایی که گوشی (با توکنِ دستگاه) و در جاهای مشخص پنل (کارمند) استفاده می‌کند. |
-| `views_admin.py` | Panel side of NM-Mobile («دستگاه‌های موبایل»): devices, SMS queue, opt-outs, approvals, calls, prices, settings, Telegram link. |
+| `views_admin.py` | سمتِ پنلِ NM-Mobile («دستگاه‌های موبایل»): دستگاه‌ها، صفِ پیامک، فهرستِ «دیگر پیام نده»، تأییدها، تماس‌ها، قیمت‌ها، تنظیمات و اتصالِ تلگرام. |
 
 ## مدل‌های دیتابیس
 
 - `MobileSettings` — تنظیماتِ سراسریِ اپِ موبایل (پیامک فعال؟ بارگذاریِ تماس؟ ASR؟ سقف‌های ارسال در ساعت/روز).
 - `MobileDevice` — یک گوشیِ جفت‌شده (uid، کاربر، نام، مدل، نسخهٔ اندروید) با وضعیتِ فعال/آنلاین.
-- `MobileActionLog` — Every action taken from a phone or the panel: who, from which device, what, and how it ended.
-- `SmsOptOut` — Global «never message again» list. A number replies لغو / stop once and is never messaged again.
-- `SmsCampaignApproval` — A human said yes to a marketing campaign. Marketing SMS can only come from a campaign with an active row here.
+- `MobileActionLog` — هر کنشی که از گوشی یا پنل انجام شده: چه کسی، از کدام دستگاه، چه، و با چه پایانی.
+- `SmsOptOut` — فهرستِ سراسریِ «دیگر پیام نده»؛ یک شماره با پاسخِ «لغو/stop» برای همیشه از پیام‌دادن حذف می‌شود.
+- `SmsCampaignApproval` — تأییدِ انسان برای یک کمپینِ بازاریابی؛ پیامکِ بازاریابی فقط از کمپینی می‌آید که اینجا ردیفِ فعال دارد.
 - `SmsMessage` — یک پیامکِ خروجی در صف (شمارهٔ مقصد، متن، نوع، کلیدِ idempotency).
 - `SmsInbound` — یک پیامکِ دریافتیِ گزارش‌شده توسطِ گوشی.
-- `MobileContact` — Contacts the user explicitly chose to sync from the phone (used only for caller identification).
-- `MobileCallConsent` — Consent to record this person. NM's rule (same as «بازاریابی تلفنی»): no consent row, no stored recording.
+- `MobileContact` — مخاطب‌هایی که کاربر صریحاً از گوشی همگام کرده (فقط برای شناساییِ تماس‌گیرنده).
+- `MobileCallConsent` — رضایت برای ضبطِ این شخص؛ قاعدهٔ NM (مثلِ «بازاریابی تلفنی»): بدونِ ردیفِ رضایت، ضبطی نگه داشته نمی‌شود.
 - `MobileCall` — یک تماسِ ثبت‌شده توسطِ گوشی (شماره، دستگاه، ضبط، رونویسی).
-- `ProductPricing` — Owner-editable inputs for the no-loss floor price. All optional; nothing is invented when empty.
-- `LookupTicket` — One authorization to look up ONE number on ONE platform. Single use, 10 minutes.
-- `ProfileLookup` — One row per lookup (history, not just the latest). Only what a normal user of the platform sees.
+- `ProductPricing` — ورودی‌های قابل‌ویرایشِ مالک برای کفِ قیمتِ بی‌زیان؛ همه اختیاری، و در حالتِ خالی چیزی ساخته نمی‌شود.
+- `LookupTicket` — یک مجوز برای جست‌وجوی یک شماره در یک پلتفرم؛ یک‌بارمصرف و ۱۰ دقیقه‌ای.
+- `ProfileLookup` — یک ردیف به‌ازای هر جست‌وجو (تاریخچه، نه فقط آخرین)؛ فقط آنچه کاربرِ عادیِ پلتفرم می‌بیند.
 
 > تغییرِ مدل یعنی مهاجرت: `cd backend && ../venv/bin/python manage.py makemigrations <app>` سپس `migrate`؛ پیش از مهاجرتِ دیتابیسِ زنده نسخهٔ پشتیبان بگیرید.
 

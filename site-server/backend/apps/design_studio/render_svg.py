@@ -18,7 +18,7 @@ CSS_FAMILY = {"vazirmatn": "Vazirmatn", "estedad": "Estedad", "lalezar": "Laleza
 
 
 def _n(v: float) -> str:
-    """تابعِ «n»
+    """عدد را برای SVG کوتاه می‌نویسد (دو رقمِ اعشار، بی‌صفرِ زائد).
 
     ورودی: v؛ خروجی: str.
     """
@@ -27,7 +27,7 @@ def _n(v: float) -> str:
 
 
 def _data_uri(im: Image.Image, quality: int = 82) -> str:
-    """تابعِ «data uri»
+    """تصویرِ Pillow را به data URI (JPEG یا PNG شفاف) تبدیل می‌کند.
 
     ورودی: im, quality=82؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: _element.

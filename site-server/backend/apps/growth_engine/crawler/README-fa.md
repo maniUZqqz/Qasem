@@ -12,11 +12,11 @@
 |---|---|
 | `admin.py` | ادمینِ خزنده (crawler): ماموریت‌ها (CrawlMission)، اجراها (CrawlRun) و کارها (CrawlTask). |
 | `apps.py` | پیکربندیِ AppConfig این اپ در Django (اپ «growth_engine/crawler»). |
-| `models.py` | مشتری‌یاب (the customer finder): a general crawling tool on top of the Growth Engine. |
+| `models.py` | «مشتری‌یاب»: ابزارِ عمومیِ خزش روی موتورِ رشد؛ مدل‌های ماموریت، اجرا، کار، لاگ، کاندیدا و یافته. |
 | `presets.py` | آنچه می‌شود جست‌وجو کرد: نوع‌های کسب‌وکار (با واژه‌های لازم برای همهٔ منبع‌ها) و ماموریت‌های آماده. |
 | `tasks.py` | تسک‌های Celeryِ یابنده: اجرای خزش و «tick» دوره‌ای که همه‌چیز را خودکار پیش می‌برد. |
 | `urls.py` | مسیرهای URLِ این اپ (به urls اصلی include می‌شود) (اپ «growth_engine/crawler»). استفاده‌کننده: از طریقِ include در urlهای بالادستی به مسیرها وصل می‌شود. |
-| `views.py` | مشتری‌یاب API - mounted under /api/v1/growth/finder/ (``crawler/urls.py``). Staff only, like the rest of the Growth Engine. |
+| `views.py` | APIِ مشتری‌یاب — زیرِ /api/v1/growth/finder/ (crawler/urls.py)؛ فقط کارکنان، مثلِ بقیهٔ موتورِ رشد. |
 
 زیرپوشه‌ها:
 
@@ -26,17 +26,17 @@
 
 ## مدل‌های دیتابیس
 
-- `CrawlMission` — The saved brief: whom to find, where, from which sources, how often. One mission = one repeatable search.
-- `CrawlRun` — One execution of a mission. ``status`` is the shared job vocabulary; ``paused`` / ``stage`` / ``message`` say more.
-- `CrawlTask` — One unit of the plan: a search query, a map query, a directory page, a website, an Instagram page.
-- `CrawlLog` — The run's diary, newest last. Capped per run (``runner.MAX_LOG_ROWS``) so a huge crawl cannot fill the database.
-- `CrawlCandidate` — A business as the sources described it, merged across sources, before (and after) it becomes a lead.
-- `CandidateKey` — An identity key of a candidate (phone, domain, handle, OSM object, name+place ...): two candidates of one run that
-- `FetchCache` — The page cache: the same URL is not downloaded twice within ``expires_at`` (one run, or the next run of the same mission).
-- `CrawlFinding` — «این لید برای این مأموریت چقدر مناسب است» - a lead can be a good fit for one mission and a poor one for another, so the
-- `LeadInsight` — What the crawler knows about a lead beyond the Growth Engine's own columns: where it is on the map, when it is open.
+- `CrawlMission` — بریفِ ذخیره‌شده: چه کسی را پیدا کنیم، کجا، از کدام منبع‌ها و هر چند وقت؛ یک ماموریت = یک جست‌وجوی تکرارپذیر.
+- `CrawlRun` — یک بار اجرای ماموریت؛ status واژگانِ مشترکِ کارهاست و paused/stage/message جزئیاتِ بیشتر می‌دهند.
+- `CrawlTask` — یک واحد از برنامه: یک پرس‌وجوی جست‌وجو یا نقشه، یک صفحهٔ دایرکتوری، یک وب‌سایت یا یک صفحهٔ اینستاگرام.
+- `CrawlLog` — دفترچهٔ اجرا، تازه‌ترین در آخر؛ برای هر اجرا سقف دارد (runner.MAX_LOG_ROWS) تا خزشِ بزرگ دیتابیس را پر نکند.
+- `CrawlCandidate` — کسب‌وکار همان‌طور که منبع‌ها توصیف کردند، ادغام‌شده میانِ منبع‌ها، پیش از (و پس از) تبدیل به سرنخ.
+- `CandidateKey` — کلیدِ هویتیِ یک کاندیدا (تلفن، دامنه، هندل، شیءِ OSM، نام+مکان…): دو کاندیدای یک اجرا که کلیدِ یکسان دارند یکی حساب می‌شوند.
+- `FetchCache` — کشِ صفحه‌ها: یک نشانی در بازهٔ expires_at (یک اجرا یا اجرای بعدیِ همان ماموریت) دو بار دانلود نمی‌شود.
+- `CrawlFinding` — «این سرنخ برای این ماموریت چقدر مناسب است»: امتیاز و یافته‌های هر جفتِ (سرنخ، ماموریت).
+- `LeadInsight` — آنچه خزنده دربارهٔ یک سرنخ می‌داند، فراتر از ستون‌های خودِ موتورِ رشد: جای آن روی نقشه، ساعتِ بازبودن و…
 - `LeadReminder` — A follow-up: «زنگ بزن»، «دوباره پیام بده» on a date.
-- `OutreachDraft` — A drafted message for one lead on one channel, in the mission's brand voice. Written by the system, approved by a person.
+- `OutreachDraft` — پیش‌نویسِ پیام برای یک سرنخ در یک کانال، به لحنِ برندِ ماموریت؛ سیستم می‌نویسد، آدم تأیید می‌کند.
 
 > تغییرِ مدل یعنی مهاجرت: `cd backend && ../venv/bin/python manage.py makemigrations <app>` سپس `migrate`؛ پیش از مهاجرتِ دیتابیسِ زنده نسخهٔ پشتیبان بگیرید.
 

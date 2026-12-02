@@ -131,7 +131,7 @@ _SKIP_EXTENSIONS = (".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".
 
 
 def _path_segments(url: str) -> list[str]:
-    """تابعِ «path segments»
+    """بخش‌های مسیرِ نشانی را (بدونِ رمزگذاریِ درصدی، حروفِ کوچک) برمی‌گرداند.
 
     ورودی: url؛ خروجی: list[str].
     فراخوانی‌شده از: همین فایل: classify_link.
@@ -172,14 +172,14 @@ def contact_form_key(url: str) -> str:
 
 
 def same_host(a: str, b: str) -> bool:
-    """تابعِ «same host»
+    """آیا دو نشانی به یک میزبان اشاره دارند؟ (بدونِ www و با حروفِ کوچک)
 
     ورودی: a, b؛ خروجی: bool.
     فراخوانی‌شده از: همین فایل: parse_page؛ فایل‌های دیگر:
     growth_engine/extraction/services/crawler.py؛ آزمون‌ها.
     """
     def key(u: str) -> str:
-        """تابعِ «key»
+        """کلیدِ مقایسهٔ میزبانِ نشانی (حروفِ کوچک، بدونِ www).
 
         ورودی: u؛ خروجی: str.
         """
@@ -190,7 +190,7 @@ def same_host(a: str, b: str) -> bool:
 
 
 def _usable_href(href: str) -> bool:
-    """تابعِ «usable href»
+    """آیا href قابلِ پیگیری است؟ (نه mailto/javascript/لنگر و…)
 
     ورودی: href؛ خروجی: bool.
     فراخوانی‌شده از: همین فایل: parse_page؛ فایل‌های دیگر:
@@ -219,7 +219,7 @@ _LINKEDIN_OK = {"company", "in", "showcase", "school"}
 
 
 def _host(url: str) -> str:
-    """تابعِ «host»
+    """میزبانِ نشانی را با حروفِ کوچک برمی‌گرداند.
 
     ورودی: url؛ خروجی: str.
     """
@@ -306,7 +306,7 @@ _CITY_SPLITS = {
 
 
 def _city_pattern(name: str) -> re.Pattern:
-    """تابعِ «city pattern»
+    """الگوی regexِ شهر را از نام و نام‌های دیگرش می‌سازد.
 
     ورودی: name؛ خروجی: re.Pattern.
     فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/engine/place.py.
@@ -357,7 +357,7 @@ def _flatten_jsonld(node) -> list[dict]:
 
 
 def _jsonld_nodes(soup) -> list[dict]:
-    """تابعِ «jsonld nodes»
+    """گره‌های JSON-LDِ صفحه را به فهرستِ dict برمی‌گرداند.
 
     ورودی: soup؛ خروجی: list[dict].
     فراخوانی می‌کند: _flatten_jsonld.
@@ -443,7 +443,7 @@ class _Collector:
             self.items[identity] = finding
 
     def contact(self, field_name: str, raw: str, confidence: int, evidence: str, label: str = "") -> None:
-        """تابعِ «contact»
+        """یک راهِ تماسِ یافته را با اطمینان و شاهد ثبت می‌کند (واتس‌اپ ⇒ نوعِ تلفن).
 
         ورودی: field_name, raw, confidence, evidence, label=''؛ خروجی: None.
         فراخوانی می‌کند: self.add.
@@ -590,7 +590,7 @@ def parse_page(html: str, url: str, kind: str = "home") -> PageResult:
 
 
 def _meta(soup, attr: str, name: str) -> str:
-    """تابعِ «meta»
+    """محتوای تگِ meta (بر پایهٔ attr و name) را برمی‌گرداند؛ نبود ⇒ رشتهٔ خالی.
 
     ورودی: soup, attr, name؛ خروجی: str.
     """
@@ -615,7 +615,7 @@ def _is_contact_form(form) -> bool:
 
 
 def _plausible_address(text: str) -> bool:
-    """تابعِ «plausible address»
+    """آیا متن شبیهِ یک نشانی است؟ (حداقل طول و چند حرف)
 
     ورودی: text؛ خروجی: bool.
     فراخوانی‌شده از: همین فایل: parse_page, _scan_addresses.

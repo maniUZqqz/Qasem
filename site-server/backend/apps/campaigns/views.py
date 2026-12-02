@@ -34,7 +34,7 @@ _CONTENT_FIELDS = ("product_id", "poster_id", "product_image_id", "caption_id", 
 
 
 def _content_signature(campaign) -> tuple:
-    """تابعِ «content signature»
+    """امضای محتوای کمپین: تاپلِ مقدارِ فیلدهای محتوایی؛ برای تشخیصِ تغییرِ محتوا بعد از تأیید.
 
     ورودی: campaign؛ خروجی: tuple.
     """
@@ -42,13 +42,11 @@ def _content_signature(campaign) -> tuple:
 
 
 class CampaignViewSet(viewsets.ModelViewSet):
-    """ViewSetِ کمپین‌ها: فهرست/ساخت/ویرایش + اکشن‌های approve/reject/publish.
-
-    متدها: get_queryset, perform_create, _invalid_transition, approve, reject, update, publish.
-    مسیر: GET / POST /api/v1/campaigns/ ؛ GET / PUT / PATCH / DELETE /api/v1/campaigns/<pk>/ ؛ POST
-    /api/v1/campaigns/<pk>/approve/ (+2).
-    serializer_class = CampaignSerializer.
-    """
+    """ViewSetِ کمپین‌ها: فهرست/ساخت/ویرایش + اکشن‌های approve/reject/publish."""
+    # متدها: get_queryset, perform_create, _invalid_transition, approve, reject, update, publish.
+    # مسیر: GET / POST /api/v1/campaigns/ ؛ GET / PUT / PATCH / DELETE /api/v1/campaigns/<pk>/ ؛ POST
+    # /api/v1/campaigns/<pk>/approve/ (+2).
+    # serializer_class = CampaignSerializer.
     serializer_class = CampaignSerializer
 
     def get_queryset(self):
@@ -77,7 +75,7 @@ class CampaignViewSet(viewsets.ModelViewSet):
         serializer.save(store=product.store)
 
     def _invalid_transition(self, campaign, target):
-        """تابعِ «invalid transition»
+        """پاسخِ خطای «انتقالِ وضعیتِ نامجاز» برای تغییرِ وضعیتِ کمپین به target.
 
         ورودی: campaign, target؛ خروجی: Response(…).
         فراخوانی‌شده از: متدهای همین کلاس: approve, reject.
@@ -94,13 +92,11 @@ class CampaignViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
-        """اکشنِ سفارشیِ ViewSet: «approve»
-
-        مسیر: POST /api/v1/campaigns/<pk>/approve/.
-        ورودی: request, pk=None؛ خروجی: Response(…) | self._invalid_transition(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: self._invalid_transition.
-        """
+        """اکشنِ «تأییدِ کمپین»: فقط از وضعیت‌های تأییدِ مجاز، کمپین را «تأییدشده» می‌کند (وگرنه خطا)."""
+        # مسیر: POST /api/v1/campaigns/<pk>/approve/.
+        # ورودی: request, pk=None؛ خروجی: Response(…) | self._invalid_transition(…).
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: self._invalid_transition.
         campaign = self.get_object()
         allowed = {
             Campaign.ApprovalState.DRAFT,
@@ -115,13 +111,11 @@ class CampaignViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"])
     def reject(self, request, pk=None):
-        """اکشنِ سفارشیِ ViewSet: «reject»
-
-        مسیر: POST /api/v1/campaigns/<pk>/reject/.
-        ورودی: request, pk=None؛ خروجی: Response(…) | self._invalid_transition(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: self._invalid_transition.
-        """
+        """اکشنِ «ردِ کمپین»: فقط از وضعیت‌های تأییدِ مجاز، کمپین را «ردشده» می‌کند (وگرنه خطا)."""
+        # مسیر: POST /api/v1/campaigns/<pk>/reject/.
+        # ورودی: request, pk=None؛ خروجی: Response(…) | self._invalid_transition(…).
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: self._invalid_transition.
         campaign = self.get_object()
         allowed = {
             Campaign.ApprovalState.DRAFT,
@@ -156,12 +150,11 @@ class CampaignViewSet(viewsets.ModelViewSet):
     def publish(self, request, pk=None):
         """انتشارِ فوریِ کمپین: Job و PublishJob می‌سازد و تسکِ انتشار را در صف می‌گذارد؛ در حالتِ نامجاز
         خطا برمی‌گرداند.
-
-        مسیر: POST /api/v1/campaigns/<pk>/publish/.
-        ورودی: request, pk=None؛ خروجی: Response(…) | error.
-        مدل‌ها ⇐ نوشتن: Job، PublishJob.
-        اثر جانبی: نوشتن در دیتابیس.
         """
+        # مسیر: POST /api/v1/campaigns/<pk>/publish/.
+        # ورودی: request, pk=None؛ خروجی: Response(…) | error.
+        # مدل‌ها ⇐ نوشتن: Job، PublishJob.
+        # اثر جانبی: نوشتن در دیتابیس.
         campaign = self.get_object()
         if campaign.approval_state not in {
             Campaign.ApprovalState.APPROVED,
@@ -277,7 +270,7 @@ class CampaignScheduleView(APIView):
 
     @staticmethod
     def _error(code, message, http=status.HTTP_400_BAD_REQUEST):
-        """تابعِ «error»
+        """پاسخِ خطای هم‌شکلِ {error: {code, message}} با کدِ HTTP (پیش‌فرض ۴۰۰).
 
         ورودی: code, message, http=…؛ خروجی: Response(…).
         فراخوانی‌شده از: متدهای همین کلاس: post.
@@ -285,13 +278,11 @@ class CampaignScheduleView(APIView):
         return Response({"error": {"code": code, "message": message}}, status=http)
 
     def post(self, request, pk):
-        """زمان‌بندیِ انتشارِ کمپین در یک زمانِ آینده (خواندنِ زمان، ساختِ PublishJobهای زمان‌بندی‌شده).
-
-        مسیر: POST /api/v1/campaigns/<int:pk>/schedule/.
-        ورودی: request, pk؛ خروجی: Response(…) | self._error(…).
-        مدل‌ها ⇐ خواندن: Campaign.
-        فراخوانی می‌کند: self._error.
-        """
+        """زمان‌بندیِ انتشارِ کمپین در یک زمانِ آینده (خواندنِ زمان، ساختِ PublishJobهای زمان‌بندی‌شده)."""
+        # مسیر: POST /api/v1/campaigns/<int:pk>/schedule/.
+        # ورودی: request, pk؛ خروجی: Response(…) | self._error(…).
+        # مدل‌ها ⇐ خواندن: Campaign.
+        # فراخوانی می‌کند: self._error.
         from django.db import transaction
         from django.utils.dateparse import parse_datetime
 
@@ -366,12 +357,10 @@ class ScheduledPublishesView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """فهرستِ انتشارهای زمان‌بندی‌شدهٔ یک فروشگاه که هنوز نرفته‌اند.
-
-        مسیر: GET /api/v1/stores/<int:store_id>/scheduled/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: PublishJob.
-        """
+        """فهرستِ انتشارهای زمان‌بندی‌شدهٔ یک فروشگاه که هنوز نرفته‌اند."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/scheduled/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: PublishJob.
         from apps.stores import access
 
         store = access.get_store(request.user, store_id, access.CAMPAIGNS, write=False)
@@ -422,11 +411,9 @@ class PerformanceView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """پاسخ به درخواستِ GET
-
-        مسیر: GET /api/v1/stores/<int:store_id>/performance/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        """
+        """GET: عملکردِ واقعیِ انتشارهای یک فروشگاه (آنچه منتشر شد و نتیجه‌اش)؛ نیازمندِ دسترسیِ «تحلیل»."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/performance/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
         from apps.stores import access
 
         from . import learning

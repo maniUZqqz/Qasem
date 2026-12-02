@@ -28,9 +28,9 @@
 - `LeadTag` — برچسبِ سرنخ (نام، کلیدِ یکتا و رنگ).
 - `Lead` — سرنخِ فروش (کسب‌وکار): نام، وب‌سایت، اینستاگرام، دسته، توضیح، مرحله و …؛ save کلیدِ یکتای نام را
 - `ContactPoint` — یک راهِ تماسِ سرنخ (تلفن/ایمیل/…)؛ مقدارِ نرمال‌شده و برچسب و اولیه‌بودن.
-- `BusinessProfile` — Structured facts about the business, filled by hand now and by extraction later.
+- `BusinessProfile` — واقعیت‌های ساخت‌یافته دربارهٔ کسب‌وکار؛ فعلاً دستی پر می‌شود و بعداً با استخراج.
 - `LeadNote` — یادداشتِ یک کاربر روی سرنخ.
-- `LeadActivity` — One thing that happened to a lead. Append-only: it is the lead's history.
+- `LeadActivity` — یک اتفاق برای یک سرنخ؛ فقط‌افزودنی: تاریخچهٔ سرنخ.
 
 > تغییرِ مدل یعنی مهاجرت: `cd backend && ../venv/bin/python manage.py makemigrations <app>` سپس `migrate`؛ پیش از مهاجرتِ دیتابیسِ زنده نسخهٔ پشتیبان بگیرید.
 

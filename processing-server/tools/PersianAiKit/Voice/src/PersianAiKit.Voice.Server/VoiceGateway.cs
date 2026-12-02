@@ -1,3 +1,5 @@
+// VoiceGateway.cs - پلِ «کیتِ هوش مصنوعیِ فارسی» به سرویسِ صدای پایتونی (voice/gateway.py): گفتارِ طبیعی، کلونِ صدا و صدای هر چیز.
+// اگر نشانیِ سرویس روی همین کامپیوتر باشد و بالا نباشد، کیت خودش آن را اجرا می‌کند و با خودش می‌بندد (راهنما: VOICE-SETUP.md).
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;

@@ -7,7 +7,7 @@ from ..models import GrowthSettings, SuppressionEntry
 
 
 def block() -> dict:
-    """تابعِ «block»
+    """بلوکِ «انطباق» داشبوردِ رشد: وضعِ توقفِ اضطراری، سقف و مصرفِ امروز.
 
     خروجی: dict.
     مدل‌ها ⇐ خواندن: SuppressionEntry.

@@ -59,7 +59,7 @@ class CampaignTaskSerializer(serializers.ModelSerializer):
 
 
 def _campaign(user, pk, permission=access.CAMPAIGNS, write=True):
-    """تابعِ «campaign»
+    """کمپینِ pk را با بررسیِ دسترسیِ فروشگاه (permission، write) برمی‌دارد؛ نبود ⇒ ۴۰۴.
 
     ورودی: user, pk, permission=access.CAMPAIGNS, write=True؛ خروجی: campaign.
     مدل‌ها ⇐ خواندن: Campaign.
@@ -97,7 +97,7 @@ def _clean_due(value):
 
 
 def _bad_due():
-    """تابعِ «bad due»
+    """پاسخِ ۴۰۰ برای تاریخِ سررسیدِ نامعتبر.
 
     خروجی: Response(…).
     """
@@ -123,7 +123,7 @@ def _clean_priority(value):
 
 
 def _bad_priority():
-    """تابعِ «bad priority»
+    """پاسخِ ۴۰۰ برای اولویتِ نامعتبر.
 
     خروجی: Response(…).
     """
@@ -139,12 +139,10 @@ class CampaignBoardView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, pk):
-        """بوردِ کارهای یک کمپین: ستون‌ها و کارهای هر ستون با مسئول و سررسید.
-
-        مسیر: GET /api/v1/campaigns/<int:pk>/board/.
-        ورودی: request, pk؛ خروجی: Response(…).
-        فراخوانی می‌کند: _campaign.
-        """
+        """بوردِ کارهای یک کمپین: ستون‌ها و کارهای هر ستون با مسئول و سررسید."""
+        # مسیر: GET /api/v1/campaigns/<int:pk>/board/.
+        # ورودی: request, pk؛ خروجی: Response(…).
+        # فراخوانی می‌کند: _campaign.
         campaign = _campaign(request.user, pk, write=False)
         data = board(campaign)
         return Response({
@@ -229,24 +227,21 @@ class CampaignBoardView(APIView):
 
 
 class CampaignTaskView(APIView):
-    """ویرایش (PATCH) و حذفِ (DELETE) یک کارِ بوردِ کمپین.
-
-    متدها: patch, delete.
-    مسیر: DELETE / PATCH /api/v1/campaigns/<int:pk>/board/<int:task_id>/.
-    permission_classes = [IsAuthenticated].
-    """
+    """ویرایش (PATCH) و حذفِ (DELETE) یک کارِ بوردِ کمپین."""
+    # متدها: patch, delete.
+    # مسیر: DELETE / PATCH /api/v1/campaigns/<int:pk>/board/<int:task_id>/.
+    # permission_classes = [IsAuthenticated].
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, pk, task_id):
         """ویرایشِ جزئیِ یک کارِ بورد (عنوان/اولویت/سررسید/مسئول)؛ اولویت و تاریخِ نامعتبر با خطای ۴۰۰ رد
         می‌شود.
-
-        مسیر: PATCH /api/v1/campaigns/<int:pk>/board/<int:task_id>/.
-        ورودی: request, pk, task_id؛ خروجی: Response(…) | _bad_priority(…) | _bad_due(…).
-        مدل‌ها ⇐ خواندن: User.
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: _campaign, _clean_due, _bad_due, _clean_priority, _bad_priority.
         """
+        # مسیر: PATCH /api/v1/campaigns/<int:pk>/board/<int:task_id>/.
+        # ورودی: request, pk, task_id؛ خروجی: Response(…) | _bad_priority(…) | _bad_due(…).
+        # مدل‌ها ⇐ خواندن: User.
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: _campaign, _clean_due, _bad_due, _clean_priority, _bad_priority.
         campaign = _campaign(request.user, pk)
         task = get_object_or_404(CampaignTask, pk=task_id, campaign=campaign)
 
@@ -315,13 +310,11 @@ class CampaignTaskView(APIView):
         return Response(CampaignTaskSerializer(task).data)
 
     def delete(self, request, pk, task_id):
-        """پاسخ به درخواستِ DELETE
-
-        مسیر: DELETE /api/v1/campaigns/<int:pk>/board/<int:task_id>/.
-        ورودی: request, pk, task_id؛ خروجی: Response(…).
-        اثر جانبی: نوشتن در دیتابیس.
-        فراخوانی می‌کند: _campaign.
-        """
+        """DELETE: یک کارِ بوردِ کمپین را حذف می‌کند (۲۰۴)؛ کار باید مالِ همین کمپین باشد."""
+        # مسیر: DELETE /api/v1/campaigns/<int:pk>/board/<int:task_id>/.
+        # ورودی: request, pk, task_id؛ خروجی: Response(…).
+        # اثر جانبی: نوشتن در دیتابیس.
+        # فراخوانی می‌کند: _campaign.
         campaign = _campaign(request.user, pk)
         get_object_or_404(CampaignTask, pk=task_id, campaign=campaign).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -341,12 +334,10 @@ class StorePlannedView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
-        """کارهای برنامه‌ریزی‌شدهٔ همهٔ کمپین‌های یک فروشگاه (نمای تقویمی/فهرستی).
-
-        مسیر: GET /api/v1/stores/<int:store_id>/planned/.
-        ورودی: request, store_id؛ خروجی: Response(…).
-        مدل‌ها ⇐ خواندن: CampaignTask.
-        """
+        """کارهای برنامه‌ریزی‌شدهٔ همهٔ کمپین‌های یک فروشگاه (نمای تقویمی/فهرستی)."""
+        # مسیر: GET /api/v1/stores/<int:store_id>/planned/.
+        # ورودی: request, store_id؛ خروجی: Response(…).
+        # مدل‌ها ⇐ خواندن: CampaignTask.
         store = access.get_store(request.user, store_id, access.CAMPAIGNS, write=False)
         rows = (
             CampaignTask.objects

@@ -40,7 +40,7 @@ class StoreInfo:
         return cls(name=store.name, kit=k, contacts=brand.contacts(store), has_logo=k["has_logo"], persona=k["persona"], store=store)
 
     def kit_for(self, settings: dict) -> dict:
-        """تابعِ «kit for»
+        """کیتِ برندِ فروشگاه را برمی‌گرداند؛ اگر فروشگاه نباشد از تنظیمات (settings) یک کیتِ پیش‌فرض می‌سازد.
 
         ورودی: settings؛ خروجی: dict.
         """
@@ -50,7 +50,7 @@ class StoreInfo:
 
 
 def _jalali_season(now=None) -> str:
-    """تابعِ «jalali season»
+    """فصلِ شمسیِ تاریخِ now (یا امروز) را به‌صورتِ متن برمی‌گرداند.
 
     ورودی: now=None؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: default_pages؛ فایل‌های دیگر: design_studio/deck_doc.py.
@@ -181,7 +181,7 @@ def build_scene(data: dict, info: StoreInfo, src: images.ImageSource | None = No
 
 
 def bookmarks(sc: dict) -> list[tuple[str, int, int]]:
-    """تابعِ «bookmarks»
+    """فهرستِ نشانک‌های (bookmark) PDF را از صفحه‌های صحنه می‌سازد: (عنوان، شمارهٔ صفحه، سطح).
 
     ورودی: sc؛ خروجی: list[tuple[str, int, int]].
     فراخوانی‌شده از: فایل‌های دیگر: design_studio/exports.py.

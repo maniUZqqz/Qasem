@@ -87,7 +87,7 @@ def ping(*tags: str) -> None:
         return
 
     def later():
-        """تابعِ «later»"""
+        """تابعِ داخلیِ ping: درخواستِ اطلاع‌دادن به سایت را در یک رشتهٔ پس‌زمینه اجرا می‌کند."""
         threading.Thread(
             target=_post, args=(url, secret, wanted), daemon=True
         ).start()

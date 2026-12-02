@@ -40,7 +40,7 @@ class UnknownProvider(Exception):
 
 
 def provider_or_404(key: str) -> SearchProvider:
-    """تابعِ «provider or 404»
+    """ارائه‌دهندهٔ key را برمی‌گرداند؛ ناشناخته ⇒ ۴۰۴.
 
     ورودی: key؛ خروجی: SearchProvider.
     خطا: UnknownProvider.
@@ -53,7 +53,7 @@ def provider_or_404(key: str) -> SearchProvider:
 
 
 def row_for(key: str) -> ProviderConfig | None:
-    """تابعِ «row for»
+    """ردیفِ تنظیماتِ ذخیره‌شدهٔ ارائه‌دهنده را برمی‌گرداند؛ نبود ⇒ None.
 
     ورودی: key؛ خروجی: ProviderConfig | None.
     مدل‌ها ⇐ خواندن: ProviderConfig.
@@ -71,7 +71,7 @@ def effective(provider: SearchProvider) -> tuple[bool, dict, dict]:
 
 
 def readiness(provider: SearchProvider) -> tuple[bool, str]:
-    """تابعِ «readiness»
+    """آیا ارائه‌دهنده آماده است؟ (آماده‌؟، دلیلِ آماده‌نبودن)
 
     ورودی: provider؛ خروجی: tuple[bool, str].
     فراخوانی می‌کند: effective.
@@ -84,7 +84,7 @@ def readiness(provider: SearchProvider) -> tuple[bool, str]:
 
 
 def usage_today(row: ProviderConfig | None) -> int:
-    """تابعِ «usage today»
+    """شمارِ درخواست‌های ارائه‌دهنده در امروز را از ردیفش می‌خواند.
 
     ورودی: row؛ خروجی: int.
     فراخوانی‌شده از: همین فایل: snapshot.
@@ -94,7 +94,7 @@ def usage_today(row: ProviderConfig | None) -> int:
 
 
 def snapshot(provider: SearchProvider) -> dict:
-    """تابعِ «snapshot»
+    """وضعیتِ کاملِ یک ارائه‌دهنده (فعال، آمادگی، تنظیمات، مصرف) را برای API می‌سازد؛ رمزها نمی‌آیند.
 
     ورودی: provider؛ خروجی: dict.
     فراخوانی می‌کند: effective, row_for, usage_today.
@@ -118,7 +118,7 @@ def snapshot(provider: SearchProvider) -> dict:
 
 
 def snapshot_all() -> list[dict]:
-    """تابعِ «snapshot all»
+    """وضعیتِ همهٔ ارائه‌دهنده‌ها را برمی‌گرداند.
 
     خروجی: list[dict].
     فراخوانی می‌کند: snapshot.
@@ -288,7 +288,7 @@ def note_request_factory(provider: SearchProvider):
 
 
 def context_for(provider: SearchProvider, fetcher, cancelled) -> ProviderContext:
-    """تابعِ «context for»
+    """زمینهٔ اجرای ارائه‌دهنده (تنظیمات، رمزها، fetcher، لغو) را می‌سازد.
 
     ورودی: provider, fetcher, cancelled؛ خروجی: ProviderContext.
     فراخوانی می‌کند: effective, note_request_factory.

@@ -53,7 +53,7 @@ WHATSAPP_TAGS = ("contact:whatsapp", "whatsapp")
 
 
 def plan(spec: dict) -> list[TaskSpec]:
-    """تابعِ «plan»
+    """کارهای کشفِ OpenStreetMap را از نوع‌ها و شهرهای spec می‌سازد.
 
     ورودی: spec؛ خروجی: list[TaskSpec].
     """
@@ -91,7 +91,7 @@ def area_id(place: dict) -> int | None:
 
 
 def selectors_for(types: list[str]) -> list[tuple[str, str]]:
-    """تابعِ «selectors for»
+    """جفت‌های (کلید، مقدار)ِ OSM را برای نوع‌های کسب‌وکار بدونِ تکرار برمی‌گرداند.
 
     ورودی: types؛ خروجی: list[tuple[str, str]].
     فراخوانی‌شده از: همین فایل: execute؛ آزمون‌ها.
@@ -125,7 +125,7 @@ def build_query(selectors: list[tuple[str, str]], place: dict, limit: int, *, us
 
 
 def _first(tags: dict, names: tuple[str, ...]) -> list[str]:
-    """تابعِ «first»
+    """اولین تگ‌های موجود از میانِ names را (به‌صورتِ فهرست) برمی‌گرداند.
 
     ورودی: tags, names؛ خروجی: list[str].
     """
@@ -136,7 +136,7 @@ def _first(tags: dict, names: tuple[str, ...]) -> list[str]:
 
 
 def _address(tags: dict) -> str:
-    """تابعِ «address»
+    """نشانیِ کامل را از تگ‌های OSM (addr:*) می‌سازد.
 
     ورودی: tags؛ خروجی: str.
     """
@@ -187,7 +187,7 @@ def parse_elements(elements: list, *, city: str, allowed: list[str]) -> list[Fou
 
 
 def _geocode(ctx: SourceContext, city: str, country: str) -> dict:
-    """تابعِ «geocode»
+    """شهر/کشور را با سرویسِ geocode به مختصات تبدیل می‌کند (با مهلت و کش).
 
     ورودی: ctx, city, country؛ خروجی: dict.
     خطا: TaskFailed، RetryLater.
@@ -322,7 +322,7 @@ def _execute_nominatim(task, ctx: SourceContext) -> dict:
 
 
 def _f(v):
-    """تابعِ «f»
+    """مقدار را به float می‌رساند؛ نامعتبر ⇒ None.
 
     ورودی: v؛ خروجی: None | float(…).
     """

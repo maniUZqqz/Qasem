@@ -3,6 +3,13 @@
 سبکِ برند یک بار ذخیره می‌شود و «طراحِ خودکار» و طراحیِ گروهی پیش‌فرض از آن استفاده می‌کنند؛ هر طراحی می‌تواند آن را برای خودش عوض کند
 (``options.brand`` ِ طراحی، که روی سبکِ ذخیره‌شده می‌نشیند). هیچ‌چیزِ اینجا هوشِ مصنوعی صدا نمی‌زند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: empty_brand، clean، is_set، get_setting، ai_default، smart_offline، matting_model، stored_brand و 4 مورد
+# دیگر
+# وابسته به: photoedit.designer، photoedit.designer.colorx، photoedit.fontreg، photoedit.models
+# توسط: design_studio.brand، photoedit.batch، photoedit.designer.build، photoedit.designer.engine،
+# photoedit.matting_nodes، photoedit.views، photoedit.views_designer و 1 مورد دیگر
+# آزمون‌ها: photoedit.tests_r4
 from __future__ import annotations
 
 from . import fontreg
@@ -20,6 +27,9 @@ AI_COST = {"variants": 3, "fast": 1, "normal": 1 + 3 * 1, "best": 1 + 3 * 2, "ba
 
 
 def empty_brand() -> dict:
+    """برندِ خالی.
+    خروجی: dict.
+    """
     return {"colors": [], "heading_font": "", "body_font": "", "logo": {"mode": "store", "asset": None, "position": "", "size": 0.0}, "tone": ""}
 
 
@@ -60,11 +70,18 @@ def clean(data) -> dict:
 
 
 def is_set(b: dict) -> bool:
+    """آیا «تنظیم» برقرار است؟
+    ورودی: b: dict؛ خروجی: bool.
+    """
     return bool(b and (b.get("colors") or b.get("heading_font") or b.get("body_font") or b.get("tone") or (b.get("logo") or {}).get("position")
                        or (b.get("logo") or {}).get("size") or (b.get("logo") or {}).get("mode") not in (None, "store")))
 
 
 def get_setting(store) -> PhotoStoreSetting | None:
+    """گرفتنِ تنظیم.
+    ورودی: store؛ خروجی: PhotoStoreSetting | None.
+    برمی‌گرداند: PhotoStoreSetting.objects.filter (store=store).first ()
+    """
     return PhotoStoreSetting.objects.filter(store=store).first()
 
 
@@ -79,29 +96,46 @@ MATTING_MODELS = ("rvm", "u2netp", "isnet", "birefnet-lite")
 
 
 def smart_offline(store) -> str:
+    """هوشمند آفلاین.
+    ورودی: store؛ خروجی: str.
+    """
     s = get_setting(store)
     v = getattr(s, "smart_offline", "ask") if s is not None else "ask"
     return v if v in SMART_OFFLINE_CHOICES else "ask"
 
 
 def matting_model(store) -> str:
+    """مدلِ جداسازی پس‌زمینه.
+    ورودی: store؛ خروجی: str.
+    """
     s = get_setting(store)
     v = getattr(s, "matting_model", "rvm") if s is not None else "rvm"
     return v if v in MATTING_MODELS else "rvm"
 
 
 def stored_brand(store) -> dict:
+    """برندِ ذخیره‌شده.
+    ورودی: store؛ خروجی: dict.
+    """
     s = get_setting(store)
     return clean(s.brand) if s is not None else empty_brand()
 
 
 def public(store) -> dict:
+    """عمومی.
+    ورودی: store؛ خروجی: dict.
+    """
     b = stored_brand(store)
     return {"ai_assist": ai_default(store), "brand": b, "brand_set": is_set(b), "ai_cost": AI_COST, "positions": list(POSITIONS),
             "smart_offline": smart_offline(store), "matting_model": matting_model(store)}
 
 
 def save(store, data: dict) -> dict:
+    """ذخیره.
+    ورودی: store، data: dict؛ خروجی: dict.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: PhotoStoreSetting؛ فراخوانی‌ها: get_or_create، s.save،
+    public، clean.
+    """
     s, _ = PhotoStoreSetting.objects.get_or_create(store=store)
     if "ai_assist" in data:
         s.ai_assist = bool(data.get("ai_assist"))
@@ -138,6 +172,10 @@ def effective(store, options: dict | None) -> dict | None:
 
 
 def logo_asset(store, kit: dict | None) -> PhotoAsset | None:
+    """داراییِ لوگو.
+    ورودی: store، kit: dict | None؛ خروجی: PhotoAsset | None.
+    مدل‌ها: PhotoAsset.
+    """
     lg = (kit or {}).get("logo") or {}
     if lg.get("mode") == "asset" and lg.get("asset"):
         return PhotoAsset.objects.filter(store=store, pk=lg["asset"]).first()

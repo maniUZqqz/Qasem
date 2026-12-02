@@ -5,6 +5,9 @@ GRAPH = "testsrc2=s=640x360:r=30:d=2,format=yuv420p[vout]"
 
 
 def _available(node):
+    """در دسترس. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    """
     edit = (node.capabilities or {}).get("edit")
     if isinstance(edit, dict) and edit.get("render") is True:
         return True, ""
@@ -14,10 +17,17 @@ def _available(node):
 
 
 def _nvenc_expected(ctx) -> bool:
+    """تابعِ «nvenc expected». (داخلی)
+    ورودی: ctx؛ خروجی: bool.
+    """
     return bool((((ctx.caps.get("edit") or {}).get("nvenc")) or {}).get("h264"))
 
 
 def build(ctx):
+    """ساخت.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    فراخوانی‌ها: Spec.
+    """
     enc = {"cpu": ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"],
            "nvenc": ["-c:v", "h264_nvenc", "-preset", "p4", "-pix_fmt", "yuv420p"], "codec": "h264"}
     return Spec("edit.render", {"graph": GRAPH, "inputs": [], "texts": {}, "assets": {}, "fonts": [], "files": {}, "audio": False,
@@ -25,6 +35,10 @@ def build(ctx):
 
 
 def check(ctx, job):
+    """بررسی.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.meta، Verdict.passed، Verdict.failed، _nvenc_expected، job.outputs.
+    """
     outs = {o.get("name"): o for o in job.outputs()}
     out = outs.get("render.mp4")
     if not out or (out.get("size") or 0) < 3000:

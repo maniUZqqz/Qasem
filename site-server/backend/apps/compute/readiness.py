@@ -12,6 +12,12 @@
 
 `python manage.py node_readiness [--json]` و `GET /api/v1/compute/readiness/` (کارکنان) همین را می‌دهند.
 هر ردیف: {"key", "label", "state": ok|warn|fail|info, "detail"}؛ `ok` کلِ گزارش = هیچ ردیفِ fail نیست."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: mirror_names، package_rows، mirror_rows، download_rows، automation_rows، catalog_rows، node_rows، report
+# وابسته به: compute.autopilot، compute.models، compute.models_platform، compute.selftests، compute.services،
+# compute.updates
+# توسط: compute.management.commands.node_readiness، compute.tonight، compute.views_readiness
+# آزمون‌ها: compute.tests_catalog، compute.tests_morning، compute.tests_node_chain، compute.tests_readiness
 from __future__ import annotations
 
 import json
@@ -61,10 +67,18 @@ SITE_NAME = re.compile(r"3d/files/downloads/([A-Za-z0-9][A-Za-z0-9._-]{2,120}\.[
 
 
 def _row(key, label, state, detail="", **extra):
+    """ردیف. (داخلی)
+    ورودی: key، label، state، detail = «»، **extra؛ خروجی: dict.
+    برمی‌گرداند: {'key': key, 'label': label, 'state': state, 'detail': detail, **extra}
+    """
     return {"key": key, "label": label, "state": state, "detail": detail, **extra}
 
 
 def _version_of(processing: Path) -> str:
+    """نسخه. (داخلی)
+    ورودی: processing: Path؛ خروجی: str.
+    فراخوانی‌ها: read_text.
+    """
     try:
         for line in (processing / "agent.py").read_text(encoding="utf-8").splitlines():
             if line.startswith("VERSION = "):
@@ -84,6 +98,10 @@ def mirror_names(processing: Path) -> dict:
             continue
 
         def walk(o):
+            """پیمایش. (تودرتو)
+            ورودی: o.
+            فراخوانی‌ها: walk.
+            """
             if isinstance(o, dict):
                 for k in ("site", "from_site"):
                     if isinstance(o.get(k), str):
@@ -125,6 +143,10 @@ def mirror_names(processing: Path) -> dict:
 
 
 def package_rows(processing: Path) -> list:
+    """ردیف‌های بسته.
+    ورودی: processing: Path؛ خروجی: list.
+    فراخوانی‌ها: _version_of، U.current_manifest، _row، glob.
+    """
     rows = []
     try:
         manifest = U.current_manifest(max_age=60.0)
@@ -145,6 +167,10 @@ def package_rows(processing: Path) -> list:
 
 
 def mirror_rows(processing: Path) -> list:
+    """ردیف‌های آینه.
+    ورودی: processing: Path؛ خروجی: list.
+    فراخوانی‌ها: mirror_names، _row، U.list_downloads.
+    """
     have = {r["name"]: r["size"] for r in U.list_downloads()}
     names = mirror_names(processing)
     missing = sorted(n for n in names if n not in have)
@@ -158,6 +184,10 @@ def mirror_rows(processing: Path) -> list:
 
 
 def download_rows() -> list:
+    """دانلودِ ردیف‌ها.
+    خروجی: list.
+    فراخوانی‌ها: _row.
+    """
     cfg = ComputeSettings.get()
     if cfg.download_mode == "window":
         return [_row("download", "زمانِ دانلود", "info", "فقط در بازهٔ %s (وقتِ تهران) — ولی نصبِ نخستِ هر ویژگیِ requirements.d به بازه بسته نیست؛ "
@@ -166,6 +196,10 @@ def download_rows() -> list:
 
 
 def automation_rows() -> list:
+    """ردیف‌های خودکارسازی.
+    خروجی: list.
+    فراخوانی‌ها: _row.
+    """
     cfg = ComputeSettings.get()
     rows = []
     for key, label, on in (("auto_update", "به‌روزرسانیِ خودکارِ گره", cfg.auto_update), ("auto_selftest", "آزمونِ پذیرش پس از هر نسخهٔ تازه", cfg.auto_selftest),
@@ -176,6 +210,10 @@ def automation_rows() -> list:
 
 
 def catalog_rows() -> list:
+    """ردیف‌های فهرست.
+    خروجی: list.
+    فراخوانی‌ها: load_all، _row.
+    """
     from .selftests import REGISTRY, load_all
 
     load_all()
@@ -205,6 +243,11 @@ def _forecast(node: ComputeNode) -> dict:
 
 
 def node_rows(node: ComputeNode) -> list:
+    """ردیف‌های گره.
+    ورودی: node: ComputeNode؛ خروجی: list.
+    مدل‌ها: SelfTestRun؛ فراخوانی‌ها: U.latest، autopilot.update_wanted، U.update_state،
+    _forecast، Counter، _row.
+    """
     from .models_platform import SelfTestRun
 
     caps = node.capabilities or {}
@@ -262,6 +305,11 @@ def node_rows(node: ComputeNode) -> list:
 
 
 def report(node: ComputeNode | None = None) -> dict:
+    """گزارش.
+    ورودی: node: ComputeNode | None = None؛ خروجی: dict.
+    مدل‌ها: ComputeNode؛ فراخوانی‌ها: U.source_dir، package_rows، mirror_rows، download_rows،
+    automation_rows، catalog_rows.
+    """
     processing = U.source_dir()
     rows = []
     rows += package_rows(processing)

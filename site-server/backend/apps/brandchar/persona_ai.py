@@ -5,6 +5,12 @@
   بارِ بعد که هوش مصنوعی برگشت، همین دکمه دوباره آن را امتحان می‌کند؛ چیزی «قفل» نمی‌شود.
 * خروجی ذخیره نمی‌شود؛ کاربر می‌بیند و خودش «ذخیره» را می‌زند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: build_prompt، default_ask، draft، public، deferred_draft
+# وابسته به: ai.models، ai.services، brandchar.persona، ideabank، ideabank.ai، photoedit، photoedit.translate و 4 مورد
+# دیگر
+# توسط: brandchar.views
+# آزمون‌ها: brandchar.tests_fixes، brandchar.tests_persona، compute.tests_deferred
 from __future__ import annotations
 
 import logging
@@ -30,6 +36,9 @@ SCHEMA_HINT = (
 
 
 def build_prompt(store, base: dict, sources: list[dict], brief: str = "") -> str:
+    """ساختِ پرامپت.
+    ورودی: store، base: dict، sources: list[dict]، brief: str = «»؛ خروجی: str.
+    """
     lines = [f"Brand: {getattr(store, 'name', '')}", f"Business type: {getattr(store, 'business_type', '')}", f"Description: {(getattr(store, 'description', '') or '')[:500]}",
              f"Audience: {getattr(store, 'target_audience', '')}"]
     prof = getattr(store, "profile", None) if hasattr(store, "profile") else None
@@ -47,6 +56,9 @@ def build_prompt(store, base: dict, sources: list[dict], brief: str = "") -> str
 
 
 def _valid(d) -> tuple[bool, list[str]]:
+    """معتبر. (داخلی)
+    ورودی: d؛ خروجی: tuple[bool, list[str]].
+    """
     if not isinstance(d, dict):
         return False, ["not a dict"]
     miss = [k for k in ("archetype", "tone", "values") if not d.get(k)]
@@ -63,6 +75,10 @@ def default_ask(store, prompt: str) -> tuple[dict, dict]:
         raise IA.AIUnavailable("زیرِ آزمون هوشِ مصنوعیِ واقعی صدا زده نمی‌شود.")
 
     def go():
+        """تابعِ «go». (تودرتو)
+        خروجی: tuple (2 مقدار).
+        فراخوانی‌ها: gateway.text_provider، recorded_json_call، models_for، translate._describe.
+        """
         from apps.ai.models import AIRequest
         from apps.ai.services import recorded_json_call
         from apps.photoedit import translate

@@ -1,4 +1,7 @@
 """«thumbs_demo»: نمونهٔ سبک‌ها با رنگ و لوگوی واقعیِ یک فروشگاه، بدونِ نوشتن در دیتابیس."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: ThumbsDemoTests
+# وابسته به: stores.models، thumbs.models
 import shutil
 import tempfile
 from io import StringIO
@@ -17,15 +20,19 @@ User = get_user_model()
 
 
 class ThumbsDemoTests(TestCase):
+    """گروهِ آزمون‌های «demo بندانگشتی‌ها» — 2 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.out = Path(tempfile.mkdtemp(prefix="nmthumbs-demo-"))
         owner = User.objects.create_user("demo-owner", password="x")
         self.store = Store.objects.create(owner=owner, name="چغر", colors={"primary": "#126F85", "secondary": "#163F75"}, description="دستیارِ مربی‌ها")
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         shutil.rmtree(self.out, ignore_errors=True)
 
     def test_writes_images_and_sheet_without_touching_the_db(self):
+        """آزمون: writes images and sheet without touching the db."""
         out = StringIO()
         call_command("thumbs_demo", store=self.store.pk, out=str(self.out), formats="youtube,story", styles="face_text,neon", title="با چغر، *چغر‌تر* شو",
                      subtitle="پیش‌نویسِ برنامه", width=320, stdout=out)
@@ -37,6 +44,7 @@ class ThumbsDemoTests(TestCase):
         self.assertEqual(IdeaSet.objects.count(), 0)
 
     def test_bad_arguments(self):
+        """آزمون: bad arguments."""
         with self.assertRaises(CommandError):
             call_command("thumbs_demo", store=99999, out=str(self.out))
         with self.assertRaises(CommandError):

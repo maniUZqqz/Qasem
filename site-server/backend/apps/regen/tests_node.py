@@ -6,6 +6,9 @@ ComfyUI ِ ساختگی همان قراردادِ HTTP ِ واقعی را دار
 هر SaveImage به اندازهٔ length ِ همان تکه PNG می‌سازد (محوِ تدریجی از تصویرِ اول به آخر). بعد نام‌هایی که agent
 پایین می‌آورد باید همان باشد که چسباندنِ سایت می‌خواند (c<i>_00001_.png …) و به همان تعدادِ فریمِ نقشه برسد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: FakeComfy، FakeJob، AgentWithFakeComfyTests
+# وابسته به: services.video.regen، services.video.regen.plan، services.video.regen.stitch
 import importlib.util
 import io
 import json
@@ -53,6 +56,11 @@ OUTPUTS = {"WanFirstLastFrameToVideo": 3, "WanFunInpaintToVideo": 3, "LoadImage"
 
 
 def _agent_module():
+    """ماژولِ عامل. (داخلی)
+    خروجی: مقدارِ mod.
+    خطا: SkipTest؛ فراخوانی‌ها: SkipTest، spec_from_file_location، module_from_spec،
+    loader.exec_module.
+    """
     root = Path(settings.BASE_DIR).parent
     for cand in (root / "processing" / "agent.py", root / "processing-server" / "agent.py"):
         if cand.is_file():
@@ -64,7 +72,11 @@ def _agent_module():
 
 
 class FakeComfy:
+    """کلاسِ «ComfyUI ساختگی»؛ متدهای عمومی: validate، execute، close."""
     def __init__(self):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ویژگی‌ها: uploads، files، history،
+        errors، server، url.
+        """
         self.uploads: dict[str, bytes] = {}
         self.files: dict[tuple, bytes] = {}
         self.history: dict[str, dict] = {}
@@ -72,10 +84,20 @@ class FakeComfy:
         fake = self
 
         class H(BaseHTTPRequestHandler):
+            """کلاسِ «h» (زیرکلاسِ BaseHTTPRequestHandler)؛ متدهای عمومی: log_message، do_GET،
+            do_POST.
+            """
             def log_message(self, *a):
+                """ثبت لاگِ پیام. (تودرتو)
+                ورودی: *a.
+                """
                 pass
 
             def _send(self, code, body, ctype="application/json"):
+                """ارسال. (داخلی، تودرتو)
+                ورودی: code، body، ctype = «application/json».
+                فراخوانی‌ها: self.send_response، self.send_header، self.end_headers.
+                """
                 data = json.dumps(body).encode() if not isinstance(body, bytes) else body
                 self.send_response(code)
                 self.send_header("Content-Type", ctype)
@@ -84,6 +106,10 @@ class FakeComfy:
                 self.wfile.write(data)
 
             def do_GET(self):
+                """گرفتنِ do. (تودرتو)
+                خروجی: نتیجهٔ _send.
+                فراخوانی‌ها: urlparse، self._send، parse_qs.
+                """
                 u = urlparse(self.path)
                 if u.path.startswith("/history/"):
                     pid = u.path.rsplit("/", 1)[-1]
@@ -95,6 +121,10 @@ class FakeComfy:
                 return self._send(200, {})
 
             def do_POST(self):
+                """پستِ do. (تودرتو)
+                خروجی: نتیجهٔ _send.
+                فراخوانی‌ها: self._send، fake.validate، fake.execute، uuid.uuid4.
+                """
                 body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
                 if self.path == "/upload/image":
                     boundary = self.headers["Content-Type"].split("boundary=")[1].encode()
@@ -121,6 +151,9 @@ class FakeComfy:
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     def validate(self, graph) -> list:
+        """اعتبارسنجی.
+        ورودی: graph؛ خروجی: list.
+        """
         errs = []
         for nid, node in graph.items():
             cls = node.get("class_type")
@@ -144,6 +177,10 @@ class FakeComfy:
         return errs
 
     def _first_image(self, graph, ref):
+        """تصویرِ اول. (داخلی)
+        ورودی: graph، ref؛ خروجی: None | نتیجهٔ asarray.
+        فراخوانی‌ها: np.asarray، convert، io.BytesIO.
+        """
         node = graph[ref[0]]
         while node["class_type"] != "LoadImage":
             key = "image1" if node["class_type"] == "ImageBatch" else "image"
@@ -153,6 +190,11 @@ class FakeComfy:
         return np.asarray(Image.open(io.BytesIO(self.uploads[node["inputs"]["image"]])).convert("RGB"), np.float32)
 
     def execute(self, graph) -> dict:
+        """متدِ «execute».
+        ورودی: graph؛ خروجی: dict.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: self._first_image، resize، io.BytesIO، img.save،
+        buf.getvalue، np.full.
+        """
         outputs = {}
         for nid, node in graph.items():
             if node["class_type"] != "SaveImage":
@@ -183,11 +225,18 @@ class FakeComfy:
         return {"status": {"status_str": "success", "completed": True, "messages": []}, "outputs": outputs}
 
     def close(self):
+        """بستن.
+        فراخوانی‌ها: server.shutdown.
+        """
         self.server.shutdown()
 
 
 class FakeJob:
+    """کلاسِ «کارِ ساختگی»؛ متدهای عمومی: out، input_path، input_bytes، progress."""
     def __init__(self, payload, inputs: dict):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: payload، inputs: dict.
+        ویژگی‌ها: uid، payload، timeout_s، cancelled، dir، inputs، outputs، reports.
+        """
         self.uid = uuid.uuid4().hex
         self.payload = payload
         self.timeout_s = 120
@@ -201,39 +250,63 @@ class FakeJob:
         self.reports = []
 
     def out(self, name):
+        """خروج.
+        ورودی: name؛ خروجی: نتیجهٔ join.
+        """
         os.makedirs(self.outputs, exist_ok=True)
         return os.path.join(self.outputs, os.path.basename(name))
 
     def input_path(self, name):
+        """مسیرِ ورودی.
+        ورودی: name.
+        """
         p = os.path.join(self.inputs, os.path.basename(name))
         return p if os.path.isfile(p) else None
 
     def input_bytes(self, name):
+        """ورودی (بایت).
+        ورودی: name؛ خروجی: نتیجهٔ read.
+        """
         return open(self.input_path(name), "rb").read()
 
     def progress(self, fraction, message=""):
+        """پیشرفت.
+        ورودی: fraction، message = «».
+        """
         self.reports.append((fraction, message))
 
 
 def _info(n=600, fps=30.0, w=1280, h=720):
+    """اطلاعات. (داخلی)
+    ورودی: n = 600، fps = 30.0، w = 1280، h = 720؛ خروجی: dict با کلیدهای
+    n_frames/fps/fps_num/fps_den/width/height.
+    """
     return {"n_frames": n, "fps": fps, "fps_num": int(fps), "fps_den": 1, "width": w, "height": h,
             "time_base": "1/15360", "format_start": 0.0, "video_start": 0.0,
             "frame_pts": [i * 512 for i in range(n)]}
 
 
 class AgentWithFakeComfyTests(SimpleTestCase):
+    """گروهِ آزمون‌های «عامل با ComfyUI ساختگی» — 3 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.agent = _agent_module()
         self.comfy = FakeComfy()
         os.environ["NM_COMFYUI_URL"] = self.comfy.url
         self.tmp = Path(tempfile.mkdtemp(prefix="nmregen-node-in-"))
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         self.comfy.close()
         os.environ.pop("NM_COMFYUI_URL", None)
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def _run(self, plan, context_names):
+        """اجرا. (داخلی)
+        ورودی: plan، context_names؛ خروجی: tuple (2 مقدار).
+        اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: planmod.build_graph،
+        FakeJob، agent.h_comfy_graph، stitch.gen_index_files، shutil.rmtree، save.
+        """
         files = {}
         for name in context_names:
             path = self.tmp / name
@@ -259,12 +332,14 @@ class AgentWithFakeComfyTests(SimpleTestCase):
         return meta, names
 
     def test_single_flf_chunk(self):
+        """آزمون: single flf chunk."""
         plan = planmod.make_plan(_info(), 200, 259)
         meta, names = self._run(plan, ["nmregen_t_s0.png", "nmregen_t_e0.png"])
         self.assertEqual(meta["engine"], "comfyui")
         self.assertEqual(len(names), plan["chunks"][0]["length"])
 
     def test_chained_chunks_with_motion_context(self):
+        """آزمون: chained chunks with motion context."""
         plan = planmod.make_plan(_info(), 100, 459, context=5)       # ۱۲ ثانیه ⇐ چند تکه
         self.assertGreater(len(plan["chunks"]), 1)
         names = [f"nmregen_t_s{i}.png" for i in range(5)] + [f"nmregen_t_e{i}.png" for i in range(5)]
@@ -272,5 +347,6 @@ class AgentWithFakeComfyTests(SimpleTestCase):
         self.assertEqual(len(out), sum(c["length"] for c in plan["chunks"]))
 
     def test_fun_inp_engine(self):
+        """آزمون: fun inp engine."""
         plan = planmod.make_plan(_info(), 0, 40, engine="fun_inp_13b")   # از اولِ ویدیو: فقط فریمِ انتها
         self._run(plan, ["nmregen_t_e0.png"])

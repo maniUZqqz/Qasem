@@ -6,6 +6,11 @@ emoji rule, one printed the prompt's example word in a PRICE, two ended
 «… ساخته شود.», one had a medium text that was the long text, and 11 used the
 same call to action.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: EmojiRuleTests، HashtagRuleTests، InstructionWordTests، PriceRuleTests، CallToActionRuleTests،
+# SimilarityRuleTests، ValidateCaptionsTests، ValidateWithProductTests و 1 مورد دیگر
+# وابسته به: content.caption_rules، content.models، content.tasks، jobs.models، products.models، stores.models،
+# services.ai.prompts و 1 مورد دیگر
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth.models import User
@@ -63,6 +68,9 @@ L20 = (
 
 
 def item(platform="INSTAGRAM", **over):
+    """مورد.
+    ورودی: platform = «INSTAGRAM»، **over؛ خروجی: مقدارِ base.
+    """
     base = {
         "platform": platform, "short": "کوتاه و روشن", "medium": M19, "long": L19,
         "hashtags": ["چغر"], "cta": "همین حالا برنامه‌ات را بساز",
@@ -72,22 +80,27 @@ def item(platform="INSTAGRAM", **over):
 
 
 class EmojiRuleTests(SimpleTestCase):
+    """گروهِ آزمون‌های «قاعدهٔ ایموجی» — 8 آزمون."""
     def test_a_stacked_run_keeps_only_its_first_emoji(self):
+        """آزمون: a stacked run keeps only its first emoji."""
         out = rules.limit_emoji(S19, 4)
         self.assertEqual(rules.count_emoji(out), 1)
         self.assertTrue(out.startswith("یک برنامه، ۲۵ توکن، ۳۰۰ هزار تومان."))
 
     def test_a_zwj_sequence_is_one_emoji(self):
+        """آزمون: a zwj sequence is one emoji."""
         self.assertEqual(rules.count_emoji("🏋️‍♂️"), 1)
         self.assertEqual(rules.count_emoji("🇮🇷"), 1)
 
     def test_the_cap_per_platform(self):
+        """آزمون: the cap per platform."""
         text = "الف 🧠 ب 💪 ج 🚀 د ✨ ه 📲 و 🔥"
         self.assertEqual(rules.count_emoji(rules.limit_emoji(text, 4)), 4)
         self.assertEqual(rules.count_emoji(rules.limit_emoji(text, 2)), 2)
         self.assertEqual(rules.count_emoji(rules.limit_emoji(text, 0)), 0)
 
     def test_the_hook_keeps_its_emoji_and_the_tail_loses_them(self):
+        """آزمون: the hook keeps its emoji and the tail loses them."""
         out = rules.limit_emoji("چرا وقتت را تلف می‌کنی؟ 🧠 برنامه بساز 💪 و برو 🚀", 1)
         self.assertIn("🧠", out)
         self.assertNotIn("🚀", out)
@@ -111,21 +124,26 @@ class EmojiRuleTests(SimpleTestCase):
         self.assertEqual(sum(counts(rules.limit_emoji_budget(texts, 0)).values()), 0)
 
     def test_the_budget_never_adds_emoji_and_never_stacks_them(self):
+        """آزمون: the budget never adds emoji and never stacks them."""
         out = rules.limit_emoji_budget({"short": S19, "medium": "بدون ایموجی"}, 4)
         self.assertEqual(rules.count_emoji(out["short"]), 1)
         self.assertEqual(out["medium"], "بدون ایموجی")
 
     def test_text_without_extra_emoji_is_returned_unchanged(self):
+        """آزمون: text without extra emoji is returned unchanged."""
         self.assertEqual(rules.limit_emoji(M19, 4), M19)
 
     def test_removal_leaves_no_double_space_or_orphan_space(self):
+        """آزمون: removal leaves no double space or orphan space."""
         out = rules.limit_emoji("سلام 🧠 🚀 دنیا 🔥 .", 1)
         self.assertNotIn("  ", out)
         self.assertNotIn(" .", out)
 
 
 class HashtagRuleTests(SimpleTestCase):
+    """گروهِ آزمون‌های «قاعدهٔ hashtag» — 4 آزمون."""
     def test_glued_tags_are_split_and_the_hash_dropped(self):
+        """آزمون: glued tags are split and the hash dropped."""
         self.assertEqual(
             rules.clean_hashtags(TAGS19, 8),
             ["چغر", "برنامه_ورزشی", "برنامه_غذایی", "هوش_مصنوعی", "مربی", "ورزشکار"],
@@ -139,29 +157,37 @@ class HashtagRuleTests(SimpleTestCase):
         self.assertEqual(sum(t.replace("_", " ") == "برنامه ورزشی" for t in out), 1)
 
     def test_the_cap_is_eight_and_three_for_linkedin(self):
+        """آزمون: the cap is eight and three for linkedin."""
         tags = [f"تگ{i}" for i in range(12)]
         self.assertEqual(len(rules.clean_hashtags(tags, rules.LIMITS["INSTAGRAM"]["hashtags"])), 8)
         self.assertEqual(len(rules.clean_hashtags(tags, rules.LIMITS["LINKEDIN"]["hashtags"])), 3)
 
     def test_the_models_own_order_survives(self):
+        """آزمون: the models own order survives."""
         self.assertEqual(rules.clean_hashtags(["الف", "ب", "الف", "ج"], 8), ["الف", "ب", "ج"])
 
 
 class InstructionWordTests(SimpleTestCase):
+    """گروهِ آزمون‌های «کلمهٔ دستورالعمل» — 3 آزمون."""
     def test_the_typing_character_name_inside_a_price_is_found(self):
+        """آزمون: the typing character name inside a price is found."""
         self.assertTrue(rules.instruction_leaks(L25_BAD))
 
     def test_ordinary_persian_is_clean(self):
+        """آزمون: ordinary persian is clean."""
         for text in (S19, M19, L19, M25, M20, L20):
             self.assertEqual(rules.instruction_leaks(text), [], text)
 
     def test_other_instruction_words_are_found(self):
+        """آزمون: other instruction words are found."""
         for text in ("برنامه ZWNJ دارد", "این یک prompt است", "خروجی JSON", "half-space درست"):
             self.assertTrue(rules.instruction_leaks(text), text)
 
 
 class PriceRuleTests(SimpleTestCase):
+    """گروهِ آزمون‌های «قاعدهٔ قیمت» — 3 آزمون."""
     def test_amounts_are_read_in_toman(self):
+        """آزمون: amounts are read in toman."""
         self.assertEqual(rules.amounts_in("۳۰۰ هزار تومان"), [300000])
         self.assertEqual(rules.amounts_in("600,000 تومان"), [600000])
         self.assertEqual(rules.amounts_in("۱٫۵ میلیون"), [])  # no unit word: not a price
@@ -170,20 +196,25 @@ class PriceRuleTests(SimpleTestCase):
         self.assertEqual(rules.amounts_in(L25_BAD), [])
 
     def test_a_price_that_is_not_the_shops_is_found(self):
+        """آزمون: a price that is not the shops is found."""
         self.assertEqual(rules.price_problems(M25, {300000, 600000}), [])
         self.assertEqual(rules.price_problems("فقط ۳۵۰ هزار تومان", {300000, 600000}), [350000])
 
     def test_a_price_when_the_shop_has_none_is_found(self):
+        """آزمون: a price when the shop has none is found."""
         self.assertEqual(rules.price_problems(M25, set()), [300000])
 
 
 class CallToActionRuleTests(SimpleTestCase):
+    """گروهِ آزمون‌های «تماس به قاعدهٔ کنش» — 2 آزمون."""
     def test_the_real_passive_ctas_are_found(self):
+        """آزمون: the real passive ctas are found."""
         self.assertIsNotNone(rules.cta_problem(CTA19))
         self.assertIsNotNone(rules.cta_problem("برنامه خود را با ۲۵ توکن ساخته شود. 🔗"))
         self.assertIsNotNone(rules.cta_problem("لینک در بایو است."))
 
     def test_commands_pass(self):
+        """آزمون: commands pass."""
         for cta in (
             "با چغر، چغرتر شو", "همین حالا برنامه‌ات را بساز 🚀", "برای سفارش پیام بدهید.",
             "روی لینک بایو بزنید", "", "کلیک کنید!",
@@ -192,24 +223,33 @@ class CallToActionRuleTests(SimpleTestCase):
 
 
 class SimilarityRuleTests(SimpleTestCase):
+    """گروهِ آزمون‌های «قاعدهٔ شباهت» — 3 آزمون."""
     def test_the_real_medium_and_long_that_were_one_paragraph(self):
+        """آزمون: the real medium and long that were one paragraph."""
         self.assertTrue(rules.too_similar(M20, L20))
 
     def test_texts_that_say_different_things_pass(self):
+        """آزمون: texts that say different things pass."""
         self.assertFalse(rules.too_similar(M19, L19))
         self.assertFalse(rules.too_similar(M25, L25_BAD))
 
     def test_short_texts_are_never_compared(self):
+        """آزمون: short texts are never compared."""
         self.assertFalse(rules.too_similar("برنامه بساز", "برنامه بساز"))
 
 
 class ValidateCaptionsTests(SimpleTestCase):
+    """گروهِ آزمون‌های «زیرنویس‌های اعتبارسنجی» — 11 آزمون."""
     def run_validate(self, caption, **kwargs):
+        """اجرای اعتبارسنجی.
+        ورودی: caption، **kwargs؛ خروجی: tuple (3 مقدار).
+        """
         parsed = {"captions": [caption]}
         ok, problems = validate_captions(parsed, {caption["platform"]}, **kwargs)
         return ok, problems, parsed["captions"][0]
 
     def test_hashtags_and_emoji_are_fixed_in_place_and_the_answer_stays_valid(self):
+        """آزمون: hashtags and emoji are fixed in place and the answer stays valid."""
         ok, problems, fixed = self.run_validate(
             item(short=S19, long=L19, hashtags=TAGS19 + TAGS25 + ["x1", "x2", "x3"]),
         )
@@ -221,6 +261,7 @@ class ValidateCaptionsTests(SimpleTestCase):
         self.assertEqual(rules.count_emoji(fixed["long"]), 1)  # 🧠🏋️‍♂️🥗 stacked -> one
 
     def test_hashtags_sent_as_one_string_are_split_into_tags(self):
+        """آزمون: hashtags sent as one string are split into tags."""
         _ok, _p, fixed = self.run_validate(item(hashtags="#چغر #برنامه_ورزشی #چغر"))
         self.assertEqual(fixed["hashtags"], ["چغر", "برنامه_ورزشی"])
         _ok, _p, fixed = self.run_validate(item(hashtags="مربی، ورزشکار"))
@@ -229,6 +270,7 @@ class ValidateCaptionsTests(SimpleTestCase):
         self.assertEqual(fixed["hashtags"], [])
 
     def test_linkedin_gets_three_tags_and_no_emoji(self):
+        """آزمون: linkedin gets three tags and no emoji."""
         ok, _problems, fixed = self.run_validate(
             item("LINKEDIN", short="خط کوتاه 🚀", hashtags=[f"تگ{i}" for i in range(9)]),
         )
@@ -238,27 +280,32 @@ class ValidateCaptionsTests(SimpleTestCase):
             self.assertEqual(rules.count_emoji(fixed[key]), 0, key)
 
     def test_telegram_gets_two_emoji_in_all(self):
+        """آزمون: telegram gets two emoji in all."""
         _ok, _p, fixed = self.run_validate(item("TELEGRAM", short="الف 🧠 ب 💪 ج 🚀 د ✨"))
         total = sum(rules.count_emoji(fixed[key]) for key in ("short", "medium", "long", "cta"))
         self.assertEqual(total, 2)
 
     def test_an_instruction_word_in_a_price_sends_the_call_to_the_next_model(self):
+        """آزمون: an instruction word in a price sends the call to the next model."""
         ok, problems, _ = self.run_validate(item(long=L25_BAD))
         self.assertFalse(ok)
         self.assertTrue(any("نیمفاصله" in p and "long" in p for p in problems), problems)
 
     def test_on_the_last_attempt_the_draft_is_kept(self):
+        """آزمون: on the last attempt the draft is kept."""
         ok, problems, fixed = self.run_validate(item(long=L25_BAD), strict=False)
         self.assertTrue(ok)
         self.assertEqual(problems, [])
         self.assertIn("نیم‌فاصله", fixed["long"])  # the guard will name it beside the text
 
     def test_a_passive_cta_is_rejected_strictly(self):
+        """آزمون: a passive cta is rejected strictly."""
         ok, problems, _ = self.run_validate(item(cta=CTA19))
         self.assertFalse(ok)
         self.assertTrue(any("cta" in p for p in problems))
 
     def test_medium_equal_to_long_is_rejected_strictly(self):
+        """آزمون: medium equal to long is rejected strictly."""
         ok, problems, _ = self.run_validate(item(medium=M20, long=L20))
         self.assertFalse(ok)
         self.assertTrue(any("same paragraph" in p for p in problems))
@@ -270,10 +317,12 @@ class ValidateCaptionsTests(SimpleTestCase):
         self.assertEqual(fixed["long"], fixed["medium"])
 
     def test_without_a_product_the_price_is_not_checked(self):
+        """آزمون: without a product the price is not checked."""
         ok, _p, _f = self.run_validate(item(short="فقط ۹۹ هزار تومان"))
         self.assertTrue(ok)
 
     def test_a_clean_answer_is_untouched(self):
+        """آزمون: a clean answer is untouched."""
         ok, problems, fixed = self.run_validate(item())
         self.assertTrue(ok, problems)
         self.assertEqual(fixed["medium"], M19)
@@ -281,7 +330,9 @@ class ValidateCaptionsTests(SimpleTestCase):
 
 
 class ValidateWithProductTests(TestCase):
+    """گروهِ آزمون‌های «اعتبارسنجی با محصول» — 7 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("cap-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="چغر آزمون")
         self.single = Product.objects.create(
@@ -290,16 +341,21 @@ class ValidateWithProductTests(TestCase):
         Product.objects.create(store=self.store, name="هر دو برنامه", price=600000, currency="IRT")
 
     def validate(self, caption, **kwargs):
+        """اعتبارسنجی.
+        ورودی: caption، **kwargs؛ خروجی: tuple (2 مقدار).
+        """
         parsed = {"captions": [caption]}
         ok, problems = validate_captions(parsed, {"INSTAGRAM"}, product=self.single, **kwargs)
         return ok, problems
 
     def test_the_shops_own_prices_pass(self):
+        """آزمون: the shops own prices pass."""
         ok, problems = self.validate(item(short=S19, medium=M25, long="یک برنامه ۳۰۰ هزار تومان، هر دو ۶۰۰ هزار تومان است. "
                                           "برای شروع کافی است اطلاعات ورزشکار را وارد کنید و چند لحظه صبر کنید."))
         self.assertTrue(ok, problems)
 
     def test_a_price_nobody_set_is_rejected_strictly_and_kept_leniently(self):
+        """آزمون: a price nobody set is rejected strictly and kept leniently."""
         caption = item(short="فقط ۳۵۰ هزار تومان")
         ok, problems = self.validate(caption)
         self.assertFalse(ok)
@@ -308,12 +364,14 @@ class ValidateWithProductTests(TestCase):
         self.assertTrue(ok)
 
     def test_a_price_quoted_by_the_product_description_is_allowed(self):
+        """آزمون: a price quoted by the product description is allowed."""
         self.single.description = "پکیج ویژه ۴۵۰ هزار تومان برای هفتهٔ اول"
         self.single.save()
         ok, problems = self.validate(item(short="پکیج ویژه ۴۵۰ هزار تومان"))
         self.assertTrue(ok, problems)
 
     def test_the_price_before_a_discount_and_a_threshold_in_the_store_text_are_real(self):
+        """آزمون: the price before a discount and a threshold in the store text are real."""
         self.single.compare_at_price = 400000
         self.single.save()
         self.store.description = "ارسال رایگان برای خرید بالای ۵۰۰ هزار تومان"
@@ -324,6 +382,7 @@ class ValidateWithProductTests(TestCase):
         self.assertTrue(ok, problems)
 
     def test_an_instruction_word_the_shop_really_uses_is_not_a_leak(self):
+        """آزمون: an instruction word the shop really uses is not a leak."""
         text = "کتابخانهٔ پرامپت برای مربی‌ها"
         ok, _problems = self.validate(item(short=text))
         self.assertFalse(ok)  # this shop sells fitness plans: the word is a slip
@@ -333,6 +392,7 @@ class ValidateWithProductTests(TestCase):
         self.assertTrue(ok, problems)
 
     def test_recent_ctas_are_shown_to_the_prompt_once_each(self):
+        """آزمون: recent ctas are shown to the prompt once each."""
         for cta in ("همین حالا بساز", "همین حالا بساز", "پیام بدهید", ""):
             Caption.objects.create(
                 store=self.store, product=self.single, platform="INSTAGRAM",
@@ -349,6 +409,7 @@ class ValidateWithProductTests(TestCase):
         ))
 
     def test_the_prompt_no_longer_contains_the_word_that_leaked(self):
+        """آزمون: the prompt no longer contains the word that leaked."""
         text = prompts.build_captions_prompt(self.single, None, ["INSTAGRAM"], "", "")
         self.assertNotIn("«نیم‌فاصله»", text)
         self.assertNotIn("«نیم‌فاصله»", text)
@@ -356,6 +417,9 @@ class ValidateWithProductTests(TestCase):
 
 
 def _answer(**over):
+    """تابعِ «answer». (داخلی)
+    ورودی: **over؛ خروجی: dict با کلیدهای captions.
+    """
     return {"captions": [item(**over)]}
 
 
@@ -363,6 +427,7 @@ class CaptionTaskEnforcementTests(TestCase):
     """The rules inside the real task: retry, then keep the draft with warnings."""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("cap-task", password="x")
         self.store = Store.objects.create(owner=self.owner, name="چغر آزمون ۲")
         self.product = Product.objects.create(
@@ -370,6 +435,11 @@ class CaptionTaskEnforcementTests(TestCase):
         )
 
     def run_task(self, answers):
+        """اجرای تسک.
+        ورودی: answers؛ خروجی: tuple (2 مقدار).
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: objects.create، job.refresh_from_db،
+        patch، generate_captions_task.apply.
+        """
         job = Job.objects.create(store=self.store, type=Job.Type.CAPTION_GENERATION)
         with patch("apps.content.tasks.text_provider") as provider, \
                 patch("apps.content.tasks.models_for", return_value=["model-a", "model-b"]), \
@@ -381,6 +451,7 @@ class CaptionTaskEnforcementTests(TestCase):
         return job, calls
 
     def test_a_bad_first_answer_is_replaced_by_the_next_models_good_one(self):
+        """آزمون: a bad first answer is replaced by the next models good one."""
         job, calls = self.run_task([_answer(long=L25_BAD), _answer(cta="همین حالا برنامه‌ات را بساز")])
         self.assertEqual(job.state, Job.State.COMPLETED, job.error)
         self.assertEqual(calls, 2)
@@ -388,6 +459,7 @@ class CaptionTaskEnforcementTests(TestCase):
         self.assertNotIn("نیم‌فاصله", caption.long_text)
 
     def test_when_every_model_slips_the_owner_still_gets_a_draft_with_warnings(self):
+        """آزمون: when every model slips the owner still gets a draft with warnings."""
         bad = dict(
             short=S19, medium="فقط ۳۰۰ هزار تومان", long=L25_BAD, cta=CTA19, hashtags=TAGS19 + TAGS25,
         )
@@ -404,6 +476,7 @@ class CaptionTaskEnforcementTests(TestCase):
         self.assertTrue(list(warnings.values())[0])
 
     def test_a_clean_answer_has_no_warnings_entry_for_the_caption(self):
+        """آزمون: a clean answer has no warnings entry for the caption."""
         # no price in the text: `caption_guard` (rightly) asks the owner to check any price it finds
         clean = (
             "برنامهٔ ورزشی یا غذایی ورزشکار را فقط با وارد کردن اطلاعاتش بسازید. "

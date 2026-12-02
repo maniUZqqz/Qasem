@@ -1,5 +1,9 @@
 """ادیتورِ عکس — سه حالتِ خودکار / نیمه‌خودکار (دستور) / دستی: برشِ دلخواه، منحنی، کارهای انتخاب‌شدهٔ کیت به‌صورتِ
 قابل‌ویرایش، پیش‌نمایشِ دقیقِ سرورِ سایت، دلیلِ هر کار. هیچ هوشِ مصنوعیِ واقعی صدا زده نمی‌شود (گرهٔ ساختگی)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: CatalogModeTests، PreviewApiTests، ReasonsAndChosenTests
+# وابسته به: compute، compute.models، compute.services، photoedit.catalog، photoedit.models، photoedit.ops،
+# photoedit.tests و 1 مورد دیگر
 import json
 import urllib.parse
 
@@ -16,7 +20,9 @@ from .tests import ApiTestBase, photo
 
 
 class CatalogModeTests(ApiTestBase):
+    """گروهِ آزمون‌های «حالتِ فهرست» — 4 آزمون."""
     def test_recipes_are_grouped_into_the_three_modes(self):
+        """آزمون: recipes are grouped into the three modes."""
         modes = {r["key"]: r["mode"] for r in catalog.recipe_list()}
         self.assertEqual(modes["smart"], "prompt")
         self.assertEqual(modes["manual"], "manual")
@@ -26,6 +32,7 @@ class CatalogModeTests(ApiTestBase):
         self.assertEqual({r["key"]: r["mode"] for r in body["recipes"]}["smart"], "prompt")
 
     def test_crop_rect_is_a_server_tool_with_clamped_bounds(self):
+        """آزمون: crop rect is a server tool with clamped bounds."""
         t = catalog.tools()["crop_rect"]
         self.assertEqual(t["where"], "server")
         p = catalog.normalize_params("crop_rect", {"x": 10, "y": 5, "w": 50, "h": 40})
@@ -41,6 +48,7 @@ class CatalogModeTests(ApiTestBase):
         self.assertIs(ops.op_crop_rect(img, catalog.normalize_params("crop_rect", {}), {"notes": []}), img)
 
     def test_curve_is_normalised_and_reaches_the_kit(self):
+        """آزمون: curve is normalised and reaches the kit."""
         c = catalog.normalize_curve({"rgb": [[255, 255], [0, 0], [128, 170], [128, 99]], "red": [[0, 0], [255, 255]],
                                      "zzz": [[0, 0], [9, 9]], "blue": "x"})
         self.assertEqual(c, {"rgb": [[0.0, 0.0], [128.0, 170.0], [255.0, 255.0]]})   # خطِ راست و ناشناخته دور ریخته
@@ -55,6 +63,7 @@ class CatalogModeTests(ApiTestBase):
         self.assertEqual(len(only), 1)
 
     def test_kit_recipe_becomes_editable_steps_and_round_trips(self):
+        """آزمون: kit recipe becomes editable steps and round trips."""
         recipe = {"preset": "warm",
                   "adjust": {"exposure": 0.4, "shadows": 25, "temperature": 12, "redSat": -15, "sharpen": 40, "nonsense": 9},
                   "curve": {"rgb": [[0, 8], [255, 245]]},
@@ -86,10 +95,15 @@ class CatalogModeTests(ApiTestBase):
 
 
 class PreviewApiTests(ApiTestBase):
+    """گروهِ آزمون‌های «API پیش‌نمایش» — 2 آزمون."""
     def preview(self, asset, operations):
+        """پیش‌نمایش.
+        ورودی: asset، operations؛ خروجی: نتیجهٔ post.
+        """
         return self.api.post(f"{self.base}/preview/", {"asset": asset, "operations": operations}, format="json")
 
     def test_exact_server_preview_runs_without_a_node_and_reports_skipped_kit_tools(self):
+        """آزمون: exact server preview runs without a node and reports skipped kit tools."""
         (aid,) = self.upload(photo(1600, 1000, seed=21))
         r = self.preview(aid, [{"tool": "crop_rect", "params": {"x": 0, "y": 0, "w": 50, "h": 50}},
                                {"tool": "text", "params": {"text": "قهوهٔ تازه", "position": "bottom"}},
@@ -111,6 +125,7 @@ class PreviewApiTests(ApiTestBase):
         self.assertEqual(PhotoEdit.objects.count(), 0, "پیش‌نمایش نسخه نمی‌سازد")
 
     def test_preview_errors_and_access(self):
+        """آزمون: preview errors and access."""
         (aid,) = self.upload(photo(seed=22))
         r = self.preview(aid, [{"tool": "text", "params": {}}])
         self.assertEqual(r.status_code, 400)
@@ -129,7 +144,9 @@ class PreviewApiTests(ApiTestBase):
 
 
 class ReasonsAndChosenTests(ApiTestBase):
+    """گروهِ آزمون‌های «دلیل‌ها و chosen» — 2 آزمون."""
     def test_reasons_travel_with_the_edit_and_chosen_steps_appear_after_the_node_answers(self):
+        """آزمون: reasons travel with the edit and chosen steps appear after the node answers."""
         (aid,) = self.upload(photo(seed=23))
         node = self.node()
         r = self.api.post(f"{self.base}/edits/", {"assets": [aid], "recipe": "smart", "operations": [
@@ -170,6 +187,7 @@ class ReasonsAndChosenTests(ApiTestBase):
         self.assertEqual(job2.payload["recipe"]["preset"], "warm")
 
     def test_plan_for_suggest_still_carries_reasons(self):
+        """آزمون: plan for suggest still carries reasons."""
         (aid,) = self.upload(photo(dark=True, seed=24))
         plan = self.api.post(f"{self.base}/plan/", {"asset": aid, "recipe": "suggest"}, format="json").json()
         self.assertTrue(all(o["reason"] for o in plan["operations"]))

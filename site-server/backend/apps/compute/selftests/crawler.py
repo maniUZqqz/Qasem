@@ -15,6 +15,9 @@ RENDER_KEY = "crawler_render"
 
 
 def _available(node):
+    """در دسترس. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    """
     caps = node.capabilities or {}
     kinds = caps.get("kinds")
     if isinstance(kinds, list) and KIND in kinds:
@@ -25,6 +28,9 @@ def _available(node):
 
 
 def build(ctx):
+    """ساخت.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     return Spec(KIND, {"selftest": True}, timeout_s=900)
 
 
@@ -35,6 +41,10 @@ def build_render(ctx):
 
 
 def check(ctx, job):
+    """بررسی.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed | نتیجهٔ waiting.
+    فراخوانی‌ها: ctx.read_json، Verdict.failed، Verdict.passed، Verdict.waiting.
+    """
     rep = ctx.read_json(job, "selftest.json")
     if not isinstance(rep, dict):
         return Verdict.failed("selftest.json از گره نرسید")

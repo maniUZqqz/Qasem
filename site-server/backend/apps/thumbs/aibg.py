@@ -9,6 +9,13 @@
   و اگر مترجم نبود با دستورِ آماده می‌سازیم و به کاربر می‌گوییم.
 * نتیجه یک ``PhotoAsset`` (کتابخانهٔ ادیتورِ عکس) می‌شود که تامنیل‌ساز به‌عنوانِ پس‌زمینه می‌خواندش.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: BgError، node_caps، txt2img_choice، build_graph، required_nodes، availability، availability_with_selftest،
+# color_words، look_hints و 8 مورد دیگر
+# وابسته به: compute، compute.models، compute.services، looks، looks.compose، photoedit، photoedit.designer و 7 مورد
+# دیگر
+# توسط: looks.samples، looks.selftest، mktplan.producers، thumbs.selftest، thumbs.services، thumbs.views
+# آزمون‌ها: looks.tests_integration، looks.tests_samples، mktplan.tests_planner، thumbs.tests_aibg و 1 مورد دیگر
 from __future__ import annotations
 
 import logging
@@ -65,6 +72,9 @@ class BgError(Exception):
 # ───────────────────────────── گره و مدل
 
 def _nodes():
+    """گره‌ها. (داخلی)
+    خروجی: list.
+    """
     from apps.compute.models import ComputeNode
 
     return [n for n in ComputeNode.objects.filter(enabled=True) if n.has("comfyui")]
@@ -130,6 +140,11 @@ def build_graph(choice: dict, prompt: str, seed: int, size: tuple[int, int], *, 
 
 
 def required_nodes(choice: dict) -> list[str]:
+    """گره‌های الزامی.
+    ورودی: choice: dict؛ خروجی: list[str].
+    برمی‌گرداند: sorted ({n['class_type'] for n in build_graph (choice, 'x', 0, (512,
+    512)).values ()})
+    """
     return sorted({n["class_type"] for n in build_graph(choice, "x", 0, (512, 512)).values()})
 
 
@@ -253,6 +268,9 @@ def resolve_prompt(store, *, text: str = "", preset: str = "", style: str = "", 
 # ───────────────────────────── درخواست و وضعیت
 
 def _active_count(store) -> int:
+    """تعدادِ فعال. (داخلی)
+    ورودی: store؛ خروجی: int.
+    """
     from apps.compute.models import ComputeJob
 
     return ComputeJob.objects.filter(origin=ORIGIN, store=store, state__in=(ComputeJob.State.QUEUED, ComputeJob.State.CLAIMED, ComputeJob.State.RUNNING)).count()
@@ -293,6 +311,9 @@ def request(store, user, *, prompt_en: str, fmt: str, seed: int | None = None, m
 
 
 def _error_text(raw: str) -> str:
+    """خطا (متن). (داخلی)
+    ورودی: raw: str؛ خروجی: str.
+    """
     low = (raw or "").lower()
     if "not in list" in low:
         why = "نامِ مدل یا فایلِ لازم (چک‌پوینت/CLIP/VAE) روی سرورِ پردازش پیدا نشد."
@@ -342,6 +363,10 @@ def finalize(store, job) -> PhotoAsset | None:
 
 
 def job_for(store, uid):
+    """کار برای.
+    ورودی: store، uid؛ خروجی: نتیجهٔ _job_for.
+    برمی‌گرداند: photo._job_for (store, uid, ORIGIN)
+    """
     return photo._job_for(store, uid, ORIGIN)
 
 
@@ -383,6 +408,10 @@ def status(store, uid) -> dict | None:
 
 
 def cancel(store, uid) -> bool:
+    """لغو.
+    ورودی: store، uid؛ خروجی: bool.
+    برمی‌گرداند: photo.exact_cancel (store, uid, ORIGIN)
+    """
     return photo.exact_cancel(store, uid, ORIGIN)
 
 
@@ -416,6 +445,9 @@ def finish_for_test(job, node=None, *, size=None, error: str = "", flat: bool = 
 
 
 def fake_caps() -> dict:
+    """توانایی‌های ساختگی.
+    خروجی: dict.
+    """
     choice = ig.choose({"comfy_models": {"checkpoints": [ig.DEFAULT_DEV_CKPT], "unet": []}})
     return {"comfyui": True, "comfy_nodes": sorted(set(required_nodes(choice)) | {"KSampler"}),
             "comfy_models": {"checkpoints": [ig.DEFAULT_DEV_CKPT], "unet": []}}

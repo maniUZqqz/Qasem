@@ -16,6 +16,10 @@ been bitten twice by `cmd.exe` — a `findstr` regex that ate a caret, and a
 Python-written path where `\\node_modules` became a real newline. Batch is a bad
 place for logic and a worse place for Persian text. It calls this instead.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Command، read_env، write_env
+# وابسته به: services.ai، services.ai.providers
+# آزمون‌ها: jobs.tests_aisetup
 from pathlib import Path
 
 from django.conf import settings
@@ -57,6 +61,10 @@ QUESTIONS = [
 
 
 def read_env() -> dict:
+    """خواندنِ محیط.
+    خروجی: dict.
+    فراخوانی‌ها: ENV_PATH.read_text.
+    """
     values = {}
     if not ENV_PATH.exists():
         return values
@@ -99,9 +107,15 @@ def write_env(updates: dict) -> None:
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py aisetup — پرسیدن اینکه متن/تصویر/ویدیو روی این سیستم اجرا
+    شوند یا با API
+    """
     help = "پرسیدن اینکه متن/تصویر/ویدیو روی این سیستم اجرا شوند یا با API"
 
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        """
         parser.add_argument(
             "--show", action="store_true",
             help="فقط وضعیت فعلی را نشان بده و چیزی نپرس",
@@ -114,6 +128,9 @@ class Command(BaseCommand):
     # ------------------------------------------------------------------
 
     def handle(self, *args, **options):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        فراخوانی‌ها: read_env، self._ask، self._show، self._interactive، style.WARNING.
+        """
         current = read_env()
 
         if options["show"]:
@@ -152,6 +169,11 @@ class Command(BaseCommand):
             return False
 
     def _ask(self, current: dict) -> None:
+        """پرسیدن. (داخلی)
+        ورودی: current: dict.
+        فراخوانی‌ها: write_env، self._show، style.MIGRATE_HEADING، style.SUCCESS، read_env،
+        input.
+        """
         self.stdout.write("")
         self.stdout.write(self.style.MIGRATE_HEADING(
             "هر بخش را کجا اجرا کنیم؟"
@@ -214,6 +236,10 @@ class Command(BaseCommand):
         self._show(read_env(), reloaded=True)
 
     def _show(self, current: dict, reloaded: bool = False) -> None:
+        """نمایش. (داخلی)
+        ورودی: current: dict، reloaded: bool = False.
+        فراخوانی‌ها: local_services_needed، style.MIGRATE_HEADING، providers.uses_own_gpu.
+        """
         if reloaded:
             for question in QUESTIONS:
                 settings.UPMARKET_AI[question["key"]] = current.get(question["key"], "")

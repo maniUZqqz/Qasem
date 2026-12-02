@@ -6,6 +6,12 @@
 
 «لایه‌های دستی» (``layers``): شکل و مسیرِ برداریِ ویرایشگر، چسبیده به یک جزء (سر، بدن، دست‌راست، یا «جهان») تا با ژست‌ها حرکت کنند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: hex_ok، clean_layer، normalize، doc_hash، to_mascot_spec، from_mascot_spec، palette، role_look
+# وابسته به: mascot.engine، mascot.engine.spec
+# توسط: brandchar.ai_render، brandchar.concepts، brandchar.engine.figure، brandchar.engine.render،
+# brandchar.engine.sheet، brandchar.management.commands.brandchar_chagher، brandchar.selftest و 2 مورد دیگر
+# آزمون‌ها: brandchar.tests_api، brandchar.tests_engine، brandchar.tests_fixes، brandchar.tests_fixes2
 from __future__ import annotations
 
 import hashlib
@@ -100,6 +106,9 @@ _HEX = re.compile(r"^#[0-9a-f]{6}$")
 
 
 def hex_ok(v: Any, default: str) -> str:
+    """موفقِ هگز.
+    ورودی: v: Any، default: str؛ خروجی: str.
+    """
     s = str(v or "").strip().lower()
     if len(s) == 4 and s[0] == "#":
         s = "#" + "".join(c * 2 for c in s[1:])
@@ -107,6 +116,9 @@ def hex_ok(v: Any, default: str) -> str:
 
 
 def _num(v: Any, lo: float, hi: float, default: float) -> float:
+    """عدد. (داخلی)
+    ورودی: v: Any، lo: float، hi: float، default: float؛ خروجی: float.
+    """
     try:
         f = float(v)
     except (TypeError, ValueError):
@@ -141,6 +153,9 @@ def clean_layer(raw: Any, idx: int = 0) -> dict | None:
                 continue
 
             def h(v):
+                """تابعِ «h». (تودرتو)
+                ورودی: v.
+                """
                 return [round(_num(v[0], -4, 4, 0.0), 4), round(_num(v[1], -4, 4, 0.0), 4)] if isinstance(v, (list, tuple)) and len(v) == 2 else None
 
             pts.append({"x": round(_num(p.get("x"), -3, 4, 0.5), 4), "y": round(_num(p.get("y"), -3, 4, 0.5), 4), "hi": h(p.get("hi")), "ho": h(p.get("ho"))})
@@ -180,6 +195,9 @@ def normalize(data: dict | None, *, name: str = "") -> dict:
 
 
 def doc_hash(doc: dict) -> str:
+    """هشِ سند.
+    ورودی: doc: dict؛ خروجی: str.
+    """
     s = normalize(doc)
     s.pop("name", None)
     return hashlib.sha256((json.dumps(s, sort_keys=True, ensure_ascii=False) + f"|e{ENGINE_VERSION}").encode()).hexdigest()[:14]
@@ -236,4 +254,8 @@ def palette(doc: dict, *, style: str | None = None) -> list[dict]:
 
 
 def role_look(role: str) -> dict:
+    """سبک تصویرِ نقش.
+    ورودی: role: str؛ خروجی: dict.
+    برمی‌گرداند: dict (ROLE_LOOK.get (role) or ROLE_LOOK['coach'])
+    """
     return dict(ROLE_LOOK.get(role) or ROLE_LOOK["coach"])

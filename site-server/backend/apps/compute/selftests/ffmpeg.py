@@ -3,10 +3,17 @@ from . import SelfTest, Spec, Verdict, register
 
 
 def build(ctx):
+    """ساخت.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     return Spec("selftest.ffmpeg", {}, timeout_s=300)
 
 
 def check(ctx, job):
+    """بررسی.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.read_json، ctx.meta، Verdict.passed، Verdict.failed.
+    """
     info = ctx.read_json(job, "ffmpeg.json")
     if not isinstance(info, dict):
         return Verdict.failed("گزارشِ ffmpeg.json از سرورِ پردازش نرسید.")

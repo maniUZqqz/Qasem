@@ -13,6 +13,12 @@ the body (the panel's server allows 200 MB per request) and the person sees noth
 Sessions live on disk (a .json next to a .part) — no table, nothing to migrate; abandoned ones are swept after 48 hours.
 The old single-POST endpoint keeps working for scripts.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: RawParser، UploadStartView، UploadChunkView، UploadFinishView، sweep
+# وابسته به: content.models، content.tasks_editing، content.views_editing، jobs.models، jobs.services، stores،
+# stores.access و 1 مورد دیگر
+# توسط: content.urls
+# آزمون‌ها: content.tests_upload_chunked
 from __future__ import annotations
 
 import json
@@ -50,31 +56,55 @@ MIN_FREE_AFTER = 600 * 1024 * 1024   # keep this much disk free after the file l
 
 
 def _err(code: str, message: str, http: int = status.HTTP_400_BAD_REQUEST, **extra):
+    """خطا. (داخلی)
+    ورودی: code: str، message: str، http: int = …، **extra؛ خروجی: Response.
+    برمی‌گرداند: Response ({'error': {'code': code, 'message': message, **extra}}, status=http)
+    """
     return Response({"error": {"code": code, "message": message, **extra}}, status=http)
 
 
 class RawParser(BaseParser):
+    """کلاسِ «تجزیه‌گرِ خام» (زیرکلاسِ BaseParser)؛ ویژگی‌ها: media_type؛ متدهای عمومی: parse."""
     media_type = "*/*"
 
     def parse(self, stream, media_type=None, parser_context=None):
+        """تجزیه.
+        ورودی: stream، media_type = None، parser_context = None؛ خروجی: نتیجهٔ read.
+        برمی‌گرداند: stream.read ()
+        """
         return stream.read()
 
 
 def _root(store_id: int) -> Path:
+    """ریشه. (داخلی)
+    ورودی: store_id: int؛ خروجی: Path.
+    """
     path = Path(settings.MEDIA_ROOT) / "uploads" / "tmp" / f"s{int(store_id)}"
     path.mkdir(parents=True, exist_ok=True)
     return path
 
 
 def _meta_path(store_id: int, uid: str) -> Path:
+    """مسیرِ فراداده. (داخلی)
+    ورودی: store_id: int، uid: str؛ خروجی: Path.
+    برمی‌گرداند: _root (store_id) / f'{uid}.json'
+    """
     return _root(store_id) / f"{uid}.json"
 
 
 def _part_path(store_id: int, uid: str) -> Path:
+    """مسیرِ بخش. (داخلی)
+    ورودی: store_id: int، uid: str؛ خروجی: Path.
+    برمی‌گرداند: _root (store_id) / f'{uid}.part'
+    """
     return _root(store_id) / f"{uid}.part"
 
 
 def _load(store_id: int, uid: str, user_id: int) -> dict | None:
+    """بارگذاری. (داخلی)
+    ورودی: store_id: int، uid: str، user_id: int؛ خروجی: dict | None.
+    فراخوانی‌ها: uid.isalnum، read_text، _meta_path.
+    """
     if not uid.isalnum():
         return None
     try:
@@ -85,6 +115,10 @@ def _load(store_id: int, uid: str, user_id: int) -> dict | None:
 
 
 def _save(meta: dict) -> None:
+    """ذخیره. (داخلی)
+    ورودی: meta: dict.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: _meta_path، tmp.write_text.
+    """
     meta["touched"] = time.time()
     path = _meta_path(meta["store"], meta["id"])
     tmp = path.with_suffix(".tmp")
@@ -93,6 +127,10 @@ def _save(meta: dict) -> None:
 
 
 def _received(meta: dict) -> int:
+    """دریافتی. (داخلی)
+    ورودی: meta: dict؛ خروجی: int.
+    فراخوانی‌ها: stat، _part_path.
+    """
     try:
         return _part_path(meta["store"], meta["id"]).stat().st_size
     except OSError:
@@ -100,6 +138,9 @@ def _received(meta: dict) -> int:
 
 
 def _drop(store_id: int, uid: str) -> None:
+    """حذف. (داخلی)
+    ورودی: store_id: int، uid: str.
+    """
     for p in (_meta_path(store_id, uid), _part_path(store_id, uid)):
         p.unlink(missing_ok=True)
 
@@ -122,15 +163,26 @@ def sweep(store_id: int, now: float | None = None) -> int:
 
 
 def _view(meta: dict) -> dict:
+    """نما. (داخلی)
+    ورودی: meta: dict؛ خروجی: dict.
+    """
     got = _received(meta)
     return {"upload_id": meta["id"], "received": got, "size": meta["size"], "chunk": CHUNK_HINT, "chunk_max": CHUNK_MAX}
 
 
 class UploadStartView(APIView):
+    """نمای API «شروعِ آپلود»؛ مسیر: /api/v1/stores/<int:store_id>/videos/uploads/؛ متدها: POST؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/videos/uploads/.
+        خروجی: نتیجهٔ _err | Response.
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: access.get_store، sweep، glob، touch، _save،
+        Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         name = str(request.data.get("name") or "").strip()[:200]
         try:
@@ -172,20 +224,35 @@ class UploadStartView(APIView):
 
 
 class UploadChunkView(APIView):
+    """نمای API «تکهٔ آپلود»؛ مسیر: /api/v1/stores/<int:store_id>/videos/uploads/<str:uid>/؛ متدها:
+    GET، PUT، DELETE؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
     parser_classes = [RawParser]
 
     def _session(self, request, store_id, uid):
+        """نشست. (داخلی)
+        ورودی: request، store_id، uid؛ خروجی: نتیجهٔ _load.
+        """
         access.get_store(request.user, store_id, access.CONTENT)
         return _load(store_id, uid, request.user.pk)
 
     def get(self, request, store_id, uid):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/videos/uploads/<str:uid>/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: self._session، Response، _err، _view.
+        """
         meta = self._session(request, store_id, uid)
         if meta is None:
             return _err("gone", "این آپلود دیگر وجود ندارد؛ فایل را دوباره انتخاب کنید.", status.HTTP_404_NOT_FOUND)
         return Response(_view(meta))
 
     def put(self, request, store_id, uid):
+        """پاسخ به درخواستِ PUT — /api/v1/stores/<int:store_id>/videos/uploads/<str:uid>/.
+        خروجی: نتیجهٔ _err | Response.
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: self._session، _part_path، _save، Response،
+        _err، part.stat.
+        """
         meta = self._session(request, store_id, uid)
         if meta is None:
             return _err("gone", "این آپلود دیگر وجود ندارد؛ فایل را دوباره انتخاب کنید.", status.HTTP_404_NOT_FOUND)
@@ -215,6 +282,10 @@ class UploadChunkView(APIView):
         return Response({"received": got + len(data), "size": meta["size"]})
 
     def delete(self, request, store_id, uid):
+        """پاسخ به درخواستِ DELETE — /api/v1/stores/<int:store_id>/videos/uploads/<str:uid>/.
+        خروجی: Response.
+        فراخوانی‌ها: access.get_store، Response، _load، _drop.
+        """
         access.get_store(request.user, store_id, access.CONTENT)
         if _load(store_id, uid, request.user.pk) is not None:
             _drop(store_id, uid)
@@ -222,10 +293,19 @@ class UploadChunkView(APIView):
 
 
 class UploadFinishView(APIView):
+    """نمای API «پایانِ آپلود»؛ مسیر:
+    /api/v1/stores/<int:store_id>/videos/uploads/<str:uid>/finish/؛ متدها: POST؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser]
 
     def post(self, request, store_id, uid):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/videos/uploads/<str:uid>/finish/.
+        خروجی: نتیجهٔ _err | مقدارِ failed | Response.
+        اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: UploadedVideo، Job؛ فراخوانی‌ها:
+        access.get_store، _load، _received، _part_path، path.splitext، folder.mkdir.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         meta = _load(store.pk, uid, request.user.pk)
         if meta is None:

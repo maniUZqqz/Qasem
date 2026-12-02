@@ -4,6 +4,12 @@
 زمینهٔ رنگیِ برند؛ وگرنه همان عکس در یک قابِ گرد روی نسخهٔ محوشده و رنگی‌شدهٔ خودش. متن‌ها (نام، ویژگی‌ها، قیمت،
 دعوت به خرید) راست‌به‌چپ با فونتِ وزیرمتن، لوگوی فروشگاه در گوشه.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: brand_color، grade، compose، request_cutout، store_logo
+# وابسته به: photoedit، photoedit.models، photoedit.ops، photoedit.services، photoedit.tasks، shoot.media،
+# services.imaging و 1 مورد دیگر
+# توسط: shoot.render، shoot.views
+# آزمون‌ها: shoot.tests
 from __future__ import annotations
 
 import logging
@@ -21,6 +27,9 @@ CUTOUT_WAIT_S = 150
 
 
 def _hex(value) -> tuple | None:
+    """هگز. (داخلی)
+    ورودی: value؛ خروجی: tuple | None.
+    """
     s = str(value or "").strip().lstrip("#")
     if len(s) == 3:
         s = "".join(c * 2 for c in s)
@@ -33,6 +42,10 @@ def _hex(value) -> tuple | None:
 
 
 def brand_color(store) -> tuple:
+    """رنگِ برند.
+    ورودی: store؛ خروجی: tuple.
+    فراخوانی‌ها: _hex.
+    """
     colors = getattr(store, "colors", None) or {}
     if isinstance(colors, dict):
         for key in ("primary", "brand", "main", "accent", "color"):
@@ -48,36 +61,61 @@ def brand_color(store) -> tuple:
 
 
 def _mix(a, b, t):
+    """میکس. (داخلی)
+    ورودی: a، b، t؛ خروجی: نتیجهٔ tuple.
+    برمی‌گرداند: tuple ((int (a[i] + (b[i] - a[i]) * t) for i in range (3)))
+    """
     return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
 
 
 def _font(size: int, bold: bool = True):
+    """فونت. (داخلی)
+    ورودی: size: int، bold: bool = True؛ خروجی: نتیجهٔ pe_font.
+    """
     from apps.photoedit.ops import _font as pe_font
 
     return pe_font(size, bold)
 
 
 def _shape(text: str) -> str:
+    """شکل. (داخلی)
+    ورودی: text: str؛ خروجی: str.
+    """
     from services.imaging import text_overlay as tov
 
     return tov.shape_rtl(text)
 
 
 def _kw() -> dict:
+    """تابعِ «kw». (داخلی)
+    خروجی: dict.
+    """
     from services.imaging import text_overlay as tov
 
     return tov._draw_kwargs()
 
 
 def _width(draw, text, font) -> float:
+    """عرض. (داخلی)
+    ورودی: draw، text، font؛ خروجی: float.
+    برمی‌گرداند: draw.textlength (_shape (text), font=font, **_kw ())
+    """
     return draw.textlength(_shape(text), font=font, **_kw())
 
 
 def _line_h(font) -> int:
+    """h خط. (داخلی)
+    ورودی: font؛ خروجی: int.
+    برمی‌گرداند: font.getbbox ('آگ')[3] + int (font.size * 0.3)
+    """
     return font.getbbox("آگ")[3] + int(font.size * 0.3)
 
 
 def _wrap(draw, text: str, font, max_w: int, max_lines: int) -> list[str]:
+    """بسته‌بندی. (داخلی)
+    ورودی: draw، text: str، font، max_w: int، max_lines: int؛ خروجی: list[str].
+    فراخوانی‌ها: _width.
+    """
     words, lines, cur = text.split(), [], ""
     for word in words:
         trial = (cur + " " + word).strip()
@@ -95,6 +133,10 @@ def _wrap(draw, text: str, font, max_w: int, max_lines: int) -> list[str]:
 
 
 def _text_center(draw, y, text, font, fill, W, shadow=None):
+    """مرکزِ متن. (داخلی)
+    ورودی: draw، y، text، font، fill، W، shadow = None؛ خروجی: مقدارِ tw.
+    فراخوانی‌ها: _shape، draw.textlength، draw.text، _kw.
+    """
     shaped = _shape(text)
     tw = draw.textlength(shaped, font=font, **_kw())
     x = (W - tw) / 2
@@ -106,22 +148,36 @@ def _text_center(draw, y, text, font, fill, W, shadow=None):
 
 
 def _cover(img: Image.Image, w: int, h: int) -> Image.Image:
+    """پوشش. (داخلی)
+    ورودی: img: Image.Image، w: int، h: int؛ خروجی: Image.Image.
+    برمی‌گرداند: ImageOps.fit (img, (w, h), Image.Resampling.LANCZOS)
+    """
     return ImageOps.fit(img, (w, h), Image.Resampling.LANCZOS)
 
 
 def _rounded_mask(size, radius) -> Image.Image:
+    """ماسکِ گرد. (داخلی)
+    ورودی: size، radius؛ خروجی: Image.Image.
+    """
     m = Image.new("L", size, 0)
     ImageDraw.Draw(m).rounded_rectangle([0, 0, size[0] - 1, size[1] - 1], radius=radius, fill=255)
     return m
 
 
 def _drop_shadow(canvas: Image.Image, box, radius, blur, alpha):
+    """حذفِ سایه. (داخلی)
+    ورودی: canvas: Image.Image، box، radius، blur، alpha.
+    """
     layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     ImageDraw.Draw(layer).rounded_rectangle(box, radius=radius, fill=(0, 0, 0, alpha))
     canvas.alpha_composite(layer.filter(ImageFilter.GaussianBlur(blur)))
 
 
 def _trim_alpha(img: Image.Image) -> Image.Image:
+    """کوتاه‌سازیِ آلفا. (داخلی)
+    ورودی: img: Image.Image؛ خروجی: Image.Image.
+    فراخوانی‌ها: getbbox، img.crop، point، img.getchannel.
+    """
     if img.mode != "RGBA":
         return img
     bbox = img.getchannel("A").point(lambda v: 255 if v > 16 else 0).getbbox()
@@ -149,6 +205,12 @@ def grade(img: Image.Image) -> Image.Image:
 def compose(photo: Image.Image, *, size: tuple, template: str, texts: dict, cutout: Image.Image | None = None,
             logo: Image.Image | None = None, brand: tuple = DEFAULT_BRAND, store_name: str = "",
             show_cta: bool = True) -> Image.Image:
+    """ترکیب.
+    ورودی: photo: Image.Image، size: tuple، template: str، texts: dict، cutout: Image.Image |
+    None = None، logo: Image.Image | None = None، brand: tuple = DEFAULT_BRAND، …؛ خروجی:
+    Image.Image.
+    فراخوانی‌ها: grade، ImageDraw.Draw، _font، chip_rows، text_block_h، canvas.convert.
+    """
     W, H = size
     template = template if template in TEMPLATES else "clean"
     pad = int(W * 0.06)
@@ -206,6 +268,10 @@ def compose(photo: Image.Image, *, size: tuple, template: str, texts: dict, cuto
     cta = (texts.get("cta") or "").strip() if show_cta else ""
 
     def chip_rows(feats):
+        """ردیف‌های chip. (تودرتو)
+        ورودی: feats.
+        فراخوانی‌ها: _width.
+        """
         rows, cur, cur_w = [], [], 0
         cpad = int(feat_f.size * 0.7)
         for ft in feats:
@@ -226,6 +292,10 @@ def compose(photo: Image.Image, *, size: tuple, template: str, texts: dict, cuto
     cta_h = (_line_h(cta_f) + int(cta_f.size * 0.9)) if cta else 0
 
     def text_block_h(rows_):
+        """h بلوکِ متن. (تودرتو)
+        ورودی: rows_؛ خروجی: مقدارِ h.
+        فراخوانی‌ها: _line_h.
+        """
         h = len(title_lines) * _line_h(title_f)
         if rows_:
             h += gap + len(rows_) * (chip_h + int(gap * 0.5))
@@ -381,6 +451,10 @@ def request_cutout(session, take, user) -> tuple[Image.Image | None, str]:
 
 
 def store_logo(store) -> Image.Image | None:
+    """لوگوی فروشگاه.
+    ورودی: store؛ خروجی: Image.Image | None.
+    فراخوانی‌ها: img.load.
+    """
     logo = getattr(store, "logo", None)
     if not logo:
         return None

@@ -3,6 +3,12 @@
 
 بدونِ هوشِ مصنوعی هم همهٔ مراحلِ قطعی انجام می‌شود؛ ``design.ai`` می‌گوید کدام بخش به آن نیاز داشت و چرا اجرا نشد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: DesignError، NodeWait، clean_input، create، make_variant، run، rerender، apply، variant_dict، design_dict
+# وابسته به: compute، compute.services، photoedit.brand، photoedit.designer.ai، photoedit.designer.analyze،
+# photoedit.designer.build، photoedit.designer.colorx و 10 مورد دیگر
+# توسط: photoedit.batch، photoedit.tasks، photoedit.views_designer
+# آزمون‌ها: photoedit.tests_designer، photoedit.tests_r4، photoedit.tests_r6_queue
 from __future__ import annotations
 
 import logging
@@ -52,6 +58,10 @@ def _node_registered_offline() -> bool:
 
 
 def _should_wait(d: PhotoDesign) -> bool:
+    """آیا باید «انتظار برای» انجام شود؟ (داخلی)
+    ورودی: d: PhotoDesign؛ خروجی: bool.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: _node_registered_offline، d.save.
+    """
     now = time.time()
     since = (d.options or {}).get("wait_since")
     if since and now - float(since) > DESIGN_WAIT_MAX_S:
@@ -67,6 +77,10 @@ def _should_wait(d: PhotoDesign) -> bool:
 # ───────────────────────────── ساخت و ورودی
 
 def clean_input(data: dict) -> dict:
+    """پاک‌سازیِ ورودی.
+    ورودی: data: dict؛ خروجی: dict.
+    فراخوانی‌ها: brand_mod.clean.
+    """
     prompt = str((data or {}).get("prompt") or "").strip()[:600]
     recipe = data.get("recipe") if data.get("recipe") in recipes.RECIPES else ""
     fmt = data.get("format") if data.get("format") in grid.FORMAT_KEYS else ""
@@ -94,6 +108,11 @@ def clean_input(data: dict) -> dict:
 
 
 def create(store, user, asset: PhotoAsset, data: dict) -> PhotoDesign:
+    """ایجاد.
+    ورودی: store، user، asset: PhotoAsset، data: dict؛ خروجی: PhotoDesign.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: PhotoDesign؛ خطا: DesignError؛ فراخوانی‌ها: clean_input،
+    objects.create، DesignError، brand_mod.ai_default.
+    """
     inp = clean_input(data)
     if not inp["prompt"] and not inp["recipe"]:
         raise DesignError("یا دستور بنویسید یا یکی از الگوها را انتخاب کنید.")
@@ -108,6 +127,11 @@ def create(store, user, asset: PhotoAsset, data: dict) -> PhotoDesign:
 
 
 def _log(d: PhotoDesign, text: str, progress: float | None = None, message: str | None = None, **fields) -> None:
+    """ثبت لاگ. (داخلی)
+    ورودی: d: PhotoDesign، text: str، progress: float | None = None، message: str | None = None،
+    **fields.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: d.save.
+    """
     d.log = (d.log or []) + [{"t": timezone.now().isoformat(timespec="seconds"), "text": text}]
     upd = ["log", "updated_at"]
     if progress is not None:
@@ -125,10 +149,18 @@ def _log(d: PhotoDesign, text: str, progress: float | None = None, message: str 
 # ───────────────────────────── ساختِ یک پیشنهاد
 
 def _composite(qa_score: float, ai_mean: float | None) -> float:
+    """ترکیب. (داخلی)
+    ورودی: qa_score: float، ai_mean: float | None؛ خروجی: float.
+    برمی‌گرداند: round (qa_score if ai_mean is None else 0.5 * qa_score + 0.5 * ai_mean * 10, 1)
+    """
     return round(qa_score if ai_mean is None else 0.5 * qa_score + 0.5 * ai_mean * 10, 1)
 
 
 def _save_preview(d: PhotoDesign, idx: int, img) -> str:
+    """ذخیرهٔ پیش‌نمایش. (داخلی)
+    ورودی: d: PhotoDesign، idx: int، img؛ خروجی: str.
+    فراخوانی‌ها: ops.save_bytes، services.abs_path، render.to_jpeg.
+    """
     rel = f"{d.dir_rel}/v{idx + 1}.jpg"
     from .. import ops
 
@@ -231,6 +263,11 @@ def _park(d: PhotoDesign, log0: int) -> None:
 
 
 def _run(d: PhotoDesign, allow_wait: bool = False) -> None:
+    """اجرا. (داخلی)
+    ورودی: d: PhotoDesign، allow_wait: bool = False.
+    اثر: نوشتن در دیتابیس؛ خطا: NodeWait؛ فراخوانی‌ها: _log، render.source_image،
+    analyze.analyze، analyze.public، analyze.describe_fa، brand_mod.effective.
+    """
     asset, store, user = d.asset, d.store, d.created_by
     t0 = time.monotonic()
     n = int((d.options or {}).get("variants") or 3)
@@ -419,6 +456,10 @@ def apply(d: PhotoDesign, idx: int, user) -> tuple:
 # ───────────────────────────── نمایش
 
 def variant_dict(v: dict, *, full: bool = True) -> dict:
+    """گونه (دیکشنری).
+    ورودی: v: dict، full: bool = True؛ خروجی: dict.
+    فراخوانی‌ها: services.media_url.
+    """
     out = {k: v[k] for k in ("id", "index", "title", "recipe", "canvas", "palette", "qa", "notes", "needs", "rounds", "score", "ai_mean", "best",
                              "edited", "cutout") if k in v}
     out["preview"] = services.media_url(v.get("preview_rel"))
@@ -429,6 +470,10 @@ def variant_dict(v: dict, *, full: bool = True) -> dict:
 
 
 def design_dict(d: PhotoDesign, *, full: bool = True) -> dict:
+    """طراحی (دیکشنری).
+    ورودی: d: PhotoDesign، full: bool = True؛ خروجی: dict.
+    فراخوانی‌ها: d.get_state_display، variant_dict.
+    """
     return {
         "id": d.pk, "asset": d.asset_id, "state": d.state, "state_label": d.get_state_display(), "active": d.active, "progress": d.progress,
         "message": d.message, "error": d.error, "prompt": d.prompt, "recipe": d.recipe, "format": d.fmt, "mood": d.mood, "quality": d.quality,

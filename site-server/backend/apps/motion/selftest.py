@@ -8,6 +8,11 @@
 
 اگر آن پوشه در این نسخه نیست، قرارداد در docs/selftests/motion.md آمده است.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: enqueue، check
+# وابسته به: compute، compute.models، compute.services، services.video، services.video.ffmpeg
+# آزمون‌ها: compute.selftests.motion، compute.selftests.motion_looks، compute.selftests.motion_styles،
+# compute.tests_catalog و 3 مورد دیگر
 from __future__ import annotations
 
 from apps.compute import services as CS

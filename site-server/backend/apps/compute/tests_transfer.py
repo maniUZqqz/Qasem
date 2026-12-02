@@ -1,5 +1,8 @@
 """Large-file transfer for node jobs (transfer.py): ranged downloads of a job's registered files, resumable chunked upload of the
 result - offsets, checksums, who may touch what."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: TransferTests
+# وابسته به: compute.models، compute.services، compute.transfer
 import hashlib
 import tempfile
 from pathlib import Path
@@ -18,7 +21,9 @@ TMP = tempfile.mkdtemp(prefix="nm-transfer-test-")
 
 @override_settings(NM_DATA_DIR=Path(TMP), IS_TEST=True)
 class TransferTests(TestCase):
+    """گروهِ آزمون‌های «انتقال» — 7 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         # جای خالیِ دیسکِ سایت را فرضِ سالم می‌گیریم؛ آزمونِ سقف/دیسکِ پر در tests_retention.UploadGuardTests است
         patcher = mock.patch.object(transfer, "free_bytes", return_value=50 << 30)
         patcher.start()
@@ -37,16 +42,26 @@ class TransferTests(TestCase):
         self.base = f"/api/v1/compute/jobs/{self.job.uid}"
 
     def get(self, path, token="t-tok", **extra):
+        """گرفتن.
+        ورودی: path، token = «t-tok»، **extra؛ خروجی: نتیجهٔ get.
+        """
         return self.c.get(self.base + path, HTTP_AUTHORIZATION=f"Node {token}", **extra)
 
     def put(self, path, body, token="t-tok"):
+        """قرار دادن.
+        ورودی: path، body، token = «t-tok»؛ خروجی: نتیجهٔ generic.
+        """
         return self.c.generic("PUT", self.base + path, body, content_type="application/octet-stream", HTTP_AUTHORIZATION=f"Node {token}")
 
     def body(self, r):
+        """بدن.
+        ورودی: r؛ خروجی: نتیجهٔ join.
+        """
         return b"".join(r.streaming_content)
 
     # ------------------------------------------------------------ download
     def test_whole_file_and_ranges_come_back_exactly(self):
+        """آزمون: whole file and ranges come back exactly."""
         r = self.get("/files/f0/")
         self.assertEqual((r.status_code, r["Accept-Ranges"], r["X-NM-SHA256"]), (200, "bytes", hashlib.sha256(self.data).hexdigest()))
         self.assertEqual(self.body(r), self.data)
@@ -63,12 +78,14 @@ class TransferTests(TestCase):
         self.assertEqual(self.get("/files/nope/").status_code, 404)
 
     def test_only_the_node_that_holds_the_job_may_read_or_write(self):
+        """آزمون: only the node that holds the job may read or write."""
         self.assertEqual(self.get("/files/f0/", token="o-tok").status_code, 403)
         self.assertEqual(self.put("/chunks/render.mp4/?offset=0&total=3", b"abc", token="o-tok").status_code, 403)
         self.assertEqual(self.get("/files/f0/", token="wrong").status_code, 401)
         self.assertEqual(self.c.get(self.base + "/files/f0/").status_code, 401, "no token, no file")
 
     def test_the_server_path_never_reaches_the_node(self):
+        """آزمون: the server path never reaches the node."""
         payload = SV.package(self.job)
         import zipfile
 
@@ -77,6 +94,7 @@ class TransferTests(TestCase):
 
     # ------------------------------------------------------------ upload
     def test_a_resumable_upload_in_chunks_with_a_checksum(self):
+        """آزمون: a resumable upload in chunks with a checksum."""
         total, sha = len(self.data), hashlib.sha256(self.data).hexdigest()
         q = lambda off: f"?offset={off}&total={total}&sha256={sha}"  # noqa: E731
         self.assertEqual(self.get("/chunks/render.mp4/").json(), {"size": 0, "complete": False, "final_size": 0})
@@ -95,6 +113,7 @@ class TransferTests(TestCase):
         self.assertTrue(self.get("/chunks/render.mp4/").json()["complete"])
 
     def test_a_wrong_checksum_throws_the_file_away_and_oversize_is_refused(self):
+        """آزمون: a wrong checksum throws the file away and oversize is refused."""
         total = len(self.data)
         r = self.put(f"/chunks/bad.mp4/?offset=0&total={total}&sha256={'0' * 64}", self.data)
         self.assertEqual((r.status_code, r.json()["error"]), (422, "sha256"))
@@ -105,6 +124,7 @@ class TransferTests(TestCase):
         self.assertEqual(self.put("/chunks/x.mp4/?offset=zero&total=1", b"x").status_code, 400)
 
     def test_a_restart_from_zero_replaces_a_half_file(self):
+        """آزمون: a restart from zero replaces a half file."""
         total = 6
         self.put(f"/chunks/r.bin/?offset=0&total={total}", b"abc")
         r = self.put(f"/chunks/r.bin/?offset=0&total={total}", b"abcdef")
@@ -112,6 +132,7 @@ class TransferTests(TestCase):
         self.assertEqual(SV.output_path(self.job, "r.bin").read_bytes(), b"abcdef")
 
     def test_the_finished_job_lists_the_uploaded_file_as_its_output(self):
+        """آزمون: the finished job lists the uploaded file as its output."""
         self.put("/chunks/render.mp4/?offset=0&total=3", b"abc")
         node = ComputeNode.objects.get(pk=self.node.pk)
         job = ComputeJob.objects.get(pk=self.job.pk)

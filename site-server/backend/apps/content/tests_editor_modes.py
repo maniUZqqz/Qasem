@@ -3,6 +3,10 @@ Metis)، پیامِ روشن برای ۴۰۲ و گره‌ی خاموش، پیگ�
 سبک، رندرِ واقعی با ffmpeg).
 
 هیچ‌جا به Metis یا Ollama ِ واقعی وصل نمی‌شود: همه‌ی ارائه‌دهنده‌ها ساختگی‌اند."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: FakeModel، EditorTestBase، DirectedRoutingTests، WorkspaceApiTests
+# وابسته به: compute.models، content.models، jobs.models، stores.models، services.ai، services.ai.gateway،
+# services.ai.ollama و 4 مورد دیگر
 import json
 import shutil
 import subprocess
@@ -36,10 +40,18 @@ FACTS = {
 
 
 def sh(*args):
+    """اسکریپت شل.
+    ورودی: *args.
+    """
     subprocess.run(list(args), check=True, capture_output=True, stdin=subprocess.DEVNULL)
 
 
 def make_video(path: Path, *, size="320x240", seconds=2, audio=True, freq=440):
+    """ساختِ ویدیو.
+    ورودی: path: Path، size = «320x240»، seconds = 2، audio = True، freq = 440؛ خروجی: مقدارِ
+    path.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: parent.mkdir، sh.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     cmd = [FFMPEG, "-y", "-f", "lavfi", "-i", f"testsrc2=size={size}:rate=25:duration={seconds}"]
     if audio:
@@ -53,16 +65,27 @@ class FakeModel:
     """Qwen on the processing server (or the API) — answers a canned plan or raises."""
 
     def __init__(self, operations=None, exc=None, name="qwen3-coder:30b"):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: operations = None، exc = None،
+        name = «qwen3-coder:30b». ویژگی‌ها: prompts.
+        """
         self.operations, self.exc, self.name = operations, exc, name
         self.prompts: list[str] = []
 
     def generate_json(self, model, prompt, system=None, images=None, options=None, **_kw):
+        """تولیدِ JSON.
+        ورودی: model، prompt، system = None، images = None، options = None، **_kw؛ خروجی: tuple
+        (2 مقدار).
+        خطا: self.exc.
+        """
         self.prompts.append(prompt)
         if self.exc:
             raise self.exc
         return {"operations": self.operations or []}, json.dumps({"operations": self.operations or []})
 
     def select_models(self, candidates):
+        """انتخابِ مدل‌ها.
+        ورودی: candidates؛ خروجی: list.
+        """
         return [self.name]
 
 
@@ -71,7 +94,9 @@ GOOD_PLAN = [{"tool": "contrast", "params": {"amount": 1.2}, "reason": "کمی �
 
 @override_settings(MEDIA_ROOT=TEMP_MEDIA)
 class EditorTestBase(TestCase):
+    """گروهِ آزمونِ «پایهٔ ویرایشگر»."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("modes-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه حالت‌ها")
         self.client.force_login(self.owner)
@@ -82,6 +107,9 @@ class EditorTestBase(TestCase):
         self.base = f"/api/v1/stores/{self.store.pk}"
 
     def plan(self, **body):
+        """برنامه.
+        ورودی: **body؛ خروجی: نتیجهٔ post.
+        """
         return self.client.post(f"{self.base}/videos/{self.upload.pk}/plan/", body, content_type="application/json")
 
 
@@ -95,11 +123,15 @@ class DirectedRoutingTests(EditorTestBase):
             patch("services.ai.routing.node_provider", return_value=node_answer)
 
     def online_node(self):
+        """گرهٔ آنلاین.
+        خروجی: نتیجهٔ create.
+        """
         return ComputeNode.objects.create(
             name="gpu-1", capabilities={"ollama": True, "ollama_models": [routing.coder_model()]}, last_seen=timezone.now())
 
     @override_settings(AI_ROUTE_FORCE=True)
     def test_node_is_asked_first_and_metis_is_not_touched(self):
+        """آزمون: node is asked first and metis is not touched."""
         self.online_node()
         node, api = FakeModel(GOOD_PLAN, name=routing.coder_model()), FakeModel(exc=OllamaError("خطای سرویس 402: no credit"))
         p1, p2 = self.routed(node, api)
@@ -116,6 +148,7 @@ class DirectedRoutingTests(EditorTestBase):
 
     @override_settings(AI_ROUTE_FORCE=True)
     def test_node_off_and_no_credit_says_exactly_that_in_persian(self):
+        """آزمون: node off and no credit says exactly that in persian."""
         # سرورِ پردازش خاموش (ثبت شده ولی چند وقت است نیامده) و Metis ⇒ HTTP 402
         ComputeNode.objects.create(name="gpu-1", capabilities={"ollama": True, "ollama_models": [routing.coder_model()]})
         api = FakeModel(exc=OllamaError("خطای سرویس 402: {\"error\":\"Payment Required\"}"))
@@ -136,6 +169,7 @@ class DirectedRoutingTests(EditorTestBase):
 
     @override_settings(AI_ROUTE_FORCE=True)
     def test_node_failure_falls_back_to_the_api_and_the_answer_says_so(self):
+        """آزمون: node failure falls back to the api and the answer says so."""
         self.online_node()
         node = FakeModel(exc=OllamaError("model 'qwen3-coder:30b' not found (404)"), name=routing.coder_model())
         api = FakeModel(GOOD_PLAN, name="gpt-4o-mini")
@@ -150,6 +184,7 @@ class DirectedRoutingTests(EditorTestBase):
         self.assertEqual(len(api.prompts), 1)
 
     def test_policy_block_and_other_failures_are_named(self):
+        """آزمون: policy block and other failures are named."""
         with patch("services.ai.gateway.text_provider", side_effect=PolicyBlocked("x", "TEXT", ["r"])):
             ai = self.plan(mode="DIRECTED", instruction="x").json()["ai"]
         self.assertEqual(ai["error_code"], "policy")
@@ -160,6 +195,7 @@ class DirectedRoutingTests(EditorTestBase):
                 self.assertEqual(self.plan(mode="DIRECTED", instruction="x").json()["ai"]["error_code"], code)
 
     def test_a_follow_up_refines_the_plan_and_a_failed_one_keeps_it(self):
+        """آزمون: a follow up refines the plan and a failed one keeps it."""
         fake = FakeModel([{"tool": "contrast", "params": {"amount": 1.1}, "reason": "نرم‌تر", "confidence": 1}])
         previous = [{"tool": "contrast", "params": {"amount": 1.3}, "reason": "پرجان"},
                     {"tool": "saturation", "params": {"amount": 1.2}, "reason": "رنگ"}]
@@ -177,12 +213,14 @@ class DirectedRoutingTests(EditorTestBase):
         self.assertEqual(body["ai"]["error_code"], "no_credit")
 
     def test_suggest_and_manual_never_ask_the_model(self):
+        """آزمون: suggest and manual never ask the model."""
         with patch("services.editing.agent.ask_model_ex") as ask:
             self.assertEqual(self.plan(mode="SUGGEST").status_code, 200)
             self.assertEqual(self.plan(mode="MANUAL", operations=[{"tool": "contrast", "params": {"amount": 1.2}}]).status_code, 200)
         ask.assert_not_called()
 
     def test_explain_failure_unit(self):
+        """آزمون: explain failure unit."""
         code, msg = agent.explain_failure(OllamaError("خطای سرویس 402: x"))
         self.assertEqual(code, "no_credit")
         code, _ = agent.explain_failure(RuntimeError("boom"))
@@ -195,6 +233,7 @@ class WorkspaceApiTests(TestCase):
 
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ گروهِ آزمون."""
         super().setUpClass()
         if not shutil.which(FFMPEG) and not shutil.which("ffmpeg"):
             return
@@ -206,6 +245,7 @@ class WorkspaceApiTests(TestCase):
         sh(FFMPEG, "-y", "-f", "lavfi", "-i", "sine=frequency=220:duration=6", str(cls.music))
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         if not hasattr(self, "small"):
             self.skipTest("ffmpeg نیست")
         self.owner = User.objects.create_user("ws-owner", password="x")
@@ -218,12 +258,19 @@ class WorkspaceApiTests(TestCase):
                                                    state="READY", duration=1.0, has_audio=False)
 
     def call(self, method, url, body=None):
+        """تماس.
+        ورودی: method، url، body = None؛ خروجی: نتیجهٔ fn.
+        فراخوانی‌ها: fn.
+        """
         fn = getattr(self.client, method)
         if body is None:
             return fn(self.base + url)
         return fn(self.base + url, json.dumps(body), content_type="application/json")
 
     def timeline(self, **extra):
+        """متدِ «timeline».
+        ورودی: **extra؛ خروجی: dict.
+        """
         return {"format": {"width": 320, "height": 240, "fps": 25}, "tracks": [
             {"kind": "video", "clips": [
                 {"ref": f"video:{self.up_small.pk}", "at": 0, "start": 0, "end": 2},
@@ -233,6 +280,7 @@ class WorkspaceApiTests(TestCase):
         ], **extra}
 
     def test_bin_lists_what_can_go_on_the_timeline_and_flags_big_clips(self):
+        """آزمون: bin lists what can go on the timeline and flags big clips."""
         items = self.call("get", "/editor/bin/").json()
         by_ref = {i["ref"]: i for i in items["videos"]}
         small, big = by_ref[f"video:{self.up_small.pk}"], by_ref[f"video:{self.up_big.pk}"]
@@ -244,6 +292,7 @@ class WorkspaceApiTests(TestCase):
         self.assertEqual(items["audio"], [])
 
     def test_proxy_job_builds_a_small_playable_copy_and_the_bin_then_says_ready(self):
+        """آزمون: proxy job builds a small playable copy and the bin then says ready."""
         r = self.call("post", "/editor/proxy/", {"ref": f"video:{self.up_big.pk}"})
         self.assertEqual(r.status_code, 202, r.content)
         job = Job.objects.get(pk=r.json()["job_id"])
@@ -259,6 +308,7 @@ class WorkspaceApiTests(TestCase):
         self.assertEqual(self.call("post", "/editor/proxy/", {"ref": "video:99999"}).status_code, 400)
 
     def test_project_crud_validation_and_no_path_smuggling(self):
+        """آزمون: project crud validation and no path smuggling."""
         r = self.call("post", "/editor/projects/", {"title": "پروژه ۱", "data": self.timeline()})
         self.assertEqual(r.status_code, 201, r.content)
         body = r.json()
@@ -286,6 +336,7 @@ class WorkspaceApiTests(TestCase):
         self.assertEqual(self.call("get", f"/editor/projects/{pid}/").status_code, 404)
 
     def test_render_end_to_end_with_music_text_crossfade_and_program_tools(self):
+        """آزمون: render end to end with music text crossfade and program tools."""
         pid = self.call("post", "/editor/projects/", {"title": "نهایی"}).json()["project"]["id"]
         # صدای کتابخانه نیست ⇒ موسیقی را از ویدیوی دیگر نمی‌گیریم؛ ترکِ صدای دومِ همان ویدیو
         data = self.timeline(global_ops=[{"tool": "normalize_audio", "params": {"target": -16}},
@@ -310,6 +361,7 @@ class WorkspaceApiTests(TestCase):
         self.assertEqual(d["state"], "READY")
 
     def test_other_users_cannot_touch_the_workspace(self):
+        """آزمون: other users cannot touch the workspace."""
         pid = self.call("post", "/editor/projects/", {"title": "من"}).json()["project"]["id"]
         other = User.objects.create_user("intruder", password="x")
         self.client.force_login(other)
@@ -319,6 +371,7 @@ class WorkspaceApiTests(TestCase):
         self.assertIn(self.call("post", f"/editor/projects/{pid}/render/", {}).status_code, (403, 404))
 
     def test_subtitle_lines_become_text_clips_material(self):
+        """آزمون: subtitle lines become text clips material."""
         srt = "1\n00:00:00,500 --> 00:00:01,800\nسلام\n\n2\n00:00:02,000 --> 00:00:03,000\nخوش آمدید\nبه فروشگاه\n"
         self.up_small.subtitles.save("s.srt", __import__("django").core.files.base.ContentFile(srt.encode("utf-8")), save=True)
         lines = self.call("post", "/editor/subtitles/", {"ref": f"video:{self.up_small.pk}"}).json()["lines"]

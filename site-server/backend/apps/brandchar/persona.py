@@ -5,6 +5,12 @@
   * ``draft`` — پیش‌نویسِ **قاعده‌محور** از پروفایلِ فروشگاه و (برای فروشگاه‌هایی که ``docs/<برند>/brand-facts-fa.md`` دارند) از همان واقعیت‌های تأییدشده.
     هیچ قیمت، آمار، نتیجه یا نظرِ مشتری ساخته نمی‌شود؛ هر واقعیت منبع دارد. جادوگرِ هوش مصنوعی (``persona_ai``) روی همین پایه کار می‌کند و اگر در دسترس نبود همین پیش‌نویس می‌ماند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: empty، normalize، filled_score، tone_words، facts_for، facts_text، pick_archetype، draft و 2 مورد دیگر
+# وابسته به: mascot.engine، mascot.engine.copy_guard
+# توسط: brandchar.engine.sheet، brandchar.inject، brandchar.management.commands.brandchar_chagher، brandchar.persona_ai،
+# brandchar.persona_store، brandchar.services، brandchar.usage و 2 مورد دیگر
+# آزمون‌ها: brandchar.tests_api، brandchar.tests_fixes، brandchar.tests_persona
 from __future__ import annotations
 
 import re
@@ -67,10 +73,18 @@ DEFAULT_VOICE = {"voice_id": "", "speed": 1.0, "gender": ""}
 
 
 def _s(v: Any, n: int) -> str:
+    """تابعِ «s». (داخلی)
+    ورودی: v: Any، n: int؛ خروجی: str.
+    برمی‌گرداند: ' '.join (str (v or '').split ())[:n]
+    """
     return " ".join(str(v or "").split())[:n]
 
 
 def _clean_list(v: Any, max_items: int, max_len: int, *, guard: bool = False) -> list[str]:
+    """پاک‌سازیِ فهرست. (داخلی)
+    ورودی: v: Any، max_items: int، max_len: int، guard: bool = False؛ خروجی: list[str].
+    فراخوانی‌ها: _s، copy_guard.check_text.
+    """
     out: list[str] = []
     for x in (v if isinstance(v, (list, tuple)) else []):
         t = _s(x, max_len)
@@ -85,6 +99,10 @@ def _clean_list(v: Any, max_items: int, max_len: int, *, guard: bool = False) ->
 
 
 def empty() -> dict:
+    """خالی.
+    خروجی: dict.
+    برمی‌گرداند: normalize ({})
+    """
     return normalize({})
 
 
@@ -197,6 +215,9 @@ CHAGHER = {
 
 
 def facts_for(store_name: str) -> dict | None:
+    """واقعیت‌ها برای.
+    ورودی: store_name: str؛ خروجی: dict | None.
+    """
     name = (store_name or "").strip()
     if name and "چغر" in name:
         return CHAGHER
@@ -237,6 +258,9 @@ _ARCH_KEYWORDS: list[tuple[str, tuple[str, ...]]] = [
 
 
 def pick_archetype(*texts: str) -> tuple[str, str]:
+    """انتخابِ کهن‌الگو.
+    ورودی: *texts؛ خروجی: tuple[str, str].
+    """
     blob = " ".join(t for t in texts if t).lower()
     scores: dict[str, int] = {}
     for arch, words in _ARCH_KEYWORDS:
@@ -329,4 +353,8 @@ _NUM = re.compile(r"\d")
 
 
 def diff_keys(a: dict, b: dict) -> list[str]:
+    """مقایسهٔ تفاوتِ کلیدها.
+    ورودی: a: dict، b: dict؛ خروجی: list[str].
+    برمی‌گرداند: [k for k in b if a.get (k) != b.get (k)]
+    """
     return [k for k in b if a.get(k) != b.get(k)]

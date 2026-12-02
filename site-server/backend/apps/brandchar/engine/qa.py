@@ -4,6 +4,10 @@
 و تا فاصلهٔ ``LOOSE_TOL`` به آن رنگ حساب می‌شود؛ دو «پرچم» می‌دهد: رنگ‌های امضا کم‌وبیش دیده شوند و سیلوئتِ کلی به شخصیتِ کدکشیده نزدیک بماند.
 نتیجه «پرچم» است نه عمل.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: colour_shares_loose، silhouette_iou
+# وابسته به: mascot.engine.qa
+# توسط: brandchar.ai_render
 from __future__ import annotations
 
 import numpy as np
@@ -20,11 +24,18 @@ ANALYSE_SIDE = 320
 
 
 def _rgb(hx: str) -> tuple[int, int, int]:
+    """تابعِ «rgb». (داخلی)
+    ورودی: hx: str؛ خروجی: tuple[int, int, int].
+    """
     h = hx.lstrip("#")
     return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
 
 def colour_shares_loose(layer: Image.Image, palette: list[dict]) -> tuple[list[dict], int, float]:
+    """loose سهم‌های رنگ.
+    ورودی: layer: Image.Image، palette: list[dict]؛ خروجی: tuple[list[dict], int, float].
+    فراخوانی‌ها: layer.convert، getbbox، np.asarray، np.array، d2.argmin، np.bincount.
+    """
     im = layer.convert("RGBA")
     box = im.getchannel("A").point(lambda v: 255 if v >= 128 else 0).getbbox()
     alpha_full = np.asarray(im.getchannel("A"))
@@ -57,6 +68,10 @@ def colour_shares_loose(layer: Image.Image, palette: list[dict]) -> tuple[list[d
 
 
 def _mask(img: Image.Image, side: int = 128) -> np.ndarray:
+    """ماسک. (داخلی)
+    ورودی: img: Image.Image، side: int = 128؛ خروجی: np.ndarray.
+    فراخوانی‌ها: point، a.getbbox، resize، np.zeros، np.asarray، getchannel.
+    """
     a = img.convert("RGBA").getchannel("A").point(lambda v: 255 if v >= 128 else 0)
     box = a.getbbox()
     if box is None:

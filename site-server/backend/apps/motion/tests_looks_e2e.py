@@ -12,6 +12,10 @@
     cd backend && NM_DATA_DIR=<دادهٔ سایت> MEDIA_ROOT=<رسانهٔ سایت> NM_LOOKS_IDS=manga-ink,tilt-shift NM_LOOKS_OUT=/root/stage/looks-qa ../venv/bin/python -X utf8 manage.py test apps.motion.tests_looks_e2e
   ⚠ تنظیماتِ پروژه زیرِ `manage.py test` «بسته» است (پوشهٔ دادهٔ موقت)؛ بدونِ `NM_DATA_DIR` و `MEDIA_ROOT` صادرشده، بستهٔ رندر پیدا نمی‌شود و آزمون بی‌صدا «رد» می‌شود (skipped).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: NewStylesRender
+# وابسته به: motion.catalog، motion.catalog_looks، motion.qa، motion.qa_browser، motion.runner، motion.specs،
+# stores.models
 import json
 import os
 import shutil
@@ -42,16 +46,24 @@ CTA = {"type": "cta", "duration": 4, "title": "با چغر چغر تر شو", "b
 
 
 def ready() -> bool:
+    """آماده.
+    خروجی: bool.
+    """
     return runner.site_status()["ready"] and (runner.tools_dir() / "qa.mjs").is_file()
 
 
 def plan(style: str, aspect: str) -> dict:
+    """برنامه.
+    ورودی: style: str، aspect: str؛ خروجی: dict.
+    """
     return specs.normalize_spec({"style": style, "aspect": aspect, "fps": 30, "lang": "fa", "platform": "reels" if aspect == "9:16" else "",
                                  "brand": {"use_brand_colors": False, "show_logo": False}, "scenes": [dict(TITLE), dict(LIST), dict(CTA)]})
 
 
 class NewStylesRender(TestCase):
+    """گروهِ آزمون‌های «رندرِ سبک‌های جدید» — 1 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         if qa is None or qa_browser is None:
             self.skipTest("motion v2 (qa.py / qa_browser.py) is not in this tree")
         if not ready():
@@ -64,11 +76,13 @@ class NewStylesRender(TestCase):
         self.work = Path(tempfile.mkdtemp(prefix="nmmotion-looks-work-"))
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         self.ov.disable()
         shutil.rmtree(self.media, ignore_errors=True)
         shutil.rmtree(self.work, ignore_errors=True)
 
     def test_every_new_style_renders_in_three_aspects_and_the_style_itself_passes_qa(self):
+        """آزمون: every new style renders in three aspects and the style itself passes qa."""
         ids = ONLY or (list(catalog_looks.IDS) if MODE == "all" else list(SAMPLE))
         errors, warns, shots_total, per_style, findings = [], [], 0, {}, []
         lock = runner.SiteLock()

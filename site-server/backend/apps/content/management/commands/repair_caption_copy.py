@@ -15,6 +15,10 @@ Two kinds of change, both idempotent and both refuse to touch a caption the owne
     python manage.py repair_caption_copy --check    # list what would change
     python manage.py repair_caption_copy --store 34
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Command، sha، mechanical، mechanical_tags، plan
+# وابسته به: common.fatext، content.hashtags، content.models، stores.models
+# آزمون‌ها: content.tests_caption_round3
 import hashlib
 import json
 import re
@@ -109,6 +113,9 @@ _GLUED_WORD = re.compile(r"چغرتر")
 
 
 def sha(value) -> str:
+    """تابعِ «sha».
+    ورودی: value؛ خروجی: str.
+    """
     text = json.dumps(list(value), ensure_ascii=False) if isinstance(value, (list, tuple)) else (value or "")
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:12]
 
@@ -126,6 +133,10 @@ def mechanical(text: str) -> str:
 
 
 def mechanical_tags(tags):
+    """برچسب‌های مکانیکی.
+    ورودی: tags؛ خروجی: مقدارِ out.
+    فراخوانی‌ها: hashtag_tools.repair، hashtag_tools.clean.
+    """
     out = []
     for tag in tags or []:
         if not isinstance(tag, str):
@@ -161,13 +172,22 @@ def plan(caption: Caption) -> dict:
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py repair_caption_copy — Repair the visible copy errors of the
+    AI caption drafts of one shop (idempotent; --check only lists).
+    """
     help = "Repair the visible copy errors of the AI caption drafts of one shop (idempotent; --check only lists)."
 
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        """
         parser.add_argument("--store", type=int, default=0, help="store id (default: the shop named «چغر»)")
         parser.add_argument("--check", action="store_true", help="list the changes without saving")
 
     def handle(self, *args, **opts):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Caption، Store؛ فراخوانی‌ها: plan، caption.save.
+        """
         store = Store.objects.filter(pk=opts["store"]).first() if opts["store"] else Store.objects.filter(name="چغر").order_by("pk").first()
         if store is None:
             self.stdout.write("no such store - nothing to do")

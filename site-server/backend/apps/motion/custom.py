@@ -9,6 +9,12 @@
 
 این ماژول بدونِ Django هم بار می‌شود (آزمون‌ها و ابزارها)؛ دیتابیس فقط در `lookup()` لازم است.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: StyleError، fonts، font_options، schema، hexn، lum، ratio، mix، push_contrast و 19 مورد دیگر
+# وابسته به: motion.catalog، motion.models، motion.motionlib
+# توسط: motion.catalog، motion.custom_ai، motion.models، motion.services، motion.styleaudit، motion.stylecheck،
+# motion.views_custom
+# آزمون‌ها: motion.tests_custom
 from __future__ import annotations
 
 import colorsys
@@ -47,6 +53,10 @@ class StyleError(ValueError):
 # ───────────────────────────────────────────── fonts (the licensed set that the engine ships)
 
 def _src_dir() -> Path:
+    """پوشهٔ منبع. (داخلی)
+    خروجی: Path.
+    برمی‌گرداند: Path (__file__).resolve ().parents[3] / 'motion' / 'remotion' / 'src'
+    """
     return Path(__file__).resolve().parents[3] / "motion" / "remotion" / "src"
 
 
@@ -73,6 +83,9 @@ def fonts() -> dict:
 
 
 def font_options() -> list:
+    """گزینه‌های فونت.
+    خروجی: list.
+    """
     return [{"key": k, "family": v["family"], "license": v["license"], "fa": v["fa"], "weights": v["weights"]} for k, v in sorted(fonts().items(), key=lambda kv: kv[1]["family"].lower())]
 
 
@@ -103,6 +116,9 @@ _ENUM_NAMES = {"mode", "floor", "blend"}
 
 
 def _tname(v) -> str:
+    """نامِ ابزار. (داخلی)
+    ورودی: v؛ خروجی: str.
+    """
     if isinstance(v, bool):
         return "bool"
     if isinstance(v, (int, float)):
@@ -282,6 +298,9 @@ PERSONALITIES = [
 # ───────────────────────────────────────────── colours
 
 def hexn(v) -> str | None:
+    """تابعِ «hexn».
+    ورودی: v؛ خروجی: str | None.
+    """
     if isinstance(v, str) and HEX_RE.match(v.strip()):
         t = v.strip().lower()
         return t if t.startswith("#") else "#" + t
@@ -289,30 +308,50 @@ def hexn(v) -> str | None:
 
 
 def _rgb(h: str) -> tuple:
+    """تابعِ «rgb». (داخلی)
+    ورودی: h: str؛ خروجی: tuple.
+    """
     h = h.lstrip("#")
     return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
 
 def _lin(v: float) -> float:
+    """تابعِ «lin». (داخلی)
+    ورودی: v: float؛ خروجی: float.
+    """
     v /= 255.0
     return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
 
 
 def lum(h: str) -> float:
+    """روشنایی.
+    ورودی: h: str؛ خروجی: float.
+    """
     r, g, b = _rgb(h)
     return 0.2126 * _lin(r) + 0.7152 * _lin(g) + 0.0722 * _lin(b)
 
 
 def ratio(a: str, b: str) -> float:
+    """نسبت.
+    ورودی: a: str، b: str؛ خروجی: float.
+    """
     la, lb = lum(a), lum(b)
     return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 
 
 def _to_hex(r, g, b) -> str:
+    """به هگز. (داخلی)
+    ورودی: r، g، b؛ خروجی: str.
+    برمی‌گرداند: '#%02x%02x%02x' % (max (0, min (255, round (r))), max (0, min (255, round
+    (g))), max (0, min (255, round (b))))
+    """
     return "#%02x%02x%02x" % (max(0, min(255, round(r))), max(0, min(255, round(g))), max(0, min(255, round(b))))
 
 
 def mix(a: str, b: str, t: float) -> str:
+    """میکس.
+    ورودی: a: str، b: str، t: float؛ خروجی: str.
+    """
     ra, rb = _rgb(a), _rgb(b)
     return _to_hex(*(ra[i] + (rb[i] - ra[i]) * t for i in range(3)))
 
@@ -330,11 +369,17 @@ def push_contrast(fg: str, bg: str, need: float) -> str:
 
 
 def hsl_hex(h: float, s: float, l: float) -> str:  # noqa: E741
+    """HSL (هگز).
+    ورودی: h: float، s: float، l: float؛ خروجی: str.
+    """
     r, g, b = colorsys.hls_to_rgb(h % 1.0, max(0, min(1, l)), max(0, min(1, s)))
     return _to_hex(r * 255, g * 255, b * 255)
 
 
 def to_hsl(hx: str) -> tuple:
+    """به HSL.
+    ورودی: hx: str؛ خروجی: tuple.
+    """
     r, g, b = (x / 255 for x in _rgb(hx))
     h, l, s = colorsys.rgb_to_hls(r, g, b)  # noqa: E741
     return h, s, l
@@ -377,6 +422,9 @@ OUTLINED_TEXT_MIN = 3.0
 
 
 def text_role(style: dict) -> str:
+    """نقشِ متن.
+    ورودی: style: dict؛ خروجی: str.
+    """
     c = (style.get("text") or {}).get("color")
     return c if c in ROLES else "ink"
 
@@ -417,6 +465,9 @@ def fix_palette(style: dict) -> dict:
     role_t = text_role(style)
 
     def hard_ok(p: dict) -> bool:
+        """موفقِ سخت. (تودرتو)
+        ورودی: p: dict؛ خروجی: bool.
+        """
         need = OUTLINED_TEXT_MIN if (fx in SELF_OUTLINED_FX and role_t == "ink") else (None if fx in SELF_OUTLINED_FX else 4.5)
         return need is None or ratio(p[role_t], p["bg"]) >= need
 
@@ -436,12 +487,19 @@ def fix_palette(style: dict) -> dict:
 # ───────────────────────────────────────────── validation
 
 def _clean_text(v, n: int) -> str:
+    """پاک‌سازیِ متن. (داخلی)
+    ورودی: v، n: int؛ خروجی: str.
+    """
     s = str(v or "").replace("\r", "").replace("\x00", "")
     s = re.sub(r"[‪-‮⁦-⁩]", "", s)
     return re.sub(r"\s+", " ", s).strip()[:n]
 
 
 def _num(v, lo: float, hi: float, default=None, *, integer=False, notes=None, what=""):
+    """عدد. (داخلی)
+    ورودی: v، lo: float، hi: float، default = None، integer = False، notes = None، what = «»؛
+    خروجی: مقدارِ default.
+    """
     try:
         x = float(v)
     except (TypeError, ValueError):
@@ -455,6 +513,10 @@ def _num(v, lo: float, hi: float, default=None, *, integer=False, notes=None, wh
 
 
 def _color(v, *, allow_rgba=True):
+    """رنگ. (داخلی)
+    ورودی: v، allow_rgba = True؛ خروجی: مقدارِ t | مقدارِ h | نتیجهٔ sub | ….
+    فراخوانی‌ها: hexn.
+    """
     if isinstance(v, str):
         t = v.strip()
         if t in ROLES:
@@ -468,6 +530,10 @@ def _color(v, *, allow_rgba=True):
 
 
 def _clean_params(params: dict, spec: dict, where: str, notes: list) -> dict:
+    """پاک‌سازیِ پارامترها. (داخلی)
+    ورودی: params: dict، spec: dict، where: str، notes: list؛ خروجی: dict.
+    فراخوانی‌ها: _num، _color، re.fullmatch.
+    """
     out = {}
     for k, v in (params or {}).items():
         if k in ("kind", "fx"):
@@ -516,6 +582,11 @@ def _clean_params(params: dict, spec: dict, where: str, notes: list) -> dict:
 
 
 def _clean_kind(item, section: str, kinds, where: str, notes: list, kind_key="kind"):
+    """پاک‌سازیِ نوع. (داخلی)
+    ورودی: item، section: str، kinds، where: str، notes: list، kind_key = «kind»؛ خروجی: مقدارِ
+    out.
+    خطا: StyleError؛ فراخوانی‌ها: StyleError، _clean_params، schema.
+    """
     if not isinstance(item, dict):
         raise StyleError(f"{where}: ساختارِ نامعتبر.")
     kind = item.get(kind_key)
@@ -571,6 +642,9 @@ def sanitize(raw: dict, *, notes: list | None = None, strict_contrast: bool = Fa
     fin = raw.get("font") if isinstance(raw.get("font"), dict) else {}
 
     def pick(key, need_fa=False, optional=False):
+        """انتخاب. (تودرتو)
+        ورودی: key، need_fa = False، optional = False؛ خروجی: None | مقدارِ v.
+        """
         v = fin.get(key)
         if optional and not v:
             return None
@@ -686,6 +760,10 @@ def canonical(style: dict) -> str:
 
 
 def style_hash(style: dict) -> str:
+    """هشِ سبک.
+    ورودی: style: dict؛ خروجی: str.
+    برمی‌گرداند: hashlib.sha256 (canonical (style).encode ('utf-8')).hexdigest ()[:24]
+    """
     return hashlib.sha256(canonical(style).encode("utf-8")).hexdigest()[:24]
 
 
@@ -698,6 +776,9 @@ _TRANSLIT = str.maketrans({"ا": "a", "آ": "a", "ب": "b", "پ": "p", "ت": "t"
 
 
 def _slugify(text: str, fallback: str = "style") -> str:
+    """ساختِ شناسهٔ متنی. (داخلی)
+    ورودی: text: str، fallback: str = «style»؛ خروجی: str.
+    """
     s = (text or "").translate(_TRANSLIT).lower()
     s = re.sub(r"[^a-z0-9]+", "-", s).strip("-")[:28].strip("-")
     return s if len(s) >= 2 else re.sub(r"[^a-z0-9]+", "-", fallback.lower()).strip("-")[:28] or "style"
@@ -726,6 +807,9 @@ def parse_id(style_id: str):
 
 
 def usable_by(style_id: str, store_id: int) -> bool:
+    """قابل‌استفاده با.
+    ورودی: style_id: str، store_id: int؛ خروجی: bool.
+    """
     p = parse_id(style_id)
     return bool(p) and (p[0] == "global" or p[1] == int(store_id))
 
@@ -793,6 +877,9 @@ def lookup(style_id: str) -> dict | None:
 # ───────────────────────────────────────────── export / import
 
 def export_json(style: dict) -> dict:
+    """خروجی گرفتن ازِ JSON.
+    ورودی: style: dict؛ خروجی: dict.
+    """
     d = {k: v for k, v in style.items() if k not in ("id", "scope", "store_id", "thumb_url", "custom", "qa", "created_at", "updated_at", "group_label", "fits")}
     return {"nm_motion_style": SCHEMA, "style": d}
 

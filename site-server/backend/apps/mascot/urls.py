@@ -1,3 +1,12 @@
+"""مسیرهای HTTP اپِ «mascot» (پیشوند: /api/v1/): 12 مسیر؛ هر مسیر به یک نما در views.py وصل است.
+نمونه: stores/<int:store_id>/mascot/، stores/<int:store_id>/mascot/<int:pk>/،
+stores/<int:store_id>/mascot/<int:pk>/lock/، stores/<int:store_id>/mascot/<int:pk>/unlock/،
+stores/<int:store_id>/mascot/<int:pk>/preview/، stores/<int:store_id>/mascot/<int:pk>/render/.
+
+نقشهٔ فایل (خودکار):
+وابسته به: mascot.views
+"""
+
 from django.urls import path
 
 from . import views

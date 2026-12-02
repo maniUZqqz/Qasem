@@ -1,3 +1,14 @@
+"""مدل‌های دیتابیسِ اپِ «up3d»: هر کلاسِ Model یک جدول است (AiSettings، Project، SceneVersion،
+Worker، Job، Upload). تغییرِ فیلد ⇒ python manage.py makemigrations و migrate.
+
+نقشهٔ فایل (خودکار):
+اجزای اصلی: AiSettings، Project، SceneVersion، Worker، Job، Upload
+وابسته به: services.ai، services.ai.routing
+توسط: mktplan.producers، mktplan.refs، regen.services، up3d.admin، up3d.api،
+up3d.management.commands.up3d_setup، up3d.panel و 1 مورد دیگر
+آزمون‌ها: mktplan.tests_fixes، up3d.tests، up3d.tests_camera_floor، up3d.tests_worker_resilience
+"""
+
 import secrets
 import uuid
 
@@ -29,13 +40,19 @@ class AiSettings(models.Model):
     updated = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ Django برای «AiSettings»: verbose_name."""
         verbose_name = verbose_name_plural = 'تنظیماتِ هوشِ مصنوعی و صدا'
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return 'تنظیماتِ AI (%s)' % (self.model or '-')
 
     @classmethod
     def get(cls):
+        """گرفتن. (classmethod)
+        خروجی: مقدارِ obj.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: objects.get_or_create.
+        """
         obj, _ = cls.objects.get_or_create(pk=1)
         if not obj.api_key:
             # کلیدِ سراسریِ محصول (AI_API_* در .env) — تا کارگردانِ سه‌بعدی بی‌تنظیمِ جداگانه کار کند
@@ -47,6 +64,11 @@ class AiSettings(models.Model):
         return obj
 
     def llm(self):
+        """مدل زبانی.
+        خروجی: dict با کلیدهای base_url/api_key/model/temperature.
+        برمی‌گرداند: {'base_url': self.base_url, 'api_key': self.api_key, 'model': self.model,
+        'temperature': self.temperature}
+        """
         return {'base_url': self.base_url, 'api_key': self.api_key, 'model': self.model, 'temperature': self.temperature}
 
     def can_plan(self):
@@ -80,6 +102,9 @@ class AiSettings(models.Model):
             return plain
 
     def tts(self):
+        """گفتار.
+        خروجی: dict با کلیدهای api_key | dict با کلیدهای base_url/api_key/model.
+        """
         if not self.tts_enabled:
             return {'api_key': ''}
         return {'base_url': self.tts_base_url or self.base_url, 'api_key': self.tts_api_key or self.api_key,
@@ -87,6 +112,9 @@ class AiSettings(models.Model):
 
 
 class Project(models.Model):
+    """مدلِ دیتابیس «پروژه» — جدولِ up3d_project. فیلدها: uid، title، brief، owner→AUTH_USER_MODEL،
+    current→SceneVersion، poster، created، updated. متدها: latest_video.
+    """
     uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     title = models.CharField('عنوان', max_length=200)
     brief = models.JSONField('خلاصهٔ کار', default=dict, blank=True)
@@ -97,17 +125,27 @@ class Project(models.Model):
     updated = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ Django برای «Project»: ordering."""
         ordering = ['-updated']
         verbose_name, verbose_name_plural = 'پروژه', 'پروژه‌ها'
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return self.title
 
     def latest_video(self):
+        """ویدیوی آخرین.
+        خروجی: نتیجهٔ first.
+        برمی‌گرداند: self.jobs.filter (kind='render', state='COMPLETED').order_by
+        ('-finished').first ()
+        """
         return self.jobs.filter(kind='render', state='COMPLETED').order_by('-finished').first()
 
 
 class SceneVersion(models.Model):
+    """مدلِ دیتابیس «نسخهٔ صحنه» — جدولِ up3d_sceneversion. فیلدها: project→Project، number،
+    document، source، note، valid، report، created.
+    """
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='versions')
     number = models.PositiveIntegerField()
     document = models.JSONField()
@@ -118,19 +156,28 @@ class SceneVersion(models.Model):
     created = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ Django برای «SceneVersion»: ordering، unique_together."""
         ordering = ['-number']
         unique_together = [('project', 'number')]
         verbose_name, verbose_name_plural = 'نسخهٔ صحنه', 'نسخه‌های صحنه'
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return '%s · v%d' % (self.project.title, self.number)
 
 
 def _token():
+    """توکن. (داخلی)
+    خروجی: نتیجهٔ token_urlsafe.
+    برمی‌گرداند: secrets.token_urlsafe (32)
+    """
     return secrets.token_urlsafe(32)
 
 
 class Worker(models.Model):
+    """مدلِ دیتابیس «ورکر» — جدولِ up3d_worker. فیلدها: name، token، enabled، profiles،
+    capabilities، stats، last_seen، jobs_done، created. متدها: online، has_gpu، accepts.
+    """
     name = models.CharField('نام', max_length=100, unique=True)
     token = models.CharField(max_length=80, unique=True, default=_token)
     enabled = models.BooleanField('فعال', default=True)
@@ -142,20 +189,34 @@ class Worker(models.Model):
     created = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ Django برای «Worker»."""
         verbose_name, verbose_name_plural = 'کارگرِ رندر', 'کارگرهای رندر'
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return self.name
 
     @property
     def online(self):
+        """ویژگیِ محاسبه‌شده (property): آنلاین.
+        خروجی: نتیجهٔ bool.
+        برمی‌گرداند: bool (self.last_seen and (timezone.now () - self.last_seen).total_seconds
+        () < 90)
+        """
         return bool(self.last_seen and (timezone.now() - self.last_seen).total_seconds() < 90)
 
     @property
     def has_gpu(self):
+        """ویژگیِ محاسبه‌شده (property): آیا «GPU» وجود دارد؟.
+        خروجی: نتیجهٔ bool.
+        برمی‌گرداند: bool ((self.capabilities or {}).get ('gpu'))
+        """
         return bool((self.capabilities or {}).get('gpu'))
 
     def accepts(self, profile_asset):
+        """متدِ «accepts».
+        ورودی: profile_asset؛ خروجی: bool.
+        """
         if self.profiles:
             return profile_asset.id in self.profiles
         if self.has_gpu:
@@ -164,6 +225,10 @@ class Worker(models.Model):
 
 
 class Job(models.Model):
+    """مدلِ دیتابیس «کار» — جدولِ up3d_job. فیلدها: uid، project→Project، version→SceneVersion،
+    kind، profile، params، state، owner، worker→Worker، progress، frames_done، frames_total،
+    sec_per_frame، message و 11 فیلدِ دیگر. متدها: final، dir_rel، add_log، set_state.
+    """
     uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='jobs', null=True, blank=True)
     version = models.ForeignKey(SceneVersion, on_delete=models.SET_NULL, null=True, blank=True, related_name='jobs')
@@ -191,20 +256,33 @@ class Job(models.Model):
     finished = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «Job»: ordering."""
         ordering = ['-created']
         verbose_name, verbose_name_plural = 'کار', 'کارها'
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return '%s #%s (%s)' % (self.get_kind_display(), self.pk, self.state)
 
     @property
     def final(self):
+        """ویژگیِ محاسبه‌شده (property): نهایی.
+        خروجی: bool.
+        برمی‌گرداند: self.state in FINAL
+        """
         return self.state in FINAL
 
     def dir_rel(self):
+        """نسبیِ پوشه.
+        برمی‌گرداند: 'jobs/%s' % self.uid
+        """
         return 'jobs/%s' % self.uid
 
     def add_log(self, line, save=True):
+        """افزودنِ ثبت لاگ.
+        ورودی: line، save = True.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: self.save، timezone.localtime.
+        """
         stamp = timezone.localtime().strftime('%H:%M:%S')
         self.log = (self.log + '\n' if self.log else '') + '%s  %s' % (stamp, line)
         self.log = self.log[-60000:]
@@ -212,6 +290,10 @@ class Job(models.Model):
             self.save(update_fields=['log'])
 
     def set_state(self, state, message='', owner=None):
+        """تنظیمِ وضعیت.
+        ورودی: state، message = «»، owner = None.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: self.save، self.add_log.
+        """
         self.state = state
         if message:
             self.message = message[:400]
@@ -224,6 +306,9 @@ class Job(models.Model):
 
 
 class Upload(models.Model):
+    """مدلِ دیتابیس «آپلود» — جدولِ up3d_upload. فیلدها: uid، kind، name، path، size،
+    owner→AUTH_USER_MODEL، created.
+    """
     KIND = [('image', 'تصویر'), ('model', 'مدلِ سه‌بعدی'), ('music', 'موسیقی'), ('other', 'دیگر')]
     uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     kind = models.CharField(max_length=10, choices=KIND, default='image')
@@ -234,8 +319,10 @@ class Upload(models.Model):
     created = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ Django برای «Upload»: ordering."""
         ordering = ['-created']
         verbose_name, verbose_name_plural = 'فایلِ بارگذاری‌شده', 'فایل‌های بارگذاری‌شده'
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return self.name

@@ -5,6 +5,11 @@ SOURCE: ported from InstAI (maniUZqqz/Instai) instai/render/puppet/renderer.py (
 measured from the rig itself (so bubbles are placed right for every pose, also the new ones), a held prop stays upright / forward whatever the
 arm does, the barbell is drawn between the two hands, and the chest logo is mirrored in advance when the figure faces left.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: ActorShot، pose_of، pose_tuples، resolve_prop، render_actor
+# وابسته به: mascot.engine.parts، mascot.engine.poses، mascot.engine.rig، mascot.engine.spec
+# توسط: brandchar.engine.figure، brandchar.engine.sheet، mascot.engine.compose
+# آزمون‌ها: brandchar.tests_engine، brandchar.tests_fixes، mascot.tests_engine
 from __future__ import annotations
 
 import math
@@ -19,6 +24,7 @@ from . import spec as S
 
 @dataclass
 class ActorShot:
+    """ساختارِ داده (dataclass) «نمای بازیگر»؛ فیلدها: layer، head، bbox، prop، pose، expression."""
     layer: Image.Image                 # RGBA هم‌اندازهٔ بوم؛ فقط شخصیت (و سایه اگر خواسته شده)
     head: tuple[float, float, float]   # (x، y، شعاع) سرِ شخصیت روی بوم
     bbox: tuple[int, int, int, int] | None   # کادرِ پیکسل‌های پررنگِ شخصیت
@@ -39,10 +45,18 @@ def _blit(canvas: Image.Image, layer: Image.Image, x: int, y: int) -> None:
 
 
 def pose_of(name: str | None) -> str:
+    """ژست.
+    ورودی: name: str | None؛ خروجی: str.
+    برمی‌گرداند: name if name in poses.POSES else 'stand'
+    """
     return name if name in poses.POSES else "stand"
 
 
 def pose_tuples(pose: str) -> dict[str, tuple[float, float, float, float, float]]:
+    """چندتایی‌های ژست.
+    ورودی: pose: str؛ خروجی: dict[str, tuple[float, float, float, ….
+    فراخوانی‌ها: pose_of.
+    """
     out = {}
     for part, ch in poses.POSES[pose_of(pose)].items():
         out[part] = (float(ch.get("dx", 0.0)), float(ch.get("dy", 0.0)), float(ch.get("rot", 0.0)), float(ch.get("sx", 1.0)), float(ch.get("sy", 1.0)))
@@ -90,9 +104,17 @@ def _barbell(layer: Image.Image, left: tuple[float, float], right: tuple[float, 
     d = ImageDraw.Draw(reg)
 
     def P(x, y):
+        """تابعِ «p». (تودرتو)
+        ورودی: x، y؛ خروجی: tuple (2 مقدار).
+        برمی‌گرداند: ((x - x0) * ss, (y - y0) * ss)
+        """
         return ((x - x0) * ss, (y - y0) * ss)
 
     def poly(cx, cy, wp, hp, fill):
+        """چندضلعی. (تودرتو)
+        ورودی: cx، cy، wp، hp، fill.
+        فراخوانی‌ها: d.polygon، d.line، P، S.hex_rgba.
+        """
         pts = [(cx + ux * wp / 2 + nx * hp / 2, cy + uy * wp / 2 + ny * hp / 2), (cx - ux * wp / 2 + nx * hp / 2, cy - uy * wp / 2 + ny * hp / 2),
                (cx - ux * wp / 2 - nx * hp / 2, cy - uy * wp / 2 - ny * hp / 2), (cx + ux * wp / 2 - nx * hp / 2, cy + uy * wp / 2 - ny * hp / 2)]
         d.polygon([P(*p) for p in pts], fill=fill, outline=S.hex_rgba(outline_hex))

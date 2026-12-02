@@ -4,6 +4,9 @@
 · تاریخچه همراهِ پروژه است (پوشهٔ .git داخلِ workspace)؛ با ZIP هم می‌شود بُردش.
 · اگر git روی سرور نباشد یا خطا بدهد، تولیدِ کد نمی‌شکند — فقط تاریخچه ثبت نمی‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: available، ensure_repo، commit، log، show
+# توسط: code_generation.services، project_importer.importer، projects.api، projects.hosting.publisher
 import os
 import re
 import shutil
@@ -16,10 +19,18 @@ MAX_SHOW = 400_000
 
 
 def available():
+    """در دسترس.
+    خروجی: bool.
+    برمی‌گرداند: shutil.which ('git') is not None
+    """
     return shutil.which('git') is not None
 
 
 def _git(project, *args, timeout=60):
+    """تابعِ «git». (داخلی)
+    ورودی: project، *args، timeout = 60؛ خروجی: نتیجهٔ run.
+    اثر: اجرای برنامهٔ بیرونی (git)؛ فراخوانی‌ها: subprocess.run.
+    """
     cmd = ['git', '-c', 'user.name=Commerce Studio', '-c', 'user.email=studio@localhost',
            '-c', 'core.quotepath=off', '-c', 'commit.gpgsign=false'] + list(args)
     return subprocess.run(cmd, cwd=str(project.path), capture_output=True, text=True,
@@ -27,6 +38,10 @@ def _git(project, *args, timeout=60):
 
 
 def ensure_repo(project):
+    """اطمینان از وجودِ مخزن.
+    ورودی: project؛ خروجی: bool.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: path.isdir، _git، available.
+    """
     root = str(project.path)
     if not os.path.isdir(root) or not available():
         return False
@@ -60,6 +75,10 @@ def commit(project, message):
 
 
 def log(project, n=60):
+    """ثبت لاگ.
+    ورودی: project، n = 60؛ خروجی: list | مقدارِ out.
+    فراخوانی‌ها: _git، path.isdir.
+    """
     if not os.path.isdir(os.path.join(str(project.path), '.git')):
         return []
     r = _git(project, 'log', '-n', str(n), '--date=format:%Y/%m/%d %H:%M',

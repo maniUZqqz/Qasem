@@ -1,3 +1,15 @@
+"""مدل‌های دیتابیسِ اپِ «jobs»: هر کلاسِ Model یک جدول است (Job). تغییرِ فیلد ⇒ python manage.py
+makemigrations و migrate.
+
+نقشهٔ فایل (خودکار):
+اجزای اصلی: Job
+وابسته به: common.models، compute، compute.dbretry، compute.park، jobs.machine، jobs.metrics،
+stores.models
+توسط: ai.competitor_tasks، ai.models، ai.opportunities، ai.tasks، ai.trends، ai.views،
+ai.views_competitors و 41 مورد دیگر
+آزمون‌ها: ai.tests، ai.tests_models، api_platform.tests، billing.tests_credits و 41 مورد دیگر
+"""
+
 from django.db import models
 
 from apps.common.models import TimeStampedModel
@@ -8,6 +20,10 @@ class Job(TimeStampedModel):
     """Persistent record of every background AI/generation job."""
 
     class Type(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «type»: PRODUCT_ANALYSIS، MARKET_ANALYSIS، CAPTION_GENERATION،
+        IMAGE_GENERATION، VIDEO_GENERATION، VIDEO_SCRIPT، VIDEO_SEGMENT، VIDEO_CONCAT،
+        VOICE_GENERATION، PUBLISHING ....
+        """
         PRODUCT_ANALYSIS = "product_analysis", "تحلیل محصول"
         MARKET_ANALYSIS = "market_analysis", "تحلیل بازار و رقبا"
         CAPTION_GENERATION = "caption_generation", "تولید کپشن"
@@ -75,12 +91,14 @@ class Job(TimeStampedModel):
     cancel_requested = models.BooleanField(default=False)
 
     class Meta:
+        """تنظیماتِ Django برای «Job»: verbose_name، verbose_name_plural، ordering، indexes."""
         verbose_name = "کار"
         verbose_name_plural = "کارها"
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["state"]), models.Index(fields=["store", "created_at"])]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"{self.type} #{self.id} [{self.state}]"
 
     def save(self, *args, **kwargs):
@@ -169,18 +187,33 @@ class Job(TimeStampedModel):
         self.save(update_fields=["state", "current_step_label", "total_steps", "updated_at"])
 
     def mark_progress(self, step, label=""):
+        """علامت‌گذاریِ پیشرفت.
+        ورودی: step، label = «».
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: self.save.
+        """
         self.progress_step = step
         if label:
             self.current_step_label = label
         self.save(update_fields=["progress_step", "current_step_label", "updated_at"])
 
     def mark_completed(self, result=None):
+        """علامت‌گذاریِ تمام‌شده.
+        ورودی: result = None.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: self.save.
+        """
         self.state = self.State.COMPLETED
         self.result = result or {}
         self.current_step_label = ""
         self.save(update_fields=["state", "result", "current_step_label", "updated_at"])
 
     def mark_failed(self, error):
+        """علامت‌گذاریِ ناموفق.
+        ورودی: error.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: self.save، park.maybe_park.
+        یادداشتِ کد: صفِ ماندگار (apps.compute.park): خطایی که می‌گوید «سرورِ پردازش خاموش است»
+        کار را ناموفق نمی‌کند؛ کارِ کاربر در صف می‌ماند و با روشن شدنِ سرور دوباره اجرا می‌شود.
+        هر شکستی در این قلاب ⇒ مثلِ قدیم «ناموفق».
+        """
         # صفِ ماندگار (apps.compute.park): خطایی که می‌گوید «سرورِ پردازش خاموش است» کار را ناموفق نمی‌کند؛
         # کارِ کاربر در صف می‌ماند و با روشن شدنِ سرور دوباره اجرا می‌شود. هر شکستی در این قلاب ⇒ مثلِ قدیم «ناموفق».
         try:

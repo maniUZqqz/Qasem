@@ -1,4 +1,7 @@
 """سیم‌کشیِ صدا میانِ سایت و گره: فایلِ «mix.m4a» به‌عنوانِ ورودیِ کار می‌رود، بی‌هیچ کلیدِ تازه در payload (گرهٔ قدیمی کار را رد نمی‌کند)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: MixTravelsAsAnInputFile
+# وابسته به: motion.models، motion.pipeline، motion.runner، motion.services، stores.models
 import shutil
 import tempfile
 from pathlib import Path
@@ -15,7 +18,9 @@ User = get_user_model()
 
 
 class MixTravelsAsAnInputFile(TestCase):
+    """گروهِ آزمون‌های «travels میکس به‌عنوان فایلِ ورودی» — 1 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.media = tempfile.mkdtemp(prefix="nmmotion-wire-")
         self.data = tempfile.mkdtemp(prefix="nmmotion-wire-data-")
         self.ov = override_settings(MEDIA_ROOT=self.media, NM_DATA_DIR=self.data)
@@ -24,11 +29,13 @@ class MixTravelsAsAnInputFile(TestCase):
         self.store = Store.objects.create(owner=self.owner, name="چغر")
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         self.ov.disable()
         shutil.rmtree(self.media, ignore_errors=True)
         shutil.rmtree(self.data, ignore_errors=True)
 
     def test_build_job_adds_the_mix_as_a_file_and_no_audio_key(self):
+        """آزمون: build job adds the mix as a file and no audio key."""
         spec = {"style": "flat-vector", "aspect": "9:16", "scenes": [{"type": "title", "duration": 3, "title": "سلام"}]}
         r = services.create(self.store, self.owner, mode="template", title="t", spec=spec, target="node", qa=False)
         job, files = services.build_job(r)

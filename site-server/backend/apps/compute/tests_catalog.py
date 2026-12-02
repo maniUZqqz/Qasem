@@ -3,6 +3,10 @@
 هر نصبِ خودکاری که آزمونی به آن تکیه دارد وجود دارد، و بلوک‌های docs/selftests/*.md همه بار می‌شوند.
 
 اگر ویژگیِ تازه‌ای آزمونش را فراموش کند یا یک `kind` را غلط بنویسد، این‌جا قرمز می‌شود — نه صبحی که مالک گره را روشن می‌کند."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: CatalogTests
+# وابسته به: compute.commands، compute.models، compute.readiness، compute.selftests، compute.selftests.docs_loader،
+# compute.tests_platform، motion و 1 مورد دیگر
 import json
 import os
 import subprocess
@@ -36,6 +40,10 @@ def agent_kinds() -> list[str]:
 
 
 def requirement_features() -> dict:
+    """قابلیت‌های requirement.
+    خروجی: dict.
+    فراخوانی‌ها: glob، path.read_text.
+    """
     out = {}
     for path in sorted((PROC / "requirements.d").glob("*.json")):
         spec = json.loads(path.read_text(encoding="utf-8"))
@@ -58,17 +66,21 @@ def full_caps(kinds) -> dict:
 
 
 class CatalogTests(TestCase):
+    """گروهِ آزمون‌های «فهرست» — 11 آزمون."""
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ گروهِ آزمون."""
         super().setUpClass()
         load_all()
         cls.kinds = agent_kinds()
 
     def test_every_feature_of_the_brief_has_an_acceptance_test(self):
+        """آزمون: every feature of the brief has an acceptance test."""
         missing = {feature: keys for feature, keys in REQUIRED.items() if not all(k in REGISTRY for k in keys)}
         self.assertEqual(missing, {}, "features without their acceptance test: %s" % missing)
 
     def test_keys_are_unique_short_and_in_a_known_group(self):
+        """آزمون: keys are unique short and in a known group."""
         groups = {"system", "gpu", "text", "image", "audio", "video"}
         for key, t in REGISTRY.items():
             self.assertEqual(key, t.key)
@@ -77,21 +89,25 @@ class CatalogTests(TestCase):
             self.assertTrue(t.label.strip(), "%s has no label" % key)
 
     def test_every_real_test_sends_a_kind_the_shipped_agent_serves(self):
+        """آزمون: every real test sends a kind the shipped agent serves."""
         bad = {k: t.kind for k, t in REGISTRY.items() if t.kind and t.kind not in self.kinds}
         self.assertEqual(bad, {}, "tests whose kind no handler of the shipped agent answers: %s (agent kinds: %s)" % (bad, self.kinds))
 
     def test_the_agent_kinds_every_feature_added_are_all_there(self):
+        """آزمون: the agent kinds every feature added are all there."""
         for kind in ("echo", "comfy.graph", "comfy.profile", "photo.edit", "photo.matting", "voice.tts", "edit.render", "asr.transcribe", "selftest.gpu",
                      "multiangle.selftest", "up3d.render", "motion.render", "ig.health", "ig.scrape", "node.models", "ollama.generate"):
             self.assertIn(kind, self.kinds, kind)
 
     def test_what_a_test_waits_for_exists_in_requirements_d(self):
+        """آزمون: what a test waits for exists in requirements d."""
         feats = requirement_features()
         for key, t in REGISTRY.items():
             for f in t.needs_features:
                 self.assertIn(f, feats, "%s waits for the install «%s» which no requirements.d file declares" % (key, f))
 
     def test_every_install_that_holds_back_a_kind_has_a_test_for_that_kind(self):
+        """آزمون: every install that holds back a kind has a test for that kind."""
         tested = {t.kind for t in REGISTRY.values() if t.kind}
         for name, spec in requirement_features().items():
             for kind in spec.get("kinds") or []:
@@ -99,6 +115,7 @@ class CatalogTests(TestCase):
                 self.assertIn(kind, self.kinds, "requirements.d/%s names kind %s, which the agent does not serve" % (name, kind))
 
     def test_every_min_agent_is_a_version_that_exists(self):
+        """آزمون: every min agent is a version that exists."""
         from .selftests import version_tuple
 
         have = ""
@@ -110,6 +127,7 @@ class CatalogTests(TestCase):
                 self.assertLessEqual(version_tuple(t.min_agent), version_tuple(have), "%s needs agent %s but the package is %s" % (key, t.min_agent, have))
 
     def test_every_block_of_docs_selftests_loads_and_its_key_is_in_the_catalog(self):
+        """آزمون: every block of docs selftests loads and its key is in the catalog."""
         seen = 0
         for path in sorted(docs_loader.docs_dir().glob("*.md")):
             if path.name.lower() == "readme.md":
@@ -123,6 +141,7 @@ class CatalogTests(TestCase):
         self.assertGreater(seen, 0)
 
     def test_every_test_of_a_fully_equipped_node_can_be_built_and_names_a_served_kind(self):
+        """آزمون: every test of a fully equipped node can be built and names a served kind."""
         node = ComputeNode.objects.create(name="all-caps", capabilities=full_caps(self.kinds), last_seen=timezone.now())
         from .selftests import Ctx
 
@@ -149,6 +168,7 @@ class CatalogTests(TestCase):
         self.assertGreater(built, 15)
 
     def test_the_motion_test_is_a_real_three_second_persian_template_render(self):
+        """آزمون: the motion test is a real three second persian template render."""
         from apps.motion import selftest
 
         spec = selftest.PAYLOAD["props"]["spec"]
@@ -159,6 +179,7 @@ class CatalogTests(TestCase):
         self.assertTrue(REGISTRY["motion_studio"].gpu_required)         # a card is required: a CPU render fails the test on purpose
 
     def test_the_catalog_api_lists_every_registered_test(self):
+        """آزمون: the catalog api lists every registered test."""
         from django.contrib.auth import get_user_model
         from rest_framework.test import APIClient
 

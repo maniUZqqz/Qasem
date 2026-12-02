@@ -21,6 +21,11 @@ was meant to watch is down.
 to overload us, and they name customers' jobs. `/healthz` is open because a load
 balancer has no credentials; the other two want staff.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: LiveView، ReadyView، MetricsView
+# وابسته به: jobs.machine، jobs.models، jobs.services، services.ai، services.ai.providers
+# توسط: config.urls
+# آزمون‌ها: jobs.tests_health
 from __future__ import annotations
 
 import logging
@@ -62,6 +67,10 @@ def _timed(check):
 
 
 def _database():
+    """دیتابیس. (داخلی)
+    خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: connection.cursor، cursor.execute، cursor.fetchone.
+    """
     with connection.cursor() as cursor:
         cursor.execute("SELECT 1")
         cursor.fetchone()
@@ -69,6 +78,10 @@ def _database():
 
 
 def _queue():
+    """صف. (داخلی)
+    خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: broker_reachable.
+    """
     from django.conf import settings
 
     from apps.jobs.services import broker_reachable
@@ -86,6 +99,9 @@ def _queue():
 
 
 def _storage():
+    """ذخیره‌سازی. (داخلی)
+    خروجی: tuple (2 مقدار).
+    """
     from django.conf import settings
 
     if settings.MEDIA_IS_SHARED:
@@ -123,6 +139,10 @@ class LiveView(APIView):
     throttle_classes = []
 
     def get(self, request):
+        """پاسخ به درخواستِ GET.
+        خروجی: Response.
+        برمی‌گرداند: Response ({'ok': True, 'at': timezone.now ()})
+        """
         return Response({"ok": True, "at": timezone.now()})
 
 
@@ -137,6 +157,10 @@ class ReadyView(APIView):
     authentication_classes = []
 
     def get(self, request):
+        """پاسخ به درخواستِ GET.
+        خروجی: Response.
+        فراخوانی‌ها: Response، _timed.
+        """
         checks = {
             "database": _timed(_database),
             "queue": _timed(_queue),
@@ -159,6 +183,10 @@ class MetricsView(APIView):
     permission_classes = [IsAdminUser]
 
     def get(self, request):
+        """پاسخ به درخواستِ GET.
+        خروجی: Response.
+        مدل‌ها: Job؛ فراخوانی‌ها: Response، _ai_engines، _timed، _longest_wait_hours.
+        """
         from apps.jobs.machine import AWAITING_HUMAN, BUSY
 
         now = timezone.now()
@@ -206,6 +234,9 @@ class MetricsView(APIView):
 
 
 def _longest_wait_hours(parked, now) -> float | None:
+    """ساعت‌های انتظارِ طولانی‌ترین. (داخلی)
+    ورودی: parked، now؛ خروجی: float | None.
+    """
     oldest = parked.order_by("updated_at").first()
     if oldest is None:
         return None

@@ -1,4 +1,8 @@
 """API ِ استودیوی موشن + مسیرِ سرورِ پردازش (بی GPU: گرهٔ ساختگی کار را از صف می‌گیرد، ویدیو می‌فرستد، سایت آن را در رسانهٔ فروشگاه می‌گذارد)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: Base، Catalog، Assets، AIModes، RenderApiSite، RenderApiNode، NodeContract
+# وابسته به: compute، compute.models، compute.queue، compute.services، content، content.editor_project، motion.ai و 8
+# مورد دیگر
 import importlib.util
 import io
 import json
@@ -29,24 +33,35 @@ FFMPEG = shutil.which("ffmpeg") or "/usr/local/bin/ffmpeg"
 
 
 def png_bytes(w=300, h=200, color=(200, 30, 60, 255)):
+    """PNG (بایت).
+    ورودی: w = 300، h = 200، color = …؛ خروجی: نتیجهٔ getvalue.
+    """
     buf = io.BytesIO()
     Image.new("RGBA", (w, h), color).save(buf, "PNG")
     return buf.getvalue()
 
 
 def make_mp4(path: Path, w=540, h=960, seconds=3):
+    """ساختِ MP4.
+    ورودی: path: Path، w = 540، h = 960، seconds = 3.
+    """
     subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=0x126F85:s={w}x{h}:d={seconds}:r=30", "-pix_fmt", "yuv420p", str(path)],
                    check=True, capture_output=True)
 
 
 def spec(**kw):
+    """مشخصات.
+    ورودی: **kw؛ خروجی: مقدارِ s.
+    """
     s = {"style": "flat-vector", "aspect": "9:16", "lang": "fa", "scenes": [{"type": "title", "duration": 3, "title": "با چغر، چغرتر شو", "subtitle": "دستیارِ هوش مصنوعیِ مربی‌ها"}]}
     s.update(kw)
     return s
 
 
 class Base(TestCase):
+    """گروهِ آزمونِ «پایه»."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.media = tempfile.mkdtemp(prefix="nmmotion-media-")
         self.ov = override_settings(MEDIA_ROOT=self.media)
         self.ov.enable()
@@ -58,24 +73,36 @@ class Base(TestCase):
         self.made_jobs: list[ComputeJob] = []
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         self.ov.disable()
         for j in ComputeJob.objects.filter(kind=services.KIND):
             shutil.rmtree(CS.data_root() / j.dir_rel, ignore_errors=True)
         shutil.rmtree(self.media, ignore_errors=True)
 
     def node(self, **caps):
+        """گره.
+        ورودی: **caps؛ خروجی: نتیجهٔ create.
+        """
         base = {"motion_render": True, "kinds": ["motion.render"], "motion": {"state": "ready"}}   # caps["kinds"]: the site hands a node only kinds it advertises
         base.update(caps)
         return ComputeNode.objects.create(name="DESKTOP-FAKE", last_seen=timezone.now(), capabilities=base)
 
     def post_render(self, **body):
+        """رندرِ پست.
+        ورودی: **body؛ خروجی: نتیجهٔ post.
+        """
         body.setdefault("mode", "template")
         body.setdefault("spec", spec())
         return self.api.post(f"{self.base}/renders/", body, format="json")
 
 
 class Catalog(Base):
+    """کلاسِ «فهرست» (زیرکلاسِ Base)؛ متدهای عمومی: test_styles_endpoint،
+    test_anonymous_cannot_read_store_endpoints، test_other_users_store_is_not_visible،
+    test_overview، test_player_page_is_sandbox_safe.
+    """
     def test_styles_endpoint(self):
+        """آزمون: styles endpoint."""
         r = self.api.get("/api/v1/motion/styles/")
         self.assertEqual(r.status_code, 200)
         d = r.json()
@@ -85,16 +112,19 @@ class Catalog(Base):
         self.assertTrue(all("group_label" in s for s in d["styles"]))
 
     def test_anonymous_cannot_read_store_endpoints(self):
+        """آزمون: anonymous cannot read store endpoints."""
         r = APIClient().get(f"{self.base}/")
         self.assertIn(r.status_code, (401, 403))
 
     def test_other_users_store_is_not_visible(self):
+        """آزمون: other users store is not visible."""
         other = User.objects.create_user("intruder", password="x")
         c = APIClient()
         c.force_authenticate(other)
         self.assertIn(c.get(f"{self.base}/").status_code, (403, 404))
 
     def test_overview(self):
+        """آزمون: overview."""
         d = self.api.get(f"{self.base}/").json()
         self.assertEqual(d["brand"]["name"], "چغر")
         self.assertEqual(d["brand"]["colors"], ["#126F85", "#163F75"])
@@ -105,6 +135,7 @@ class Catalog(Base):
         self.assertTrue(d["sample_spec"]["scenes"])
 
     def test_player_page_is_sandbox_safe(self):
+        """آزمون: player page is sandbox safe."""
         r = self.client.get("/api/v1/motion/player/")
         self.assertEqual(r.status_code, 200)
         csp = r["Content-Security-Policy"]
@@ -120,7 +151,11 @@ class Catalog(Base):
 
 
 class Assets(Base):
+    """کلاسِ «دارایی‌ها» (زیرکلاسِ Base)؛ متدهای عمومی: test_upload_preview_and_delete،
+    test_text_files_are_refused، test_another_stores_asset_is_not_resolvable.
+    """
     def test_upload_preview_and_delete(self):
+        """آزمون: upload preview and delete."""
         up = self.api.post(f"{self.base}/assets/", {"file": io.BytesIO(png_bytes(3000, 2000))}, format="multipart")
         self.assertEqual(up.status_code, 400)                      # a BytesIO has no name/extension: refused
         from django.core.files.uploadedfile import SimpleUploadedFile
@@ -143,6 +178,7 @@ class Assets(Base):
         self.assertFalse(MotionAsset.objects.exists())
 
     def test_text_files_are_refused(self):
+        """آزمون: text files are refused."""
         from django.core.files.uploadedfile import SimpleUploadedFile
 
         r = self.api.post(f"{self.base}/assets/", {"file": SimpleUploadedFile("a.png", b"not an image")}, format="multipart")
@@ -151,6 +187,7 @@ class Assets(Base):
         self.assertEqual(r.status_code, 400)
 
     def test_another_stores_asset_is_not_resolvable(self):
+        """آزمون: another stores asset is not resolvable."""
         other = Store.objects.create(owner=self.owner, name="دیگر")
         a = MotionAsset.objects.create(store=other, path="motion/assets/x/y.png")
         s = spec(brand={"logo": f"upload:{a.pk}"})
@@ -159,7 +196,14 @@ class Assets(Base):
 
 
 class AIModes(Base):
+    """کلاسِ «حالت‌های هوش مصنوعی» (زیرکلاسِ Base)؛ متدهای عمومی:
+    test_ai_unavailable_degrades_to_a_rules_draft_with_a_persian_message،
+    test_ai_writes_a_validated_script، test_ai_needs_an_idea_and_a_style،
+    test_ai_code_unavailable_message_and_safety_warning،
+    test_code_check_refuses_unsafe_code_in_persian.
+    """
     def test_ai_unavailable_degrades_to_a_rules_draft_with_a_persian_message(self):
+        """آزمون: ai unavailable degrades to a rules draft with a persian message."""
         r = self.api.post(f"{self.base}/ai/", {"idea": "معرفی چغر. ثبت‌نام در یک دقیقه. خرید توکن. ساخت برنامه. همین حالا شروع کن", "style": "pixel-art"}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
         d = r.json()
@@ -169,8 +213,13 @@ class AIModes(Base):
         self.assertEqual(d["spec"]["style"], "pixel-art")
 
     def test_ai_writes_a_validated_script(self):
+        """آزمون: ai writes a validated script."""
         class Fake:
+            """کلاسِ «ساختگی»؛ متدهای عمومی: generate."""
             def generate(self, prompt, system=None, **kw):
+                """تولید. (تودرتو)
+                ورودی: prompt، system = None، **kw.
+                """
                 return "```json\n" + json.dumps({"title": "x", "scenes": [{"type": "title", "duration": 3, "title": "سلام"}, {"type": "evil", "duration": 3},
                                                                            {"type": "cta", "duration": 3, "title": "شروع", "button": "برو"}]}) + "\n```"
 
@@ -180,7 +229,11 @@ class AIModes(Base):
         self.assertEqual(d["source"], "rules")
 
         class Good(Fake):
+            """کلاسِ «good» (زیرکلاسِ Fake)؛ متدهای عمومی: generate."""
             def generate(self, prompt, system=None, **kw):
+                """تولید. (تودرتو)
+                ورودی: prompt، system = None، **kw؛ خروجی: نتیجهٔ dumps.
+                """
                 return json.dumps({"title": "t", "scenes": [{"type": "title", "duration": 3, "title": "سلام"}, {"type": "cta", "duration": 3, "title": "شروع", "button": "برو"}]})
 
         with mock.patch.object(ai, "get_provider", return_value=Good()):
@@ -189,16 +242,22 @@ class AIModes(Base):
         self.assertEqual([s["type"] for s in d["spec"]["scenes"]], ["title", "cta"])
 
     def test_ai_needs_an_idea_and_a_style(self):
+        """آزمون: ai needs an idea and a style."""
         self.assertEqual(self.api.post(f"{self.base}/ai/", {"idea": "", "style": "flat-vector"}, format="json").status_code, 400)
         self.assertEqual(self.api.post(f"{self.base}/ai/", {"idea": "ایده", "style": "nope"}, format="json").status_code, 400)
 
     def test_ai_code_unavailable_message_and_safety_warning(self):
+        """آزمون: ai code unavailable message and safety warning."""
         r = self.api.post(f"{self.base}/ai-code/", {"idea": "یک ویدیوی ساده"}, format="json")
         self.assertEqual(r.status_code, 503)
         self.assertIn("در دسترس نیست", r.json()["error"]["message"])
 
         class Evil:
+            """کلاسِ «evil»؛ متدهای عمومی: generate."""
             def generate(self, prompt, system=None, **kw):
+                """تولید. (تودرتو)
+                ورودی: prompt، system = None، **kw؛ خروجی: str.
+                """
                 return 'import {AbsoluteFill} from "remotion";\nexport const config={};\nexport default function V(){ fetch("http://x.com"); return <AbsoluteFill/>; }'
 
         with mock.patch.object(ai, "get_provider", return_value=Evil()):
@@ -206,6 +265,7 @@ class AIModes(Base):
         self.assertIn("قاعده‌های امنیتی", d["warning"])
 
     def test_code_check_refuses_unsafe_code_in_persian(self):
+        """آزمون: code check refuses unsafe code in persian."""
         bad = self.api.post(f"{self.base}/code/check/", {"code": 'import x from "fs";'}, format="json").json()
         self.assertFalse(bad["ok"])
         self.assertIn("مجاز نیست", bad["error"])
@@ -215,12 +275,17 @@ class RenderApiSite(Base):
     """هیچ گره‌ای ثبت نیست ⇒ رندرِ سایت (محدود)."""
 
     def fake_site_render(self, render, on_wait=None):
+        """رندرِ سایتِ ساختگی.
+        ورودی: render، on_wait = None؛ خروجی: مقدارِ render.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: render.refresh_from_db، render.save.
+        """
         render.refresh_from_db()
         render.state, render.progress = MotionRender.State.READY, 1.0
         render.save()
         return render
 
     def test_no_node_means_site_render(self):
+        """آزمون: no node means site render."""
         with mock.patch.object(services, "render_on_site", side_effect=self.fake_site_render) as m:
             r = self.post_render()
         self.assertEqual(r.status_code, 201, r.content)
@@ -231,6 +296,7 @@ class RenderApiSite(Base):
         self.assertTrue(d["title"])
 
     def test_invalid_spec_and_too_long_for_site(self):
+        """آزمون: invalid spec and too long for site."""
         self.assertEqual(self.post_render(spec=spec(style="nope")).status_code, 400)
         long_ = spec(scenes=[{"type": "title", "duration": 30, "title": f"s{i}"} for i in range(3)])
         r = self.post_render(spec=long_)
@@ -238,11 +304,13 @@ class RenderApiSite(Base):
         self.assertIn("حداکثر", r.json()["error"]["message"])
 
     def test_unsafe_code_is_refused_at_creation(self):
+        """آزمون: unsafe code is refused at creation."""
         r = self.post_render(mode="code", spec=None, code='fetch("http://x")')
         self.assertEqual(r.status_code, 400)
         self.assertIn("مجاز نیست", r.json()["error"]["message"])
 
     def test_history_detail_cancel_delete(self):
+        """آزمون: history detail cancel delete."""
         with mock.patch.object(services, "render_on_site", lambda r, on_wait=None: r):
             rid = self.post_render().json()["render"]["id"]
         self.assertEqual(len(self.api.get(f"{self.base}/renders/").json()["renders"]), 1)
@@ -255,6 +323,7 @@ class RenderApiSite(Base):
         self.assertEqual(self.api.get(f"{self.base}/renders/{rid}/").status_code, 404)
 
     def test_too_many_active_renders(self):
+        """آزمون: too many active renders."""
         for _ in range(6):
             MotionRender.objects.create(store=self.store, spec=spec(), style="flat-vector", state=MotionRender.State.RENDERING)
         r = self.post_render()
@@ -265,6 +334,7 @@ class RenderApiNode(Base):
     """گرهٔ پردازش ثبت است ⇒ رندر روی گره (صفِ ماندگار)؛ گرهٔ ساختگی کار را می‌گیرد و ویدیو می‌فرستد."""
 
     def test_full_round_trip_through_the_compute_queue(self):
+        """آزمون: full round trip through the compute queue."""
         from django.core.files.uploadedfile import SimpleUploadedFile
 
         node = self.node()
@@ -311,6 +381,7 @@ class RenderApiNode(Base):
         self.assertTrue((Path(self.media) / "generated" / "motion" / str(self.store.pk)).is_dir())
 
     def test_registered_but_offline_or_old_node_keeps_the_render_waiting(self):
+        """آزمون: registered but offline or old node keeps the render waiting."""
         old = ComputeNode.objects.create(name="OLD", last_seen=timezone.now() - timedelta(days=3), capabilities={"photo": True})
         d = self.post_render().json()["render"]
         self.assertEqual(d["target"], "node", "the owner's rule: final renders wait for the node")
@@ -326,6 +397,7 @@ class RenderApiNode(Base):
         self.assertEqual(ComputeJob.objects.get(uid=d["job_uid"]).state, ComputeJob.State.CANCELLED)
 
     def test_node_with_unfinished_install_does_not_take_the_job_yet(self):
+        """آزمون: node with unfinished install does not take the job yet."""
         node = self.node(motion={"state": "installing", "message": "دانلودِ Node.js"})
         d = self.post_render().json()["render"]
         self.assertIsNone(CS.claim(node), "motion_blocked: queued until the toolchain is ready")
@@ -335,6 +407,7 @@ class RenderApiNode(Base):
         self.assertEqual(CS.claim(node).uid.hex, d["job_uid"].replace("-", ""))
 
     def test_failed_node_job_marks_the_render_failed_with_the_reason(self):
+        """آزمون: failed node job marks the render failed with the reason."""
         node = self.node()
         d = self.post_render().json()["render"]
         job = CS.claim(node)
@@ -348,6 +421,7 @@ class RenderApiNode(Base):
         self.assertEqual(again["state"], "QUEUED")
 
     def test_cancel_cancels_the_node_job(self):
+        """آزمون: cancel cancels the node job."""
         self.node()
         d = self.post_render().json()["render"]
         c = self.api.post(f"{self.base}/renders/{d['id']}/cancel/", {}, format="json").json()["render"]
@@ -355,6 +429,7 @@ class RenderApiNode(Base):
         self.assertEqual(ComputeJob.objects.get(uid=d["job_uid"]).state, ComputeJob.State.CANCELLED)
 
     def test_user_code_goes_to_the_node_compiled_and_scanned(self):
+        """آزمون: user code goes to the node compiled and scanned."""
         if not (runner.node_bin() and (runner.repo_motion_dir() / "node_modules" / "sucrase").exists()):
             self.skipTest("the code compiler (node + sucrase) is not set up here")
         from . import samples
@@ -372,6 +447,11 @@ class NodeContract(Base):
     """سایت ⇄ گره: همان payload ِ سایت را `motion_jobs.validate_payload` ِ گره می‌پذیرد (لیستِ سفیدِ کلیدها)."""
 
     def _node_module(self):
+        """ماژولِ گره. (داخلی)
+        خروجی: مقدارِ m.
+        فراخوانی‌ها: spec_from_file_location، module_from_spec، loader.exec_module،
+        self.skipTest.
+        """
         p = Path(settings.BASE_DIR).parent / "processing" / "motion_jobs.py"
         if not p.is_file():
             self.skipTest("processing/motion_jobs.py not found")
@@ -381,6 +461,7 @@ class NodeContract(Base):
         return m
 
     def test_payloads_the_site_builds_are_accepted_by_the_node(self):
+        """آزمون: payloads the site builds are accepted by the node."""
         mj = self._node_module()
         self.node()
         d = self.post_render().json()["render"]
@@ -390,12 +471,14 @@ class NodeContract(Base):
         self.assertEqual(mj.validate_payload(selftest.PAYLOAD)["composition"], "Template")
 
     def test_selftest_payload_is_a_three_second_template(self):
+        """آزمون: selftest payload is a three second template."""
         n = specs.normalize_spec(selftest.PAYLOAD["props"]["spec"])
         self.assertAlmostEqual(n["total_s"], 3.0, places=1)
         self.assertTrue(catalog.get(n["style"]))
         self.assertEqual(selftest.PAYLOAD["scale"], 0.5)
 
     def test_selftest_check(self):
+        """آزمون: selftest check."""
         node = self.node()
         job = selftest.enqueue()
         got = CS.claim(node)
@@ -412,6 +495,7 @@ class NodeContract(Base):
         self.assertTrue(why)
 
     def test_capability_mapping(self):
+        """آزمون: capability mapping."""
         from apps.compute.models import capability_for
 
         self.assertEqual(capability_for("motion.render"), "motion_render")

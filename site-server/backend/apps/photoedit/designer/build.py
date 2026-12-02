@@ -6,6 +6,12 @@
 مختصات: همه نسبت به بومِ نهایی (خروجیِ مرحلهٔ قاب)؛ طول‌ها کسری از پهنای بوم؛ ``cx, cy`` کسری از پهنا/ارتفاع.
 لایه‌ها پس از ساخته‌شدن با ``_z`` مرتب می‌شوند تا هیچ برنامه‌ای (حتی از هوش مصنوعی) ترتیبِ لایه‌ها را به‌هم نریزد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Ctx، rc، make_cutout، h_cutout، h_backdrop، h_shadow، h_local_adjust، h_scrim، h_shape و 9 مورد دیگر
+# وابسته به: photoedit.brand، photoedit.catalog، photoedit.designer.analyze، photoedit.designer.colorx،
+# photoedit.designer.grid، photoedit.designer.matte، photoedit.designer.render و 7 مورد دیگر
+# توسط: photoedit.designer.engine
+# آزمون‌ها: photoedit.tests_designer، photoedit.tests_r4
 from __future__ import annotations
 
 import json
@@ -27,6 +33,9 @@ Z = {"base": 0, "backdrop": 10, "backdrop_fx": 12, "shadow": 20, "product": 30, 
 
 @dataclass
 class Ctx:
+    """ساختارِ داده (dataclass) «زمینه»؛ فیلدها: asset، store، user، plan، fmt، W، H، frame، an،
+    pal.
+    """
     asset: PhotoAsset
     store: object
     user: object
@@ -57,16 +66,25 @@ class Ctx:
 # ───────────────────────────── ابزارها
 
 def _base_layer() -> dict:
+    """لایهٔ پایه. (داخلی)
+    خروجی: dict.
+    """
     return {"id": "base", "type": "base", "name": "عکس", "visible": True, "locked": False, "opacity": 1, "blend": "normal",
             "mask": None}
 
 
 def _common(lid: str, name: str, typ: str, opacity: float = 1.0) -> dict:
+    """تابعِ «common». (داخلی)
+    ورودی: lid: str، name: str، typ: str، opacity: float = 1.0؛ خروجی: dict.
+    """
     return {"id": lid, "type": typ, "name": name[:60], "visible": True, "locked": False, "opacity": round(opacity, 4),
             "blend": "normal", "mask": None, "parent": None, "clip": False}
 
 
 def _add(c: Ctx, z: int, layer: dict, **meta) -> dict:
+    """افزودن. (داخلی)
+    ورودی: c: Ctx، z: int، layer: dict، **meta؛ خروجی: dict.
+    """
     c.seq += 1
     c.layers.append((z, c.seq, layer))
     c.meta[layer["id"]] = dict(meta, z=z)
@@ -83,16 +101,26 @@ def rc(c: Ctx, token: str, fallback: str = "#ffffff") -> str:
 
 
 def _skip(c: Ctx, st: dict, why: str, need: str | None = None) -> None:
+    """پرش از. (داخلی)
+    ورودی: c: Ctx، st: dict، why: str، need: str | None = None.
+    """
     c.report[st["id"]] = {"ok": False, "note": why}
     if need:
         c.needs[need].append(st["id"])
 
 
 def _done(c: Ctx, st: dict, note: str = "", **resolved) -> None:
+    """انجام‌شده. (داخلی)
+    ورودی: c: Ctx، st: dict، note: str = «»، **resolved.
+    """
     c.report[st["id"]] = {"ok": True, "note": note, "resolved": resolved}
 
 
 def _rect_layer(lid, name, cx, cy, w, h, *, fill=None, opacity=1.0, radius=0.0, shape="rect", stroke=None) -> dict:
+    """لایهٔ مستطیل. (داخلی)
+    ورودی: lid، name، cx، cy، w، h، fill = None، …؛ خروجی: dict.
+    فراخوانی‌ها: _common.
+    """
     d = _common(lid, name, "shape", 1.0)
     d.update({"shape": shape, "cx": round(cx, 5), "cy": round(cy, 5), "w": round(w, 5), "h": round(h, 5), "rot": 0,
               "radius": radius, "stroke": stroke, "fx": None})
@@ -104,12 +132,20 @@ def _rect_layer(lid, name, cx, cy, w, h, *, fill=None, opacity=1.0, radius=0.0, 
 
 
 def _solid(color: str, opacity: float = 1.0) -> dict:
+    """تک‌رنگ. (داخلی)
+    ورودی: color: str، opacity: float = 1.0؛ خروجی: dict.
+    برمی‌گرداند: {'type': 'solid', 'color': color, 'opacity': round (opacity, 4)}
+    """
     return {"type": "solid", "color": color, "opacity": round(opacity, 4)}
 
 
 # ───────────────────────────── cutout
 
 def _frame_sig(plan: dict) -> str:
+    """امضای فریم. (داخلی)
+    ورودی: plan: dict؛ خروجی: str.
+    فراخوانی‌ها: hexdigest، hashlib.md5.
+    """
     import hashlib
 
     keep = [(s["tool"], s["params"]) for s in plan["steps"] if s["on"] and s["tool"] in ("rotate", "crop", "frame")]
@@ -117,6 +153,10 @@ def _frame_sig(plan: dict) -> str:
 
 
 def _cut_sidecar(asset: PhotoAsset):
+    """sidecar برش. (داخلی)
+    ورودی: asset: PhotoAsset.
+    برمی‌گرداند: services.abs_path (asset.dir_rel) / 'cut.json'
+    """
     return services.abs_path(asset.dir_rel) / "cut.json"
 
 
@@ -151,6 +191,10 @@ def make_cutout(c: Ctx) -> dict:
 
 
 def h_cutout(c: Ctx, st: dict) -> None:
+    """برش‌خوردهٔ h.
+    ورودی: c: Ctx، st: dict.
+    فراخوانی‌ها: grid.safe_rect، _common، _add، _done، make_cutout، _skip.
+    """
     p = st["params"]
     if c.cut is None:
         c.cut = make_cutout(c)
@@ -188,6 +232,10 @@ def h_cutout(c: Ctx, st: dict) -> None:
 
 
 def h_backdrop(c: Ctx, st: dict) -> None:
+    """تابعِ «h backdrop».
+    ورودی: c: Ctx، st: dict.
+    فراخوانی‌ها: _rect_layer، _add، _done، rc، _solid، colorx.mix.
+    """
     p = st["params"]
     W, H = c.W, c.H
     c0, c1 = rc(c, p["c0"], c.pal["bg_a"]), rc(c, p["c1"], c.pal["bg_b"])
@@ -211,6 +259,10 @@ def h_backdrop(c: Ctx, st: dict) -> None:
 
 
 def h_shadow(c: Ctx, st: dict) -> None:
+    """سایهٔ h.
+    ورودی: c: Ctx، st: dict.
+    فراخوانی‌ها: _done، _skip، _rect_layer، _add، _solid.
+    """
     if not c.product:
         _skip(c, st, "سایه فقط برای محصولِ جداشده است")
         return
@@ -232,6 +284,10 @@ def h_shadow(c: Ctx, st: dict) -> None:
 
 
 def _adjust_layer(lid, name, adjust: dict, mask=None) -> dict:
+    """لایهٔ تنظیم. (داخلی)
+    ورودی: lid، name، adjust: dict، mask = None؛ خروجی: dict.
+    فراخوانی‌ها: _common، develop_np.normalize_adjust.
+    """
     d = _common(lid, name, "adjust")
     d.pop("clip", None)
     d.update({"adjust": develop_np.normalize_adjust(adjust), "curve": {}, "mask": mask})
@@ -239,6 +295,10 @@ def _adjust_layer(lid, name, adjust: dict, mask=None) -> dict:
 
 
 def h_local_adjust(c: Ctx, st: dict) -> None:
+    """تنظیمِ محلیِ h.
+    ورودی: c: Ctx، st: dict.
+    فراخوانی‌ها: _add، _done، _adjust_layer.
+    """
     p = st["params"]
     W, H = c.W, c.H
     if p["kind"] == "spotlight":
@@ -257,6 +317,10 @@ def h_local_adjust(c: Ctx, st: dict) -> None:
 
 
 def h_scrim(c: Ctx, st: dict) -> None:
+    """لایهٔ تیرهٔ h.
+    ورودی: c: Ctx، st: dict.
+    فراخوانی‌ها: rc، _rect_layer، _add، _done، _solid، _slot_rect.
+    """
     p = st["params"]
     W, H = c.W, c.H
     col = rc(c, p["color"], c.pal["plate"])
@@ -285,6 +349,10 @@ def _slot_rect(c: Ctx, name: str, prefer=None) -> tuple[str, tuple]:
 
 
 def h_shape(c: Ctx, st: dict) -> None:
+    """شکلِ h.
+    ورودی: c: Ctx، st: dict.
+    فراخوانی‌ها: _slot_rect، rc، _add، _done، _rect_layer، _solid.
+    """
     p = st["params"]
     W, H = c.W, c.H
     name, r = _slot_rect(c, p["slot"])
@@ -306,6 +374,11 @@ def h_shape(c: Ctx, st: dict) -> None:
 
 
 def _text_layer(lid: str, text: str, size: float, *, font: str, weight: int, color: str, align: str, lh: float = 1.3) -> dict:
+    """لایهٔ متن. (داخلی)
+    ورودی: lid: str، text: str، size: float، font: str، weight: int، color: str، align: str، …؛
+    خروجی: dict.
+    فراخوانی‌ها: _common.
+    """
     d = _common(lid, "متن", "text")
     d.pop("clip", None)
     d.update({"text": text, "font": font, "weight": weight, "size": size, "color": color, "align": align, "dir": "auto",
@@ -335,6 +408,11 @@ def _auto_text_color(c: Ctx, rect) -> str:
 
 
 def h_text(c: Ctx, st: dict) -> None:
+    """h (متن).
+    ورودی: c: Ctx، st: dict.
+    فراخوانی‌ها: _slot_rect، typo.role_size، _font_for، _text_layer، typo.fit_text،
+    typo.measure.
+    """
     p = st["params"]
     W, H = c.W, c.H
     text = p["text"].strip()
@@ -432,6 +510,10 @@ def h_text(c: Ctx, st: dict) -> None:
 
 
 def h_badge(c: Ctx, st: dict) -> None:
+    """نشانِ h.
+    ورودی: c: Ctx، st: dict.
+    فراخوانی‌ها: _slot_rect، rc، _font_for، _add، _text_layer، typo.fit_text.
+    """
     p = st["params"]
     W, H = c.W, c.H
     text = p["text"].strip()
@@ -519,6 +601,10 @@ def h_compare(c: Ctx, st: dict) -> None:
 
 
 def h_logo(c: Ctx, st: dict) -> None:
+    """لوگوی h.
+    ورودی: c: Ctx، st: dict.
+    فراخوانی‌ها: grid.safe_rect، _common، _add، _done، _skip.
+    """
     if not c.logo_aspect:
         _skip(c, st, "لوگوی فروشگاه ثبت نشده (از «پروفایل برند» اضافه کنید)")
         return
@@ -540,6 +626,10 @@ def h_logo(c: Ctx, st: dict) -> None:
 
 
 def h_image(c: Ctx, st: dict) -> None:
+    """تصویرِ h.
+    ورودی: c: Ctx، st: dict.
+    مدل‌ها: PhotoAsset؛ فراخوانی‌ها: _slot_rect، _common، _add، _done، _skip.
+    """
     p = st["params"]
     if not p["asset"] or not PhotoAsset.objects.filter(store=c.store, pk=p["asset"]).exists():
         _skip(c, st, "عکسِ کتابخانه پیدا نشد")
@@ -575,6 +665,10 @@ def h_grade(c: Ctx, st: dict) -> None:
 
 
 def grade_values(p: dict) -> tuple[dict, dict]:
+    """تصحیح رنگِ مقدارها.
+    ورودی: p: dict؛ خروجی: tuple[dict, dict].
+    فراخوانی‌ها: develop_np.normalize_adjust، catalog.normalize_curve، catalog.kit_presets.
+    """
     adj: dict = {}
     curve: dict = {}
     if p.get("preset"):
@@ -595,6 +689,10 @@ HANDLERS = {"cutout": h_cutout, "backdrop": h_backdrop, "shadow": h_shadow, "loc
 # ───────────────────────────── ساختِ حالت
 
 def _store_brand(store) -> list[str]:
+    """برندِ فروشگاه. (داخلی)
+    ورودی: store؛ خروجی: list[str].
+    فراخوانی‌ها: colorx.is_hex.
+    """
     cols = getattr(store, "colors", None)
     if isinstance(cols, dict):
         return [v for v in cols.values() if colorx.is_hex(v)]
@@ -604,6 +702,10 @@ def _store_brand(store) -> list[str]:
 
 
 def _logo_aspect(store, kit: dict | None = None) -> float | None:
+    """نسبت تصویرِ لوگو. (داخلی)
+    ورودی: store، kit: dict | None = None؛ خروجی: float | None.
+    فراخوانی‌ها: brand_mod.logo_asset، services.abs_path، services._store_logo.
+    """
     try:
         la = brand_mod.logo_asset(store, kit)
         if la is not None:

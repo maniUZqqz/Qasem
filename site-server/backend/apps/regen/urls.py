@@ -1,3 +1,14 @@
+"""مسیرهای HTTP اپِ «regen» (پیشوند: /api/v1/): 10 مسیر؛ هر مسیر به یک نما در views.py وصل است.
+نمونه: stores/<int:store_id>/regen/، stores/<int:store_id>/regen/sessions/،
+stores/<int:store_id>/regen/sessions/<int:pk>/،
+stores/<int:store_id>/regen/sessions/<int:pk>/frame/،
+stores/<int:store_id>/regen/sessions/<int:pk>/estimate/،
+stores/<int:store_id>/regen/sessions/<int:pk>/audio/.
+
+نقشهٔ فایل (خودکار):
+وابسته به: regen.views
+"""
+
 from django.urls import path
 
 from . import views

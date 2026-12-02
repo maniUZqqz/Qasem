@@ -1,3 +1,13 @@
+"""مسیرهای HTTP اپِ «multiangle» (پیشوند: /api/v1/): 8 مسیر؛ هر مسیر به یک نما در views.py وصل است.
+نمونه: stores/<int:store_id>/multiangle/، stores/<int:store_id>/multiangle/status/،
+stores/<int:store_id>/multiangle/prepare/، stores/<int:store_id>/multiangle/runs/،
+stores/<int:store_id>/multiangle/runs/<int:pk>/،
+stores/<int:store_id>/multiangle/runs/<int:pk>/<str:action>/.
+
+نقشهٔ فایل (خودکار):
+وابسته به: multiangle.views
+"""
+
 from django.urls import path
 
 from . import views

@@ -18,6 +18,12 @@
 /api/v1/up3d/estimate/?profile=&project=  تخمینِ زمان
 /3d/api/worker/...                   پروتکلِ کارگر (توکنِ کارگر)
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: WorkerAuth، panel_view، job_json، project_json، projects، project_detail، project_plan، project_scene،
+# project_edit و 23 مورد دیگر
+# وابسته به: compute.models، up3d.models، up3d.services
+# توسط: up3d.api_urls، up3d.panel، up3d.urls
+# آزمون‌ها: up3d.tests، up3d.tests_worker_resilience
 import os
 
 from django.contrib.auth.models import AnonymousUser
@@ -38,6 +44,10 @@ from .models import Job, Project, Worker
 def panel_view(methods):
     """نمای پنل: احراز هویتِ پیش‌فرضِ DRF (JWT، سشن، توکن) + فقط کارکنان (is_staff)."""
     def deco(fn):
+        """تزئین. (تودرتو)
+        ورودی: fn؛ خروجی: نتیجهٔ ?.
+        برمی‌گرداند: api_view (methods)(permission_classes ([permissions.IsAdminUser])(fn))
+        """
         return api_view(methods)(permission_classes([permissions.IsAdminUser])(fn))
     return deco
 
@@ -45,6 +55,10 @@ def panel_view(methods):
 # ───────────────────────── نمایش
 
 def job_json(j, light=False):
+    """کار (JSON).
+    ورودی: j، light = False؛ خروجی: مقدارِ d.
+    فراخوانی‌ها: j.get_kind_display، j.get_state_display، SV.waiting_info، SV.file_url.
+    """
     d = {'id': j.pk, 'uid': str(j.uid), 'kind': j.kind, 'kind_label': j.get_kind_display(), 'profile': j.profile,
          'state': j.state, 'state_label': j.get_state_display(), 'progress': round(j.progress, 3),
          'frames_done': j.frames_done, 'frames_total': j.frames_total, 'sec_per_frame': j.sec_per_frame,
@@ -66,6 +80,10 @@ def job_json(j, light=False):
 
 
 def project_json(p, full=True):
+    """پروژه (JSON).
+    ورودی: p، full = True؛ خروجی: مقدارِ d.
+    فراخوانی‌ها: p.latest_video، SV.file_url، job_json.
+    """
     v = p.current
     d = {'id': p.pk, 'uid': str(p.uid), 'title': p.title, 'brief': p.brief, 'created': p.created, 'updated': p.updated,
          'poster': SV.file_url(p.poster), 'version': v.number if v else None, 'valid': v.valid if v else False}
@@ -85,6 +103,11 @@ def project_json(p, full=True):
 
 @panel_view(['GET', 'POST'])
 def projects(request):
+    """پروژه‌ها.
+    ورودی: request؛ خروجی: Response.
+    مدل‌ها: Project؛ فراخوانی‌ها: panel_view، SV.create_project، Response، project_json،
+    job_json.
+    """
     if request.method == 'GET':
         qs = Project.objects.exclude(title='__thumbnails__').select_related('current')[:100]
         return Response([project_json(p, False) for p in qs])
@@ -96,6 +119,10 @@ def projects(request):
 
 @panel_view(['GET', 'DELETE'])
 def project_detail(request, pk):
+    """جزئیاتِ پروژه.
+    ورودی: request، pk؛ خروجی: Response.
+    فراخوانی‌ها: panel_view، get_object_or_404، Response، SV.delete_project، project_json.
+    """
     p = get_object_or_404(Project, pk=pk)
     if request.method == 'DELETE':
         SV.delete_project(p)                       # the job folders go with the rows (they stayed on disk before)
@@ -105,6 +132,11 @@ def project_detail(request, pk):
 
 @panel_view(['POST'])
 def project_plan(request, pk):
+    """برنامهٔ پروژه.
+    ورودی: request، pk؛ خروجی: Response.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: panel_view، get_object_or_404،
+    objects.create، Response، p.save، job_json.
+    """
     p = get_object_or_404(Project, pk=pk)
     brief = request.data.get('brief') or p.brief
     if request.data.get('brief'):
@@ -118,6 +150,11 @@ def project_plan(request, pk):
 
 @panel_view(['GET', 'PUT', 'POST'])
 def project_scene(request, pk):
+    """صحنهٔ پروژه.
+    ورودی: request، pk؛ خروجی: Response.
+    خطا: exceptions.ValidationError؛ فراخوانی‌ها: panel_view، get_object_or_404، SV.new_version،
+    Response، exceptions.ValidationError.
+    """
     p = get_object_or_404(Project, pk=pk)
     if request.method == 'GET':
         v = p.current
@@ -137,6 +174,11 @@ def project_scene(request, pk):
 
 @panel_view(['POST'])
 def project_edit(request, pk):
+    """ویرایشِ پروژه.
+    ورودی: request، pk؛ خروجی: Response.
+    خطا: exceptions.ValidationError؛ فراخوانی‌ها: panel_view، get_object_or_404، Response،
+    exceptions.ValidationError، SV.ai_edit.
+    """
     p = get_object_or_404(Project, pk=pk)
     ins = (request.data.get('instruction') or '').strip()
     if not ins:
@@ -150,6 +192,10 @@ def project_edit(request, pk):
 
 
 def _job_request(request, pk, kind, default_profile):
+    """درخواستِ کار. (داخلی)
+    ورودی: request، pk، kind، default_profile؛ خروجی: Response.
+    فراخوانی‌ها: get_object_or_404، Response، SV.request_job، job_json.
+    """
     p = get_object_or_404(Project, pk=pk)
     params = {k: v for k, v in request.data.items() if k in ('format', 'count', 'allow_cpu')}
     if isinstance(request.data.get('quality'), dict):
@@ -163,26 +209,47 @@ def _job_request(request, pk, kind, default_profile):
 
 @panel_view(['POST'])
 def project_preview(request, pk):
+    """پیش‌نمایشِ پروژه.
+    ورودی: request، pk؛ خروجی: نتیجهٔ _job_request.
+    برمی‌گرداند: _job_request (request, pk, 'render', 'preview')
+    """
     return _job_request(request, pk, 'render', 'preview')
 
 
 @panel_view(['POST'])
 def project_render(request, pk):
+    """رندرِ پروژه.
+    ورودی: request، pk؛ خروجی: نتیجهٔ _job_request.
+    برمی‌گرداند: _job_request (request, pk, 'render', 'high')
+    """
     return _job_request(request, pk, 'render', 'high')
 
 
 @panel_view(['POST'])
 def project_export(request, pk):
+    """خروجیِ پروژه.
+    ورودی: request، pk؛ خروجی: نتیجهٔ _job_request.
+    برمی‌گرداند: _job_request (request, pk, 'export', 'animatic')
+    """
     return _job_request(request, pk, 'export', 'animatic')
 
 
 @panel_view(['POST'])
 def project_contact(request, pk):
+    """تماسِ پروژه.
+    ورودی: request، pk؛ خروجی: نتیجهٔ _job_request.
+    برمی‌گرداند: _job_request (request, pk, 'contact', 'preview')
+    """
     return _job_request(request, pk, 'contact', 'preview')
 
 
 @panel_view(['GET'])
 def project_result(request, pk):
+    """نتیجهٔ پروژه.
+    ورودی: request، pk؛ خروجی: Response.
+    فراخوانی‌ها: panel_view، get_object_or_404، p.latest_video، Response،
+    request.build_absolute_uri، SV.file_url.
+    """
     p = get_object_or_404(Project, pk=pk)
     lv = p.latest_video()
     if not lv:
@@ -194,6 +261,11 @@ def project_result(request, pk):
 
 @panel_view(['POST'])
 def scenes(request):
+    """صحنه‌ها.
+    ورودی: request؛ خروجی: Response.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: Project؛ خطا: exceptions.ValidationError؛ فراخوانی‌ها:
+    panel_view، objects.create، SV.new_version، Response، exceptions.ValidationError.
+    """
     doc = request.data.get('document')
     if not isinstance(doc, dict):
         raise exceptions.ValidationError('document لازم است')
@@ -205,6 +277,10 @@ def scenes(request):
 
 @panel_view(['POST'])
 def validate_doc(request):
+    """اعتبارسنجیِ سند.
+    ورودی: request؛ خروجی: Response.
+    فراخوانی‌ها: panel_view، Response، repair، to_dict، SV.reg، rep.to_dict.
+    """
     doc = request.data.get('document') or {}
     if request.data.get('repair'):
         new, changes, rep = repair(doc, SV.reg())
@@ -214,11 +290,18 @@ def validate_doc(request):
 
 @panel_view(['GET'])
 def job_detail(request, pk):
+    """جزئیاتِ کار.
+    ورودی: request، pk؛ خروجی: Response.
+    برمی‌گرداند: Response (job_json (get_object_or_404 (Job, pk=pk)))
+    """
     return Response(job_json(get_object_or_404(Job, pk=pk)))
 
 
 @panel_view(['POST'])
 def job_cancel(request, pk):
+    """لغوی کار.
+    ورودی: request، pk؛ خروجی: Response.
+    """
     j = get_object_or_404(Job, pk=pk)
     SV.cancel(j)
     return Response(job_json(j, True))
@@ -245,6 +328,10 @@ def job_allow_cpu(request, pk):
 
 @panel_view(['GET'])
 def jobs_list(request):
+    """کار‌ها (فهرست).
+    ورودی: request؛ خروجی: Response.
+    مدل‌ها: Job؛ فراخوانی‌ها: panel_view، Response، job_json.
+    """
     qs = Job.objects.select_related('worker', 'version', 'project').exclude(project__title='__thumbnails__')
     if request.query_params.get('active'):
         qs = qs.exclude(state__in=('COMPLETED', 'FAILED', 'CANCELLED'))
@@ -253,12 +340,20 @@ def jobs_list(request):
 
 @panel_view(['GET'])
 def assets(request):
+    """دارایی‌ها.
+    ورودی: request؛ خروجی: Response.
+    """
     kind = request.query_params.get('kind')
     return Response(SV.reg().public(kind))
 
 
 @panel_view(['GET'])
 def estimate(request):
+    """تخمین.
+    ورودی: request؛ خروجی: Response.
+    مدل‌ها: Project؛ فراخوانی‌ها: panel_view، Response، SV.clean_quality، SV.frames_of،
+    SV.estimate، SV.gpu_nodes.
+    """
     prof = request.query_params.get('profile', 'preview')
     pid = str(request.query_params.get('project') or '')
     p = Project.objects.filter(pk=int(pid)).first() if pid.isdigit() else None
@@ -289,6 +384,10 @@ def asset_preview(request, kind, asset_id):
 
 @panel_view(['GET'])
 def asset_preview_file(request, kind, asset_id):
+    """فایلِ پیش‌نمایشِ دارایی.
+    ورودی: request، kind، asset_id؛ خروجی: مقدارِ resp.
+    خطا: Http404؛ فراخوانی‌ها: panel_view، SV.preview_file، FileResponse.
+    """
     path = SV.preview_file(kind, asset_id)
     if not path:
         raise Http404
@@ -301,6 +400,12 @@ def asset_preview_file(request, kind, asset_id):
 @permission_classes([permissions.AllowAny])
 @throttle_classes([])          # <img>/<video> بدونِ توکن می‌آیند (ناشناس)؛ ویرایشگر ده‌ها تصویر را یک‌جا می‌خواهد — سقفِ ۳۰ در دقیقه 429 می‌داد
 def asset_file(request, kind, asset_id, name):
+    """نمای API (تابعی) — متدها: GET: فایلِ دارایی. مسیر:
+    /3d/asset-file/<str:kind>/<str:asset_id>/<str:name>.
+    ورودی: request، kind، asset_id، name؛ خروجی: مقدارِ resp.
+    خطا: Http404؛ فراخوانی‌ها: api_view، permission_classes، throttle_classes، a.path،
+    FileResponse، path.isfile.
+    """
     a = SV.reg().get(kind, asset_id)
     if not a or name not in ('thumbnail.jpg', 'preview.mp4'):
         raise Http404
@@ -315,7 +420,15 @@ def asset_file(request, kind, asset_id, name):
 # ───────────────────────── پروتکلِ کارگر
 
 class WorkerAuth(authentication.BaseAuthentication):
+    """کلاسِ «احراز هویتِ ورکر» (زیرکلاسِ authentication.BaseAuthentication)؛ متدهای عمومی:
+    authenticate.
+    """
     def authenticate(self, request):
+        """احراز هویت.
+        ورودی: request؛ خروجی: None | tuple (2 مقدار).
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Worker، ComputeNode؛ فراخوانی‌ها: w.save،
+        AuthenticationFailed، AnonymousUser، objects.get_or_create.
+        """
         h = request.META.get('HTTP_AUTHORIZATION', '')
         if not h.startswith('Worker '):
             return None
@@ -338,6 +451,9 @@ class WorkerAuth(authentication.BaseAuthentication):
 
 
 def _worker(request):
+    """ورکر. (داخلی)
+    ورودی: request.
+    """
     if not isinstance(request.auth, Worker):
         raise exceptions.NotAuthenticated('فقط کارگر')
     return request.auth
@@ -351,6 +467,10 @@ worker_api = lambda fn: api_view(['GET', 'POST'])(authentication_classes([Worker
 
 @worker_api
 def w_heartbeat(request):
+    """ضربانِ w.
+    ورودی: request؛ خروجی: Response.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: _worker، Response، w.save.
+    """
     w = _worker(request)
     if isinstance(request.data, dict) and request.data:
         w.capabilities = request.data
@@ -360,6 +480,10 @@ def w_heartbeat(request):
 
 @worker_api
 def w_claim(request):
+    """برداشتنِ w.
+    ورودی: request؛ خروجی: Response.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: _worker، Response، w.save، SV.claim.
+    """
     w = _worker(request)
     only = None
     if isinstance(request.data, dict):
@@ -375,6 +499,11 @@ def w_claim(request):
 
 
 def _wjob(request, pk):
+    """تابعِ «wjob». (داخلی)
+    ورودی: request، pk؛ خروجی: tuple (2 مقدار).
+    خطا: exceptions.PermissionDenied؛ فراخوانی‌ها: _worker، get_object_or_404،
+    exceptions.PermissionDenied.
+    """
     w = _worker(request)
     j = get_object_or_404(Job, pk=pk)
     if j.worker_id != w.pk:
@@ -384,18 +513,27 @@ def _wjob(request, pk):
 
 @worker_api
 def w_package(request, pk):
+    """بستهٔ w.
+    ورودی: request، pk؛ خروجی: Response.
+    """
     w, j = _wjob(request, pk)
     return FileResponse(open(SV.package(j), 'rb'), as_attachment=True, filename='package.zip')
 
 
 @worker_api
 def w_progress(request, pk):
+    """پیشرفتِ w.
+    ورودی: request، pk؛ خروجی: Response.
+    """
     w, j = _wjob(request, pk)
     return Response(SV.worker_progress(j, request.data, w))
 
 
 @worker_api
 def w_upload(request, pk):
+    """آپلودِ w.
+    ورودی: request، pk؛ خروجی: Response.
+    """
     w, j = _wjob(request, pk)
     SV.worker_upload(j, request.FILES)
     return Response({'ok': True, 'files': list(j.files)})
@@ -403,6 +541,9 @@ def w_upload(request, pk):
 
 @worker_api
 def w_finish(request, pk):
+    """پایانِ w.
+    ورودی: request، pk؛ خروجی: Response.
+    """
     w, j = _wjob(request, pk)
     applied = SV.worker_finish(j, w, bool(request.data.get('ok')), str(request.data.get('error') or ''), request.data.get('seconds'))
     return Response({'ok': True, 'already': not applied})          # بار دوم (کارگر پاسخِ اول را نگرفته) بی‌اثر و بی‌خطا

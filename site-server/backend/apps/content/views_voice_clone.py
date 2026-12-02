@@ -16,6 +16,11 @@ purpose and the exact consent sentence the user agreed to (stored with time,
 user and IP). Audio is never served from /media/ — only through these views,
 to members of the store.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: ClonedVoiceListView، ClonedVoiceDetailView، ClonedVoiceClipsView، ClonedVoiceClipView،
+# ClonedVoiceClipAudioView، ClonedVoiceBuildView، ClonedVoiceSampleView، ClonedVoiceTestView و 3 مورد دیگر
+# وابسته به: ai.models، compute، compute.models، compute.services، stores، stores.access، services.audio و 3 مورد دیگر
+# توسط: content.urls
 from __future__ import annotations
 
 import logging
@@ -37,10 +42,18 @@ MAX_TEST_CHARS = 400
 
 
 def _error(code: str, message: str, http=status.HTTP_400_BAD_REQUEST) -> Response:
+    """خطا. (داخلی)
+    ورودی: code: str، message: str، http = …؛ خروجی: Response.
+    برمی‌گرداند: Response ({'error': {'code': code, 'message': message}}, status=http)
+    """
     return Response({"error": {"code": code, "message": message}}, status=http)
 
 
 def _voice(request, store_id, pk, *, write: bool):
+    """صدا. (داخلی)
+    ورودی: request، store_id، pk، write: bool؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: access.get_store، get_object_or_404.
+    """
     from apps.ai.models import ClonedVoice
 
     store = access.get_store(request.user, store_id, access.CONTENT, write=write)
@@ -48,11 +61,18 @@ def _voice(request, store_id, pk, *, write: bool):
 
 
 def _client_ip(request):
+    """IP کلاینت. (داخلی)
+    ورودی: request؛ خروجی: bool.
+    """
     forwarded = (request.META.get("HTTP_X_FORWARDED_FOR") or "").split(",")[0].strip()
     return forwarded or request.META.get("REMOTE_ADDR") or None
 
 
 def _wav(path) -> FileResponse:
+    """تابعِ «wav». (داخلی)
+    ورودی: path؛ خروجی: FileResponse.
+    خطا: Http404؛ فراخوانی‌ها: FileResponse، Http404.
+    """
     if not path or not path.is_file():
         raise Http404("صدا پیدا نشد.")
     response = FileResponse(open(path, "rb"), content_type="audio/wav")
@@ -75,9 +95,17 @@ def _engine_options() -> list:
 
 
 class ClonedVoiceListView(APIView):
+    """نمای API «صدای کلون‌شده (فهرست)»؛ مسیر: /api/v1/stores/<int:store_id>/voice/clones/؛ متدها:
+    GET، POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/voice/clones/.
+        خروجی: Response.
+        مدل‌ها: ClonedVoice؛ فراخوانی‌ها: access.get_store، Response، vc.sync، vc.voice_json،
+        vc.limits، vc.nodes_status.
+        """
         from apps.ai.models import ClonedVoice
         from services.audio import voice_clone as vc
 
@@ -100,6 +128,11 @@ class ClonedVoiceListView(APIView):
         })
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/voice/clones/.
+        خروجی: نتیجهٔ _error | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: ClonedVoice؛ فراخوانی‌ها: access.get_store،
+        objects.create، Response، vc.clean_text، _error، vc.voice_json.
+        """
         from apps.ai.models import ClonedVoice
         from services.audio import voice_clone as vc
 
@@ -128,9 +161,17 @@ class ClonedVoiceListView(APIView):
 
 
 class ClonedVoiceDetailView(APIView):
+    """نمای API «جزئیاتِ صدای کلون‌شده»؛ مسیر:
+    /api/v1/stores/<int:store_id>/voice/clones/<int:pk>/؛ متدها: GET، PATCH، DELETE؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/voice/clones/<int:pk>/.
+        خروجی: Response.
+        فراخوانی‌ها: _voice، vc.sync، Response، vc.voice_json.
+        """
         from services.audio import voice_clone as vc
 
         _store, voice = _voice(request, store_id, pk, write=False)
@@ -138,6 +179,11 @@ class ClonedVoiceDetailView(APIView):
         return Response(vc.voice_json(voice, with_clips=True, job=job))
 
     def patch(self, request, store_id, pk):
+        """پاسخ به درخواستِ PATCH — /api/v1/stores/<int:store_id>/voice/clones/<int:pk>/.
+        خروجی: نتیجهٔ _error | Response.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: _voice، Response، voice.save، vc.voice_json،
+        vc.clean_text، _error.
+        """
         from services.audio import voice_clone as vc
 
         _store, voice = _voice(request, store_id, pk, write=True)
@@ -157,6 +203,10 @@ class ClonedVoiceDetailView(APIView):
         return Response(vc.voice_json(voice, with_clips=True, job=vc.sync(voice)))
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE — /api/v1/stores/<int:store_id>/voice/clones/<int:pk>/.
+        خروجی: Response.
+        فراخوانی‌ها: _voice، vc.delete_voice، Response.
+        """
         from services.audio import voice_clone as vc
 
         _store, voice = _voice(request, store_id, pk, write=True)
@@ -165,10 +215,18 @@ class ClonedVoiceDetailView(APIView):
 
 
 class ClonedVoiceClipsView(APIView):
+    """نمای API «کلیپ‌های صدای کلون‌شده»؛ مسیر:
+    /api/v1/stores/<int:store_id>/voice/clones/<int:pk>/clips/؛ متدها: POST؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/voice/clones/<int:pk>/clips/.
+        خروجی: نتیجهٔ _error | Response.
+        فراخوانی‌ها: _voice، Response، _error، vc.save_clip، vc.clip_json، vc.voice_json.
+        """
         from services.audio import voice_clone as vc
 
         _store, voice = _voice(request, store_id, pk, write=True)
@@ -185,9 +243,19 @@ class ClonedVoiceClipsView(APIView):
 
 
 class ClonedVoiceClipView(APIView):
+    """نمای API «کلیپِ صدای کلون‌شده»؛ مسیر:
+    /api/v1/stores/<int:store_id>/voice/clones/<int:pk>/clips/<int:index>/؛ متدها: DELETE؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def delete(self, request, store_id, pk, index):
+        """پاسخ به درخواستِ DELETE —
+        /api/v1/stores/<int:store_id>/voice/clones/<int:pk>/clips/<int:index>/.
+        خروجی: نتیجهٔ _error | Response.
+        خطا: Http404؛ فراخوانی‌ها: _voice، Response، _error، vc.delete_clip، Http404،
+        vc.voice_json.
+        """
         from services.audio import voice_clone as vc
 
         _store, voice = _voice(request, store_id, pk, write=True)
@@ -199,9 +267,18 @@ class ClonedVoiceClipView(APIView):
 
 
 class ClonedVoiceClipAudioView(APIView):
+    """نمای API «صدای کلیپِ صدای کلون‌شده»؛ مسیر:
+    /api/v1/stores/<int:store_id>/voice/clones/<int:pk>/clips/<int:index>/audio/؛ متدها: GET؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk, index):
+        """پاسخ به درخواستِ GET —
+        /api/v1/stores/<int:store_id>/voice/clones/<int:pk>/clips/<int:index>/audio/.
+        خروجی: نتیجهٔ _wav.
+        فراخوانی‌ها: _voice، get_object_or_404، _wav، vc.clip_wav.
+        """
         from services.audio import voice_clone as vc
 
         _store, voice = _voice(request, store_id, pk, write=False)
@@ -210,9 +287,17 @@ class ClonedVoiceClipAudioView(APIView):
 
 
 class ClonedVoiceBuildView(APIView):
+    """نمای API «ساختِ صدای کلون‌شده»؛ مسیر:
+    /api/v1/stores/<int:store_id>/voice/clones/<int:pk>/build/؛ متدها: POST؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/voice/clones/<int:pk>/build/.
+        خروجی: نتیجهٔ _error | Response.
+        فراخوانی‌ها: _voice، vc.sync، Response، _error، vc.start_build، vc.voice_json.
+        """
         from services.audio import voice_clone as vc
 
         _store, voice = _voice(request, store_id, pk, write=True)
@@ -235,9 +320,17 @@ class ClonedVoiceBuildView(APIView):
 
 
 class ClonedVoiceSampleView(APIView):
+    """نمای API «نمونهٔ صدای کلون‌شده»؛ مسیر:
+    /api/v1/stores/<int:store_id>/voice/clones/<int:pk>/sample/؛ متدها: GET؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/voice/clones/<int:pk>/sample/.
+        خروجی: نتیجهٔ _wav.
+        فراخوانی‌ها: _voice، _wav، vc.reference_path، vc.preview_path.
+        """
         from services.audio import voice_clone as vc
 
         _store, voice = _voice(request, store_id, pk, write=False)
@@ -252,6 +345,11 @@ class ClonedVoiceTestView(APIView):
     parser_classes = [JSONParser, FormParser]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/voice/clones/<int:pk>/test/.
+        خروجی: نتیجهٔ _error | Response.
+        اثر: افزودن به صفِ پردازش (compute)؛ فراخوانی‌ها: _voice، vc.sync، lexicon.apply،
+        Response، _error، vc.enqueue_tts.
+        """
         from services.audio import lexicon
         from services.audio import voice_clone as vc
 
@@ -274,6 +372,10 @@ class ClonedVoiceTestView(APIView):
 
 
 def _test_job(voice, uid):
+    """آزمونِ کار. (داخلی)
+    ورودی: voice، uid؛ خروجی: مقدارِ job.
+    مدل‌ها: ComputeJob؛ خطا: Http404؛ فراخوانی‌ها: get_object_or_404.
+    """
     from apps.compute.models import ComputeJob
 
     job = get_object_or_404(ComputeJob.objects.select_related("node"), uid=uid, kind="voice.tts", store=voice.store)
@@ -283,9 +385,19 @@ def _test_job(voice, uid):
 
 
 class ClonedVoiceTestStatusView(APIView):
+    """نمای API «وضعیتِ آزمونِ صدای کلون‌شده»؛ مسیر:
+    /api/v1/stores/<int:store_id>/voice/clones/<int:pk>/test/<uuid:uid>/؛ متدها: GET؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk, uid):
+        """پاسخ به درخواستِ GET —
+        /api/v1/stores/<int:store_id>/voice/clones/<int:pk>/test/<uuid:uid>/.
+        خروجی: نتیجهٔ _error | Response.
+        اثر: افزودن به صفِ پردازش (compute)؛ فراخوانی‌ها: _voice، _test_job، vc.needs_restore،
+        vc.job_state، Response، vc.note_node_copy.
+        """
         from services.audio import voice_clone as vc
 
         _store, voice = _voice(request, store_id, pk, write=False)
@@ -306,9 +418,18 @@ class ClonedVoiceTestStatusView(APIView):
 
 
 class ClonedVoiceTestAudioView(APIView):
+    """نمای API «صدای آزمونِ صدای کلون‌شده»؛ مسیر:
+    /api/v1/stores/<int:store_id>/voice/clones/<int:pk>/test/<uuid:uid>/audio/؛ متدها: GET؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk, uid):
+        """پاسخ به درخواستِ GET —
+        /api/v1/stores/<int:store_id>/voice/clones/<int:pk>/test/<uuid:uid>/audio/.
+        خروجی: نتیجهٔ _wav.
+        فراخوانی‌ها: _voice، _wav، vc.speech_output، _test_job.
+        """
         from services.audio import voice_clone as vc
 
         _store, voice = _voice(request, store_id, pk, write=False)
@@ -321,6 +442,11 @@ class ClonedVoiceUseView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/voice/clones/<int:pk>/use/.
+        خروجی: نتیجهٔ _error | Response.
+        فراخوانی‌ها: _voice، vc.sync، profile.refresh_from_db، Response، vc.set_in_use،
+        vc.voice_json.
+        """
         from services.audio import voice_clone as vc
 
         store, voice = _voice(request, store_id, pk, write=True)

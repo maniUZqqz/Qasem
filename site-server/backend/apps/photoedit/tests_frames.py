@@ -1,5 +1,9 @@
 """«قاب‌اول» (fv=2): ترتیبِ قراردادیِ کارها، پارامترهای تازهٔ crop_format، هندسهٔ قاب (frames.py)، کوچِ پروژه‌های fv=1،
 کوچِ تنبل از راهِ API و فرمانِ مدیریتی. بی شبکه و بی هوشِ مصنوعی."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: RenderMixin، OrderingTests، CropFormatTests، FrameGeometryTests، MigrationTests، ServicesOrderTests،
+# LazyMigrationApiTests
+# وابسته به: photoedit.catalog، photoedit.frames، photoedit.models، photoedit.ops، photoedit.services، photoedit.tests
 import copy
 import io
 import itertools
@@ -38,14 +42,24 @@ def minimal(tool):
 
 
 def op(tool, **params):
+    """عملیات.
+    ورودی: tool، **params؛ خروجی: dict با کلیدهای tool/params.
+    """
     return {"tool": tool, "params": params or minimal(tool)}
 
 
 def tools_of(ops_):
+    """ابزارها.
+    ورودی: ops_؛ خروجی: list.
+    """
     return [o["tool"] for o in ops_]
 
 
 def gradient(w, h, seed=2):
+    """گرادیان.
+    ورودی: w، h، seed = 2؛ خروجی: نتیجهٔ fromarray.
+    فراخوانی‌ها: random.default_rng، Image.fromarray، np.stack، rng.normal، np.tile، np.full.
+    """
     rng = np.random.default_rng(seed)
     arr = np.stack([np.tile(np.linspace(40, 200, w), (h, 1)), np.tile(np.linspace(60, 120, h)[:, None], (1, w)),
                     np.full((h, w), 90.0)], axis=2) + rng.normal(0, 3, (h, w, 3))
@@ -53,6 +67,9 @@ def gradient(w, h, seed=2):
 
 
 def png_bytes(img):
+    """PNG (بایت).
+    ورودی: img؛ خروجی: نتیجهٔ getvalue.
+    """
     b = io.BytesIO()
     img.save(b, "PNG")
     return b.getvalue()
@@ -67,6 +84,9 @@ def blobs(img, rgb, tol=110, min_area=60):
 
 
 def rect(cx, cy, w, h, rot=0.0, color="#ff00ff", lid="r1", **kw):
+    """مستطیل.
+    ورودی: cx، cy، w، h، rot = 0.0، color = «#ff00ff»، lid = «r1»، …؛ خروجی: dict.
+    """
     return {"id": lid, "type": "shape", "shape": "rect", "cx": cx, "cy": cy, "w": w, "h": h, "rot": rot,
             "fill": {"type": "solid", "color": color, "opacity": 1}, **kw}
 
@@ -94,6 +114,7 @@ class RenderMixin:
     W, H = 1000, 700
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         super().setUp()
         self.tmp = Path(tempfile.mkdtemp(prefix="nmframes-"))
         self.photo = gradient(self.W, self.H)
@@ -106,18 +127,28 @@ class RenderMixin:
         logo.save(self.tmp / "logo.png")
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         shutil.rmtree(self.tmp, ignore_errors=True)
         super().tearDown()
 
     def ctx(self):
+        """زمینه.
+        خروجی: dict با کلیدهای notes/scale/store_name/logo_path/mask_path.
+        """
         return {"notes": [], "scale": 1.0, "store_name": "x", "logo_path": lambda p: self.tmp / "logo.png",
                 "mask_path": lambda pid, mid: (self.tmp / f"mask-{mid}.png") if (self.tmp / f"mask-{mid}.png").is_file() else None}
 
     def render(self, data, order, img=None):
+        """رندر.
+        ورودی: data، order، img = None؛ خروجی: مقدارِ out.
+        """
         out, _ = ops.run((img or self.photo).copy(), pipeline_ops(data, order), self.ctx())
         return out
 
     def migrate(self, data, **kw):
+        """مهاجرتِ.
+        ورودی: data، **kw؛ خروجی: نتیجهٔ migrate_v1_to_v2.
+        """
         kw.setdefault("asset_path", self.asset)
         return frames.migrate_v1_to_v2(copy.deepcopy(data), self.W, self.H, self.tmp, **kw)
 
@@ -129,6 +160,10 @@ class RenderMixin:
         return a, self.render(new, 2), new, rep
 
     def assertSameSpot(self, a, b, rgb, tol=2.0, msg=""):
+        """spot همانِ assert.
+        ورودی: a، b، rgb، tol = 2.0، msg = «»؛ خروجی: مقدارِ worst.
+        فراخوانی‌ها: blobs، math.hypot.
+        """
         ba, bb = blobs(a, rgb), blobs(b, rgb)
         self.assertEqual(len(ba), len(bb), f"{msg}: {ba} vs {bb}")
         self.assertTrue(ba, f"{msg}: چیزی دیده نشد")
@@ -140,11 +175,14 @@ class RenderMixin:
 # ═════════════════════════════ ترتیبِ کارها
 
 class OrderingTests(SimpleTestCase):
+    """گروهِ آزمون‌های «ordering» — 10 آزمون."""
     def test_canonical_list_is_the_contract(self):
+        """آزمون: canonical list is the contract."""
         self.assertEqual(list(catalog.SERVER_ORDER_V2), CANON)
         self.assertEqual(catalog.ORDER_CURRENT, 2)
 
     def test_every_pair_of_server_tools_is_ordered(self):
+        """آزمون: every pair of server tools is ordered."""
         server = [t for t in CANON if t in catalog.tools()]
         self.assertGreaterEqual(len(server), 13)
         for a, b in itertools.permutations(server, 2):
@@ -155,6 +193,7 @@ class OrderingTests(SimpleTestCase):
             self.assertEqual(got, want, (a, b))
 
     def test_random_shuffles_of_every_tool_end_in_canonical_order(self):
+        """آزمون: random shuffles of every tool end in canonical order."""
         server = [t for t in CANON if t in catalog.tools()]
         rnd = random.Random(7)
         for _ in range(25):
@@ -164,6 +203,7 @@ class OrderingTests(SimpleTestCase):
             self.assertEqual(got, [t for t in CANON if t in server])
 
     def test_compose_after_crop_format_and_tone_before_compose(self):
+        """آزمون: compose after crop format and tone before compose."""
         got = tools_of(catalog.normalize_operations([op("compose"), op("text"), op("color"), op("look"), op("auto_tone"),
                                                      op("crop_format"), op("crop_rect"), op("rotate"), op("perspective")]))
         self.assertEqual(got, ["perspective", "rotate", "crop_rect", "crop_format", "auto_tone", "look", "color", "compose", "text"])
@@ -172,6 +212,7 @@ class OrderingTests(SimpleTestCase):
         self.assertEqual(got, ["develop", "compose", "resize", "export"])
 
     def test_liquify_sits_between_develop_and_perspective(self):
+        """آزمون: liquify sits between develop and perspective."""
         self.assertLess(CANON.index("develop"), CANON.index("liquify"))
         self.assertLess(CANON.index("liquify"), CANON.index("perspective"))
         if "liquify" in catalog.tools():
@@ -179,6 +220,7 @@ class OrderingTests(SimpleTestCase):
             self.assertEqual(got, ["develop", "liquify", "perspective", "color"])
 
     def test_node_ops_first_keep_their_order_export_last_single(self):
+        """آزمون: node ops first keep their order export last single."""
         raw = [op("text"), {"tool": "kit_sharpen", "params": {}}, op("crop_format"), {"tool": "kit_auto", "params": {}},
                op("export", format="png"), op("color"), op("export", format="webp")]
         got = catalog.normalize_operations(raw)
@@ -186,6 +228,7 @@ class OrderingTests(SimpleTestCase):
         self.assertEqual(got[-1]["params"]["format"], "webp", "آخرین export می‌ماند")
 
     def test_same_class_keeps_caller_order(self):
+        """آزمون: same class keeps caller order."""
         raw = [op("text", text="الف"), op("color", brightness=5), op("text", text="ب"), op("color", brightness=9)]
         got = catalog.normalize_operations(raw)
         self.assertEqual(tools_of(got), ["color", "color", "text", "text"])
@@ -193,6 +236,7 @@ class OrderingTests(SimpleTestCase):
         self.assertEqual([o["params"]["text"] for o in got[2:]], ["الف", "ب"])
 
     def test_order_one_keeps_the_callers_order_exactly(self):
+        """آزمون: order one keeps the callers order exactly."""
         raw = [op("color"), op("text"), op("crop_format"), op("compose"), op("auto_tone"), op("export"), op("resize")]
         got = tools_of(catalog.normalize_operations(raw, order=1))
         self.assertEqual(got, ["color", "text", "crop_format", "compose", "auto_tone", "resize", "export"])
@@ -205,6 +249,7 @@ class OrderingTests(SimpleTestCase):
         self.assertEqual(tools_of(again), tools_of(catalog.normalize_operations(raw)))
 
     def test_off_ops_are_dropped_and_errors_kept(self):
+        """آزمون: off ops are dropped and errors kept."""
         got = catalog.normalize_operations([dict(op("color"), on=False), op("look")])
         self.assertEqual(tools_of(got), ["look"])
         with self.assertRaises(catalog.CatalogError):
@@ -213,6 +258,7 @@ class OrderingTests(SimpleTestCase):
             catalog.normalize_operations("x")
 
     def test_recipes_end_up_in_v2_order(self):
+        """آزمون: recipes end up in v2 order."""
         for r in catalog.RECIPES:
             raw = [dict(o, on=True) for o in r["operations"]
                    if o["tool"] not in ("kit_smart", "text") or o["params"].get("goal") or o["params"].get("text")]
@@ -227,13 +273,21 @@ class OrderingTests(SimpleTestCase):
 # ═════════════════════════════ crop_format: پارامترها و رفتار
 
 class CropFormatTests(SimpleTestCase):
+    """گروهِ آزمون‌های «قالبِ برش» — 10 آزمون."""
     def ctx(self):
+        """زمینه.
+        خروجی: dict با کلیدهای notes.
+        """
         return {"notes": []}
 
     def cf(self, **p):
+        """متدِ «cf».
+        ورودی: **p؛ خروجی: نتیجهٔ normalize_params.
+        """
         return catalog.normalize_params("crop_format", p)
 
     def test_old_stored_params_normalise_to_defaults(self):
+        """آزمون: old stored params normalise to defaults."""
         p = catalog.normalize_params("crop_format", {"format": "story", "fit": "contain", "focus": "smart",
                                                       "fill": "blur", "fill_color": "#f3f4f6"})
         self.assertEqual((p["size"], p["padding"], p["window"]), (2000, 0, []))
@@ -252,6 +306,7 @@ class CropFormatTests(SimpleTestCase):
         self.assertIn("transparent", fills)
 
     def test_size_and_padding_ranges(self):
+        """آزمون: size and padding ranges."""
         self.assertEqual(self.cf(format="custom", size=50)["size"], 200)
         self.assertEqual(self.cf(format="custom", size=99999)["size"], 4000)
         self.assertEqual(self.cf(format="custom", size="abc")["size"], 2000)
@@ -262,6 +317,7 @@ class CropFormatTests(SimpleTestCase):
             self.cf(fill="rainbow")
 
     def test_window_normalisation(self):
+        """آزمون: window normalisation."""
         nw = catalog.normalize_window
         self.assertEqual(nw([0.1, 0.2, 0.5, 0.6]), [0.1, 0.2, 0.5, 0.6])
         self.assertEqual(nw((0, 0, 1, 1)), [0.0, 0.0, 1.0, 1.0])
@@ -283,6 +339,7 @@ class CropFormatTests(SimpleTestCase):
         self.assertEqual(clean[0]["params"]["window"], [0.1, 0.1, 0.5, 0.5])
 
     def test_custom_size_cover_and_contain(self):
+        """آزمون: custom size cover and contain."""
         img = photo(900, 600)
         for fit in ("cover", "contain"):
             out = ops.op_crop_format(img, self.cf(format="custom", size=640, fit=fit), self.ctx())
@@ -294,6 +351,7 @@ class CropFormatTests(SimpleTestCase):
         self.assertEqual(ops.op_crop_format(img, self.cf(format="square", size=640), self.ctx()).size, (1080, 1080))
 
     def test_contain_padding_math(self):
+        """آزمون: contain padding math."""
         img = Image.new("RGB", (1000, 500), (200, 0, 0))
         out = ops.op_crop_format(img, self.cf(format="square", fit="contain", fill="white", padding=10), self.ctx())
         self.assertEqual(out.size, (1080, 1080))
@@ -312,12 +370,14 @@ class CropFormatTests(SimpleTestCase):
         self.assertEqual(geo40["fg"], (216, 108))
 
     def test_padding_is_ignored_for_cover(self):
+        """آزمون: padding is ignored for cover."""
         img = photo(800, 500)
         a = ops.op_crop_format(img, self.cf(format="square", fit="cover", focus="center", padding=0), self.ctx())
         b = ops.op_crop_format(img, self.cf(format="square", fit="cover", focus="center", padding=30), self.ctx())
         self.assertEqual(a.tobytes(), b.tobytes())
 
     def test_legacy_behaviour_is_unchanged(self):
+        """آزمون: legacy behaviour is unchanged."""
         img = photo(800, 400)
         # contain سفید: همان reconstruct ِ قدیم
         p = {"format": "square", "fit": "contain", "fill": "white"}
@@ -338,6 +398,7 @@ class CropFormatTests(SimpleTestCase):
         self.assertEqual(b0.mode, "RGB")
 
     def test_window_overrides_focus_exactly(self):
+        """آزمون: window overrides focus exactly."""
         img = Image.new("RGB", (1000, 500), (200, 0, 0))
         ImageDraw.Draw(img).rectangle([500, 0, 999, 499], fill=(0, 200, 0))
         right = ops.op_crop_format(img, self.cf(format="square", focus="left", window=[0.5, 0.0, 0.5, 1.0]), self.ctx())
@@ -361,6 +422,7 @@ class CropFormatTests(SimpleTestCase):
         self.assertGreater(np.asarray(c)[..., 0].max(), 150, "contain کلِ عکس را نشان می‌دهد")
 
     def test_transparent_fill(self):
+        """آزمون: transparent fill."""
         img = Image.new("RGB", (800, 400), (200, 0, 0))
         out = ops.op_crop_format(img, self.cf(format="story", fit="contain", fill="transparent", padding=5), self.ctx())
         self.assertEqual((out.mode, out.size), ("RGBA", (1080, 1920)))
@@ -392,6 +454,7 @@ class CropFormatTests(SimpleTestCase):
         self.assertEqual(ops.op_crop_format(img, self.cf(format="square", fit="cover", fill="transparent"), self.ctx()).mode, "RGB")
 
     def test_run_through_ops_run_and_jpeg_flatten(self):
+        """آزمون: run through ops run and jpeg flatten."""
         img = photo(500, 300)
         clean = catalog.normalize_operations([
             {"tool": "crop_format", "params": {"format": "custom", "size": 400, "fit": "contain", "fill": "transparent", "padding": 10}},
@@ -406,14 +469,23 @@ class CropFormatTests(SimpleTestCase):
 # ═════════════════════════════ هندسهٔ قاب = لولهٔ سرور
 
 class FrameGeometryTests(RenderMixin, SimpleTestCase):
+    """گروهِ آزمون‌های «هندسهٔ فریم» — 3 آزمون."""
     W, H = 800, 600
 
     def marker(self, mx, my, r=10):
+        """متدِ «marker».
+        ورودی: mx، my، r = 10؛ خروجی: مقدارِ im.
+        """
         im = gradient(self.W, self.H)
         ImageDraw.Draw(im).rectangle([mx - r, my - r, mx + r - 1, my + r - 1], fill=MAGENTA)
         return im
 
     def run_server(self, im, state):
+        """اجرای سرور.
+        ورودی: im، state؛ خروجی: مقدارِ out.
+        فراخوانی‌ها: ops.run، frames._persp_params، frames._rotate_params، frames._crop_params،
+        catalog.normalize_params، frames._social_params.
+        """
         ops_ = []
         for tool, p in (("perspective", frames._persp_params(state)), ("rotate", frames._rotate_params(state)),
                         ("crop_rect", frames._crop_params(state)),
@@ -426,6 +498,7 @@ class FrameGeometryTests(RenderMixin, SimpleTestCase):
         return out
 
     def test_trivial_state_is_identity(self):
+        """آزمون: trivial state is identity."""
         H, size = frames.frame_geometry(self.W, self.H, {})
         self.assertEqual(size, (self.W, self.H))
         self.assertTrue(np.allclose(H, np.eye(3)))
@@ -436,6 +509,7 @@ class FrameGeometryTests(RenderMixin, SimpleTestCase):
         self.assertFalse(frames.is_trivial({"tools": {"crop_format": {}}}))
 
     def test_homography_lands_where_the_server_pipeline_puts_pixels(self):
+        """آزمون: homography lands where the server pipeline puts pixels."""
         quads = [None, {"tl": [0.05, 0.08], "tr": [0.92, 0.02], "br": [0.97, 0.95], "bl": [0.02, 0.9]}]
         crops = [None, {"x": 0.1, "y": 0.2, "w": 0.7, "h": 0.6}]
         socials = [None, {"format": "square", "fit": "cover", "focus": "center"},
@@ -469,6 +543,7 @@ class FrameGeometryTests(RenderMixin, SimpleTestCase):
         self.assertGreater(checked, 50)
 
     def test_social_stage_modes(self):
+        """آزمون: social stage modes."""
         # cover با window: پنجره به قاب کشیده می‌شود
         state = {"tools": {"crop_format": {"format": "portrait", "fit": "cover", "window": [0.25, 0.1, 0.5, 0.8]}}}
         H, size = frames.frame_geometry(1000, 500, state)
@@ -491,7 +566,9 @@ class FrameGeometryTests(RenderMixin, SimpleTestCase):
 # ═════════════════════════════ کوچِ fv=1 ⇒ fv=2
 
 class MigrationTests(RenderMixin, SimpleTestCase):
+    """گروهِ آزمون‌های «migration» — 15 آزمون."""
     def test_trivial_frame_only_stamps(self):
+        """آزمون: trivial frame only stamps."""
         data = {"layers": [BASE, rect(0.4, 0.5, 0.2, 0.1, 15)], "tools": {"look": {"style": "warm"}}, "adjust": {"exposure": 0.2},
                 "crop": {"x": 0, "y": 0, "w": 1, "h": 1}, "turn": 0, "persp": None}
         new, rep = self.migrate(data)
@@ -504,6 +581,7 @@ class MigrationTests(RenderMixin, SimpleTestCase):
         self.assertTrue(rep["trivial"])
 
     def test_crop_only(self):
+        """آزمون: crop only."""
         data = {"layers": [BASE, rect(0.5, 0.5, 0.2, 0.1)], "crop": {"x": 0.2, "y": 0.2, "w": 0.6, "h": 0.6}}
         a, b, new, rep = self.both(data)
         self.assertEqual(a.size, b.size)
@@ -518,6 +596,7 @@ class MigrationTests(RenderMixin, SimpleTestCase):
         self.assertEqual(new["crop"], data["crop"], "ورودی‌های قاب می‌مانند")
 
     def test_rotate_straighten_flip_persp_and_combo(self):
+        """آزمون: rotate straighten flip persp and combo."""
         cases = {
             "rotate90+straighten": {"turn": 90, "straighten": 5},
             "turn270+flipH": {"turn": 270, "flipH": True},
@@ -538,6 +617,7 @@ class MigrationTests(RenderMixin, SimpleTestCase):
             self.assertAlmostEqual(bb[0][2] / ba[0][2], 1.0, delta=0.05, msg=name)
 
     def test_cover_smart_gets_an_explicit_window(self):
+        """آزمون: cover smart gets an explicit window."""
         data = {"layers": [BASE], "turn": 90, "crop": {"x": 0.1, "y": 0.1, "w": 0.8, "h": 0.8},
                 "tools": {"crop_format": {"format": "story", "fit": "cover", "focus": "smart"}}}
         # در عکس یک سوژهٔ پر جزئیات بگذار تا پنجره وسط نیفتد
@@ -571,6 +651,7 @@ class MigrationTests(RenderMixin, SimpleTestCase):
         self.assertIn("خودکار", rep2["error"])
 
     def test_contain_blur_and_other_fills(self):
+        """آزمون: contain blur and other fills."""
         for fill in ("blur", "white", "black", "transparent"):
             data = {"layers": [BASE, rect(0.5, 0.5, 0.2, 0.1)],
                     "tools": {"crop_format": {"format": "story", "fit": "contain", "fill": fill}}}
@@ -580,6 +661,7 @@ class MigrationTests(RenderMixin, SimpleTestCase):
         self.assertEqual(b.mode, "RGBA")
 
     def test_kit_square_becomes_custom_contain_white(self):
+        """آزمون: kit square becomes custom contain white."""
         data = {"layers": [BASE, rect(0.5, 0.5, 0.2, 0.1)], "tools": {"kit_square": {"long_edge": 1200, "padding": 10},
                                                                        "kit_background": {"bg": "white"}}}
         new, rep = self.migrate(data)
@@ -606,6 +688,7 @@ class MigrationTests(RenderMixin, SimpleTestCase):
         self.assertTrue(any("کنار گذاشته" in n for n in rep2["notes"]))
 
     def test_layer_fields_scale_and_rotate(self):
+        """آزمون: layer fields scale and rotate."""
         k_data = {"crop": {"x": 0.25, "y": 0.1, "w": 0.5, "h": 0.8}, "layers": [
             BASE,
             {"id": "t1", "type": "text", "text": "سلام", "size": 0.05, "width": 0.4, "cx": 0.5, "cy": 0.5, "rot": 10,
@@ -646,6 +729,7 @@ class MigrationTests(RenderMixin, SimpleTestCase):
         self.assertFalse(rf["layers"][1].get("flip_h", False))
 
     def test_newer_layer_types_group_redeye_path_are_mapped_too(self):
+        """آزمون: newer layer types group redeye path are mapped too."""
         data = {"crop": {"x": 0.25, "y": 0.1, "w": 0.5, "h": 0.8}, "layers": [
             BASE,
             {"id": "g1", "type": "group", "name": "گروه", "mask": {"type": "linear", "p0": [0.5, 0.2], "p1": [0.5, 0.45]}},
@@ -672,6 +756,7 @@ class MigrationTests(RenderMixin, SimpleTestCase):
         self.assertAlmostEqual(pa["rot"], 5.0, places=3)
 
     def test_image_and_rotated_layers_render_in_the_same_place(self):
+        """آزمون: image and rotated layers render in the same place."""
         for name, fr in {"turn90": {"turn": 90}, "flipH": {"flipH": True}, "flipV+str": {"flipV": True, "straighten": 6},
                          "turn270+flipH+crop": {"turn": 270, "flipH": True, "crop": {"x": 0.1, "y": 0.1, "w": 0.8, "h": 0.8}},
                          "contain": {"tools": {"crop_format": {"format": "story", "fit": "contain", "fill": "white", "padding": 4}}}
@@ -683,6 +768,7 @@ class MigrationTests(RenderMixin, SimpleTestCase):
                 self.assertSameSpot(a, b, rgb, 2.0, f"{name} {rgb}")
 
     def test_masks_linear_and_radial_specs(self):
+        """آزمون: masks linear and radial specs."""
         base = {"layers": [BASE, rect(0.5, 0.5, 1.0, 0.7, mask={"type": "radial", "c": [0.6, 0.55], "rx": 0.15, "ry": 0.1, "feather": 0.3, "invert": True}),
                            {"id": "adj", "type": "adjust", "adjust": {"exposure": 0.5},
                             "mask": {"type": "linear", "p0": [0.5, 0.2], "p1": [0.5, 0.45], "invert": False}}]}
@@ -704,6 +790,7 @@ class MigrationTests(RenderMixin, SimpleTestCase):
         self.assertAlmostEqual(r90["ry"], 0.15 * k, places=4)
 
     def test_paint_mask_is_rewarped_and_original_kept(self):
+        """آزمون: paint mask is rewarped and original kept."""
         m = Image.new("L", (500, 350), 0)
         ImageDraw.Draw(m).rectangle([300, 150, 399, 249], fill=255)         # سند: x∈[۶۰۰،۸۰۰) y∈[۳۰۰،۵۰۰)
         m.save(self.tmp / "mask-pm.png")
@@ -740,6 +827,7 @@ class MigrationTests(RenderMixin, SimpleTestCase):
         self.assertEqual((self.tmp / "mask-pm.png").read_bytes(), first)
 
     def test_dry_run_writes_nothing(self):
+        """آزمون: dry run writes nothing."""
         Image.new("L", (100, 70), 255).save(self.tmp / "mask-pm.png")
         before = (self.tmp / "mask-pm.png").read_bytes()
         data = {"turn": 90, "layers": [BASE, rect(0.5, 0.5, 0.2, 0.1, mask={"type": "paint", "id": "pm"})]}
@@ -754,6 +842,7 @@ class MigrationTests(RenderMixin, SimpleTestCase):
         self.assertTrue(any("gone" in n for n in rep["notes"]))
 
     def test_retouch_strokes_follow_the_photo(self):
+        """آزمون: retouch strokes follow the photo."""
         photo_ = self.photo.copy()
         ImageDraw.Draw(photo_).rectangle([180, 180, 239, 239], fill=(0, 255, 0))
         photo_.save(self.asset)
@@ -779,6 +868,7 @@ class MigrationTests(RenderMixin, SimpleTestCase):
         self.assertAlmostEqual(s["dy"], -240 / 700, places=4)
 
     def test_idempotent_and_never_stamps_twice(self):
+        """آزمون: idempotent and never stamps twice."""
         data = {"turn": 90, "layers": [BASE, rect(0.5, 0.5, 0.2, 0.1)]}
         new, rep = self.migrate(data)
         self.assertTrue(rep["changed"])
@@ -796,6 +886,7 @@ class MigrationTests(RenderMixin, SimpleTestCase):
         self.assertEqual(orig, snap)
 
     def test_garbage_never_raises_and_is_left_unchanged(self):
+        """آزمون: garbage never raises and is left unchanged."""
         junk = [None, [], "x", 5, {"layers": "abc"}, {"layers": [None, 5, "x", {"type": 3}, {}], "turn": 90},
                 {"turn": "x", "crop": {"x": "a", "w": None}, "persp": {"tl": "bad"}, "layers": [BASE]},
                 {"turn": 90, "layers": [{"type": "shape", "cx": "q", "cy": None, "w": float("inf"), "rot": float("nan"),
@@ -835,12 +926,17 @@ class MigrationTests(RenderMixin, SimpleTestCase):
 # ═════════════════════════════ سرویس: ترتیب، تلاش دوباره، پیش‌نمایش = خروجی
 
 class ServicesOrderTests(ApiTestBase):
+    """گروهِ آزمون‌های «ترتیبِ سرویس‌ها» — 4 آزمون."""
     def post_edit(self, aid, ops_, recipe="manual"):
+        """ویرایشِ پست.
+        ورودی: aid، ops_، recipe = «manual»؛ خروجی: tuple (2 مقدار).
+        """
         r = self.api.post(f"{self.base}/edits/", {"assets": [aid], "recipe": recipe, "operations": ops_}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         return PhotoEdit.objects.get(pk=r.json()["edits"][0]["id"]), r.json()["edits"][0]
 
     def test_new_edits_are_ordered_and_stamped(self):
+        """آزمون: new edits are ordered and stamped."""
         (aid,) = self.upload(photo(400, 300))
         e, d = self.post_edit(aid, [op("text", text="قهوه"), op("crop_format", format="square", fit="cover", focus="center"),
                                     op("auto_tone"), {"tool": "export", "params": {"format": "png"}}])
@@ -852,6 +948,7 @@ class ServicesOrderTests(ApiTestBase):
             self.assertEqual(im.size, (1080, 1080))
 
     def test_retry_of_a_legacy_edit_reproduces_the_legacy_order(self):
+        """آزمون: retry of a legacy edit reproduces the legacy order."""
         (aid,) = self.upload(photo(400, 300))
         legacy_ops = catalog.normalize_operations([op("text", text="همسان"), op("crop_format", format="square", focus="center"),
                                                    {"tool": "export", "params": {"format": "png"}}], order=1)
@@ -881,6 +978,7 @@ class ServicesOrderTests(ApiTestBase):
         self.assertGreater(np.abs(a - b).mean(), 0.2)
 
     def test_preview_and_export_share_the_order_and_the_pixels(self):
+        """آزمون: preview and export share the order and the pixels."""
         (aid,) = self.upload(photo(400, 300))
         asset = PhotoAsset.objects.get(pk=aid)
         layers_ = [dict(BASE), rect(0.8, 0.2, 0.25, 0.1, 15, color="#ff00ff"),
@@ -913,6 +1011,7 @@ class ServicesOrderTests(ApiTestBase):
         self.assertGreater(int((txt.min(axis=2) > 240).sum()), 200)
 
     def test_preset_operations_follow_the_v2_order(self):
+        """آزمون: preset operations follow the v2 order."""
         data = {"adjust": {"exposure": 0.3}, "tools": {"color": {"brightness": 5}, "look": {"style": "warm"},
                                                          "crop_format": {"format": "square"}, "auto_tone": {"strength": 50}},
                 "layers": [{"id": "tx", "type": "text", "text": "x", "size": 0.05}], "output": {"format": "jpeg", "long_edge": 500}}
@@ -927,21 +1026,33 @@ class ServicesOrderTests(ApiTestBase):
 # ═════════════════════════════ کوچِ تنبل از راهِ API و فرمانِ مدیریتی
 
 class LazyMigrationApiTests(ApiTestBase):
+    """گروهِ آزمون‌های «API migration lazy» — 5 آزمون."""
     def mask(self, pid, mid="m1"):
+        """ماسک.
+        ورودی: pid، mid = «m1».
+        فراخوانی‌ها: Image.new، m.paste، api.put، png_bytes.
+        """
         m = Image.new("L", (80, 60), 0)
         m.paste(255, (40, 20, 70, 50))
         r = self.api.put(f"{self.base}/projects/{pid}/masks/{mid}/", png_bytes(m), content_type="image/png")
         self.assertEqual(r.status_code, 200, r.content)
 
     def make(self, aid, data, title="پروژه"):
+        """ساخت.
+        ورودی: aid، data، title = «پروژه».
+        """
         r = self.api.post(f"{self.base}/projects/", {"asset": aid, "title": title, "data": data}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         return r.json()["project"]
 
     def v1(self, **kw):
+        """متدِ «v1».
+        ورودی: **kw؛ خروجی: dict.
+        """
         return {"layers": [dict(BASE), rect(0.7, 0.4, 0.2, 0.1, 0, mask={"type": "paint", "id": "m1", "invert": False})], **kw}
 
     def test_create_and_save_do_not_migrate(self):
+        """آزمون: create and save do not migrate."""
         (aid,) = self.upload(photo(400, 300))
         p = self.make(aid, self.v1(turn=90))
         self.assertEqual(p["rev"], 1)
@@ -961,6 +1072,7 @@ class LazyMigrationApiTests(ApiTestBase):
         self.assertEqual(len(lst), 1)
 
     def test_get_migrates_once_and_keeps_the_original(self):
+        """آزمون: get migrates once and keeps the original."""
         (aid,) = self.upload(photo(400, 300))
         p = self.make(aid, self.v1(turn=90, crop={"x": 0.1, "y": 0.1, "w": 0.8, "h": 0.8}))
         self.mask(p["id"])
@@ -1007,6 +1119,7 @@ class LazyMigrationApiTests(ApiTestBase):
         self.assertEqual(row.legacy, before, "legacy دوباره نوشته نمی‌شود")
 
     def test_trivial_empty_and_old_tab_saves(self):
+        """آزمون: trivial empty and old tab saves."""
         (aid,) = self.upload(photo(400, 300))
         p = self.make(aid, {"adjust": {"exposure": 0.4}})
         proj = self.api.get(f"{self.base}/projects/{p['id']}/").json()["project"]
@@ -1021,6 +1134,7 @@ class LazyMigrationApiTests(ApiTestBase):
         self.assertAlmostEqual(again["data"]["layers"][1]["rot"], -90.0, places=2)
 
     def test_unconvertible_project_is_returned_untouched(self):
+        """آزمون: unconvertible project is returned untouched."""
         (aid,) = self.upload(photo(400, 300))
         bad = {"persp": {"tl": [0, 0], "tr": [0, 0], "br": [0, 0], "bl": [0, 0]}, "layers": [dict(BASE), rect(0.5, 0.5, 0.2, 0.1)]}
         p = self.make(aid, bad)
@@ -1036,6 +1150,7 @@ class LazyMigrationApiTests(ApiTestBase):
         self.assertEqual(row.rev, 1)
 
     def test_management_command_dry_run_and_real(self):
+        """آزمون: management command dry run and real."""
         (a1, a2) = self.upload(photo(400, 300), photo(300, 400, seed=3))
         triv = self.make(a1, {"adjust": {"exposure": 0.1}}, "ساده")
         framed = self.make(a2, self.v1(turn=270, flipH=True, tools={"crop_format": {"format": "story", "fit": "contain", "fill": "white"}}), "قاب‌دار")
@@ -1044,6 +1159,10 @@ class LazyMigrationApiTests(ApiTestBase):
         d = self.media / PhotoProject.objects.get(pk=framed["id"]).dir_rel
         mask_before = (d / "mask-m1.png").read_bytes()
         def summary(*args):
+            """خلاصه. (تودرتو)
+            ورودی: *args؛ خروجی: tuple (2 مقدار).
+            فراخوانی‌ها: StringIO، call_command، out.getvalue.
+            """
             out = StringIO()
             call_command("photoedit_migrate_frames", *args, stdout=out)
             m = re.search(r"SUMMARY (.*)", out.getvalue())

@@ -1,4 +1,9 @@
 """«تست» of a voice model on one processing node: what a standard short job cost (history, newest first)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: AudioBenchmark
+# وابسته به: compute.models
+# توسط: compute.models، compute.views_voice، compute.voice_models
+# آزمون‌ها: compute.tests_voice_models
 from django.conf import settings
 from django.db import models
 
@@ -6,13 +11,19 @@ from .models import ComputeNode
 
 
 class AudioBenchmark(models.Model):
+    """مدلِ دیتابیس «محکِ صدا» — جدولِ compute_audiobenchmark. فیلدها: node→ComputeNode، model،
+    status، job_uid، result، verdict، error، requested_by→AUTH_USER_MODEL، created_at،
+    finished_at.
+    """
     class Model(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «مدل»: SPEECH، CLONE، SFX، MUSIC."""
         SPEECH = "speech", "گفتار"
         CLONE = "clone", "کلونِ صدا"
         SFX = "sfx", "صدای محیط"
         MUSIC = "music", "موسیقی"
 
     class Status(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «وضعیت»: QUEUED، RUNNING، DONE، FAILED."""
         QUEUED = "QUEUED", "در صف"
         RUNNING = "RUNNING", "در حالِ اجرا"
         DONE = "DONE", "انجام شد"
@@ -33,9 +44,11 @@ class AudioBenchmark(models.Model):
     finished_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «AudioBenchmark»: verbose_name، verbose_name_plural، ordering."""
         verbose_name = "تستِ مدلِ صدا"
         verbose_name_plural = "تست‌های مدل‌های صدا"
         ordering = ["-created_at"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"{self.node.name} · {self.get_model_display()} · {self.get_status_display()}"

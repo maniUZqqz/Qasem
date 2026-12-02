@@ -3,6 +3,13 @@
 ``state_ops`` همتای پایتونیِ ``buildProOperations`` ِ مرورگر (حالتِ «ساختِ سریع») است؛ پس پیش‌نمایشِ طراح و خروجیِ «ساخت»
 یک خط‌لوله دارند. ترتیب همان ``catalog.SERVER_ORDER_V2`` است: develop ⇐ rotate ⇐ crop_rect ⇐ crop_format ⇐ رنگ ⇐ compose ⇐ resize ⇐ export.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: default_state، has_overlays، state_ops، normalized، source_image، render_frame، compose_layers،
+# render_state و 2 مورد دیگر
+# وابسته به: photoedit.catalog، photoedit.layers، photoedit.ops، photoedit.services
+# توسط: design_studio.bridges، photoedit.batch، photoedit.designer.build، photoedit.designer.engine،
+# photoedit.designer.qa، photoedit.multi، photoedit.services و 1 مورد دیگر
+# آزمون‌ها: photoedit.tests_designer
 from __future__ import annotations
 
 import io
@@ -17,6 +24,9 @@ PREVIEW_SIDE = 1280
 
 
 def default_state() -> dict:
+    """وضعیتِ پیش‌فرض.
+    خروجی: dict.
+    """
     return {"fv": 2, "turn": 0, "straighten": 0, "flipH": False, "flipV": False, "crop": dict(FULL), "adjust": {}, "curve": {},
             "spots": [], "tools": {}, "kitAuto": False, "out": {"format": "jpeg", "quality": 92, "max_kb": 0, "long_edge": 0},
             "layers": [{"id": "base", "type": "base", "name": "عکس", "visible": True, "locked": False, "opacity": 1,
@@ -24,10 +34,18 @@ def default_state() -> dict:
 
 
 def _is_full(c) -> bool:
+    """آیا «کامل» برقرار است؟ (داخلی)
+    ورودی: c؛ خروجی: bool.
+    برمی‌گرداند: c['x'] <= 0.0005 and c['y'] <= 0.0005 and (c['w'] >= 0.9995) and (c['h'] >=
+    0.9995)
+    """
     return c["x"] <= 0.0005 and c["y"] <= 0.0005 and c["w"] >= 0.9995 and c["h"] >= 0.9995
 
 
 def has_overlays(state: dict) -> bool:
+    """آیا «رویه‌ها» وجود دارد؟
+    ورودی: state: dict؛ خروجی: bool.
+    """
     ls = state.get("layers") or []
     return any(l.get("type") != "base" for l in ls) or any(
         l.get("type") == "base" and (l.get("mask") or l.get("opacity", 1) < 1 or l.get("blend", "normal") != "normal"
@@ -39,6 +57,10 @@ def state_ops(state: dict, project_id: int = 0, part: str = "all") -> list[dict]
     out: list[dict] = []
 
     def add(tool, params):
+        """افزودن. (تودرتو)
+        ورودی: tool، params.
+        کار: out.append ({'tool': tool, 'params': params})
+        """
         out.append({"tool": tool, "params": params})
 
     adjust, curve = state.get("adjust") or {}, state.get("curve") or {}
@@ -71,6 +93,10 @@ def state_ops(state: dict, project_id: int = 0, part: str = "all") -> list[dict]
 
 
 def normalized(state: dict, project_id: int = 0, part: str = "all", store=None) -> list[dict]:
+    """تابعِ «normalized».
+    ورودی: state: dict، project_id: int = 0، part: str = «all»، store = None؛ خروجی: list[dict].
+    فراخوانی‌ها: catalog.normalize_operations، state_ops، layers_mod.normalize_layers.
+    """
     clean = catalog.normalize_operations(state_ops(state, project_id, part))
     if store is not None:
         for o in clean:
@@ -80,12 +106,18 @@ def normalized(state: dict, project_id: int = 0, part: str = "all", store=None) 
 
 
 def source_image(asset) -> Image.Image:
+    """تصویرِ منبع.
+    ورودی: asset؛ خروجی: Image.Image.
+    """
     img = services.preview_source(asset)
     img.thumbnail((PREVIEW_SIDE, PREVIEW_SIDE), Image.Resampling.LANCZOS)
     return img
 
 
 def _ctx(asset, img: Image.Image) -> dict:
+    """زمینه. (داخلی)
+    ورودی: asset، img: Image.Image؛ خروجی: dict.
+    """
     ctx = services.server_ctx(asset.store)
     ctx["scale"] = (img.width / asset.width) if asset.width else 1.0
     return ctx
@@ -124,10 +156,17 @@ def render_state(asset, state: dict, frame: Image.Image | None = None) -> tuple[
 
 
 def to_jpeg(img: Image.Image, quality: int = 86, max_side: int = PREVIEW_SIDE) -> bytes:
+    """به JPEG.
+    ورودی: img: Image.Image، quality: int = 86، max_side: int = PREVIEW_SIDE؛ خروجی: bytes.
+    برمی‌گرداند: ops.jpeg_bytes (img, max_side, quality)
+    """
     return ops.jpeg_bytes(img, max_side, quality)
 
 
 def to_png_bytes(img: Image.Image) -> bytes:
+    """به PNG (بایت).
+    ورودی: img: Image.Image؛ خروجی: bytes.
+    """
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
     return buf.getvalue()

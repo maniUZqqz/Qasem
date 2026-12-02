@@ -1,8 +1,11 @@
+"""مایگریشنِ Django «0018_videoproject» از اپِ content: ایجادِ مدلِ VideoProject."""
+
 import django.db.models.deletion
 from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
+    """کلاسِ «migration» (زیرکلاسِ migrations.Migration)؛ ویژگی‌ها: dependencies، operations."""
 
     dependencies = [
         ("stores", "0001_initial"),

@@ -1,4 +1,7 @@
 """کتابخانهٔ قطعه‌ها و ثابت‌های حرکت: فهرستِ پایتون با موتورِ Remotion یکی است، هر نمونه معتبر است، منحنی/فنر/دوربین/گذار هم‌نام‌اند، خطِ زمانِ پایتون با TS یکی است."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: Registry، Presets، TimelineParity
+# وابسته به: motion.catalog، motion.components، motion.motionlib، motion.runner، motion.specs، motion.timeline
 import json
 import re
 import shutil
@@ -23,14 +26,18 @@ def ts_keys(file: str, block: str) -> set:
 
 
 class Registry(SimpleTestCase):
+    """گروهِ آزمون‌های «registry» — 10 آزمون."""
     def test_python_registry_equals_the_remotion_registry(self):
+        """آزمون: python registry equals the remotion registry."""
         ts = ts_keys("scenes.tsx", "SCENES") | ts_keys("comp-data.tsx", "DATA_COMPONENTS") | ts_keys("comp-text.tsx", "TEXT_COMPONENTS")
         self.assertEqual(set(components.COMPONENTS), ts, "components.py and motion/remotion/src (scenes/comp-data/comp-text) must list the same ids")
 
     def test_overlays_equal_the_remotion_overlay_bodies(self):
+        """آزمون: overlays equal the remotion overlay bodies."""
         self.assertEqual(set(components.OVERLAY_IDS), ts_keys("comp-text.tsx", "OVERLAY_BODIES"))
 
     def test_at_least_twenty_pieces_beyond_the_nine_scene_types(self):
+        """آزمون: at least twenty pieces beyond the nine scene types."""
         extra = set(components.COMPONENTS) - set(components.CLASSIC)
         self.assertGreaterEqual(len(extra), 20)
         for needed in ("kinetic_title", "lower_third", "bar_chart", "line_chart", "donut", "counter", "progress_ring", "price_card", "comparison_table", "before_after",
@@ -38,6 +45,7 @@ class Registry(SimpleTestCase):
             self.assertIn(needed, components.COMPONENTS)
 
     def test_every_sample_validates_and_keeps_its_content(self):
+        """آزمون: every sample validates and keeps its content."""
         for cid, c in components.COMPONENTS.items():
             out = specs.normalize_scene(dict(c["sample"]), 0)
             self.assertEqual(out["type"], cid)
@@ -45,7 +53,12 @@ class Registry(SimpleTestCase):
                 self.assertTrue(out.get(key), f"{cid}: {key} lost")
 
     def test_every_text_field_has_a_length_cap_and_lists_have_item_caps(self):
+        """آزمون: every text field has a length cap and lists have item caps."""
         def walk(cid, fields):
+            """پیمایش. (تودرتو)
+            ورودی: cid، fields.
+            فراخوانی‌ها: walk.
+            """
             for n, f in fields.items():
                 k = f["kind"]
                 self.assertIn(k, ("str", "num", "int", "bool", "enum", "ref", "strs", "objs"), f"{cid}.{n}")
@@ -60,6 +73,7 @@ class Registry(SimpleTestCase):
             walk(cid, c["fields"])
 
     def test_icon_set_is_permissive_and_recorded(self):
+        """آزمون: icon set is permissive and recorded."""
         self.assertGreaterEqual(len(components.ICON_NAMES), 60)
         lic = (ROOT / "motion" / "remotion" / "ICONS-LICENSE.txt").read_text(encoding="utf-8")
         self.assertIn("ISC License", lic)
@@ -71,6 +85,7 @@ class Registry(SimpleTestCase):
                             self.assertTrue(set(sub["choices"]) <= set(components.ICON_NAMES))
 
     def test_emoji_set_is_vector_art_with_its_attribution_recorded(self):
+        """آزمون: emoji set is vector art with its attribution recorded."""
         self.assertGreaterEqual(len(components.EMOJI_NAMES), 50)
         self.assertEqual(set(components.EMOJI_NAMES), set(components.EMOJI_LABELS), "every emoji has a Persian label")
         lic = (ROOT / "motion" / "remotion" / "ICONS-LICENSE.txt").read_text(encoding="utf-8")
@@ -84,23 +99,28 @@ class Registry(SimpleTestCase):
             self.assertNotIn("href=", inner.lower(), name)                    # no external references: the picture is self-contained
 
     def test_sticker_accepts_a_known_emoji_and_drops_an_unknown_one(self):
+        """آزمون: sticker accepts a known emoji and drops an unknown one."""
         ok = specs.normalize_scene({"type": "sticker", "duration": 3, "kind": "emoji", "emoji": "fire"}, 0)
         self.assertEqual((ok["kind"], ok["emoji"]), ("emoji", "fire"))
         bad = specs.normalize_scene({"type": "sticker", "duration": 3, "kind": "emoji", "emoji": "not-an-emoji", "text": "جدید"}, 0)
         self.assertNotIn("emoji", bad)
 
     def test_unknown_icon_is_dropped_not_rendered_broken(self):
+        """آزمون: unknown icon is dropped not rendered broken."""
         out = specs.normalize_scene({"type": "icon_grid", "duration": 5, "title": "t", "items": [{"icon": "evil", "label": "الف"}, {"icon": "heart", "label": "ب"}]}, 0)
         self.assertEqual(out["items"][0].get("icon"), None)
         self.assertEqual(out["items"][1]["icon"], "heart")
 
     def test_public_list_is_json(self):
+        """آزمون: public list is json."""
         json.dumps(components.public_list())
         self.assertEqual({c["group"] for c in components.public_list()}, {"scene", "data", "text"})
 
 
 class Presets(SimpleTestCase):
+    """گروهِ آزمون‌های «پیش‌تنظیم‌ها» — 4 آزمون."""
     def test_ease_and_spring_names_match_presets_ts(self):
+        """آزمون: ease and spring names match presets ts."""
         text = (SRC / "presets.ts").read_text(encoding="utf-8")
         eases = set(re.findall(r'^\s+"?([a-z-]+)"?:\s*(?:bz|Easing|\()', text.split("export const SPRINGS")[0], re.M))
         springs = set(re.findall(r'^\s+"?([a-z-]+)"?:\s*\[', text.split("export const SPRINGS")[1], re.M))
@@ -108,6 +128,7 @@ class Presets(SimpleTestCase):
         self.assertEqual(set(motionlib.SPRINGS), springs)
 
     def test_camera_exit_transition_names_match_the_engine(self):
+        """آزمون: camera exit transition names match the engine."""
         text = (SRC / "presets.ts").read_text(encoding="utf-8")
         cams = set(re.findall(r'"([a-z-]+)"', re.search(r"CAMERA_MOVES = \[(.*?)\]", text, re.S).group(1)))
         exits = set(re.findall(r'"([a-z-]+)"', re.search(r"EXIT_KINDS = \[(.*?)\]", text, re.S).group(1)))
@@ -121,12 +142,14 @@ class Presets(SimpleTestCase):
             self.assertIn(t, motionlib.TRANSITIONS)
 
     def test_enter_kinds_exist_in_the_engine(self):
+        """آزمون: enter kinds exist in the engine."""
         anim = (SRC / "anim.ts").read_text(encoding="utf-8")
         enter_block = anim.split("export function enterCss")[1].split("export function cameraCss")[0]
         cases = set(re.findall(r'case "([a-z]+)"', enter_block))
         self.assertTrue(set(catalog.ENTER_KINDS) <= cases | {"fade"}, set(catalog.ENTER_KINDS) - cases)
 
     def test_platform_safe_zones(self):
+        """آزمون: platform safe zones."""
         for pid in ("reels", "story", "tiktok", "shorts"):
             z = motionlib.platform_safe(pid)
             self.assertGreaterEqual(z["bottom"], 0.14)
@@ -149,6 +172,7 @@ class TimelineParity(SimpleTestCase):
     ]
 
     def test_python_equals_typescript(self):
+        """آزمون: python equals typescript."""
         sucrase = ROOT / "motion" / "node_modules" / "sucrase"
         if not (Path(NODE).exists() and sucrase.exists()):
             self.skipTest("node/sucrase are not on this machine")
@@ -173,5 +197,6 @@ console.log(JSON.stringify(cases.map((c) => m.exports.computeTimeline(c, styles[
                 self.assertEqual(py[k], ts[k], f"{k} differs for {case}")
 
     def test_total_matches_specs_total_seconds(self):
+        """آزمون: total matches specs total seconds."""
         spec = specs.normalize_spec({"style": "flat-vector", "aspect": "9:16", "scenes": [{"type": "title", "duration": 3, "title": "a"}, {"type": "cta", "duration": 3, "title": "b"}]})
         self.assertAlmostEqual(spec["total_s"], timeline.total_seconds(spec), places=2)

@@ -5,6 +5,9 @@
 
 وقتی گره روشن شد کار را خودش برمی‌دارد؛ نتیجه با ``apps.thumbs.selftest.check`` سنجیده می‌شود (شرطِ قبولی: docs/selftests/thumbnails.md).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Command
+# وابسته به: compute.models، thumbs.selftest
 import time
 
 from django.core.management.base import BaseCommand, CommandError
@@ -14,13 +17,24 @@ from apps.thumbs import selftest
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py thumbs_selftest — خودآزمونِ پس‌زمینهٔ هوش مصنوعیِ
+    تامنیل‌ساز (FLUX روی سرورِ پردازش).
+    """
     help = "خودآزمونِ پس‌زمینهٔ هوش مصنوعیِ تامنیل‌ساز (FLUX روی سرورِ پردازش)."
 
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        """
         parser.add_argument("--wait", type=int, default=0, help="ثانیه‌های انتظار برای نتیجه")
         parser.add_argument("--no-enqueue", action="store_true", help="کارِ تازه نگذار؛ فقط آخرین نتیجه را بسنج")
 
     def handle(self, *args, **o):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        اثر: انتظار (sleep)؛ افزودن به صفِ پردازش (compute)؛ خطا: CommandError، SystemExit؛
+        فراخوانی‌ها: selftest.latest، selftest.check، CommandError، job.refresh_from_db،
+        SystemExit، selftest.enqueue.
+        """
         job = selftest.latest()
         active = (ComputeJob.State.QUEUED, ComputeJob.State.CLAIMED, ComputeJob.State.RUNNING)
         if not o["no_enqueue"] and (job is None or job.state not in active):

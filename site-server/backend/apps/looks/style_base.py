@@ -6,6 +6,10 @@ Shared building blocks of the built-in art/animation styles: negative-prompt bas
 Kept apart from `builtin_styles.py` so that module and `styles_more.py` can both import it without a circular import.
 No studio, franchise, artist or character name may appear in anything built here (tests/test_styles.py scans for them).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: suit، gen، mk
+# وابسته به: looks.schema
+# توسط: looks.builtin_styles، looks.style_meta، looks.styles_more
 from __future__ import annotations
 
 from .schema import GEN_FIELDS, normalize_style
@@ -46,10 +50,18 @@ SUIT = {"i": "image", "v": "video", "c": "character"}
 
 
 def suit(code: str) -> list[str]:
+    """تابعِ «suit».
+    ورودی: code: str؛ خروجی: list[str].
+    برمی‌گرداند: [SUIT[c] for c in code if c in SUIT]
+    """
     return [SUIT[c] for c in code if c in SUIT]
 
 
 def gen(preset: str = "flux", **over) -> dict:
+    """تولید.
+    ورودی: preset: str = «flux»، **over؛ خروجی: dict.
+    برمی‌گرداند: {**GEN_FIELDS, **GEN_PRESETS[preset], **over}
+    """
     return {**GEN_FIELDS, **GEN_PRESETS[preset], **over}
 
 

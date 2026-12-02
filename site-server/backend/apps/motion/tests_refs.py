@@ -3,6 +3,10 @@
 باگِ ۱۱/۱۶: فقط چهار کلیدِ ثابت (image، before_image، after_image، screenshot) عوض می‌شد؛ image_a و image_b همان photo:<id> می‌ماند، Remotion آن را نمی‌خواند و
 به‌جای کارتون یک مستطیلِ تخت می‌کشید. این آزمون هم پیش‌نمایشِ زنده را می‌سنجد و هم رندرِ نهایی (materialize) را، برای صحنه و برای overlay.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: RefSlots، BrandCharacterImagesReachRemotion، ComponentLibraryIsComplete، SourcesListBrandStickers
+# وابسته به: brandchar، brandchar.services، brandchar.usage، motion.components، motion.services، motion.specs،
+# motion.tests_api و 2 مورد دیگر
 import io
 import json
 from pathlib import Path
@@ -30,6 +34,9 @@ def _photo(store, name: str, colour) -> PhotoAsset:
 
 
 def brand_scene(a: str, b: str, **kw) -> dict:
+    """صحنهٔ برند.
+    ورودی: a: str، b: str، **kw؛ خروجی: dict.
+    """
     return {"type": "brand_character", "duration": 6, "name": "مربیِ چغر", "text": "سلام", "image_a": a, "image_b": b, "action": "wave", "arrive": "left", "side": "right", "bubble": True, **kw}
 
 
@@ -37,6 +44,7 @@ class RefSlots(SimpleTestCase):
     """جاهای تصویر از روی شمای قطعه‌ها پیدا می‌شوند، نه از یک فهرستِ ثابتِ کلید."""
 
     def test_every_ref_field_of_every_component_is_a_slot(self):
+        """آزمون: every ref field of every component is a slot."""
         for cid, comp in components.COMPONENTS.items():
             keys = [k for k, fs in comp["fields"].items() if fs["kind"] == "ref"]
             if not keys:
@@ -46,6 +54,7 @@ class RefSlots(SimpleTestCase):
             self.assertEqual(got, set(keys), cid)
 
     def test_overlays_and_logo_are_slots_too(self):
+        """آزمون: overlays and logo are slots too."""
         sp = {"brand": {"logo": "store-logo"}, "scenes": [{"type": "title", "duration": 4, "title": "x", "overlays": [brand_scene("photo:7", "photo:8")]}]}
         self.assertEqual(specs.asset_refs(sp), ["store-logo", "photo:7", "photo:8"])
         specs.map_refs(sp, lambda v: "asset:" + v.replace(":", ""))
@@ -54,20 +63,34 @@ class RefSlots(SimpleTestCase):
         self.assertEqual((ov["image_a"], ov["image_b"]), ("asset:photo7", "asset:photo8"))
 
     def test_brand_character_has_two_ref_fields(self):
+        """آزمون: brand character has two ref fields."""
         self.assertEqual([k for k, fs in components.COMPONENTS["brand_character"]["fields"].items() if fs["kind"] == "ref"], ["image_a", "image_b"])
 
 
 class BrandCharacterImagesReachRemotion(Base):
+    """کلاسِ «Remotion reach تصویر‌های شخصیتِ برند» (زیرکلاسِ Base)؛ متدهای عمومی: setUp،
+    test_live_preview_replaces_image_a_and_image_b،
+    test_final_render_materialize_replaces_image_a_and_image_b،
+    test_same_picture_for_both_poses_is_one_asset، test_overlay_brand_character_is_resolved_too،
+    test_classic_keys_and_logo_still_work_next_to_the_new_ones،
+    test_unresolvable_character_image_gives_a_persian_error_not_a_flat_box،
+    test_the_gallery_handoff_scene_survives_the_whole_path.
+    """
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         super().setUp()
         self.a = _photo(self.store, "stand", (30, 160, 150, 255))
         self.b = _photo(self.store, "wave", (230, 120, 40, 255))
         self.ra, self.rb = f"photo:{self.a.pk}", f"photo:{self.b.pk}"
 
     def _spec(self, **kw):
+        """مشخصات. (داخلی)
+        ورودی: **kw؛ خروجی: نتیجهٔ spec.
+        """
         return spec(scenes=[brand_scene(self.ra, self.rb, **kw)])
 
     def test_live_preview_replaces_image_a_and_image_b(self):
+        """آزمون: live preview replaces image a and image b."""
         r = self.api.post(f"{self.base}/preview/", {"spec": self._spec()}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
         out = r.json()["spec"]
@@ -79,6 +102,7 @@ class BrandCharacterImagesReachRemotion(Base):
         self.assertNotIn("photo:", json.dumps(out["scenes"]))
 
     def test_final_render_materialize_replaces_image_a_and_image_b(self):
+        """آزمون: final render materialize replaces image a and image b."""
         sp = specs.normalize_spec(self._spec())
         out, files = services.materialize(self.store, sp)
         sc = out["scenes"][0]
@@ -92,11 +116,13 @@ class BrandCharacterImagesReachRemotion(Base):
         self.assertEqual(px[1][:3], (230, 120, 40))
 
     def test_same_picture_for_both_poses_is_one_asset(self):
+        """آزمون: same picture for both poses is one asset."""
         out, files = services.materialize(self.store, specs.normalize_spec(spec(scenes=[brand_scene(self.ra, self.ra)])))
         self.assertEqual(set(files), {"a1"})
         self.assertEqual((out["scenes"][0]["image_a"], out["scenes"][0]["image_b"]), ("asset:a1", "asset:a1"))
 
     def test_overlay_brand_character_is_resolved_too(self):
+        """آزمون: overlay brand character is resolved too."""
         ov = {"type": "brand_character", "at": 0.5, "dur": 4, "name": "مربی", "text": "سلام", "image_a": self.ra, "image_b": self.rb, "action": "wave", "arrive": "left", "side": "right", "bubble": True}
         sp = specs.normalize_spec(spec(scenes=[{"type": "title", "duration": 6, "title": "عنوان", "overlays": [ov]}]))
         ovs = sp["scenes"][0].get("overlays") or []
@@ -106,6 +132,7 @@ class BrandCharacterImagesReachRemotion(Base):
             self.assertEqual((o["image_a"], o["image_b"]), ("asset:a1", "asset:a2"))
 
     def test_classic_keys_and_logo_still_work_next_to_the_new_ones(self):
+        """آزمون: classic keys and logo still work next to the new ones."""
         p = _photo(self.store, "prod", (10, 10, 200, 255))
         sp = specs.normalize_spec(spec(brand={"logo": f"photo:{p.pk}"}, scenes=[
             {"type": "product", "duration": 4, "name": "کالا", "image": f"photo:{p.pk}"}, brand_scene(self.ra, self.rb)]))
@@ -116,6 +143,7 @@ class BrandCharacterImagesReachRemotion(Base):
         self.assertEqual(len(files), 3)
 
     def test_unresolvable_character_image_gives_a_persian_error_not_a_flat_box(self):
+        """آزمون: unresolvable character image gives a persian error not a flat box."""
         r = self.api.post(f"{self.base}/preview/", {"spec": spec(scenes=[brand_scene("photo:99999", self.rb)])}, format="json")
         self.assertEqual(r.status_code, 400)
         self.assertIn("پیدا نشد", json.dumps(r.json(), ensure_ascii=False))
@@ -138,6 +166,7 @@ class ComponentLibraryIsComplete(Base):
     """هر قطعه بندانگشتی دارد و هر فیلدش نامِ فارسی (۱۱/۱۶: «شخصیتِ برند» ۴۰۴ می‌داد و فیلدهایش انگلیسی بود)."""
 
     def test_every_component_has_a_thumbnail_file_and_the_endpoint_serves_it(self):
+        """آزمون: every component has a thumbnail file and the endpoint serves it."""
         from django.test import Client
 
         anon = Client()
@@ -148,10 +177,14 @@ class ComponentLibraryIsComplete(Base):
             self.assertGreater(len(b"".join(r.streaming_content)), 2000, cid)
 
     def _form_source(self) -> str:
+        """منبعِ form. (داخلی)
+        خروجی: str.
+        """
         p = Path(__file__).resolve().parents[3] / "frontend" / "src" / "features" / "content" / "motion" / "FieldsForm.tsx"
         return p.read_text(encoding="utf-8")
 
     def test_every_field_has_a_persian_label_in_the_scene_form(self):
+        """آزمون: every field has a persian label in the scene form."""
         import re
 
         src = self._form_source()
@@ -160,6 +193,10 @@ class ComponentLibraryIsComplete(Base):
         missing: dict = {}
 
         def walk(cid, fields):
+            """پیمایش. (تودرتو)
+            ورودی: cid، fields.
+            فراخوانی‌ها: walk.
+            """
             for k, fs in fields.items():
                 if k not in labels:
                     missing.setdefault(cid, set()).add(k)
@@ -171,6 +208,7 @@ class ComponentLibraryIsComplete(Base):
         self.assertEqual(missing, {}, "fields without a Persian label in FieldsForm.tsx FIELD_LABELS")
 
     def test_every_small_enum_choice_has_a_persian_label(self):
+        """آزمون: every small enum choice has a persian label."""
         import re
 
         src = self._form_source()
@@ -188,13 +226,19 @@ class ComponentLibraryIsComplete(Base):
         self.assertEqual(gaps, [])
 
     def test_brand_character_field_labels_are_the_agreed_persian_ones(self):
+        """آزمون: brand character field labels are the agreed persian ones."""
         src = self._form_source()
         for key in ("image_a", "image_b", "arrive", "action", "bubble", "side"):
             self.assertRegex(src, rf'{key}:\s*"[^"a-zA-Z]+')
 
 
 class SourcesListBrandStickers(Base):
+    """کلاسِ «استیکر‌های برندِ فهرستِ منابع» (زیرکلاسِ Base)؛ متدهای عمومی:
+    test_sources_include_the_brand_stickers_and_requested_library_photos،
+    test_another_stores_photo_is_never_listed.
+    """
     def test_sources_include_the_brand_stickers_and_requested_library_photos(self):
+        """آزمون: sources include the brand stickers and requested library photos."""
         from apps.brandchar import services as BS
 
         c = BS.create(self.store, self.owner, role="coach", name="مربیِ چغر")
@@ -216,6 +260,7 @@ class SourcesListBrandStickers(Base):
         self.assertNotIn("photo:999999", [s["ref"] for s in mine])
 
     def test_another_stores_photo_is_never_listed(self):
+        """آزمون: another stores photo is never listed."""
         from apps.stores.models import Store
 
         stranger = Store.objects.create(owner=self.owner, name="دیگر")

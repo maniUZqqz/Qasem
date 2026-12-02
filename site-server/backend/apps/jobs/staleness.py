@@ -15,6 +15,11 @@ at it. Two different clocks are used:
 * QUEUED  — nobody ever picked it up. A worker takes a job in milliseconds, so
   a long QUEUED age means the queue is not being consumed at all.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: running_stale_seconds، queued_stale_seconds، gpu_queued_stale_seconds، stale_filter، reap، reap_on_start
+# وابسته به: jobs.models
+# توسط: content.tasks، content.views، jobs.apps، jobs.views
+# آزمون‌ها: compute.tests_queue، content.tests_incremental، jobs.tests، jobs.tests_machine و 1 مورد دیگر
 import logging
 import os
 
@@ -63,6 +68,10 @@ HUMAN_STATES = [Job.State.PREVIEW, Job.State.WAITING_APPROVAL]
 
 
 def _int_env(name: str, default: int) -> int:
+    """محیطِ عدد صحیح. (داخلی)
+    ورودی: name: str، default: int؛ خروجی: int.
+    فراخوانی‌ها: os.getenv.
+    """
     try:
         return int(os.getenv(name, str(default)))
     except (TypeError, ValueError):

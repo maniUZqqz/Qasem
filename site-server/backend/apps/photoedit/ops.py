@@ -4,6 +4,13 @@
 سرورِ سایت کوچک است (۲ هسته، ۳ گیگ): هیچ کاری تمامِ عکس را چند بار در float64 کپی نمی‌کند و اندازه‌گیری روی
 نسخهٔ ۸۰۰ پیکسلی است.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: OpError، load، orientation، flatten، encode، thumbnail، jpeg_bytes، graphic_like، measure و 23 مورد دیگر
+# وابسته به: photoedit.catalog، photoedit.develop_np، photoedit.layers، photoedit.liquify، services.imaging،
+# services.imaging.text_overlay
+# توسط: mascot.services، photoedit.designer.engine، photoedit.designer.render، photoedit.frames، photoedit.layers،
+# photoedit.management.commands.photoedit_reanalyze_findings، photoedit.matting_nodes و 9 مورد دیگر
+# آزمون‌ها: photoedit.tests، photoedit.tests_audit_photo، photoedit.tests_frames، photoedit.tests_modes و 4 مورد دیگر
 from __future__ import annotations
 
 import io
@@ -27,6 +34,11 @@ class OpError(Exception):
 # ───────────────────────────── خواندن و نوشتن
 
 def load(path) -> Image.Image:
+    """بارگذاری.
+    ورودی: path؛ خروجی: Image.Image.
+    خطا: OpError؛ فراخوانی‌ها: ImageOps.exif_transpose، img.load، img.convert، OpError،
+    img.getextrema.
+    """
     try:
         img = Image.open(path)
         img.load()
@@ -54,12 +66,19 @@ def orientation(path) -> int:
 
 
 def _rgb(img: Image.Image) -> tuple[Image.Image, Image.Image | None]:
+    """تابعِ «rgb». (داخلی)
+    ورودی: img: Image.Image؛ خروجی: tuple[Image.Image, Image.Image | None].
+    """
     if img.mode == "RGBA":
         return img.convert("RGB"), img.getchannel("A")
     return img, None
 
 
 def _with_alpha(rgb: Image.Image, alpha: Image.Image | None) -> Image.Image:
+    """با آلفا. (داخلی)
+    ورودی: rgb: Image.Image، alpha: Image.Image | None؛ خروجی: Image.Image.
+    فراخوانی‌ها: rgb.convert، out.putalpha.
+    """
     if alpha is None:
         return rgb
     out = rgb.convert("RGBA")
@@ -68,6 +87,10 @@ def _with_alpha(rgb: Image.Image, alpha: Image.Image | None) -> Image.Image:
 
 
 def flatten(img: Image.Image, color=(255, 255, 255)) -> Image.Image:
+    """تخت‌سازی.
+    ورودی: img: Image.Image، color = …؛ خروجی: Image.Image.
+    فراخوانی‌ها: Image.new، bg.paste، img.convert، img.getchannel.
+    """
     if img.mode != "RGBA":
         return img.convert("RGB")
     bg = Image.new("RGB", img.size, color)
@@ -96,12 +119,20 @@ def encode(img: Image.Image, fmt: str = "jpeg", quality: int = 90, max_kb: int =
 
 
 def thumbnail(img: Image.Image, side: int) -> Image.Image:
+    """تصویر بندانگشتی.
+    ورودی: img: Image.Image، side: int؛ خروجی: Image.Image.
+    """
     t = img.copy()
     t.thumbnail((side, side), Image.Resampling.LANCZOS)
     return t
 
 
 def jpeg_bytes(img: Image.Image, side: int, quality: int = 84) -> bytes:
+    """JPEG (بایت).
+    ورودی: img: Image.Image، side: int، quality: int = 84؛ خروجی: bytes.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: thumbnail، io.BytesIO، save، buf.getvalue، Image.new،
+    ImageDraw.Draw.
+    """
     t = thumbnail(img, side)
     if t.mode == "RGBA":   # شفاف ⇐ روی شطرنجیِ روشن تا «شفاف» دیده شود
         board = Image.new("RGB", t.size, (255, 255, 255))
@@ -120,6 +151,10 @@ def jpeg_bytes(img: Image.Image, side: int, quality: int = 84) -> bytes:
 # ───────────────────────────── اندازه‌گیری
 
 def _small_gray(img: Image.Image, side=800) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
+    """خاکستریِ کوچک. (داخلی)
+    ورودی: img: Image.Image، side = 800؛ خروجی: tuple[np.ndarray, np.ndarray, np.ndar….
+    فراخوانی‌ها: thumbnail، _rgb، np.asarray.
+    """
     t = thumbnail(img, side)
     rgb, alpha = _rgb(t)
     a = np.asarray(rgb, dtype=np.float32)
@@ -226,6 +261,9 @@ def findings(f: dict) -> list[dict]:
     graphic = bool(f.get("graphic"))
 
     def add(what, note, value):
+        """افزودن. (تودرتو)
+        ورودی: what، note، value.
+        """
         if graphic and what in PHOTO_ONLY_FINDINGS:
             return
         out.append({"what": what, "note": note, "value": value})
@@ -259,6 +297,10 @@ def findings(f: dict) -> list[dict]:
 # ───────────────────────────── کارها
 
 def _blend(a: Image.Image, b: Image.Image, strength: float) -> Image.Image:
+    """ترکیب. (داخلی)
+    ورودی: a: Image.Image، b: Image.Image، strength: float؛ خروجی: Image.Image.
+    فراخوانی‌ها: Image.blend.
+    """
     s = max(0.0, min(1.0, strength))
     if s >= 0.999:
         return b
@@ -313,6 +355,10 @@ def op_auto_tone(img, p, ctx):
 
 
 def op_color(img, p, ctx):
+    """رنگِ عملیات.
+    ورودی: img، p، ctx؛ خروجی: نتیجهٔ _with_alpha.
+    فراخوانی‌ها: _rgb، _with_alpha، enhance، r.point، b.point، Image.merge.
+    """
     rgb, alpha = _rgb(img)
     out = rgb
     if p["brightness"]:
@@ -334,6 +380,10 @@ def op_color(img, p, ctx):
 
 
 def op_look(img, p, ctx):
+    """سبک تصویرِ عملیات.
+    ورودی: img، p، ctx؛ خروجی: نتیجهٔ _with_alpha.
+    فراخوانی‌ها: _rgb، _with_alpha، convert، _blend، enhance، ImageOps.colorize.
+    """
     rgb, alpha = _rgb(img)
     style = p["style"]
     if style == "bw":
@@ -369,6 +419,10 @@ def _inner_rect(w: int, h: int, angle_deg: float) -> tuple[int, int]:
 
 
 def op_rotate(img, p, ctx):
+    """چرخاندنِ عملیات.
+    ورودی: img، p، ctx؛ خروجی: مقدارِ img.
+    فراخوانی‌ها: img.rotate، _inner_rect، rot.crop، ImageOps.mirror، ImageOps.flip.
+    """
     turn = int(p["turn"])
     if turn == 90:
         img = img.transpose(Image.Transpose.ROTATE_90)
@@ -460,6 +514,10 @@ def _subject_box(e, alpha: bool):
     trim = SUBJECT_TRIM * total
 
     def span(v):
+        """بازه. (تودرتو)
+        ورودی: v؛ خروجی: tuple (2 مقدار).
+        فراخوانی‌ها: np.cumsum، np.argmax.
+        """
         c = np.cumsum(v)
         lo = int(np.argmax(c > trim))
         r = np.cumsum(v[::-1])
@@ -669,6 +727,10 @@ def op_crop_rect(img, p, ctx):
 
 
 def op_resize(img, p, ctx):
+    """تغییر اندازهٔ عملیات.
+    ورودی: img، p، ctx؛ خروجی: مقدارِ img | مقدارِ out.
+    فراخوانی‌ها: out.thumbnail.
+    """
     long_edge = int(p["long_edge"])
     if max(img.size) <= long_edge:
         ctx["notes"].append("اندازه: عکس از این کوچک‌تر بود و دست نخورد")
@@ -679,11 +741,18 @@ def op_resize(img, p, ctx):
 
 
 def _font(size: int, bold=True):
+    """فونت. (داخلی)
+    ورودی: size: int، bold = True؛ خروجی: نتیجهٔ truetype.
+    """
     path = tov._find_font(tov.FONT_CANDIDATES_BOLD if bold else tov.FONT_CANDIDATES_REGULAR)
     return ImageFont.truetype(path, max(8, int(size)))
 
 
 def _wrap(draw, text: str, font, max_w: int) -> list[str]:
+    """بسته‌بندی. (داخلی)
+    ورودی: draw، text: str، font، max_w: int؛ خروجی: list[str].
+    فراخوانی‌ها: draw.textlength، tov.shape_rtl، tov._draw_kwargs.
+    """
     words, lines, cur = text.split(), [], ""
     for word in words:
         trial = (cur + " " + word).strip()
@@ -698,11 +767,18 @@ def _wrap(draw, text: str, font, max_w: int) -> list[str]:
 
 
 def _hex(c: str, alpha: int = 255):
+    """هگز. (داخلی)
+    ورودی: c: str، alpha: int = 255؛ خروجی: tuple (4 مقدار).
+    """
     c = c.lstrip("#")
     return int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16), alpha
 
 
 def op_text(img, p, ctx):
+    """عملیات (متن).
+    ورودی: img، p، ctx.
+    فراخوانی‌ها: img.convert، Image.new، ImageDraw.Draw، _hex، Image.alpha_composite، _font.
+    """
     base = img.convert("RGBA")
     w, h = base.size
     layer = Image.new("RGBA", base.size, (0, 0, 0, 0))
@@ -751,6 +827,9 @@ def op_text(img, p, ctx):
 
 
 def _place(pos: str, w: int, h: int, lw: int, lh: int, margin: int) -> tuple[int, int]:
+    """قرار. (داخلی)
+    ورودی: pos: str، w: int، h: int، lw: int، lh: int، margin: int؛ خروجی: tuple[int, int].
+    """
     return {
         "br": (w - lw - margin, h - lh - margin), "bl": (margin, h - lh - margin),
         "tr": (w - lw - margin, margin), "tl": (margin, margin),
@@ -759,6 +838,11 @@ def _place(pos: str, w: int, h: int, lw: int, lh: int, margin: int) -> tuple[int
 
 
 def op_logo(img, p, ctx):
+    """لوگوی عملیات.
+    ورودی: img، p، ctx.
+    خطا: OpError؛ فراخوانی‌ها: convert، logo.resize، _place، img.convert، base.alpha_composite،
+    OpError.
+    """
     path = ctx["logo_path"](p)
     if not path:
         raise OpError("لوگویی پیدا نشد: در «پروفایل برند» لوگو بگذارید یا عکسی از کتابخانه انتخاب کنید.")
@@ -779,6 +863,10 @@ def op_logo(img, p, ctx):
 
 
 def op_watermark(img, p, ctx):
+    """واترمارکِ عملیات.
+    ورودی: img، p، ctx.
+    فراخوانی‌ها: _font، tov.shape_rtl، _hex، img.convert، ImageDraw.Draw، Image.new.
+    """
     text = p["text"] or ctx.get("store_name") or "NMarketing"
     w, h = img.size
     size = max(10, int(w * p["size"] / 100))
@@ -832,6 +920,9 @@ def op_develop(img, p, ctx):
 
 
 def op_compose(img, p, ctx):
+    """ترکیبِ عملیات.
+    ورودی: img، p، ctx؛ خروجی: نتیجهٔ compose.
+    """
     from . import layers
 
     return layers.compose(img, p["layers"], ctx, project=int(p.get("project") or 0))
@@ -868,6 +959,10 @@ def op_perspective(img, p, ctx):
     src = np.float32([[x * w - 0.5, y * h - 0.5] for x, y in pts])
 
     def dist(a, b):
+        """فاصله. (تودرتو)
+        ورودی: a، b؛ خروجی: نتیجهٔ hypot.
+        برمی‌گرداند: math.hypot ((a[0] - b[0]) * w, (a[1] - b[1]) * h)
+        """
         return math.hypot((a[0] - b[0]) * w, (a[1] - b[1]) * h)
 
     ow = (dist(pts[0], pts[1]) + dist(pts[3], pts[2])) / 2
@@ -907,12 +1002,19 @@ def run(img: Image.Image, ops: list[dict], ctx: dict) -> tuple[Image.Image, dict
 
 
 def default_format(img: Image.Image, source_suffix: str) -> str:
+    """قالبِ پیش‌فرض.
+    ورودی: img: Image.Image، source_suffix: str؛ خروجی: str.
+    """
     if img.mode == "RGBA":
         return "png"
     return "webp" if source_suffix.lower() == ".webp" else "jpeg"
 
 
 def save_bytes(path: Path, data: bytes) -> None:
+    """ذخیرهٔ بایت.
+    ورودی: path: Path، data: bytes.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: parent.mkdir، tmp.write_bytes.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".part")
     tmp.write_bytes(data)
@@ -920,6 +1022,9 @@ def save_bytes(path: Path, data: bytes) -> None:
 
 
 def same_image(a: Image.Image, b: Image.Image) -> bool:
+    """تصویرِ همان.
+    ورودی: a: Image.Image، b: Image.Image؛ خروجی: bool.
+    """
     if a.size != b.size or a.mode != b.mode:
         return False
     return ImageChops.difference(a.convert("RGB"), b.convert("RGB")).getbbox() is None

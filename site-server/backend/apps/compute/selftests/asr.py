@@ -1,4 +1,6 @@
 """آزمونِ تشخیصِ گفتار: صدای Piper (آزمونِ tts_piper) به Vosk و به faster-whisper روی کارت داده می‌شود و متن با جمله مقایسه می‌شود."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: compute.selftests.tts
 import re
 
 from . import SelfTest, Spec, Verdict, caps_ok, register
@@ -8,10 +10,17 @@ EXPECTED = [w for w in re.split(r"[\s.،؛!؟]+", TEXT) if len(w) > 2]
 
 
 def norm(text: str) -> str:
+    """نرمال‌سازی.
+    ورودی: text: str؛ خروجی: str.
+    """
     return (text or "").replace("ي", "ی").replace("ك", "ک").replace("‌", " ").replace("ً", "").strip().lower()
 
 
 def overlap(text: str) -> float:
+    """هم‌پوشانی.
+    ورودی: text: str؛ خروجی: float.
+    فراخوانی‌ها: norm.
+    """
     words = set(re.split(r"[\s.،؛!؟,]+", norm(text)))
     want = [norm(w) for w in EXPECTED]
     hit = sum(1 for w in want if w in words or any(w in x or x in w for x in words if len(x) > 2))
@@ -23,6 +32,10 @@ def flatten_text(obj) -> str:
     out = []
 
     def walk(o):
+        """پیمایش. (تودرتو)
+        ورودی: o.
+        فراخوانی‌ها: walk.
+        """
         if isinstance(o, dict):
             for k, v in o.items():
                 if k in ("text", "transcript", "phrase", "word") and isinstance(v, str):
@@ -37,11 +50,18 @@ def flatten_text(obj) -> str:
 
 
 def _speech(ctx):
+    """گفتار. (داخلی)
+    ورودی: ctx.
+    """
     job = ctx.job("tts_piper")
     return ctx.read_output(job, "speech.wav") if job else None
 
 
 def build_vosk(ctx):
+    """ساختِ vosk.
+    ورودی: ctx؛ خروجی: None | نتیجهٔ Spec.
+    فراخوانی‌ها: _speech، Spec.
+    """
     raw = _speech(ctx)
     if not raw:
         return None
@@ -49,6 +69,10 @@ def build_vosk(ctx):
 
 
 def check_vosk(ctx, job):
+    """بررسیِ vosk.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.read_json، flatten_text، overlap، Verdict.passed، Verdict.failed.
+    """
     data = ctx.read_json(job, "asr.json")
     text = flatten_text(data)
     if not text.strip():
@@ -60,6 +84,9 @@ def check_vosk(ctx, job):
 
 
 def _gpu_available(node):
+    """در دسترسِ GPU. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    """
     caps = node.capabilities or {}
     kinds = caps.get("kinds")
     if isinstance(kinds, list) and "asr.transcribe" not in kinds:
@@ -70,6 +97,10 @@ def _gpu_available(node):
 
 
 def build_gpu(ctx):
+    """ساختِ GPU.
+    ورودی: ctx؛ خروجی: None | نتیجهٔ Spec.
+    فراخوانی‌ها: _speech، Spec.
+    """
     raw = _speech(ctx)
     if not raw:
         return None
@@ -78,6 +109,10 @@ def build_gpu(ctx):
 
 
 def check_gpu(ctx, job):
+    """بررسیِ GPU.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.read_json، ctx.meta، overlap، Verdict.passed، Verdict.failed.
+    """
     data = ctx.read_json(job, "transcript.json")
     if not isinstance(data, dict):
         return Verdict.failed("transcript.json نرسید")

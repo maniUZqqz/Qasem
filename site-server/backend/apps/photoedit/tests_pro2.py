@@ -1,5 +1,9 @@
 """«pro 2» سمتِ سرور: قرمزیِ چشم، افکتِ لایه (سایه/درخشش/خطِ دور)، گروه و برش (clip)، مسیرِ قلم (pen) ⇒ ماسک و شکلِ path،
 نقشهٔ مایع‌سازی (liquify) با فایل و API. همه بی شبکه و بی هوشِ مصنوعی؛ فرمول‌ها با مرجعِ پایتونِ خالص سنجیده می‌شوند."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: RedEyeTests، FxTests، GroupTests، ClipTests، PathTests، BackCompatTests، LiquifyTests، LiquifyApiTests
+# وابسته به: photoedit.catalog، photoedit.fx، photoedit.layers، photoedit.liquify، photoedit.models، photoedit.ops،
+# photoedit.paths و 4 مورد دیگر
 import math
 import os
 import shutil
@@ -20,15 +24,24 @@ from .tests import ApiTestBase, photo
 # ───────────────────────────── کمکی‌ها
 
 def solid(w, h, color):
+    """تک‌رنگ.
+    ورودی: w، h، color؛ خروجی: نتیجهٔ new.
+    """
     return Image.new("RGB", (w, h), color)
 
 
 def ctx(**kw):
+    """زمینه.
+    ورودی: **kw.
+    """
     return {"notes": [], "store_name": "x", "logo_path": lambda p: None, "mask_path": lambda pid, mid: None,
             "scale": 1.0} | kw
 
 
 def base_layer(**kw):
+    """لایهٔ پایه.
+    ورودی: **kw.
+    """
     return {"id": "base", "type": "base"} | kw
 
 
@@ -39,27 +52,45 @@ def rect(lid, cx=0.5, cy=0.5, w=0.5, h=0.5, color="#ff0000", fill_opacity=1.0, *
 
 
 def group(gid, **kw):
+    """گروه.
+    ورودی: gid، **kw.
+    """
     return {"id": gid, "type": "group"} | kw
 
 
 def compose(base, lst, **kw):
+    """ترکیب.
+    ورودی: base، lst، **kw؛ خروجی: tuple (2 مقدار).
+    """
     c = ctx(**kw)
     return layers.compose(base, layers.normalize_layers(lst), c), c
 
 
 def px(img, x, y):
+    """تابعِ «px».
+    ورودی: img، x، y؛ خروجی: نتیجهٔ tuple.
+    """
     return tuple(int(v) for v in np.asarray(img.convert("RGB"))[y, x])
 
 
 def pxa(img, x, y):
+    """تابعِ «pxa».
+    ورودی: img، x، y؛ خروجی: نتیجهٔ tuple.
+    """
     return tuple(int(v) for v in np.asarray(img.convert("RGBA"))[y, x])
 
 
 def arr(img):
+    """تابعِ «arr».
+    ورودی: img؛ خروجی: نتیجهٔ asarray.
+    """
     return np.asarray(img.convert("RGB"), dtype=int)
 
 
 def transparent(w, h):
+    """تابعِ «transparent».
+    ورودی: w، h؛ خروجی: نتیجهٔ new.
+    """
     return Image.new("RGBA", (w, h), (0, 0, 0, 0))
 
 
@@ -74,10 +105,16 @@ def circle_path(cx=0.5, cy=0.5, rx=0.4, ry=0.4):
 
 
 def square_path(x0=0.25, y0=0.25, x1=0.75, y1=0.75):
+    """مسیرِ square.
+    ورودی: x0 = 0.25، y0 = 0.25، x1 = 0.75، y1 = 0.75؛ خروجی: dict با کلیدهای closed/pts.
+    """
     return {"closed": True, "pts": [{"x": x0, "y": y0}, {"x": x1, "y": y0}, {"x": x1, "y": y1}, {"x": x0, "y": y1}]}
 
 
 def poly_area(pts):
+    """مساحتِ چندضلعی.
+    ورودی: pts.
+    """
     x = np.array([p[0] for p in pts])
     y = np.array([p[1] for p in pts])
     return abs(float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y))) / 2
@@ -86,9 +123,14 @@ def poly_area(pts):
 # ═════════════════════════════ قرمزیِ چشم
 
 class RedEyeTests(SimpleTestCase):
+    """گروهِ آزمون‌های «چشمِ قرمز» — 6 آزمون."""
     SKIN = (200, 150, 130)
 
     def eye_image(self, w=200, h=200, pupil=(220, 30, 30), pupil_r=6):
+        """تصویرِ چشم.
+        ورودی: w = 200، h = 200، pupil = …، pupil_r = 6؛ خروجی: نتیجهٔ fromarray.
+        فراخوانی‌ها: Image.new، Image.fromarray، np.asarray.
+        """
         img = Image.new("RGB", (w, h), self.SKIN)
         a = np.asarray(img).copy()
         yy, xx = np.mgrid[0:h, 0:w]
@@ -96,9 +138,13 @@ class RedEyeTests(SimpleTestCase):
         return Image.fromarray(a, "RGB")
 
     def layer(self, **kw):
+        """لایه.
+        ورودی: **kw.
+        """
         return {"id": "re", "type": "redeye", "eyes": [{"x": 0.5, "y": 0.5, "r": 0.05}], "amount": 1.0, "darken": 0.6} | kw
 
     def test_normalize_schema_and_limits(self):
+        """آزمون: normalize schema and limits."""
         out = layers.normalize_layers([base_layer(), {"id": "re", "type": "redeye", "blend": "multiply", "junk": 1, "amount": 9,
                                                       "darken": -1, "eyes": [{"x": 5, "y": -2, "r": 9, "z": 1}, "bad"]}])
         re_ = out[1]
@@ -117,6 +163,7 @@ class RedEyeTests(SimpleTestCase):
             layers.normalize_layers([base_layer(), {"id": "re", "type": "redeye", "eyes": ok + [{"x": 0.5, "y": 0.5, "r": 0.01}]}])
 
     def test_red_pupil_becomes_dark_neutral_and_skin_is_untouched(self):
+        """آزمون: red pupil becomes dark neutral and skin is untouched."""
         img = self.eye_image()
         out, _ = compose(img, [base_layer(), self.layer()])
         r, g, b = px(out, 100, 100)
@@ -135,6 +182,7 @@ class RedEyeTests(SimpleTestCase):
         self.assertEqual(px(out, 5, 5), self.SKIN)
 
     def test_amount_darken_opacity_and_empty(self):
+        """آزمون: amount darken opacity and empty."""
         img = self.eye_image()
         zero, _ = compose(img, [base_layer(), self.layer(amount=0)])
         self.assertTrue(ops.same_image(zero, img), "amount=0 بی‌اثر است")
@@ -159,6 +207,7 @@ class RedEyeTests(SimpleTestCase):
         self.assertTrue(ops.same_image(hid, img))
 
     def test_mask_selects_the_eye(self):
+        """آزمون: mask selects the eye."""
         img = self.eye_image(w=300, h=200)
         a = np.asarray(img).copy()
         yy, xx = np.mgrid[0:200, 0:300]
@@ -175,6 +224,7 @@ class RedEyeTests(SimpleTestCase):
         self.assertLess(px(inv, 225, 100)[0], 40)
 
     def test_formula_matches_pure_python_reference(self):
+        """آزمون: formula matches pure python reference."""
         rng = np.random.default_rng(7)
         a = rng.integers(0, 256, (100, 120, 3), dtype=np.uint8)
         a[..., 1:] //= 3                      # قرمزی زیاد ⇒ ناحیهٔ عملیاتی بزرگ
@@ -205,6 +255,7 @@ class RedEyeTests(SimpleTestCase):
         self.assertEqual(float(redeye.smoothstep(1.4, 2.4, np.float32(3.0))), 1.0)
 
     def test_two_eyes_and_edge_of_canvas(self):
+        """آزمون: two eyes and edge of canvas."""
         img = Image.new("RGB", (100, 80), (60, 60, 60))
         a = np.asarray(img).copy()
         a[0:6, 0:6] = (230, 20, 20)             # چشم در گوشهٔ بوم
@@ -220,19 +271,30 @@ class RedEyeTests(SimpleTestCase):
 # ═════════════════════════════ افکتِ لایه
 
 class FxTests(SimpleTestCase):
+    """گروهِ آزمون‌های «افکت» — 11 آزمون."""
     W, H = 400, 300
 
     def white(self):
+        """سفید.
+        خروجی: نتیجهٔ solid.
+        """
         return solid(self.W, self.H, (255, 255, 255))
 
     def layer(self, fx=None, **kw):
+        """لایه.
+        ورودی: fx = None، **kw؛ خروجی: نتیجهٔ rect.
+        """
         # مستطیلِ قرمزِ ۱۰۰×۶۰ px با مرکزِ (۲۰۰، ۱۵۰) ⇒ x:۱۵۰…۲۵۰ ، y:۱۲۰…۱۸۰
         return rect("r", cx=0.5, cy=0.5, w=0.25, h=0.15, fx=fx, **kw)
 
     def render(self, fx, base=None, **kw):
+        """رندر.
+        ورودی: fx، base = None، **kw.
+        """
         return compose(base or self.white(), [base_layer(), self.layer(fx, **kw)])[0]
 
     def test_fx_none_and_empty_are_unchanged(self):
+        """آزمون: fx none and empty are unchanged."""
         plain = self.render(None)
         for fx in ({}, {"shadow": None, "stroke": None, "glow": None},
                    {"shadow": {"opacity": 0}}, {"stroke": {"w": 0}}, {"glow": {"opacity": 0}}):
@@ -242,6 +304,7 @@ class FxTests(SimpleTestCase):
         self.assertIn("fx", norm)
 
     def test_normalize_fx_schema_clamps_and_types(self):
+        """آزمون: normalize fx schema clamps and types."""
         fx = {"shadow": {"color": "red", "opacity": 5, "blur": 9, "dx": 9, "dy": -9, "x": 1},
               "stroke": {"w": 5}, "glow": {"color": "#ABCDEF", "size": 9, "blur": -1}}
         n = layers.normalize_layers([base_layer(), self.layer(fx)])[1]["fx"]
@@ -259,6 +322,7 @@ class FxTests(SimpleTestCase):
         self.assertEqual(layers.normalize_layers(again), again, "normalize باید خودتوان باشد")
 
     def test_shadow_offset_opacity_and_direction(self):
+        """آزمون: shadow offset opacity and direction."""
         fx = {"shadow": {"color": "#000000", "opacity": 1, "blur": 0, "dx": 0.05, "dy": 0.025}}   # ۲۰ px راست، ۱۰ px پایین
         out = self.render(fx)
         self.assertEqual(px(out, 200, 150), (255, 0, 0), "پیکسل‌های خودِ لایه")
@@ -278,6 +342,7 @@ class FxTests(SimpleTestCase):
         self.assertEqual(px(blue, 260, 150), (0, 0, 255))
 
     def test_shadow_blur_is_gaussian_sigma_blur_times_W(self):
+        """آزمون: shadow blur is gaussian sigma blur times w."""
         fx = {"shadow": {"color": "#000000", "opacity": 1, "blur": 0.02, "dx": 0.05, "dy": 0.025}}   # σ = 8 px
         out = arr(self.render(fx))
         # لبهٔ راستِ سایه x=۲۷۰ ⇒ حدودِ نصف؛ دورتر از لبه ⇒ صفر
@@ -292,6 +357,7 @@ class FxTests(SimpleTestCase):
         self.assertAlmostEqual(out[165, 270 - 8, 1], want_in, delta=12)
 
     def test_stroke_width_color_and_round_corner(self):
+        """آزمون: stroke width color and round corner."""
         fx = {"stroke": {"color": "#00ff00", "w": 0.01, "opacity": 1}}      # ۴ px
         out = self.render(fx)
         self.assertEqual(px(out, 148, 150), (0, 255, 0))
@@ -312,6 +378,7 @@ class FxTests(SimpleTestCase):
         self.assertAlmostEqual(px(half, 148, 150)[0], 127.5, delta=1.5)
 
     def test_glow_blur_size_opacity(self):
+        """آزمون: glow blur size opacity."""
         fx = {"glow": {"color": "#ffd479", "opacity": 0.8, "blur": 0.02, "size": 0.01}}        # دیلیت ۴ px و σ=۸ px
         out = arr(self.render(fx))
         near, mid, far = out[150, 252], out[150, 262], out[150, 330]
@@ -326,6 +393,7 @@ class FxTests(SimpleTestCase):
         self.assertTrue((sharp[150, 258] == 255).all(), "بدون blur درخشش دقیقاً ۴ پیکسل است")
 
     def test_alpha_math_and_draw_order(self):
+        """آزمون: alpha math and draw order."""
         clear = transparent(self.W, self.H)
         fx = {"shadow": {"color": "#000000", "opacity": 0.5, "blur": 0, "dx": 0.05, "dy": 0}}
         out = self.render(fx, base=clear)
@@ -358,6 +426,7 @@ class FxTests(SimpleTestCase):
         self.assertEqual(px(o, 253, 150), (255, 255, 0), "درخشش بیرونِ خط دور")
 
     def test_fx_rotates_with_layer(self):
+        """آزمون: fx rotates with layer."""
         fx = {"shadow": {"color": "#000000", "opacity": 1, "blur": 0, "dx": 0.05, "dy": 0}}     # ۲۰ px در قابِ لایه
         out = self.render(fx, rot=90)
         # لایه ۶۰×۱۰۰ می‌شود (x:۱۷۰…۲۳۰ ، y:۱۰۰…۲۰۰)؛ +x ِ لایه ⇒ پایین
@@ -368,6 +437,7 @@ class FxTests(SimpleTestCase):
         self.assertEqual(px(out, 140, 150), (0, 0, 0), "۱۸۰° ⇒ سایه سمتِ چپ")
 
     def test_fx_on_text_shape_image_and_flip(self):
+        """آزمون: fx on text shape image and flip."""
         base = self.white()
         txt = {"id": "t", "type": "text", "text": "Hello", "size": 0.12, "color": "#ff0000", "cx": 0.5, "cy": 0.5,
                "fx": {"stroke": {"color": "#0000ff", "w": 0.01, "opacity": 1}}}
@@ -403,6 +473,7 @@ class FxTests(SimpleTestCase):
         self.assertEqual(px(out, 200 + 50, 150), (0, 0, 0))
 
     def test_hidden_big_fx_and_perf(self):
+        """آزمون: hidden big fx and perf."""
         t = time.time()
         base = photo(1800, 1200)
         fx = {"shadow": {"color": "#000000", "opacity": 0.5, "blur": 0.012, "dx": 0.01, "dy": 0.01},
@@ -423,6 +494,7 @@ class FxTests(SimpleTestCase):
         self.assertEqual(px(out, 500, 400), (10, 200, 10))
 
     def test_dilate_disc_is_a_disc(self):
+        """آزمون: dilate disc is a disc."""
         a = np.zeros((101, 101), np.uint8)
         a[50, 50] = 255
         for r, tol in ((3, 0.2), (8, 0.14), (20, 0.1)):
@@ -440,7 +512,9 @@ class FxTests(SimpleTestCase):
 # ═════════════════════════════ گروه و بُرش
 
 class GroupTests(SimpleTestCase):
+    """گروهِ آزمون‌های «گروه» — 13 آزمون."""
     def test_group_schema_and_validation(self):
+        """آزمون: group schema and validation."""
         out = layers.normalize_layers([base_layer(), group("g", name="x" * 99, collapsed=1, blend="multiply", opacity=3, junk=1),
                                        rect("c", parent="g", clip=True)])
         g, c = out[1], out[2]
@@ -468,6 +542,7 @@ class GroupTests(SimpleTestCase):
             layers.normalize_layers([base_layer(), rect("c", parent="BAD ID")])
 
     def test_depth_limit_four(self):
+        """آزمون: depth limit four."""
         chain = [base_layer(), group("g1")] + [group(f"g{i}", parent=f"g{i - 1}") for i in range(2, 5)]
         ok = layers.normalize_layers(chain + [rect("leaf", parent="g4")])
         self.assertEqual(len(ok), 6)
@@ -475,6 +550,7 @@ class GroupTests(SimpleTestCase):
             layers.normalize_layers(chain + [group("g5", parent="g4")])
 
     def test_limits_80_layers(self):
+        """آزمون: limits 80 layers."""
         lst = [base_layer()] + [rect(f"s{i}") for i in range(layers.MAX_LAYERS - 1)]
         self.assertEqual(len(layers.normalize_layers(lst)), 80)
         with self.assertRaisesRegex(catalog.CatalogError, "80|۸۰|لایه"):
@@ -482,6 +558,7 @@ class GroupTests(SimpleTestCase):
         self.assertEqual(layers.MAX_LAYERS, 80)
 
     def test_mask_ids_see_nested_layers_and_children(self):
+        """آزمون: mask ids see nested layers and children."""
         flat = [base_layer(), group("g", mask={"type": "paint", "id": "mg"}),
                 rect("c", parent="g", mask={"type": "paint", "id": "mc"})]
         self.assertEqual(layers.mask_ids(layers.normalize_layers(flat)), {"mg", "mc"})
@@ -490,6 +567,7 @@ class GroupTests(SimpleTestCase):
         self.assertEqual(layers.mask_ids(nested), {"a", "b", "c"})
 
     def test_preset_layers_keep_groups_and_drop_photo_bound_layers(self):
+        """آزمون: preset layers keep groups and drop photo bound layers."""
         lst = [base_layer(), {"id": "rt", "type": "retouch"}, {"id": "re", "type": "redeye", "eyes": [{"x": .5, "y": .5, "r": .01}]},
                group("g", mask={"type": "paint", "id": "m1"}), rect("a", parent="g"), rect("b", parent="g", clip=True),
                {"id": "t", "type": "text", "text": "hi", "fx": {"shadow": {"opacity": 0.4}}}]
@@ -501,6 +579,7 @@ class GroupTests(SimpleTestCase):
         self.assertEqual(pre[3]["fx"]["shadow"]["opacity"], 0.4)
 
     def test_group_isolation_blend_vs_flat(self):
+        """آزمون: group isolation blend vs flat."""
         base = solid(40, 40, (200, 100, 50))
         mult = rect("m", w=2, h=2, color="#808080", blend="multiply")
         flat, _ = compose(base, [base_layer(), mult])
@@ -517,6 +596,7 @@ class GroupTests(SimpleTestCase):
         self.assertTrue(ops.same_image(rev, iso))
 
     def test_group_opacity_applies_once_to_the_flattened_group(self):
+        """آزمون: group opacity applies once to the flattened group."""
         base = solid(40, 40, (0, 0, 0))
         kids = [rect("r", w=2, h=2, color="#ff0000", parent="g"), rect("b", w=2, h=2, color="#0000ff", parent="g")]
         out, _ = compose(base, [base_layer(), group("g", opacity=0.5)] + kids)
@@ -527,6 +607,7 @@ class GroupTests(SimpleTestCase):
         self.assertGreater(px(compose(base, flat)[0], 20, 20)[0], 30, "مسطح: قرمز هم دیده می‌شود")
 
     def test_hidden_empty_and_nested_groups(self):
+        """آزمون: hidden empty and nested groups."""
         base = photo(80, 60)
         hid, _ = compose(base, [base_layer(), group("g", visible=False), rect("a", parent="g")])
         self.assertTrue(ops.same_image(hid, base), "گروهِ پنهان فرزندانش را پنهان می‌کند")
@@ -548,6 +629,7 @@ class GroupTests(SimpleTestCase):
         self.assertAlmostEqual(px(top, 15, 15)[0], 127.5, delta=1.5)
 
     def test_group_mask(self):
+        """آزمون: group mask."""
         black = solid(100, 100, (0, 0, 0))
         lst = [base_layer(), group("g", mask={"type": "linear", "p0": [0.2, 0.5], "p1": [0.8, 0.5]}),
                rect("w", w=2, h=2, color="#ffffff", parent="g")]
@@ -563,6 +645,7 @@ class GroupTests(SimpleTestCase):
         self.assertEqual(px(o2, 96, 50), (0, 0, 0))
 
     def test_adjust_inside_group_acts_on_group_content_only(self):
+        """آزمون: adjust inside group acts on group content only."""
         base = solid(100, 100, (100, 100, 100))
         right = rect("c", cx=0.75, cy=0.5, w=0.5, h=2, color="#646464", parent="g")       # همرنگِ پایه، نیمهٔ راست
         adj = {"id": "a", "type": "adjust", "adjust": {"exposure": 1.0}, "parent": "g"}
@@ -581,6 +664,7 @@ class GroupTests(SimpleTestCase):
         self.assertAlmostEqual(px(o3, 95, 90)[0], 100, delta=1)
 
     def test_redeye_and_retouch_inside_group(self):
+        """آزمون: redeye and retouch inside group."""
         a = np.full((60, 100, 3), 80, np.uint8)
         a[27:33, 47:53] = (230, 20, 20)
         img = Image.fromarray(a, "RGB")
@@ -591,6 +675,7 @@ class GroupTests(SimpleTestCase):
         self.assertLess(px(out, 50, 30)[0], 80, "قرمزی داخلِ انباشتگرِ گروه اصلاح شد")
 
     def test_group_tile_bbox_and_memory_shape(self):
+        """آزمون: group tile bbox and memory shape."""
         # گروهی با یک نقطهٔ کوچک در گوشه + ماسکِ شعاعی؛ باید همان نتیجهٔ مسطح باشد
         base = photo(200, 150)
         dot = rect("d", cx=0.9, cy=0.9, w=0.05, h=0.05, color="#00ff00")
@@ -599,6 +684,7 @@ class GroupTests(SimpleTestCase):
         self.assertTrue(ops.same_image(flat, grouped), "یک فرزندِ normal در گروهِ normal با مسطح یکی است")
 
     def test_group_perf(self):
+        """آزمون: group perf."""
         t = time.time()
         base = photo(1800, 1200)
         lst = [base_layer(), group("g1", opacity=0.8), group("g2", parent="g1", blend="overlay"),
@@ -610,16 +696,27 @@ class GroupTests(SimpleTestCase):
 
 
 class ClipTests(SimpleTestCase):
+    """گروهِ آزمون‌های «کلیپ» — 6 آزمون."""
     def base(self):
+        """پایه.
+        خروجی: نتیجهٔ solid.
+        """
         return solid(100, 100, (0, 0, 0))
 
     def target(self, **kw):
+        """هدف.
+        ورودی: **kw؛ خروجی: نتیجهٔ rect.
+        """
         return rect("t", cx=0.5, cy=0.5, w=0.5, h=0.5, color="#0000ff", **kw)          # x,y: ۲۵…۷۵
 
     def clipped(self, **kw):
+        """متدِ «clipped».
+        ورودی: **kw؛ خروجی: نتیجهٔ rect.
+        """
         return rect("c", cx=0.5, cy=0.5, w=2, h=2, color="#ff0000", clip=True, **kw)
 
     def test_clipped_to_target_alpha_not_its_opacity(self):
+        """آزمون: clipped to target alpha not its opacity."""
         out, _ = compose(self.base(), [base_layer(), self.target(opacity=0.3), self.clipped()])
         self.assertEqual(px(out, 50, 50), (255, 0, 0), "پیدایی هدف در بُرش حساب نمی‌شود")
         self.assertEqual(px(out, 10, 10), (0, 0, 0))
@@ -633,6 +730,7 @@ class ClipTests(SimpleTestCase):
         self.assertAlmostEqual(px(out, 50, 50)[0], 127.5, delta=1.5, msg="آلفای تایلِ هدف = پر با opacity ِ fill")
 
     def test_target_mask_applies(self):
+        """آزمون: target mask applies."""
         mask = {"type": "linear", "p0": [0.25, 0.5], "p1": [0.75, 0.5]}
         out, _ = compose(self.base(), [base_layer(), self.target(mask=mask), self.clipped()])
         self.assertGreater(px(out, 30, 50)[0], 240)
@@ -644,6 +742,7 @@ class ClipTests(SimpleTestCase):
         self.assertLess(px(m2, 50, 30)[0], 40)
 
     def test_ignored_without_target(self):
+        """آزمون: ignored without target."""
         out, _ = compose(self.base(), [base_layer(), self.clipped()])
         self.assertEqual(px(out, 10, 10), (255, 0, 0), "لایهٔ اولِ بالای عکس هدف ندارد (عکس هدفِ بُرش نیست)")
         out, _ = compose(self.base(), [base_layer(), {"id": "a", "type": "adjust", "adjust": {"exposure": 1}}, self.clipped()])
@@ -655,6 +754,7 @@ class ClipTests(SimpleTestCase):
         self.assertEqual(px(out, 10, 10), (255, 0, 0))
 
     def test_clip_chain(self):
+        """آزمون: clip chain."""
         t = rect("t", cx=0.5, cy=0.5, w=0.6, h=0.6, color="#0000ff")          # ۲۰…۸۰
         b = rect("b", cx=0.7, cy=0.5, w=0.6, h=0.6, color="#00ff00", clip=True)    # ۴۰…۱۰۰ بریده به t
         c = rect("c", cx=0.5, cy=0.5, w=2, h=2, color="#ff0000", clip=True)       # به b (و پس t) بریده می‌شود
@@ -670,6 +770,7 @@ class ClipTests(SimpleTestCase):
         self.assertEqual(px(miss, 50, 50), (0, 0, 0), "هدفِ بی‌پیکسل")
 
     def test_clipped_group_and_group_target(self):
+        """آزمون: clipped group and group target."""
         lst = [base_layer(), self.target(), group("g", clip=True), rect("w", w=2, h=2, color="#ff0000", parent="g")]
         out, _ = compose(self.base(), lst)
         self.assertEqual(px(out, 50, 50), (255, 0, 0))
@@ -683,6 +784,7 @@ class ClipTests(SimpleTestCase):
         self.assertEqual(px(out, 70, 50), (0, 0, 0))
 
     def test_clip_with_fx_target_uses_baked_alpha(self):
+        """آزمون: clip with fx target uses baked alpha."""
         t = rect("t", cx=0.5, cy=0.5, w=0.3, h=0.3, color="#0000ff",
                  fx={"stroke": {"color": "#ffffff", "w": 0.05, "opacity": 1}})            # ۵ px
         out, _ = compose(self.base(), [base_layer(), t, self.clipped()])
@@ -694,7 +796,9 @@ class ClipTests(SimpleTestCase):
 # ═════════════════════════════ مسیرِ قلم
 
 class PathTests(SimpleTestCase):
+    """گروهِ آزمون‌های «مسیر» — 10 آزمون."""
     def test_square_mask_exact(self):
+        """آزمون: square mask exact."""
         m = paths.rasterize_mask(square_path(), 100, 80)
         self.assertEqual(m.shape, (80, 100))
         self.assertEqual(m.dtype, np.float32)
@@ -708,6 +812,7 @@ class PathTests(SimpleTestCase):
         self.assertAlmostEqual(float(half[50, 50]), 0.5, delta=1e-6)
 
     def test_curve_area_close_to_analytic_and_handles(self):
+        """آزمون: curve area close to analytic and handles."""
         W = H = 300
         m = paths.rasterize_mask({"closed": True, "pts": circle_path(0.5, 0.5, 0.4, 0.4)["pts"]}, W, H)
         self.assertAlmostEqual(float(m.sum()) / (math.pi * 120 ** 2), 1.0, delta=0.005)
@@ -731,6 +836,7 @@ class PathTests(SimpleTestCase):
         self.assertEqual(float(paths.rasterize_mask(flat, 100, 100).sum()), 0.0)
 
     def test_flatten_segments_and_closed_open(self):
+        """آزمون: flatten segments and closed open."""
         sq = square_path()
         closed = paths.flatten(sq, 100, 100)
         self.assertEqual(closed, [(25.0, 25.0), (75.0, 25.0), (75.0, 75.0), (25.0, 75.0)])
@@ -756,6 +862,7 @@ class PathTests(SimpleTestCase):
         self.assertEqual(float(s_closed[80, 50]), 1.0)
 
     def test_nonzero_winding_and_orientation(self):
+        """آزمون: nonzero winding and orientation."""
         star = {"closed": True, "pts": [{"x": 0.5 + 0.45 * math.cos(math.radians(-90 + 144 * i)),
                                          "y": 0.5 + 0.45 * math.sin(math.radians(-90 + 144 * i))} for i in range(5)]}
         m = paths.rasterize_mask(star, 200, 200)
@@ -776,6 +883,7 @@ class PathTests(SimpleTestCase):
         self.assertEqual(float(m8[50, 85]), 1.0)
 
     def test_feather(self):
+        """آزمون: feather."""
         sharp = paths.rasterize_mask(square_path(0.2, 0.2, 0.8, 0.8), 100, 100)
         soft = paths.rasterize_mask(square_path(0.2, 0.2, 0.8, 0.8), 100, 100, feather_px=4)
         self.assertEqual(float(sharp[50, 20]), 1.0)
@@ -787,6 +895,7 @@ class PathTests(SimpleTestCase):
         self.assertTrue(float(soft.max()) <= 1.0 and float(soft.min()) >= 0.0)
 
     def test_stroke_polygons_area(self):
+        """آزمون: stroke polygons area."""
         poly = paths.flatten(square_path(), 100, 80)
         for w in (2.0, 5.0, 8.0):
             s = paths.stroke_coverage(poly, True, w, 100, 80)
@@ -799,6 +908,7 @@ class PathTests(SimpleTestCase):
         self.assertEqual(float(line[50, 3]), 0.0, "بیرونِ نیم‌دایره (۷ پیکسل پیش از شروع)")
 
     def test_normalize_path_and_limits(self):
+        """آزمون: normalize path and limits."""
         pts = [{"x": 0.1, "y": 0.2, "hi": [0, 0], "ho": [0.3, -9]}, {"x": 9, "y": "bad"}, "junk"]
         s = layers.normalize_layers([base_layer(), {"id": "p", "type": "shape", "shape": "path", "w": 0.3, "h": 0, "path": {"pts": pts}}])[1]
         self.assertEqual(s["shape"], "path")
@@ -820,10 +930,14 @@ class PathTests(SimpleTestCase):
         self.assertEqual(layers.normalize_layers(again), again)
 
     def path_layer(self, path, **kw):
+        """لایهٔ مسیر.
+        ورودی: path، **kw.
+        """
         return {"id": "p", "type": "shape", "shape": "path", "cx": 0.5, "cy": 0.5, "w": 0.5, "h": 0.25, "path": path,
                 "fill": {"type": "solid", "color": "#ff0000", "opacity": 1}, "stroke": None} | kw
 
     def test_path_shape_layer_placement_scale_and_rotation(self):
+        """آزمون: path shape layer placement scale and rotation."""
         black = solid(200, 200, (0, 0, 0))
         # جعبهٔ ۱۰۰×۵۰ px در مرکزِ (۱۰۰، ۱۰۰): x ۵۰…۱۵۰ ، y ۷۵…۱۲۵
         out, _ = compose(black, [base_layer(), self.path_layer(square_path(0, 0, 1, 1))])
@@ -859,6 +973,7 @@ class PathTests(SimpleTestCase):
         self.assertEqual(px(ell, 100 + 65, 100), (0, 0, 0))
 
     def test_path_shape_stroke_and_open_fill(self):
+        """آزمون: path shape stroke and open fill."""
         black = solid(200, 200, (0, 0, 0))
         line = {"closed": False, "pts": [{"x": 0, "y": 0.5}, {"x": 1, "y": 0.5}]}
         out, _ = compose(black, [base_layer(), self.path_layer(line, fill=None, stroke={"color": "#0000ff", "w": 0.02})])
@@ -883,6 +998,7 @@ class PathTests(SimpleTestCase):
         self.assertTrue(ops.same_image(empty, black))
 
     def test_path_with_fx_and_clip(self):
+        """آزمون: path with fx and clip."""
         black = solid(200, 200, (0, 0, 0))
         lay = self.path_layer(square_path(0, 0, 1, 1), fx={"shadow": {"color": "#ffffff", "opacity": 1, "blur": 0, "dx": 0.1, "dy": 0}})
         out, _ = compose(black, [base_layer(), lay])
@@ -897,6 +1013,7 @@ class PathTests(SimpleTestCase):
 # ═════════════════════════════ سازگاری با رفتار قبلی
 
 class BackCompatTests(SimpleTestCase):
+    """گروهِ آزمون‌های «compat بازگشت» — 1 آزمون."""
     def old_compose(self, base, lst, c):
         """حلقهٔ تختِ ترکیبِ پیش از «pro 2» (کپی از نسخهٔ قبلی) — مرجعِ «بایت‌به‌بایت»."""
         lst = layers.normalize_layers(lst, base="one")
@@ -938,6 +1055,7 @@ class BackCompatTests(SimpleTestCase):
         return acc
 
     def test_projects_without_new_features_render_identically(self):
+        """آزمون: projects without new features render identically."""
         base = photo(240, 180)
         d = Path(tempfile.mkdtemp(prefix="nmphoto-bc-"))
         self.addCleanup(shutil.rmtree, d, True)
@@ -968,18 +1086,27 @@ class BackCompatTests(SimpleTestCase):
 # ═════════════════════════════ مایع‌سازی
 
 class LiquifyTests(SimpleTestCase):
+    """گروهِ آزمون‌های «مایع‌سازی» — 7 آزمون."""
     def stripes(self, w=120, h=80):
+        """متدِ «stripes».
+        ورودی: w = 120، h = 80؛ خروجی: مقدارِ a.
+        فراخوانی‌ها: np.zeros.
+        """
         a = np.zeros((h, w, 3), np.uint8)
         a[:, 50:60] = (255, 255, 255)
         a[30:36, :, 1] = 200
         return a
 
     def const_field(self, W, H, dx_px=0.0, dy_px=0.0, gw=8, gh=6):
+        """فیلدِ const.
+        ورودی: W، H، dx_px = 0.0، dy_px = 0.0، gw = 8، gh = 6؛ خروجی: نتیجهٔ decode.
+        """
         f = np.zeros((gh, gw, 2), np.float32)
         f[..., 0], f[..., 1] = dx_px / W, dy_px / H
         return liquify.decode(liquify.encode(f))
 
     def test_zero_field_is_identity(self):
+        """آزمون: zero field is identity."""
         a = self.stripes()
         z = liquify.zeros(8, 6)
         self.assertTrue(liquify.is_identity(z))
@@ -990,6 +1117,7 @@ class LiquifyTests(SimpleTestCase):
         self.assertTrue(liquify.is_identity(liquify.decode(liquify.encode(z))))
 
     def test_constant_field_shifts_content(self):
+        """آزمون: constant field shifts content."""
         a = self.stripes()
         H, W = a.shape[:2]
         f = self.const_field(W, H, dx_px=10, dy_px=0)
@@ -1014,6 +1142,7 @@ class LiquifyTests(SimpleTestCase):
         self.assertEqual(o.getpixel((45, 10)), (255, 255, 255, 255))
 
     def test_rgba_with_transparency_keeps_colours(self):
+        """آزمون: rgba with transparency keeps colours."""
         a = np.zeros((40, 60, 4), np.uint8)
         a[:, 20:30] = (255, 0, 0, 255)
         out = liquify.apply(Image.fromarray(a, "RGBA"), self.const_field(60, 40, dx_px=5))
@@ -1023,6 +1152,7 @@ class LiquifyTests(SimpleTestCase):
         self.assertEqual(edge[3], 0)
 
     def test_upsample_is_bilinear_cell_centre(self):
+        """آزمون: upsample is bilinear cell centre."""
         rng = np.random.default_rng(1)
         f = rng.uniform(-0.05, 0.05, (7, 9, 2)).astype(np.float32)
         up = liquify.upsample(f, 123, 77)
@@ -1031,6 +1161,7 @@ class LiquifyTests(SimpleTestCase):
         self.assertTrue(np.array_equal(strips, up))
 
     def test_bloat_pucker_symmetry(self):
+        """آزمون: bloat pucker symmetry."""
         f = liquify.zeros(64, 48)
         liquify.brush_bloat(f, 0.5, 0.5, 0.3, 0.2)
         p = liquify.zeros(64, 48)
@@ -1066,6 +1197,7 @@ class LiquifyTests(SimpleTestCase):
         self.assertLess(float(np.abs(g[12, 16]).max()), 0.005, "بازسازی آفست را تقریباً صفر می‌کند (۰٫۱ → < ۰٫۰۰۵)")
 
     def test_file_format_roundtrip_and_validation(self):
+        """آزمون: file format roundtrip and validation."""
         rng = np.random.default_rng(3)
         f = rng.uniform(-0.25, 0.25, (5, 7, 2)).astype(np.float32)
         raw = liquify.encode(f)
@@ -1100,6 +1232,7 @@ class LiquifyTests(SimpleTestCase):
                 liquify.decode(bad)
 
     def test_op_in_a_compose_less_pipeline(self):
+        """آزمون: op in a compose less pipeline."""
         tmp = Path(tempfile.mkdtemp(prefix="nmphoto-lq-"))
         self.addCleanup(shutil.rmtree, tmp, True)
         a = self.stripes()
@@ -1140,21 +1273,33 @@ class LiquifyTests(SimpleTestCase):
 
 
 class LiquifyApiTests(ApiTestBase):
+    """گروهِ آزمون‌های «API مایع‌سازی» — 4 آزمون."""
     def project(self):
+        """پروژه.
+        خروجی: tuple (2 مقدار).
+        فراخوانی‌ها: self.upload، api.post، photo، r.json.
+        """
         (aid,) = self.upload(photo(320, 240))
         r = self.api.post(f"{self.base}/projects/", {"asset": aid, "title": "p", "data": {}}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         return aid, r.json()["project"]
 
     def field_bytes(self, dx_px=0.0, W=320, H=240, gw=16, gh=12):
+        """فیلد (بایت).
+        ورودی: dx_px = 0.0، W = 320، H = 240، gw = 16، gh = 12؛ خروجی: نتیجهٔ encode.
+        """
         f = np.zeros((gh, gw, 2), np.float32)
         f[..., 0] = dx_px / W
         return liquify.encode(f)
 
     def put(self, pid, data, **kw):
+        """قرار دادن.
+        ورودی: pid، data، **kw؛ خروجی: نتیجهٔ put.
+        """
         return self.api.put(f"{self.base}/projects/{pid}/liquify/", data, content_type="application/octet-stream", **kw)
 
     def test_put_get_delete_and_validation(self):
+        """آزمون: put get delete and validation."""
         aid, p = self.project()
         pid = p["id"]
         self.assertIsNone(p.get("liquify"), "بی نقشه ⇒ liquify: null")
@@ -1196,6 +1341,7 @@ class LiquifyApiTests(ApiTestBase):
         self.assertIsNone(self.api.get(f"{self.base}/projects/{pid}/").json()["project"]["liquify"])
 
     def test_gc_keeps_it_and_project_delete_removes_it(self):
+        """آزمون: gc keeps it and project delete removes it."""
         _aid, p = self.project()
         pid = p["id"]
         self.assertEqual(self.put(pid, self.field_bytes(3)).status_code, 200)
@@ -1217,6 +1363,7 @@ class LiquifyApiTests(ApiTestBase):
         self.assertFalse(f.exists())
 
     def test_permissions_other_store(self):
+        """آزمون: permissions other store."""
         from django.contrib.auth import get_user_model
         from rest_framework.test import APIClient
 
@@ -1234,6 +1381,7 @@ class LiquifyApiTests(ApiTestBase):
         self.assertIn(c.delete(url).status_code, (403, 404))
 
     def test_liquify_through_server_ctx_preview_and_edit(self):
+        """آزمون: liquify through server ctx preview and edit."""
         aid, p = self.project()
         pid = p["id"]
         asset = PhotoAsset.objects.get(pk=aid)

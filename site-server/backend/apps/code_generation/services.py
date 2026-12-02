@@ -1,5 +1,10 @@
 # -*- coding: utf-8 -*-
 """کارهای سطحِ بالا روی پروژه: ساختِ قالبِ استاندارد، تولید، وارسی، نسخه، خروجی."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: scaffold_shop، add_view، add_crud، generate، run_checks، migrate، export_zip، force_rmtree و 1 مورد دیگر
+# وابسته به: code_generation.envs، code_generation.generator، code_generation.vcs، projects.models
+# توسط: ai_engine.services، project_importer.importer، projects.api، projects.builder.api، projects.builder.publish
+# آزمون‌ها: projects.tests_builder، projects.tests_data.golden_cases، projects.tests_hosting، projects.tests_styles
 import io
 import os
 import shutil
@@ -108,6 +113,9 @@ CRUD_ORDER = ['list', 'detail', 'create', 'update', 'delete']
 
 
 def _suggest_route(view):
+    """پیشنهادِ مسیر. (داخلی)
+    ورودی: view؛ خروجی: tuple (2 مقدار).
+    """
     pat, nm = ROUTE_SUGGEST[view.kind]
     m = view.model.snake if view.model_id else view.name
     return pat.format(m=m, v=view.name), nm.format(m=m, v=view.name)
@@ -189,12 +197,18 @@ def generate(project, message=None):
 
 
 def _env(project):
+    """محیط. (داخلی)
+    ورودی: project؛ خروجی: نتیجهٔ dict.
+    """
     root = str(project.path)
     return dict(os.environ, PYTHONPATH=root, DJANGO_SETTINGS_MODULE=project.settings_module_name,
                 DJANGO_ALLOWED_HOSTS='*', DJANGO_DEBUG='True', STUDIO_MOUNTED='False')
 
 
 def _run(project, args, timeout):
+    """اجرا. (داخلی)
+    ورودی: project، args، timeout؛ خروجی: نتیجهٔ run.
+    """
     return subprocess.run([envs.python_for(project)] + args, cwd=str(project.path), env=_env(project),
                           capture_output=True, text=True, timeout=timeout, encoding='utf-8', errors='replace')
 
@@ -215,6 +229,10 @@ def run_checks(project):
 
 
 def migrate(project):
+    """مهاجرتِ.
+    ورودی: project؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: vcs.commit، _run.
+    """
     out = []
     for args in (['manage.py', 'makemigrations'], ['manage.py', 'migrate', '--noinput']):
         r = _run(project, args, 300)
@@ -271,6 +289,10 @@ def force_rmtree(path):
     import stat
 
     def _retry(func, p, _exc):
+        """تلاش دوباره برای. (داخلی، تودرتو)
+        ورودی: func، p، _exc.
+        فراخوانی‌ها: os.chmod، func.
+        """
         try:
             os.chmod(p, stat.S_IWRITE)
             func(p)
@@ -281,4 +303,8 @@ def force_rmtree(path):
 
 
 def delete_workspace(project):
+    """حذفِ workspace.
+    ورودی: project.
+    کار: force_rmtree (str (project.path))
+    """
     force_rmtree(str(project.path))

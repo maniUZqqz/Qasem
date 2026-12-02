@@ -7,6 +7,8 @@
   ۳) بستهٔ خودِ سایت موتورِ تازه را دارد (نشانهٔ `nm-seigaiha` که فقط `looks.tsx` می‌نویسد در فایل‌هایِ bundle هست).
 گرهٔ قدیمی که `meta.pack` نمی‌دهد «رد» نمی‌شود، با یادداشت قبول می‌شود (فقط ۱ و ۳ سنجیده شد). نه نوعِ کارِ تازه‌ای هست و نه نصبِ تازه‌ای روی گره.
 قراردادِ هم‌ارزِ بدونِ کد: docs/selftests/motion-looks.md."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: motion، motion.buildlib، motion.runner، motion.selftest
 import json
 from pathlib import Path
 
@@ -27,6 +29,9 @@ ENGINE_MARKER = "nm-seigaiha"
 
 
 def _available(node):
+    """در دسترس. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    """
     caps = node.capabilities or {}
     kinds = caps.get("kinds")
     if not isinstance(kinds, list) or KIND not in kinds:
@@ -62,10 +67,18 @@ def site_pack_version(manifest_path) -> str:
 
 
 def build(ctx):
+    """ساخت.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     return Spec(KIND, dict(PAYLOAD), timeout_s=1200)
 
 
 def check(ctx, job):
+    """بررسی.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.meta، selftest.check، site_engine_has_new_kinds، site_pack_version،
+    Verdict.passed، Verdict.failed.
+    """
     from apps.motion import buildlib, runner, selftest
 
     meta = ctx.meta(job)

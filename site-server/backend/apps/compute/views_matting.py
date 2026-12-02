@@ -1,5 +1,9 @@
 """«جداسازیِ پس‌زمینه» برای کارکنان: وضعیتِ سه مدل روی گره‌ها، دانلود (با زمان‌بندی) و تست. ادیتورِ عکس از خودِ ماژولِ
 `apps.compute.matting` استفاده می‌کند؛ این‌ها همان‌ها را برای پنلِ سرورهای پردازش باز می‌کنند."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: matting_status، matting_download، matting_test
+# وابسته به: compute.matting، compute.models، compute.queue
+# توسط: compute.urls
 from django.shortcuts import get_object_or_404
 from rest_framework import permissions
 from rest_framework.decorators import api_view, permission_classes
@@ -12,6 +16,10 @@ from .models import ComputeJob
 @api_view(["GET"])
 @permission_classes([permissions.IsAdminUser])
 def matting_status(request):
+    """نمای API (تابعی) — متدها: GET: وضعیتِ جداسازی پس‌زمینه. مسیر: /api/v1/compute/matting/.
+    ورودی: request؛ خروجی: Response.
+    برمی‌گرداند: Response (matting.status ())
+    """
     return Response(matting.status())
 
 

@@ -1,5 +1,9 @@
 """Round 6: the render-side parity items — video denoise, frame blending / optical flow, interpret (deinterlace, pixel aspect), the morph-cut approximation,
 reverb / dereverb, the «ambience» track role and ProRes 422 / 4444 with alpha. Real ffmpeg on tiny clips."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: CleanTests، GraphTests، AudioFilterTests، RenderTests
+# وابسته به: content.tests_clipfx_r5، content.tests_editor_modes، services.editing، services.editing.audiofx،
+# services.editing.compose، services.editing.export، services.editing.timeline و 2 مورد دیگر
 import shutil
 import subprocess
 import tempfile
@@ -22,11 +26,16 @@ AUDIO = {"audio_on": True, "has_audio": True}
 
 
 def graph_of(data, **kw):
+    """گراف.
+    ورودی: data، **kw؛ خروجی: نتیجهٔ build_graph.
+    """
     return compose.build_graph(build(data), need_base=True, **kw)
 
 
 class CleanTests(SimpleTestCase):
+    """گروهِ آزمون‌های «پاک‌سازی» — 3 آزمون."""
     def test_denoise_frames_and_interpret_are_clamped_and_neutral_values_vanish(self):
+        """آزمون: denoise frames and interpret are clamped and neutral values vanish."""
         c = build(project([media(denoise={"amount": 7, "mode": "strong"}, frames="flow", interpret={"par": 9, "deinterlace": True})])).tracks[0].clips[0]
         self.assertEqual(c.denoise, {"amount": 1.0, "mode": "strong"})
         self.assertEqual(c.frames, "flow")
@@ -39,6 +48,7 @@ class CleanTests(SimpleTestCase):
         self.assertFalse(c.denoise)
 
     def test_new_audio_settings_and_the_ambience_role(self):
+        """آزمون: new audio settings and the ambience role."""
         a = tl._clean_audio_pro({"reverb": {"on": True, "room": "moon", "mix": 9}, "dereverb": {"on": True, "amount": 0}})
         self.assertEqual(a["reverb"], {"on": True, "room": "small", "mix": 1.0})
         self.assertEqual(a["dereverb"], {"on": True, "amount": 0.1})
@@ -46,18 +56,22 @@ class CleanTests(SimpleTestCase):
         self.assertEqual(tl._clean_audio_pro({"reverb": {"on": False}}), {})
 
     def test_morph_cut_is_a_known_transition(self):
+        """آزمون: morph cut is a known transition."""
         self.assertIn("morphcut", transitions.XFADE)
         self.assertEqual(transitions.xfade_name("morphcut"), "morphcut")
         self.assertIn("morphcut", tl.transitions_all())
 
 
 class GraphTests(SimpleTestCase):
+    """گروهِ آزمون‌های «گراف» — 6 آزمون."""
     def test_denoise_filters(self):
+        """آزمون: denoise filters."""
         self.assertIn("hqdn3d=", graph_of(project([media(denoise={"amount": 0.5, "mode": "fast"})])).graph)
         self.assertIn("nlmeans=", graph_of(project([media(denoise={"amount": 0.5, "mode": "strong"})])).graph)
         self.assertNotIn("hqdn3d", graph_of(project([media()])).graph)
 
     def test_frame_modes_apply_only_to_slowed_clips(self):
+        """آزمون: frame modes apply only to slowed clips."""
         slow = graph_of(project([media(speed=0.5, frames="blend")])).graph
         self.assertIn("minterpolate=fps=12:mi_mode=blend", slow)
         flow = graph_of(project([media(speed=0.5, frames="flow")])).graph
@@ -66,6 +80,7 @@ class GraphTests(SimpleTestCase):
         self.assertNotIn("minterpolate", graph_of(project([media(speed=2.0, frames="flow")])).graph)
 
     def test_optical_flow_is_not_run_in_the_sites_quick_draft_but_says_so(self):
+        """آزمون: optical flow is not run in the sites quick draft but says so."""
         g = graph_of(project([media(speed=0.5, frames="flow")]), flow=False)
         self.assertNotIn("minterpolate", g.graph)
         self.assertTrue(any("اپتیکال‌فلو" in n for n in g.notes), g.notes)
@@ -73,12 +88,14 @@ class GraphTests(SimpleTestCase):
         self.assertIn("mi_mode=blend", blend, "frame blending is cheap and stays")
 
     def test_interpret_deinterlace_and_pixel_aspect(self):
+        """آزمون: interpret deinterlace and pixel aspect."""
         g = graph_of(project([media(interpret={"par": 1.333, "deinterlace": True})])).graph
         self.assertIn("yadif=mode=0", g)
         self.assertIn("scale=trunc(iw*1.333/2)*2:ih", g)
         self.assertNotIn("yadif", graph_of(project([media()])).graph)
 
     def test_morph_cut_builds_an_interpolated_window_and_downgrades_in_the_draft(self):
+        """آزمون: morph cut builds an interpolated window and downgrades in the draft."""
         data = project([media(0, at=0, end=2), media(1, at=2, end=2, transition={"kind": "morphcut", "duration": 0.6})])
         g = graph_of(data)
         self.assertIn("concat=n=2:v=1:a=0", g.graph)
@@ -89,6 +106,7 @@ class GraphTests(SimpleTestCase):
         self.assertTrue(any("برشِ مورف" in n for n in d.notes))
 
     def test_alpha_graph_has_a_transparent_base_and_keeps_alpha(self):
+        """آزمون: alpha graph has a transparent base and keeps alpha."""
         data = project([media(0, at=0, end=2, x=0.1, y=0.1, width=0.5, height=0.5)])
         g = graph_of(data, alpha=True).graph
         self.assertIn("color=c=black@0", g)
@@ -99,12 +117,15 @@ class GraphTests(SimpleTestCase):
 
 
 class AudioFilterTests(SimpleTestCase):
+    """گروهِ آزمون‌های «فیلترِ صدا» — 3 آزمون."""
     def test_reverb_rooms_and_mix(self):
+        """آزمون: reverb rooms and mix."""
         for room, (taps, decays) in audiofx.REVERB_ROOMS.items():
             self.assertEqual(len(taps), len(decays), room)
         self.assertGreater(max(audiofx.REVERB_ROOMS["cathedral"][0]), max(audiofx.REVERB_ROOMS["small"][0]) * 5, "a cathedral rings far longer than a closet")
 
     def test_filters_are_emitted_for_dereverb_and_reverb_in_the_right_order(self):
+        """آزمون: filters are emitted for dereverb and reverb in the right order."""
         out = audiofx.fx_chain({"dereverb": {"on": True, "amount": 0.5}, "reverb": {"on": True, "room": "hall", "mix": 0.4}})
         text = ",".join(out)
         self.assertIn("afftdn=nr=", text)
@@ -114,6 +135,7 @@ class AudioFilterTests(SimpleTestCase):
         self.assertEqual(audiofx.fx_chain({}), [])
 
     def test_a_bigger_mix_makes_louder_taps(self):
+        """آزمون: a bigger mix makes louder taps."""
         low = ",".join(audiofx.fx_chain({"reverb": {"on": True, "room": "small", "mix": 0.1}}))
         high = ",".join(audiofx.fx_chain({"reverb": {"on": True, "room": "small", "mix": 0.9}}))
         self.assertNotEqual(low, high)
@@ -121,35 +143,50 @@ class AudioFilterTests(SimpleTestCase):
 
 @override_settings(MEDIA_ROOT=TEMP)
 class RenderTests(TestCase):
+    """گروهِ آزمون‌های «رندر» — 7 آزمون."""
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ گروهِ آزمون."""
         super().setUpClass()
         if HAVE:
             cls.src = make_video(Path(TEMP) / "p.mp4", size="320x180", seconds=4)
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ گروهِ آزمون."""
         shutil.rmtree(TEMP, ignore_errors=True)
         super().tearDownClass()
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         if not HAVE:
             self.skipTest("ffmpeg نیست")
 
     def render(self, data, name, **kw):
+        """رندر.
+        ورودی: data، name، **kw؛ خروجی: نتیجهٔ render.
+        """
         info = {"path": str(self.src), "kind": "video", "has_audio": True, "duration": 4.0, "width": 320, "height": 180}
         return export.render(tl.from_project(data, lambda ref: dict(info)), Path(TEMP) / name, **kw)
 
     def streams(self, path):
+        """جریان‌ها.
+        ورودی: path؛ خروجی: dict.
+        """
         return {s["codec_type"]: s for s in probe(path)["streams"]}
 
     def frames_unique(self, path):
+        """یکتای فریم‌ها.
+        ورودی: path؛ خروجی: tuple (2 مقدار).
+        اثر: اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: subprocess.run، np.frombuffer، np.mean.
+        """
         raw = subprocess.run([FFMPEG, "-v", "error", "-i", str(path), "-vf", "scale=32:18", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
         n = len(raw) // (32 * 18)
         arr = np.frombuffer(raw, dtype=np.uint8).reshape(n, 18, 32)
         return n, sum(1 for i in range(1, n) if float(np.mean(np.abs(arr[i].astype(float) - arr[i - 1]))) > 0.01)
 
     def test_slow_motion_with_blending_and_optical_flow_makes_new_frames(self):
+        """آزمون: slow motion with blending and optical flow makes new frames."""
         plain = self.render(project([media(speed=0.4, end=1.0)]), "s0.mp4", quality="final")
         flow = self.render(project([media(speed=0.4, end=1.0, frames="flow")]), "s1.mp4", quality="final")
         blend = self.render(project([media(speed=0.4, end=1.0, frames="blend")]), "s2.mp4", quality="final")
@@ -161,16 +198,19 @@ class RenderTests(TestCase):
         self.assertGreater(changes2, changes0 + 3)
 
     def test_denoise_interpret_and_morph_render(self):
+        """آزمون: denoise interpret and morph render."""
         out = self.render(project([media(0, at=0, end=1.5, denoise={"amount": 0.6}, interpret={"par": 1.0, "deinterlace": True}),
                                    media(1, at=1.5, end=1.5, transition={"kind": "morphcut", "duration": 0.6})]), "m.mp4", quality="final")
         self.assertAlmostEqual(float(probe(out)["format"]["duration"]), 3.0, delta=0.4)
         self.assertEqual(self.streams(out)["video"]["codec_name"], "h264")
 
     def test_pixel_aspect_widens_a_stretched_picture(self):
+        """آزمون: pixel aspect widens a stretched picture."""
         wide = self.render(project([media(fit="stretch", interpret={"par": 2.0, "deinterlace": False})]), "par.mp4", quality="draft")
         self.assertEqual(self.streams(wide)["video"]["codec_name"], "h264")
 
     def test_prores_422_in_a_mov_with_pcm_sound(self):
+        """آزمون: prores 422 in a mov with pcm sound."""
         out = self.render(project([media(end=1.5, **AUDIO)]), "pr.mov", quality="final", export={"codec": "prores"})
         s = self.streams(out)
         self.assertEqual(s["video"]["codec_name"], "prores")
@@ -178,6 +218,7 @@ class RenderTests(TestCase):
         self.assertEqual(Path(out).suffix, ".mov")
 
     def test_prores_4444_keeps_a_transparent_background(self):
+        """آزمون: prores 4444 keeps a transparent background."""
         data = project([media(0, at=0, end=1.5, x=0.0, y=0.0, width=0.5, height=0.5, audio_on=False, has_audio=False)])
         out = self.render(data, "pa.mov", quality="final", export={"codec": "prores4444"})
         v = self.streams(out)["video"]
@@ -190,12 +231,14 @@ class RenderTests(TestCase):
         self.assertLess(float(a[30, 58]), 20, "outside the clip: transparent")
 
     def test_prores_in_slices_matches(self):
+        """آزمون: prores in slices matches."""
         out = self.render(project([media(i, at=i * 0.5, end=0.5, **AUDIO) for i in range(6)]), "ps.mov", quality="final", export={"codec": "prores"}, slice_budget=1)
         s = self.streams(out)
         self.assertEqual((s["video"]["codec_name"], s["audio"]["codec_name"]), ("prores", "pcm_s16le"))
         self.assertAlmostEqual(float(probe(out)["format"]["duration"]), 3.0, delta=0.4)
 
     def test_reverb_and_dereverb_render(self):
+        """آزمون: reverb and dereverb render."""
         data = project([media(0, end=1.5, **AUDIO, audio={"reverb": {"on": True, "room": "hall", "mix": 0.5}, "dereverb": {"on": True, "amount": 0.4}})])
         out = self.render(data, "rv.mp4", quality="final")
         self.assertEqual(self.streams(out)["audio"]["codec_name"], "aac")

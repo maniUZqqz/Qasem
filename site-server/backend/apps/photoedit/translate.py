@@ -12,6 +12,13 @@
 بدونِ Django مگر در ``get_provider`` / ``cache_root``؛ مترجم و پوشهٔ کَش تزریق‌پذیرند تا آزمون هرگز به هوشِ مصنوعیِ واقعی
 نرسد (``translate(text, provider=fake)``).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: TranslateError، Unavailable، Failed، Translation، normalize، for_model، needs_translation، key_for،
+# valid_english، clean_english، check_output، cache_root و 11 مورد دیگر
+# وابسته به: services.ai، services.ai.gateway، services.ai.priority
+# توسط: brandchar.concepts، brandchar.persona_ai، design_studio.ai، ideabank.ai، photoedit.services، photoedit.tasks،
+# photoedit.views و 2 مورد دیگر
+# آزمون‌ها: photoedit.tests_translate، thumbs.tests_openfix
 from __future__ import annotations
 
 import hashlib
@@ -91,6 +98,7 @@ class Failed(TranslateError):
 
 @dataclass
 class Translation:
+    """ساختارِ داده (dataclass) «ترجمه»؛ فیلدها: fa، en، source، via، model، label، cached."""
     fa: str
     en: str
     source: str = "auto"          # auto (مترجم) | cache | user
@@ -100,6 +108,9 @@ class Translation:
     cached: bool = False
 
     def as_dict(self) -> dict:
+        """به‌عنوان دیکشنری.
+        خروجی: dict.
+        """
         return {"fa": self.fa, "en": self.en, "source": self.source, "via": self.via, "model": self.model,
                 "label": self.label, "cached": self.cached}
 
@@ -114,6 +125,10 @@ def normalize(text) -> str:
 
 
 def for_model(text: str) -> str:
+    """برای مدل.
+    ورودی: text: str؛ خروجی: str.
+    برمی‌گرداند: normalize (text).translate (_DIGITS)
+    """
     return normalize(text).translate(_DIGITS)
 
 
@@ -173,12 +188,16 @@ def check_output(out, src) -> tuple[bool, str]:
 
 
 def _words(text) -> set:
+    """کلمه‌ها. (داخلی)
+    ورودی: text؛ خروجی: set.
+    """
     return set(normalize(text).replace("‌", " ").split())
 
 
 # ───────────────────────────── کَش (فایل؛ وب و celery هر دو می‌بینند)
 
 def cache_root():
+    """ریشهٔ کش."""
     from django.conf import settings
 
     base = getattr(settings, "NM_DATA_DIR", None) or Path(settings.MEDIA_ROOT).parent
@@ -186,12 +205,19 @@ def cache_root():
 
 
 def _dir(store) -> Path:
+    """پوشه. (داخلی)
+    ورودی: store؛ خروجی: Path.
+    """
     d = cache_root() / f"s{getattr(store, 'pk', store) or 0}"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
 
 def _read(path: Path):
+    """خواندن. (داخلی)
+    ورودی: path: Path.
+    فراخوانی‌ها: path.read_text.
+    """
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else None
@@ -200,12 +226,19 @@ def _read(path: Path):
 
 
 def _write(path: Path, data: dict) -> None:
+    """نوشتن. (داخلی)
+    ورودی: path: Path، data: dict.
+    """
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, path)
 
 
 def cache_get(store, text) -> Translation | None:
+    """گرفتنِ کش.
+    ورودی: store، text؛ خروجی: Translation | None.
+    فراخوانی‌ها: _read، Translation، _dir، valid_english، normalize، key_for.
+    """
     rec = _read(_dir(store) / f"{key_for(text)}.json")
     if not rec or rec.get("v") != VERSION or not valid_english(rec.get("en")):
         return None
@@ -214,6 +247,11 @@ def cache_get(store, text) -> Translation | None:
 
 
 def cache_put(store, text, tr: Translation) -> None:
+    """قرار دادنِ کش.
+    ورودی: store، text، tr: Translation.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: _dir، _write، old.unlink، logger.info، normalize،
+    d.glob.
+    """
     try:
         d = _dir(store)
         _write(d / f"{key_for(text)}.json", {"v": VERSION, "fa": normalize(text), "en": tr.en, "via": tr.via, "model": tr.model,
@@ -232,10 +270,18 @@ def remember_user(store, text, en) -> None:
 
 
 def state_get(store, text) -> dict | None:
+    """گرفتنِ وضعیت.
+    ورودی: store، text؛ خروجی: dict | None.
+    برمی‌گرداند: _read (_dir (store) / f'state-{key_for (text)}.json')
+    """
     return _read(_dir(store) / f"state-{key_for(text)}.json")
 
 
 def state_put(store, text, data: dict) -> None:
+    """قرار دادنِ وضعیت.
+    ورودی: store، text، data: dict.
+    فراخوانی‌ها: _write، _dir، key_for.
+    """
     try:
         _write(_dir(store) / f"state-{key_for(text)}.json", {**data, "t": time.time()})
     except OSError:
@@ -243,6 +289,10 @@ def state_put(store, text, data: dict) -> None:
 
 
 def state_clear(store, text) -> None:
+    """پاک کردنِ وضعیت.
+    ورودی: store، text.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: unlink، _dir، key_for.
+    """
     try:
         (_dir(store) / f"state-{key_for(text)}.json").unlink(missing_ok=True)
     except OSError:
@@ -277,6 +327,10 @@ def explain(exc: Exception) -> str:
 
 
 def _describe(provider) -> dict:
+    """توصیف. (داخلی)
+    ورودی: provider؛ خروجی: dict.
+    فراخوانی‌ها: fn.
+    """
     fn = getattr(provider, "describe", None)
     if callable(fn):
         try:
@@ -288,6 +342,9 @@ def _describe(provider) -> dict:
 
 
 def _ask(provider, src: str, retry: bool) -> str:
+    """پرسیدن. (داخلی)
+    ورودی: provider، src: str، retry: bool؛ خروجی: str.
+    """
     prompt = f"Persian: {for_model(src)}\nEnglish:" + (RETRY_HINT if retry else "")
     out = provider.generate(prompt, system=SYSTEM, temperature=TEMPERATURE, num_predict=NUM_PREDICT, timeout=CALL_TIMEOUT)
     return out if isinstance(out, str) else str(out or "")
@@ -339,6 +396,10 @@ def translate(text, *, store=None, provider=None, use_cache: bool = True) -> Tra
 # ───────────────────────────── پیش‌نمایشِ بی‌انتظار (پنل)
 
 def _preview_dict(fa: str, state: str, **extra) -> dict:
+    """پیش‌نمایش (دیکشنری). (داخلی)
+    ورودی: fa: str، state: str، **extra؛ خروجی: dict.
+    برمی‌گرداند: {'fa': fa, **extra, 'state': state, 'needed': state != 'none'}
+    """
     return {"fa": fa, **extra, "state": state, "needed": state != "none"}
 
 

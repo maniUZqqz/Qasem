@@ -5,6 +5,10 @@
 
 گره خاموش باشد کارها در صف می‌مانند و با روشن‌شدنش خودکار انجام می‌شوند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: step
+# وابسته به: looks.samples، looks.selftest
+# آزمون‌ها: looks.tests_samples
 from __future__ import annotations
 
 import logging
@@ -16,6 +20,10 @@ logger = logging.getLogger(__name__)
 
 @shared_task(name="apps.looks.tasks.step", ignore_result=True, soft_time_limit=120)
 def step() -> dict:
+    """تسکِ Celery: مرحله. زمان‌بندی (beat): هر 5 دقیقه.
+    خروجی: dict.
+    فراخوانی‌ها: shared_task، samples.auto_step، selftest.auto_step، logger.warning.
+    """
     out: dict = {}
     for name in ("samples", "selftest"):
         try:

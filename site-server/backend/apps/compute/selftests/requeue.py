@@ -1,6 +1,8 @@
 """پس از قبولیِ یک آزمون، کارهای قبلاً ناموفقِ همان قابلیت — که به‌خاطرِ سرور شکست خورده بودند — خودکار دوباره به صف می‌روند
 (مثلاً هفت صدای MOSS ِ چغر، کارهای FLUX و Wan). فقط خطاهایی که از سرورِ پردازش بوده‌اند؛ خطای واقعیِ خودِ کار (متنِ خالی…)
 و لغوِ کاربر دست نمی‌خورد. هر کار حداکثر دو بار از این راه برمی‌گردد تا حلقه نشود."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: compute.models، compute.queue
 from __future__ import annotations
 
 import logging
@@ -40,6 +42,11 @@ def node_reason(job) -> bool:
 
 
 def candidates(kinds, match=None, days: int = LOOKBACK_DAYS, limit: int = LIMIT):
+    """نامزد‌ها.
+    ورودی: kinds، match = None، days: int = LOOKBACK_DAYS، limit: int = LIMIT؛ خروجی: مقدارِ
+    out.
+    مدل‌ها: RequeueRecord، ComputeJob؛ فراخوانی‌ها: node_reason.
+    """
     from ..models import ComputeJob, RequeueRecord
 
     since = timezone.now() - timedelta(days=days)

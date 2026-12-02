@@ -4,6 +4,11 @@
 * ``product()`` — بطری/جعبهٔ ساده با درخشش (RGBA) برای «محصول».
 * ``scene()``   — عکسِ منظرهٔ ساختگی (RGB) برای زمینهٔ عکس.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: person، product، scene
+# وابسته به: thumbs.primitives
+# توسط: thumbs.services
+# آزمون‌ها: thumbs.tests_api، thumbs.tests_fixes، thumbs.tests_render
 from __future__ import annotations
 
 import math
@@ -16,6 +21,12 @@ from . import primitives as P
 
 def person(size: tuple[int, int] = (640, 820), skin: str = "#f2c29b", shirt: str = "#2563eb", hair: str = "#2b1d14",
            mood: str = "happy") -> Image.Image:
+    """تابعِ «person».
+    ورودی: size: tuple[int, int] = …، skin: str = «#f2c29b»، shirt: str = «#2563eb»، hair: str =
+    «#2b1d14»، mood: str = «happy»؛ خروجی: Image.Image.
+    فراخوانی‌ها: Image.new، ImageDraw.Draw، d.ellipse، d.rectangle، d.rounded_rectangle،
+    d.chord.
+    """
     W, H = size
     k = 3
     big = Image.new("RGBA", (W * k, H * k), (0, 0, 0, 0))
@@ -58,6 +69,12 @@ def person(size: tuple[int, int] = (640, 820), skin: str = "#f2c29b", shirt: str
 
 
 def product(size: tuple[int, int] = (520, 760), color: str = "#e11d48", cap: str = "#111827") -> Image.Image:
+    """محصول.
+    ورودی: size: tuple[int, int] = …، color: str = «#e11d48»، cap: str = «#111827»؛ خروجی:
+    Image.Image.
+    فراخوانی‌ها: Image.new، ImageDraw.Draw، d.rounded_rectangle، big.resize، rounded_rectangle،
+    out.getchannel.
+    """
     W, H = size
     k = 3
     big = Image.new("RGBA", (W * k, H * k), (0, 0, 0, 0))
@@ -79,6 +96,12 @@ def product(size: tuple[int, int] = (520, 760), color: str = "#e11d48", cap: str
 
 def scene(size: tuple[int, int] = (1280, 800), seed: int = 4, palette: tuple[str, str, str] = ("#0ea5e9", "#a7f3d0", "#f59e0b")
           ) -> Image.Image:
+    """صحنه.
+    ورودی: size: tuple[int, int] = …، seed: int = 4، palette: tuple[str, str, str] = …؛ خروجی:
+    Image.Image.
+    فراخوانی‌ها: random.Random، convert، ImageDraw.Draw، d.ellipse، d.polygon،
+    ImageFilter.GaussianBlur.
+    """
     rnd = random.Random(seed)
     W, H = size
     img = P.gradient(size, [(0.0, palette[0]), (0.55, palette[1]), (1.0, palette[2])], 90).convert("RGBA")

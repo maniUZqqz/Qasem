@@ -1,5 +1,9 @@
 # -*- coding: utf-8 -*-
 """«امشب: روشن کردنِ سرورِ پردازش» (tonight.py + views_tonight.py) و خودترمیمی (heal.py)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: TonightBase، PlanTests، OffBeforeTests، LiveTests، ApiTests، HealTests
+# وابسته به: compute.heal، compute.models، compute.models_platform، compute.tonight، compute.updates، jobs.models،
+# products.models و 1 مورد دیگر
 import json
 import shutil
 import tempfile
@@ -23,6 +27,9 @@ User = get_user_model()
 
 
 def caps(**over):
+    """توانایی‌ها.
+    ورودی: **over؛ خروجی: مقدارِ base.
+    """
     base = {"agent": "2.34", "commands": ["status", "update", "restart", "build", "logs", "bootstrap"], "ollama": True, "comfyui": True,
             "ollama_models": ["qwen3:8b", "qwq:32b", "qwen3-vl:30b", "qwen3-coder:30b"], "code": {"version": "2.34", "id": "x"}}
     base.update(over)
@@ -30,17 +37,26 @@ def caps(**over):
 
 
 def boot(features):
+    """تابعِ «boot».
+    ورودی: features؛ خروجی: dict با کلیدهای v/features/summary/blocked_kinds.
+    """
     return {"v": 1, "features": features, "summary": {}, "blocked_kinds": {}}
 
 
 def feat(state, title="ویژگی", kinds=(), items=None):
+    """تابعِ «feat».
+    ورودی: state، title = «ویژگی»، kinds = …، items = None؛ خروجی: dict با کلیدهای
+    title/state/kinds/applicable/why/items.
+    """
     return {"title": title, "state": state, "kinds": list(kinds), "applicable": True, "why": "",
             "items": items or [{"id": "pip", "type": "pip", "title": "نصبِ بسته‌ها", "state": state, "progress": 0.4 if state == "installing" else None,
                                 "detail": "downloading x" if state == "installing" else "", "error": "no space left" if state == "failed" else "", "tail": [], "tries": 1}]}
 
 
 class TonightBase(TestCase):
+    """گروهِ آزمونِ «پایهٔ امشب»."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.tmp = Path(tempfile.mkdtemp(prefix="nm-tonight-"))
         ctx = override_settings(NM_DATA_DIR=self.tmp, IS_TEST=True)
         ctx.enable()
@@ -51,11 +67,16 @@ class TonightBase(TestCase):
         self.addCleanup(self.latest.stop)
 
     def node(self, online=True, name="DESKTOP-EAFBTGQ", **c):
+        """گره.
+        ورودی: online = True، name = «DESKTOP-EAFBTGQ»، **c؛ خروجی: نتیجهٔ create.
+        """
         return ComputeNode.objects.create(name=name, capabilities=caps(**c) if c.get("agent", True) else c, last_seen=timezone.now() if online else timezone.now() - timedelta(days=5))
 
 
 class PlanTests(TonightBase):
+    """گروهِ آزمون‌های «برنامه» — 1 آزمون."""
     def test_every_requirements_file_is_in_the_plan_in_install_order_with_declared_sizes(self):
+        """آزمون: every requirements file is in the plan in install order with declared sizes."""
         plan = tonight.planned_features()
         names = {f["feature"] for f in plan}
         on_disk = {p.stem for p in (U.source_dir() / "requirements.d").glob("*.json")}
@@ -66,13 +87,16 @@ class PlanTests(TonightBase):
 
 
 class OffBeforeTests(TonightBase):
+    """گروهِ آزمون‌های «off پیش از» — 3 آزمون."""
     def test_no_node_at_all(self):
+        """آزمون: no node at all."""
         r = tonight.build()
         self.assertEqual(r["phase"], "off")
         self.assertEqual(r["steps"][0]["state"], "fail")
         self.assertTrue(r["checklist"])
 
     def test_offline_node_shows_the_checklist_and_the_planned_installs(self):
+        """آزمون: offline node shows the checklist and the planned installs."""
         self.node(online=False, agent="2.10", code={"version": "2.10", "id": "old"})
         r = tonight.build()
         self.assertEqual(r["phase"], "off")
@@ -88,6 +112,7 @@ class OffBeforeTests(TonightBase):
         self.assertEqual(steps["installs"]["state"], "todo")
 
     def test_auto_update_off_is_called_out_in_the_checklist(self):
+        """آزمون: auto update off is called out in the checklist."""
         self.node(online=False)
         cfg = ComputeSettings.get()
         cfg.auto_update = False
@@ -97,7 +122,9 @@ class OffBeforeTests(TonightBase):
 
 
 class LiveTests(TonightBase):
+    """گروهِ آزمون‌های «زنده» — 8 آزمون."""
     def test_online_old_agent_is_in_the_update_phase_and_nothing_else_runs(self):
+        """آزمون: online old agent is in the update phase and nothing else runs."""
         n = self.node(agent="2.10", code={"version": "2.10", "id": "old"}, commands=["status", "update", "restart", "build", "logs"])
         r = tonight.build(n.pk)
         self.assertEqual(r["phase"], "update")
@@ -108,6 +135,7 @@ class LiveTests(TonightBase):
         self.assertIn("۲.۳۴", upd["detail"])
 
     def test_installs_show_progress_and_a_failed_item_turns_the_whole_step_red_with_a_retry(self):
+        """آزمون: installs show progress and a failed item turns the whole step red with a retry."""
         n = self.node(bootstrap=boot({"asr-gpu": feat("installing", "تشخیص گفتار"), "crawl": feat("ready", "مشتری‌یاب"), "pron": feat("failed", "تلفظ", kinds=["voice.pron_eval"])}))
         r = tonight.build(n.pk)
         head = [s for s in r["steps"] if s["key"] == "installs"][0]
@@ -121,12 +149,14 @@ class LiveTests(TonightBase):
         self.assertAlmostEqual(rows["asr-gpu"]["progress"], 0.4)
 
     def test_installs_in_progress_without_failures(self):
+        """آزمون: installs in progress without failures."""
         n = self.node(bootstrap=boot({"asr-gpu": feat("installing"), "crawl": feat("ready")}))
         r = tonight.build(n.pk)
         self.assertEqual([s for s in r["steps"] if s["key"] == "installs"][0]["state"], "doing")
         self.assertEqual(r["phase"], "installs")
 
     def test_self_installing_extras_are_shown_too(self):
+        """آزمون: self installing extras are shown too."""
         n = self.node(bootstrap=boot({"crawl": feat("ready")}), motion={"state": "installing", "message": "دانلودِ بستهٔ رندرر", "progress": 0.5},
                       brandchar={"ready": False, "note": "FLUX پیدا نشد"}, comfyui=False)
         r = tonight.build(n.pk)
@@ -140,6 +170,7 @@ class LiveTests(TonightBase):
         self.assertEqual([s for s in r["steps"] if s["key"] == "installs"][0]["state"], "doing")
 
     def test_selftests_group_by_feature_and_failures_carry_the_reason(self):
+        """آزمون: selftests group by feature and failures carry the reason."""
         n = self.node(bootstrap=boot({"crawl": feat("ready")}))
         run = SelfTestRun.objects.create(node=n, trigger="version", agent_version="2.34")
         for key, state, detail in (("echo", "PASSED", "رفت‌وبرگشت"), ("gpu", "FAILED", "nvidia-smi کارت را نمی‌بیند"), ("ollama_text", "RUNNING", ""), ("ollama_vision", "PENDING", ""),
@@ -156,6 +187,7 @@ class LiveTests(TonightBase):
         self.assertEqual(head["state"], "doing")
 
     def test_queue_rows_show_what_runs_by_itself_and_what_failed(self):
+        """آزمون: queue rows show what runs by itself and what failed."""
         n = self.node(bootstrap=boot({}))
         ComputeJob.objects.create(kind="echo", state=ComputeJob.State.QUEUED, queued_at=timezone.now())
         ComputeJob.objects.create(kind="comfy.graph", state=ComputeJob.State.FAILED, finished_at=timezone.now(), error="x")
@@ -167,6 +199,7 @@ class LiveTests(TonightBase):
         self.assertIn("کار با آمدنِ گره اجرا می‌شود", kinds["echo"]["detail"])
 
     def test_models_row_follows_the_owners_models_without_changing_them(self):
+        """آزمون: models row follows the owners models without changing them."""
         n = self.node()
         r = tonight.build(n.pk)
         models = [s for s in r["steps"] if s["key"] == "models"][0]
@@ -177,6 +210,7 @@ class LiveTests(TonightBase):
         self.assertEqual(text["model"], "qwen3:8b", "gemma3:12b is not installed: the chain picks the owner's qwen3:8b")
 
     def test_everything_green_is_done(self):
+        """آزمون: everything green is done."""
         n = self.node(bootstrap=boot({"crawl": feat("ready")}))
         run = SelfTestRun.objects.create(node=n, trigger="version", agent_version="2.34", state=SelfTestRun.State.FINISHED)
         SelfTestResult.objects.create(run=run, key="echo", label="echo", state="PASSED")
@@ -187,7 +221,9 @@ class LiveTests(TonightBase):
 
 
 class ApiTests(TonightBase):
+    """گروهِ آزمون‌های «API» — 3 آزمون."""
     def test_staff_only(self):
+        """آزمون: staff only."""
         self.node()
         u = User.objects.create_user("plain", password="x")
         c = APIClient()
@@ -202,6 +238,7 @@ class ApiTests(TonightBase):
         self.assertEqual(len(r.json()["steps"]), 7)
 
     def test_retry_actions_use_the_existing_tools(self):
+        """آزمون: retry actions use the existing tools."""
         n = self.node()
         s = APIClient()
         s.force_authenticate(User.objects.create_user("st", password="x", is_staff=True))
@@ -222,6 +259,7 @@ class ApiTests(TonightBase):
         self.assertIn("خاموش", r.json()["message"])
 
     def test_selftest_retry_refuses_an_offline_node(self):
+        """آزمون: selftest retry refuses an offline node."""
         n = self.node(online=False)
         out = tonight.retry("selftest", n.pk)
         self.assertFalse(out["ok"])
@@ -231,7 +269,9 @@ class ApiTests(TonightBase):
 # ───────────────────────────── خودترمیمی
 
 class HealTests(TestCase):
+    """گروهِ آزمون‌های «ترمیم» — 4 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         from apps.jobs.models import Job
         from apps.products.models import Product
 
@@ -243,11 +283,15 @@ class HealTests(TestCase):
         self.p3 = Product.objects.create(store=self.store, name="هرگز تحلیل نخواسته", is_available=True)
 
     def job(self, product, state, hours_ago=1):
+        """کار.
+        ورودی: product، state، hours_ago = 1؛ خروجی: مقدارِ j.
+        """
         j = self.Job.objects.create(store=self.store, type=self.Job.Type.PRODUCT_ANALYSIS, state=state, context={"product_id": product.pk})
         self.Job.objects.filter(pk=j.pk).update(updated_at=timezone.now() - timedelta(hours=hours_ago))
         return j
 
     def test_only_products_that_asked_once_and_lost_it_are_orphans(self):
+        """آزمون: only products that asked once and lost it are orphans."""
         self.job(self.p1, self.Job.State.FAILED)                      # asked, failed (server restart) -> orphan
         self.job(self.p2, self.Job.State.QUEUED)                      # a live job -> not an orphan
         names = [p.pk for p in heal.orphaned_products()]
@@ -255,6 +299,7 @@ class HealTests(TestCase):
         self.assertNotIn(self.p3.pk, names, "a product nobody asked to analyse is never analysed behind the owner's back")
 
     def test_a_product_that_failed_twice_recently_is_left_alone(self):
+        """آزمون: a product that failed twice recently is left alone."""
         self.job(self.p1, self.Job.State.FAILED, 1)
         self.job(self.p1, self.Job.State.FAILED, 2)
         self.assertEqual(heal.orphaned_products(), [])
@@ -262,6 +307,7 @@ class HealTests(TestCase):
         self.assertEqual([p.pk for p in heal.orphaned_products()], [self.p1.pk])
 
     def test_requeue_needs_an_online_ollama_node_and_a_real_queue(self):
+        """آزمون: requeue needs an online ollama node and a real queue."""
         self.job(self.p1, self.Job.State.FAILED)
         with override_settings(CELERY_TASK_ALWAYS_EAGER=False), mock.patch("apps.jobs.services.dispatch_job", return_value=None) as dispatch:
             self.assertEqual(heal.requeue_analysis(), 0, "no node online")
@@ -273,6 +319,7 @@ class HealTests(TestCase):
         self.assertEqual(new.context["product_id"], self.p1.pk)
 
     def test_at_most_two_live_analyses_at_once(self):
+        """آزمون: at most two live analyses at once."""
         for p in (self.p2, self.p3):
             self.job(p, self.Job.State.QUEUED)
         self.job(self.p1, self.Job.State.FAILED)

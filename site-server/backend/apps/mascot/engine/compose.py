@@ -7,6 +7,14 @@ carries the store name and the lock version. The video clips of InstAI (puppet r
 
 همهٔ تابع‌ها خالص‌اند: ورودی spec/dict و (اختیاری) لوگو، خروجی PIL.Image؛ بدونِ دیتابیس و بدونِ GPU.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: size_of، contrast، actor_defaults، compose_still، figure_layer، qa_layer، sticker، model_sheet و 2 مورد
+# دیگر
+# وابسته به: mascot.engine.parts، mascot.engine.poses، mascot.engine.scenes، mascot.engine.spec، mascot.engine.stage،
+# mascot.engine.text
+# توسط: brandchar.engine.render، brandchar.engine.sheet، brandchar.management.commands.brandchar_chagher،
+# brandchar.services، brandchar.templates، mascot.management.commands.mascot_demo، mascot.selftest و 1 مورد دیگر
+# آزمون‌ها: brandchar.tests_engine، mascot.tests_api، mascot.tests_engine، mascot.tests_integration
 from __future__ import annotations
 
 import math
@@ -30,6 +38,9 @@ BUBBLE_KINDS = {"say": "گفتار", "think": "فکر", "shout": "فریاد"}
 
 
 def size_of(key: str | None) -> tuple[int, int]:
+    """اندازه.
+    ورودی: key: str | None؛ خروجی: tuple[int, int].
+    """
     d = SIZES.get(key or DEFAULT_SIZE) or SIZES[DEFAULT_SIZE]
     return d["w"], d["h"]
 
@@ -37,12 +48,22 @@ def size_of(key: str | None) -> tuple[int, int]:
 # ------------------------------------------------------------------ colours
 
 def _rgb(h: str) -> tuple[int, int, int]:
+    """تابعِ «rgb». (داخلی)
+    ورودی: h: str؛ خروجی: tuple[int, int, int].
+    """
     h = h.lstrip("#")
     return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
 
 def _lum(c: tuple) -> float:
+    """روشنایی. (داخلی)
+    ورودی: c: tuple؛ خروجی: float.
+    فراخوانی‌ها: ch.
+    """
     def ch(v):
+        """تابعِ «ch». (تودرتو)
+        ورودی: v.
+        """
         v /= 255
         return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
 
@@ -50,12 +71,20 @@ def _lum(c: tuple) -> float:
 
 
 def contrast(a: tuple, b: tuple) -> float:
+    """کنتراست.
+    ورودی: a: tuple، b: tuple؛ خروجی: float.
+    """
     la, lb = _lum(a), _lum(b)
     hi, lo = max(la, lb), min(la, lb)
     return (hi + 0.05) / (lo + 0.05)
 
 
 def _ink_on(bg: tuple) -> str:
+    """ink روی. (داخلی)
+    ورودی: bg: tuple؛ خروجی: str.
+    برمی‌گرداند: '#ffffff' if contrast ((255, 255, 255), bg) >= contrast ((20, 24, 34), bg) else
+    '#141822'
+    """
     return "#ffffff" if contrast((255, 255, 255), bg) >= contrast((20, 24, 34), bg) else "#141822"
 
 
@@ -98,6 +127,10 @@ def _bubble(canvas: Image.Image, head: tuple[float, float, float], txt: str, kin
     lw = max(2, int(5 * f * ss))
 
     def S_(pts):
+        """تابعِ «s». (تودرتو)
+        ورودی: pts؛ خروجی: list.
+        برمی‌گرداند: [(x * ss, y * ss) for (x, y) in pts]
+        """
         return [(x * ss, y * ss) for x, y in pts]
 
     if kind == "shout":
@@ -154,6 +187,10 @@ def _caption_layout(size: tuple[int, int], txt: str, position: str, brand: list[
 
 
 def _caption_draw(canvas: Image.Image, lay: dict) -> tuple[int, int, int, int]:
+    """ترسیمِ زیرنویس. (داخلی)
+    ورودی: canvas: Image.Image، lay: dict؛ خروجی: tuple[int, int, int, int].
+    فراخوانی‌ها: canvas.alpha_composite، place، text._blit، Image.new، text.typo.
+    """
     w, _h = canvas.size
     y0, y1 = lay["y0"], lay["y1"]
     canvas.alpha_composite(Image.new("RGBA", (w, int(y1 - y0)), lay["bg"] + (236,)), (0, int(y0)))
@@ -165,6 +202,9 @@ def _caption_draw(canvas: Image.Image, lay: dict) -> tuple[int, int, int, int]:
 # ------------------------------------------------------------------ stills
 
 def actor_defaults(size_key: str, position: str = "center") -> dict:
+    """پیش‌فرض‌های بازیگر.
+    ورودی: size_key: str، position: str = «center»؛ خروجی: dict.
+    """
     lay = SIZES.get(size_key) or SIZES[DEFAULT_SIZE]
     return {"x": POSITIONS.get(position, 0.5), "y": lay["figure"]["y"], "height": lay["figure"]["height"]}
 
@@ -267,6 +307,12 @@ def sticker(spec: dict, *, pose: str = "stand", expression: str = "happy", prop:
 
 def _cell(spec: dict, size: tuple[int, int], *, expression: str = "neutral", pose: str = "stand", flip: bool = False, zoom_head: bool = False,
           logo: Image.Image | None = None, prop: str | None = None) -> Image.Image:
+    """سلول. (داخلی)
+    ورودی: spec: dict، size: tuple[int, int]، expression: str = «neutral»، pose: str = «stand»،
+    flip: bool = False، zoom_head: bool = False، logo: Image.Image | None = None، …؛ خروجی:
+    Image.Image.
+    فراخوانی‌ها: stage.render_actor.
+    """
     w, h = size
     if zoom_head:
         px = (w * 0.62) / 156
@@ -291,6 +337,10 @@ def model_sheet(spec: dict, *, title: str = "", store_name: str = "", version: i
         text.draw_text(sheet, store_name, (W // 2, 36), 36, fill="#c8cedc", anchor="ma", max_w=500)
 
     def label(x, y, txt, px=30, anchor="ma"):
+        """برچسب. (تودرتو)
+        ورودی: x، y، txt، px = 30، anchor = «ma».
+        کار: text.draw_text (sheet, txt, (x, y), px, fill='#3c404c', anchor=anchor, max_w=600)
+        """
         text.draw_text(sheet, txt, (x, y), px, fill="#3c404c", anchor=anchor, max_w=600)
 
     for i, flip in enumerate((False, True)):
@@ -341,6 +391,10 @@ def model_sheet(spec: dict, *, title: str = "", store_name: str = "", version: i
 
 
 def _fa_digits(v) -> str:
+    """رقم‌های فارسی. (داخلی)
+    ورودی: v؛ خروجی: str.
+    برمی‌گرداند: str (v).translate (str.maketrans ('0123456789', '۰۱۲۳۴۵۶۷۸۹'))
+    """
     return str(v).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
 
 

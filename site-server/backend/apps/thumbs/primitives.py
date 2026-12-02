@@ -3,6 +3,10 @@
 همه با Pillow + numpy (+ cv2 اگر باشد؛ وگرنه جایگزینِ Pillow). بدونِ Django و بدونِ شبکه ⇒ آزمون‌پذیر و سریع.
 مختصات و اندازه‌ها پیکسل‌اند؛ مقیاس‌دادن (پیش‌نمایش ⇄ خروجیِ کامل) کارِ لایهٔ بالاتر (``render.Ctx``) است.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Composer، rgb، rgba، lerp_hex، gradient، radial، glow_blob، rays، halftone و 25 مورد دیگر
+# توسط: thumbs.cutout، thumbs.fixtures، thumbs.render، thumbs.services، thumbs.shapes، thumbs.styles، thumbs.typo
+# آزمون‌ها: thumbs.tests_fixes
 from __future__ import annotations
 
 import math
@@ -20,16 +24,25 @@ except Exception:  # noqa: BLE001
 # ───────────────────────────── رنگ
 
 def rgb(h: str) -> tuple[int, int, int]:
+    """تابعِ «rgb».
+    ورودی: h: str؛ خروجی: tuple[int, int, int].
+    """
     h = h.lstrip("#")
     return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
 
 def rgba(h: str, a: int = 255) -> tuple[int, int, int, int]:
+    """تابعِ «rgba».
+    ورودی: h: str، a: int = 255؛ خروجی: tuple[int, int, int, int].
+    """
     r, g, b = rgb(h)
     return r, g, b, max(0, min(255, int(a)))
 
 
 def lerp_hex(a: str, b: str, t: float) -> str:
+    """درون‌یابیِ هگز.
+    ورودی: a: str، b: str، t: float؛ خروجی: str.
+    """
     ra, rb = rgb(a), rgb(b)
     return "#%02x%02x%02x" % tuple(int(round(ra[i] + (rb[i] - ra[i]) * t)) for i in range(3))
 
@@ -37,12 +50,19 @@ def lerp_hex(a: str, b: str, t: float) -> str:
 # ───────────────────────────── گرادیان و نورها
 
 def _stops_array(stops) -> tuple[np.ndarray, np.ndarray]:
+    """آرایهٔ نقطه‌های توقف. (داخلی)
+    ورودی: stops؛ خروجی: tuple[np.ndarray, np.ndarray].
+    """
     pos = np.array([s[0] for s in stops], dtype=np.float32)
     cols = np.array([rgb(s[1]) for s in stops], dtype=np.float32)
     return pos, cols
 
 
 def _apply_stops(t: np.ndarray, stops) -> np.ndarray:
+    """اعمالِ نقطه‌های توقف. (داخلی)
+    ورودی: t: np.ndarray، stops؛ خروجی: np.ndarray.
+    فراخوانی‌ها: _stops_array، np.stack، np.clip، np.interp.
+    """
     pos, cols = _stops_array(stops)
     flat = np.clip(t, 0.0, 1.0).reshape(-1)
     out = np.stack([np.interp(flat, pos, cols[:, i]) for i in range(3)], axis=1)
@@ -128,6 +148,11 @@ def halftone(size: tuple[int, int], color: str, alpha: float = 0.25, spacing: fl
 
 
 def stripes(size: tuple[int, int], color: str, alpha: float = 0.1, width: float = 40.0, angle: float = 35.0) -> Image.Image:
+    """تابعِ «stripes».
+    ورودی: size: tuple[int, int]، color: str، alpha: float = 0.1، width: float = 40.0، angle:
+    float = 35.0؛ خروجی: Image.Image.
+    فراخوانی‌ها: math.radians، np.zeros، rgb، Image.fromarray، np.arange، np.clip.
+    """
     w, h = size
     xs = np.arange(w, dtype=np.float32)[None, :]
     ys = np.arange(h, dtype=np.float32)[:, None]
@@ -149,6 +174,10 @@ def grain(img: Image.Image, amount: float = 0.05, seed: int = 1) -> Image.Image:
 
 
 def vignette(img: Image.Image, strength: float = 0.45, power: float = 2.2) -> Image.Image:
+    """حاشیه‌تیره.
+    ورودی: img: Image.Image، strength: float = 0.45، power: float = 2.2؛ خروجی: Image.Image.
+    فراخوانی‌ها: Image.fromarray، np.clip، np.asarray، img.convert، np.arange.
+    """
     w, h = img.size
     xs = (np.arange(w, dtype=np.float32) - w / 2.0)[None, :] / (w / 2.0)
     ys = (np.arange(h, dtype=np.float32) - h / 2.0)[:, None] / (h / 2.0)
@@ -187,12 +216,19 @@ def cover(img: Image.Image, size: tuple[int, int], focus: tuple[float, float] = 
 
 
 def contain(img: Image.Image, box_w: float, box_h: float) -> Image.Image:
+    """تابعِ «contain».
+    ورودی: img: Image.Image، box_w: float، box_h: float؛ خروجی: Image.Image.
+    """
     iw, ih = img.size
     s = min(box_w / iw, box_h / ih)
     return img.resize((max(1, int(round(iw * s))), max(1, int(round(ih * s)))), Image.Resampling.LANCZOS)
 
 
 def alpha_bbox(img: Image.Image, threshold: int = 12) -> tuple[int, int, int, int] | None:
+    """کادر محاصرهٔ آلفا.
+    ورودی: img: Image.Image، threshold: int = 12؛ خروجی: tuple[int, int, int, int] | None.
+    فراخوانی‌ها: point، a.getbbox، img.getchannel.
+    """
     if img.mode != "RGBA":
         return (0, 0) + img.size
     a = img.getchannel("A").point(lambda v: 255 if v > threshold else 0)
@@ -200,6 +236,10 @@ def alpha_bbox(img: Image.Image, threshold: int = 12) -> tuple[int, int, int, in
 
 
 def crop_to_alpha(img: Image.Image, pad: int = 0) -> Image.Image:
+    """برش به آلفا.
+    ورودی: img: Image.Image، pad: int = 0؛ خروجی: Image.Image.
+    فراخوانی‌ها: img.convert، alpha_bbox، img.crop.
+    """
     img = img.convert("RGBA")
     bb = alpha_bbox(img)
     if not bb:
@@ -247,14 +287,27 @@ def aa_mask(size: tuple[int, int], draw_fn, ss: int = 3) -> Image.Image:
 
 
 def rounded_mask(size: tuple[int, int], radius: float) -> Image.Image:
+    """ماسکِ گرد.
+    ورودی: size: tuple[int, int]، radius: float؛ خروجی: Image.Image.
+    """
     return aa_mask(size, lambda d, k: d.rounded_rectangle([0, 0, size[0] * k - 1, size[1] * k - 1], radius=radius * k, fill=255))
 
 
 def polygon_mask(size: tuple[int, int], pts: list[tuple[float, float]]) -> Image.Image:
+    """ماسکِ polygon.
+    ورودی: size: tuple[int, int]، pts: list[tuple[float, float]]؛ خروجی: Image.Image.
+    برمی‌گرداند: aa_mask (size, lambda d, k: d.polygon ([(x * k, y * k) for (x, y) in pts],
+    fill=255))
+    """
     return aa_mask(size, lambda d, k: d.polygon([(x * k, y * k) for x, y in pts], fill=255))
 
 
 def star_points(cx: float, cy: float, r_out: float, r_in: float, n: int, rot: float = 0.0) -> list[tuple[float, float]]:
+    """تابعِ «star points».
+    ورودی: cx: float، cy: float، r_out: float، r_in: float، n: int، rot: float = 0.0؛ خروجی:
+    list[tuple[float, float]].
+    فراخوانی‌ها: math.radians.
+    """
     pts = []
     for i in range(n * 2):
         r = r_out if i % 2 == 0 else r_in
@@ -280,6 +333,11 @@ def dilate(mask: Image.Image, px: float) -> Image.Image:
 
 
 def solid(size: tuple[int, int], color: str, mask: Image.Image | None = None, alpha: float = 1.0) -> Image.Image:
+    """تک‌رنگ.
+    ورودی: size: tuple[int, int]، color: str، mask: Image.Image | None = None، alpha: float =
+    1.0؛ خروجی: Image.Image.
+    فراخوانی‌ها: rgb، Image.new، im.putalpha، a.point.
+    """
     r, g, b = rgb(color)
     im = Image.new("RGBA", size, (r, g, b, 255))
     a = mask if mask is not None else Image.new("L", size, 255)
@@ -290,6 +348,10 @@ def solid(size: tuple[int, int], color: str, mask: Image.Image | None = None, al
 
 
 def blur_alpha(mask: Image.Image, r: float) -> Image.Image:
+    """محو کردنِ آلفا.
+    ورودی: mask: Image.Image، r: float؛ خروجی: Image.Image.
+    برمی‌گرداند: mask.filter (ImageFilter.GaussianBlur (max (0.1, r)))
+    """
     return mask.filter(ImageFilter.GaussianBlur(max(0.1, r)))
 
 
@@ -367,11 +429,19 @@ def sticker(img: Image.Image, ow: float, outline: str = "#ffffff", shadow: tuple
 
 def soft_shadow(size: tuple[int, int], mask: Image.Image, dx: float, dy: float, blur: float, color: str = "#000000",
                 opacity: float = 0.5) -> Image.Image:
+    """سایهٔ نرم.
+    ورودی: size: tuple[int, int]، mask: Image.Image، dx: float، dy: float، blur: float، color:
+    str = «#000000»، opacity: float = 0.5؛ خروجی: Image.Image.
+    """
     sh = ImageChops.offset(mask, int(round(dx)), int(round(dy))).filter(ImageFilter.GaussianBlur(max(0.1, blur)))
     return solid(size, color, sh, opacity)
 
 
 def with_opacity(img: Image.Image, opacity: float) -> Image.Image:
+    """با opacity.
+    ورودی: img: Image.Image، opacity: float؛ خروجی: Image.Image.
+    فراخوانی‌ها: img.convert، point، out.putalpha، img.getchannel.
+    """
     img = img.convert("RGBA")
     if opacity >= 1.0:
         return img
@@ -384,6 +454,10 @@ def with_opacity(img: Image.Image, opacity: float) -> Image.Image:
 # ───────────────────────────── جلوه‌های رنگی روی عکس
 
 def tint_duotone(img: Image.Image, dark: str, light: str, strength: float = 1.0) -> Image.Image:
+    """رنگ‌دهیِ duotone.
+    ورودی: img: Image.Image، dark: str، light: str، strength: float = 1.0؛ خروجی: Image.Image.
+    فراخوانی‌ها: np.asarray، Image.fromarray، np.array، img.convert، rgb، np.clip.
+    """
     g = np.asarray(img.convert("L"), dtype=np.float32) / 255.0
     d, l = np.array(rgb(dark), dtype=np.float32), np.array(rgb(light), dtype=np.float32)
     duo = d[None, None, :] * (1 - g[..., None]) + l[None, None, :] * g[..., None]
@@ -403,6 +477,12 @@ def grade_teal_orange(img: Image.Image, strength: float = 0.5) -> Image.Image:
 
 
 def adjust(img: Image.Image, brightness: float = 1.0, saturation: float = 1.0, contrast: float = 1.0) -> Image.Image:
+    """تنظیم.
+    ورودی: img: Image.Image، brightness: float = 1.0، saturation: float = 1.0، contrast: float =
+    1.0؛ خروجی: Image.Image.
+    فراخوانی‌ها: img.convert، enhance، ImageEnhance.Color، ImageEnhance.Contrast،
+    ImageEnhance.Brightness.
+    """
     from PIL import ImageEnhance
 
     out = img.convert("RGB")
@@ -416,6 +496,11 @@ def adjust(img: Image.Image, brightness: float = 1.0, saturation: float = 1.0, c
 
 
 def darken(img: Image.Image, amount: float, color: str = "#000000") -> Image.Image:
+    """تابعِ «darken».
+    ورودی: img: Image.Image، amount: float، color: str = «#000000»؛ خروجی: Image.Image.
+    برمی‌گرداند: Image.blend (img.convert ('RGB'), Image.new ('RGB', img.size, rgb (color)), max
+    (0.0, min (1.0, amount)))
+    """
     return Image.blend(img.convert("RGB"), Image.new("RGB", img.size, rgb(color)), max(0.0, min(1.0, amount)))
 
 
@@ -433,6 +518,7 @@ class Composer:
     layers: list[dict] = field(default_factory=list)
 
     def __post_init__(self):
+        """گامِ پس از ساختِ dataclass: محاسبهٔ مقدارهای وابسته."""
         self.canvas = Image.new("RGB", self.size, (0, 0, 0))
 
     def add(self, name: str, kind: str, img: Image.Image, xy: tuple[int, int] = (0, 0), *, blend: str = "normal",
@@ -471,6 +557,11 @@ class Composer:
         return bbox
 
     def _blend(self, part: Image.Image, box, mode: str, opacity: float) -> None:
+        """ترکیب. (داخلی)
+        ورودی: part: Image.Image، box، mode: str، opacity: float.
+        فراخوانی‌ها: canvas.paste، np.asarray، Image.fromarray، canvas.crop، part.convert،
+        np.minimum.
+        """
         base = np.asarray(self.canvas.crop(box), dtype=np.float32) / 255.0
         lay = np.asarray(part.convert("RGBA"), dtype=np.float32) / 255.0
         a = (lay[..., 3:4] * opacity)

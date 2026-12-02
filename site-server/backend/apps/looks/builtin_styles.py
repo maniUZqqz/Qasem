@@ -2,6 +2,10 @@
 تغییر: techniques/fps_feel/legacy aliases کنار رفت (نرمال‌کننده ردیف‌ها را بی‌صدا کوتاه می‌کند)؛ ad_fit/product_safe در fit.py می‌آید.
 
 Built-in style presets (read-only; users duplicate them to change them). No studio / artist / franchise names in any prompt."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: looks.schema، looks.style_base، looks.style_meta، looks.styles_more
+# توسط: looks.library
+# آزمون‌ها: looks.tests_library
 from __future__ import annotations
 
 from .schema import normalize_style
@@ -10,6 +14,10 @@ from .style_base import NEG, NEG_BASE as _NEG_BASE, VNEG  # noqa: E402,F401 - sh
 
 
 def _st(key, realism, family, anim, fps, names, descs, pos, vid, pal, light, mood, tech, sample, theme, tags, neg=None, vneg=None) -> tuple[str, dict]:
+    """ساختار. (داخلی)
+    ورودی: key، realism، family، anim، fps، names، descs، …؛ خروجی: tuple[str, dict].
+    فراخوانی‌ها: normalize_style.
+    """
     return key, normalize_style({
         "name_fa": names[0], "name_en": names[1], "description_fa": descs[0], "description_en": descs[1], "realism": realism, "family": family,
         "animation": anim, "fps_feel": fps, "image_positive": pos, "image_negative": neg or NEG[family], "video_positive": vid,

@@ -9,6 +9,12 @@
     res.patch      # RGBA: رنگ = نتیجه، آلفا = ماسکِ نرم‌شده (فقط تا جعبهٔ ماسک)
     res.placement  # {"cx", "cy", "w"} کسری از بوم ⇒ لایهٔ تصویری دقیقاً روی همان پیکسل‌های اصل می‌نشیند
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: InpaintError، Prepared، PasteResult، load_image، mask_array، load_mask، mask_bbox، plan_crop،
+# default_feather، prepare، placement_for و 1 مورد دیگر
+# وابسته به: photoedit.inpaint_graph
+# توسط: photoedit.services
+# آزمون‌ها: photoedit.tests_inpaint
 from __future__ import annotations
 
 import io
@@ -39,6 +45,9 @@ class InpaintError(Exception):
 
 @dataclass
 class Prepared:
+    """ساختارِ داده (dataclass) «prepared»؛ فیلدها: canvas، bbox، rect، size، scale، image_png،
+    mask_png، full_mask_png، feather، grow.
+    """
     canvas: tuple[int, int]                    # (W, H) ِ تصویرِ ورودی
     bbox: tuple[int, int, int, int]            # جعبهٔ ماسک (x0, y0, x1, y1) — x1/y1 انحصاری
     rect: tuple[int, int, int, int]            # جعبهٔ برش
@@ -55,6 +64,10 @@ class Prepared:
 
     @property
     def crop_size(self) -> tuple[int, int]:
+        """ویژگیِ محاسبه‌شده (property): برشِ اندازه.
+        خروجی: tuple[int, int].
+        برمی‌گرداند: (self.rect[2] - self.rect[0], self.rect[3] - self.rect[1])
+        """
         return self.rect[2] - self.rect[0], self.rect[3] - self.rect[1]
 
     def meta(self) -> dict:
@@ -66,6 +79,7 @@ class Prepared:
 
 @dataclass
 class PasteResult:
+    """ساختارِ داده (dataclass) «نتیجهٔ چسباندن»؛ فیلدها: patch، bbox، placement، composite."""
     patch: Image.Image                         # RGBA، به اندازهٔ bbox
     bbox: tuple[int, int, int, int]            # جای patch روی بوم (پیکسل)
     placement: dict | None                     # {"cx","cy","w"} کسری از بوم (اگر canvas داده شده)
@@ -75,6 +89,10 @@ class PasteResult:
 # ───────────────────────────── خواندنِ ورودی‌ها
 
 def _open(raw: bytes, what: str) -> Image.Image:
+    """باز کردن. (داخلی)
+    ورودی: raw: bytes، what: str؛ خروجی: Image.Image.
+    خطا: InpaintError؛ فراخوانی‌ها: InpaintError، im.load، io.BytesIO.
+    """
     if not raw:
         raise InpaintError(f"{what} خالی است.")
     if len(raw) > MAX_BYTES:
@@ -112,6 +130,10 @@ def mask_array(im: Image.Image) -> np.ndarray:
 
 
 def load_mask(raw: bytes, size: tuple[int, int]) -> np.ndarray:
+    """بارگذاریِ ماسک.
+    ورودی: raw: bytes، size: tuple[int, int]؛ خروجی: np.ndarray.
+    خطا: InpaintError؛ فراخوانی‌ها: _open، mask_array، im.resize، InpaintError.
+    """
     im = _open(raw, "ماسک")
     if im.size != tuple(size):
         if abs(im.size[0] / im.size[1] - size[0] / size[1]) / (size[0] / size[1]) > 0.02:
@@ -121,6 +143,10 @@ def load_mask(raw: bytes, size: tuple[int, int]) -> np.ndarray:
 
 
 def mask_bbox(binary: np.ndarray) -> tuple[int, int, int, int]:
+    """کادر محاصرهٔ ماسک.
+    ورودی: binary: np.ndarray؛ خروجی: tuple[int, int, int, int].
+    خطا: InpaintError؛ فراخوانی‌ها: np.nonzero، InpaintError.
+    """
     ys, xs = np.nonzero(binary)
     if xs.size == 0:
         raise InpaintError("ناحیه‌ای انتخاب نشده است؛ با قلم یا انتخاب جایی را که باید پر شود مشخص کنید.")
@@ -147,6 +173,10 @@ def _grow_span(lo: int, hi: int, want: int, limit: int) -> tuple[int, int]:
 
 
 def _align_span(lo: int, hi: int, limit: int) -> tuple[int, int]:
+    """بازهٔ ترازبندی. (داخلی)
+    ورودی: lo: int، hi: int، limit: int؛ خروجی: tuple[int, int].
+    فراخوانی‌ها: _grow_span.
+    """
     n = hi - lo
     target = -(-n // ALIGN) * ALIGN
     if target == n or target > limit:      # به مضربِ ۱۶ نمی‌رسد (عکس خودش مضرب نیست) ⇒ بعداً بازنمونه می‌شود
@@ -155,6 +185,10 @@ def _align_span(lo: int, hi: int, limit: int) -> tuple[int, int]:
 
 
 def _round_align(v: float) -> int:
+    """گرد کردنِ ترازبندی. (داخلی)
+    ورودی: v: float؛ خروجی: int.
+    برمی‌گرداند: max (MIN_SIDE, int (round (v / ALIGN)) * ALIGN)
+    """
     return max(MIN_SIDE, int(round(v / ALIGN)) * ALIGN)
 
 
@@ -180,10 +214,17 @@ def plan_crop(canvas: tuple[int, int], bbox: tuple[int, int, int, int]):
 
 
 def default_feather(crop_size: tuple[int, int]) -> float:
+    """feather پیش‌فرض.
+    ورودی: crop_size: tuple[int, int]؛ خروجی: float.
+    برمی‌گرداند: float (min (12.0, max (2.0, 0.008 * max (crop_size))))
+    """
     return float(min(12.0, max(2.0, 0.008 * max(crop_size))))
 
 
 def _png(im: Image.Image) -> bytes:
+    """تابعِ «png». (داخلی)
+    ورودی: im: Image.Image؛ خروجی: bytes.
+    """
     buf = io.BytesIO()
     im.save(buf, "PNG", compress_level=3)
     return buf.getvalue()
@@ -230,6 +271,9 @@ def placement_for(bbox: tuple[int, int, int, int], canvas: tuple[int, int]) -> d
 
 
 def _size_of(orig_crop) -> tuple[int, int]:
+    """اندازه. (داخلی)
+    ورودی: orig_crop؛ خروجی: tuple[int, int].
+    """
     if hasattr(orig_crop, "size") and not isinstance(orig_crop, (tuple, list)):
         return int(orig_crop.size[0]), int(orig_crop.size[1])
     w, h = orig_crop

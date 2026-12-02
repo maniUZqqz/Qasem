@@ -6,6 +6,10 @@
 * آسمان: آبیِ آسمان + ناحیهٔ روشن و کم‌جزئیاتِ متصل به لبهٔ بالا؛ برای آسمانِ آبی/ابری/غروبِ روشن خوب است، برای آسمانِ شلوغ یا شب نه.
 * ناحیهٔ تمرکز: نقشهٔ تیزیِ عکس (واریانسِ لاپلاسین)؛ جاهای تیز = ناحیهٔ تمرکز.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: ColorToolError، parse_cube، apply_lut، match_color، sky_mask، focus_mask، mask_bytes
+# توسط: photoedit.views_multi
+# آزمون‌ها: photoedit.tests_r8_multi
 from __future__ import annotations
 
 import io
@@ -144,6 +148,9 @@ def match_color(src: Image.Image, ref: Image.Image, strength: float = 1.0, keep_
 # ───────────────────────────── انتخابِ آسمان و ناحیهٔ تمرکز (ماسک‌های L)
 
 def _mask_png(mask01: np.ndarray) -> bytes:
+    """ماسک (PNG). (داخلی)
+    ورودی: mask01: np.ndarray؛ خروجی: bytes.
+    """
     buf = io.BytesIO()
     Image.fromarray(np.clip(mask01 * 255.0 + 0.5, 0, 255).astype(np.uint8), "L").save(buf, "PNG")
     return buf.getvalue()
@@ -213,6 +220,10 @@ def focus_mask(img: Image.Image) -> np.ndarray:
 
 
 def mask_bytes(kind: str, img: Image.Image) -> bytes:
+    """ماسک (بایت).
+    ورودی: kind: str، img: Image.Image؛ خروجی: bytes.
+    خطا: ColorToolError؛ فراخوانی‌ها: _mask_png، ColorToolError، fn.
+    """
     fn = {"sky": sky_mask, "focus": focus_mask}.get(kind)
     if fn is None:
         raise ColorToolError("نوعِ انتخاب باید «sky» یا «focus» باشد.")

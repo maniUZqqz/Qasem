@@ -5,6 +5,10 @@
 * the style sample thumbnails are not throttled like an anonymous API call (a format switch loads ~15 of them);
 * the note about an AI background that could not be translated is a clean sentence: no jargon, never cut in the middle of a word.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: GuidesStayInThePreviewTests، DeleteWaitingThumbnailTests، SampleThrottleTests، AiBackgroundNoteTests
+# وابسته به: compute.models، photoedit، photoedit.translate، thumbs.aibg، thumbs.models، thumbs.services،
+# thumbs.tests_aibg و 2 مورد دیگر
 import hashlib
 from unittest import mock
 
@@ -21,17 +25,23 @@ from .tests_api import SPEC, ThumbsApiBase
 
 
 class GuidesStayInThePreviewTests(ThumbsApiBase):
+    """گروهِ آزمون‌های «stay guides در پیش‌نمایش» — 2 آزمون."""
     def png_of(self, item):
+        """متدِ «png of».
+        ورودی: item؛ خروجی: نتیجهٔ read_bytes.
+        """
         t = Thumbnail.objects.get(pk=item["id"])
         return (self.media / t.files["png"]).read_bytes()
 
     def test_the_downloaded_file_is_identical_with_and_without_the_guide_checkbox(self):
+        """آزمون: the downloaded file is identical with and without the guide checkbox."""
         on = self.render({**SPEC, "guides": True})["items"][0]
         off = self.render({**SPEC, "guides": False})["items"][0]
         self.assertEqual(hashlib.sha1(self.png_of(on)).hexdigest(), hashlib.sha1(self.png_of(off)).hexdigest(),
                          "the guide lines were burned into the final PNG")
 
     def test_the_preview_still_shows_the_guides(self):
+        """آزمون: the preview still shows the guides."""
         a = self.api.post(f"{self.base}/preview/", {"spec": {**SPEC, "guides": True}}, format="json")
         b = self.api.post(f"{self.base}/preview/", {"spec": {**SPEC, "guides": False}}, format="json")
         self.assertEqual((a.status_code, b.status_code), (200, 200), (a.content, b.content))
@@ -39,7 +49,9 @@ class GuidesStayInThePreviewTests(ThumbsApiBase):
 
 
 class DeleteWaitingThumbnailTests(ThumbsApiBase):
+    """گروهِ آزمون‌های «تصویر بندانگشتیِ منتظرِ حذف» — 2 آزمون."""
     def test_deleting_a_waiting_thumbnail_cancels_its_queued_job(self):
+        """آزمون: deleting a waiting thumbnail cancels its queued job."""
         node(online=False)
         item = self.render({**SPEC, "background": {"kind": "ai"}}, ai={"preset": "studio_light"})["items"][0]
         self.assertEqual(item["state"], "WAITING_BG")
@@ -52,6 +64,7 @@ class DeleteWaitingThumbnailTests(ThumbsApiBase):
         self.assertEqual(job.state, ComputeJob.State.CANCELLED)
 
     def test_a_failing_cancel_never_blocks_the_delete(self):
+        """آزمون: a failing cancel never blocks the delete."""
         node(online=False)
         item = self.render({**SPEC, "background": {"kind": "ai"}})["items"][0]
         with mock.patch.object(aibg, "cancel", side_effect=RuntimeError("boom")):
@@ -61,7 +74,9 @@ class DeleteWaitingThumbnailTests(ThumbsApiBase):
 
 
 class SampleThrottleTests(SimpleTestCase):
+    """گروهِ آزمون‌های «محدودسازیِ نمونه» — 2 آزمون."""
     def test_the_sample_view_has_its_own_high_ceiling(self):
+        """آزمون: the sample view has its own high ceiling."""
         self.assertEqual(views.StyleSampleView.throttle_classes, [views.SampleThrottle])
         rate = views.SampleThrottle().rate
         count, period = rate.split("/")
@@ -75,10 +90,12 @@ class SampleThrottleTests(SimpleTestCase):
 
 
 class AiBackgroundNoteTests(ThumbsApiBase):
+    """گروهِ آزمون‌های «یادداشتِ پس‌زمینهٔ هوش مصنوعی» — 2 آزمون."""
     LONG = ("هیچ‌کدام از دو مسیرِ هوش مصنوعی جواب ندادند — لوکال: سرورِ پردازش خاموش است. API سازگار با OpenAI (پیش‌فرض .env) "
             "و متیس: سیاستِ داده‌ی این فروشگاه اجازه‌ی فرستادنِ این داده به سرویسِ بیرونی (متیس) را نمی‌دهد. " * 3)
 
     def test_the_note_is_short_clean_and_ends_at_a_word_boundary(self):
+        """آزمون: the note is short clean and ends at a word boundary."""
         with mock.patch("apps.photoedit.translate.translate", side_effect=translate.Failed(self.LONG)):
             _prompt, info = aibg.resolve_prompt(self.store, text="یک سالنِ ورزشیِ روشن", style="face_text")
         note = info["note"]
@@ -91,6 +108,7 @@ class AiBackgroundNoteTests(ThumbsApiBase):
         self.assertNotIn("%s", note)
 
     def test_the_other_failure_path_is_clean_too(self):
+        """آزمون: the other failure path is clean too."""
         with mock.patch("apps.photoedit.translate.translate", side_effect=ValueError(self.LONG)):
             _prompt, info = aibg.resolve_prompt(self.store, text="یک سالنِ ورزشیِ روشن", style="face_text")
         self.assertLessEqual(len(info["note"]), 300)

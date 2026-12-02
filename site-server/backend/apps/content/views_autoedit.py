@@ -7,6 +7,13 @@
     POST  stores/<id>/editor/projects/<pk>/sizes/           {sizes:[key…]} → one project + one render job per size
     POST  stores/<id>/videos/<pk>/autoedit/                 {platform?, prompt?} → the director's «polish» run on an uploaded video (job)
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: SilenceReviewView، SizesCatalogueView، ProjectSizesView، UploadAutoEditView، LookPreviewView،
+# review_payload، dispatch_sizes، autoedit_payload، default_look_time
+# وابسته به: content.editor_project، content.models، content.tasks_director، content.tasks_editing،
+# content.views_editor_pro، jobs.models، jobs.services و 15 مورد دیگر
+# توسط: content.management.commands.queue_autoedit_rerun، content.tasks_director، content.urls
+# آزمون‌ها: content.tests_autoedit_fixes، services.tests_editing_language
 from __future__ import annotations
 
 import base64
@@ -36,6 +43,10 @@ MAX_ANSWERS = 200
 
 
 def _err(code, message, http=status.HTTP_400_BAD_REQUEST):
+    """خطا. (داخلی)
+    ورودی: code، message، http = …؛ خروجی: Response.
+    برمی‌گرداند: Response ({'code': code, 'message': message}, status=http)
+    """
     return Response({"code": code, "message": message}, status=http)
 
 
@@ -56,9 +67,16 @@ def review_payload(store, ref: str) -> dict:
 
 
 class SilenceReviewView(APIView):
+    """نمای API «بازبینیِ silence»؛ مسیر: /api/v1/stores/<int:store_id>/autoedit/silences/؛ متدها:
+    GET، POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/autoedit/silences/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، _err، Response، review_payload.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         ref = str(request.query_params.get("ref") or "")
         if not ref:
@@ -69,6 +87,11 @@ class SilenceReviewView(APIView):
             return _err("bad_ref", str(exc))
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/autoedit/silences/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، silence_intel.save_answers، _err،
+        editor_project.describe، Response، review_payload.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         ref = str(request.data.get("ref") or "")
         answers = request.data.get("answers")
@@ -89,9 +112,15 @@ class SilenceReviewView(APIView):
 
 
 class SizesCatalogueView(APIView):
+    """نمای API «فهرستِ اندازه‌ها»؛ مسیر: /api/v1/stores/<int:store_id>/autoedit/sizes/؛ متدها:
+    GET؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/autoedit/sizes/.
+        خروجی: Response.
+        """
         access.get_store(request.user, store_id, access.CONTENT, write=False)
         return Response({"sizes": social_sizes.catalogue(), "default": list(social_sizes.DEFAULT_SET)})
 
@@ -138,6 +167,11 @@ class ProjectSizesView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/editor/projects/<int:pk>/sizes/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، get_object_or_404، social_sizes.clean_keys،
+        dispatch_sizes، Response، _err.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         source = get_object_or_404(VideoProject, pk=pk, store=store)
         keys = social_sizes.clean_keys(request.data.get("sizes"))
@@ -184,6 +218,11 @@ class UploadAutoEditView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/videos/<int:pk>/autoedit/.
+        خروجی: نتیجهٔ _err | مقدارِ failed | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: access.get_store، get_object_or_404،
+        autoedit_payload، objects.create، dispatch_job، Response.
+        """
         from .tasks_director import director_task
 
         store = access.get_store(request.user, store_id, access.CONTENT)
@@ -255,6 +294,11 @@ class LookPreviewView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/autoedit/look-preview/.
+        خروجی: نتیجهٔ _err | Response.
+        خطا: tl.TimelineError؛ فراخوانی‌ها: access.get_store، Response، editor_project.describe،
+        store_ctx، _still، autolook.summary_fa.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         ref = str(request.query_params.get("ref") or "")
         try:

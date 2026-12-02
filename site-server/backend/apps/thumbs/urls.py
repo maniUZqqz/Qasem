@@ -1,3 +1,14 @@
+"""مسیرهای HTTP اپِ «thumbs» (پیشوند: /api/v1/): 22 مسیر؛ هر مسیر به یک نما در views.py وصل است.
+نمونه: stores/<int:store_id>/thumbnails/،
+stores/<int:store_id>/thumbnails/styles/<str:key>/sample.jpg،
+stores/<int:store_id>/thumbnails/moodboard/، stores/<int:store_id>/thumbnails/ideas/،
+stores/<int:store_id>/thumbnails/references/،
+stores/<int:store_id>/thumbnails/references/search/.
+
+نقشهٔ فایل (خودکار):
+وابسته به: thumbs.views
+"""
+
 from django.urls import path
 
 from . import views

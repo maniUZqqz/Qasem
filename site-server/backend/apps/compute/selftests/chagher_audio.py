@@ -4,6 +4,8 @@
 ناموفق شده بودند باید بی‌هیچ کلیکی ساخته شوند: کارِ زمان‌بندی‌شدهٔ `audio-retry-stale-failed` (هر ۵ دقیقه) ردیف‌های منتظر را با
 نتیجهٔ کارشان به‌روز می‌کند و ناموفق‌های قدیمی را یک بار دوباره می‌سازد. این آزمون (بی کارِ تازه) نتیجه را می‌سنجد:
 تا ۳۰ دقیقه پس از شروع «در انتظار» می‌ماند و بعد از آن اگر چیزی هنوز در صف باشد یا دوباره‌ساخته‌شده باز ناموفق شده باشد، رد می‌شود."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: ai.models
 from __future__ import annotations
 
 from datetime import timedelta
@@ -18,6 +20,10 @@ RECENT_DAYS = 45
 
 
 def virtual(ctx):
+    """مجازی.
+    ورودی: ctx؛ خروجی: نتیجهٔ passed | نتیجهٔ failed.
+    مدل‌ها: AudioAsset؛ فراخوانی‌ها: Verdict.passed، Verdict.failed، Verdict.waiting.
+    """
     from apps.ai.models import AudioAsset
 
     now = timezone.now()

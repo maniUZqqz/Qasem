@@ -13,21 +13,33 @@ Two forms, both bare output because the launcher captures stdout:
     aimode            → `api` or `local`  (overall, kept for older scripts)
     aimode --needs    → `ollama comfyui`, `ollama`, `comfyui`, or `none`
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Command
+# وابسته به: services.ai، services.ai.providers
 from django.core.management.base import BaseCommand
 
 from services.ai import providers
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py aimode — چاپ حالت هوش مصنوعی برای start.bat"""
     help = "چاپ حالت هوش مصنوعی برای start.bat"
 
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        کار: parser.add_argument ('--needs', action='store_true', help='موتورهای محلی لازم را
+        چاپ کن، نه فقط api/local')
+        """
         parser.add_argument(
             "--needs", action="store_true",
             help="موتورهای محلی لازم را چاپ کن، نه فقط api/local",
         )
 
     def handle(self, *args, **options):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        فراخوانی‌ها: local_services_needed.
+        """
         if options["needs"]:
             # Sorted so the launcher's string comparisons are stable.
             needed = sorted(providers.local_services_needed())

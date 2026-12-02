@@ -2,6 +2,9 @@
 """کارگرِ رندر مثلِ یک بازدیدکنندهٔ ناشناس سقف می‌خورد (۳۰ در دقیقه): «finish»ِ رندرِ تمام‌شده 429 گرفت و کار دوباره اجرا شد (۲۰۲۶-۱۱-۱۴).
 این‌جا: سقف برای کارگر برداشته شده؛ «finish» بی‌توان است؛ کلاینت 429/502/503/504 را با Retry-After دوباره می‌فرستد؛ و پایانِ نرسیده نگه داشته می‌شود
 (کارِ تمام‌شده شکستِ‌خورده حساب نمی‌شود و تا رسیدنِ پایان کارِ تازه‌ای گرفته نمی‌شود)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: WorkerThrottleTests، FinishIdempotentTests، _Handler، ClientRetryTests، _FakeApi، PendingFinishTests
+# وابسته به: up3d.api، up3d.models، up3d.services
 import json
 import os
 import shutil
@@ -29,6 +32,7 @@ from .models import Job, Project, Worker
 
 
 class WorkerThrottleTests(SimpleTestCase):
+    """گروهِ آزمون‌های «محدودسازیِ ورکر» — 2 آزمون."""
     def test_worker_views_are_exempt_even_when_anonymous_throttling_is_on(self):
         """سقفِ «ناشناس» را روشن می‌کنیم و می‌بینیم یک نقطهٔ پایانیِ معمولی بعد از ۳۰ تا 429 می‌دهد ولی کارگر نه."""
         fac = APIRequestFactory()
@@ -38,10 +42,16 @@ class WorkerThrottleTests(SimpleTestCase):
             @api_view(['GET'])
             @permission_classes([permissions.AllowAny])
             def control(request):
+                """نمای API (تابعی) — متدها: GET: کنترل.
+                ورودی: request؛ خروجی: Response.
+                """
                 return Response({'ok': True})
 
             @A.worker_api
             def worker(request):
+                """ورکر. (تودرتو)
+                ورودی: request؛ خروجی: Response.
+                """
                 return Response({'ok': True})
 
             # worker_api بی‌توکن 401/403 می‌دهد، نه 429؛ برای سنجش با توکنِ درست می‌خواهیم
@@ -55,21 +65,28 @@ class WorkerThrottleTests(SimpleTestCase):
         self.assertEqual(set(codes_worker), {200}, 'کارگر ۱۰۰ درخواست در دقیقه می‌زند و هیچ‌کدام نباید 429 شود')
 
     def test_every_worker_endpoint_has_no_throttle(self):
+        """آزمون: every worker endpoint has no throttle."""
         for name in ('w_heartbeat', 'w_claim', 'w_package', 'w_progress', 'w_upload', 'w_finish', 'w_bundle'):
             self.assertEqual(getattr(A, name).cls.throttle_classes, [], name)
 
 
 class FinishIdempotentTests(TestCase):
+    """گروهِ آزمون‌های «idempotent پایان» — 4 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.w = Worker.objects.create(name='gpu-t', token='tok-s3d', enabled=True, last_seen=timezone.now())
         self.c = APIClient()
         self.c.credentials(HTTP_AUTHORIZATION='Worker tok-s3d')
         self.job = Job.objects.create(kind='render', profile='preview', owner='worker', state='RENDERING', worker=self.w)
 
     def finish(self, body=None):
+        """پایان.
+        ورودی: body = None؛ خروجی: نتیجهٔ post.
+        """
         return self.c.post('/3d/api/worker/jobs/%d/finish/' % self.job.pk, body or {'ok': True, 'seconds': 3}, format='json')
 
     def test_finishing_twice_changes_nothing_the_second_time(self):
+        """آزمون: finishing twice changes nothing the second time."""
         r1 = self.finish()
         self.assertEqual(r1.status_code, 200, r1.content)
         self.assertFalse(r1.json()['already'])
@@ -84,6 +101,7 @@ class FinishIdempotentTests(TestCase):
         self.assertEqual((self.job.state, self.w.jobs_done), ('QUALITY_CHECK', 1), 'بارِ دوم نباید آمارِ کارگر را دوبار بشمارد')
 
     def test_a_late_failure_does_not_resurrect_or_break_a_finished_job(self):
+        """آزمون: a late failure does not resurrect or break a finished job."""
         self.finish()
         r = self.finish({'ok': False, 'error': 'late'})
         self.assertTrue(r.json()['already'])
@@ -95,6 +113,7 @@ class FinishIdempotentTests(TestCase):
         self.assertEqual(done.state, 'COMPLETED')
 
     def test_failure_of_a_running_job_is_still_recorded_once(self):
+        """آزمون: failure of a running job is still recorded once."""
         r = self.finish({'ok': False, 'error': 'boom'})
         self.assertFalse(r.json()['already'])
         self.job.refresh_from_db()
@@ -102,6 +121,7 @@ class FinishIdempotentTests(TestCase):
         self.assertTrue(self.finish({'ok': False, 'error': 'boom'}).json()['already'])
 
     def test_a_job_that_belongs_to_another_worker_is_still_refused(self):
+        """آزمون: a job that belongs to another worker is still refused."""
         other = Worker.objects.create(name='other', token='tok-other', enabled=True)
         self.job.worker = other
         self.job.save()
@@ -109,10 +129,16 @@ class FinishIdempotentTests(TestCase):
 
 
 class _Handler(BaseHTTPRequestHandler):
+    """کلاسِ «handler» (زیرکلاسِ BaseHTTPRequestHandler)؛ ویژگی‌ها: script، seen، do_GET؛ متدهای
+    عمومی: log_message.
+    """
     script = []          # [(status, headers)] ؛ هر درخواست یکی را می‌خورد؛ بعد از تمام‌شدن 200
     seen = []
 
     def _go(self):
+        """متدِ «go». (داخلی)
+        فراخوانی‌ها: self.send_response، self.send_header، self.end_headers.
+        """
         _Handler.seen.append((self.command, self.path))
         self.rfile.read(int(self.headers.get('Content-Length') or 0))
         status, headers = _Handler.script.pop(0) if _Handler.script else (200, {})
@@ -128,11 +154,16 @@ class _Handler(BaseHTTPRequestHandler):
     do_GET = do_POST = _go
 
     def log_message(self, *a):
+        """ثبت لاگِ پیام.
+        ورودی: *a.
+        """
         pass
 
 
 class ClientRetryTests(SimpleTestCase):
+    """گروهِ آزمون‌های «تلاشِ دوبارهٔ کلاینت» — 6 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         _Handler.script, _Handler.seen = [], []
         self.srv = ThreadingHTTPServer(('127.0.0.1', 0), _Handler)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
@@ -143,17 +174,20 @@ class ClientRetryTests(SimpleTestCase):
         self.api.sleep = self.sleeps.append
 
     def test_429_then_200_is_retried_and_honours_retry_after(self):
+        """آزمون: 429 then 200 is retried and honours retry after."""
         _Handler.script = [(429, {'Retry-After': '3'}), (429, {'Retry-After': '7'})]
         self.assertEqual(self.api.post('/api/worker/jobs/1/finish/', {'ok': True}), {'ok': True})
         self.assertEqual(self.sleeps, [3, 7])
         self.assertEqual(len(_Handler.seen), 3)
 
     def test_retry_after_is_capped_and_gateway_errors_retry_with_backoff(self):
+        """آزمون: retry after is capped and gateway errors retry with backoff."""
         _Handler.script = [(502, {}), (503, {'Retry-After': '9999'}), (504, {})]
         self.api.get('/x')
         self.assertEqual(self.sleeps, [UC.RETRY_DELAYS[0], UC.RETRY_AFTER_MAX, UC.RETRY_DELAYS[2]])
 
     def test_gives_up_after_the_last_retry_with_a_typed_error(self):
+        """آزمون: gives up after the last retry with a typed error."""
         _Handler.script = [(429, {})] * 10
         with self.assertRaises(ApiError) as cm:
             self.api.post('/x', {})
@@ -162,6 +196,7 @@ class ClientRetryTests(SimpleTestCase):
         self.assertEqual(len(_Handler.seen), len(UC.RETRY_DELAYS) + 1)
 
     def test_client_errors_are_not_retried(self):
+        """آزمون: client errors are not retried."""
         for code in (400, 403, 404):
             _Handler.script, _Handler.seen = [(code, {})], []
             with self.assertRaises(ApiError) as cm:
@@ -170,6 +205,7 @@ class ClientRetryTests(SimpleTestCase):
         self.assertEqual(self.sleeps, [])
 
     def test_unreachable_server_is_retried_but_a_timeout_is_not(self):
+        """آزمون: unreachable server is retried but a timeout is not."""
         dead = ApiClient('http://127.0.0.1:1', 'tok')
         dead.sleep = self.sleeps.append
         with self.assertRaises(ApiError):
@@ -184,6 +220,7 @@ class ClientRetryTests(SimpleTestCase):
         self.assertEqual(self.sleeps, [], 'زمان‌گذشتن یعنی شاید سرور کار را کرده؛ نباید دوباره بفرستد')
 
     def test_download_still_gives_up_at_once_on_a_real_4xx(self):
+        """آزمون: download still gives up at once on a real 4xx."""
         _Handler.script = [(404, {})]
         with self.assertRaises(ApiError):
             self.api.download('/x', os.path.join(tempfile.gettempdir(), 's3d-dl-never'), attempts=3)
@@ -191,47 +228,72 @@ class ClientRetryTests(SimpleTestCase):
 
 
 class _FakeApi:
+    """کلاسِ «API ساختگی»؛ متدهای عمومی: post، get، download، upload."""
     def __init__(self):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ویژگی‌ها: down، calls، status."""
         self.down = True
         self.calls = []
         self.status = 503
 
     def post(self, path, data=None, **kw):
+        """پست.
+        ورودی: path، data = None، **kw؛ خروجی: dict با کلیدهای ok.
+        خطا: ApiError؛ فراخوانی‌ها: ApiError.
+        """
         self.calls.append((path, data))
         if path.endswith('/finish/') and self.down:
             raise ApiError('POST %s ⇐ %d' % (path, self.status), status=self.status)
         return {'ok': True}
 
     def get(self, path, **kw):
+        """گرفتن.
+        ورودی: path، **kw؛ خروجی: dict.
+        """
         return {}
 
     def download(self, path, dest, **kw):
+        """دانلود.
+        ورودی: path، dest، **kw؛ خروجی: مقدارِ dest.
+        """
         with zipfile.ZipFile(dest, 'w') as z:
             z.writestr('compiled.json', json.dumps({'profile': {}}))
         return dest
 
     def upload(self, path, files, **kw):
+        """آپلود.
+        ورودی: path، files، **kw؛ خروجی: dict با کلیدهای ok.
+        """
         self.calls.append((path, sorted(files)))
         return {'ok': True}
 
 
 class PendingFinishTests(SimpleTestCase):
+    """گروهِ آزمون‌های «پایانِ در انتظار» — 4 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.tmp = tempfile.mkdtemp(prefix='s3d-w-')
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.api = _FakeApi()
         self.w = self.worker()
 
     def worker(self):
+        """ورکر.
+        خروجی: مقدارِ w.
+        فراخوانی‌ها: UW.Worker.
+        """
         w = UW.Worker('http://x', 't', work_dir=self.tmp, log=lambda *a: None)
         w.api = self.api
         w.caps = {'name': 'x'}
         return w
 
     def finishes(self):
+        """متدِ «finishes».
+        خروجی: list.
+        """
         return [d for p, d in self.api.calls if p.endswith('/finish/')]
 
     def test_a_finished_render_is_not_failed_nor_rerun_when_finish_cannot_be_delivered(self):
+        """آزمون: a finished render is not failed nor rerun when finish cannot be delivered."""
         with mock.patch.object(UW.pipeline, 'render', lambda *a, **k: None), mock.patch.object(UW.Worker, '_gpu_policy', lambda *a: None):
             self.w.run_job({'id': 7, 'kind': 'render', 'profile': 'preview'})
         self.assertTrue(self.w.last['ok'])
@@ -241,6 +303,7 @@ class PendingFinishTests(SimpleTestCase):
         self.assertTrue(os.path.isfile(os.path.join(self.tmp, 'pending-finish.json')))
 
     def test_pending_finish_survives_a_worker_restart_and_is_sent_once_the_panel_is_back(self):
+        """آزمون: pending finish survives a worker restart and is sent once the panel is back."""
         self.assertFalse(self.w.send_finish(9, {'ok': True, 'seconds': 1.5}))
         again = self.worker()
         self.assertEqual(again._pending, {'9': {'ok': True, 'seconds': 1.5}})
@@ -252,20 +315,26 @@ class PendingFinishTests(SimpleTestCase):
         self.assertEqual(self.finishes()[-1], {'ok': True, 'seconds': 1.5})
 
     def test_a_permanent_refusal_is_dropped_not_retried_forever(self):
+        """آزمون: a permanent refusal is dropped not retried forever."""
         self.api.status = 403
         self.assertTrue(self.w.send_finish(11, {'ok': True}))
         self.assertEqual(self.w._pending, {})
 
     def test_loop_does_not_claim_new_work_while_a_finish_is_pending(self):
+        """آزمون: loop does not claim new work while a finish is pending."""
         self.w.send_finish(13, {'ok': True})
         claims = []
         orig = self.api.post
         self.api.post = lambda path, data=None, **kw: (claims.append(path) if path.endswith('/claim/') else None) or orig(path, data, **kw)
 
         class Stop(Exception):
+            """خطای اختصاصی «توقف»؛ از Exception."""
             pass
 
         def stop(_s):
+            """توقف. (تودرتو)
+            ورودی: _s.
+            """
             raise Stop()
         with mock.patch.object(UW.time, 'sleep', stop):
             with self.assertRaises(Stop):

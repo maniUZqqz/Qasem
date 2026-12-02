@@ -1,4 +1,6 @@
 """آزمونِ متن و بینایی با Ollama روی کارت (مدل‌های خودِ مالک؛ هیچ مدلی عوض نمی‌شود)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: services.ai، services.ai.priority
 from . import Spec, SelfTest, Verdict, caps_ok, png, register
 
 TEXT_PREFERENCE = ("qwen3:8b", "qwen3:4b", "qwen2.5:7b", "llama3.1:8b", "llama3.2", "gemma3:4b", "gemma3", "mistral", "qwen3")
@@ -8,6 +10,9 @@ VISION_PREFERENCE = ("qwen3-vl:8b", "qwen3-vl:4b", "qwen2.5vl:7b", "qwen2.5vl", 
 
 
 def pick_text(models: list[str], configured: str = "") -> str:
+    """انتخابِ متن.
+    ورودی: models: list[str]، configured: str = «»؛ خروجی: str.
+    """
     if configured and configured in models:
         return configured
     for pref in TEXT_PREFERENCE:
@@ -20,10 +25,17 @@ def pick_text(models: list[str], configured: str = "") -> str:
 
 
 def vision_models(models: list[str]) -> list[str]:
+    """مدل‌های بینایی.
+    ورودی: models: list[str]؛ خروجی: list[str].
+    """
     return [m for m in models if any(h in m.lower() for h in VISION_HINTS)]
 
 
 def pick_vision(models: list[str], configured: str = "") -> str:
+    """انتخابِ بینایی.
+    ورودی: models: list[str]، configured: str = «»؛ خروجی: str.
+    فراخوانی‌ها: vision_models.
+    """
     vm = vision_models(models)
     if configured and configured in vm:
         return configured
@@ -35,6 +47,10 @@ def pick_vision(models: list[str], configured: str = "") -> str:
 
 
 def _configured(kind: str) -> str:
+    """تابعِ «configured». (داخلی)
+    ورودی: kind: str؛ خروجی: str.
+    فراخوانی‌ها: priority.config، priority.local_model.
+    """
     try:
         from services.ai import priority
 
@@ -45,6 +61,10 @@ def _configured(kind: str) -> str:
 
 
 def _text_available(node):
+    """در دسترسِ متن. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: caps_ok.
+    """
     ok, why = caps_ok(node, "ollama", why="Ollama روی این سرور نیست")
     if not ok:
         return ok, why
@@ -53,6 +73,10 @@ def _text_available(node):
 
 
 def _vision_available(node):
+    """در دسترسِ بینایی. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: _text_available، vision_models.
+    """
     ok, why = _text_available(node)
     if not ok:
         return ok, why
@@ -66,10 +90,17 @@ CHAGHER_PROMPT = ("«چغر» دستیار هوش مصنوعیِ مربی‌ها
 
 
 def persian_letters(text: str) -> int:
+    """letters فارسی.
+    ورودی: text: str؛ خروجی: int.
+    """
     return sum(1 for ch in text if 0x600 <= ord(ch) <= 0x6ff and ch.isalpha())
 
 
 def build_text(ctx):
+    """ساختِ متن.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    فراخوانی‌ها: pick_text، Spec، ctx.installed_ollama، _configured.
+    """
     model = pick_text(ctx.installed_ollama(), _configured("text"))
     return Spec("ollama.generate", {"model": model, "prompt": CHAGHER_PROMPT, "stream": False,
                                     "think": False, "options": {"num_predict": 160, "temperature": 0.2}},
@@ -77,6 +108,9 @@ def build_text(ctx):
 
 
 def _tps(data: dict):
+    """تابعِ «tps». (داخلی)
+    ورودی: data: dict؛ خروجی: نتیجهٔ round | None.
+    """
     try:
         return round(data["eval_count"] / (data["eval_duration"] / 1e9), 1)
     except (KeyError, TypeError, ZeroDivisionError):
@@ -84,6 +118,10 @@ def _tps(data: dict):
 
 
 def check_text(ctx, job):
+    """بررسیِ متن.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.read_json، ctx.meta، _tps، Verdict.passed، Verdict.failed، persian_letters.
+    """
     data = ctx.read_json(job, "ollama.json")
     if not isinstance(data, dict):
         return Verdict.failed("جوابِ ollama.json نرسید.")
@@ -102,6 +140,10 @@ def check_text(ctx, job):
 
 
 def build_vision(ctx):
+    """ساختِ بینایی.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    فراخوانی‌ها: pick_vision، Spec، ctx.installed_ollama، _configured، png.
+    """
     model = pick_vision(ctx.installed_ollama(), _configured("vision"))
     return Spec("ollama.generate", {"model": model, "prompt": "What is the main color of the big square in this picture? Answer with one word.",
                                     "images": ["selftest.png"], "stream": False, "think": False,
@@ -110,6 +152,10 @@ def build_vision(ctx):
 
 
 def check_vision(ctx, job):
+    """بررسیِ بینایی.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.read_json، Verdict.failed، Verdict.passed.
+    """
     data = ctx.read_json(job, "ollama.json")
     if not isinstance(data, dict):
         return Verdict.failed("جوابِ ollama.json نرسید.")

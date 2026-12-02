@@ -1,3 +1,8 @@
+"""آزمونِ رابط (Playwright) برای یکپارچگیِ شخصیتِ برند با بخش‌های دیگرِ پنل: انتخابِ عکس، قالب‌ها
+در استودیوی تصویر، افزودن به استودیوی موشن، استیکرهای ویدیو. اسکریپتِ دستی است؛ متغیرهای محیط:
+BC_USER، BC_PWD، BC_BASE.
+"""
+
 import json, os, sys, time
 from playwright.sync_api import sync_playwright
 
@@ -8,6 +13,9 @@ report = []
 
 
 def check(name, ok, detail=""):
+    """بررسی.
+    ورودی: name، ok، detail = «».
+    """
     report.append((name, bool(ok), detail))
     print(("PASS " if ok else "FAIL ") + name + (" :: " + str(detail) if detail else ""), flush=True)
 

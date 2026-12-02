@@ -1,5 +1,9 @@
 """ماسکوت ⇄ بقیهٔ NM: تامنیل‌ساز (استیکرِ شفاف = سوژهٔ آماده، بدونِ حذفِ پس‌زمینه)، کتابخانهٔ ادیتورِ عکس، استودیوی موشن (``photo:<id>``)، آزمونِ خودکارِ سرورِ پردازش،
 فرمان‌های manage.py و ثبتِ صفحه در پنل."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: ThumbnailSubjectTests، SelfTestWiringTests، DemoCommandTests، PanelRegistryTests
+# وابسته به: compute.models، compute.selftests، mascot.engine، mascot.engine.brand، mascot.engine.compose،
+# mascot.engine.qa، mascot.engine.spec و 14 مورد دیگر
 import io
 import shutil
 import tempfile
@@ -19,12 +23,17 @@ from .tests_api import MascotApiBase
 
 
 class ThumbnailSubjectTests(MascotApiBase):
+    """گروهِ آزمون‌های «سوژهٔ تصویر بندانگشتی» — 4 آزمون."""
     def sticker(self, mid, **kw):
+        """استیکر.
+        ورودی: mid، **kw؛ خروجی: نتیجهٔ json.
+        """
         r = self.api.post(f"{self.base}/{mid}/sticker/", {"pose": "thumbs_up", "crop": "bust", **kw}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         return r.json()
 
     def test_the_sticker_is_a_ready_subject_and_no_matting_job_is_made(self):
+        """آزمون: the sticker is a ready subject and no matting job is made."""
         from apps.compute.models import ComputeJob
         from apps.photoedit import matting_nodes as mn
         from apps.thumbs import cutout
@@ -68,6 +77,7 @@ class ThumbnailSubjectTests(MascotApiBase):
         self.assertFalse(PhotoAsset.objects.get(pk=shot["asset"]["id"]).has_alpha)
 
     def test_the_thumbnail_library_can_include_the_sticker_that_was_just_made(self):
+        """آزمون: the thumbnail library can include the sticker that was just made."""
         from apps.thumbs import services as thumbs
 
         m = self.create()
@@ -86,6 +96,7 @@ class ThumbnailSubjectTests(MascotApiBase):
         self.assertEqual(len(self.api.get(base + "?include=abc").json()["assets"]), 2)
 
     def test_the_mascot_is_reachable_from_the_photo_library_and_motion_refs(self):
+        """آزمون: the mascot is reachable from the photo library and motion refs."""
         from apps.motion import assets as motion_assets
 
         m = self.create()
@@ -102,7 +113,9 @@ class ThumbnailSubjectTests(MascotApiBase):
 
 
 class SelfTestWiringTests(MascotApiBase):
+    """گروهِ آزمون‌های «wiring self» — 3 آزمون."""
     def test_the_node_acceptance_registry_has_the_cpu_test_and_it_passes_with_no_node(self):
+        """آزمون: the node acceptance registry has the cpu test and it passes with no node."""
         from apps.compute.selftests import REGISTRY, Verdict, load_all
 
         load_all(force=True)
@@ -118,6 +131,7 @@ class SelfTestWiringTests(MascotApiBase):
         self.assertEqual(v.device, "cpu")
 
     def test_the_selftest_command(self):
+        """آزمون: the selftest command."""
         out = StringIO()
         call_command("mascot_selftest", poses="stand,thumbs_up,lift", stdout=out)
         self.assertIn('"ok": true', out.getvalue())
@@ -137,15 +151,19 @@ class SelfTestWiringTests(MascotApiBase):
 
 
 class DemoCommandTests(MascotApiBase):
+    """گروهِ آزمون‌های «فرمانِ demo» — 2 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         super().setUp()
         self.out = Path(tempfile.mkdtemp(prefix="nmmascot-demo-"))
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         shutil.rmtree(self.out, ignore_errors=True)
         super().tearDown()
 
     def test_writes_the_contact_sheet_without_touching_the_db(self):
+        """آزمون: writes the contact sheet without touching the db."""
         from .models import Mascot, MascotRender
 
         out = StringIO()
@@ -163,6 +181,7 @@ class DemoCommandTests(MascotApiBase):
         self.assertEqual((Mascot.objects.count(), MascotRender.objects.count(), PhotoAsset.objects.count()), (0, 0, 0))
 
     def test_bad_arguments_and_claims_are_refused(self):
+        """آزمون: bad arguments and claims are refused."""
         with self.assertRaises(CommandError):
             call_command("mascot_demo", store=99999, out=str(self.out))
         with self.assertRaises(CommandError):
@@ -172,7 +191,9 @@ class DemoCommandTests(MascotApiBase):
 
 
 class PanelRegistryTests(MascotApiBase):
+    """گروهِ آزمون‌های «registry panel» — 1 آزمون."""
     def test_page_is_registered_in_the_panel_in_the_content_section(self):
+        """آزمون: page is registered in the panel in the content section."""
         from apps.panel import registry
 
         keys = {p[0]: (sec[0], p[2]) for sec in registry.SECTIONS for p in sec[4]}

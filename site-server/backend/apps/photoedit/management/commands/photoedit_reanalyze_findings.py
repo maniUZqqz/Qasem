@@ -10,6 +10,9 @@
 
 فقط ``facts["graphic"]`` و ``findings`` عوض می‌شوند؛ فایل‌ها، نسخه‌ها و تحلیلِ کیت دست‌نخورده می‌مانند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Command
+# وابسته به: photoedit.models، photoedit.ops، photoedit.services
 from django.core.management.base import BaseCommand
 
 from apps.photoedit import ops, services
@@ -17,13 +20,23 @@ from apps.photoedit.models import PhotoAsset
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py photoedit_reanalyze_findings — هشدارهای کیفیتِ عکسِ
+    کتابخانه را با تشخیصِ «طرحِ گرافیکی» دوباره حساب می‌کند.
+    """
     help = "هشدارهای کیفیتِ عکسِ کتابخانه را با تشخیصِ «طرحِ گرافیکی» دوباره حساب می‌کند."
 
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        """
         parser.add_argument("--dry-run", action="store_true", help="فقط گزارش بده، چیزی ننویس")
         parser.add_argument("--store", type=int, default=0, help="فقط عکس‌های این فروشگاه")
 
     def handle(self, *args, **opts):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: PhotoAsset؛ فراخوانی‌ها: qs.iterator، ops.findings،
+        style.SUCCESS، services.abs_path، ops.load، a.save.
+        """
         dry = bool(opts.get("dry_run"))
         qs = PhotoAsset.objects.order_by("pk")
         if opts.get("store"):

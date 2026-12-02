@@ -4,6 +4,13 @@
 ``run`` همین را برای ماسکوتِ «مربیِ چغر» (رنگ‌های برندِ چغر و یک لوگوی ساختگی) می‌زند؛ آزمونِ خودکارِ سرورِ پردازش (apps.compute.selftests.mascot)،
 فرمانِ ``manage.py mascot_selftest`` و دکمهٔ «بررسیِ ثبات» همین تابع را به کار می‌برند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: synthetic_logo، canvas_for، grid، run
+# وابسته به: mascot.engine، mascot.engine.brand، mascot.engine.compose، mascot.engine.poses، mascot.engine.qa،
+# mascot.engine.spec
+# توسط: brandchar.selftest، mascot.management.commands.mascot_demo، mascot.management.commands.mascot_selftest،
+# mascot.services
+# آزمون‌ها: brandchar.tests_engine، compute.selftests.mascot، mascot.tests_api، mascot.tests_engine و 1 مورد دیگر
 from __future__ import annotations
 
 import time
@@ -61,5 +68,9 @@ def grid(spec: dict, *, logo: Image.Image | None = None, pose_list: list[str] | 
 
 
 def run(*, pose_list: list[str] | None = None, sizes: tuple[str, ...] | None = None, min_px: float = MIN_PX) -> dict:
+    """اجرا.
+    ورودی: pose_list: list[str] | None = None، sizes: tuple[str, ...] | None = None، min_px:
+    float = MIN_PX؛ خروجی: dict.
+    """
     spec = B.spec_from_brand("coach", CHAGHER_COLOURS, "مربی چغر", logo=True)
     return grid(spec, logo=synthetic_logo(), pose_list=pose_list, sizes=sizes, min_px=min_px)

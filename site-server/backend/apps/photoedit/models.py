@@ -5,6 +5,12 @@
 کارهای کیتِ PersianAiKit.Photo (بهبودِ حرفه‌ای، حذفِ پس‌زمینه، بزرگ‌نمایی، ویرایشِ هوشمند) با کارِ photo.edit به
 سرورِ پردازش می‌رود و نسخه تا برگشتنش «منتظرِ سرورِ پردازش» می‌ماند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: PhotoAsset، PhotoEdit، PhotoProject، PhotoDesign، PhotoStoreSetting، PhotoDesignBatch، PhotoPreset
+# وابسته به: common.models
+# توسط: brandchar.ai_render، brandchar.services، compute.queue، compute.retention، content.editor_project،
+# design_studio.bridges، design_studio.images و 23 مورد دیگر
+# آزمون‌ها: brandchar.tests_api، compute.tests_retention، design_studio.tests_docs، mascot.tests_api و 22 مورد دیگر
 from django.conf import settings
 from django.db import models
 
@@ -12,7 +18,12 @@ from apps.common.models import TimeStampedModel
 
 
 class PhotoAsset(TimeStampedModel):
+    """مدلِ دیتابیس «داراییِ عکس» — جدولِ photoedit_photoasset. فیلدها: store→Store،
+    created_by→AUTH_USER_MODEL، product→Product، title، source_kind، source_ref، original،
+    thumb، width، height، size_bytes، has_alpha، facts، findings و 2 فیلدِ دیگر. متدها: dir_rel.
+    """
     class Kind(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «نوع»: UPLOAD، PRODUCT، GENERATED، EDIT."""
         UPLOAD = "upload", "آپلود"
         PRODUCT = "product", "عکسِ محصول"
         GENERATED = "generated", "تصویرِ ساخته‌شده"
@@ -42,20 +53,31 @@ class PhotoAsset(TimeStampedModel):
     analysis_job = models.CharField(max_length=40, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «PhotoAsset»: ordering، verbose_name، verbose_name_plural."""
         ordering = ["-created_at"]
         verbose_name = "عکسِ ادیتور"
         verbose_name_plural = "عکس‌های ادیتورِ عکس"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return self.title or f"photo #{self.pk}"
 
     @property
     def dir_rel(self) -> str:
+        """ویژگیِ محاسبه‌شده (property): نسبیِ پوشه.
+        خروجی: str.
+        برمی‌گرداند: f'photoedit/s{self.store_id}/a{self.pk}'
+        """
         return f"photoedit/s{self.store_id}/a{self.pk}"
 
 
 class PhotoEdit(TimeStampedModel):
+    """مدلِ دیتابیس «ویرایشِ عکس» — جدولِ photoedit_photoedit. فیلدها: asset→PhotoAsset، number،
+    batch، created_by→AUTH_USER_MODEL، recipe، operations، state، progress، message، error،
+    compute_job، files، stats، saved. متدها: dir_rel، active.
+    """
     class State(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «وضعیت»: QUEUED، NODE، SERVER، READY، FAILED، CANCELLED."""
         QUEUED = "QUEUED", "در صف"
         NODE = "NODE", "روی سرورِ پردازش"
         SERVER = "SERVER", "ساخت روی سرورِ سایت"
@@ -89,20 +111,32 @@ class PhotoEdit(TimeStampedModel):
     saved = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «PhotoEdit»: ordering، verbose_name، verbose_name_plural،
+        constraints.
+        """
         ordering = ["-created_at"]
         verbose_name = "نسخهٔ ویرایشِ عکس"
         verbose_name_plural = "نسخه‌های ویرایشِ عکس"
         constraints = [models.UniqueConstraint(fields=["asset", "number"], name="photoedit_number")]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"{self.asset} v{self.number} [{self.state}]"
 
     @property
     def dir_rel(self) -> str:
+        """ویژگیِ محاسبه‌شده (property): نسبیِ پوشه.
+        خروجی: str.
+        برمی‌گرداند: f'{self.asset.dir_rel}/v{self.number}'
+        """
         return f"{self.asset.dir_rel}/v{self.number}"
 
     @property
     def active(self) -> bool:
+        """ویژگیِ محاسبه‌شده (property): فعال.
+        خروجی: bool.
+        برمی‌گرداند: self.state in self.ACTIVE
+        """
         return self.state in self.ACTIVE
 
 
@@ -123,15 +157,21 @@ class PhotoProject(TimeStampedModel):
     legacy = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «PhotoProject»: ordering، verbose_name، verbose_name_plural."""
         ordering = ["-updated_at"]
         verbose_name = "پروژهٔ ادیتورِ عکس"
         verbose_name_plural = "پروژه‌های ادیتورِ عکس"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return self.title or f"project #{self.pk}"
 
     @property
     def dir_rel(self) -> str:
+        """ویژگیِ محاسبه‌شده (property): نسبیِ پوشه.
+        خروجی: str.
+        برمی‌گرداند: f'{self.asset.dir_rel}/p{self.pk}'
+        """
         return f"{self.asset.dir_rel}/p{self.pk}"
 
 
@@ -143,6 +183,7 @@ class PhotoDesign(TimeStampedModel):
     دستی) و یک PhotoEdit. بدونِ هوشِ مصنوعی هم کار می‌کند؛ ``ai`` می‌گوید کدام بخش به آن نیاز داشت."""
 
     class State(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «وضعیت»: QUEUED، RUNNING، READY، FAILED."""
         QUEUED = "QUEUED", "در صف"
         RUNNING = "RUNNING", "در حالِ طراحی"
         READY = "READY", "آماده"
@@ -174,19 +215,29 @@ class PhotoDesign(TimeStampedModel):
     batch = models.ForeignKey("PhotoDesignBatch", null=True, blank=True, on_delete=models.CASCADE, related_name="designs")
 
     class Meta:
+        """تنظیماتِ Django برای «PhotoDesign»: ordering، verbose_name، verbose_name_plural."""
         ordering = ["-created_at"]
         verbose_name = "طراحیِ خودکار"
         verbose_name_plural = "طراحی‌های خودکارِ عکس"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"design #{self.pk} [{self.state}]"
 
     @property
     def dir_rel(self) -> str:
+        """ویژگیِ محاسبه‌شده (property): نسبیِ پوشه.
+        خروجی: str.
+        برمی‌گرداند: f'{self.asset.dir_rel}/designs/d{self.pk}'
+        """
         return f"{self.asset.dir_rel}/designs/d{self.pk}"
 
     @property
     def active(self) -> bool:
+        """ویژگیِ محاسبه‌شده (property): فعال.
+        خروجی: bool.
+        برمی‌گرداند: self.state in self.ACTIVE
+        """
         return self.state in self.ACTIVE
 
 
@@ -203,6 +254,7 @@ class PhotoStoreSetting(TimeStampedModel):
     matting_model = models.CharField(max_length=16, default="rvm")
 
     class Meta:
+        """تنظیماتِ Django برای «PhotoStoreSetting»: verbose_name، verbose_name_plural."""
         verbose_name = "تنظیماتِ ادیتورِ عکس"
         verbose_name_plural = "تنظیماتِ ادیتورِ عکس"
 
@@ -211,6 +263,7 @@ class PhotoDesignBatch(TimeStampedModel):
     """«طراحیِ گروهی»: یک الگو/دستور + سبکِ برند روی چند عکس؛ هر عکس یک PhotoDesign (۱ پیشنهاد). کارِ Celery با پیشرفت."""
 
     class State(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «وضعیت»: QUEUED، RUNNING، READY، FAILED، CANCELLED."""
         QUEUED = "QUEUED", "در صف"
         RUNNING = "RUNNING", "در حالِ طراحی"
         READY = "READY", "آماده"
@@ -236,15 +289,21 @@ class PhotoDesignBatch(TimeStampedModel):
     error = models.TextField(blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «PhotoDesignBatch»: ordering، verbose_name، verbose_name_plural."""
         ordering = ["-created_at"]
         verbose_name = "طراحیِ گروهی"
         verbose_name_plural = "طراحی‌های گروهی"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"batch #{self.pk} [{self.state}]"
 
     @property
     def active(self) -> bool:
+        """ویژگیِ محاسبه‌شده (property): فعال.
+        خروجی: bool.
+        برمی‌گرداند: self.state in self.ACTIVE
+        """
         return self.state in self.ACTIVE
 
 
@@ -258,9 +317,11 @@ class PhotoPreset(TimeStampedModel):
     data = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «PhotoPreset»: ordering، verbose_name، verbose_name_plural."""
         ordering = ["name", "pk"]
         verbose_name = "پیش‌تنظیمِ عکس"
         verbose_name_plural = "پیش‌تنظیم‌های عکس"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return self.name

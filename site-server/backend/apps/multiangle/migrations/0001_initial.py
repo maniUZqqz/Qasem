@@ -1,9 +1,14 @@
+"""مایگریشنِ Django «0001_initial» از اپِ multiangle: ایجادِ مدلِ MultiAngleRun."""
+
 import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
+    """کلاسِ «migration» (زیرکلاسِ migrations.Migration)؛ ویژگی‌ها: initial، dependencies،
+    operations.
+    """
 
     initial = True
 

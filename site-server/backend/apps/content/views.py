@@ -1,3 +1,15 @@
+"""نماهای HTTP/API اپِ «content» (DRF): CaptionView، VideoScriptView، ImageStudioView،
+VoiceGenerateView، VideoGenerateView، ProductReadinessView، VideoCutsView، _owned_product،
+_active_script_job، _already_running_response. مسیرها در urls.py به این نماها وصل می‌شوند.
+
+نقشهٔ فایل (خودکار):
+اجزای اصلی: CaptionView، VideoScriptView، ImageStudioView، VoiceGenerateView، VideoGenerateView،
+ProductReadinessView، VideoCutsView
+وابسته به: billing، billing.guards، content.models، content.serializers، content.tasks، jobs،
+jobs.models و 15 مورد دیگر
+توسط: content.urls، content.views_caption_edit
+"""
+
 from django.conf import settings
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -33,6 +45,9 @@ from services.video import repurpose
 
 
 def _owned_product(request, pk) -> Product:
+    """محصولِ مالکیت‌دار. (داخلی)
+    ورودی: request، pk؛ خروجی: Product.
+    """
     return get_object_or_404(
         Product.objects.filter(store__in=access.stores_for(request.user)).select_related("store"), pk=pk
     )
@@ -54,6 +69,10 @@ def _active_script_job(script, job_type):
 
 
 def _already_running_response(job):
+    """پاسخِ در حال اجرای از‌پیش. (داخلی)
+    ورودی: job؛ خروجی: Response.
+    فراخوانی‌ها: Response، JobSerializer.
+    """
     return Response(
         {
             "error": {
@@ -75,6 +94,10 @@ class CaptionView(APIView):
     """
 
     def get(self, request, pk):
+        """پاسخ به درخواستِ GET — /api/v1/products/<int:pk>/captions/.
+        خروجی: Response.
+        مدل‌ها: Caption؛ فراخوانی‌ها: _owned_product، Response، CaptionSerializer.
+        """
         product = _owned_product(request, pk)
         # 100, not 30: a shop that keeps its hand-written plan captions next to
         # test runs must still be able to reach the oldest ones (the plan refers
@@ -87,6 +110,12 @@ class CaptionView(APIView):
         )
 
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST — /api/v1/products/<int:pk>/captions/.
+        خروجی: Response | مقدارِ denied | مقدارِ error.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job، GeneratedImage، VideoScript؛ فراخوانی‌ها:
+        _owned_product، guards.check، objects.create، dispatch_job، job.refresh_from_db،
+        Response.
+        """
         product = _owned_product(request, pk)
         platforms = request.data.get("platforms") or ["INSTAGRAM", "TELEGRAM", "LINKEDIN"]
         if not isinstance(platforms, list):
@@ -159,6 +188,10 @@ class VideoScriptView(APIView):
     """GET = latest script (scenes + segments + final video); POST = generate script."""
 
     def get(self, request, pk):
+        """پاسخ به درخواستِ GET — /api/v1/products/<int:pk>/video-script/.
+        خروجی: Response.
+        مدل‌ها: VideoScript؛ فراخوانی‌ها: _owned_product، Response، VideoScriptSerializer.
+        """
         product = _owned_product(request, pk)
         script = (
             VideoScript.objects.filter(product=product)
@@ -172,6 +205,11 @@ class VideoScriptView(APIView):
         return Response(VideoScriptSerializer(script, context={"request": request}).data)
 
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST — /api/v1/products/<int:pk>/video-script/.
+        خروجی: مقدارِ error | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: _owned_product، objects.create،
+        dispatch_job، job.refresh_from_db، Response، JobSerializer.
+        """
         product = _owned_product(request, pk)
         try:
             total_duration = int(request.data.get("duration") or 30)
@@ -202,6 +240,10 @@ class ImageStudioView(APIView):
     """GET = generated images of a product; POST = generate a new one (202 + job)."""
 
     def get(self, request, pk):
+        """پاسخ به درخواستِ GET — /api/v1/products/<int:pk>/image-studio/.
+        خروجی: Response.
+        مدل‌ها: GeneratedImage؛ فراخوانی‌ها: _owned_product، Response، GeneratedImageSerializer.
+        """
         product = _owned_product(request, pk)
         images = GeneratedImage.objects.filter(product=product)[:30]
         return Response(
@@ -209,6 +251,11 @@ class ImageStudioView(APIView):
         )
 
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST — /api/v1/products/<int:pk>/image-studio/.
+        خروجی: Response | مقدارِ denied | مقدارِ error.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: _owned_product، guards.check،
+        objects.create، dispatch_job، job.refresh_from_db، Response.
+        """
         product = _owned_product(request, pk)
         kind = str(request.data.get("kind", "") or "").upper()
         if kind not in GeneratedImage.Kind.values:
@@ -271,6 +318,11 @@ class VoiceGenerateView(APIView):
     """POST /api/v1/video-scripts/{id}/voice/ — TTS + timing-aware mix."""
 
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST — /api/v1/video-scripts/<int:pk>/voice/.
+        خروجی: Response | نتیجهٔ _already_running_response | مقدارِ error.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job، VideoScript؛ فراخوانی‌ها: get_object_or_404،
+        _active_script_job، objects.create، dispatch_job، job.refresh_from_db، Response.
+        """
         script = get_object_or_404(
             VideoScript.objects.filter(store__in=access.stores_for(request.user)), pk=pk
         )
@@ -289,6 +341,9 @@ class VoiceGenerateView(APIView):
             return _already_running_response(active)
 
         def flag(name: str) -> bool:
+            """پرچم. (تودرتو)
+            ورودی: name: str؛ خروجی: bool.
+            """
             value = request.data.get(name, True)
             if isinstance(value, str):
                 return value.strip().lower() not in {"0", "false", "no", "off"}
@@ -318,6 +373,12 @@ class VideoGenerateView(APIView):
     """POST /api/v1/video-scripts/{id}/generate/ — run the Wan 2.2 segment pipeline."""
 
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST — /api/v1/video-scripts/<int:pk>/generate/.
+        خروجی: Response | نتیجهٔ queue_unavailable_response | نتیجهٔ _already_running_response |
+        ….
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job، VideoScript؛ فراخوانی‌ها: get_object_or_404،
+        _active_script_job، guards.check، objects.create، dispatch_job، job.refresh_from_db.
+        """
         script = get_object_or_404(
             VideoScript.objects.filter(store__in=access.stores_for(request.user)).select_related("product", "store"),
             pk=pk,
@@ -374,6 +435,11 @@ class ProductReadinessView(APIView):
     """
 
     def get(self, request, pk):
+        """پاسخ به درخواستِ GET — /api/v1/products/<int:pk>/readiness/.
+        خروجی: Response.
+        مدل‌ها: Product؛ فراخوانی‌ها: get_object_or_404، Response، readiness.summary،
+        access.stores_for.
+        """
         product = get_object_or_404(
             Product.objects.filter(store__in=access.stores_for(request.user))
             .select_related("store"),
@@ -393,6 +459,11 @@ class VideoCutsView(APIView):
     """The platform-shaped cuts of one finished video. §10 of `ایده‌ها.md`."""
 
     def get(self, request, pk):
+        """پاسخ به درخواستِ GET — /api/v1/video-scripts/<int:pk>/cuts/.
+        خروجی: Response.
+        مدل‌ها: VideoScript؛ فراخوانی‌ها: get_object_or_404، Response،
+        repurpose.available_formats، access.stores_for، media.reading، probe_duration.
+        """
         script = get_object_or_404(
             VideoScript.objects.filter(store__in=access.stores_for(request.user)),
             pk=pk,
@@ -424,6 +495,11 @@ class VideoCutsView(APIView):
         })
 
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST — /api/v1/video-scripts/<int:pk>/cuts/.
+        خروجی: Response | مقدارِ failed.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job، VideoScript؛ فراخوانی‌ها: get_object_or_404،
+        objects.create، dispatch_job، Response، JobSerializer، access.stores_for.
+        """
         script = get_object_or_404(
             VideoScript.objects.filter(store__in=access.stores_for(request.user))
             .select_related("store"),

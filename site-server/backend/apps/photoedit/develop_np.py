@@ -19,6 +19,11 @@
 
 همه‌جا ``float32``؛ کارهای نقطه‌ای نوار‌به‌نوار (حافظهٔ سرور ۳ گیگ است).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: _P، guided، normalize_adjust، heal_spots، white_balance_gains، build_base_lut، is_neutral، develop
+# وابسته به: photoedit.catalog
+# توسط: photoedit.designer.build، photoedit.layers، photoedit.ops، photoedit.services، photoedit.smart
+# آزمون‌ها: photoedit.tests_pro
 from __future__ import annotations
 
 import math
@@ -41,23 +46,36 @@ _LUMA_M = np.array([[WR, WG, WB]], dtype=np.float32)
 # ───────────────────────────── ابزارهای پایه
 
 def _strips(h: int, w: int):
+    """نوارها. (داخلی)
+    ورودی: h: int، w: int؛ خروجی: generator.
+    """
     step = max(1, STRIP_PIXELS // max(1, w))
     for y0 in range(0, h, step):
         yield slice(y0, min(h, y0 + step))
 
 
 def _smoothstep(e0: float, e1: float, x: np.ndarray) -> np.ndarray:
+    """نرم‌پله. (داخلی)
+    ورودی: e0: float، e1: float، x: np.ndarray؛ خروجی: np.ndarray.
+    """
     t = (x - np.float32(e0)) * np.float32(1.0 / (e1 - e0))
     np.clip(t, 0.0, 1.0, out=t)
     return t * t * (np.float32(3.0) - np.float32(2.0) * t)
 
 
 def _luma(img: np.ndarray) -> np.ndarray:
+    """روشنایی. (داخلی)
+    ورودی: img: np.ndarray؛ خروجی: np.ndarray.
+    """
     h, w = img.shape[:2]
     return np.ascontiguousarray(cv2.transform(img, _LUMA_M).reshape(h, w), dtype=np.float32)
 
 
 def _apply_luma_ratio(img: np.ndarray, y_old: np.ndarray, y_new: np.ndarray) -> None:
+    """اعمالِ نسبتِ روشنایی. (داخلی)
+    ورودی: img: np.ndarray، y_old: np.ndarray، y_new: np.ndarray.
+    فراخوانی‌ها: _strips، np.maximum، np.float32.
+    """
     h, w = y_old.shape
     for sl in _strips(h, w):
         y0 = y_old[sl]
@@ -75,6 +93,11 @@ def _apply_luma_ratio(img: np.ndarray, y_old: np.ndarray, y_new: np.ndarray) -> 
 
 
 def _box(src: np.ndarray, r: int) -> np.ndarray:
+    """کادر. (داخلی)
+    ورودی: src: np.ndarray، r: int؛ خروجی: np.ndarray.
+    برمی‌گرداند: cv2.boxFilter (src, -1, (2 * r + 1, 2 * r + 1), normalize=True,
+    borderType=cv2.BORDER_REFLECT)
+    """
     return cv2.boxFilter(src, -1, (2 * r + 1, 2 * r + 1), normalize=True, borderType=cv2.BORDER_REFLECT)
 
 
@@ -106,6 +129,9 @@ def guided(I: np.ndarray, p: np.ndarray, radius: float, eps: float, work_side: i
 
 
 def _gaussian(src: np.ndarray, sigma: float) -> np.ndarray:
+    """گاوسی. (داخلی)
+    ورودی: src: np.ndarray، sigma: float؛ خروجی: np.ndarray.
+    """
     s = max(0.3, float(sigma))
     return cv2.GaussianBlur(src, (0, 0), s, sigmaY=s, borderType=cv2.BORDER_REFLECT)
 
@@ -122,6 +148,10 @@ def _gaussian_wide(src: np.ndarray, sigma: float) -> np.ndarray:
 
 
 def _percentile01(y: np.ndarray, p: float) -> float:
+    """تابعِ «percentile01». (داخلی)
+    ورودی: y: np.ndarray، p: float؛ خروجی: float.
+    فراخوانی‌ها: np.clip، np.bincount، np.cumsum، np.searchsorted.
+    """
     n = 4096
     idx = np.clip((y * (n - 1)).astype(np.int64), 0, n - 1)
     hist = np.bincount(idx.ravel(), minlength=n)
@@ -134,6 +164,10 @@ def _percentile01(y: np.ndarray, p: float) -> float:
 # ───────────────────────────── پارامترها
 
 def _kit_defaults() -> dict:
+    """پیش‌فرض‌های کیت. (داخلی)
+    خروجی: dict.
+    برمی‌گرداند: catalog.kit_params ()
+    """
     return catalog.kit_params()
 
 
@@ -161,19 +195,35 @@ class _P:
     """r.Get / r.Has روی یک دیکشنریِ لغزنده‌ها."""
 
     def __init__(self, adjust: dict):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: adjust: dict. ویژگی‌ها: a،
+        spec.
+        """
         self.a = normalize_adjust(adjust)
         self.spec = _kit_defaults()
 
     def get(self, key: str) -> float:
+        """گرفتن.
+        ورودی: key: str؛ خروجی: float.
+        برمی‌گرداند: self.a.get (key, float (self.spec[key]['default']) if key in self.spec else
+        0.0)
+        """
         return self.a.get(key, float(self.spec[key]["default"]) if key in self.spec else 0.0)
 
     def has(self, key: str) -> bool:
+        """متدِ «has».
+        ورودی: key: str؛ خروجی: bool.
+        برمی‌گرداند: abs (self.get (key) - float (self.spec[key]['default'])) > 1e-09
+        """
         return abs(self.get(key) - float(self.spec[key]["default"])) > 1e-9
 
 
 # ───────────────────────────── ترمیمِ لکه
 
 def heal_spots(img: np.ndarray, spots: list[dict]) -> None:
+    """خودترمیمیِ spots.
+    ورودی: img: np.ndarray، spots: list[dict].
+    فراخوانی‌ها: np.zeros، cv2.inpaint، cv2.circle، np.clip.
+    """
     h, w = img.shape[:2]
     min_side = min(w, h)
     pts = []
@@ -218,6 +268,10 @@ def white_balance_gains(temperature: float, tint: float) -> tuple[float, float, 
 
 
 def _wb_exposure(img: np.ndarray, temp: float, tint: float, ev: float) -> None:
+    """تابعِ «wb exposure». (داخلی)
+    ورودی: img: np.ndarray، temp: float، tint: float، ev: float.
+    فراخوانی‌ها: white_balance_gains، np.array، _strips، np.clip.
+    """
     if temp == 0 and tint == 0 and ev == 0:
         return
     gb, gg, gr = white_balance_gains(temp, tint)
@@ -242,11 +296,19 @@ def _wb_exposure(img: np.ndarray, temp: float, tint: float, ev: float) -> None:
 # ───────────────────────────── مه‌زدایی
 
 def _min_channel(small: np.ndarray, dr: float, dg: float, db: float) -> np.ndarray:
+    """کانالِ کمینه. (داخلی)
+    ورودی: small: np.ndarray، dr: float، dg: float، db: float؛ خروجی: np.ndarray.
+    """
     return np.minimum(np.minimum(small[..., 0] / np.float32(dr), small[..., 1] / np.float32(dg)),
                       small[..., 2] / np.float32(db)).astype(np.float32)
 
 
 def _dehaze(img: np.ndarray, amount: float) -> None:
+    """تابعِ «dehaze». (داخلی)
+    ورودی: img: np.ndarray، amount: float.
+    فراخوانی‌ها: cv2.resize، cv2.getStructuringElement، _min_channel، cv2.erode، _percentile01،
+    _luma.
+    """
     h, w = img.shape[:2]
     k = min(1.0, 600.0 / max(w, h))
     small = cv2.resize(img, (max(1, int(w * k)), max(1, int(h * k))), interpolation=cv2.INTER_AREA)
@@ -283,6 +345,10 @@ def _dehaze(img: np.ndarray, amount: float) -> None:
 # ───────────────────────────── روشنی‌ها / سایه‌ها، بافت / وضوح
 
 def _highlights_shadows(img: np.ndarray, highlights: float, shadows: float) -> None:
+    """سایه‌های highlights. (داخلی)
+    ورودی: img: np.ndarray، highlights: float، shadows: float.
+    فراخوانی‌ها: _luma، guided، np.clip، np.exp2، _apply_luma_ratio، np.float32.
+    """
     y = _luma(img)
     dim = max(img.shape[:2])
     base = guided(y, y, dim * 0.025, 0.02)
@@ -301,6 +367,10 @@ def _highlights_shadows(img: np.ndarray, highlights: float, shadows: float) -> N
 
 
 def _texture_clarity(img: np.ndarray, texture: float, clarity: float) -> None:
+    """clarity بافت. (داخلی)
+    ورودی: img: np.ndarray، texture: float، clarity: float.
+    فراخوانی‌ها: _luma، _apply_luma_ratio، guided، np.clip، _gaussian_wide، np.float32.
+    """
     y = _luma(img)
     dim = max(img.shape[:2])
     y_new = y.copy()
@@ -344,6 +414,10 @@ def _spline(pts):
             m[i + 1] = t * b * d[i]
 
     def f(x):
+        """تابعِ «f». (تودرتو)
+        ورودی: x؛ خروجی: مقدارِ v.
+        فراخوانی‌ها: np.asarray، np.clip، np.where، np.searchsorted، np.zeros.
+        """
         x = np.asarray(x, dtype=np.float64)
         k = np.searchsorted(xs[1:n - 1], x, side="left") if n > 2 else np.zeros(x.shape, np.int64)
         k = np.clip(k, 0, n - 2)
@@ -380,6 +454,10 @@ def build_base_lut(P: _P) -> tuple[np.ndarray, bool]:
 
 
 def _lookup(lut: np.ndarray, v: np.ndarray) -> np.ndarray:
+    """جست‌وجوی. (داخلی)
+    ورودی: lut: np.ndarray، v: np.ndarray؛ خروجی: np.ndarray.
+    فراخوانی‌ها: np.minimum، np.clip، np.float32.
+    """
     n = len(lut) - 1
     f = np.clip(v, 0.0, 1.0) * np.float32(n)
     i = np.minimum(f.astype(np.int32), n - 1)
@@ -389,6 +467,11 @@ def _lookup(lut: np.ndarray, v: np.ndarray) -> np.ndarray:
 
 
 def _curves(img: np.ndarray, P: _P, curve: dict | None) -> None:
+    """منحنی‌ها. (داخلی)
+    ورودی: img: np.ndarray، P: _P، curve: dict | None.
+    فراخوانی‌ها: build_base_lut، catalog.normalize_curve، np.linspace، _strips، _spline،
+    np.arange.
+    """
     base, identity = build_base_lut(P)
     c = catalog.normalize_curve(curve or {})
     rgb = _spline(c["rgb"]) if c.get("rgb") else None
@@ -421,6 +504,10 @@ def _curves(img: np.ndarray, P: _P, curve: dict | None) -> None:
 # ───────────────────────────── رنگ
 
 def _rgb_to_hsv(r, g, b):
+    """RGB به HSV. (داخلی)
+    ورودی: r، g، b؛ خروجی: tuple (3 مقدار).
+    فراخوانی‌ها: np.maximum، np.minimum، np.where.
+    """
     mx = np.maximum(np.maximum(r, g), b)
     mn = np.minimum(np.minimum(r, g), b)
     d = mx - mn
@@ -433,6 +520,10 @@ def _rgb_to_hsv(r, g, b):
 
 
 def _hsv_to_rgb(h, s, v):
+    """HSV به RGB. (داخلی)
+    ورودی: h، s، v؛ خروجی: tuple (3 مقدار).
+    فراخوانی‌ها: np.select، np.mod.
+    """
     h = (np.mod(np.mod(h, 360.0) + 360.0, 360.0) / 60.0).astype(np.float32)
     i = np.floor(h).astype(np.int32)
     f = h - i
@@ -447,6 +538,9 @@ def _hsv_to_rgb(h, s, v):
 
 
 def _tint_direction(hue: float) -> tuple[float, float, float]:
+    """رنگ‌دهیِ direction. (داخلی)
+    ورودی: hue: float؛ خروجی: tuple[float, float, float].
+    """
     r, g, b = _hsv_to_rgb(np.float32(hue % 360), np.float32(1), np.float32(1))
     l = WR * float(r) + WG * float(g) + WB * float(b)
     return float(r) - l, float(g) - l, float(b) - l
@@ -464,6 +558,10 @@ _SKIN = None
 
 
 def _skin_table() -> np.ndarray:
+    """تابعِ «skin table». (داخلی)
+    خروجی: np.ndarray.
+    فراخوانی‌ها: np.arange، np.where.
+    """
     global _SKIN
     if _SKIN is None:
         hh = np.arange(3601, dtype=np.float32) / 10.0
@@ -472,6 +570,10 @@ def _skin_table() -> np.ndarray:
 
 
 def _color_ops(img: np.ndarray, P: _P) -> None:
+    """عملیاتِ رنگ. (داخلی)
+    ورودی: img: np.ndarray، P: _P.
+    فراخوانی‌ها: np.zeros، _tint_direction، _skin_table، _strips، _hue_tables، np.clip.
+    """
     dh = np.zeros(9, np.float32)
     ds = np.zeros(9, np.float32)
     dl = np.zeros(9, np.float32)
@@ -527,6 +629,10 @@ def _color_ops(img: np.ndarray, P: _P) -> None:
 # ───────────────────────────── جزئیات
 
 def _denoise(img: np.ndarray, luma: float, color: float) -> None:
+    """نویززدایی. (داخلی)
+    ورودی: img: np.ndarray، luma: float، color: float.
+    فراخوانی‌ها: cv2.cvtColor، np.clip، cv2.fastNlMeansDenoising، cv2.merge، guided.
+    """
     h, w = img.shape[:2]
     lab = cv2.cvtColor(np.clip(img, 0.0, 1.0), cv2.COLOR_RGB2LAB)
     L, A, B = cv2.split(lab)
@@ -552,6 +658,10 @@ def _denoise(img: np.ndarray, luma: float, color: float) -> None:
 
 
 def _sharpen(img: np.ndarray, amount: float, radius: float, masking: float) -> None:
+    """تیز کردن. (داخلی)
+    ورودی: img: np.ndarray، amount: float، radius: float، masking: float.
+    فراخوانی‌ها: _luma، _gaussian، _apply_luma_ratio، cv2.Sobel، cv2.magnitude، _smoothstep.
+    """
     y = _luma(img)
     blur = _gaussian(y, max(0.4, radius))
     k = amount * 1.6
@@ -570,6 +680,10 @@ def _sharpen(img: np.ndarray, amount: float, radius: float, masking: float) -> N
 # ───────────────────────────── لنز و افکت
 
 def _distortion(img: np.ndarray, distortion: float) -> None:
+    """تابعِ «distortion». (داخلی)
+    ورودی: img: np.ndarray، distortion: float.
+    فراخوانی‌ها: np.empty، _strips، cv2.remap، np.arange.
+    """
     h, w = img.shape[:2]
     k = -distortion / 100.0 * 0.25
     cx, cy = (w - 1) / 2.0, (h - 1) / 2.0
@@ -588,6 +702,10 @@ def _distortion(img: np.ndarray, distortion: float) -> None:
 
 
 def _lens_vignette(img: np.ndarray, amount: float) -> None:
+    """حاشیه‌تیرهٔ لنز. (داخلی)
+    ورودی: img: np.ndarray، amount: float.
+    فراخوانی‌ها: _strips، np.arange.
+    """
     h, w = img.shape[:2]
     cx, cy = (w - 1) / 2.0, (h - 1) / 2.0
     k = amount / 100.0 * 0.9
@@ -599,6 +717,10 @@ def _lens_vignette(img: np.ndarray, amount: float) -> None:
 
 
 def _vignette(img: np.ndarray, amount: float, mid: float, feather: float) -> None:
+    """حاشیه‌تیره. (داخلی)
+    ورودی: img: np.ndarray، amount: float، mid: float، feather: float.
+    فراخوانی‌ها: _strips، np.arange، _smoothstep.
+    """
     h, w = img.shape[:2]
     cx, cy = (w - 1) / 2.0, (h - 1) / 2.0
     inner = 0.15 + mid * 0.7
@@ -616,6 +738,10 @@ def _vignette(img: np.ndarray, amount: float, mid: float, feather: float) -> Non
 
 
 def _grain(img: np.ndarray, amount: float, size: float, scale: float) -> None:
+    """دانه. (داخلی)
+    ورودی: img: np.ndarray، amount: float، size: float، scale: float.
+    فراخوانی‌ها: random.default_rng، cv2.resize، _strips، np.clip، rng.standard_normal، _luma.
+    """
     h, w = img.shape[:2]
     cell = max(1.0, (1 + size * 4) * scale)
     gw, gh = max(2, int(w / cell)), max(2, int(h / cell))
@@ -633,6 +759,12 @@ def _grain(img: np.ndarray, amount: float, size: float, scale: float) -> None:
 # ───────────────────────────── ورودی
 
 def is_neutral(adjust: dict | None, curve: dict | None = None, spots: list | None = None) -> bool:
+    """آیا «neutral» برقرار است؟
+    ورودی: adjust: dict | None، curve: dict | None = None، spots: list | None = None؛ خروجی:
+    bool.
+    برمی‌گرداند: not normalize_adjust (adjust) and (not catalog.normalize_curve (curve or {}))
+    and (not spots)
+    """
     return not normalize_adjust(adjust) and not catalog.normalize_curve(curve or {}) and not spots
 
 

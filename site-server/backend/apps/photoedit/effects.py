@@ -6,6 +6,11 @@
 
 بی وابستگیِ تازه: numpy، opencv (headless)، scipy و Pillow که از قبل نصب‌اند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: EffectError، Effect، R، S، C، B، G، clean_stops، effect، catalog و 1 مورد دیگر
+# وابسته به: photoedit.textlayer
+# توسط: photoedit.views_effects
+# آزمون‌ها: photoedit.tests_effects، photoedit.tests_r6_xform، photoedit.tests_r8_effects
 from __future__ import annotations
 
 import math
@@ -25,18 +30,35 @@ class EffectError(Exception):
 
 # ───────────────────────────── مشخصاتِ پارامتر
 def R(key, title, lo, hi, default, step=1, unit=""):
+    """تابعِ «r».
+    ورودی: key، title، lo، hi، default، step = 1، unit = «»؛ خروجی: dict با کلیدهای
+    key/title/type/min/max/default.
+    """
     return {"key": key, "title": title, "type": "range", "min": lo, "max": hi, "default": default, "step": step, "unit": unit}
 
 
 def S(key, title, options, default):
+    """تابعِ «s».
+    ورودی: key، title، options، default؛ خروجی: dict با کلیدهای key/title/type/options/default.
+    برمی‌گرداند: {'key': key, 'title': title, 'type': 'select', 'options': [[v, t] for (v, t) in
+    options], 'default': default}
+    """
     return {"key": key, "title": title, "type": "select", "options": [[v, t] for v, t in options], "default": default}
 
 
 def C(key, title, default):
+    """تابعِ «c».
+    ورودی: key، title، default؛ خروجی: dict با کلیدهای key/title/type/default.
+    برمی‌گرداند: {'key': key, 'title': title, 'type': 'color', 'default': default}
+    """
     return {"key": key, "title": title, "type": "color", "default": default}
 
 
 def B(key, title, default=False):
+    """تابعِ «b».
+    ورودی: key، title، default = False؛ خروجی: dict با کلیدهای key/title/type/default.
+    برمی‌گرداند: {'key': key, 'title': title, 'type': 'bool', 'default': default}
+    """
     return {"key": key, "title": title, "type": "bool", "default": default}
 
 
@@ -69,6 +91,9 @@ def clean_stops(v, default=None) -> list[list]:
 
 @dataclass
 class Effect:
+    """ساختارِ داده (dataclass) «افکت»؛ فیلدها: id، group، title، params، kind، blend، needs_mask،
+    note، fn.
+    """
     id: str
     group: str
     title: str
@@ -84,7 +109,15 @@ REGISTRY: dict[str, Effect] = {}
 
 
 def effect(id, group, title, params=(), kind="layer", blend="normal", needs_mask=False, note=""):
+    """افکت.
+    ورودی: id، group، title، params = …، kind = «layer»، blend = «normal»، needs_mask = False،
+    …؛ خروجی: مقدارِ deco.
+    فراخوانی‌ها: Effect.
+    """
     def deco(fn):
+        """تزئین. (تودرتو)
+        ورودی: fn؛ خروجی: مقدارِ fn.
+        """
         REGISTRY[id] = Effect(id, group, title, list(params), kind, blend, needs_mask, note, fn)
         return fn
     return deco
@@ -92,18 +125,33 @@ def effect(id, group, title, params=(), kind="layer", blend="normal", needs_mask
 
 # ───────────────────────────── ابزارهای مشترک
 def _f(a):
+    """تابعِ «f». (داخلی)
+    ورودی: a؛ خروجی: نتیجهٔ astype.
+    برمی‌گرداند: a.astype (np.float32)
+    """
     return a.astype(np.float32)
 
 
 def _u8(a):
+    """۸ بیتی. (داخلی)
+    ورودی: a؛ خروجی: نتیجهٔ astype.
+    برمی‌گرداند: np.clip (a, 0, 255).astype (np.uint8)
+    """
     return np.clip(a, 0, 255).astype(np.uint8)
 
 
 def _lum(rgb):
+    """روشنایی. (داخلی)
+    ورودی: rgb.
+    برمی‌گرداند: rgb[..., 0] * 0.299 + rgb[..., 1] * 0.587 + rgb[..., 2] * 0.114
+    """
     return rgb[..., 0] * 0.299 + rgb[..., 1] * 0.587 + rgb[..., 2] * 0.114
 
 
 def _hex(c, default=(255, 255, 255)):
+    """هگز. (داخلی)
+    ورودی: c، default = …؛ خروجی: نتیجهٔ tuple | مقدارِ default.
+    """
     try:
         c = str(c).lstrip("#")
         if len(c) == 3:
@@ -119,12 +167,18 @@ def _scale(img_shape, px):
 
 
 def _remap(rgb, alpha, mx, my, border=cv2.BORDER_REFLECT):
+    """نگاشت دوباره. (داخلی)
+    ورودی: rgb، alpha، mx، my، border = cv2.BORDER_REFLECT؛ خروجی: tuple (2 مقدار).
+    """
     out = cv2.remap(rgb, mx, my, cv2.INTER_LINEAR, borderMode=border)
     a2 = cv2.remap(alpha, mx, my, cv2.INTER_LINEAR, borderMode=border) if alpha is not None else None
     return out, a2
 
 
 def _grid(h, w):
+    """شبکه. (داخلی)
+    ورودی: h، w؛ خروجی: tuple (2 مقدار).
+    """
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
     return x, y
 
@@ -132,17 +186,28 @@ def _grid(h, w):
 # ───────────────────────────── محو
 @effect("gaussian_blur", "محو", "محوِ گاوسی", [R("radius", "شعاع", 0.5, 60, 6, 0.5, "px")])
 def _gauss(rgb, a, p):
+    """تابعِ «gauss». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    برمی‌گرداند: (cv2.GaussianBlur (rgb, (0, 0), _scale (rgb.shape, p['radius'])), None)
+    """
     return cv2.GaussianBlur(rgb, (0, 0), _scale(rgb.shape, p["radius"])), None
 
 
 @effect("box_blur", "محو", "محوِ جعبه‌ای", [R("radius", "شعاع", 1, 50, 5, 1, "px")])
 def _box(rgb, a, p):
+    """کادر. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    """
     k = max(1, int(round(_scale(rgb.shape, p["radius"]))))
     return cv2.blur(rgb, (2 * k + 1, 2 * k + 1)), None
 
 
 @effect("motion_blur", "محو", "محوِ حرکتی", [R("angle", "زاویه", 0, 180, 0, 1, "°"), R("distance", "فاصله", 1, 150, 25, 1, "px")])
 def _motion(rgb, a, p):
+    """موشن. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، np.zeros، cv2.getRotationMatrix2D، cv2.warpAffine، cv2.filter2D، R.
+    """
     n = max(1, int(round(_scale(rgb.shape, p["distance"]))))
     k = np.zeros((2 * n + 1, 2 * n + 1), np.float32)
     k[n, :] = 1.0
@@ -155,6 +220,10 @@ def _motion(rgb, a, p):
 @effect("radial_blur", "محو", "محوِ شعاعی (چرخشی / زوم)", [S("mode", "نوع", [("spin", "چرخشی"), ("zoom", "زوم")], "zoom"), R("amount", "مقدار", 1, 100, 30, 1, "%"),
                                                            R("cx", "مرکز افقی", 0, 100, 50, 1, "%"), R("cy", "مرکز عمودی", 0, 100, 50, 1, "%")])
 def _radial(rgb, a, p):
+    """شعاعی. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، np.zeros، cv2.warpAffine، _u8، S، R.
+    """
     h, w = rgb.shape[:2]
     c = (w * p["cx"] / 100.0, h * p["cy"] / 100.0)
     acc = np.zeros(rgb.shape, np.float32)
@@ -171,6 +240,10 @@ def _radial(rgb, a, p):
 
 @effect("lens_blur", "محو", "محوِ لنز (بوکه)", [R("radius", "شعاعِ دیافراگم", 2, 40, 12, 1, "px"), R("boost", "درخششِ نقاطِ روشن", 0, 100, 40, 1, "%")])
 def _lens(rgb, a, p):
+    """لنز. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، np.zeros، cv2.circle، _f، cv2.filter2D، _u8.
+    """
     r = max(1, int(round(_scale(rgb.shape, p["radius"]))))
     k = np.zeros((2 * r + 1, 2 * r + 1), np.float32)
     cv2.circle(k, (r, r), r, 1.0, -1)
@@ -185,6 +258,9 @@ def _lens(rgb, a, p):
 @effect("surface_blur", "محو", "محوِ حفظ‌کنندهٔ لبه (پوست‌صاف‌کن)", [R("radius", "شعاع", 1, 25, 8, 1, "px"), R("threshold", "آستانه", 1, 100, 25, 1)],
         note="لبه‌ها را نگه می‌دارد و بخش‌های هموار را نرم می‌کند؛ برای صاف‌کردنِ پوست یا زمینه.")
 def _surface(rgb, a, p):
+    """سطح. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    """
     d = min(25, 2 * max(1, int(round(_scale(rgb.shape, p["radius"])))) + 1)
     return cv2.bilateralFilter(rgb, d, p["threshold"] * 2.0, d / 2.0), None
 
@@ -192,6 +268,10 @@ def _surface(rgb, a, p):
 @effect("tilt_shift", "محو", "محوِ شیفتِ شیب (ماکت‌نما)", [R("blur", "شدتِ محو", 2, 40, 14, 1, "px"), R("center", "جای نوارِ واضح", 0, 100, 50, 1, "%"), R("band", "پهنای نوارِ واضح", 5, 80, 25, 1, "%"),
                                                            R("angle", "زاویه", -90, 90, 0, 1, "°")])
 def _tilt(rgb, a, p):
+    """تیلت. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، _grid، math.radians، cv2.GaussianBlur، np.clip، _scale.
+    """
     h, w = rgb.shape[:2]
     x, y = _grid(h, w)
     t = math.radians(p["angle"])
@@ -204,12 +284,19 @@ def _tilt(rgb, a, p):
 
 @effect("median", "محو", "میانه (حذفِ لکه و نویزِ نقطه‌ای)", [R("radius", "شعاع", 1, 15, 2, 1, "px")])
 def _median(rgb, a, p):
+    """تابعِ «median». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    """
     k = 2 * max(1, int(round(_scale(rgb.shape, p["radius"])))) + 1
     return cv2.medianBlur(rgb, min(k, 31)), None
 
 
 # ───────────────────────────── تیز کردن
 def _unsharp(rgb, amount, radius, thr):
+    """شارپ. (داخلی)
+    ورودی: rgb، amount، radius، thr؛ خروجی: نتیجهٔ _u8.
+    فراخوانی‌ها: _f، cv2.GaussianBlur، _u8، np.where.
+    """
     f = _f(rgb)
     bl = cv2.GaussianBlur(f, (0, 0), max(0.1, radius))
     diff = f - bl
@@ -220,11 +307,20 @@ def _unsharp(rgb, amount, radius, thr):
 
 @effect("unsharp_mask", "تیز کردن", "شارپِ ماسکِ غیرتیز", [R("amount", "مقدار", 0, 500, 120, 5, "%"), R("radius", "شعاع", 0.1, 40, 2, 0.1, "px"), R("threshold", "آستانه", 0, 100, 0, 1)])
 def _unsharp_fx(rgb, a, p):
+    """افکتِ شارپ. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    برمی‌گرداند: (_unsharp (rgb, p['amount'] / 100.0, _scale (rgb.shape, p['radius']),
+    p['threshold']), None)
+    """
     return _unsharp(rgb, p["amount"] / 100.0, _scale(rgb.shape, p["radius"]), p["threshold"]), None
 
 
 @effect("smart_sharpen", "تیز کردن", "شارپِ هوشمند (فقط روشنایی)", [R("amount", "مقدار", 0, 400, 150, 5, "%"), R("radius", "شعاع", 0.1, 20, 1.5, 0.1, "px"), R("noise", "مهارِ نویز", 0, 100, 30, 1, "%")])
 def _smart_sharp(rgb, a, p):
+    """sharp هوشمند. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، cv2.cvtColor، _f، cv2.GaussianBlur، np.where، _u8.
+    """
     ycc = cv2.cvtColor(rgb, cv2.COLOR_RGB2YCrCb)
     y = _f(ycc[..., 0])
     bl = cv2.GaussianBlur(y, (0, 0), max(0.1, _scale(rgb.shape, p["radius"])))
@@ -238,6 +334,9 @@ def _smart_sharp(rgb, a, p):
 @effect("high_pass", "تیز کردن", "بالاگذر (برای شارپِ حرفه‌ای)", [R("radius", "شعاع", 0.5, 60, 4, 0.5, "px")], blend="overlay",
         note="لایهٔ خاکستری می‌سازد؛ حالتِ ترکیبِ آن «همپوشانی» است و جزئیات را تیز می‌کند.")
 def _highpass(rgb, a, p):
+    """تابعِ «highpass». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    """
     f = _f(rgb)
     bl = cv2.GaussianBlur(f, (0, 0), _scale(rgb.shape, p["radius"]))
     return _u8(f - bl + 128), None
@@ -247,6 +346,10 @@ def _highpass(rgb, a, p):
 @effect("add_noise", "نویز", "افزودنِ نویز (دانه)", [R("amount", "مقدار", 1, 100, 15, 1, "%"), S("dist", "نوع", [("gauss", "گاوسی"), ("uniform", "یکنواخت")], "gauss"), B("mono", "تک‌رنگ", True),
                                                    R("seed", "دانه", 0, 999, 1, 1)])
 def _addnoise(rgb, a, p):
+    """تابعِ «addnoise». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، random.default_rng، rng.normal، rng.uniform، _u8، R.
+    """
     rng = np.random.default_rng(int(p["seed"]))
     h, w = rgb.shape[:2]
     shape = (h, w, 1) if p["mono"] else (h, w, 3)
@@ -258,6 +361,10 @@ def _addnoise(rgb, a, p):
 @effect("reduce_noise", "نویز", "کاهشِ نویز", [R("strength", "شدت", 1, 30, 8, 1), R("color", "نویزِ رنگی", 1, 30, 8, 1)],
         note="روی عکس‌های بزرگ در اندازهٔ کوچک‌تر انجام و برمی‌گردد (کمی نرم‌تر می‌شود).")
 def _denoise(rgb, a, p):
+    """نویززدایی. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، fastNlMeansDenoisingColored، cv2.resize، R.
+    """
     h, w = rgb.shape[:2]
     k = min(1.0, 1400.0 / max(h, w))
     src = cv2.resize(rgb, (int(w * k), int(h * k)), interpolation=cv2.INTER_AREA) if k < 1 else rgb
@@ -267,6 +374,10 @@ def _denoise(rgb, a, p):
 
 @effect("dust_scratches", "نویز", "گردوغبار و خراش", [R("radius", "شعاع", 1, 10, 2, 1, "px"), R("threshold", "آستانه", 0, 128, 12, 1)])
 def _dust(rgb, a, p):
+    """تابعِ «dust». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، cv2.medianBlur، R، _scale، _f.
+    """
     k = 2 * max(1, int(round(_scale(rgb.shape, p["radius"])))) + 1
     med = cv2.medianBlur(rgb, min(k, 31))
     bad = np.abs(_f(rgb) - _f(med)).max(axis=2) > p["threshold"]
@@ -278,6 +389,10 @@ def _dust(rgb, a, p):
 # ───────────────────────────── تغییر شکل (هندسه)
 @effect("wave", "تغییر شکل", "موج", [R("amplitude", "دامنه", 1, 100, 20, 1, "px"), R("length", "طولِ موج", 5, 400, 90, 1, "px"), S("axis", "جهت", [("h", "افقی"), ("v", "عمودی")], "h")])
 def _wave(rgb, a, p):
+    """تابعِ «wave». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: نتیجهٔ _remap.
+    فراخوانی‌ها: effect، _grid، _remap، _scale، R، S.
+    """
     h, w = rgb.shape[:2]
     x, y = _grid(h, w)
     amp, ln = _scale(rgb.shape, p["amplitude"]), max(4.0, _scale(rgb.shape, p["length"]))
@@ -290,6 +405,10 @@ def _wave(rgb, a, p):
 
 @effect("ripple", "تغییر شکل", "موجِ آب (ریپل)", [R("amount", "مقدار", 1, 100, 25, 1), R("size", "اندازه", 1, 100, 40, 1)])
 def _ripple(rgb, a, p):
+    """تابعِ «ripple». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: نتیجهٔ _remap.
+    فراخوانی‌ها: effect، _grid، _remap، _scale، R.
+    """
     h, w = rgb.shape[:2]
     x, y = _grid(h, w)
     amp, ln = _scale(rgb.shape, p["amount"] * 0.25), max(6.0, _scale(rgb.shape, p["size"]))
@@ -297,6 +416,10 @@ def _ripple(rgb, a, p):
 
 
 def _polar_fx(rgb, a, cx, cy, fn):
+    """افکتِ polar. (داخلی)
+    ورودی: rgb، a، cx، cy، fn؛ خروجی: نتیجهٔ _remap.
+    فراخوانی‌ها: _grid، np.arctan2، fn، _remap، np.where.
+    """
     h, w = rgb.shape[:2]
     x, y = _grid(h, w)
     c = (w * cx / 100.0, h * cy / 100.0)
@@ -313,24 +436,37 @@ def _polar_fx(rgb, a, cx, cy, fn):
 
 @effect("twirl", "تغییر شکل", "چرخش (گرداب)", [R("angle", "زاویه", -720, 720, 200, 5, "°"), R("cx", "مرکز افقی", 0, 100, 50, 1, "%"), R("cy", "مرکز عمودی", 0, 100, 50, 1, "%")])
 def _twirl(rgb, a, p):
+    """تابعِ «twirl». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: نتیجهٔ _polar_fx.
+    """
     ang = math.radians(p["angle"])
     return _polar_fx(rgb, a, p["cx"], p["cy"], lambda r, th: (r, th + ang * (1 - r) ** 2))
 
 
 @effect("pinch", "تغییر شکل", "جمع / باد کردن", [R("amount", "مقدار (منفی = باد)", -100, 100, 50, 1, "%"), R("cx", "مرکز افقی", 0, 100, 50, 1, "%"), R("cy", "مرکز عمودی", 0, 100, 50, 1, "%")])
 def _pinch(rgb, a, p):
+    """تابعِ «pinch». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: نتیجهٔ _polar_fx.
+    """
     k = p["amount"] / 100.0
     return _polar_fx(rgb, a, p["cx"], p["cy"], lambda r, th: (r * np.power(np.maximum(r, 1e-6), -k * 0.6) if k else r, th))
 
 
 @effect("spherize", "تغییر شکل", "کروی‌کردن", [R("amount", "مقدار", -100, 100, 60, 1, "%"), R("cx", "مرکز افقی", 0, 100, 50, 1, "%"), R("cy", "مرکز عمودی", 0, 100, 50, 1, "%")])
 def _spher(rgb, a, p):
+    """تابعِ «spher». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: نتیجهٔ _polar_fx.
+    """
     k = p["amount"] / 100.0
     return _polar_fx(rgb, a, p["cx"], p["cy"], lambda r, th: (np.clip(r + k * (np.arcsin(np.clip(r, 0, 1)) * 2 / np.pi - r), 0, 1), th))
 
 
 @effect("lens_correction", "تغییر شکل", "اصلاحِ لنز (اعوجاج و تاریکیِ گوشه)", [R("distortion", "اعوجاج (منفی = بشکه‌ای)", -100, 100, -25, 1), R("vignette", "روشن‌کردنِ گوشه‌ها", 0, 100, 30, 1, "%")])
 def _lenscorr(rgb, a, p):
+    """تابعِ «lenscorr». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، _grid، _remap، _u8، R، np.clip.
+    """
     h, w = rgb.shape[:2]
     x, y = _grid(h, w)
     cx, cy = w / 2.0, h / 2.0
@@ -348,6 +484,10 @@ def _lenscorr(rgb, a, p):
 # ───────────────────────────── سبک‌سازی
 @effect("emboss", "سبک‌سازی", "برجسته (نقش‌برجسته)", [R("angle", "زاویهٔ نور", 0, 360, 135, 1, "°"), R("height", "ارتفاع", 1, 10, 3, 1), R("amount", "شدت", 50, 400, 100, 5, "%")])
 def _emboss(rgb, a, p):
+    """تابعِ «emboss». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، math.radians، cv2.GaussianBlur، _lum، cv2.Sobel، _u8.
+    """
     t = math.radians(p["angle"])
     dx, dy = math.cos(t), -math.sin(t)
     g = cv2.GaussianBlur(_lum(_f(rgb)), (0, 0), max(0.4, p["height"] * 0.35 * max(rgb.shape[:2]) / 1000.0))
@@ -358,6 +498,10 @@ def _emboss(rgb, a, p):
 
 @effect("find_edges", "سبک‌سازی", "یافتنِ لبه‌ها (طرحِ خطی)", [R("strength", "شدت", 10, 300, 100, 5, "%"), B("invert", "زمینهٔ سفید", True)])
 def _edges(rgb, a, p):
+    """لبه‌ها. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، cv2.GaussianBlur، _lum، _u8، R، B.
+    """
     g = cv2.GaussianBlur(_lum(_f(rgb)), (0, 0), 1.0)
     mag = np.hypot(cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1)) * p["strength"] / 100.0 / 2.0
     e = 255 - mag if p["invert"] else mag
@@ -366,6 +510,10 @@ def _edges(rgb, a, p):
 
 @effect("mosaic", "سبک‌سازی", "موزاییک (پیکسلی)", [R("size", "اندازهٔ خانه", 2, 100, 14, 1, "px")])
 def _mosaic(rgb, a, p):
+    """تابعِ «mosaic». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، cv2.resize، R، _scale.
+    """
     h, w = rgb.shape[:2]
     s = max(2, int(round(_scale(rgb.shape, p["size"]))))
     small = cv2.resize(rgb, (max(1, w // s), max(1, h // s)), interpolation=cv2.INTER_AREA)
@@ -374,6 +522,11 @@ def _mosaic(rgb, a, p):
 
 @effect("crystallize", "سبک‌سازی", "بلورین", [R("size", "اندازهٔ بلور", 5, 120, 30, 1, "px"), R("seed", "دانه", 0, 999, 3, 1)])
 def _crystal(rgb, a, p):
+    """تابعِ «crystal». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، random.default_rng، np.clip، np.zeros، ndimage.distance_transform_edt،
+    cv2.GaussianBlur.
+    """
     h, w = rgb.shape[:2]
     s = max(4, int(round(_scale(rgb.shape, p["size"]))))
     rng = np.random.default_rng(int(p["seed"]))
@@ -389,6 +542,10 @@ def _crystal(rgb, a, p):
 
 @effect("halftone", "سبک‌سازی", "نیم‌تن (نقطه‌چین)", [R("size", "اندازهٔ نقطه", 3, 40, 9, 1, "px"), R("angle", "زاویه", 0, 90, 45, 1, "°"), B("color", "رنگی", False)])
 def _halftone(rgb, a, p):
+    """نیم‌تُن. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، math.radians، _grid، _scale، _f، cv2.resize.
+    """
     h, w = rgb.shape[:2]
     s = max(3.0, _scale(rgb.shape, p["size"]))
     t = math.radians(p["angle"])
@@ -400,6 +557,10 @@ def _halftone(rgb, a, p):
     f = _f(rgb) / 255.0
 
     def dots(chan):
+        """نقطه‌ها. (تودرتو)
+        ورودی: chan؛ خروجی: نتیجهٔ where.
+        فراخوانی‌ها: cv2.resize، np.where، np.clip.
+        """
         small = cv2.resize(chan, (max(1, int(w / s)), max(1, int(h / s))), interpolation=cv2.INTER_AREA)
         lvl = cv2.resize(small, (w, h), interpolation=cv2.INTER_LINEAR)
         r = np.sqrt(np.clip(1.0 - lvl, 0, 1)) * 0.72
@@ -411,6 +572,10 @@ def _halftone(rgb, a, p):
 
 @effect("watercolor", "سبک‌سازی", "آبرنگ / نقاشی", [R("smooth", "نرمی", 10, 200, 60, 1), R("detail", "جزئیات", 5, 100, 45, 1, "%")])
 def _wc(rgb, a, p):
+    """تابعِ «wc». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، cv2.stylization، cv2.resize، R.
+    """
     h, w = rgb.shape[:2]
     k = min(1.0, 1200.0 / max(h, w))
     src = cv2.resize(rgb, (int(w * k), int(h * k)), interpolation=cv2.INTER_AREA) if k < 1 else rgb
@@ -420,6 +585,10 @@ def _wc(rgb, a, p):
 
 @effect("oil_paint", "سبک‌سازی", "رنگ‌روغن", [R("radius", "اندازهٔ قلم‌مو", 2, 20, 7, 1)])
 def _oil(rgb, a, p):
+    """تابعِ «oil». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، cv2.pyrMeanShiftFiltering، cv2.resize، R.
+    """
     h, w = rgb.shape[:2]
     k = min(1.0, 1200.0 / max(h, w))
     src = cv2.resize(rgb, (int(w * k), int(h * k)), interpolation=cv2.INTER_AREA) if k < 1 else rgb
@@ -430,6 +599,11 @@ def _oil(rgb, a, p):
 
 @effect("cartoon", "سبک‌سازی", "کارتونی", [R("colors", "تعدادِ رنگ", 3, 16, 7, 1), R("lines", "غلظتِ خط", 0, 100, 60, 1, "%")])
 def _cartoon(rgb, a, p):
+    """تابعِ «cartoon». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، _u8، cv2.medianBlur، cv2.adaptiveThreshold، cv2.resize،
+    cv2.bilateralFilter.
+    """
     h, w = rgb.shape[:2]
     k = min(1.0, 1200.0 / max(h, w))
     src = cv2.resize(rgb, (int(w * k), int(h * k)), interpolation=cv2.INTER_AREA) if k < 1 else rgb
@@ -447,12 +621,19 @@ def _cartoon(rgb, a, p):
 
 @effect("pencil_sketch", "سبک‌سازی", "طرحِ مدادی", [R("shade", "سایه‌روشن", 1, 100, 25, 1, "%"), B("color", "رنگی", False)])
 def _pencil(rgb, a, p):
+    """تابعِ «pencil». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    """
     g, c = cv2.pencilSketch(rgb, sigma_s=60, sigma_r=0.07, shade_factor=p["shade"] / 1000.0 + 0.01)
     return (c if p["color"] else cv2.cvtColor(g, cv2.COLOR_GRAY2RGB)), None
 
 
 # ───────────────────────────── رندر (لایهٔ تازه با افکتِ نور و بافت)
 def _fractal(h, w, scale, seed):
+    """تابعِ «fractal». (داخلی)
+    ورودی: h، w، scale، seed.
+    فراخوانی‌ها: random.default_rng، np.zeros، cv2.resize، rng.random.
+    """
     rng = np.random.default_rng(int(seed))
     acc = np.zeros((h, w), np.float32)
     amp, tot = 1.0, 0.0
@@ -473,6 +654,10 @@ def _fractal(h, w, scale, seed):
 @effect("clouds", "رندر", "ابر", [R("scale", "اندازه", 20, 600, 200, 5, "px"), R("seed", "دانه", 0, 999, 7, 1), C("fg", "رنگِ تیره", "#3b4a6b"), C("bg", "رنگِ روشن", "#ffffff")], blend="screen",
         note="لایهٔ ابر می‌سازد؛ حالتِ ترکیب و شفافیتش را عوض کنید.")
 def _clouds(rgb, a, p):
+    """تابعِ «clouds». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، _fractal، np.array، _u8، R، C.
+    """
     h, w = rgb.shape[:2]
     n = _fractal(h, w, _scale(rgb.shape, p["scale"]), p["seed"])[..., None]
     c0, c1 = np.array(_hex(p["fg"], (59, 74, 107)), np.float32), np.array(_hex(p["bg"], (255, 255, 255)), np.float32)
@@ -481,6 +666,10 @@ def _clouds(rgb, a, p):
 
 @effect("lens_flare", "رندر", "شعلهٔ لنز", [R("x", "جای نور (افقی)", 0, 100, 70, 1, "%"), R("y", "جای نور (عمودی)", 0, 100, 25, 1, "%"), R("brightness", "روشنایی", 10, 300, 120, 5, "%")], blend="screen")
 def _flare(rgb, a, p):
+    """تابعِ «flare». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، np.zeros، _grid، np.array، _u8، R.
+    """
     h, w = rgb.shape[:2]
     out = np.zeros((h, w, 3), np.float32)
     x, y = _grid(h, w)
@@ -502,6 +691,10 @@ def _flare(rgb, a, p):
 @effect("spotlight", "رندر", "نورِ نقطه‌ای (افکتِ نور)", [R("x", "جای نور (افقی)", 0, 100, 50, 1, "%"), R("y", "جای نور (عمودی)", 0, 100, 40, 1, "%"), R("radius", "شعاع", 5, 100, 45, 1, "%"),
                                                        R("intensity", "شدت", 0, 100, 60, 1, "%"), R("ambient", "نورِ محیط", 0, 100, 35, 1, "%"), C("color", "رنگِ نور", "#fff4dd")])
 def _spot(rgb, a, p):
+    """تابعِ «spot». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، _grid، np.array، _f، _u8، R.
+    """
     h, w = rgb.shape[:2]
     x, y = _grid(h, w)
     d = np.sqrt(((x - w * p["x"] / 100.0) / (w * p["radius"] / 100.0)) ** 2 + ((y - h * p["y"] / 100.0) / (w * p["radius"] / 100.0)) ** 2)
@@ -517,23 +710,37 @@ def _spot(rgb, a, p):
 # ───────────────────────────── تنظیم‌های رنگیِ «پخته‌شده» (ماسک‌پذیر)
 @effect("invert", "رنگ", "وارونه (نگاتیو)", [])
 def _invert(rgb, a, p):
+    """وارونه‌سازی. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    برمی‌گرداند: (255 - rgb, None)
+    """
     return 255 - rgb, None
 
 
 @effect("posterize", "رنگ", "پوستری", [R("levels", "تعدادِ سطح", 2, 32, 5, 1)])
 def _poster(rgb, a, p):
+    """پوستر. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    """
     step = 255.0 / (p["levels"] - 1)
     return _u8(np.round(_f(rgb) / step) * step), None
 
 
 @effect("threshold", "رنگ", "آستانه (سیاه و سفید)", [R("level", "سطح", 0, 255, 128, 1), C("dark", "رنگِ تیره", "#000000"), C("light", "رنگِ روشن", "#ffffff")])
 def _thresh(rgb, a, p):
+    """تابعِ «thresh». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    """
     m = (_lum(_f(rgb)) >= p["level"])[..., None]
     return _u8(np.where(m, np.array(_hex(p["light"]), np.float32), np.array(_hex(p["dark"], (0, 0, 0)), np.float32))), None
 
 
 @effect("gradient_map", "رنگ", "نقشهٔ شیب (دورنگ / سه‌رنگ)", [C("c0", "سایه‌ها", "#1b1b3a"), C("c1", "میانه‌ها", "#c0467a"), C("c2", "روشنایی‌ها", "#ffe9b0"), B("three", "سه‌رنگ", True)])
 def _gmap(rgb, a, p):
+    """تابعِ «gmap». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، np.array، np.where، _u8، C، B.
+    """
     t = (_lum(_f(rgb)) / 255.0)[..., None]
     c0, c1, c2 = (np.array(_hex(p[k]), np.float32) for k in ("c0", "c1", "c2"))
     if p["three"]:
@@ -545,6 +752,10 @@ def _gmap(rgb, a, p):
 
 @effect("photo_filter", "رنگ", "فیلترِ رنگیِ عکاسی", [C("color", "رنگ", "#ec8a00"), R("density", "غلظت", 0, 100, 25, 1, "%"), B("keep_lum", "حفظِ روشنایی", True)])
 def _pfilter(rgb, a, p):
+    """تابعِ «pfilter». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، _f، np.array، _hex، _u8، C.
+    """
     f = _f(rgb)
     col = np.array(_hex(p["color"]), np.float32)
     out = f * (1 - p["density"] / 100.0) + (f * col / 255.0 * 1.6) * (p["density"] / 100.0)
@@ -557,6 +768,10 @@ def _pfilter(rgb, a, p):
                                                   R("gr", "قرمز ⇐ سبز", -200, 200, 0, 1, "%"), R("gg", "سبز ⇐ سبز", -200, 200, 100, 1, "%"), R("gb", "آبی ⇐ سبز", -200, 200, 0, 1, "%"),
                                                   R("br", "قرمز ⇐ آبی", -200, 200, 0, 1, "%"), R("bg", "سبز ⇐ آبی", -200, 200, 0, 1, "%"), R("bb", "آبی ⇐ آبی", -200, 200, 90, 1, "%"), B("mono", "سیاه‌وسفید", False)])
 def _mixer(rgb, a, p):
+    """تابعِ «mixer». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، _f، np.array، np.repeat، _u8، R.
+    """
     f = _f(rgb)
     m = np.array([[p["rr"], p["rg"], p["rb"]], [p["gr"], p["gg"], p["gb"]], [p["br"], p["bg"], p["bb"]]], np.float32) / 100.0
     out = f @ m.T
@@ -567,6 +782,10 @@ def _mixer(rgb, a, p):
 
 @effect("replace_color", "رنگ", "جایگزینیِ رنگ", [C("from", "رنگِ هدف", "#c82828"), R("fuzz", "دامنه", 5, 100, 40, 1, "%"), R("hue", "تغییرِ فام", -180, 180, 120, 1, "°"), R("sat", "تغییرِ اشباع", -100, 100, 0, 1), R("light", "تغییرِ روشنایی", -100, 100, 0, 1)])
 def _replace(rgb, a, p):
+    """جایگزینی. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، np.clip، np.minimum، cv2.cvtColor، C، R.
+    """
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV_FULL).astype(np.float32)
     t = cv2.cvtColor(np.array([[_hex(p["from"], (200, 40, 40))]], np.uint8), cv2.COLOR_RGB2HSV_FULL).astype(np.float32)[0, 0]
     dh = np.minimum(np.abs(hsv[..., 0] - t[0]), 256 - np.abs(hsv[..., 0] - t[0])) / 128.0
@@ -581,6 +800,10 @@ def _replace(rgb, a, p):
 
 @effect("equalize", "رنگ", "یکسان‌سازیِ هیستوگرام", [R("amount", "مقدار", 0, 100, 100, 1, "%")])
 def _equalize(rgb, a, p):
+    """تابعِ «equalize». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، cv2.cvtColor، cv2.equalizeHist، _u8، R، _f.
+    """
     ycc = cv2.cvtColor(rgb, cv2.COLOR_RGB2YCrCb)
     eq = ycc.copy()
     eq[..., 0] = cv2.equalizeHist(ycc[..., 0])
@@ -593,6 +816,10 @@ def _equalize(rgb, a, p):
                                                          R("md_r", "میانه: سبزآبی ⇄ قرمز", -100, 100, 15, 1), R("md_g", "میانه: سرخابی ⇄ سبز", -100, 100, 0, 1), R("md_b", "میانه: زرد ⇄ آبی", -100, 100, -15, 1),
                                                          R("hi_r", "روشن: سبزآبی ⇄ قرمز", -100, 100, 0, 1), R("hi_g", "روشن: سرخابی ⇄ سبز", -100, 100, 0, 1), R("hi_b", "روشن: زرد ⇄ آبی", -100, 100, 0, 1)])
 def _balance(rgb, a, p):
+    """تعادل. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، _f، np.clip، _u8، R، _lum.
+    """
     f = _f(rgb)
     t = (_lum(f) / 255.0)[..., None]
     w_sh, w_hi = np.clip(1 - t * 2, 0, 1), np.clip(t * 2 - 1, 0, 1)
@@ -608,6 +835,10 @@ STYLE_NOTE = "روی لایهٔ فعال اعمال می‌شود و لایهٔ 
 
 
 def _blend_mode(base, over, mode):
+    """ترکیبِ حالت. (داخلی)
+    ورودی: base، over، mode؛ خروجی: نتیجهٔ where | مقدارِ over.
+    فراخوانی‌ها: np.where.
+    """
     if mode == "multiply":
         return base * over
     if mode == "screen":
@@ -618,12 +849,20 @@ def _blend_mode(base, over, mode):
 
 
 def _a01(alpha):
+    """تابعِ «a01». (داخلی)
+    ورودی: alpha.
+    برمی‌گرداند: alpha.astype (np.float32) / 255.0
+    """
     return alpha.astype(np.float32) / 255.0
 
 
 @effect("color_overlay", STYLE_GROUP, "پوششِ رنگ", [C("color", "رنگ", "#e11d48"), R("opacity", "شدت", 0, 100, 60, 1, "%"),
                                                   S("mode", "حالت", [("normal", "عادی"), ("multiply", "ضرب"), ("screen", "صفحه"), ("overlay", "روکش")], "normal")], note=STYLE_NOTE)
 def _color_overlay(rgb, a, p):
+    """رویهٔ رنگ. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، np.broadcast_to، _f، _u8، C، R.
+    """
     f = _f(rgb) / 255.0
     ov = np.broadcast_to(np.array(_hex(p["color"]), np.float32) / 255.0, f.shape)
     k = p["opacity"] / 100.0
@@ -633,6 +872,10 @@ def _color_overlay(rgb, a, p):
 @effect("gradient_overlay", STYLE_GROUP, "پوششِ شیب", [C("c0", "رنگِ اول", "#7c3aed"), C("c1", "رنگِ دوم", "#f59e0b"), R("angle", "زاویه", 0, 360, 90, 1, "°"), S("kind", "نوع", [("linear", "خطی"), ("radial", "شعاعی")], "linear"),
                                                      R("opacity", "شدت", 0, 100, 70, 1, "%"), S("mode", "حالت", [("normal", "عادی"), ("multiply", "ضرب"), ("screen", "صفحه"), ("overlay", "روکش")], "normal")], note=STYLE_NOTE)
 def _gradient_overlay(rgb, a, p):
+    """رویهٔ گرادیان. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، np.where، _grid، math.radians، np.clip، _f.
+    """
     h, w = rgb.shape[:2]
     ys, xs = np.where(a > 8)
     x0, x1, y0, y1 = (xs.min(), xs.max(), ys.min(), ys.max()) if len(xs) else (0, w - 1, 0, h - 1)
@@ -656,6 +899,10 @@ def _gradient_overlay(rgb, a, p):
 @effect("inner_shadow", STYLE_GROUP, "سایهٔ درونی", [C("color", "رنگ", "#000000"), R("opacity", "شدت", 0, 100, 65, 1, "%"), R("distance", "فاصله", 0, 80, 8, 1, "px"), R("angle", "زاویهٔ نور", 0, 360, 120, 1, "°"),
                                                    R("blur", "نرمی", 0, 60, 10, 1, "px")], note=STYLE_NOTE)
 def _inner_shadow(rgb, a, p):
+    """سایهٔ داخلی. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، _a01، math.radians، np.float32، cv2.warpAffine، np.array.
+    """
     A = _a01(a)
     d, bl = _scale(rgb.shape, p["distance"]), _scale(rgb.shape, p["blur"])
     th = math.radians(p["angle"])
@@ -668,6 +915,10 @@ def _inner_shadow(rgb, a, p):
 
 @effect("inner_glow", STYLE_GROUP, "درخششِ درونی", [C("color", "رنگ", "#fff3b0"), R("opacity", "شدت", 0, 100, 70, 1, "%"), R("size", "اندازه", 0, 60, 8, 1, "px"), R("blur", "نرمی", 1, 60, 10, 1, "px")], note=STYLE_NOTE)
 def _inner_glow(rgb, a, p):
+    """درخششِ داخلی. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، _a01، np.array، cv2.dilate، np.clip، _hex.
+    """
     A = _a01(a)
     inv = 1.0 - A
     r = int(round(_scale(rgb.shape, p["size"])))
@@ -681,6 +932,10 @@ def _inner_glow(rgb, a, p):
 @effect("bevel_emboss", STYLE_GROUP, "برجسته‌سازی (بوِل)", [R("depth", "عمق", 10, 400, 120, 5, "%"), R("size", "اندازه", 1, 40, 8, 1, "px"), R("soften", "نرمی", 0, 20, 2, 1, "px"), R("angle", "زاویهٔ نور", 0, 360, 120, 1, "°"),
                                                         C("hi", "رنگِ روشنایی", "#ffffff"), C("sh", "رنگِ سایه", "#000000"), R("opacity", "شدت", 0, 100, 75, 1, "%")], note=STYLE_NOTE)
 def _bevel(rgb, a, p):
+    """تابعِ «bevel». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، _a01، math.radians، _f، cv2.Sobel، cv2.GaussianBlur.
+    """
     A = _a01(a)
     h = cv2.GaussianBlur(A, (0, 0), max(0.6, _scale(rgb.shape, p["size"]) / 2.0)) * _scale(rgb.shape, p["size"]) * 2.0
     gx, gy = cv2.Sobel(h, cv2.CV_32F, 1, 0, ksize=3), cv2.Sobel(h, cv2.CV_32F, 0, 1, ksize=3)
@@ -699,6 +954,10 @@ def _bevel(rgb, a, p):
 @effect("pattern_overlay", STYLE_GROUP, "پوششِ الگو", [S("pattern", "الگو", [("stripes", "راه‌راه"), ("dots", "نقطه‌چین"), ("grid", "شطرنجی"), ("checker", "مربع‌مربع")], "stripes"), R("scale", "اندازه", 4, 120, 20, 1, "px"),
                                                      R("angle", "زاویه", 0, 180, 45, 1, "°"), C("color", "رنگ", "#ffffff"), R("opacity", "شدت", 0, 100, 25, 1, "%")], note=STYLE_NOTE)
 def _pattern_overlay(rgb, a, p):
+    """رویهٔ الگو. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، _grid، math.radians، _scale، _u8، S.
+    """
     h, w = rgb.shape[:2]
     x, y = _grid(h, w)
     s = max(3.0, _scale(rgb.shape, p["scale"]))
@@ -744,6 +1003,10 @@ def _remap_pm(rgb, a, mx, my):
 
 @effect("skew_layer", XF_GROUP, "کجی (Skew)", [R("ax", "کجیِ افقی", -60, 60, 20, 1, "°"), R("ay", "کجیِ عمودی", -60, 60, 0, 1, "°")], note=XF_NOTE)
 def _skew(rgb, a, p):
+    """تابعِ «skew». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: نتیجهٔ _remap_pm.
+    فراخوانی‌ها: effect، _bbox، np.array، linalg.inv، _grid، _remap_pm.
+    """
     h, w = a.shape
     x0, y0, x1, y1 = _bbox(a)
     cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
@@ -760,6 +1023,10 @@ def _skew(rgb, a, p):
 @effect("perspective_layer", XF_GROUP, "پرسپکتیو", [R("top", "بالا (− باز، + جمع)", -60, 60, 25, 1, "%"), R("bottom", "پایین (− باز، + جمع)", -60, 60, 0, 1, "%"),
                                                   R("left", "چپ (− باز، + جمع)", -60, 60, 0, 1, "%"), R("right", "راست (− باز، + جمع)", -60, 60, 0, 1, "%")], note=XF_NOTE)
 def _perspective(rgb, a, p):
+    """پرسپکتیو. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: نتیجهٔ _remap_pm.
+    فراخوانی‌ها: effect، _bbox، np.float32، cv2.getPerspectiveTransform، _grid، _remap_pm.
+    """
     h, w = a.shape
     x0, y0, x1, y1 = _bbox(a)
     bw, bh = float(x1 - x0), float(y1 - y0)
@@ -781,6 +1048,10 @@ def _perspective(rgb, a, p):
 
 @effect("warp_layer", XF_GROUP, "تاب (Warp)", [S("style", "شکل", [("arc", "قوس"), ("wave", "موج"), ("flag", "پرچم"), ("bulge", "برآمده"), ("rise", "شیب")], "arc"), R("amount", "مقدار", -100, 100, 50, 1, "%")], note=XF_NOTE)
 def _warp_layer(rgb, a, p):
+    """تاب‌دادنِ لایه. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: نتیجهٔ _remap_pm.
+    فراخوانی‌ها: effect، _bbox، np.arange، np.clip، textlayer.warp_params، np.broadcast_to.
+    """
     from . import textlayer
 
     h, w = a.shape
@@ -826,6 +1097,9 @@ def _ramp(stops, t):
 
 @effect("fill_solid", FILL_GROUP, "تک‌رنگ", [C("color", "رنگ", "#e11d48")], note=FILL_NOTE)
 def _fill_solid(rgb, a, p):
+    """تک‌رنگِ پرکردن. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    """
     out = np.empty_like(rgb)
     out[...] = _hex(p["color"])
     return out, np.full(a.shape, 255, np.uint8)
@@ -836,6 +1110,10 @@ def _fill_solid(rgb, a, p):
                                                                 R("angle", "زاویه", 0, 360, 90, 1, "°"), B("reverse", "برعکس", False),
                                                                 G("stops", "توقف‌های شیب (برای نمونهٔ «دلخواه با توقف‌ها»)")], note=FILL_NOTE)
 def _fill_gradient(rgb, a, p):
+    """گرادیانِ پرکردن. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، _grid، _u8، np.full، S، C.
+    """
     h, w = a.shape
     x, y = _grid(h, w)
     cx, cy = w / 2.0, h / 2.0
@@ -859,6 +1137,10 @@ def _fill_gradient(rgb, a, p):
                                               R("scale", "اندازه", 4, 200, 28, 1, "px"), R("angle", "زاویه", 0, 180, 0, 1, "°"), C("fg", "رنگِ الگو", "#ffffff"), C("bg", "رنگِ زمینه", "#1e293b"),
                                               B("transparent_bg", "زمینهٔ شفاف", False)], note=FILL_NOTE)
 def _fill_pattern(rgb, a, p):
+    """الگوی پرکردن. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، _grid، math.radians، np.where، _scale، np.array.
+    """
     h, w = a.shape
     x, y = _grid(h, w)
     s = max(3.0, _scale(rgb.shape, p["scale"]))
@@ -888,6 +1170,11 @@ def _fill_pattern(rgb, a, p):
 @effect("remove_object", "ترمیم", "حذفِ شیء (پرکردنِ سبک)", [S("method", "روش", [("telea", "نرم و تدریجی"), ("ns", "حفظِ خط‌ها")], "telea"), R("radius", "شعاعِ همسایگی", 2, 40, 8, 1, "px")],
         needs_mask=True, note="ناحیه‌ای را انتخاب کنید؛ برای لکه و خطِ نازک عالی است. برای حذفِ شیءِ بزرگ «پرکردنِ هوشمند» (سرورِ پردازش) بهتر است.")
 def _inpaint(rgb, a, p, mask=None):
+    """بازسازیِ ناحیه. (داخلی)
+    ورودی: rgb، a، p، mask = None؛ خروجی: tuple (2 مقدار).
+    خطا: EffectError؛ فراخوانی‌ها: effect، cv2.dilate، cv2.inpaint، EffectError، np.ones،
+    cv2.resize.
+    """
     if mask is None or not (mask > 127).any():
         raise EffectError("اول ناحیهٔ مورد نظر را انتخاب کنید.")
     m = cv2.dilate((mask > 127).astype(np.uint8) * 255, np.ones((3, 3), np.uint8), iterations=1)
@@ -901,6 +1188,10 @@ def _inpaint(rgb, a, p, mask=None):
 
 # ───────────────────────────── اندازه، بوم و برش (عکسِ تازه در کتابخانه)
 def _to_img(rgb, alpha):
+    """به تصویر. (داخلی)
+    ورودی: rgb، alpha؛ خروجی: مقدارِ im.
+    فراخوانی‌ها: convert، im.putalpha، Image.fromarray.
+    """
     im = Image.fromarray(rgb, "RGB").convert("RGBA")
     if alpha is not None:
         im.putalpha(Image.fromarray(alpha, "L"))
@@ -914,6 +1205,10 @@ ANCHORS = [("tl", "بالا چپ"), ("tc", "بالا وسط"), ("tr", "بالا 
 
 @effect("image_size", "اندازه و بوم", "اندازهٔ تصویر", [R("width", "پهنا", 16, 4096, 1080, 1, "px"), R("height", "ارتفاع", 16, 4096, 1080, 1, "px"), B("keep", "حفظِ نسبت (ارتفاع از پهنا)", True), S("resample", "روشِ بازنمونه‌گیری", RES, "lanczos")], kind="photo")
 def _imgsize(img: Image.Image, p):
+    """تابعِ «imgsize». (داخلی)
+    ورودی: img: Image.Image، p؛ خروجی: نتیجهٔ resize.
+    خطا: EffectError؛ فراخوانی‌ها: effect، img.resize، EffectError، R، B، S.
+    """
     w, h = int(p["width"]), int(p["height"])
     if p["keep"]:
         h = max(1, round(img.height * w / img.width))
@@ -925,6 +1220,11 @@ def _imgsize(img: Image.Image, p):
 @effect("canvas_size", "اندازه و بوم", "اندازهٔ بوم", [R("width", "پهنای بوم", 16, 4096, 1200, 1, "px"), R("height", "ارتفاع بوم", 16, 4096, 1200, 1, "px"), S("anchor", "لنگر (جای عکس)", ANCHORS, "mc"),
                                                     C("fill", "رنگِ زمینهٔ تازه", "#ffffff"), B("transparent", "شفاف", False)], kind="photo")
 def _canvas(img: Image.Image, p):
+    """بوم. (داخلی)
+    ورودی: img: Image.Image، p؛ خروجی: مقدارِ out.
+    خطا: EffectError؛ فراخوانی‌ها: effect، Image.new، EffectError، out.alpha_composite،
+    out.paste، R.
+    """
     w, h = int(p["width"]), int(p["height"])
     if max(w, h) > MAX_SIDE:
         raise EffectError(f"بزرگ‌ترین ضلع باید حداکثر {MAX_SIDE} پیکسل باشد.")
@@ -939,6 +1239,11 @@ def _canvas(img: Image.Image, p):
 
 @effect("trim", "اندازه و بوم", "پاک‌کردنِ حاشیهٔ هم‌رنگ (Trim)", [S("basis", "بر اساسِ", [("alpha", "بخش‌های شفاف"), ("tl", "رنگِ گوشهٔ بالا چپ"), ("br", "رنگِ گوشهٔ پایین راست")], "tl"), R("tol", "تحمل", 0, 100, 12, 1)], kind="photo")
 def _trim(img: Image.Image, p):
+    """کوتاه‌سازی. (داخلی)
+    ورودی: img: Image.Image، p؛ خروجی: نتیجهٔ crop.
+    خطا: EffectError؛ فراخوانی‌ها: effect، np.asarray، np.where، img.crop، img.convert،
+    EffectError.
+    """
     a = np.asarray(img.convert("RGBA"))
     if p["basis"] == "alpha":
         m = a[..., 3] > 8
@@ -953,6 +1258,9 @@ def _trim(img: Image.Image, p):
 
 @effect("rotate_free", "اندازه و بوم", "چرخشِ دلخواهِ بوم", [R("angle", "زاویه (درجه، ساعتگرد)", -180, 180, 15, 0.5, "°"), B("expand", "بزرگ‌کردنِ بوم تا چیزی بریده نشود", True), C("fill", "زمینه", "#ffffff"), B("transparent", "شفاف", True)], kind="photo")
 def _rotfree(img: Image.Image, p):
+    """تابعِ «rotfree». (داخلی)
+    ورودی: img: Image.Image، p؛ خروجی: نتیجهٔ rotate.
+    """
     fill = (0, 0, 0, 0) if p["transparent"] else (*_hex(p["fill"]), 255)
     return img.convert("RGBA").rotate(-p["angle"], resample=Image.Resampling.BICUBIC, expand=bool(p["expand"]), fillcolor=fill)
 
@@ -989,6 +1297,10 @@ def _carve(rgb: np.ndarray, n: int, protect: np.ndarray | None) -> np.ndarray:
 @effect("content_aware_scale", "اندازه و بوم", "مقیاسِ آگاه از محتوا", [R("width_pct", "پهنای تازه", 40, 100, 75, 1, "%"), R("height_pct", "ارتفاعِ تازه", 40, 100, 100, 1, "%")], kind="photo",
         note="با برداشتنِ «خط‌های کم‌اهمیت» عکس را باریک می‌کند و سوژه را له نمی‌کند. برای کم‌کردنِ حداکثر ۶۰٪ و روی عکسِ حداکثر ۹۰۰ پیکسل (بزرگ‌تر کوچک می‌شود).")
 def _cas(img: Image.Image, p):
+    """تابعِ «cas». (داخلی)
+    ورودی: img: Image.Image، p؛ خروجی: نتیجهٔ convert.
+    فراخوانی‌ها: effect، img.convert، np.asarray، convert، im.resize، _carve.
+    """
     im = img.convert("RGB")
     k = min(1.0, 900.0 / max(im.size))
     if k < 1:
@@ -1005,6 +1317,10 @@ def _cas(img: Image.Image, p):
 
 # ───────────────────────────── اجرا
 def _clean_params(e: Effect, raw) -> dict:
+    """پاک‌سازیِ پارامترها. (داخلی)
+    ورودی: e: Effect، raw؛ خروجی: dict.
+    فراخوانی‌ها: is_integer، clean_stops.
+    """
     raw = raw if isinstance(raw, dict) else {}
     out = {}
     for sp in e.params:
@@ -1059,6 +1375,10 @@ def _selective_weight(f, rng):
          R("yellow", "زرد", -100, 100, 20, 1, "%"), R("black", "مشکی", -100, 100, 0, 1, "%"), B("relative", "نسبی (به‌جای مطلق)", False)],
         note="مثلِ «رنگ انتخابی» در نرم‌افزارهای چاپ: سهمِ جوهرهای سیان/سرخابی/زرد/مشکیِ یک محدودهٔ رنگ را کم و زیاد می‌کند؛ برای چند محدوده چند بار اعمال کنید.")
 def _selective_color(rgb, a, p):
+    """رنگِ انتخابی. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، np.maximum، _selective_weight، np.stack، _f، np.clip.
+    """
     f = _f(rgb) / 255.0
     k = 1.0 - f.max(axis=2)
     d = np.maximum(1.0 - k, 1e-6)
@@ -1078,6 +1398,10 @@ def _selective_color(rgb, a, p):
          R("saturation", "اشباع", 0, 200, 110, 1, "%")],
         note="روشنایی به دو بخشِ «کلی» و «جزئیات» شکسته می‌شود؛ بخشِ کلی فشرده و جزئیات تقویت می‌شود تا سایه‌ها و آسمان هم‌زمان خوانا شوند.")
 def _hdr_toning(rgb, a, p):
+    """تابعِ «hdr toning». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، _lum، cv2.bilateralFilter، cv2.resize، _u8، R.
+    """
     f = _f(rgb) / 255.0 + 1e-3
     L = _lum(f)
     logL = np.log(L).astype(np.float32)
@@ -1100,6 +1424,11 @@ def _hdr_toning(rgb, a, p):
 @effect("pointillize", "سبک‌سازی", "نقطه‌نقطه", [R("size", "اندازهٔ نقطه", 4, 100, 18, 1, "px"), S("bg", "زمینه", [("white", "سفید"), ("black", "سیاه"), ("blur", "همرنگِ تصویر (محو)")], "white"),
                                               R("seed", "دانه", 0, 999, 3, 1)])
 def _pointillize(rgb, a, p):
+    """تابعِ «pointillize». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    خطا: EffectError؛ فراخوانی‌ها: effect، random.default_rng، cv2.GaussianBlur،
+    rng.permutation، np.full_like، EffectError.
+    """
     h, w = rgb.shape[:2]
     s = max(4, int(round(_scale(rgb.shape, p["size"]))))
     rng = np.random.default_rng(int(p["seed"]))
@@ -1126,6 +1455,10 @@ def _pointillize(rgb, a, p):
 @effect("poster_edges", "سبک‌سازی", "پوستری با خطِ لبه", [R("levels", "تعدادِ سطح‌ها", 2, 10, 4, 1), R("edge", "شدتِ خطِ لبه", 0, 100, 60, 1, "%"), R("width", "ضخامتِ خط", 1, 6, 2, 1, "px")],
         note="رنگ‌ها به چند سطحِ ثابت تقسیم می‌شود و روی لبه‌ها خطِ تیره می‌افتد؛ حالتِ کارتونیِ سریع.")
 def _poster_edges(rgb, a, p):
+    """لبه‌های پوستر. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، np.hypot، np.clip، cv2.Sobel، cv2.dilate، _u8.
+    """
     lv = int(p["levels"])
     step = 255.0 / max(1, lv - 1)
     post = np.round(_f(rgb) / step) * step
@@ -1143,6 +1476,10 @@ def _poster_edges(rgb, a, p):
 @effect("satin", STYLE_GROUP, "ساتن", [C("color", "رنگ", "#000000"), R("opacity", "شدت", 0, 100, 50, 1, "%"), R("distance", "فاصله", 0, 80, 11, 1, "px"), R("size", "نرمی", 0, 80, 14, 1, "px"),
                                        R("angle", "زاویه", 0, 360, 19, 1, "°"), B("invert", "معکوس", False)], note=STYLE_NOTE)
 def _satin(rgb, a, p):
+    """تابعِ «satin». (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، _a01، math.radians، np.float32، cv2.warpAffine، np.array.
+    """
     A = _a01(a)
     d, bl = _scale(rgb.shape, p["distance"]), _scale(rgb.shape, p["size"])
     th = math.radians(p["angle"])
@@ -1163,6 +1500,10 @@ def _satin(rgb, a, p):
 
 
 def _light_params():
+    """پارامترهای نور. (داخلی)
+    خروجی: مقدارِ out.
+    فراخوانی‌ها: R، C.
+    """
     out = []
     defaults = [(25, 25, 80, "#ffffff"), (82, 30, 45, "#ffd9a0"), (50, 88, 0, "#a0c8ff")]
     for i, (lx, ly, pw, col) in enumerate(defaults, 1):
@@ -1175,6 +1516,10 @@ def _light_params():
         [R("ambient", "نورِ محیط", 0, 100, 40, 1, "%"), R("radius", "گسترشِ نورها", 10, 150, 60, 1, "%"), R("relief", "برجستگیِ بافت", 0, 100, 30, 1, "%")] + _light_params(),
         note="تا سه نورِ رنگی با نقطهٔ دلخواه؛ «برجستگی» روشناییِ خودِ عکس را مثلِ بافتِ برجسته می‌خواند تا نور روی آن سایه‌روشن بسازد.")
 def _lighting_multi(rgb, a, p):
+    """چندِ lighting. (داخلی)
+    ورودی: rgb، a، p؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: effect، _grid، cv2.GaussianBlur، np.ones_like، np.full، _f.
+    """
     h, w = rgb.shape[:2]
     x, y = _grid(h, w)
     big = float(max(h, w))
@@ -1205,6 +1550,9 @@ def _lighting_multi(rgb, a, p):
 
 
 def catalog() -> list[dict]:
+    """فهرست.
+    خروجی: list[dict].
+    """
     return [{"id": e.id, "group": e.group, "title": e.title, "kind": e.kind, "blend": e.blend, "needs_mask": e.needs_mask, "note": e.note, "params": e.params} for e in REGISTRY.values()]
 
 

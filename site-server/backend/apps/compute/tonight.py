@@ -13,6 +13,13 @@
 وضعیت‌ها: todo = هنوز شروع نشده · waiting = منتظرِ روشن شدنِ سرورِ پردازش (کار/درخواست در صف است یا چیزی برای انجام نبوده؛ هنوز «انجام شد» نیست) ·
 doing = در جریان · done = تمام و سالم · warn = نیازِ شما یا نیمه‌کاره · fail = قرمز (دلیل و دکمهٔ «دوباره» دارد) · skip = برای این سیستم نیست.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: fa، pick_node، planned_features، motion_planned، power_row، update_row، extra_rows، installs_rows و 7 مورد
+# دیگر
+# وابسته به: compute.autopilot، compute.bootstrap_fa، compute.commands، compute.deferred، compute.models،
+# compute.owner_steps، compute.queue و 10 مورد دیگر
+# توسط: compute.views_tonight
+# آزمون‌ها: compute.tests_deferred_e، compute.tests_tonight
 from __future__ import annotations
 
 import json
@@ -36,10 +43,18 @@ _FA = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 
 
 def fa(n) -> str:
+    """فارسی.
+    ورودی: n؛ خروجی: str.
+    برمی‌گرداند: str (n).translate (_FA)
+    """
     return str(n).translate(_FA)
 
 
 def _mb(n) -> str:
+    """مگابایت. (داخلی)
+    ورودی: n؛ خروجی: str.
+    فراخوانی‌ها: fa.
+    """
     n = float(n or 0)
     if n >= 1e9:
         return "%s گیگابایت" % fa(("%.1f" % (n / 1e9)).replace(".", "٫"))
@@ -47,6 +62,10 @@ def _mb(n) -> str:
 
 
 def _row(key, title, state, detail="", **extra) -> dict:
+    """ردیف. (داخلی)
+    ورودی: key، title، state، detail = «»، **extra؛ خروجی: dict.
+    برمی‌گرداند: {'key': key, 'title': title, 'state': state, 'detail': detail, **extra}
+    """
     return {"key": key, "title": title, "state": state, "detail": detail, **extra}
 
 
@@ -66,9 +85,17 @@ def pick_node(pk=None) -> ComputeNode | None:
 # ───────────────────────────── آنچه قرار است نصب شود (از requirements.d؛ حتی وقتی گره خاموش است)
 
 def _declared_bytes(spec: dict) -> int:
+    """اعلام‌شده (بایت). (داخلی)
+    ورودی: spec: dict؛ خروجی: int.
+    فراخوانی‌ها: walk.
+    """
     total = 0
 
     def walk(o):
+        """پیمایش. (تودرتو)
+        ورودی: o.
+        فراخوانی‌ها: walk.
+        """
         nonlocal total
         if isinstance(o, dict):
             if o.get("type") in ("archive", "files") and not o.get("files") and o.get("size"):
@@ -128,6 +155,10 @@ MOTION_TITLE = "استودیوی موشن: Node.js، رندرر و مرورگر"
 # ───────────────────────────── بخش‌ها
 
 def power_row(node) -> dict:
+    """ردیفِ برق.
+    ورودی: node؛ خروجی: dict.
+    فراخوانی‌ها: _row، fa.
+    """
     if node is None:
         return _row("power", "روشن شدنِ سرورِ پردازش", "fail", "هیچ سرورِ پردازشی ثبت نیست (ابزارها ⇒ سرورهای پردازش ⇒ «ثبتِ سرورِ تازه»).")
     age = (timezone.now() - node.last_seen).total_seconds() if node.last_seen else None
@@ -145,6 +176,10 @@ def power_row(node) -> dict:
 
 
 def update_row(node) -> dict:
+    """به‌روزرسانیِ ردیف.
+    ورودی: node؛ خروجی: dict.
+    فراخوانی‌ها: U.latest، U.update_state، autopilot.update_wanted، NodeAuto.of، _row، fa.
+    """
     title = "به‌روزرسانیِ خودکارِ نرم‌افزارِ گره"
     latest = U.latest()
     if node is None:
@@ -293,6 +328,10 @@ def models_row(node) -> dict:
 
 
 def selftests_rows(node) -> tuple[dict, list[dict]]:
+    """ردیف‌های خودآزمون‌ها.
+    ورودی: node؛ خروجی: tuple[dict, list[dict]].
+    فراخوانی‌ها: Counter، runner.latest_run، _row، fa، r.get_state_display.
+    """
     title = "آزمونِ خودکارِ هر ویژگی"
     run = None
     if node is not None:
@@ -447,6 +486,10 @@ def before_checklist(planned: list[dict]) -> list[dict]:
 # ───────────────────────────── گزارشِ کامل
 
 def _safe(fn, key, title, *a):
+    """امن. (داخلی)
+    ورودی: fn، key، title، *a؛ خروجی: نتیجهٔ fn | نتیجهٔ _row.
+    فراخوانی‌ها: fn، logger.exception، _row.
+    """
     try:
         return fn(*a)
     except Exception as exc:  # noqa: BLE001
@@ -472,6 +515,10 @@ def _phase(node, steps: dict) -> tuple[str, str]:
 
 
 def build(node_pk=None) -> dict:
+    """ساخت.
+    ورودی: node_pk = None؛ خروجی: dict.
+    فراخوانی‌ها: pick_node، planned_features، _safe، _phase، Counter، installs_rows.
+    """
     node = pick_node(node_pk)
     planned = planned_features()
     power = _safe(power_row, "power", "روشن شدنِ سرورِ پردازش", node)

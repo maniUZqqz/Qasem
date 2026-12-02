@@ -8,6 +8,14 @@
 <repo>/processing) ساخته می‌شود، فقط وقتی فایل‌هایش عوض شده باشد؛ ساخته‌ها در <NM_DATA_DIR>/processing-update/
 (سه تای آخر می‌مانند). مدل‌ها، venv ها، node.json و هر چیزِ ساخته‌شده روی گره هرگز در بسته نیست.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: source_dir، build_dir، source_files، fingerprint، current_manifest، package_path، latest، bootstrap و 5
+# مورد دیگر
+# وابسته به: compute.services
+# توسط: compute.api، compute.autopilot، compute.readiness، compute.tonight، compute.views_report، compute.views_update،
+# motion.buildlib
+# آزمون‌ها: compute.selftests.scope، compute.selftests.update_flow، compute.tests_bootstrap_fa، compute.tests_deferred_e
+# و 5 مورد دیگر
 from __future__ import annotations
 
 import fnmatch
@@ -40,10 +48,19 @@ _CACHE: dict = {"at": 0.0, "fp": None, "manifest": None}
 
 
 def source_dir() -> Path:
+    """پوشهٔ منبع.
+    خروجی: Path.
+    برمی‌گرداند: Path (getattr (settings, 'NM_PROCESSING_DIR', '') or Path
+    (settings.BASE_DIR).parent / 'processing')
+    """
     return Path(getattr(settings, "NM_PROCESSING_DIR", "") or Path(settings.BASE_DIR).parent / "processing")
 
 
 def build_dir() -> Path:
+    """ساختِ پوشه.
+    خروجی: Path.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: d.mkdir، data_root.
+    """
     from .services import data_root
     d = data_root() / "processing-update"
     d.mkdir(parents=True, exist_ok=True)
@@ -51,6 +68,10 @@ def build_dir() -> Path:
 
 
 def _skipped(rel: str, is_dir: bool) -> bool:
+    """ردشده. (داخلی)
+    ورودی: rel: str، is_dir: bool؛ خروجی: bool.
+    فراخوانی‌ها: fnmatch.fnmatch.
+    """
     parts = rel.split("/")
     name = parts[-1]
     if is_dir:
@@ -78,6 +99,10 @@ def source_files(root: Path | None = None) -> list[tuple[str, Path]]:
 
 
 def fingerprint(files) -> str:
+    """اثرِ انگشت.
+    ورودی: files؛ خروجی: str.
+    فراخوانی‌ها: hashlib.sha1، h.hexdigest، p.stat.
+    """
     h = hashlib.sha1()
     for rel, p in files:
         st = p.stat()
@@ -86,6 +111,10 @@ def fingerprint(files) -> str:
 
 
 def _sha(path: Path) -> str:
+    """تابعِ «sha». (داخلی)
+    ورودی: path: Path؛ خروجی: str.
+    فراخوانی‌ها: hashlib.sha256، h.hexdigest.
+    """
     h = hashlib.sha256()
     with open(path, "rb") as fh:
         for b in iter(lambda: fh.read(1 << 20), b""):
@@ -94,6 +123,10 @@ def _sha(path: Path) -> str:
 
 
 def _version_of(path: Path, default=None):
+    """نسخه. (داخلی)
+    ورودی: path: Path، default = None؛ خروجی: مقدارِ default.
+    فراخوانی‌ها: path.read_text.
+    """
     try:
         m = re.search(r'^VERSION\s*=\s*["\']([^"\']+)["\']', path.read_text(encoding="utf-8", errors="replace"), re.M)
         return m.group(1) if m else default
@@ -102,6 +135,11 @@ def _version_of(path: Path, default=None):
 
 
 def _build(src: Path, files, fp: str) -> dict:
+    """ساخت. (داخلی)
+    ورودی: src: Path، files، fp: str؛ خروجی: dict.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: hexdigest، build_dir، _sha، _version_of،
+    tmpm.write_text، zipfile.ZipFile.
+    """
     rows = []
     for rel, p in files:
         rows.append({"path": rel, "size": p.stat().st_size, "sha256": _sha(p)})
@@ -287,6 +325,9 @@ def list_downloads() -> list[dict]:
 
 
 def _vtuple(v) -> tuple:
+    """چندتاییِ نسخه. (داخلی)
+    ورودی: v؛ خروجی: tuple.
+    """
     try:
         return tuple(int(x) for x in str(v or "0").split(".")[:3])
     except ValueError:

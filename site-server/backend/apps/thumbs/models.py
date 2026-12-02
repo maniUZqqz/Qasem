@@ -4,6 +4,11 @@
 می‌شود. «پس‌زمینهٔ هوش مصنوعی» روی گرهٔ GPU ساخته می‌شود؛ تا آماده شدنش تامنیل با یک پس‌زمینهٔ موقت دیده می‌شود
 (``WAITING_BG``) و خودش بعد از رسیدنِ تصویر کامل می‌شود. فایل‌ها زیرِ ``MEDIA_ROOT/thumbs/s<فروشگاه>/t<شماره>/`` اند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Thumbnail، IdeaSet
+# وابسته به: common.models
+# توسط: mktplan.producers، mktplan.refs، mktplan.runner، thumbs.admin، thumbs.services، thumbs.tasks، thumbs.views
+# آزمون‌ها: looks.tests_integration، mktplan.tests_fixes، thumbs.tests_aibg، thumbs.tests_api و 2 مورد دیگر
 from django.conf import settings
 from django.db import models
 
@@ -11,7 +16,12 @@ from apps.common.models import TimeStampedModel
 
 
 class Thumbnail(TimeStampedModel):
+    """مدلِ دیتابیس «تصویر بندانگشتی» — جدولِ thumbs_thumbnail. فیلدها: store→Store،
+    created_by→AUTH_USER_MODEL، title، format، style، batch، variant، variant_note، state، spec،
+    files، width، height، size_bytes و 4 فیلدِ دیگر. متدها: dir_rel.
+    """
     class State(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «وضعیت»: READY، WAITING_BG، FAILED."""
         READY = "READY", "آماده"
         WAITING_BG = "WAITING_BG", "منتظرِ پس‌زمینهٔ هوش مصنوعی"
         FAILED = "FAILED", "ناموفق"
@@ -42,15 +52,21 @@ class Thumbnail(TimeStampedModel):
     asset = models.ForeignKey("photoedit.PhotoAsset", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
+        """تنظیماتِ Django برای «Thumbnail»: ordering، verbose_name، verbose_name_plural."""
         ordering = ["-created_at", "-id"]
         verbose_name = "تامنیل"
         verbose_name_plural = "تامنیل‌ها"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return self.title or f"thumb #{self.pk}"
 
     @property
     def dir_rel(self) -> str:
+        """ویژگیِ محاسبه‌شده (property): نسبیِ پوشه.
+        خروجی: str.
+        برمی‌گرداند: f'thumbs/s{self.store_id}/t{self.pk}'
+        """
         return f"thumbs/s{self.store_id}/t{self.pk}"
 
 
@@ -66,9 +82,11 @@ class IdeaSet(TimeStampedModel):
     result = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «IdeaSet»: ordering، verbose_name، verbose_name_plural."""
         ordering = ["-created_at", "-id"]
         verbose_name = "مجموعهٔ ایده"
         verbose_name_plural = "مجموعه‌های ایده"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return self.topic[:60]

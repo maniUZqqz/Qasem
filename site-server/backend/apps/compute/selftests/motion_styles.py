@@ -9,6 +9,8 @@
 گرهٔ قدیمی (عاملی که `pack_features` نمی‌دهد) «رد» نمی‌شود، با یادداشت قبول می‌شود، به شرطِ اینکه ۱ و ۲ درست باشند. نه نوعِ کارِ تازه‌ای هست و نه نصبِ تازه‌ای روی گره:
 بستهٔ موشن خودکار به‌روز می‌شود و کارِ سبکِ شخصی روی بستهٔ قدیمی رد و دوباره امتحان می‌شود (processing/motion_jobs.py).
 قراردادِ هم‌ارزِ بدونِ کد: docs/selftests/motion-styles.md."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: compute.services، motion، motion.buildlib، motion.runner، motion.selftest
 import json
 import shutil
 import subprocess
@@ -42,6 +44,9 @@ ENGINE_MARKER = "data-nm-style-def"
 
 
 def _available(node):
+    """در دسترس. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    """
     caps = node.capabilities or {}
     kinds = caps.get("kinds")
     if not isinstance(kinds, list) or KIND not in kinds:
@@ -69,6 +74,10 @@ def site_engine_has_style_def(bundle_dir) -> bool | None:
 
 
 def site_pack_version(manifest_path) -> str:
+    """نسخهٔ بستهٔ سایت.
+    ورودی: manifest_path؛ خروجی: str.
+    فراخوانی‌ها: read_text.
+    """
     try:
         return str(json.loads(Path(manifest_path).read_text(encoding="utf-8")).get("version") or "")
     except (OSError, ValueError, AttributeError):
@@ -91,14 +100,25 @@ def corner_pixel(video: Path, at: float = 1.5):
 
 
 def _near(a, b, tol=22) -> bool:
+    """تابعِ «near». (داخلی)
+    ورودی: a، b، tol = 22؛ خروجی: bool.
+    """
     return a is not None and all(abs(int(a[k]) - int(b[k])) <= tol for k in range(3))
 
 
 def build(ctx):
+    """ساخت.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     return Spec(KIND, json.loads(json.dumps(PAYLOAD)), timeout_s=1200)
 
 
 def check(ctx, job):
+    """بررسی.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.meta، selftest.check، site_engine_has_style_def، site_pack_version،
+    Verdict.passed، Verdict.failed.
+    """
     from apps.compute import services as CS
     from apps.motion import buildlib, runner, selftest
 

@@ -3,6 +3,10 @@ from . import BOOT_MIN_AGENT, SelfTest, Verdict, register
 
 
 def virtual(ctx):
+    """مجازی.
+    ورودی: ctx؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: Verdict.passed، Verdict.failed.
+    """
     caps = ctx.caps
     if not isinstance(caps.get("outbox"), dict):
         return Verdict.failed("عاملِ این سرور صندوقِ ارسالِ مقاوم را ندارد (۲٫۱۱ به بعد لازم است).")

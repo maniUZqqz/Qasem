@@ -3,6 +3,10 @@
 عاملِ گره (processing/bootstrap.py) برای کنسولِ ویندوز انگلیسی می‌نویسد (کنسولِ فارسی خراب می‌شود)، ولی هر چه به پنل می‌رسد باید فارسی باشد:
 عنوانِ هر گام (از requirements.d) و جمله‌های وضعیت («installing ...»، «waiting for: gpu-runtime»، «failed (try 2)») این‌جا هنگامِ ساختنِ پاسخِ
 پنل ترجمه می‌شوند. چیزِ ناشناخته همان‌طور که هست می‌ماند (متنِ فنیِ خطا و مسیرها عمداً دست‌نخورده‌اند)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: fa_detail، translate
+# توسط: compute.tonight، compute.views_platform
+# آزمون‌ها: compute.tests_bootstrap_fa
 from __future__ import annotations
 
 import copy
@@ -65,6 +69,10 @@ RULES = [
 
 
 def fa_detail(text: str) -> str:
+    """جزئیاتِ فارسی.
+    ورودی: text: str؛ خروجی: str.
+    فراخوانی‌ها: repl.
+    """
     text = str(text or "")
     for pattern, repl in RULES:
         if pattern.match(text):

@@ -6,6 +6,10 @@
 انواعِ فیلد (kind): str (حداکثر طول) · num (کمینه/بیشینه) · int · bool · enum · ref (تصویرِ مجاز) · strs (فهرستِ متن) · objs (فهرستِ شیء با فیلدهای خودش).
 یک آزمون (tests_lib.py) می‌سنجد که این فهرست با registry.ts یکی باشد، هر نمونه معتبر باشد و هر فیلد یک سقفِ طول داشته باشد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: S، N، I، E، L، O، get، fa_name و 2 مورد دیگر
+# توسط: motion.ai، motion.patch، motion.promptkit، motion.qa، motion.specs، motion.views_v2
+# آزمون‌ها: brandchar.tests_api، motion.tests_e2e2، motion.tests_lib، motion.tests_plan و 2 مورد دیگر
 from __future__ import annotations
 
 import json
@@ -34,14 +38,26 @@ STICKER_COLORS = ("accent", "accent2", "accent3")
 
 
 def S(n: int, **kw) -> dict:
+    """تابعِ «s».
+    ورودی: n: int، **kw؛ خروجی: dict.
+    برمی‌گرداند: {'kind': 'str', 'max': n, **kw}
+    """
     return {"kind": "str", "max": n, **kw}
 
 
 def N(lo: float, hi: float, **kw) -> dict:
+    """تابعِ «n».
+    ورودی: lo: float، hi: float، **kw؛ خروجی: dict.
+    برمی‌گرداند: {'kind': 'num', 'min': lo, 'max': hi, **kw}
+    """
     return {"kind": "num", "min": lo, "max": hi, **kw}
 
 
 def I(lo: int, hi: int, **kw) -> dict:  # noqa: E743
+    """تابعِ «i».
+    ورودی: lo: int، hi: int، **kw؛ خروجی: dict.
+    برمی‌گرداند: {'kind': 'int', 'min': lo, 'max': hi, **kw}
+    """
     return {"kind": "int", "min": lo, "max": hi, **kw}
 
 
@@ -50,18 +66,34 @@ REF = {"kind": "ref"}
 
 
 def E(*choices, **kw) -> dict:
+    """تابعِ «e».
+    ورودی: *choices، **kw؛ خروجی: dict.
+    برمی‌گرداند: {'kind': 'enum', 'choices': tuple (choices), **kw}
+    """
     return {"kind": "enum", "choices": tuple(choices), **kw}
 
 
 def L(n: int, item: int = 100) -> dict:
+    """تابعِ «l».
+    ورودی: n: int، item: int = 100؛ خروجی: dict.
+    برمی‌گرداند: {'kind': 'strs', 'max_items': n, 'item_max': item}
+    """
     return {"kind": "strs", "max_items": n, "item_max": item}
 
 
 def O(n: int, **fields) -> dict:  # noqa: E743
+    """تابعِ «o».
+    ورودی: n: int، **fields؛ خروجی: dict.
+    برمی‌گرداند: {'kind': 'objs', 'max_items': n, 'fields': fields}
+    """
     return {"kind": "objs", "max_items": n, "fields": fields}
 
 
 def _c(id, label, group, fields, sample, *, need=(), read=(), overlay=False, use="", about="", dur=(3, 5, 9), items=None):
+    """تابعِ «c». (داخلی)
+    ورودی: id، label، group، fields، sample، need = …، read = …، …؛ خروجی: dict با کلیدهای
+    id/label/group/fields/sample/need.
+    """
     return {"id": id, "label": label, "group": group, "fields": fields, "sample": sample, "need": tuple(need), "read": tuple(read),
             "overlay": overlay, "use": use, "about": about, "dur": dur, "items": items}
 
@@ -70,6 +102,9 @@ COMPONENTS: dict = {}
 
 
 def _add(*a, **k):
+    """افزودن. (داخلی)
+    ورودی: *a، **k.
+    """
     c = _c(*a, **k)
     COMPONENTS[c["id"]] = c
 
@@ -204,10 +239,17 @@ ITEM_MAX = 120
 
 
 def get(cid: str):
+    """گرفتن.
+    ورودی: cid: str؛ خروجی: نتیجهٔ get.
+    برمی‌گرداند: COMPONENTS.get (cid)
+    """
     return COMPONENTS.get(cid)
 
 
 def fa_name(cid: str) -> str:
+    """نامِ فارسی.
+    ورودی: cid: str؛ خروجی: str.
+    """
     c = COMPONENTS.get(cid)
     return c["label"] if c else cid
 
@@ -236,6 +278,10 @@ def field_doc(spec: dict) -> str:
 
 
 def _public_fields(fields: dict) -> dict:
+    """فیلدهای عمومی. (داخلی)
+    ورودی: fields: dict؛ خروجی: dict.
+    فراخوانی‌ها: _public_fields.
+    """
     out = {}
     for n, f in fields.items():
         d = {k: (list(v) if isinstance(v, tuple) else v) for k, v in f.items() if k != "fields"}

@@ -12,6 +12,9 @@ error deep inside a job, minutes after the user pressed the button.
 So: ask the real services what they have, compare it with what the workflow
 templates and the .env actually request, and name the mismatch up front.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Command
+# وابسته به: services.ai، services.ai.models_registry، services.comfyui.workflows، services.net
 import difflib
 import json
 
@@ -38,9 +41,15 @@ LOADER_FIELDS = {
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py checkmodels — Check that every Ollama and ComfyUI model
+    this project needs is installed.
+    """
     help = "Check that every Ollama and ComfyUI model this project needs is installed."
 
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        """
         parser.add_argument(
             "--strict",
             action="store_true",
@@ -49,15 +58,31 @@ class Command(BaseCommand):
 
     # ------------------------------------------------------------------ output
     def ok(self, message):
+        """موفق.
+        ورودی: message.
+        کار: self.stdout.write (self.style.SUCCESS (f' [OK] {message}'))
+        """
         self.stdout.write(self.style.SUCCESS(f"  [OK]   {message}"))
 
     def bad(self, message):
+        """بد.
+        ورودی: message.
+        کار: self.stdout.write (self.style.ERROR (f' [MISS] {message}'))
+        """
         self.stdout.write(self.style.ERROR(f"  [MISS] {message}"))
 
     def warn(self, message):
+        """هشدار.
+        ورودی: message.
+        کار: self.stdout.write (self.style.WARNING (f' [WARN] {message}'))
+        """
         self.stdout.write(self.style.WARNING(f"  [WARN] {message}"))
 
     def hint(self, message):
+        """راهنما.
+        ورودی: message.
+        کار: self.stdout.write (f' {message}')
+        """
         self.stdout.write(f"         {message}")
 
     def skipped(self, what):
@@ -73,6 +98,11 @@ class Command(BaseCommand):
 
     # ------------------------------------------------------------------ ollama
     def check_ollama(self) -> int:
+        """بررسیِ Ollama.
+        خروجی: int.
+        اثر: درخواستِ شبکه (HTTP)؛ فراخوانی‌ها: self.hint، style.MIGRATE_HEADING، is_listening،
+        self.warn، self.skipped، response.raise_for_status.
+        """
         conf = settings.UPMARKET_AI
         base = conf["OLLAMA_BASE_URL"].rstrip("/")
         self.stdout.write(self.style.MIGRATE_HEADING(f"\nOllama — {base}"))
@@ -147,6 +177,11 @@ class Command(BaseCommand):
         return None
 
     def check_comfyui(self) -> int:
+        """بررسیِ ComfyUI.
+        خروجی: int.
+        فراخوانی‌ها: style.MIGRATE_HEADING، WORKFLOWS_DIR.glob، self.warn، is_listening،
+        self.hint، self.skipped.
+        """
         base = settings.UPMARKET_AI["COMFYUI_BASE_URL"].rstrip("/")
         self.stdout.write(self.style.MIGRATE_HEADING(f"\nComfyUI — {base}"))
 
@@ -211,6 +246,10 @@ class Command(BaseCommand):
 
     # ------------------------------------------------------------------ driver
     def handle(self, *args, **options):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        خطا: SystemExit؛ فراخوانی‌ها: style.MIGRATE_HEADING، self.check_ollama،
+        self.check_comfyui، style.ERROR، SystemExit، style.WARNING.
+        """
         self._unchecked = []
         self.stdout.write(
             self.style.MIGRATE_HEADING(

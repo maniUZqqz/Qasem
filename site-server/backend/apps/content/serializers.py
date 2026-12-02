@@ -1,3 +1,15 @@
+"""سریالایزرهای DRF اپِ «content»: تبدیلِ مدل‌ها به JSON و اعتبارسنجیِ ورودیِ API
+(GeneratedImageSerializer، CaptionSerializer، VideoSceneSerializer، VideoSegmentSerializer،
+VideoScriptSerializer).
+
+نقشهٔ فایل (خودکار):
+اجزای اصلی: GeneratedImageSerializer، CaptionSerializer، VideoSceneSerializer،
+VideoSegmentSerializer، VideoScriptSerializer
+وابسته به: common.fatext، content.caption_guard، content.hashtags، content.models،
+services.audio، services.audio.soundscape
+توسط: campaigns.serializers، content.views، content.views_caption_edit، content.views_sound
+"""
+
 from rest_framework import serializers
 
 from apps.common.fatext import fa_digits
@@ -6,7 +18,12 @@ from .models import Caption, GeneratedImage, VideoScene, VideoScript, VideoSegme
 
 
 class GeneratedImageSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «تصویرِ تولیدشده» — تبدیلِ داده بین API و پایتون؛ مدل: GeneratedImage؛
+    فیلدها: id، product، kind، concept، prompt_en، style، instructions، source_image، image،
+    workflow_version، metadata، created_at.
+    """
     class Meta:
+        """تنظیماتِ Django برای «GeneratedImageSerializer»: model، fields."""
         model = GeneratedImage
         fields = [
             "id",
@@ -28,11 +45,16 @@ class GeneratedImageSerializer(serializers.ModelSerializer):
 
 
 class CaptionSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «زیرنویس» — تبدیلِ داده بین API و پایتون؛ مدل: Caption؛ فیلدها: id، product،
+    platform، tone، objective، short_text، medium_text، long_text، hashtags، cta، about_image،
+    about_video، about_image_url، abo….
+    """
     about_image_url = serializers.SerializerMethodField()
     about_label = serializers.SerializerMethodField()
     warnings = serializers.SerializerMethodField()
 
     class Meta:
+        """تنظیماتِ Django برای «CaptionSerializer»: model، fields."""
         model = Caption
         fields = [
             "id",
@@ -54,6 +76,10 @@ class CaptionSerializer(serializers.ModelSerializer):
         ]
 
     def to_representation(self, instance):
+        """تبدیلِ شیء به دادهٔ خروجیِ API.
+        ورودی: instance؛ خروجی: مقدارِ data.
+        فراخوانی‌ها: to_representation، hashtags.repair_all.
+        """
         data = super().to_representation(instance)
         # Hashtags whose words were glued together («#برنامهورزشی») are shown repaired
         # («#برنامه_ورزشی»); what is stored stays as it was until an edit is saved.
@@ -80,6 +106,10 @@ class CaptionSerializer(serializers.ModelSerializer):
         return caption_guard.check(obj, cache[obj.store_id], hooks[obj.product_id])
 
     def get_about_image_url(self, obj):
+        """گرفتنِ نشانیِ تصویرِ درباره.
+        ورودی: obj.
+        فراخوانی‌ها: request.build_absolute_uri.
+        """
         if obj.about_image and obj.about_image.image:
             request = self.context.get("request")
             url = obj.about_image.image.url
@@ -87,6 +117,10 @@ class CaptionSerializer(serializers.ModelSerializer):
         return None
 
     def get_about_label(self, obj):
+        """گرفتنِ برچسبِ درباره.
+        ورودی: obj؛ خروجی: نتیجهٔ fa_digits | str.
+        فراخوانی‌ها: fa_digits.
+        """
         if obj.about_image:
             kind = {
                 "POSTER": "پوستر",
@@ -100,12 +134,17 @@ class CaptionSerializer(serializers.ModelSerializer):
 
 
 class VideoSceneSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «صحنهٔ ویدیو» — تبدیلِ داده بین API و پایتون؛ مدل: VideoScene؛ فیلدها: index،
+    duration، visual_prompt، motion_prompt، narration، transition، sound، sound_plan،
+    speaker_on_camera.
+    """
     #: What will actually play under this scene: the shop's or the script
     #: model's choice where one was made, the planner's reading of the scene's
     #: words otherwise. The panel shows it so "خودکار" is never a mystery.
     sound_plan = serializers.SerializerMethodField()
 
     class Meta:
+        """تنظیماتِ Django برای «VideoSceneSerializer»: model، fields."""
         model = VideoScene
         fields = [
             "index",
@@ -120,6 +159,10 @@ class VideoSceneSerializer(serializers.ModelSerializer):
         ]
 
     def get_sound_plan(self, obj) -> dict:
+        """گرفتنِ برنامهٔ صدا.
+        ورودی: obj؛ خروجی: dict.
+        فراخوانی‌ها: soundscape.plan_scene.
+        """
         from services.audio import soundscape
 
         try:
@@ -138,12 +181,16 @@ class VideoSceneSerializer(serializers.ModelSerializer):
 
 
 class VideoSegmentSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «قطعهٔ ویدیو» — تبدیلِ داده بین API و پایتون؛ مدل: VideoSegment؛ فیلدها:
+    index، status، anchor_source، video، last_frame، retry_count، error، quality، updated_at.
+    """
     #: The QC verdict, flattened out of `metadata` so the panel does not have
     #: to know the shape of an internal blob. A score nobody can see changes
     #: nothing about the product.
     quality = serializers.SerializerMethodField()
 
     class Meta:
+        """تنظیماتِ Django برای «VideoSegmentSerializer»: model، fields."""
         model = VideoSegment
         fields = [
             "index",
@@ -158,6 +205,9 @@ class VideoSegmentSerializer(serializers.ModelSerializer):
         ]
 
     def get_quality(self, obj) -> dict | None:
+        """گرفتنِ کیفیت.
+        ورودی: obj؛ خروجی: dict | None.
+        """
         meta = obj.metadata or {}
         report = meta.get("qc")
         if not report:
@@ -187,10 +237,15 @@ class VideoSegmentSerializer(serializers.ModelSerializer):
 
 
 class VideoScriptSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «اسکریپتِ ویدیو» — تبدیلِ داده بین API و پایتون؛ مدل: VideoScript؛ فیلدها:
+    id، product، concept، objective، cta، total_duration، narration_language، status،
+    final_video، voice_audio، final_video_voiced، final_vid….
+    """
     scenes = VideoSceneSerializer(many=True, read_only=True)
     segments = VideoSegmentSerializer(many=True, read_only=True)
 
     class Meta:
+        """تنظیماتِ Django برای «VideoScriptSerializer»: model، fields."""
         model = VideoScript
         fields = [
             "id",

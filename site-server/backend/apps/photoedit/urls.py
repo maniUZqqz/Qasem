@@ -1,3 +1,14 @@
+"""مسیرهای HTTP اپِ «photoedit» (پیشوند: /api/v1/): 56 مسیر؛ هر مسیر به یک نما در views.py وصل است.
+نمونه: stores/<int:store_id>/photo-editor/، stores/<int:store_id>/photo-editor/sources/،
+stores/<int:store_id>/photo-editor/assets/، stores/<int:store_id>/photo-editor/assets/<int:pk>/،
+stores/<int:store_id>/photo-editor/assets/<int:pk>/analyze/،
+stores/<int:store_id>/photo-editor/plan/.
+
+نقشهٔ فایل (خودکار):
+وابسته به: photoedit.views، photoedit.views_designer، photoedit.views_effects،
+photoedit.views_matting، photoedit.views_multi
+"""
+
 from django.urls import path
 
 from . import views, views_designer, views_effects, views_matting, views_multi

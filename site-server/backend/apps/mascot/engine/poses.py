@@ -8,12 +8,20 @@ exercise, ...) so a store owner picks "what the character should do" instead of 
 زاویه‌ها درجه و ساعت‌گردِ صفحه‌اند و برای شخصیتِ رو به راست؛ برای یک عضوِ آویزان، زاویهٔ منفی آن را به جلو (راست) می‌برد. ``forearm_*``/``shin_*``
 نسبت به والدشان (آرنج، زانو) هستند. dx/dy پیکسلِ طراحی‌اند؛ وقتی بدن پایین می‌رود پاها (که قطعهٔ ریشه‌اند) هم باید بروند (``_lower``).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: names، tags_of، label_fa
+# توسط: brandchar.ai_render، brandchar.engine.figure، brandchar.engine.render، brandchar.engine.sheet،
+# brandchar.management.commands.brandchar_chagher، brandchar.services، brandchar.usage و 6 مورد دیگر
+# آزمون‌ها: brandchar.tests_engine، brandchar.tests_fixes، mascot.tests_api، mascot.tests_engine
 from __future__ import annotations
 
 Pose = dict[str, dict[str, float]]
 
 
 def _lower(pose: Pose, dy: float) -> Pose:
+    """تابعِ «lower». (داخلی)
+    ورودی: pose: Pose، dy: float؛ خروجی: Pose.
+    """
     for part in ("body", "leg_l", "leg_r"):
         pose.setdefault(part, {})["dy"] = pose.get(part, {}).get("dy", 0) + dy
     return pose
@@ -100,12 +108,24 @@ PROP_POSES = {"stand", "walk_a", "walk_b", "run_a", "run_b", "hold", "sit", "tir
 
 
 def names() -> list[str]:
+    """نام‌ها.
+    خروجی: list[str].
+    برمی‌گرداند: list (POSES)
+    """
     return list(POSES)
 
 
 def tags_of(pose: str) -> list[str]:
+    """برچسب‌ها.
+    ورودی: pose: str؛ خروجی: list[str].
+    برمی‌گرداند: [k for (k, v) in MARKETING_TAGS.items () if pose in v['poses']]
+    """
     return [k for k, v in MARKETING_TAGS.items() if pose in v["poses"]]
 
 
 def label_fa(pose: str) -> str:
+    """برچسب (فارسی).
+    ورودی: pose: str؛ خروجی: str.
+    برمی‌گرداند: POSE_LABELS.get (pose, (pose, pose))[0]
+    """
     return POSE_LABELS.get(pose, (pose, pose))[0]

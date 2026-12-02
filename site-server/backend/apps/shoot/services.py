@@ -1,4 +1,11 @@
 """جلسه، برداشت (با آپلودِ تکه‌تکه و قابلِ ادامه) و خروجی‌ها."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: ShootError، create_session، run_analysis، deferred_analysis، save_plan، find_shot، delete_session،
+# received، receive_chunk و 17 مورد دیگر
+# وابسته به: compute، compute.deferred، content.models، content.tasks_editing، jobs.models، jobs.services،
+# products.models و 5 مورد دیگر
+# توسط: shoot.render، shoot.tasks، shoot.views
+# آزمون‌ها: compute.tests_deferred، compute.tests_deferred_e، shoot.tests
 from __future__ import annotations
 
 import logging
@@ -30,7 +37,11 @@ STALE_MINUTES = 30
 
 
 class ShootError(Exception):
+    """خطای اختصاصی «فیلم‌برداری»؛ از Exception."""
     def __init__(self, message: str, code: str = "shoot", status: int = 400, **extra):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: message: str، code: str =
+        «shoot»، status: int = 400، **extra.
+        """
         super().__init__(message)
         self.code, self.status, self.extra = code, status, extra
 
@@ -38,6 +49,11 @@ class ShootError(Exception):
 # ───────────────────────────── جلسه
 
 def create_session(store, product, user, *, purpose: str, analyze: bool) -> ShootSession:
+    """ایجادِ نشست.
+    ورودی: store، product، user، purpose: str، analyze: bool؛ خروجی: ShootSession.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: ShootSession؛ فراخوانی‌ها: planmod.template_plan،
+    objects.create.
+    """
     purpose = purpose if purpose in ShootSession.Purpose.values else ShootSession.Purpose.AD
     plan = planmod.template_plan(product, purpose=purpose)
     plan["notes"] = ["الگوی آمادهٔ همین دسته؛ تحلیلِ هوش مصنوعی در راه است."] if analyze else \
@@ -49,6 +65,11 @@ def create_session(store, product, user, *, purpose: str, analyze: bool) -> Shoo
 
 
 def run_analysis(session: ShootSession) -> ShootSession:
+    """اجرای تحلیل.
+    ورودی: session: ShootSession؛ خروجی: ShootSession.
+    اثر: افزودن به صفِ پردازش (compute)؛ فراخوانی‌ها: _apply_analysis، planmod.analyze،
+    planmod.last_outage، logger.exception، deferred.defer، logger.info.
+    """
     try:
         new_plan, source, notes = planmod.analyze(session.product)
     except Exception as exc:  # noqa: BLE001 — تحلیل هرگز جلسه را خراب نمی‌کند
@@ -79,6 +100,10 @@ def deferred_analysis(store, *, session_id: int, _user_id=None) -> dict:
 
 
 def _apply_analysis(session: ShootSession, new_plan: dict, source: str, notes: list) -> ShootSession:
+    """اعمالِ تحلیل. (داخلی)
+    ورودی: session: ShootSession، new_plan: dict، source: str، notes: list؛ خروجی: ShootSession.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: session.refresh_from_db، session.save.
+    """
     session.refresh_from_db()
     if session.plan_source == "edited" or session.takes.exists():
         # کاربر شروع کرده یا برنامه را دستی عوض کرده: کلیدهای برداشت‌ها نباید زیرِ پایش عوض شوند
@@ -95,6 +120,10 @@ def _apply_analysis(session: ShootSession, new_plan: dict, source: str, notes: l
 
 
 def save_plan(session: ShootSession, raw) -> list[str]:
+    """ذخیرهٔ برنامه.
+    ورودی: session: ShootSession، raw؛ خروجی: list[str].
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: planmod.validate_plan، session.save.
+    """
     plan, problems = planmod.validate_plan(raw, session.product, fallback_category=session.plan.get("category"))
     plan["notes"] = ["برنامه دستی ویرایش شد."] + problems
     session.plan, session.plan_source = plan, "edited"
@@ -104,6 +133,9 @@ def save_plan(session: ShootSession, raw) -> list[str]:
 
 
 def find_shot(plan: dict, key: str) -> dict | None:
+    """یافتنِ نما.
+    ورودی: plan: dict، key: str؛ خروجی: dict | None.
+    """
     for item in (plan.get("photos") or []) + (plan.get("video") or []):
         if item.get("key") == key:
             return item
@@ -111,6 +143,9 @@ def find_shot(plan: dict, key: str) -> dict | None:
 
 
 def delete_session(session: ShootSession) -> None:
+    """حذفِ نشست.
+    ورودی: session: ShootSession.
+    """
     shutil.rmtree(media.abs_path(session.dir_rel), ignore_errors=True)
     session.delete()
 
@@ -118,12 +153,18 @@ def delete_session(session: ShootSession) -> None:
 # ───────────────────────────── آپلودِ تکه‌تکه
 
 def _part(session: ShootSession, upload_id: str) -> Path:
+    """بخش. (داخلی)
+    ورودی: session: ShootSession، upload_id: str؛ خروجی: Path.
+    """
     if not _UPLOAD_ID.match(upload_id or ""):
         raise ShootError("شناسهٔ آپلود درست نیست.", "bad_upload")
     return media.abs_path(f"{session.dir_rel}/parts/{upload_id}.part")
 
 
 def received(session: ShootSession, upload_id: str) -> int:
+    """دریافتی.
+    ورودی: session: ShootSession، upload_id: str؛ خروجی: int.
+    """
     p = _part(session, upload_id)
     return p.stat().st_size if p.is_file() else 0
 
@@ -157,6 +198,10 @@ def receive_chunk(session: ShootSession, *, upload_id: str, offset: int, total: 
 
 
 def _next_name(session: ShootSession, shot: str, suffix: str) -> str:
+    """نامِ بعدی. (داخلی)
+    ورودی: session: ShootSession، shot: str، suffix: str؛ خروجی: str.
+    فراخوانی‌ها: media.abs_path.
+    """
     n = session.takes.filter(shot=shot).count() + 1
     base = f"{session.dir_rel}/takes/{shot}_{n}"
     while media.abs_path(base + suffix).exists():
@@ -167,6 +212,12 @@ def _next_name(session: ShootSession, shot: str, suffix: str) -> str:
 
 def finalize(session: ShootSession, *, upload_id: str, shot_key: str, kind: str, name: str, mode: str,
              vision: bool = True) -> ShootTake:
+    """نهایی‌سازی.
+    ورودی: session: ShootSession، upload_id: str، shot_key: str، kind: str، name: str، mode:
+    str، vision: bool = True؛ خروجی: ShootTake.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ خطا: ShootError؛ فراخوانی‌ها: find_shot، _part، ShootError،
+    _finalize_video، part.unlink، _finalize_photo.
+    """
     shot = find_shot(session.plan, shot_key)
     if shot is None or shot.get("kind") != kind:
         raise ShootError("این زاویه/نما در برنامه نیست؛ صفحه را تازه کنید.", "no_shot")
@@ -182,6 +233,12 @@ def finalize(session: ShootSession, *, upload_id: str, shot_key: str, kind: str,
 
 
 def _finalize_photo(session, part: Path, shot: dict, mode: str, vision: bool) -> ShootTake:
+    """نهایی‌سازیِ عکس. (داخلی)
+    ورودی: session، part: Path، shot: dict، mode: str، vision: bool؛ خروجی: ShootTake.
+    اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: ShootTake؛ خطا: ShootError؛
+    فراخوانی‌ها: _next_name، media.abs_path، parent.mkdir، img.save، thumb.thumbnail،
+    thumb.save.
+    """
     try:
         img = Image.open(part)
         img.load()
@@ -293,6 +350,12 @@ def on_vision_end(store, *, state: str = "", message: str = "", take_id=None, **
 
 
 def _finalize_video(session, part: Path, shot: dict, mode: str, name: str) -> ShootTake:
+    """نهایی‌سازیِ ویدیو. (داخلی)
+    ورودی: session، part: Path، shot: dict، mode: str، name: str؛ خروجی: ShootTake.
+    اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: ShootTake؛ خطا: ShootError؛
+    فراخوانی‌ها: _next_name، media.abs_path، parent.mkdir، shutil.move، checks.judge_video،
+    objects.create.
+    """
     from services.video.ffmpeg import VideoProcessingError
 
     suffix = Path(name or "").suffix.lower()
@@ -326,6 +389,10 @@ def _finalize_video(session, part: Path, shot: dict, mode: str, name: str) -> Sh
 
 
 def delete_take(take: ShootTake) -> None:
+    """حذفِ برداشتن.
+    ورودی: take: ShootTake.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: take.delete، unlink، media.abs_path.
+    """
     for rel in (take.file, take.thumb, take.preview):
         if rel:
             media.abs_path(rel).unlink(missing_ok=True)
@@ -333,6 +400,11 @@ def delete_take(take: ShootTake) -> None:
 
 
 def best_take(session: ShootSession, shot_key: str) -> ShootTake | None:
+    """برداشتنِ بهترین.
+    ورودی: session: ShootSession، shot_key: str؛ خروجی: ShootTake | None.
+    برمی‌گرداند: session.takes.filter (shot=shot_key, accepted=True).order_by ('-score',
+    '-created_at').first ()
+    """
     return session.takes.filter(shot=shot_key, accepted=True).order_by("-score", "-created_at").first()
 
 
@@ -370,18 +442,29 @@ def save_photos_to_product(session: ShootSession) -> list[int]:
 # ───────────────────────────── خروجی‌ها
 
 def new_output(session: ShootSession, *, kind: str, aspect: str, template: str, options: dict) -> ShootOutput:
+    """خروجیِ جدید.
+    ورودی: session: ShootSession، kind: str، aspect: str، template: str، options: dict؛ خروجی:
+    ShootOutput.
+    """
     version = (session.outputs.filter(kind=kind).aggregate(m=Max("version"))["m"] or 0) + 1
     return ShootOutput.objects.create(session=session, kind=kind, aspect=aspect, template=template[:20],
                                       options=options, version=version, message="در صف")
 
 
 def set_output(output: ShootOutput, **fields) -> None:
+    """تنظیمِ خروجی.
+    ورودی: output: ShootOutput، **fields.
+    """
     for k, v in fields.items():
         setattr(output, k, v)
     output.save(update_fields=list(fields) + ["updated_at"])
 
 
 def delete_output(output: ShootOutput) -> None:
+    """حذفِ خروجی.
+    ورودی: output: ShootOutput.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: output.delete، unlink، media.abs_path.
+    """
     for rel in (output.file, output.thumb):
         if rel:
             media.abs_path(rel).unlink(missing_ok=True)
@@ -389,6 +472,10 @@ def delete_output(output: ShootOutput) -> None:
 
 
 def _ready_file(output: ShootOutput) -> Path:
+    """فایلِ آماده. (داخلی)
+    ورودی: output: ShootOutput؛ خروجی: Path.
+    خطا: ShootError؛ فراخوانی‌ها: media.abs_path، ShootError.
+    """
     if output.state != ShootOutput.State.READY or not output.file:
         raise ShootError("این خروجی هنوز آماده نیست.", "not_ready")
     p = media.abs_path(output.file)
@@ -438,6 +525,11 @@ def output_to_content(output: ShootOutput) -> dict:
 
 
 def output_to_editor(output: ShootOutput) -> dict:
+    """خروجی به ویرایشگر.
+    ورودی: output: ShootOutput؛ خروجی: dict.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: Job، UploadedVideo؛ فراخوانی‌ها: _ready_file، objects.create،
+    dispatch_job، set_output، File.
+    """
     from apps.content.models import UploadedVideo
     from apps.content.tasks_editing import analyze_upload_task
     from apps.jobs.models import Job
@@ -463,6 +555,10 @@ def output_to_editor(output: ShootOutput) -> dict:
 # ───────────────────────────── برای پنل
 
 def take_dict(t: ShootTake) -> dict:
+    """برداشتنِ دیکشنری.
+    ورودی: t: ShootTake؛ خروجی: dict.
+    فراخوانی‌ها: media.url.
+    """
     return {
         "id": t.pk, "shot": t.shot, "kind": t.kind, "url": media.url(t.file), "thumb": media.url(t.thumb),
         "preview": media.url(t.preview), "ok": t.ok, "accepted": t.accepted, "score": t.score,
@@ -475,6 +571,10 @@ def take_dict(t: ShootTake) -> dict:
 
 
 def _expire_stale(output: ShootOutput) -> None:
+    """منقضی‌کردنِ کهنه. (داخلی)
+    ورودی: output: ShootOutput.
+    فراخوانی‌ها: set_output.
+    """
     if output.state in (ShootOutput.State.QUEUED, ShootOutput.State.RUNNING) and \
             timezone.now() - output.updated_at > timedelta(minutes=STALE_MINUTES):
         set_output(output, state=ShootOutput.State.FAILED, message="ناموفق",
@@ -482,6 +582,10 @@ def _expire_stale(output: ShootOutput) -> None:
 
 
 def output_dict(o: ShootOutput) -> dict:
+    """خروجی (دیکشنری).
+    ورودی: o: ShootOutput؛ خروجی: dict.
+    فراخوانی‌ها: _expire_stale، media.url.
+    """
     _expire_stale(o)
     return {
         "id": o.pk, "kind": o.kind, "aspect": o.aspect, "version": o.version, "template": o.template,
@@ -492,11 +596,18 @@ def output_dict(o: ShootOutput) -> dict:
 
 
 def _product_thumb(product) -> str | None:
+    """بندانگشتیِ محصول. (داخلی)
+    ورودی: product؛ خروجی: str | None.
+    """
     first = product.images.first()
     return first.image.url if first else None
 
 
 def session_dict(s: ShootSession, *, full: bool = True) -> dict:
+    """نشست (دیکشنری).
+    ورودی: s: ShootSession، full: bool = True؛ خروجی: dict.
+    فراخوانی‌ها: _product_thumb، take_dict، output_dict.
+    """
     out = {
         "id": s.pk, "purpose": s.purpose, "state": s.state, "plan_source": s.plan_source, "message": s.message,
         "error": s.error, "created_at": s.created_at, "updated_at": s.updated_at,
@@ -518,11 +629,18 @@ def session_dict(s: ShootSession, *, full: bool = True) -> dict:
 
 
 def media_free_note() -> str:
+    """یادداشتِ آزادِ رسانه.
+    خروجی: str.
+    """
     free = media.disk_free()
     return f"{free / 1e9:.1f}".replace(".", "٫") + " گیگ جای خالی"
 
 
 def safe_remove(path: Path) -> None:
+    """برداشتنِ امن.
+    ورودی: path: Path.
+    اثر: نوشتن/حذفِ فایل یا پوشه.
+    """
     try:
         os.remove(path)
     except OSError:

@@ -11,6 +11,9 @@ PersianAiKit.Photo.Server ِ ساختگی روی 127.0.0.1 با همان قرا�
 و یک دورِ کامل: سایت کار را در صف می‌گذارد ⇐ «گره» با agent.py و سرورِ ساختگی انجامش می‌دهد ⇐ خروجی به سایت ⇐
 مرحلهٔ سرورِ سایت ⇐ نسخهٔ آماده.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: FakePhotoKit، FakeOllama، FakeJob، AgentPhotoTests، FullLoopTests
+# وابسته به: compute، compute.models، compute.services، photoedit.models، photoedit.tests
 import importlib.util
 import io
 import json
@@ -38,6 +41,11 @@ from .tests import ApiTestBase, photo
 
 
 def _agent_module():
+    """ماژولِ عامل. (داخلی)
+    خروجی: مقدارِ mod.
+    خطا: SkipTest؛ فراخوانی‌ها: SkipTest، spec_from_file_location، module_from_spec،
+    loader.exec_module.
+    """
     root = Path(settings.BASE_DIR).parent
     for cand in (root / "processing" / "agent.py", root / "processing-server" / "agent.py"):
         if cand.is_file():
@@ -49,6 +57,9 @@ def _agent_module():
 
 
 def _multipart(body: bytes, ctype: str) -> dict:
+    """تابعِ «multipart». (داخلی)
+    ورودی: body: bytes، ctype: str؛ خروجی: dict.
+    """
     boundary = re.search(r"boundary=([^;]+)", ctype).group(1).strip('"').encode()
     out = {}
     for part in body.split(b"--" + boundary):
@@ -65,6 +76,9 @@ class FakePhotoKit:
     """PersianAiKit.Photo.Server ِ ساختگی: «ویرایش» = روشن‌تر کردن به اندازهٔ exposure؛ شفاف ⇐ PNG."""
 
     def __init__(self, *, ai_configured=True):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: ai_configured = True.
+        ویژگی‌ها: calls، recipes، goals، docs، ai_configured، server، url.
+        """
         self.calls: list[tuple[str, str]] = []
         self.recipes: list[dict] = []
         self.goals: list[str] = []
@@ -73,10 +87,20 @@ class FakePhotoKit:
         fake = self
 
         class H(BaseHTTPRequestHandler):
+            """کلاسِ «h» (زیرکلاسِ BaseHTTPRequestHandler)؛ متدهای عمومی: log_message، do_POST،
+            do_DELETE.
+            """
             def log_message(self, *a):
+                """ثبت لاگِ پیام. (تودرتو)
+                ورودی: *a.
+                """
                 pass
 
             def _send(self, code, body, ctype="application/json; charset=utf-8", headers=None):
+                """ارسال. (داخلی، تودرتو)
+                ورودی: code، body، ctype = «application/json; c…»، headers = None.
+                فراخوانی‌ها: self.send_response، self.send_header، self.end_headers.
+                """
                 data = json.dumps(body, ensure_ascii=False).encode() if not isinstance(body, bytes) else body
                 self.send_response(code)
                 self.send_header("Content-Type", ctype)
@@ -87,9 +111,16 @@ class FakePhotoKit:
                 self.wfile.write(data)
 
             def _body(self):
+                """بدن. (داخلی، تودرتو)
+                خروجی: نتیجهٔ read.
+                """
                 return self.rfile.read(int(self.headers.get("Content-Length") or 0))
 
             def do_POST(self):
+                """پستِ do. (تودرتو)
+                خروجی: نتیجهٔ _send.
+                فراخوانی‌ها: urlparse، self._body، fake.render، self._send، _multipart، quote.
+                """
                 u = urlparse(self.path)
                 fake.calls.append(("POST", u.path))
                 body = self._body()
@@ -133,6 +164,10 @@ class FakePhotoKit:
                 return self._send(200, data, ctype)
 
             def do_DELETE(self):
+                """حذفِ do. (تودرتو)
+                خروجی: نتیجهٔ _send.
+                فراخوانی‌ها: urlparse، self._send.
+                """
                 u = urlparse(self.path)
                 fake.calls.append(("DELETE", u.path))
                 did = u.path.rsplit("/", 1)[-1]
@@ -145,6 +180,11 @@ class FakePhotoKit:
 
     @staticmethod
     def render(img_bytes: bytes, recipe: dict) -> tuple[bytes, str]:
+        """رندر. (static)
+        ورودی: img_bytes: bytes، recipe: dict؛ خروجی: tuple[bytes, str].
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: convert، Image.eval، io.BytesIO، im.save، save،
+        buf.getvalue.
+        """
         im = Image.open(io.BytesIO(img_bytes)).convert("RGB")
         lift = int(120 * float((recipe.get("adjust") or {}).get("exposure", 0)))
         im = Image.eval(im, lambda v: max(0, min(255, v + lift)))
@@ -158,18 +198,30 @@ class FakePhotoKit:
         return buf.getvalue(), {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}.get(fmt, "image/jpeg")
 
     def close(self):
+        """بستن.
+        فراخوانی‌ها: server.shutdown.
+        """
         self.server.shutdown()
 
 
 class FakeOllama:
+    """کلاسِ «Ollama ساختگی»؛ متدهای عمومی: close."""
     def __init__(self, names):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: names. ویژگی‌ها: server، url."""
         names_ = names
 
         class H(BaseHTTPRequestHandler):
+            """کلاسِ «h» (زیرکلاسِ BaseHTTPRequestHandler)؛ متدهای عمومی: log_message، do_GET."""
             def log_message(self, *a):
+                """ثبت لاگِ پیام. (تودرتو)
+                ورودی: *a.
+                """
                 pass
 
             def do_GET(self):
+                """گرفتنِ do. (تودرتو)
+                فراخوانی‌ها: self.send_response، self.send_header، self.end_headers.
+                """
                 data = json.dumps({"models": [{"name": n} for n in names_]}).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
@@ -182,6 +234,9 @@ class FakeOllama:
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     def close(self):
+        """بستن.
+        فراخوانی‌ها: server.shutdown.
+        """
         self.server.shutdown()
 
 
@@ -189,6 +244,9 @@ class FakeJob:
     """همان رابطی که agent.py به هر handler می‌دهد (Job: payload، input_path/bytes، out، progress)."""
 
     def __init__(self, payload, inputs: dict):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: payload، inputs: dict.
+        ویژگی‌ها: uid، payload، timeout_s، cancelled، dir، inputs، outputs، reports.
+        """
         self.uid = uuid.uuid4().hex
         self.payload = payload
         self.timeout_s = 120
@@ -202,22 +260,36 @@ class FakeJob:
         self.reports = []
 
     def out(self, name):
+        """خروج.
+        ورودی: name؛ خروجی: نتیجهٔ join.
+        """
         os.makedirs(self.outputs, exist_ok=True)
         return os.path.join(self.outputs, os.path.basename(name))
 
     def input_path(self, name):
+        """مسیرِ ورودی.
+        ورودی: name.
+        """
         p = os.path.join(self.inputs, os.path.basename(name))
         return p if os.path.isfile(p) else None
 
     def input_bytes(self, name):
+        """ورودی (بایت).
+        ورودی: name؛ خروجی: نتیجهٔ read.
+        """
         return open(self.input_path(name), "rb").read()
 
     def progress(self, fraction, message=""):
+        """پیشرفت.
+        ورودی: fraction، message = «».
+        """
         self.reports.append((fraction, message))
 
 
 class AgentPhotoTests(SimpleTestCase):
+    """گروهِ آزمون‌های «عکسِ عامل» — 7 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.agent = _agent_module()
         self.kit = FakePhotoKit()
         os.environ["NM_PHOTO_URL"] = self.kit.url
@@ -226,14 +298,19 @@ class AgentPhotoTests(SimpleTestCase):
         photo(640, 480, dark=True).save(self.src, quality=90)
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         self.kit.close()
         os.environ.pop("NM_PHOTO_URL", None)
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def _job(self, payload):
+        """کار. (داخلی)
+        ورودی: payload؛ خروجی: نتیجهٔ FakeJob.
+        """
         return FakeJob(dict(payload, image="photo-a1.jpg"), {"photo-a1.jpg": self.src})
 
     def test_recipe_edit_writes_photo_and_used_recipe(self):
+        """آزمون: recipe edit writes photo and used recipe."""
         recipe = {"preset": "clean", "adjust": {"exposure": 0.5}, "output": {"format": "jpeg", "quality": 95, "upscale": 2}}
         job = self._job({"recipe": recipe, "auto": True})
         meta = self.agent.h_photo_edit(job)
@@ -249,6 +326,7 @@ class AgentPhotoTests(SimpleTestCase):
         shutil.rmtree(job.dir, ignore_errors=True)
 
     def test_transparent_result_gets_png_name(self):
+        """آزمون: transparent result gets png name."""
         job = self._job({"recipe": {"background": {"remove": True, "color": "transparent"},
                                     "output": {"format": "jpeg"}}})
         meta = self.agent.h_photo_edit(job)
@@ -257,6 +335,7 @@ class AgentPhotoTests(SimpleTestCase):
         shutil.rmtree(job.dir, ignore_errors=True)
 
     def test_smart_edit_goes_through_the_kit_library_and_cleans_up(self):
+        """آزمون: smart edit goes through the kit library and cleans up."""
         recipe = {"output": {"format": "jpeg", "quality": 92, "upscale": 2}}
         job = self._job({"recipe": recipe, "goal": "گرم و روشن برای کافه"})
         meta = self.agent.h_photo_edit(job)
@@ -279,6 +358,7 @@ class AgentPhotoTests(SimpleTestCase):
         shutil.rmtree(job.dir, ignore_errors=True)
 
     def test_smart_edit_without_vision_model_says_so(self):
+        """آزمون: smart edit without vision model says so."""
         self.kit.ai_configured = False
         job = self._job({"recipe": {}, "goal": "روشن"})
         meta = self.agent.h_photo_edit(job)
@@ -289,6 +369,7 @@ class AgentPhotoTests(SimpleTestCase):
         shutil.rmtree(job.dir, ignore_errors=True)
 
     def test_analyze(self):
+        """آزمون: analyze."""
         job = self._job({})
         meta = self.agent.h_photo_analyze(job)
         data = json.loads(Path(job.out(meta["primary"])).read_text(encoding="utf-8"))
@@ -296,6 +377,7 @@ class AgentPhotoTests(SimpleTestCase):
         shutil.rmtree(job.dir, ignore_errors=True)
 
     def test_kit_unreachable_is_a_clear_error(self):
+        """آزمون: kit unreachable is a clear error."""
         os.environ["NM_PHOTO_URL"] = "http://127.0.0.1:9"
         job = self._job({"recipe": {}})
         try:
@@ -306,6 +388,7 @@ class AgentPhotoTests(SimpleTestCase):
             shutil.rmtree(job.dir, ignore_errors=True)
 
     def test_photo_ai_env_points_the_kit_at_ollama_vision_models(self):
+        """آزمون: photo ai env points the kit at ollama vision models."""
         oll = FakeOllama(["qwq:32b", "qwen3-vl:30b", "llava:7b", "nomic-embed-text"])
         os.environ["NM_OLLAMA_URL"] = oll.url
         try:
@@ -329,12 +412,14 @@ class FullLoopTests(ApiTestBase):
     """سایت ⇐ صف ⇐ agent.py + کیتِ ساختگی ⇐ خروجی ⇐ مرحلهٔ سرورِ سایت ⇐ READY."""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         super().setUp()
         self.agent = _agent_module()
         self.kit = FakePhotoKit()
         os.environ["NM_PHOTO_URL"] = self.kit.url
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         self.kit.close()
         os.environ.pop("NM_PHOTO_URL", None)
         super().tearDown()
@@ -353,6 +438,7 @@ class FullLoopTests(ApiTestBase):
         shutil.rmtree(fj.dir, ignore_errors=True)
 
     def test_story_with_smart_edit_round_trip(self):
+        """آزمون: story with smart edit round trip."""
         ids = self.upload(photo(900, 900, dark=True))
         # «اول لوکال» + سرورِ پردازشِ photo آنلاین ⇒ مسیرِ سرورِ پردازش (بی گرهٔ آنلاین، «ویرایش با دستور» از سایت می‌رود: tests_smart)
         node = ComputeNode.objects.create(name="DESKTOP-FAKE", last_seen=timezone.now(), capabilities={"photo": True})

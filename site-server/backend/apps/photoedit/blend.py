@@ -6,6 +6,10 @@
     ar = as + ab (1 − as)
     Cr = ((1 − as)·ab·Cb + (1 − ab)·as·Cs + as·ab·B(Cb, Cs)) / ar
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: blend، composite
+# توسط: photoedit.layers، photoedit.views
+# آزمون‌ها: photoedit.tests_pro
 from __future__ import annotations
 
 import numpy as np
@@ -17,10 +21,18 @@ BLEND_MODES = (
 
 
 def _lum(c: np.ndarray) -> np.ndarray:
+    """روشنایی. (داخلی)
+    ورودی: c: np.ndarray؛ خروجی: np.ndarray.
+    برمی‌گرداند: 0.3 * c[..., 0] + 0.59 * c[..., 1] + 0.11 * c[..., 2]
+    """
     return 0.3 * c[..., 0] + 0.59 * c[..., 1] + 0.11 * c[..., 2]
 
 
 def _clip_color(c: np.ndarray) -> np.ndarray:
+    """رنگِ کلیپ. (داخلی)
+    ورودی: c: np.ndarray؛ خروجی: np.ndarray.
+    فراخوانی‌ها: _lum، np.errstate، np.where.
+    """
     l = _lum(c)[..., None]
     n = c.min(axis=-1, keepdims=True)
     x = c.max(axis=-1, keepdims=True)
@@ -31,15 +43,26 @@ def _clip_color(c: np.ndarray) -> np.ndarray:
 
 
 def _set_lum(c: np.ndarray, l: np.ndarray) -> np.ndarray:
+    """تنظیمِ روشنایی. (داخلی)
+    ورودی: c: np.ndarray، l: np.ndarray؛ خروجی: np.ndarray.
+    """
     d = (l - _lum(c))[..., None]
     return _clip_color(c + d)
 
 
 def _sat(c: np.ndarray) -> np.ndarray:
+    """اشباع. (داخلی)
+    ورودی: c: np.ndarray؛ خروجی: np.ndarray.
+    برمی‌گرداند: c.max (axis=-1) - c.min (axis=-1)
+    """
     return c.max(axis=-1) - c.min(axis=-1)
 
 
 def _set_sat(c: np.ndarray, s: np.ndarray) -> np.ndarray:
+    """تنظیمِ اشباع. (داخلی)
+    ورودی: c: np.ndarray، s: np.ndarray؛ خروجی: np.ndarray.
+    فراخوانی‌ها: np.errstate، np.where.
+    """
     mn = c.min(axis=-1, keepdims=True)
     mx = c.max(axis=-1, keepdims=True)
     rng = mx - mn
@@ -49,15 +72,27 @@ def _set_sat(c: np.ndarray, s: np.ndarray) -> np.ndarray:
 
 
 def _hard_light(cb: np.ndarray, cs: np.ndarray) -> np.ndarray:
+    """نورِ سخت. (داخلی)
+    ورودی: cb: np.ndarray، cs: np.ndarray؛ خروجی: np.ndarray.
+    برمی‌گرداند: np.where (cs <= 0.5, cb * (2 * cs), cb + (2 * cs - 1) - cb * (2 * cs - 1))
+    """
     return np.where(cs <= 0.5, cb * (2 * cs), cb + (2 * cs - 1) - cb * (2 * cs - 1))
 
 
 def _soft_light(cb: np.ndarray, cs: np.ndarray) -> np.ndarray:
+    """نورِ نرم. (داخلی)
+    ورودی: cb: np.ndarray، cs: np.ndarray؛ خروجی: np.ndarray.
+    """
     d = np.where(cb <= 0.25, ((16 * cb - 12) * cb + 4) * cb, np.sqrt(np.maximum(cb, 0)))
     return np.where(cs <= 0.5, cb - (1 - 2 * cs) * cb * (1 - cb), cb + (2 * cs - 1) * (d - cb))
 
 
 def blend(mode: str, cb: np.ndarray, cs: np.ndarray) -> np.ndarray:
+    """ترکیب.
+    ورودی: mode: str، cb: np.ndarray، cs: np.ndarray؛ خروجی: np.ndarray.
+    خطا: ValueError؛ فراخوانی‌ها: ValueError، _hard_light، _soft_light، np.minimum، np.maximum،
+    np.where.
+    """
     if mode == "normal":
         return cs
     if mode == "multiply":

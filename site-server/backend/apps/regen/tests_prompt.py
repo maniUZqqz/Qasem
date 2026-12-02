@@ -4,6 +4,9 @@
 باگِ ۱۴۰۵/۰۸/۱۲: `generate_json` همیشه (dict, متنِ خام) برمی‌گرداند ولی کد آن را dict فرض می‌کرد ⇒ ترجمه هیچ‌وقت کار نمی‌کرد و
 متنِ فارسی خام به مدلِ ویدیو می‌رفت. هیچ‌چیز این‌جا به مدلِ واقعی وصل نمی‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: ModelPromptTests
+# وابسته به: regen.services
 from unittest import mock
 
 from django.test import TestCase
@@ -14,7 +17,11 @@ ENGLISH = "A young woman walks slowly along a rainy street at night, same lighti
 
 
 class ModelPromptTests(TestCase):
+    """گروهِ آزمون‌های «پرامپتِ مدل» — 5 آزمون."""
     def provider(self, result=None, exc=None):
+        """ارائه‌دهنده.
+        ورودی: result = None، exc = None؛ خروجی: مقدارِ m.
+        """
         m = mock.MagicMock()
         if exc is not None:
             m.generate_json.side_effect = exc
@@ -23,6 +30,9 @@ class ModelPromptTests(TestCase):
         return m
 
     def run_prompt(self, provider, text="زنی آرام در خیابانِ بارانی راه می‌رود"):
+        """اجرای پرامپت.
+        ورودی: provider، text = «زنی آرام در خیابانِ…»؛ خروجی: نتیجهٔ model_prompt.
+        """
         with mock.patch("services.ai.gateway.text_provider", return_value=provider):
             return services.model_prompt(None, text)
 
@@ -37,21 +47,25 @@ class ModelPromptTests(TestCase):
         self.assertEqual(kwargs["system"], services.PROMPT_SYSTEM)
 
     def test_a_plain_dict_still_works(self):
+        """آزمون: a plain dict still works."""
         out, source = self.run_prompt(self.provider({"prompt": ENGLISH}))
         self.assertEqual((out, source), (ENGLISH, "ai"))
 
     def test_an_answer_that_is_still_persian_or_too_short_is_not_used(self):
+        """آزمون: an answer that is still persian or too short is not used."""
         for bad in ({"prompt": "یک زن در خیابان راه می‌رود، آرام و بی‌صدا در باران"}, {"prompt": "A cat."}, {"prompt": ""}, {}):
             out, source = self.run_prompt(self.provider((bad, "{}")))
             self.assertEqual(source, "fallback", bad)
             self.assertIn("زنی آرام", out)                     # the user's own text goes on (umT5 is multilingual)
 
     def test_a_dead_model_falls_back_to_the_users_text(self):
+        """آزمون: a dead model falls back to the users text."""
         out, source = self.run_prompt(self.provider(exc=RuntimeError("هیچ‌کدام از دو مسیرِ هوش مصنوعی جواب ندادند")))
         self.assertEqual(source, "fallback")
         self.assertTrue(out.startswith("زنی آرام"))
 
     def test_an_english_request_and_an_empty_one_never_reach_the_model(self):
+        """آزمون: an english request and an empty one never reach the model."""
         provider = self.provider(({"prompt": ENGLISH}, "{}"))
         out, source = self.run_prompt(provider, "a woman walks in the rain")
         self.assertEqual(source, "user")

@@ -6,6 +6,12 @@
 
 تصویرها (سوژه، پس‌زمینه، لوگو) را فراخواننده آماده می‌دهد (``Inputs``)؛ این ماژول هیچ‌چیز را از دیتابیس نمی‌خواند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: SpecError، Inputs، RenderResult، Placed، Ctx، default_spec، clean_spec، draw_guides، render، to_jpeg_bytes
+# وابسته به: looks، looks.library، thumbs.formats، thumbs.palette، thumbs.primitives، thumbs.styles، thumbs.typo
+# توسط: mascot.management.commands.mascot_demo، thumbs.ideation، thumbs.management.commands.thumbs_demo،
+# thumbs.services، thumbs.styles، thumbs.views
+# آزمون‌ها: looks.tests_integration، thumbs.tests_fixes، thumbs.tests_pass2، thumbs.tests_render
 from __future__ import annotations
 
 import math
@@ -40,6 +46,9 @@ class SpecError(ValueError):
 
 @dataclass
 class Inputs:
+    """ساختارِ داده (dataclass) «ورودی‌ها»؛ فیلدها: subject، subject_is_cutout، subject2،
+    subject2_is_cutout، background، logo، brand_colors، store_name، heading_font، extra.
+    """
     subject: Image.Image | None = None
     subject_is_cutout: bool = False
     subject2: Image.Image | None = None
@@ -54,6 +63,9 @@ class Inputs:
 
 @dataclass
 class RenderResult:
+    """ساختارِ داده (dataclass) «نتیجهٔ رندر»؛ فیلدها: image، layers، warnings، size، texts،
+    palette، kept.
+    """
     image: Image.Image
     layers: list[dict]
     warnings: list[str]
@@ -66,6 +78,9 @@ class RenderResult:
 # ───────────────────────────── مشخصات
 
 def default_spec() -> dict:
+    """مشخصاتِ پیش‌فرض.
+    خروجی: dict.
+    """
     return {
         "format": F.DEFAULT_FORMAT, "style": "face_text",
         "content": {k: "" for k in CONTENT_LIMITS},
@@ -83,6 +98,9 @@ def default_spec() -> dict:
 
 
 def _int_or_none(v):
+    """عدد صحیح یا هیچ. (داخلی)
+    ورودی: v.
+    """
     try:
         return int(v) if v not in (None, "", False) else None
     except (TypeError, ValueError):
@@ -90,6 +108,9 @@ def _int_or_none(v):
 
 
 def _num(v, lo, hi, default):
+    """عدد. (داخلی)
+    ورودی: v، lo، hi، default؛ خروجی: مقدارِ default | نتیجهٔ max.
+    """
     try:
         x = float(v)
     except (TypeError, ValueError):
@@ -159,15 +180,25 @@ class Placed:
     """جایی که یک متن/شکل نشست: کادرِ جوهر و جعبهٔ اسمی."""
 
     def __init__(self, ink, nominal, block=None):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: ink، nominal، block = None."""
         self.ink, self.nominal, self.block = ink, nominal, block
 
     @property
     def bottom(self) -> float:
+        """ویژگیِ محاسبه‌شده (property): bottom.
+        خروجی: float.
+        برمی‌گرداند: self.nominal[3]
+        """
         return self.nominal[3]
 
 
 class Ctx:
+    """کلاسِ «زمینه»؛ متدهای عمومی: u، size، has، rect، avoid_rect، clear_of_avoid، zones، add ...."""
     def __init__(self, fmt: Format, spec: dict, inp: Inputs, size: tuple[int, int], keep: bool = False):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: fmt: Format، spec: dict، inp:
+        Inputs، size: tuple[int, int]، keep: bool = False. ویژگی‌ها: k، orient، comp، warnings،
+        texts، rnd، safe، avoid ....
+        """
         self.fmt, self.spec, self.inp = fmt, spec, inp
         self.W, self.H = size
         self.k = self.W / 1080.0                       # ضریبِ مقیاس نسبت به پهنای ۱۰۸۰
@@ -190,12 +221,25 @@ class Ctx:
 
     @property
     def size(self):
+        """ویژگیِ محاسبه‌شده (property): اندازه.
+        خروجی: tuple (2 مقدار).
+        برمی‌گرداند: (self.W, self.H)
+        """
         return (self.W, self.H)
 
     def has(self, key: str) -> bool:
+        """متدِ «has».
+        ورودی: key: str؛ خروجی: bool.
+        برمی‌گرداند: bool (typo.plain (self.content.get (key, '')))
+        """
         return bool(typo.plain(self.content.get(key, "")))
 
     def rect(self, x0: float, y0: float, x1: float, y1: float) -> tuple[float, float, float, float]:
+        """مستطیل.
+        ورودی: x0: float، y0: float، x1: float، y1: float؛ خروجی: tuple[float, float, float,
+        float].
+        برمی‌گرداند: (x0 * self.W, y0 * self.H, x1 * self.W, y1 * self.H)
+        """
         return (x0 * self.W, y0 * self.H, x1 * self.W, y1 * self.H)
 
     # --- ناحیه‌ها
@@ -246,9 +290,19 @@ class Ctx:
 
     # --- لایه‌ها
     def add(self, name, kind, img, xy=(0, 0), **kw):
+        """افزودن.
+        ورودی: name، kind، img، xy = …، **kw؛ خروجی: نتیجهٔ add.
+        برمی‌گرداند: self.comp.add (name, kind, img, xy, **kw)
+        یادداشتِ کد: --- لایه‌ها
+        """
         return self.comp.add(name, kind, img, xy, **kw)
 
     def center_add(self, name, kind, img, center, **kw):
+        """افزودنِ مرکز.
+        ورودی: name، kind، img، center، **kw؛ خروجی: نتیجهٔ add.
+        برمی‌گرداند: self.comp.add (name, kind, img, (center[0] - img.width / 2, center[1] -
+        img.height / 2), **kw)
+        """
         return self.comp.add(name, kind, img, (center[0] - img.width / 2, center[1] - img.height / 2), **kw)
 
     def text(self, name: str, text: str, rect, st: typo.TextStyle, *, max_lines: int = 3, min_f: float = 0.03, max_f: float = 0.16,
@@ -291,6 +345,11 @@ class Ctx:
         return out
 
     def label(self, name: str, text: str, center=None, xy=None, px: float = 40, **kw):
+        """برچسب.
+        ورودی: name: str، text: str، center = None، xy = None، px: float = 40، **kw؛ خروجی: None
+        | tuple (2 مقدار).
+        فراخوانی‌ها: typo.label، self.center_add.
+        """
         img = typo.label(text, int(px), **kw)
         if img is None:
             return None
@@ -320,6 +379,9 @@ class Ctx:
 
     @staticmethod
     def _overlap(a, b) -> float:
+        """هم‌پوشانی. (داخلی، static)
+        ورودی: a، b؛ خروجی: float.
+        """
         ix = min(a[2], b[2]) - max(a[0], b[0])
         iy = min(a[3], b[3]) - max(a[1], b[1])
         return ix * iy if ix > 0 and iy > 0 else 0.0
@@ -359,10 +421,22 @@ class Ctx:
 
     # --- پس‌زمینه‌ها
     def bg_wants_photo(self) -> bool:
+        """عکسِ خواستهٔ پس‌زمینه.
+        خروجی: bool.
+        برمی‌گرداند: self.spec['background']['kind'] in ('photo', 'ai') and self.inp.background
+        is not None
+        یادداشتِ کد: --- پس‌زمینه‌ها
+        """
         return self.spec["background"]["kind"] in ("photo", "ai") and self.inp.background is not None
 
     def bg_photo(self, *, darken: float = 0.0, blur: float = 0.0, tint: str | None = None, saturate: float = 1.0, grade: float = 0.0,
                  vign: float = 0.0, focus=(0.5, 0.5)) -> None:
+        """عکسِ پس‌زمینه.
+        ورودی: darken: float = 0.0، blur: float = 0.0، tint: str | None = None، saturate: float
+        = 1.0، grade: float = 0.0، vign: float = 0.0، focus = ….
+        فراخوانی‌ها: P.cover، background.convert، P.grade_teal_orange، P.adjust، P.darken،
+        P.vignette.
+        """
         bg = P.cover(self.inp.background.convert("RGB"), self.size, focus)
         ub = self.spec["background"]
         dark = max(darken, ub.get("darken", 0.0))
@@ -413,15 +487,25 @@ class Ctx:
         self.add("سایهٔ پشتِ متن", "fx", P.solid(m.size, color, m, strength), (ox, oy))
 
     def _full_mask(self, m: Image.Image, xy: tuple[int, int]) -> Image.Image:
+        """ماسکِ کامل. (داخلی)
+        ورودی: m: Image.Image، xy: tuple[int, int]؛ خروجی: Image.Image.
+        """
         full = Image.new("L", self.size, 0)
         full.paste(m, xy)
         return full
 
     def bg_gradient(self, angle: float = 35.0, stops=None, name: str = "پس‌زمینه") -> None:
+        """گرادیانِ پس‌زمینه.
+        ورودی: angle: float = 35.0، stops = None، name: str = «پس‌زمینه».
+        """
         stops = stops or [(0.0, self.pal.bg1), (1.0, self.pal.bg2)]
         self.add(name, "background", P.gradient(self.size, stops, angle))
 
     def texture(self, kind: str, color: str | None = None, alpha: float = 0.16, center=None, **kw) -> None:
+        """بافت.
+        ورودی: kind: str، color: str | None = None، alpha: float = 0.16، center = None، **kw.
+        فراخوانی‌ها: P.halftone، P.rays، self.u، P.stripes، self._grid.
+        """
         col = color or self.pal.text
         if kind == "halftone":
             self.add("بافت (نقطه‌چین)", "texture", P.halftone(self.size, col, alpha, spacing=self.u(kw.get("spacing", 22)), angle=kw.get("angle", 30),
@@ -436,6 +520,10 @@ class Ctx:
             pass                                     # دانه در پایان روی همهٔ بوم می‌نشیند
 
     def _grid(self, color: str, alpha: float) -> Image.Image:
+        """شبکه. (داخلی)
+        ورودی: color: str، alpha: float؛ خروجی: Image.Image.
+        فراخوانی‌ها: Image.new، ImageDraw.Draw، d.line، self.u، P.rgba.
+        """
         img = Image.new("RGBA", self.size, (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
         step = max(8, int(self.u(54)))
@@ -447,11 +535,18 @@ class Ctx:
         return img
 
     def auto_texture(self, default: str, **kw) -> None:
+        """خودکارِ بافت.
+        ورودی: default: str، **kw.
+        """
         kind = self.spec["background"]["texture"] or default
         self.texture(kind, **kw)
 
     # --- سوژه
     def subject_rgba(self, which: int = 1) -> tuple[Image.Image | None, bool]:
+        """RGBA سوژه.
+        ورودی: which: int = 1؛ خروجی: tuple[Image.Image | None, bool].
+        یادداشتِ کد: --- سوژه
+        """
         img = self.inp.subject if which == 1 else self.inp.subject2
         cut = self.inp.subject_is_cutout if which == 1 else self.inp.subject2_is_cutout
         if img is None:
@@ -531,14 +626,27 @@ class Ctx:
         return self.center_add(name, "photo", ph, (cx, cy))
 
     def _warn_once(self, msg: str) -> None:
+        """هشدارِ یک‌بار. (داخلی)
+        ورودی: msg: str.
+        """
         if msg not in self.warnings:
             self.warnings.append(msg)
 
     def warn_no_subject(self) -> None:
+        """هشدارِ سوژهٔ no.
+        فراخوانی‌ها: self._warn_once.
+        کار: self._warn_once (NO_SUBJECT_WARNING)
+        """
         self._warn_once(NO_SUBJECT_WARNING)
 
     # --- لوگو
     def _logo_tile(self, scale: float = 1.0) -> Image.Image:
+        """کاشیِ لوگو. (داخلی)
+        ورودی: scale: float = 1.0؛ خروجی: Image.Image.
+        فراخوانی‌ها: P.crop_to_alpha، P.contain، Image.new، P.rounded_mask،
+        Image.alpha_composite، tile.alpha_composite.
+        یادداشتِ کد: --- لوگو
+        """
         side = int(self.W * (0.12 if self.orient != "tall" else 0.16) * scale)
         img = P.crop_to_alpha(self.inp.logo.convert("RGBA"))
         logo = P.contain(img, side, side * 0.8)
@@ -550,6 +658,9 @@ class Ctx:
         return tile
 
     def _logo_xy(self, pos: str, tile: Image.Image) -> tuple[float, float]:
+        """مختصاتِ لوگو. (داخلی)
+        ورودی: pos: str، tile: Image.Image؛ خروجی: tuple[float, float].
+        """
         x0, y0, x1, y1 = self.safe
         cx = {"tl": x0, "bl": x0, "tr": x1 - tile.width, "br": x1 - tile.width, "tc": (self.W - tile.width) / 2, "bc": (self.W - tile.width) / 2}[pos]
         cy = {"tl": y0, "tr": y0, "tc": y0, "bl": y1 - tile.height, "br": y1 - tile.height, "bc": y1 - tile.height}[pos]
@@ -601,6 +712,9 @@ class Ctx:
         return best[2], best[3]
 
     def put_logo(self) -> None:
+        """قرار دادنِ لوگو.
+        فراخوانی‌ها: self._auto_logo، self._logo_tile، self._logo_xy.
+        """
         lg = self.spec["logo"]
         if not lg["show"] or self.inp.logo is None:
             return
@@ -621,6 +735,10 @@ class Ctx:
         self.comp.add("لوگو", "logo", tile, (cx, cy))
 
     def finish(self, grain_amount: float = 0.0, vign: float = 0.0) -> None:
+        """پایان.
+        ورودی: grain_amount: float = 0.0، vign: float = 0.0.
+        فراخوانی‌ها: P.vignette، P.grain.
+        """
         if vign:
             self.comp.replace(P.vignette(self.comp.canvas, vign))
         if grain_amount or self.spec["background"]["texture"] == "grain":
@@ -643,6 +761,11 @@ def draw_guides(img: Image.Image, fmt: Format) -> Image.Image:
 
 def render(spec: dict, inputs: Inputs | None = None, *, scale: float = 1.0, keep_layers: bool = False, guides: bool | None = None
            ) -> RenderResult:
+    """رندر.
+    ورودی: spec: dict، inputs: Inputs | None = None، scale: float = 1.0، keep_layers: bool =
+    False، guides: bool | None = None؛ خروجی: RenderResult.
+    فراخوانی‌ها: F.scaled، Ctx، pal_mod.build، sd.fn، c.put_logo، RenderResult.
+    """
     from . import styles
 
     inp = inputs or Inputs()
@@ -676,6 +799,10 @@ def render(spec: dict, inputs: Inputs | None = None, *, scale: float = 1.0, keep
 
 
 def to_jpeg_bytes(img: Image.Image, quality: int = 86, max_kb: int = 0) -> bytes:
+    """به JPEG (بایت).
+    ورودی: img: Image.Image، quality: int = 86، max_kb: int = 0؛ خروجی: bytes.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: io.BytesIO، save، buf.getvalue، img.convert.
+    """
     import io
 
     q = quality

@@ -9,6 +9,12 @@
 نتیجه روی `MotionStyleCheck` می‌ماند؛ ذخیرهٔ سبک فقط با یک check ِ «قبول» با همان امضای محتوا ممکن است (views_custom).
 ابزارِ رندر روی سایت نبود ⇒ لایه‌های ۱ و ۲ اجرا می‌شود و گزارش صریح می‌گوید «بررسیِ تصویری انجام نشد» (`geometry: false`).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: sample_scenes، sample_spec، preview_spec، start، passed، judge، run، dto
+# وابسته به: motion.assets، motion.catalog، motion.custom، motion.models، motion.qa، motion.qa_browser، motion.runner و
+# 2 مورد دیگر
+# توسط: motion.styleaudit، motion.tasks، motion.views_custom
+# آزمون‌ها: motion.tests_custom
 from __future__ import annotations
 
 import logging
@@ -53,6 +59,9 @@ def sample_scenes(store) -> list:
 
 
 def sample_spec(store, style_id: str, aspect: str) -> dict:
+    """مشخصاتِ نمونه.
+    ورودی: store، style_id: str، aspect: str؛ خروجی: dict.
+    """
     d = assets.store_defaults(store)
     brand = {"use_brand_colors": False, "show_logo": False, "name": d["name"]}      # کنترلِ سبک: با پالتِ خودِ سبک، نه رنگِ برند (رنگِ برند را تأکیدِ هر صحنه اصلاح می‌کند)
     return specs.normalize_spec({"version": 2, "style": style_id, "aspect": aspect, "fps": 30, "lang": "fa", "digits": "auto", "brand": brand, "scenes": sample_scenes(store)})
@@ -79,14 +88,26 @@ def start(store, user, style: dict) -> MotionStyleCheck:
 
 
 def passed(store, style: dict) -> MotionStyleCheck | None:
+    """تابعِ «passed».
+    ورودی: store، style: dict؛ خروجی: MotionStyleCheck | None.
+    """
     return MotionStyleCheck.objects.filter(store=store, style_hash=custom.style_hash(style), state=MotionStyleCheck.State.PASS).order_by("-created_at").first()
 
 
 def _thumb_dir(store) -> Path:
+    """پوشهٔ بندانگشتی. (داخلی)
+    ورودی: store؛ خروجی: Path.
+    برمی‌گرداند: Path (settings.MEDIA_ROOT) / 'generated' / 'motion' / str (store.pk) / 'styles'
+    """
     return Path(settings.MEDIA_ROOT) / "generated" / "motion" / str(store.pk) / "styles"
 
 
 def _finish(chk: MotionStyleCheck, state: str, report: dict, thumb: str = "") -> MotionStyleCheck:
+    """پایان. (داخلی)
+    ورودی: chk: MotionStyleCheck، state: str، report: dict، thumb: str = «»؛ خروجی:
+    MotionStyleCheck.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: chk.save.
+    """
     report = dict(report)
     report["at"] = timezone.now().isoformat()
     chk.state, chk.report, chk.thumb = state, report, thumb or chk.thumb
@@ -169,6 +190,12 @@ def _sweep_old(store, days: int = 2) -> None:
 
 
 def _render_and_judge(chk, store, style_id: str, clean: dict, work: Path, factory, rep: dict) -> MotionStyleCheck:
+    """رندر و داور. (داخلی)
+    ورودی: chk، store، style_id: str، clean: dict، work: Path، factory، rep: dict؛ خروجی:
+    MotionStyleCheck.
+    اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: sample_spec، _thumb_dir،
+    tdir.mkdir، shutil.rmtree، judge، _finish.
+    """
     thumb_rel = ""
     findings_all: list = []
     shots_meta: list = []
@@ -212,6 +239,9 @@ def _render_and_judge(chk, store, style_id: str, clean: dict, work: Path, factor
 
 
 def dto(chk: MotionStyleCheck) -> dict:
+    """تابعِ «dto».
+    ورودی: chk: MotionStyleCheck؛ خروجی: dict.
+    """
     from django.conf import settings as dj
 
     r = chk.report or {}

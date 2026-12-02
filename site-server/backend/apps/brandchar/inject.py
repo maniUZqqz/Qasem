@@ -8,6 +8,12 @@
 
 جاهایی که این تابع صدا زده می‌شود در ``INJECTION_POINTS`` ثبت است (و آزمون هر کدام را می‌سنجد): کپشن، ایجنتِ فروش، بانکِ ایده، ایده‌های ترند، تامنیل، اسکریپتِ موشن، سایت‌ساز.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: persona_row، sections، block_from_data، block، with_persona، store_of_project
+# وابسته به: brandchar.models، brandchar.persona
+# توسط: ai_engine.services، brandchar.persona_store، brandchar.usage، content.tasks، customers.agent، ideabank.ai،
+# igtrends.ideas و 3 مورد دیگر
+# آزمون‌ها: brandchar.tests_persona
 from __future__ import annotations
 
 import logging
@@ -59,6 +65,10 @@ def persona_row(store):
 
 
 def _pct(v: int) -> str:
+    """درصد. (داخلی)
+    ورودی: v: int؛ خروجی: str.
+    برمی‌گرداند: str (int (v))
+    """
     return str(int(v))
 
 
@@ -101,11 +111,18 @@ SAFETY = "Do not invent prices, statistics, result promises or customer reviews.
 
 
 def block_from_data(data: dict, kind: str = "generic", max_chars: int = MAX_CHARS) -> str:
+    """بلوک از داده.
+    ورودی: data: dict، kind: str = «generic»، max_chars: int = MAX_CHARS؛ خروجی: str.
+    فراخوانی‌ها: P.normalize، sections، render.
+    """
     p = P.normalize(data)
     secs = sections(p, kind)
     keep = [k for k, _ in secs]
 
     def render() -> str:
+        """رندر. (تودرتو)
+        خروجی: str.
+        """
         return "\n".join(["", *[t for k, t in secs if k in keep], SAFETY]).strip()
 
     text = render()
@@ -121,6 +138,10 @@ def block_from_data(data: dict, kind: str = "generic", max_chars: int = MAX_CHAR
 
 
 def block(store, kind: str = "generic", max_chars: int = MAX_CHARS) -> str:
+    """بلوک.
+    ورودی: store، kind: str = «generic»، max_chars: int = MAX_CHARS؛ خروجی: str.
+    فراخوانی‌ها: persona_row، block_from_data.
+    """
     row = persona_row(store)
     if row is None:
         return ""

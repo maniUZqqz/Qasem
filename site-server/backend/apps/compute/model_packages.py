@@ -15,6 +15,13 @@
 دانلود خودش همان راهِ همیشگی است: `POST /api/v1/compute/nodes/<id>/models/download/ {packages, when}` ⇒ کارِ node.models ⇒
 عامل `download_models.py --only <بسته‌ها>` را در پس‌زمینه اجرا می‌کند (ادامه‌پذیر، sha256، بازهٔ شبانه).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: downloads_dir، catalog، expand_needs، free_mb، missing_mb_of، preflight، for_node، ollama_view و 1 مورد
+# دیگر
+# وابسته به: compute.auto_models، compute.models، services.ai، services.ai.model_catalog، services.ai.model_pull،
+# services.ai.routing
+# توسط: compute.auto_models، compute.views_models، compute.voice_models
+# آزمون‌ها: compute.selftests.model_catalog، compute.tests_model_catalog، compute.tests_platform، compute.tests_retry
 from __future__ import annotations
 
 import json
@@ -121,6 +128,9 @@ _cache: dict = {"key": None, "data": None}
 
 
 def downloads_dir() -> Path:
+    """پوشهٔ دانلودها.
+    خروجی: Path.
+    """
     return Path(getattr(settings, "NM_PROCESSING_DIR", "") or (Path(settings.BASE_DIR).parent / "processing")) / "downloads"
 
 
@@ -235,6 +245,9 @@ def expand_needs(packages) -> list:
 
 
 def _display_group(json_group: str, package: str, display: str = "") -> str:
+    """گروهٔ نمایش. (داخلی)
+    ورودی: json_group: str، package: str، display: str = «»؛ خروجی: str.
+    """
     keys = {g["key"] for g in GROUPS}
     if display in keys:
         return display
@@ -320,6 +333,11 @@ def preflight(node: ComputeNode, packages) -> str:
 # ───────────────────────────── نمای هر گره
 
 def _feature_rows(keys) -> list:
+    """ردیف‌های قابلیت. (داخلی)
+    ورودی: keys؛ خروجی: list.
+    برمی‌گرداند: [{'key': k, 'label': FEATURES[k][0], 'switch': FEATURES[k][1]} for k in keys if
+    k in FEATURES]
+    """
     return [{"key": k, "label": FEATURES[k][0], "switch": FEATURES[k][1]} for k in keys if k in FEATURES]
 
 
@@ -339,6 +357,11 @@ def _auto_view(key: str, c: dict, optional_default: bool, auto_cfg: dict, wanted
 
 
 def for_node(node: ComputeNode) -> dict:
+    """برای گره.
+    ورودی: node: ComputeNode؛ خروجی: dict.
+    فراخوانی‌ها: catalog، _queued_downloads، auto_models.load، free_mb، auto_models.wanted،
+    _feature_rows.
+    """
     from . import auto_models
 
     caps = node.capabilities or {}
@@ -469,6 +492,10 @@ def ollama_view() -> dict:
 
 
 def listing() -> dict:
+    """فهرست.
+    خروجی: dict.
+    مدل‌ها: ComputeNode؛ فراخوانی‌ها: ollama_view، auto_models.view، for_node.
+    """
     from . import auto_models
 
     nodes = [n for n in ComputeNode.objects.all() if n.enabled]

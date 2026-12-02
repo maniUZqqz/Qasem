@@ -17,6 +17,10 @@ smoothstep(e0, e1, x) = t²(3−2t) با t = clamp((x−e0)/(e1−e0), 0, 1). چ
 روی خروجیِ چشمِ i−1). بیرونِ d > ۱٫۲·r_px هیچ چیز عوض نمی‌شود، پس فقط کادرِ ⌊x·W−1.2r⌋…⌈x·W+1.2r⌉ محاسبه می‌شود.
 نتیجه با ``layers._lerp_region`` (پیدایی × ماسکِ لایه) با رنگِ پیشین ترکیب می‌شود، مثلِ لایهٔ تنظیم.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: smoothstep، eye_box، union_box، fix_region، reference_pixel
+# توسط: photoedit.layers
+# آزمون‌ها: photoedit.tests_pro2
 from __future__ import annotations
 
 import math
@@ -27,6 +31,9 @@ MAX_EYES = 16
 
 
 def smoothstep(e0: float, e1: float, x):
+    """نرم‌پله.
+    ورودی: e0: float، e1: float، x.
+    """
     t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
     return t * t * (3.0 - 2.0 * t)
 
@@ -44,6 +51,10 @@ def eye_box(eye: dict, W: int, H: int):
 
 
 def union_box(eyes: list[dict], W: int, H: int):
+    """کادرِ اجتماع.
+    ورودی: eyes: list[dict]، W: int، H: int؛ خروجی: None | tuple (4 مقدار).
+    فراخوانی‌ها: eye_box.
+    """
     boxes = [b for b in (eye_box(e, W, H) for e in eyes) if b]
     if not boxes:
         return None
@@ -80,6 +91,9 @@ def fix_region(rgb: np.ndarray, ox: int, oy: int, eyes: list[dict], amount: floa
 def reference_pixel(rgb, px: float, py: float, eye: dict, amount: float, darken: float, W: int, H: int):
     """همان فرمول با ریاضیِ خالصِ پایتون برای یک پیکسل (px، py = مرکزِ پیکسل به px)؛ برای آزمون و مستند."""
     def ss(e0, e1, x):
+        """تابعِ «ss». (تودرتو)
+        ورودی: e0، e1، x.
+        """
         t = min(1.0, max(0.0, (x - e0) / (e1 - e0)))
         return t * t * (3 - 2 * t)
 

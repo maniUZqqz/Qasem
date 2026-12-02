@@ -1,5 +1,10 @@
 """ادیتورِ حرفه‌ای: develop_np (پورتِ کیت)، لایه‌ها و ترکیب، پروژه/ماسک، پیش‌تنظیم و اعمالِ گروهی، پیش‌نمایشِ دقیق (با گرهٔ
 ساختگی)، انتخابِ سوژه و یک دورِ کاملِ «پروژه ⇐ ساخت ⇐ نسخهٔ آماده». بی شبکه و بی هوشِ مصنوعی."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: DevelopNpTests، BlendTests، LayerNormalizeTests، ComposeTests، OpsWiringTests، ProjectApiTests،
+# PresetApiTests، ExactAndSubjectTests
+# وابسته به: compute، compute.models، compute.services، photoedit.blend، photoedit.catalog، photoedit.develop_np،
+# photoedit.layers و 6 مورد دیگر
 import io
 import json
 import os
@@ -23,23 +28,38 @@ from .tests import ApiTestBase, jpeg_file, photo
 
 
 def solid(w, h, color):
+    """تک‌رنگ.
+    ورودی: w، h، color؛ خروجی: نتیجهٔ new.
+    """
     return Image.new("RGB", (w, h), color)
 
 
 def ctx(**kw):
+    """زمینه.
+    ورودی: **kw.
+    """
     return {"notes": [], "store_name": "x", "logo_path": lambda p: None, "mask_path": lambda pid, mid: None,
             "scale": 1.0} | kw
 
 
 def base_layer(**kw):
+    """لایهٔ پایه.
+    ورودی: **kw.
+    """
     return {"id": "base", "type": "base"} | kw
 
 
 def px(img, x, y):
+    """تابعِ «px».
+    ورودی: img، x، y؛ خروجی: نتیجهٔ tuple.
+    """
     return tuple(int(v) for v in np.asarray(img.convert("RGB"))[y, x])
 
 
 def png_bytes(img):
+    """PNG (بایت).
+    ورودی: img؛ خروجی: نتیجهٔ getvalue.
+    """
     b = io.BytesIO()
     img.save(b, "PNG")
     return b.getvalue()
@@ -48,11 +68,16 @@ def png_bytes(img):
 # ═════════════════════════════ develop_np
 
 class DevelopNpTests(SimpleTestCase):
+    """گروهِ آزمون‌های «np ظهور» — 13 آزمون."""
     def grad(self, h=120, w=160):
+        """متدِ «grad».
+        ورودی: h = 120، w = 160؛ خروجی: نتیجهٔ astype.
+        """
         g = np.tile(np.linspace(0.02, 0.98, w, dtype=np.float32), (h, 1))
         return np.stack([g, g * 0.8, g * 0.6], axis=2).astype(np.float32)
 
     def test_neutral_is_identity_and_input_untouched(self):
+        """آزمون: neutral is identity and input untouched."""
         a = self.grad()
         b = a.copy()
         out = develop_np.develop(a, {}, None)
@@ -63,6 +88,7 @@ class DevelopNpTests(SimpleTestCase):
         self.assertEqual(out2.dtype, np.float32)
 
     def test_exposure_plus_one_doubles_linear_light(self):
+        """آزمون: exposure plus one doubles linear light."""
         a = np.full((20, 20, 3), 0.2, np.float32)
         out = develop_np.develop(a, {"exposure": 1}, None)
         expect = (0.2 ** 2.2 * 2) ** (1 / 2.2)
@@ -71,6 +97,7 @@ class DevelopNpTests(SimpleTestCase):
         self.assertAlmostEqual(float(dark[5, 5, 1]), (0.2 ** 2.2 / 2) ** (1 / 2.2), delta=0.004)
 
     def test_white_balance_direction(self):
+        """آزمون: white balance direction."""
         a = np.full((10, 10, 3), 0.5, np.float32)
         warm = develop_np.develop(a, {"temperature": 60}, None)
         self.assertGreater(float(warm[0, 0, 0]), float(warm[0, 0, 2]) + 0.05)
@@ -83,6 +110,7 @@ class DevelopNpTests(SimpleTestCase):
         self.assertAlmostEqual(float(lum(warm)), 0.5, delta=0.05)
 
     def test_gains_are_the_kit_formulas(self):
+        """آزمون: gains are the kit formulas."""
         gb, gg, gr = develop_np.white_balance_gains(0, 0)
         self.assertAlmostEqual(gb, 1.0, places=6)
         self.assertAlmostEqual(gr, 1.0, places=6)
@@ -90,6 +118,7 @@ class DevelopNpTests(SimpleTestCase):
         self.assertAlmostEqual(gr / gb, np.exp(1.2), places=5)     # ±۱۰۰ ⇒ نسبتِ ×۳٫۳
 
     def test_base_lut_monotone_and_curves(self):
+        """آزمون: base lut monotone and curves."""
         P = develop_np._P({"contrast": 60, "brightness": 20, "blacks": -30, "whites": 30, "levelsGamma": 1.3})
         lut, identity = develop_np.build_base_lut(P)
         self.assertFalse(identity)
@@ -108,6 +137,7 @@ class DevelopNpTests(SimpleTestCase):
         self.assertGreater(float(red[0, 0, 0]), float(red[0, 0, 1]) + 0.2)
 
     def test_levels_blacks_whites(self):
+        """آزمون: levels blacks whites."""
         a = np.full((4, 4, 3), 0.1, np.float32)
         self.assertAlmostEqual(float(develop_np.develop(a, {"levelsBlack": 51}, None)[0, 0, 0]), 0.0, places=4)
         b = np.full((4, 4, 3), 0.9, np.float32)
@@ -116,6 +146,7 @@ class DevelopNpTests(SimpleTestCase):
         self.assertLess(float(dark[0, 0, 0]), 0.1)
 
     def test_saturation_minus100_is_grey_and_plus_boosts(self):
+        """آزمون: saturation minus100 is grey and plus boosts."""
         a = np.zeros((10, 10, 3), np.float32)
         a[..., 0], a[..., 1], a[..., 2] = 0.8, 0.3, 0.2
         g = develop_np.develop(a, {"saturation": -100}, None)
@@ -132,6 +163,7 @@ class DevelopNpTests(SimpleTestCase):
         self.assertGreater(dl, dh)
 
     def test_hsl_band_shifts_only_that_colour(self):
+        """آزمون: hsl band shifts only that colour."""
         a = np.zeros((6, 6, 3), np.float32)
         a[:, :3] = (0.9, 0.1, 0.1)         # قرمز
         a[:, 3:] = (0.1, 0.1, 0.9)         # آبی
@@ -142,6 +174,7 @@ class DevelopNpTests(SimpleTestCase):
         self.assertLess(float(np.ptp(sat[0, 0])), float(np.ptp(a[0, 0])))
 
     def test_highlights_shadows_are_local(self):
+        """آزمون: highlights shadows are local."""
         a = np.zeros((120, 160, 3), np.float32)
         a[:, :80] = 0.12
         a[:, 80:] = 0.88
@@ -152,6 +185,7 @@ class DevelopNpTests(SimpleTestCase):
         self.assertLess(float(hl[60, 140, 0]), 0.88 - 0.03)
 
     def test_clarity_sharpen_denoise_vignette_grain(self):
+        """آزمون: clarity sharpen denoise vignette grain."""
         rng = np.random.default_rng(3)
         edge = np.full((120, 160, 3), 0.4, np.float32)
         edge[:, 80:] = 0.6
@@ -176,6 +210,7 @@ class DevelopNpTests(SimpleTestCase):
         self.assertTrue(np.array_equal(g1, g2), "دانه با بذرِ ثابت است")
 
     def test_dehaze_lens_and_spots(self):
+        """آزمون: dehaze lens and spots."""
         hazy = np.clip(0.55 + 0.25 * np.random.default_rng(1).random((90, 120, 3)) * 0.3 + 0.2, 0, 1).astype(np.float32)
         out = develop_np.develop(hazy, {"dehaze": 70}, None)
         self.assertEqual(out.shape, hazy.shape)
@@ -192,6 +227,7 @@ class DevelopNpTests(SimpleTestCase):
         self.assertGreater(float(healed[50, 50, 0]), 0.9)
 
     def test_normalize_and_scale(self):
+        """آزمون: normalize and scale."""
         a = develop_np.normalize_adjust({"exposure": 99, "nope": 5, "contrast": 0, "tint": "x", "texture": 20})
         self.assertEqual(a, {"exposure": 4.0, "texture": 20.0})
         edge = np.full((60, 80, 3), 0.4, np.float32)
@@ -203,6 +239,7 @@ class DevelopNpTests(SimpleTestCase):
         self.assertFalse(develop_np.is_neutral({"exposure": 1}))
 
     def test_memory_aware_big_image_runs(self):
+        """آزمون: memory aware big image runs."""
         a = np.full((900, 1400, 3), 0.4, np.float32)
         t = time.time()
         out = develop_np.develop(a, {"exposure": 0.5, "contrast": 20, "vibrance": 30, "highlights": -20, "clarity": 20}, None)
@@ -213,10 +250,17 @@ class DevelopNpTests(SimpleTestCase):
 # ═════════════════════════════ blend
 
 def _lum(c):
+    """روشنایی. (داخلی)
+    ورودی: c.
+    """
     return 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
 
 
 def _clip(c):
+    """کلیپ. (داخلی)
+    ورودی: c؛ خروجی: مقدارِ c.
+    فراخوانی‌ها: _lum.
+    """
     l, n, x = _lum(c), min(c), max(c)
     if n < 0:
         c = [l + (v - l) * l / (l - n) for v in c]
@@ -226,15 +270,24 @@ def _clip(c):
 
 
 def _setlum(c, l):
+    """تابعِ «setlum». (داخلی)
+    ورودی: c، l؛ خروجی: نتیجهٔ _clip.
+    """
     d = l - _lum(c)
     return _clip([v + d for v in c])
 
 
 def _sat(c):
+    """اشباع. (داخلی)
+    ورودی: c.
+    """
     return max(c) - min(c)
 
 
 def _setsat(c, s):
+    """تابعِ «setsat». (داخلی)
+    ورودی: c، s؛ خروجی: مقدارِ out.
+    """
     idx = sorted(range(3), key=lambda i: c[i])
     mn, md, mx = idx
     out = [0.0, 0.0, 0.0]
@@ -247,21 +300,36 @@ def _setsat(c, s):
 def ref_blend(mode, cb, cs):
     """W3C Compositing Level 1 — نوشتهٔ جدا و اسکالر، برای سنجشِ blend.py."""
     def sep(f):
+        """تابعِ «sep». (تودرتو)
+        ورودی: f؛ خروجی: list.
+        """
         return [f(b, s) for b, s in zip(cb, cs)]
 
     def hardlight(b, s):
+        """تابعِ «hardlight». (تودرتو)
+        ورودی: b، s.
+        """
         return b * 2 * s if s <= 0.5 else b + (2 * s - 1) - b * (2 * s - 1)
 
     def softlight(b, s):
+        """تابعِ «softlight». (تودرتو)
+        ورودی: b، s.
+        """
         if s <= 0.5:
             return b - (1 - 2 * s) * b * (1 - b)
         d = ((16 * b - 12) * b + 4) * b if b <= 0.25 else b ** 0.5
         return b + (2 * s - 1) * (d - b)
 
     def dodge(b, s):
+        """تابعِ «dodge». (تودرتو)
+        ورودی: b، s.
+        """
         return 0.0 if b == 0 else (1.0 if s == 1 else min(1.0, b / (1 - s)))
 
     def burn(b, s):
+        """تابعِ «burn». (تودرتو)
+        ورودی: b، s.
+        """
         return 1.0 if b == 1 else (0.0 if s == 0 else 1 - min(1.0, (1 - b) / s))
 
     if mode == "normal":
@@ -300,7 +368,9 @@ def ref_blend(mode, cb, cs):
 
 
 class BlendTests(SimpleTestCase):
+    """گروهِ آزمون‌های «ترکیب» — 2 آزمون."""
     def test_every_mode_matches_the_w3c_reference(self):
+        """آزمون: every mode matches the w3c reference."""
         vals = [0.0, 0.1, 0.25, 0.4, 0.5, 0.75, 0.9, 1.0]
         rng = np.random.default_rng(7)
         samples = [(rng.choice(vals, 3).tolist(), rng.choice(vals, 3).tolist()) for _ in range(60)]
@@ -314,6 +384,7 @@ class BlendTests(SimpleTestCase):
                 self.assertTrue(np.allclose(got[i], want, atol=2e-5), (mode, b, s, got[i].tolist(), want))
 
     def test_composite_alpha_formula(self):
+        """آزمون: composite alpha formula."""
         cb = np.array([[[0.8, 0.2, 0.4]]], np.float32)
         cs = np.array([[[0.3, 0.9, 0.1]]], np.float32)
         ab = np.array([[0.6]], np.float32)
@@ -332,7 +403,9 @@ class BlendTests(SimpleTestCase):
 # ═════════════════════════════ وارسیِ لایه‌ها
 
 class LayerNormalizeTests(SimpleTestCase):
+    """گروهِ آزمون‌های «نرمال‌سازیِ لایه» — 3 آزمون."""
     def test_clamps_defaults_and_drops_unknown(self):
+        """آزمون: clamps defaults and drops unknown."""
         out = layers.normalize_layers([
             base_layer(opacity=7, blend="multiply", junk=1, mask={"type": "radial", "c": [9, -9], "rx": 0, "ry": 99, "feather": 5}),
             {"id": "t1", "type": "text", "text": "x" * 900, "size": 5, "weight": 640, "color": "red", "align": "?", "cx": 99,
@@ -360,6 +433,7 @@ class LayerNormalizeTests(SimpleTestCase):
         self.assertEqual(a["blend"], "normal", "لایهٔ تنظیم حالتِ ترکیب ندارد")
 
     def test_limits_ids_and_base(self):
+        """آزمون: limits ids and base."""
         with self.assertRaisesRegex(catalog.CatalogError, "لایه"):
             layers.normalize_layers([base_layer()] + [{"id": f"s{i}", "type": "shape"} for i in range(layers.MAX_LAYERS)])
         with self.assertRaises(catalog.CatalogError):
@@ -383,6 +457,7 @@ class LayerNormalizeTests(SimpleTestCase):
         self.assertTrue(s["stroke"] and s["stroke"]["w"] > 0)
 
     def test_retouch_and_preset_helpers(self):
+        """آزمون: retouch and preset helpers."""
         out = layers.normalize_layers([base_layer(), {"id": "r", "type": "retouch", "strokes": [
             {"mode": "heal", "pts": [[0.1, 0.1], [0.2, 0.2], ["x", 1]], "r": 9, "dx": 0.1, "dy": 9},
             {"mode": "clone", "pts": []}]}])
@@ -402,12 +477,17 @@ class LayerNormalizeTests(SimpleTestCase):
 # ═════════════════════════════ ترکیب
 
 class ComposeTests(SimpleTestCase):
+    """گروهِ آزمون‌های «ترکیب» — 12 آزمون."""
     def compose(self, base, lst, **kw):
+        """ترکیب.
+        ورودی: base، lst، **kw؛ خروجی: tuple (2 مقدار).
+        """
         c = ctx(**kw)
         norm = layers.normalize_layers(lst)
         return layers.compose(base, norm, c), c
 
     def test_base_only_is_identity_and_opacity(self):
+        """آزمون: base only is identity and opacity."""
         img = photo(160, 120)
         out, _ = self.compose(img, [base_layer()])
         self.assertEqual(out.size, img.size)
@@ -421,6 +501,7 @@ class ComposeTests(SimpleTestCase):
         self.assertAlmostEqual(b, 128, delta=2)
 
     def test_hidden_and_order_and_base_alpha(self):
+        """آزمون: hidden and order and base alpha."""
         lst = [{"id": "s", "type": "shape", "shape": "rect", "cx": .5, "cy": .5, "w": 2, "h": 2,
                 "fill": {"type": "solid", "color": "#00ff00", "opacity": 1}}, base_layer(),
                {"id": "h", "type": "shape", "shape": "rect", "cx": .5, "cy": .5, "w": 2, "h": 2, "visible": False}]
@@ -437,6 +518,7 @@ class ComposeTests(SimpleTestCase):
         self.assertEqual(out2.getpixel((5, 20))[3], 0)
 
     def test_masks_linear_radial_paint_invert(self):
+        """آزمون: masks linear radial paint invert."""
         red = [{"id": "w", "type": "shape", "shape": "rect", "cx": .5, "cy": .5, "w": 2, "h": 2,
                 "fill": {"type": "solid", "color": "#ffffff", "opacity": 1}}]
         base = solid(100, 100, (0, 0, 0))
@@ -468,6 +550,7 @@ class ComposeTests(SimpleTestCase):
         self.assertTrue(any("ماسک" in n for n in c2["notes"]))
 
     def test_transform_position_scale_rotation_flip(self):
+        """آزمون: transform position scale rotation flip."""
         d = Path(tempfile.mkdtemp(prefix="nmphoto-pro-"))
         self.addCleanup(shutil.rmtree, d, True)
         tile = Image.new("RGB", (100, 50), (255, 0, 0))
@@ -509,12 +592,16 @@ class ComposeTests(SimpleTestCase):
         self.assertTrue(ops.same_image(out, base))
 
     def test_image_layer_from_library_asset_and_logo_missing(self):
+        """آزمون: image layer from library asset and logo missing."""
         d = Path(tempfile.mkdtemp(prefix="nmphoto-pro-"))
         self.addCleanup(shutil.rmtree, d, True)
         Image.new("RGBA", (40, 40), (255, 255, 0, 255)).save(d / "a.png")
         calls = []
 
         def logo_path(p):
+            """مسیرِ لوگو. (تودرتو)
+            ورودی: p.
+            """
             calls.append(p)
             return d / "a.png" if p.get("source") == "asset" and p.get("asset") == 7 else None
 
@@ -527,6 +614,7 @@ class ComposeTests(SimpleTestCase):
         self.assertTrue(any("تصویر" in n for n in c["notes"]), "لوگوی نبوده باید یادداشت شود، نه خطا")
 
     def test_shapes(self):
+        """آزمون: shapes."""
         base = solid(200, 100, (0, 0, 0))
         lst = [base_layer(),
                {"id": "r", "type": "shape", "shape": "rect", "cx": 0.25, "cy": 0.5, "w": 0.3, "h": 0.3,
@@ -551,6 +639,7 @@ class ComposeTests(SimpleTestCase):
 
     # ───── متن
     def test_persian_text_is_shaped_joined_and_rtl(self):
+        """آزمون: persian text is shaped joined and rtl."""
         from scipy import ndimage
 
         txt = "تخفیف ویژه تا ۵۰٪ برای محصولات تازه"
@@ -562,6 +651,10 @@ class ComposeTests(SimpleTestCase):
         font = textlayer._font(textlayer.font_path(700), 0.05 * 1200)
 
         def ink(word):
+            """متدِ «ink». (تودرتو)
+            ورودی: word.
+            فراخوانی‌ها: Image.new، text، np.asarray، np.nonzero، ImageDraw.Draw.
+            """
             im = Image.new("L", tile.size, 0)
             ImageDraw.Draw(im).text((10, tile.height - 20), word, font=font, fill=255, anchor="ls", direction="rtl", language="fa")
             arr = np.asarray(im)
@@ -598,6 +691,7 @@ class ComposeTests(SimpleTestCase):
         self.assertLess(abs(((xs.min() + xs.max()) / 2) - 600), 12, "متن وسطِ بوم")
 
     def test_text_options_english_stroke_shadow_box_wrap_tile_rotation(self):
+        """آزمون: text options english stroke shadow box wrap tile rotation."""
         base = solid(600, 300, (20, 20, 120))
         t = {"id": "t", "type": "text", "text": "Sale 50% off", "size": 0.1, "color": "#ffffff", "cx": .5, "cy": .5}
         out, _ = self.compose(base, [base_layer(), t])
@@ -642,6 +736,7 @@ class ComposeTests(SimpleTestCase):
 
     # ───── لایهٔ تنظیم و روتوش
     def test_adjust_layer_with_masks(self):
+        """آزمون: adjust layer with masks."""
         base = solid(100, 100, (100, 100, 100))
         adj = {"id": "a", "type": "adjust", "adjust": {"exposure": 1.0}}
         orig = px(base, 5, 5)[0]
@@ -667,6 +762,7 @@ class ComposeTests(SimpleTestCase):
         self.assertLess(px(vig, 0, 0)[0], px(vig, 50, 50)[0])
 
     def test_retouch_clone_and_heal(self):
+        """آزمون: retouch clone and heal."""
         base = solid(200, 100, (50, 50, 50))
         ImageDraw.Draw(base).ellipse([140, 30, 170, 60], fill=(250, 200, 0))        # نقطهٔ زرد در راست
         # هدف: چپ، (50,45)؛ منبع: ۱۰۰ پیکسل راست‌تر ⇒ dx=0.5 (کسری از W=200)
@@ -690,6 +786,7 @@ class ComposeTests(SimpleTestCase):
         self.assertEqual(px(two, 20, 45), px(base, 120, 45))
 
     def test_blend_modes_in_compose(self):
+        """آزمون: blend modes in compose."""
         base = solid(20, 20, (200, 100, 50))
         top = {"id": "s", "type": "shape", "shape": "rect", "cx": .5, "cy": .5, "w": 2, "h": 2,
                "fill": {"type": "solid", "color": "#808080", "opacity": 1}}
@@ -701,6 +798,7 @@ class ComposeTests(SimpleTestCase):
                 self.assertAlmostEqual(g, w, delta=2 / 255 + 1e-3, msg=mode)
 
     def test_big_canvas_cap_and_perf(self):
+        """آزمون: big canvas cap and perf."""
         t = time.time()
         base = photo(1800, 1200)
         lst = [base_layer(), {"id": "a", "type": "adjust", "adjust": {"exposure": 0.3, "contrast": 20}},
@@ -714,7 +812,9 @@ class ComposeTests(SimpleTestCase):
 # ═════════════════════════════ ابزارهای ops و catalog
 
 class OpsWiringTests(SimpleTestCase):
+    """گروهِ آزمون‌های «wiring عملیات» — 4 آزمون."""
     def test_tools_hidden_and_listed(self):
+        """آزمون: tools hidden and listed."""
         tools = catalog.tools()
         for k in ("develop", "compose", "perspective"):
             self.assertTrue(tools[k].get("hidden"))
@@ -744,6 +844,7 @@ class OpsWiringTests(SimpleTestCase):
         self.assertEqual(p["br"], [1, 1])
 
     def test_develop_and_compose_ops_through_run(self):
+        """آزمون: develop and compose ops through run."""
         img = photo(160, 120)
         c = ctx()
         ops_ = catalog.normalize_operations([
@@ -759,6 +860,7 @@ class OpsWiringTests(SimpleTestCase):
         self.assertEqual(o2.getchannel("A").getextrema(), rgba.getchannel("A").getextrema())
 
     def test_perspective(self):
+        """آزمون: perspective."""
         img = Image.new("RGB", (200, 100), (0, 0, 0))
         ImageDraw.Draw(img).polygon([(50, 20), (150, 10), (170, 90), (30, 80)], fill=(255, 255, 255))
         full = catalog.normalize_params("perspective", {})
@@ -774,13 +876,19 @@ class OpsWiringTests(SimpleTestCase):
 # ═════════════════════════════ API: پروژه و ماسک
 
 class ProjectApiTests(ApiTestBase):
+    """گروهِ آزمون‌های «API پروژه» — 7 آزمون."""
     def project(self, data=None):
+        """پروژه.
+        ورودی: data = None؛ خروجی: tuple (2 مقدار).
+        فراخوانی‌ها: self.upload، api.post، photo، r.json.
+        """
         (aid,) = self.upload(photo(320, 240))
         r = self.api.post(f"{self.base}/projects/", {"asset": aid, "title": "پروژهٔ آزمون", "data": data or {}}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         return aid, r.json()["project"]
 
     def test_create_save_load_conflict_list_delete(self):
+        """آزمون: create save load conflict list delete."""
         aid, p = self.project({"adjust": {"exposure": 0.5}, "custom": [1, 2, 3]})
         self.assertEqual(p["rev"], 1)
         self.assertEqual(p["data"]["adjust"], {"exposure": 0.5})
@@ -826,6 +934,7 @@ class ProjectApiTests(ApiTestBase):
         self.assertEqual(self.api.get(f"{self.base}/projects/{p['id']}/").status_code, 404)
 
     def test_permissions_other_store(self):
+        """آزمون: permissions other store."""
         from django.contrib.auth import get_user_model
 
         from apps.stores.models import Store
@@ -840,6 +949,7 @@ class ProjectApiTests(ApiTestBase):
         self.assertIn(c.get(f"{self.base}/projects/{p['id']}/").status_code, (403, 404))
 
     def test_mask_upload_get_delete_and_gc(self):
+        """آزمون: mask upload get delete and gc."""
         _aid, p = self.project()
         pid = p["id"]
         m = Image.new("L", (3000, 1500), 0)
@@ -874,6 +984,7 @@ class ProjectApiTests(ApiTestBase):
         self.assertEqual(self.api.get(f"{self.base}/projects/{pid}/masks/m1/").status_code, 404)
 
     def test_overview_pro_and_fonts(self):
+        """آزمون: overview pro and fonts."""
         body = self.api.get(f"{self.base}/").json()
         self.assertIn("multiply", body["pro"]["blend_modes"])
         self.assertTrue(body["pro"]["fonts"] and body["pro"]["fonts"][0]["key"] == "vazirmatn")
@@ -914,6 +1025,7 @@ class ProjectApiTests(ApiTestBase):
         self.assertGreater(np.abs(a[170:230, 60:260] - b[170:230, 60:260]).mean(), 8, "متن روی عکس نشست")
 
     def test_edit_rejects_foreign_library_image(self):
+        """آزمون: edit rejects foreign library image."""
         (aid,) = self.upload(photo(200, 150))
         lay = [base_layer(), {"id": "i", "type": "image", "src": {"kind": "asset", "asset": 987654}}]
         r = self.api.post(f"{self.base}/edits/", {"assets": [aid], "recipe": "manual", "operations": [
@@ -922,6 +1034,7 @@ class ProjectApiTests(ApiTestBase):
         self.assertIn("کتابخانه", r.json()["error"]["message"])
 
     def test_preview_scale_and_develop_through_services(self):
+        """آزمون: preview scale and develop through services."""
         (aid,) = self.upload(photo(2400, 1600))
         asset = PhotoAsset.objects.get(pk=aid)
         data, info = services.preview(asset, [
@@ -940,6 +1053,7 @@ class ProjectApiTests(ApiTestBase):
 # ═════════════════════════════ پیش‌تنظیم و اعمالِ گروهی
 
 class PresetApiTests(ApiTestBase):
+    """گروهِ آزمون‌های «API پیش‌تنظیم» — 3 آزمون."""
     DATA = {"adjust": {"exposure": 0.4, "saturation": 15, "bogus": 3}, "curve": {"rgb": [[0, 0], [100, 120], [255, 255]]},
             "kit_auto": True,
             "tools": {"look": {"style": "warm", "strength": 60}, "kit_preset": {"preset": "clean"}, "export": {"x": 1}},
@@ -950,6 +1064,7 @@ class PresetApiTests(ApiTestBase):
             "output": {"format": "jpeg", "quality": 88, "long_edge": 250}}
 
     def test_crud_normalisation(self):
+        """آزمون: crud normalisation."""
         r = self.api.post(f"{self.base}/presets/", {"name": "  برند من  ", "data": self.DATA}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         p = r.json()["preset"]
@@ -972,6 +1087,7 @@ class PresetApiTests(ApiTestBase):
         self.assertEqual(self.api.delete(f"{self.base}/presets/{p['id']}/").status_code, 404)
 
     def test_operations_node_offline_and_online(self):
+        """آزمون: operations node offline and online."""
         off = services.preset_operations(self.DATA, False)
         tools = [o["tool"] for o in off]
         # ترتیبِ قراردادیِ v2: رنگ (look) پیش از compose تا متنِ سفیدِ روکش رنگ نخورد
@@ -990,6 +1106,7 @@ class PresetApiTests(ApiTestBase):
         self.assertNotIn("compose", [o["tool"] for o in services.preset_operations({"adjust": {"contrast": 5}}, False)])
 
     def test_batch_apply_creates_edits_for_each_photo(self):
+        """آزمون: batch apply creates edits for each photo."""
         ids = self.upload(photo(400, 300), photo(300, 400, seed=2), photo(320, 320, seed=3))
         logo = Image.new("RGBA", (80, 40), (255, 200, 0, 255))
         buf = io.BytesIO()
@@ -1032,10 +1149,12 @@ class PresetApiTests(ApiTestBase):
 # ═════════════════════════════ پیش‌نمایشِ دقیق و انتخابِ سوژه
 
 class ExactAndSubjectTests(ApiTestBase):
+    """گروهِ آزمون‌های «دقیق و سوژه» — 5 آزمون."""
     KIT_OPS = [{"tool": "kit_adjust", "params": {"adjust": {"exposure": 0.5, "sharpen": 50, "sharpenRadius": 2}}},
                {"tool": "kit_background", "params": {}}, {"tool": "text", "params": {"text": "x"}}]
 
     def test_offline_says_so(self):
+        """آزمون: offline says so."""
         (aid,) = self.upload(photo(400, 300))
         r = self.api.post(f"{self.base}/exact/", {"asset": aid, "operations": self.KIT_OPS}, format="json")
         self.assertEqual(r.status_code, 200)
@@ -1044,6 +1163,7 @@ class ExactAndSubjectTests(ApiTestBase):
         self.assertEqual(ComputeJob.objects.filter(origin="photoexact").count(), 0)
 
     def test_queue_complete_cancel_and_isolation(self):
+        """آزمون: queue complete cancel and isolation."""
         (aid,) = self.upload(photo(1600, 1200))
         node = self.node()
         r = self.api.post(f"{self.base}/exact/", {"asset": aid, "operations": self.KIT_OPS, "side": 800}, format="json")
@@ -1092,6 +1212,7 @@ class ExactAndSubjectTests(ApiTestBase):
         self.assertEqual(self.api.get(f"{self.base}/exact/00000000-0000-0000-0000-000000000000/").status_code, 404)
 
     def test_fake_node_command_drives_exact_and_subject(self):
+        """آزمون: fake node command drives exact and subject."""
         from django.core.management import call_command
 
         (aid,) = self.upload(photo(600, 400))
@@ -1122,6 +1243,7 @@ class ExactAndSubjectTests(ApiTestBase):
         self.assertFalse(ComputeNode.objects.filter(name="gpu-fake").exists())
 
     def test_subject_grabcut_fallback_and_alpha(self):
+        """آزمون: subject grabcut fallback and alpha."""
         img = Image.new("RGB", (400, 300), (235, 235, 235))
         d = ImageDraw.Draw(img)
         d.ellipse([130, 70, 280, 230], fill=(180, 30, 30))
@@ -1145,6 +1267,7 @@ class ExactAndSubjectTests(ApiTestBase):
         self.assertEqual(b2["method"], "alpha")
 
     def test_subject_with_node_online_uses_kit_job(self):
+        """آزمون: subject with node online uses kit job."""
         (aid,) = self.upload(photo(500, 400))
         node = self.node()
         r = self.api.post(f"{self.base}/subject/", {"asset": aid}, format="json").json()

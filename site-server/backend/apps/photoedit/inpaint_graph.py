@@ -16,6 +16,11 @@
    (noise_mask) — راهنمایی ۴، ۲۸ گام؛ اگر فقط به‌صورتِ UNET باشد با DualCLIPLoader + VAELoader؛
 3. گره هنوز چیزی گزارش نکرده (ComfyUI خاموش بوده) ⇐ همان چک‌پوینتِ پیش‌فرضِ مالک.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: GraphError، is_fill، is_dev، choose، grow_for، effective_prompt، build، required_nodes، check_nodes و 1
+# مورد دیگر
+# توسط: looks.samples، photoedit.inpaint، photoedit.services، thumbs.aibg
+# آزمون‌ها: looks.tests_samples، photoedit.tests_inpaint، photoedit.tests_translate، thumbs.tests_aibg
 from __future__ import annotations
 
 import re
@@ -53,11 +58,17 @@ class GraphError(Exception):
 # ───────────────────────────── انتخابِ مدل
 
 def is_fill(name: str) -> bool:
+    """آیا «پرکردن» برقرار است؟
+    ورودی: name: str؛ خروجی: bool.
+    """
     n = str(name).lower()
     return "flux" in n and "fill" in n
 
 
 def is_dev(name: str) -> bool:
+    """آیا «توسعه» برقرار است؟
+    ورودی: name: str؛ خروجی: bool.
+    """
     n = str(name).lower()
     return "flux" in n and "dev" in n and not any(b in n for b in _NOT_DEV)
 
@@ -72,6 +83,9 @@ def _models(caps) -> dict | None:
 
 
 def _vram(caps) -> float | None:
+    """تابعِ «vram». (داخلی)
+    ورودی: caps؛ خروجی: float | None.
+    """
     v = caps.get("vram_total_mb") if isinstance(caps, dict) else None
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else None
 
@@ -82,6 +96,9 @@ def _want_fp8(vram_mb: float | None) -> bool:
 
 
 def _sort(names: list[str], vram_mb: float | None) -> list[str]:
+    """مرتب‌سازی. (داخلی)
+    ورودی: names: list[str]، vram_mb: float | None؛ خروجی: list[str].
+    """
     want = _want_fp8(vram_mb)
     return sorted(names, key=lambda n: ("fp8" in n.lower()) != want)      # پایدار: ترتیبِ فهرست حفظ می‌شود
 
@@ -123,6 +140,9 @@ def _weight_dtype(name: str, vram_mb: float | None) -> str:
 
 
 def _short(names: list[str] | None, limit: int = 8) -> str:
+    """کوتاه. (داخلی)
+    ورودی: names: list[str] | None، limit: int = 8؛ خروجی: str.
+    """
     names = names or []
     if not names:
         return "هیچ"
@@ -142,6 +162,10 @@ def choose(caps) -> dict:
     skipped: list[str] = []
 
     def done(**c):
+        """انجام‌شده. (تودرتو)
+        ورودی: **c؛ خروجی: مقدارِ c.
+        فراخوانی‌ها: required_nodes.
+        """
         c.setdefault("assumed", False)
         c["notes"] = list(c.get("notes") or []) + skipped
         c["vram_mb"] = vram
@@ -199,6 +223,9 @@ def grow_for(size) -> int:
 
 
 def effective_prompt(prompt: str) -> str:
+    """پرامپتِ مؤثر.
+    ورودی: prompt: str؛ خروجی: str.
+    """
     p = " ".join(str(prompt or "").split()).strip()
     if not p:
         return DEFAULT_PROMPT
@@ -282,6 +309,10 @@ def validate(graph: dict) -> list[str]:
     seen: dict[str, int] = {}
 
     def visit(n: str) -> bool:
+        """تابعِ «visit». (تودرتو)
+        ورودی: n: str؛ خروجی: bool.
+        فراخوانی‌ها: visit.
+        """
         if seen.get(n) == 1:
             return True
         if seen.get(n) == 2:

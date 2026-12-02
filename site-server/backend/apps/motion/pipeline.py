@@ -3,6 +3,12 @@
 روی هر رندرِ قالبی/هوشمند اجرا می‌شود (tasks.prepare_render_task). هیچ‌جا نمی‌ایستد: بی‌مرورگر فقط قاعده‌های بدونِ هندسه اجرا می‌شوند، بی‌گوینده
 رندر بی‌صدا ادامه می‌یابد (با پیامِ روشن)، و فقط وقتی گویندهٔ انتخاب‌شده روی گره ساخته می‌شود و گره خاموش است رندر «منتظرِ گره» می‌ماند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: audio_root، mix_path، run_qa، slim_report، prepare_render
+# وابسته به: motion.models، motion.plans، motion.qa، motion.qa_browser، motion.runner، motion.services، motion.sound و 1
+# مورد دیگر
+# توسط: motion.director_bridge، motion.services، motion.tasks
+# آزمون‌ها: motion.tests_e2e2، motion.tests_wiring
 from __future__ import annotations
 
 import json
@@ -20,12 +26,19 @@ logger = logging.getLogger(__name__)
 
 
 def audio_root() -> Path:
+    """ریشهٔ صدا.
+    خروجی: Path.
+    """
     d = runner.data_dir() / "audio"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
 
 def mix_path(render: MotionRender) -> Path | None:
+    """مسیرِ میکس.
+    ورودی: render: MotionRender؛ خروجی: Path | None.
+    فراخوانی‌ها: runner.data_dir.
+    """
     if not render.audio_dir:
         return None
     p = runner.data_dir() / render.audio_dir / "mix.m4a"
@@ -45,11 +58,18 @@ def run_qa(store, spec: dict, *, tag: str, max_total: float, geometry: bool = Tr
     cur = {"n": 1, "rounds": 3}
 
     def relay(ev: dict) -> None:
+        """عبوردادن. (تودرتو)
+        ورودی: ev: dict.
+        """
         cur.update(n=ev.get("n", cur["n"]), rounds=ev.get("rounds", cur["rounds"]))
         if on_progress:
             on_progress(ev)
 
     def frames_progress(d: dict) -> None:
+        """پیشرفتِ فریم‌ها. (تودرتو)
+        ورودی: d: dict.
+        فراخوانی‌ها: on_progress، qa.fa.
+        """
         if on_progress:
             fresh, cached = d.get("fresh", 0), d.get("cached", 0)
             msg = f"دور {qa.fa(cur['n'])} از {qa.fa(cur['rounds'])}: رندرِ {qa.fa(fresh)} فریم" + (f" ({qa.fa(cached)} فریمِ دورِ قبل دوباره استفاده شد)" if cached else "") + "…"
@@ -77,6 +97,10 @@ def run_qa(store, spec: dict, *, tag: str, max_total: float, geometry: bool = Tr
 
 
 def slim_report(report: dict) -> dict:
+    """گزارشِ سبک‌شده.
+    ورودی: report: dict؛ خروجی: dict.
+    فراخوانی‌ها: qa.summary_fa.
+    """
     out = {k: v for k, v in report.items() if k != "spec"}
     out["summary"] = qa.summary_fa(report)
     out["at"] = timezone.now().isoformat()
@@ -84,6 +108,10 @@ def slim_report(report: dict) -> dict:
 
 
 def _set(render: MotionRender, state: str, message: str, **fields) -> None:
+    """تنظیم. (داخلی)
+    ورودی: render: MotionRender، state: str، message: str، **fields.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: render.save.
+    """
     render.state, render.message = state, message[:300]
     for k, v in fields.items():
         setattr(render, k, v)
@@ -106,6 +134,11 @@ def prepare_render(render: MotionRender, *, synth=None, asr=None, geometry: bool
     _set(render, MotionRender.State.PREPARING, "کنترلِ کیفیتِ طرح…")
 
     def cancelled() -> bool:
+        """لغوشده. (تودرتو)
+        خروجی: bool.
+        برمی‌گرداند: MotionRender.objects.filter (pk=render.pk,
+        state=MotionRender.State.CANCELLED).exists ()
+        """
         return MotionRender.objects.filter(pk=render.pk, state=MotionRender.State.CANCELLED).exists()
 
     # ── ۱) کنترلِ کیفیت

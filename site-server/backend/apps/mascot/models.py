@@ -5,6 +5,11 @@
 فقط تصویرهای تازه ساخته می‌شود. هر خروجی (پست، استیکر، برگهٔ مدل) یک «عکسِ کتابخانهٔ ادیتورِ عکس» (``PhotoAsset``) هم هست: تامنیل‌ساز، ادیتور و موشن
 (``photo:<id>``) مستقیم از آن برمی‌دارند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Mascot، MascotRender
+# وابسته به: common.models
+# توسط: brandchar.services، brandchar.views، mascot.admin، mascot.services، mascot.views
+# آزمون‌ها: brandchar.tests_api، mascot.tests_api، mascot.tests_integration
 from django.conf import settings
 from django.db import models
 
@@ -12,6 +17,10 @@ from apps.common.models import TimeStampedModel
 
 
 class Mascot(TimeStampedModel):
+    """مدلِ دیتابیس «ماسکوت» — جدولِ mascot_mascot. فیلدها: store→Store،
+    created_by→AUTH_USER_MODEL، name، role، spec، brand_colours، version، locked، locked_at،
+    last_check.
+    """
     store = models.ForeignKey("stores.Store", on_delete=models.CASCADE, related_name="mascots")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     name = models.CharField("نام", max_length=80)
@@ -29,11 +38,13 @@ class Mascot(TimeStampedModel):
     last_check = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «Mascot»: ordering، verbose_name، verbose_name_plural."""
         ordering = ["-updated_at", "-id"]
         verbose_name = "ماسکوت"
         verbose_name_plural = "ماسکوت‌ها"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return self.name or f"mascot #{self.pk}"
 
 
@@ -41,6 +52,7 @@ class MascotRender(TimeStampedModel):
     """یک خروجیِ ساخته‌شده؛ کَش با کلیدِ ``key`` (هشِ spec + نسخه + گزینه‌ها + رنگ‌ها + لوگو). تصویر در ``asset`` (کتابخانهٔ ادیتورِ عکس) است."""
 
     class Kind(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «نوع»: SHOT، STICKER، SHEET."""
         SHOT = "shot", "پست یا استوری"
         STICKER = "sticker", "استیکرِ شفاف"
         SHEET = "sheet", "برگهٔ مدل"
@@ -63,10 +75,14 @@ class MascotRender(TimeStampedModel):
     asset = models.ForeignKey("photoedit.PhotoAsset", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
+        """تنظیماتِ Django برای «MascotRender»: ordering، unique_together، verbose_name،
+        verbose_name_plural.
+        """
         ordering = ["-created_at", "-id"]
         unique_together = [("mascot", "key")]
         verbose_name = "خروجیِ ماسکوت"
         verbose_name_plural = "خروجی‌های ماسکوت"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"{self.mascot_id}:{self.kind}:{self.key[:8]}"

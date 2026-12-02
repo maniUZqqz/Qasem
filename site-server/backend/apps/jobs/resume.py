@@ -9,6 +9,10 @@ A job type with no entry here parks and stays parked. That is the honest
 behaviour: a state machine that silently completes jobs it does not know how to
 resume would report success for work that never ran.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: can_resume، resume
+# وابسته به: content.tasks، jobs.models، jobs.services
+# توسط: jobs.views_approval
 from __future__ import annotations
 
 import logging
@@ -42,6 +46,10 @@ RESUMERS = {
 
 
 def can_resume(job: Job) -> bool:
+    """آیا امکانِ «ازسرگیری» هست؟
+    ورودی: job: Job؛ خروجی: bool.
+    برمی‌گرداند: job.type in RESUMERS
+    """
     return job.type in RESUMERS
 
 

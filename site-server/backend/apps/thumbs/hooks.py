@@ -6,6 +6,12 @@
 اصلِ ایمنی: **هیچ عددِ آماری، قیمت، درصد یا ادعای تأییدنشده‌ای ساخته نمی‌شود.** تنها عددِ ممکن «تعدادِ موردهای یک فهرست» است
 (سبکِ عدد/لیست) که مالک باید با محتوای واقعی یکی کند، و قیمتِ محصول فقط وقتی می‌آید که خودِ محصول قیمت دارد و کاربر خواسته باشد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Formula، short_topic، mark_key، fit_text، friendly_reason، reason_from_exception، fa_digits، split_versus،
+# preferred_styles و 3 مورد دیگر
+# وابسته به: thumbs.phrases، thumbs.typo، services.ai، services.ai.priority
+# توسط: ideabank.ai، motion.ai، thumbs.aibg، thumbs.ideation، thumbs.services
+# آزمون‌ها: thumbs.tests_aibg، thumbs.tests_fixes، thumbs.tests_ideation، thumbs.tests_pass2 و 1 مورد دیگر
 from __future__ import annotations
 
 import hashlib
@@ -21,6 +27,9 @@ ASCII_PROMPT = re.compile(r"^[A-Za-z0-9 ,.'\-:;()/&+!?\"]+$")
 
 @dataclass(frozen=True)
 class Formula:
+    """ساختارِ داده (dataclass) «formula»؛ فیلدها: key، label، title، subtitle، kicker، styles،
+    needs_number، needs_other، needs_audience، product_only.
+    """
     key: str
     label: str                 # نامِ فارسیِ الگو
     title: str                 # قالبِ عنوان: {m} موضوعِ علامت‌خورده، {t} موضوعِ ساده، {n} عدد، {mo} دیگری، {a} مخاطب، {q} «؟» برای جمله‌های پرسشی
@@ -125,6 +134,10 @@ def short_topic(topic: str, max_words: int = 4) -> str:
 
 
 def mark_key(phrase: str) -> str:
+    """علامت‌گذاریِ کلید.
+    ورودی: phrase: str؛ خروجی: str.
+    برمی‌گرداند: phrases.mark_key (phrase)
+    """
     return phrases.mark_key(phrase)
 
 
@@ -205,6 +218,10 @@ def reason_from_exception(exc, fallback_text: str = "", limit: int = 240) -> str
 
 
 def fa_digits(value) -> str:
+    """رقم‌های فارسی.
+    ورودی: value؛ خروجی: str.
+    برمی‌گرداند: str (value).translate (str.maketrans ('0123456789', '۰۱۲۳۴۵۶۷۸۹'))
+    """
     return str(value).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
 
 
@@ -225,14 +242,25 @@ def split_versus(topic: str) -> tuple[str, str] | None:
 
 
 def _rot(seed: str, n: int) -> int:
+    """چرخش. (داخلی)
+    ورودی: seed: str، n: int؛ خروجی: int.
+    برمی‌گرداند: int (hashlib.sha256 (seed.encode ('utf-8')).hexdigest (), 16) % max (1, n)
+    """
     return int(hashlib.sha256(seed.encode("utf-8")).hexdigest(), 16) % max(1, n)
 
 
 def preferred_styles(fmt: str) -> tuple[str, ...]:
+    """سبک‌های preferred.
+    ورودی: fmt: str؛ خروجی: tuple[str, ...].
+    برمی‌گرداند: PLATFORM_STYLES.get (fmt) or PLATFORM_STYLES['youtube']
+    """
     return PLATFORM_STYLES.get(fmt) or PLATFORM_STYLES["youtube"]
 
 
 def bg_prompt(style: str, mood: str = "", colors_en: str = "") -> str:
+    """پرامپتِ پس‌زمینه.
+    ورودی: style: str، mood: str = «»، colors_en: str = «»؛ خروجی: str.
+    """
     base = BG_PROMPTS.get(style) or BG_PROMPTS["face_text"]
     extra = f", colour palette of {colors_en}" if colors_en else ""
     return base + extra + BG_SUFFIX
@@ -301,6 +329,9 @@ def rule_ideas(topic: str, *, fmt: str = "youtube", count: int = 6, product: dic
         forms.append(f)
 
     def rank(f: Formula):
+        """رتبه‌بندی. (تودرتو)
+        ورودی: f: Formula؛ خروجی: tuple (2 مقدار).
+        """
         pos = [pref.index(s) for s in f.styles if s in pref]
         return (min(pos) if pos else 99, _rot(f"{topic}|{f.key}|{variation}", 1000))
 
@@ -328,6 +359,12 @@ def rule_ideas(topic: str, *, fmt: str = "youtube", count: int = 6, product: dic
 
 
 def _idea(f: Formula, style: str, *, tp, n_txt: str, other: str, left: str, aud: str, prod: dict, store_name: str) -> dict:
+    """ایده. (داخلی)
+    ورودی: f: Formula، style: str، tp، n_txt: str، other: str، left: str، aud: str، …؛ خروجی:
+    dict.
+    فراخوانی‌ها: phrases.clip، phrases.tail_phrase، bg_prompt، _frame_words، mark_key،
+    phrases.first_clause.
+    """
     budget = max(2, MAX_TITLE_WORDS - _frame_words(f.title, len(aud.split()), len(other.split())))
     if f.kinds == "clause" or (tp.kind == "clause" and f.key in ("poster_story", "neon_night")):
         budget = 9                                          # جمله‌ها را کامل نگه می‌داریم (خودشان عنوان‌اند)

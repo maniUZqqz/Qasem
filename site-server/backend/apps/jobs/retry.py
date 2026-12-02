@@ -20,6 +20,12 @@
 همان سیگنال شناسهٔ Job ِ در حالِ اجرا را برای همان نخ نگه می‌دارد (`current_job_id`) تا کارهایی که این تسک برای سرورِ
 پردازش می‌سازد (ComputeJob.job_ref) بدانند مالِ کدام کارِ فروشگاه‌اند، و «پردازشِ دوباره» در صفِ پردازش به کارِ اصلی برسد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: RetryError، current_job_id، record، on_task_prerun، on_task_postrun، connect_signals، plan_for، can_retry،
+# why_not و 2 مورد دیگر
+# وابسته به: compute.dbretry، compute.models، compute.park، jobs.models، jobs.services
+# توسط: compute.apps، compute.queue، compute.views_retry، jobs.apps، jobs.serializers، jobs.views
+# آزمون‌ها: compute.tests_retry، jobs.tests_retry
 from __future__ import annotations
 
 import importlib
@@ -46,7 +52,11 @@ _PARAM_CACHE: dict[str, bool] = {}
 
 
 class RetryError(Exception):
+    """خطای اختصاصی «تلاشِ دوباره»؛ از Exception."""
     def __init__(self, message: str, status: int = 400):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: message: str، status: int =
+        400. ویژگی‌ها: message، status.
+        """
         super().__init__(message)
         self.message = message
         self.status = status
@@ -60,6 +70,10 @@ def current_job_id() -> int | None:
 
 
 def _takes_job_id(task) -> bool:
+    """شناسهٔ کارِ takes. (داخلی)
+    ورودی: task؛ خروجی: bool.
+    فراخوانی‌ها: inspect.signature.
+    """
     name = getattr(task, "name", "") or ""
     if name in _PARAM_CACHE:
         return _PARAM_CACHE[name]
@@ -74,6 +88,9 @@ def _takes_job_id(task) -> bool:
 
 
 def _jsonable(value):
+    """قابل‌تبدیل به JSON. (داخلی)
+    ورودی: value؛ خروجی: نتیجهٔ loads | None.
+    """
     try:
         return json.loads(json.dumps(value))
     except (TypeError, ValueError):
@@ -81,6 +98,9 @@ def _jsonable(value):
 
 
 def _job_id_of(args, kwargs):
+    """شناسهٔ کار. (داخلی)
+    ورودی: args، kwargs؛ خروجی: None | نتیجهٔ int.
+    """
     raw = args[0] if args else (kwargs or {}).get("job_id")
     if isinstance(raw, bool):
         return None
@@ -109,6 +129,10 @@ def record(job_id: int, name: str, args, kwargs) -> bool:
 
 
 def on_task_prerun(sender=None, task_id=None, task=None, args=None, kwargs=None, **_extra):
+    """روی پیش از اجرای تسک.
+    ورودی: sender = None، task_id = None، task = None، args = None، kwargs = None، **_extra.
+    فراخوانی‌ها: _job_id_of، record، logger.debug، _takes_job_id.
+    """
     _local.job_id = None
     try:
         if task is None or not _takes_job_id(task):
@@ -123,10 +147,16 @@ def on_task_prerun(sender=None, task_id=None, task=None, args=None, kwargs=None,
 
 
 def on_task_postrun(**_extra):
+    """روی پس از اجرای تسک.
+    ورودی: **_extra.
+    """
     _local.job_id = None
 
 
 def connect_signals() -> None:
+    """اتصالِ سیگنال‌ها.
+    فراخوانی‌ها: task_prerun.connect، task_postrun.connect.
+    """
     try:
         from celery.signals import task_postrun, task_prerun
     except Exception:  # noqa: BLE001 — بی Celery (آزمون‌های خاص) فقط ثبت نمی‌شود
@@ -138,25 +168,43 @@ def connect_signals() -> None:
 # ───────────────────────────── «همان کار با همان ورودی‌ها»
 
 def _ctx(job: Job) -> dict:
+    """زمینه. (داخلی)
+    ورودی: job: Job؛ خروجی: dict.
+    برمی‌گرداند: job.context or {}
+    """
     return job.context or {}
 
 
 def _need(*values):
+    """نیاز. (داخلی)
+    ورودی: *values؛ خروجی: نتیجهٔ all.
+    برمی‌گرداند: all ((v not in (None, '') for v in values))
+    """
     return all(v not in (None, "") for v in values)
 
 
 def _b_product_analysis(job):
+    """تحلیلِ محصولِ b. (داخلی)
+    ورودی: job.
+    """
     pid = _ctx(job).get("product_id")
     return ("apps.ai.tasks.analyze_product_task", [job.id, pid], {}) if _need(pid) else None
 
 
 def _b_market_analysis(job):
+    """تحلیلِ بازارِ b. (داخلی)
+    ورودی: job.
+    """
     c = _ctx(job)
     pid = c.get("product_id")
     return ("apps.ai.tasks.analyze_market_task", [job.id, pid, c.get("research_inputs") or ""], {}) if _need(pid) else None
 
 
 def _b_captions(job):
+    """زیرنویس‌های b. (داخلی)
+    ورودی: job؛ خروجی: None | tuple (3 مقدار).
+    فراخوانی‌ها: _ctx، _need.
+    """
     c = _ctx(job)
     pid = c.get("product_id")
     if not _need(pid):
@@ -167,6 +215,10 @@ def _b_captions(job):
 
 
 def _b_image(job):
+    """تصویرِ b. (داخلی)
+    ورودی: job؛ خروجی: None | tuple (3 مقدار).
+    فراخوانی‌ها: _ctx، _need.
+    """
     c = _ctx(job)
     pid, kind = c.get("product_id"), c.get("kind")
     if not _need(pid, kind):
@@ -176,6 +228,10 @@ def _b_image(job):
 
 
 def _b_script(job):
+    """اسکریپتِ b. (داخلی)
+    ورودی: job؛ خروجی: None | tuple (3 مقدار).
+    فراخوانی‌ها: _ctx، _need.
+    """
     c = _ctx(job)
     pid = c.get("product_id")
     if not _need(pid):
@@ -185,16 +241,26 @@ def _b_script(job):
 
 
 def _b_video(job):
+    """ویدیوی b. (داخلی)
+    ورودی: job.
+    """
     sid = _ctx(job).get("script_id")
     return ("apps.content.tasks.generate_video_task", [job.id, sid], {}) if _need(sid) else None
 
 
 def _b_voice(job):
+    """صدای b. (داخلی)
+    ورودی: job.
+    """
     sid = _ctx(job).get("script_id")
     return ("apps.content.tasks.generate_voice_task", [job.id, sid], {}) if _need(sid) else None
 
 
 def _b_embeddings(job):
+    """امبدینگ‌های b. (داخلی)
+    ورودی: job؛ خروجی: tuple (3 مقدار).
+    برمی‌گرداند: ('apps.ai.tasks.build_embeddings_task', [job.id, job.store_id], {})
+    """
     return ("apps.ai.tasks.build_embeddings_task", [job.id, job.store_id], {})
 
 
@@ -213,6 +279,10 @@ BUILDERS = {
 
 
 def _recorded(job: Job):
+    """ثبت‌شده. (داخلی)
+    ورودی: job: Job؛ خروجی: None | tuple (3 مقدار).
+    فراخوانی‌ها: _job_id_of، _ctx.
+    """
     rec = _ctx(job).get(TASK_KEY)
     if not isinstance(rec, dict) or not rec.get("name"):
         return None
@@ -259,6 +329,9 @@ def can_retry(job: Job) -> bool:
 
 
 def why_not(job: Job) -> str:
+    """چرا بدونِ.
+    ورودی: job: Job؛ خروجی: str.
+    """
     if job.state not in RETRYABLE_STATES:
         return "فقط کارِ ناموفق یا لغوشده دوباره پردازش می‌شود."
     return "ورودی‌های این کار ثبت نشده؛ از همان صفحه‌ای که ساختید دوباره بسازید."
@@ -267,6 +340,10 @@ def why_not(job: Job) -> str:
 # ───────────────────────────── اجرا
 
 def _resolve(name: str):
+    """تعیین. (داخلی)
+    ورودی: name: str؛ خروجی: مقدارِ task | نتیجهٔ getattr | None.
+    فراخوانی‌ها: importlib.import_module.
+    """
     try:
         from celery import current_app
 
@@ -283,6 +360,10 @@ def _resolve(name: str):
 
 
 def _queue_problem() -> str:
+    """مشکلِ صف. (داخلی)
+    خروجی: str.
+    فراخوانی‌ها: JS.eager_mode، JS.broker_reachable، JS.workers_online.
+    """
     from . import services as JS
 
     if JS.eager_mode():

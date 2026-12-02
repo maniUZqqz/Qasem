@@ -1,4 +1,9 @@
 """SQLite «database is locked» در صفِ پردازش: تکرار، ساختِ کاملِ کار، و اینکه قفل هرگز کاری را ناموفق نمی‌کند."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: RetryHelperTests، QueueSurvivesLocksTests، NodeEndpointsUnderLockTests، DatabaseSettingsTests،
+# JobStatusAndWakeTests، ScheduleGuardTests، BusyNodeAndTextWakeTests
+# وابسته به: compute.dbretry، compute.models، compute.park، compute.services، jobs.models، stores.models، services.ai و
+# 2 مورد دیگر
 import tempfile
 from datetime import timedelta
 from pathlib import Path
@@ -21,6 +26,10 @@ def flaky(fail_times, real):
     state = {"left": fail_times, "calls": 0}
 
     def wrapper(*a, **kw):
+        """پوشش. (تودرتو)
+        ورودی: *a، **kw؛ خروجی: نتیجهٔ real.
+        خطا: LOCKED؛ فراخوانی‌ها: real.
+        """
         state["calls"] += 1
         if state["left"] > 0:
             state["left"] -= 1
@@ -33,21 +42,28 @@ def flaky(fail_times, real):
 
 @mock.patch.object(dbretry.time, "sleep", lambda s: None)
 class RetryHelperTests(TransactionTestCase):
+    """گروهِ آزمون‌های «helper تلاشِ دوباره» — 5 آزمون."""
     def test_lock_errors_are_recognised_but_not_other_operational_errors(self):
+        """آزمون: lock errors are recognised but not other operational errors."""
         self.assertTrue(dbretry.is_lock_error(OperationalError("database is locked")))
         self.assertTrue(dbretry.is_lock_error(OperationalError("database table is locked: x")))
         self.assertFalse(dbretry.is_lock_error(OperationalError("no such table: compute_computejob")))
         self.assertFalse(dbretry.is_lock_error(ValueError("database is locked")))
 
     def test_retries_then_succeeds(self):
+        """آزمون: retries then succeeds."""
         f = flaky(3, lambda: "done")
         self.assertEqual(dbretry.call_with_retry(f), "done")
         self.assertEqual(f.state["calls"], 4)
 
     def test_other_errors_are_not_retried(self):
+        """آزمون: other errors are not retried."""
         calls = []
 
         def boom():
+            """متدِ «boom». (تودرتو)
+            خطا: OperationalError؛ فراخوانی‌ها: OperationalError.
+            """
             calls.append(1)
             raise OperationalError("no such table: x")
 
@@ -56,12 +72,14 @@ class RetryHelperTests(TransactionTestCase):
         self.assertEqual(len(calls), 1)
 
     def test_gives_up_after_the_tries(self):
+        """آزمون: gives up after the tries."""
         f = flaky(99, lambda: "x")
         with self.assertRaises(OperationalError):
             dbretry.call_with_retry(f, _tries=3)
         self.assertEqual(f.state["calls"], 3)
 
     def test_never_retries_inside_an_atomic_block(self):
+        """آزمون: never retries inside an atomic block."""
         from django.db import transaction
         f = flaky(1, lambda: "x")
         with transaction.atomic():
@@ -73,10 +91,13 @@ class RetryHelperTests(TransactionTestCase):
 @override_settings(NM_DATA_DIR=Path(TMP), IS_TEST=True)
 @mock.patch.object(dbretry.time, "sleep", lambda s: None)
 class QueueSurvivesLocksTests(TransactionTestCase):
+    """گروهِ آزمون‌های «قفل‌های survives صف» — 6 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.node = ComputeNode.objects.create(name="gpu-1", capabilities={"comfyui": True}, last_seen=timezone.now())
 
     def test_enqueue_creates_the_whole_job_in_one_insert_even_through_locks(self):
+        """آزمون: enqueue creates the whole job in one insert even through locks."""
         src = Path(TMP) / "in.bin"
         src.write_bytes(b"abc")
         real = ComputeJob.save
@@ -90,6 +111,7 @@ class QueueSurvivesLocksTests(TransactionTestCase):
         self.assertEqual(ComputeJob.objects.count(), 1)
 
     def test_enqueue_that_cannot_write_leaves_nothing_behind(self):
+        """آزمون: enqueue that cannot write leaves nothing behind."""
         src = Path(TMP) / "in2.bin"
         src.write_bytes(b"xyz")
         with mock.patch.object(ComputeJob, "save", flaky(99, ComputeJob.save)):
@@ -100,6 +122,7 @@ class QueueSurvivesLocksTests(TransactionTestCase):
                          "پوشهٔ ورودیِ کارِ ساخته‌نشده باید پاک شود")
 
     def test_claim_retries_the_conditional_update(self):
+        """آزمون: claim retries the conditional update."""
         job = SV.enqueue_durable("comfy.graph", {"graph": {"3": 3}}, dedupe=False)
         real_update = SV._claim_row.__wrapped__
         f = flaky(2, real_update)
@@ -110,6 +133,7 @@ class QueueSurvivesLocksTests(TransactionTestCase):
         self.assertEqual((job.state, job.attempts), ("CLAIMED", 1), "قفل نباید دو بار attempt بسوزاند یا کار را دو بار بدهد")
 
     def test_a_lock_during_finish_does_not_fail_the_job_nor_double_count(self):
+        """آزمون: a lock during finish does not fail the job nor double count."""
         job = SV.enqueue_durable("comfy.graph", {"graph": {"4": 4}}, dedupe=False)
         SV.claim(self.node)
         SV.output_path(job, "o.png").write_bytes(b"png")
@@ -123,6 +147,7 @@ class QueueSurvivesLocksTests(TransactionTestCase):
         self.assertEqual(self.node.jobs_done, 1)
 
     def test_a_lock_during_a_real_failure_requeues_instead_of_failing(self):
+        """آزمون: a lock during a real failure requeues instead of failing."""
         job = SV.enqueue_durable("comfy.graph", {"graph": {"5": 5}}, dedupe=False)
         SV.claim(self.node)
         job.refresh_from_db()
@@ -133,6 +158,7 @@ class QueueSurvivesLocksTests(TransactionTestCase):
         self.assertEqual(job.state, "QUEUED", "خطای واقعیِ اول هنوز تلاشِ دوم دارد؛ قفل چیزی را عوض نکرد")
 
     def test_requeue_stale_survives_a_lock(self):
+        """آزمون: requeue stale survives a lock."""
         job = SV.enqueue_durable("comfy.graph", {"graph": {"6": 6}}, dedupe=False, lease_s=1)
         SV.claim(self.node)
         ComputeNode.objects.filter(pk=self.node.pk).update(last_seen=timezone.now() - timedelta(minutes=10))
@@ -148,13 +174,16 @@ class QueueSurvivesLocksTests(TransactionTestCase):
 @override_settings(NM_DATA_DIR=Path(TMP), IS_TEST=True)
 @mock.patch.object(dbretry.time, "sleep", lambda s: None)
 class NodeEndpointsUnderLockTests(TransactionTestCase):
+    """گروهِ آزمون‌های «قفلِ under endpoints گره» — 4 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.node = ComputeNode.objects.create(name="gpu-1", capabilities={"comfyui": True},
                                                last_seen=timezone.now() - timedelta(minutes=5))
         self.c = APIClient()
         self.c.credentials(HTTP_AUTHORIZATION="Node " + self.node.token)
 
     def test_last_seen_is_not_rewritten_on_every_call(self):
+        """آزمون: last seen is not rewritten on every call."""
         self.node.refresh_from_db()
         self.c.post("/api/v1/compute/heartbeat/", {"comfyui": True}, format="json")
         self.node.refresh_from_db()
@@ -165,11 +194,13 @@ class NodeEndpointsUnderLockTests(TransactionTestCase):
         self.assertEqual(self.node.last_seen, first, "هر درخواستِ گره نباید یک نوشتن باشد (کمتر از ۸ ثانیه)")
 
     def test_a_lock_on_last_seen_never_breaks_the_node_call(self):
+        """آزمون: a lock on last seen never breaks the node call."""
         with mock.patch.object(ComputeNode, "save", flaky(99, ComputeNode.save)):
             r = self.c.post("/api/v1/compute/claim/", {}, format="json")
         self.assertEqual(r.status_code, 200)
 
     def test_persistent_lock_answers_503_retry_after_not_500(self):
+        """آزمون: persistent lock answers 503 retry after not 500."""
         with mock.patch.object(SV, "claim", side_effect=OperationalError("database is locked")):
             r = self.c.post("/api/v1/compute/claim/", {}, format="json")
         self.assertEqual(r.status_code, 503)
@@ -177,6 +208,7 @@ class NodeEndpointsUnderLockTests(TransactionTestCase):
         self.assertTrue(r.json()["retry"])
 
     def test_other_database_errors_are_still_errors(self):
+        """آزمون: other database errors are still errors."""
         c = APIClient(raise_request_exception=False)
         c.credentials(HTTP_AUTHORIZATION="Node " + self.node.token)
         with mock.patch.object(SV, "claim", side_effect=OperationalError("no such table: x")):
@@ -185,7 +217,9 @@ class NodeEndpointsUnderLockTests(TransactionTestCase):
 
 
 class DatabaseSettingsTests(TestCase):
+    """گروهِ آزمون‌های «تنظیماتِ دیتابیس» — 1 آزمون."""
     def test_sqlite_is_configured_for_concurrent_writers(self):
+        """آزمون: sqlite is configured for concurrent writers."""
         from django.conf import settings
         db = settings.DATABASES["default"]
         if "sqlite" not in db["ENGINE"]:
@@ -197,7 +231,9 @@ class DatabaseSettingsTests(TestCase):
 @override_settings(NM_DATA_DIR=Path(TMP), IS_TEST=True)
 @mock.patch.object(dbretry.time, "sleep", lambda s: None)
 class JobStatusAndWakeTests(TransactionTestCase):
+    """گروهِ آزمون‌های «وضعیتِ کار و بیدار کردن» — 2 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         from django.contrib.auth import get_user_model
         from apps.jobs.models import Job
         from apps.stores.models import Store
@@ -206,6 +242,7 @@ class JobStatusAndWakeTests(TransactionTestCase):
         self.store = Store.objects.create(owner=user, name="shop")
 
     def test_celery_job_status_updates_survive_a_momentary_lock(self):
+        """آزمون: celery job status updates survive a momentary lock."""
         from django.db.models import Model
         job = self.Job.objects.create(store=self.store, type=self.Job.Type.IMAGE_GENERATION, state="PROCESSING")
         f = flaky(2, Model.save)
@@ -216,6 +253,7 @@ class JobStatusAndWakeTests(TransactionTestCase):
         self.assertEqual(f.state["calls"], 3)
 
     def test_waking_many_parked_jobs_is_staggered(self):
+        """آزمون: waking many parked jobs is staggered."""
         from . import park
         node = ComputeNode.objects.create(name="gpu-1", capabilities={"comfyui": True, "slots": 50}, last_seen=timezone.now())
         for i in range(20):
@@ -234,12 +272,15 @@ class JobStatusAndWakeTests(TransactionTestCase):
 
 @override_settings(NM_DATA_DIR=Path(TMP), IS_TEST=True)
 class ScheduleGuardTests(TestCase):
+    """گروهِ آزمون‌های «نگهبانِ زمان‌بندی» — 2 آزمون."""
     def test_window_text_must_be_a_real_clock_time(self):
+        """آزمون: window text must be a real clock time."""
         self.assertIsNone(SV.parse_window("07:61-08:00"))
         self.assertIsNone(SV.parse_window("24:00-08:00"))
         self.assertEqual(SV.parse_window("23:59-00:30"), (23 * 60 + 59, 30))
 
     def test_scheduled_downloads_are_not_expired_while_they_wait_for_their_time(self):
+        """آزمون: scheduled downloads are not expired while they wait for their time."""
         from .models import ComputeSettings
         ComputeNode.objects.create(name="gpu-1", capabilities={"ollama": True}, last_seen=timezone.now() - timedelta(hours=1))
         cfg = ComputeSettings.get()
@@ -258,7 +299,9 @@ class ScheduleGuardTests(TestCase):
 
 @override_settings(NM_DATA_DIR=Path(TMP), IS_TEST=True)
 class BusyNodeAndTextWakeTests(TransactionTestCase):
+    """گروهِ آزمون‌های «گرهٔ مشغول و بیدار کردنِ متن» — 2 آزمون."""
     def test_a_node_that_is_on_but_too_busy_means_wait_not_fail(self):
+        """آزمون: a node that is on but too busy means wait not fail."""
         from services.ai import priority, routing
         ComputeNode.objects.create(name="gpu-1", capabilities={"ollama": True}, last_seen=timezone.now())
         router = routing._Router("t")
@@ -270,6 +313,7 @@ class BusyNodeAndTextWakeTests(TransactionTestCase):
         self.assertFalse(getattr(router._all_failed([routing.LOCAL, routing.METIS], failures), "node_waiting", ""))
 
     def test_text_tasks_wake_in_small_batches_other_capabilities_unaffected(self):
+        """آزمون: text tasks wake in small batches other capabilities unaffected."""
         from django.contrib.auth import get_user_model
         from apps.jobs.models import Job
         from apps.stores.models import Store

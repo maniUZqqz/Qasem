@@ -7,6 +7,11 @@ SOURCE: ported from InstAI (maniUZqqz/Instai) instai/render/stick/spec.py @ 8273
 
 شخصیت همیشه «اصل» است و یک کارتونِ کشیده‌شده؛ هرگز آدمِ واقعی یا شخصیتِ نام‌دارِ دیگران نیست (کتابخانه فقط رنگ و وسیله می‌دهد).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: fa_word، normalize، hex_rgba، colour_name، palette، anchor_text، spec_hash
+# توسط: brandchar.ai_render، brandchar.engine.doc، brandchar.engine.render، brandchar.engine.sheet، mascot.engine.brand،
+# mascot.engine.compose، mascot.engine.parts و 3 مورد دیگر
+# آزمون‌ها: brandchar.tests_engine، mascot.tests_engine، mascot.tests_integration
 from __future__ import annotations
 
 import hashlib
@@ -67,6 +72,9 @@ def fa_word(key: str) -> str:
 
 
 def _hex(v: Any, default: str) -> str:
+    """هگز. (داخلی)
+    ورودی: v: Any، default: str؛ خروجی: str.
+    """
     s = str(v or "").strip().lower()
     if len(s) == 4 and s[0] == "#":
         s = "#" + "".join(c * 2 for c in s[1:])
@@ -101,6 +109,9 @@ def normalize(data: dict | None, *, name: str = "") -> dict:
 
 
 def hex_rgba(h: str, a: int = 255) -> tuple[int, int, int, int]:
+    """RGBA هگز.
+    ورودی: h: str، a: int = 255؛ خروجی: tuple[int, int, int, int].
+    """
     h = h.lstrip("#")
     return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a
 
@@ -133,6 +144,10 @@ def palette(spec: dict) -> list[dict]:
 
 
 def _a(word: str) -> str:
+    """تابعِ «a». (داخلی)
+    ورودی: word: str؛ خروجی: str.
+    برمی‌گرداند: 'an' if word[:1].lower () in 'aeiou' else 'a'
+    """
     return "an" if word[:1].lower() in "aeiou" else "a"
 
 
@@ -156,5 +171,8 @@ def anchor_text(spec: dict) -> str:
 
 
 def spec_hash(spec: dict) -> str:
+    """هشِ مشخصات.
+    ورودی: spec: dict؛ خروجی: str.
+    """
     s = normalize(spec)
     return hashlib.sha256((repr(sorted(s.items())) + f"|e{ENGINE_VERSION}").encode()).hexdigest()[:12]

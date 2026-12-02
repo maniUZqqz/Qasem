@@ -7,6 +7,12 @@
     GET  stores/<id>/photo-editor/matting/site/<asset>/          ⇐ نتیجهٔ RVM ِ سایت
     POST stores/<id>/photo-editor/matting/apply/                 {asset, model, uid?} ⇐ عکسِ تازه در کتابخانه
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: MattingStatusView، MattingRunView، MattingJobsView، MattingCutoutView، MattingSiteResultView،
+# MattingApplyView، PsdImportView
+# وابسته به: compute.models، photoedit.matting_nodes، photoedit.models، photoedit.psd_import، photoedit.psd_read،
+# photoedit.services، photoedit.views و 2 مورد دیگر
+# توسط: photoedit.urls
 from __future__ import annotations
 
 from django.http import FileResponse, Http404
@@ -25,23 +31,40 @@ from .views import _asset, _err, _not_found
 
 
 def _jobs(store, uids):
+    """کار‌ها. (داخلی)
+    ورودی: store، uids؛ خروجی: نتیجهٔ list.
+    """
     from apps.compute.models import ComputeJob
 
     return list(ComputeJob.objects.filter(uid__in=uids, store=store, kind=mn.JOB_KIND).select_related("node"))
 
 
 class MattingStatusView(APIView):
+    """نمای API «وضعیتِ جداسازی پس‌زمینه»؛ مسیر:
+    /api/v1/stores/<int:store_id>/photo-editor/matting/؛ متدها: GET؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/photo-editor/matting/.
+        خروجی: Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         return Response(mn.status(store))
 
 
 class MattingRunView(APIView):
+    """نمای API «اجرای جداسازی پس‌زمینه»؛ مسیر:
+    /api/v1/stores/<int:store_id>/photo-editor/matting/run/؛ متدها: POST؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/matting/run/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، _asset، Response، _not_found، _err، mn.request.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         asset = _asset(store, request.data.get("asset"))
         if asset is None:
@@ -55,9 +78,17 @@ class MattingRunView(APIView):
 
 
 class MattingJobsView(APIView):
+    """نمای API «کار‌های جداسازی پس‌زمینه»؛ مسیر:
+    /api/v1/stores/<int:store_id>/photo-editor/matting/jobs/؛ متدها: GET؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/photo-editor/matting/jobs/.
+        خروجی: Response.
+        فراخوانی‌ها: access.get_store، Response، _jobs، mn.status، mn.job_state.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         uids = [u for u in str(request.query_params.get("uids") or "").split(",") if u.strip()][:8]
         try:
@@ -68,9 +99,19 @@ class MattingJobsView(APIView):
 
 
 class MattingCutoutView(APIView):
+    """نمای API «برش‌خوردهٔ جداسازی پس‌زمینه»؛ مسیر:
+    /api/v1/stores/<int:store_id>/photo-editor/matting/jobs/<uuid:uid>/cutout.png؛ متدها: GET؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, uid):
+        """پاسخ به درخواستِ GET —
+        /api/v1/stores/<int:store_id>/photo-editor/matting/jobs/<uuid:uid>/cutout.png.
+        خروجی: مقدارِ resp.
+        خطا: Http404؛ فراخوانی‌ها: access.get_store، FileResponse، _jobs، mn.result_file،
+        Http404.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         try:
             jobs = _jobs(store, [str(uid)])
@@ -85,9 +126,19 @@ class MattingCutoutView(APIView):
 
 
 class MattingSiteResultView(APIView):
+    """نمای API «نتیجهٔ سایتِ جداسازی پس‌زمینه»؛ مسیر:
+    /api/v1/stores/<int:store_id>/photo-editor/matting/site/<int:asset_id>/؛ متدها: GET؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, asset_id):
+        """پاسخ به درخواستِ GET —
+        /api/v1/stores/<int:store_id>/photo-editor/matting/site/<int:asset_id>/.
+        خروجی: مقدارِ resp.
+        خطا: Http404؛ فراخوانی‌ها: access.get_store، _asset، FileResponse، mn._site_path،
+        Http404.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         asset = _asset(store, asset_id)
         p = mn._site_path(asset) if asset else None
@@ -103,6 +154,10 @@ class MattingApplyView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/matting/apply/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، _asset، Response، _not_found، mn._site_path، _err.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         asset = _asset(store, request.data.get("asset"))
         if asset is None:
@@ -128,6 +183,11 @@ class PsdImportView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/psd/import/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، Response، _err، psd_import.import_psd،
+        services.asset_dict.
+        """
         from . import psd_import
         from .psd_read import PsdReadError
 

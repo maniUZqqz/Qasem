@@ -10,6 +10,12 @@
     DELETE      stores/<id>/editor/mattes/<key>/            remove one
     GET         stores/<id>/editor/render-where/            is a processing node ready for the final render (and NVENC?)
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: EditorLutsView، EditorLutDetailView، EditorLutFileView، EditorTrackView، EditorSyncView، MatteStatusView،
+# EditorMattesView، EditorMatteDetailView و 1 مورد دیگر
+# وابسته به: content.editor_project، content.tasks_editing، jobs.models، jobs.services، stores، stores.access،
+# services.editing و 6 مورد دیگر
+# توسط: content.urls
 from __future__ import annotations
 
 import logging
@@ -34,10 +40,18 @@ logger = logging.getLogger(__name__)
 
 
 def _err(code, message, http=status.HTTP_400_BAD_REQUEST):
+    """خطا. (داخلی)
+    ورودی: code، message، http = …؛ خروجی: Response.
+    برمی‌گرداند: Response ({'error': {'code': code, 'message': message}}, status=http)
+    """
     return Response({"error": {"code": code, "message": message}}, status=http)
 
 
 def _num(value, name):
+    """عدد. (داخلی)
+    ورودی: value، name؛ خروجی: مقدارِ x.
+    خطا: tl.TimelineError؛ فراخوانی‌ها: tl.TimelineError.
+    """
     try:
         x = float(value)
     except (TypeError, ValueError):
@@ -48,14 +62,24 @@ def _num(value, name):
 
 
 class EditorLutsView(APIView):
+    """نمای API «جدولِ رنگ‌های ویرایشگر»؛ مسیر: /api/v1/stores/<int:store_id>/editor/luts/؛ متدها:
+    GET، POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/editor/luts/.
+        خروجی: Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         return Response({"luts": luts.listing(store.pk)})
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/editor/luts/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، Response، _err، luts.store.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         upload = request.FILES.get("file")
         if upload is None:
@@ -70,9 +94,17 @@ class EditorLutsView(APIView):
 
 
 class EditorLutDetailView(APIView):
+    """نمای API «جزئیاتِ جدولِ رنگِ ویرایشگر»؛ مسیر:
+    /api/v1/stores/<int:store_id>/editor/luts/<str:key>/؛ متدها: DELETE؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def delete(self, request, store_id, key):
+        """پاسخ به درخواستِ DELETE — /api/v1/stores/<int:store_id>/editor/luts/<str:key>/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، Response، _err.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         if not luts.remove(store.pk, key):
             return _err("not_found", "LUT پیدا نشد.", status.HTTP_404_NOT_FOUND)
@@ -80,9 +112,17 @@ class EditorLutDetailView(APIView):
 
 
 class EditorLutFileView(APIView):
+    """نمای API «فایلِ جدولِ رنگِ ویرایشگر»؛ مسیر:
+    /api/v1/stores/<int:store_id>/editor/luts/<str:key>/file/؛ متدها: GET؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, key):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/editor/luts/<str:key>/file/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، luts.path_of، HttpResponse، _err، path.read_bytes.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         path = luts.path_of(store.pk, key)
         if path is None:
@@ -91,9 +131,17 @@ class EditorLutFileView(APIView):
 
 
 class EditorTrackView(APIView):
+    """نمای API «تراکِ ویرایشگر»؛ مسیر: /api/v1/stores/<int:store_id>/editor/track/؛ متدها: POST؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/editor/track/.
+        خروجی: نتیجهٔ _err | مقدارِ failed | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: access.get_store، objects.create،
+        dispatch_job، Response، _num، editor_project.describe.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         ref = str(request.data.get("ref") or "")
         try:
@@ -116,9 +164,17 @@ class EditorTrackView(APIView):
 
 
 class EditorSyncView(APIView):
+    """نمای API «همگام‌سازیِ ویرایشگر»؛ مسیر: /api/v1/stores/<int:store_id>/editor/multicam/sync/؛
+    متدها: POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/editor/multicam/sync/.
+        خروجی: نتیجهٔ _err | مقدارِ failed | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: access.get_store، objects.create،
+        dispatch_job، Response، _err، editor_project.describe.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         refs = request.data.get("refs")
         if not isinstance(refs, list) or not 2 <= len(refs) <= 8 or not all(isinstance(r, str) for r in refs):
@@ -138,17 +194,31 @@ class EditorSyncView(APIView):
 
 
 class MatteStatusView(APIView):
+    """نمای API «وضعیتِ ماسکِ مات»؛ مسیر: /api/v1/stores/<int:store_id>/editor/matte/status/؛
+    متدها: GET؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/editor/matte/status/.
+        خروجی: Response.
+        """
         access.get_store(request.user, store_id, access.CONTENT, write=False)
         return Response({"max_seconds": MAX_MATTE_SECONDS, **matte_status()})
 
 
 class EditorMattesView(APIView):
+    """نمای API «ماسکِ مات‌های ویرایشگر»؛ مسیر: /api/v1/stores/<int:store_id>/editor/mattes/؛
+    متدها: GET، POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/editor/mattes/.
+        خروجی: Response.
+        فراخوانی‌ها: access.get_store، mattes.listing، Response، mattes.path_of،
+        editor_project._rel_url.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         rows = []
         for row in mattes.listing(store.pk):
@@ -157,6 +227,11 @@ class EditorMattesView(APIView):
         return Response({"mattes": rows})
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/editor/mattes/.
+        خروجی: نتیجهٔ _err | مقدارِ failed | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: access.get_store، matte_status،
+        objects.create، dispatch_job، Response، _num.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         ref = str(request.data.get("ref") or "")
         try:
@@ -180,9 +255,17 @@ class EditorMattesView(APIView):
 
 
 class EditorMatteDetailView(APIView):
+    """نمای API «جزئیاتِ ماسکِ ماتِ ویرایشگر»؛ مسیر:
+    /api/v1/stores/<int:store_id>/editor/mattes/<str:key>/؛ متدها: DELETE؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def delete(self, request, store_id, key):
+        """پاسخ به درخواستِ DELETE — /api/v1/stores/<int:store_id>/editor/mattes/<str:key>/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، Response، _err.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         if not mattes.remove(store.pk, key):
             return _err("not_found", "مات پیدا نشد.", status.HTTP_404_NOT_FOUND)
@@ -190,8 +273,14 @@ class EditorMatteDetailView(APIView):
 
 
 class RenderWhereView(APIView):
+    """نمای API «کجای رندر»؛ مسیر: /api/v1/stores/<int:store_id>/editor/render-where/؛ متدها: GET؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/editor/render-where/.
+        خروجی: Response.
+        """
         access.get_store(request.user, store_id, access.CONTENT, write=False)
         return Response(noderender.status())

@@ -1,4 +1,8 @@
 """API ِ تامنیل‌ساز: پیش‌نمایش، ساختِ نسخه‌های A/B، تاریخچه، ویرایش، دانلود، باز کردن در ادیتورِ عکس، فایل لایه‌دار، دسترسی."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: ThumbsApiBase، OverviewAndPreviewTests، RenderAndHistoryTests، AccessTests
+# وابسته به: photoedit، photoedit.models، photoedit.psd، products.models، stores.models، thumbs.fixtures، thumbs.formats
+# و 3 مورد دیگر
 import base64
 import io
 import shutil
@@ -29,6 +33,10 @@ SPEC = {"format": "youtube", "style": "face_text", "content": {"title": "*۷* ا
 
 
 def png_file(img: Image.Image, name="subject.png") -> io.BytesIO:
+    """فایلِ PNG.
+    ورودی: img: Image.Image، name = «subject.png»؛ خروجی: io.BytesIO.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: io.BytesIO، img.save، buf.seek.
+    """
     buf = io.BytesIO()
     img.save(buf, "PNG")
     buf.seek(0)
@@ -37,7 +45,9 @@ def png_file(img: Image.Image, name="subject.png") -> io.BytesIO:
 
 
 class ThumbsApiBase(TestCase):
+    """گروهِ آزمونِ «پایهٔ API بندانگشتی‌ها»."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.media = Path(tempfile.mkdtemp(prefix="nmthumbs-media-"))
         self.data = Path(tempfile.mkdtemp(prefix="nmthumbs-data-"))
         self.override = override_settings(MEDIA_ROOT=str(self.media), NM_DATA_DIR=self.data)
@@ -49,23 +59,32 @@ class ThumbsApiBase(TestCase):
         self.base = f"/api/v1/stores/{self.store.pk}/thumbnails"
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         self.override.disable()
         shutil.rmtree(self.media, ignore_errors=True)
         shutil.rmtree(self.data, ignore_errors=True)
 
     def upload_subject(self, img=None, name="subject.png") -> int:
+        """آپلودِ سوژه.
+        ورودی: img = None، name = «subject.png»؛ خروجی: int.
+        """
         r = self.api.post(f"{self.base}/library/upload/", {"files": [png_file(img or fixtures.person(), name)]}, format="multipart")
         self.assertEqual(r.status_code, 201, r.content)
         return r.json()["assets"][0]["id"]
 
     def render(self, spec=None, **extra):
+        """رندر.
+        ورودی: spec = None، **extra؛ خروجی: نتیجهٔ json.
+        """
         r = self.api.post(f"{self.base}/render/", {"spec": spec or SPEC, **extra}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         return r.json()
 
 
 class OverviewAndPreviewTests(ThumbsApiBase):
+    """گروهِ آزمون‌های «نمای کلی و پیش‌نمایش» — 6 آزمون."""
     def test_overview_lists_everything_the_page_needs(self):
+        """آزمون: overview lists everything the page needs."""
         r = self.api.get(f"{self.base}/")
         self.assertEqual(r.status_code, 200, r.content)
         body = r.json()
@@ -82,6 +101,7 @@ class OverviewAndPreviewTests(ThumbsApiBase):
         self.assertEqual(sizes["story"], (1080, 1920))
 
     def test_preview_returns_a_small_jpeg_with_layers(self):
+        """آزمون: preview returns a small jpeg with layers."""
         r = self.api.post(f"{self.base}/preview/", {"spec": SPEC}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
         body = r.json()
@@ -93,6 +113,7 @@ class OverviewAndPreviewTests(ThumbsApiBase):
         self.assertEqual(Thumbnail.objects.count(), 0)               # پیش‌نمایش چیزی ذخیره نمی‌کند
 
     def test_preview_bad_input_is_a_persian_error(self):
+        """آزمون: preview bad input is a persian error."""
         r = self.api.post(f"{self.base}/preview/", {"spec": {"format": "x", "style": "face_text"}}, format="json")
         self.assertEqual(r.status_code, 400)
         self.assertIn("قالب", r.json()["error"]["message"])
@@ -100,6 +121,7 @@ class OverviewAndPreviewTests(ThumbsApiBase):
         self.assertIn("سبک", r.json()["error"]["message"])
 
     def test_style_sample_and_moodboard(self):
+        """آزمون: style sample and moodboard."""
         r = self.api.get(f"{self.base}/styles/neon/sample.jpg?fmt=story")
         self.assertEqual(r.status_code, 200)
         data = b"".join(r.streaming_content)
@@ -117,6 +139,7 @@ class OverviewAndPreviewTests(ThumbsApiBase):
         self.assertIn("/styles/", arch[0]["sample"])
 
     def test_ideas_endpoint_without_ai(self):
+        """آزمون: ideas endpoint without ai."""
         r = self.api.post(f"{self.base}/ideas/", {"topic": "برنامهٔ ورزشی", "format": "youtube", "ai": False}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
         body = r.json()
@@ -132,6 +155,7 @@ class OverviewAndPreviewTests(ThumbsApiBase):
         self.assertEqual(self.api.post(f"{self.base}/ideas/", {"topic": "a", "format": "zz"}, format="json").status_code, 400)
 
     def test_ideas_for_a_product(self):
+        """آزمون: ideas for a product."""
         p = Product.objects.create(store=self.store, name="دمبل ۵ کیلویی", price=900_000)
         r = self.api.post(f"{self.base}/ideas/", {"product": p.pk, "format": "ig_portrait", "ai": False, "use_price": True}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
@@ -140,7 +164,9 @@ class OverviewAndPreviewTests(ThumbsApiBase):
 
 
 class RenderAndHistoryTests(ThumbsApiBase):
+    """گروهِ آزمون‌های «رندر و تاریخچه» — 14 آزمون."""
     def test_render_three_variants_and_history(self):
+        """آزمون: render three variants and history."""
         sid = self.upload_subject()
         spec = {**SPEC, "subject": {"asset": sid}}
         body = self.render(spec, variants=3)
@@ -166,6 +192,7 @@ class RenderAndHistoryTests(ThumbsApiBase):
         self.assertEqual(self.api.get(f"{self.base}/items/?before={items[1]['id']}").json()["items"][0]["id"], items[0]["id"])
 
     def test_every_format_gets_its_exact_size(self):
+        """آزمون: every format gets its exact size."""
         for fmt, f in F.FORMATS.items():
             body = self.render({**SPEC, "format": fmt, "style": "minimal_luxury"})
             t = Thumbnail.objects.get(pk=body["items"][0]["id"])
@@ -173,6 +200,7 @@ class RenderAndHistoryTests(ThumbsApiBase):
                 self.assertEqual(im.size, f.size, fmt)
 
     def test_patch_rerenders_in_place_and_changes_files(self):
+        """آزمون: patch rerenders in place and changes files."""
         body = self.render()
         item = body["items"][0]
         before = self.api.get(f"{self.base}/items/{item['id']}/").json()["urls"]["png"]
@@ -188,6 +216,7 @@ class RenderAndHistoryTests(ThumbsApiBase):
         self.assertEqual(self.api.patch(f"{self.base}/items/{item['id']}/", {"spec": {"style": "zzz"}}, format="json").status_code, 400)
 
     def test_delete_removes_files(self):
+        """آزمون: delete removes files."""
         item = self.render()["items"][0]
         t = Thumbnail.objects.get(pk=item["id"])
         folder = self.media / t.dir_rel
@@ -197,6 +226,7 @@ class RenderAndHistoryTests(ThumbsApiBase):
         self.assertEqual(self.api.get(f"{self.base}/items/{item['id']}/").status_code, 404)
 
     def test_download_png_jpg_and_zip(self):
+        """آزمون: download png jpg and zip."""
         body = self.render(variants=2)
         a = body["items"][0]
         r = self.api.get(f"{self.base}/items/{a['id']}/download/?fmt=png")
@@ -212,6 +242,7 @@ class RenderAndHistoryTests(ThumbsApiBase):
         self.assertEqual(self.api.get(f"{self.base}/batches/nothing/zip/").status_code, 404)
 
     def test_open_in_photo_editor_is_idempotent(self):
+        """آزمون: open in photo editor is idempotent."""
         item = self.render()["items"][0]
         r = self.api.post(f"{self.base}/items/{item['id']}/editor/")
         self.assertEqual(r.status_code, 201, r.content)
@@ -229,6 +260,7 @@ class RenderAndHistoryTests(ThumbsApiBase):
         self.assertNotEqual(third.json()["asset"]["id"], aid)
 
     def test_layered_file_has_separate_layers(self):
+        """آزمون: layered file has separate layers."""
         sid = self.upload_subject()
         item = self.render({**SPEC, "subject": {"asset": sid}})["items"][0]
         r = self.api.get(f"{self.base}/items/{item['id']}/layers/")
@@ -241,6 +273,7 @@ class RenderAndHistoryTests(ThumbsApiBase):
         self.assertIn("سوژه", names)
 
     def test_subject_alpha_becomes_a_cutout_layer_and_photo_mode_does_not(self):
+        """آزمون: subject alpha becomes a cutout layer and photo mode does not."""
         sid = self.upload_subject()
         t = Thumbnail.objects.get(pk=self.render({**SPEC, "subject": {"asset": sid}})["items"][0]["id"])
         self.assertIn("سوژه", [layer["name"] for layer in t.notes["layers"]])
@@ -249,11 +282,13 @@ class RenderAndHistoryTests(ThumbsApiBase):
         self.assertNotIn("سوژه", [layer["name"] for layer in t2.notes["layers"]])
 
     def test_missing_asset_is_a_warning_not_a_crash(self):
+        """آزمون: missing asset is a warning not a crash."""
         body = self.render({**SPEC, "subject": {"asset": 987654}})
         self.assertEqual(body["items"][0]["state"], "READY")
         self.assertTrue(any("پیدا نشد" in w for w in body["items"][0]["warnings"]))
 
     def test_store_logo_and_brand_colors_are_used(self):
+        """آزمون: store logo and brand colors are used."""
         logo = Path(self.media) / "logo.png"
         Image.new("RGBA", (400, 160), (20, 120, 140, 255)).save(logo)
         self.store.logo.name = "logo.png"
@@ -264,6 +299,7 @@ class RenderAndHistoryTests(ThumbsApiBase):
         self.assertEqual(item["palette"]["primary"], "#126f85")
 
     def test_variant_cap_and_history_cap(self):
+        """آزمون: variant cap and history cap."""
         body = self.render(variants=99)
         self.assertEqual(len(body["items"]), 6)
         with mock.patch.object(services, "MAX_ITEMS_PER_STORE", 6):
@@ -272,6 +308,7 @@ class RenderAndHistoryTests(ThumbsApiBase):
             self.assertIn("پر است", r.json()["error"]["message"])
 
     def test_product_photo_into_library_then_render(self):
+        """آزمون: product photo into library then render."""
         prod = Product.objects.create(store=self.store, name="قهوه", price=1000)
         pi = ProductImage(product=prod)
         buf = io.BytesIO()
@@ -290,10 +327,12 @@ class RenderAndHistoryTests(ThumbsApiBase):
         self.assertEqual(self.api.post(f"{self.base}/library/import/", {"ref": "product_image:99999"}, format="json").status_code, 400)
 
     def test_upload_without_files_is_an_error(self):
+        """آزمون: upload without files is an error."""
         r = self.api.post(f"{self.base}/library/upload/", {}, format="multipart")
         self.assertEqual(r.status_code, 400)
 
     def test_cutout_of_transparent_image_is_immediate(self):
+        """آزمون: cutout of transparent image is immediate."""
         sid = self.upload_subject()
         r = self.api.post(f"{self.base}/cutout/", {"asset": sid, "model": "rvm"}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
@@ -303,13 +342,16 @@ class RenderAndHistoryTests(ThumbsApiBase):
 
 
 class AccessTests(ThumbsApiBase):
+    """گروهِ آزمون‌های «access» — 4 آزمون."""
     def test_stranger_cannot_see_the_store(self):
+        """آزمون: stranger cannot see the store."""
         other = APIClient()
         other.force_authenticate(User.objects.create_user("stranger", password="x"))
         self.assertEqual(other.get(f"{self.base}/").status_code, 404)
         self.assertEqual(other.post(f"{self.base}/render/", {"spec": SPEC}, format="json").status_code, 404)
 
     def test_viewer_reads_but_cannot_write(self):
+        """آزمون: viewer reads but cannot write."""
         v = User.objects.create_user("viewer", password="x")
         Membership.objects.create(store=self.store, user=v, role="VIEWER")
         c = APIClient()
@@ -320,6 +362,7 @@ class AccessTests(ThumbsApiBase):
         self.assertEqual(c.post(f"{self.base}/ideas/", {"topic": "x"}, format="json").status_code, 403)
 
     def test_content_manager_can_write(self):
+        """آزمون: content manager can write."""
         m = User.objects.create_user("cm", password="x")
         Membership.objects.create(store=self.store, user=m, role="CONTENT")
         c = APIClient()
@@ -327,6 +370,7 @@ class AccessTests(ThumbsApiBase):
         self.assertEqual(c.post(f"{self.base}/render/", {"spec": SPEC}, format="json").status_code, 201)
 
     def test_items_of_other_stores_are_invisible(self):
+        """آزمون: items of other stores are invisible."""
         item = self.render()["items"][0]
         other_owner = User.objects.create_user("o2", password="x")
         other_store = Store.objects.create(owner=other_owner, name="دیگری")

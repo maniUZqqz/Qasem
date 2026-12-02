@@ -1,4 +1,7 @@
 """کدهای نمونهٔ حالتِ «کد (Remotion)». هر سه با اسکنرِ امنیتی و کامپایلر می‌گذرند و رندر می‌شوند (آزمون: tests_code.py)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# توسط: motion.views
+# آزمون‌ها: motion.tests_api، motion.tests_e2e، motion.tests_specs
 
 HELLO = '''import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 

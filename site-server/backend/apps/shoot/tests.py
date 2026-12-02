@@ -2,6 +2,10 @@
 
 همه با فایل‌های ساختگی (Pillow و ffmpeg ِ lavfi) و MEDIA_ROOT ِ موقت؛ بی‌اینترنت (هوش مصنوعی و گفتار mock می‌شوند).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: Base، PlanTests، CheckTests، ApiTests، RenderTests
+# وابسته به: content.models، products.models، shoot.checks، shoot.media، shoot.models، shoot.plan، shoot.poster و 5 مورد
+# دیگر
 import shutil
 import subprocess
 import tempfile
@@ -22,6 +26,12 @@ from . import plan as planmod
 from .models import ShootOutput, ShootSession, ShootTake
 
 def make_photo(path, *, blur=False, dark=False, offset=(0.0, 0.0), scale=0.45, size=(1200, 1600)):
+    """ساختِ عکس.
+    ورودی: path، blur = False، dark = False، offset = …، scale = 0.45، size = …؛ خروجی: نتیجهٔ
+    Path.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: Image.new، ImageDraw.Draw، d.rectangle، img.save،
+    d.line، enhance.
+    """
     w, h = size
     img = Image.new("RGB", size, (236, 234, 228))
     d = ImageDraw.Draw(img)
@@ -42,6 +52,11 @@ def make_photo(path, *, blur=False, dark=False, offset=(0.0, 0.0), scale=0.45, s
 
 
 def make_clip(path, seconds=3.0, size="360x640", src="testsrc2"):
+    """ساختِ کلیپ.
+    ورودی: path، seconds = 3.0، size = «360x640»، src = «testsrc2»؛ خروجی: نتیجهٔ Path.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: parent.mkdir،
+    subprocess.run، media_ff.
+    """
     spec = f"{src}:size={size}:rate=30" if "=" in src else f"{src}=size={size}:rate=30"
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     subprocess.run([media_ff(), "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
@@ -51,18 +66,28 @@ def make_clip(path, seconds=3.0, size="360x640", src="testsrc2"):
 
 
 def make_tone(path, seconds=6.0, freq=440):
+    """ساختِ تُن.
+    ورودی: path، seconds = 6.0، freq = 440؛ خروجی: نتیجهٔ Path.
+    """
     subprocess.run([media_ff(), "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
                     f"sine=frequency={freq}:duration={seconds}", "-ac", "1", str(path)], check=True)
     return Path(path)
 
 
 def media_ff():
+    """ffmpeg رسانه.
+    خروجی: مقدارِ FFMPEG.
+    """
     from services.video.ffmpeg import FFMPEG
 
     return FFMPEG
 
 
 def probe(path):
+    """کاوش.
+    ورودی: path؛ خروجی: dict با کلیدهای w/h/dur/audio.
+    فراخوانی‌ها: ff_probe.
+    """
     from services.video.ffmpeg import probe as ff_probe
 
     info = ff_probe(path)
@@ -72,8 +97,10 @@ def probe(path):
 
 
 class Base(TestCase):
+    """گروهِ آزمونِ «پایه»."""
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ گروهِ آزمون."""
         super().setUpClass()
         cls.TMP = tempfile.mkdtemp(prefix="shoot-tests-")
         cls._media = override_settings(MEDIA_ROOT=cls.TMP)
@@ -81,11 +108,13 @@ class Base(TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ گروهِ آزمون."""
         cls._media.disable()
         shutil.rmtree(cls.TMP, ignore_errors=True)
         super().tearDownClass()
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         U = get_user_model()
         self.user = U.objects.create_user("owner", "o@x.io", "pw")
         self.store = Store.objects.create(owner=self.user, name="فروشگاهِ آزمون")
@@ -97,7 +126,9 @@ class Base(TestCase):
 # ───────────────────────────── برنامه
 
 class PlanTests(Base):
+    """گروهِ آزمون‌های «برنامه» — 7 آزمون."""
     def test_category_detection(self):
+        """آزمون: category detection."""
         self.assertEqual(planmod.detect_category("قهوه ترک"), "food")
         self.assertEqual(planmod.detect_category("کفش کتانی مردانه"), "shoes")
         self.assertEqual(planmod.detect_category("چیزِ ناشناخته"), "generic")
@@ -106,6 +137,7 @@ class PlanTests(Base):
         self.assertEqual(planmod.detect_category("نوشیدنی انرژی‌زا"), "generic")
 
     def test_template_plan_is_complete(self):
+        """آزمون: template plan is complete."""
         plan = planmod.template_plan(self.product)
         self.assertEqual(plan["category"], "food")
         self.assertGreaterEqual(len(plan["photos"]), 3)
@@ -121,12 +153,14 @@ class PlanTests(Base):
         self.assertIn("تومان", plan["ad"]["price"])
 
     def test_validate_garbage_falls_back(self):
+        """آزمون: validate garbage falls back."""
         plan, problems = planmod.validate_plan("not json", self.product)
         self.assertTrue(problems)
         self.assertEqual(plan["category"], "food")
         self.assertGreaterEqual(len(plan["photos"]), 3)
 
     def test_validate_cleans_model_output(self):
+        """آزمون: validate cleans model output."""
         raw = {
             "category": "food", "product_type": "قهوه", "features": ["عطرِ شکلاتی", "", "عطرِ شکلاتی", "تازه"],
             "photos": [{"angle": "front", "instruction": "روبه‌رو بگیر، کاملاً صاف و وسطِ کادر"},
@@ -153,6 +187,7 @@ class PlanTests(Base):
         self.assertTrue(any("teleport" in p for p in problems))
 
     def test_analyze_fallback_when_ai_unavailable(self):
+        """آزمون: analyze fallback when ai unavailable."""
         with mock.patch.object(planmod, "ask_model", return_value=(None, "قطع")):
             plan, source, notes = planmod.analyze(self.product)
         self.assertEqual(source, "template")
@@ -160,6 +195,7 @@ class PlanTests(Base):
         self.assertGreaterEqual(len(plan["video"]), 2)
 
     def test_analyze_uses_ai_when_available(self):
+        """آزمون: analyze uses ai when available."""
         raw = {"category": "food", "photos": [{"angle": "top"}, {"angle": "detail"}, {"angle": "scale"}],
                "video": [{"move": "tilt", "direction": "down"}, {"move": "push_in"}],
                "features": ["عطرِ شکلاتی"]}
@@ -170,6 +206,7 @@ class PlanTests(Base):
         self.assertEqual(plan["video"][0]["overlay"]["arrow"], "down")
 
     def test_ask_model_never_raises(self):
+        """آزمون: ask model never raises."""
         with mock.patch("services.ai.gateway.text_provider", side_effect=RuntimeError("down")):
             raw, why = planmod.ask_model(self.product)
         self.assertIsNone(raw)
@@ -179,30 +216,41 @@ class PlanTests(Base):
 # ───────────────────────────── وارسیِ عکس و ویدیو
 
 class CheckTests(Base):
+    """گروهِ آزمون‌های «بررسی» — 7 آزمون."""
     def _judge(self, **kw):
+        """داوری. (داخلی)
+        ورودی: **kw؛ خروجی: نتیجهٔ judge_photo.
+        """
         path = make_photo(self.work / "p.jpg", **kw)
         img = Image.open(path)
         return checks.judge_photo(checks.photo_metrics(img), planmod.ANGLES["front"]["check"])
 
     def codes(self, result):
+        """کد‌ها.
+        ورودی: result؛ خروجی: set.
+        """
         return {p["code"] for p in result["problems"]}
 
     def test_good_photo_passes(self):
+        """آزمون: good photo passes."""
         r = self._judge()
         self.assertTrue(r["ok"], r)
         self.assertFalse(self.codes(r) & {"blurry", "dark", "small", "off_center"})
 
     def test_blurry_photo_fails(self):
+        """آزمون: blurry photo fails."""
         r = self._judge(blur=True)
         self.assertFalse(r["ok"])
         self.assertIn("blurry", self.codes(r))
 
     def test_dark_photo_fails(self):
+        """آزمون: dark photo fails."""
         r = self._judge(dark=True)
         self.assertFalse(r["ok"])
         self.assertIn("dark", self.codes(r))
 
     def test_low_key_shallow_focus_photo_passes(self):
+        """آزمون: low key shallow focus photo passes."""
         # پس‌زمینهٔ تیره و محو + محصولِ تیز (مثلِ عکسِ واقعیِ ماگ که اول «تار و تاریک» حساب می‌شد): قبول
         img = Image.new("RGB", (1200, 1200), (30, 26, 22))
         d = ImageDraw.Draw(img)
@@ -220,6 +268,7 @@ class CheckTests(Base):
         self.assertTrue(r["ok"], r)
 
     def test_small_and_off_center(self):
+        """آزمون: small and off center."""
         r = self._judge(scale=0.15)
         self.assertIn("small", self.codes(r))
         r = self._judge(scale=0.3, offset=(0.3, 0.0))
@@ -228,6 +277,7 @@ class CheckTests(Base):
         self.assertIn("راست", msg)
 
     def test_vision_merge(self):
+        """آزمون: vision merge."""
         base = {"ok": True, "score": 95.0, "problems": []}
         bad = checks.merge_vision(base, {"product_visible": False, "centered": True, "angle_ok": True,
                                          "verdict": "retake", "problems": ["محصول پیدا نیست"]})
@@ -237,6 +287,7 @@ class CheckTests(Base):
         self.assertEqual(checks.merge_vision(base, None), base)
 
     def test_video_checks(self):
+        """آزمون: video checks."""
         clip = make_clip(self.work / "c.mp4", seconds=1.5)
         m = checks.video_metrics(clip, self.work / "w")
         self.assertAlmostEqual(m["duration"], 1.5, delta=0.2)
@@ -250,19 +301,29 @@ class CheckTests(Base):
 # ───────────────────────────── API: جلسه، آپلودِ تکه‌تکه، ذخیره در محصول
 
 class ApiTests(Base):
+    """گروهِ آزمون‌های «API» — 8 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         super().setUp()
         self.c = APIClient()
         self.c.force_authenticate(self.user)
         self.base = f"/api/v1/stores/{self.store.pk}/shoot/"
 
     def _session(self, purpose="ad"):
+        """نشست. (داخلی)
+        ورودی: purpose = «ad».
+        فراخوانی‌ها: c.post.
+        """
         r = self.c.post(self.base + "sessions/", {"product": self.product.pk, "purpose": purpose,
                                                   "analyze": False}, format="json")
         self.assertEqual(r.status_code, 201, r.data)
         return r.data
 
     def _upload(self, sid, shot, kind, path, *, chunk=200_000, name=None):
+        """آپلود. (داخلی)
+        ورودی: sid، shot، kind، path، chunk = 200000، name = None.
+        فراخوانی‌ها: read_bytes، c.post، SimpleUploadedFile.
+        """
         data = Path(path).read_bytes()
         uid = "test" + shot.replace("_", "") + str(len(data))
         url = f"{self.base}sessions/{sid}/upload/"
@@ -277,6 +338,7 @@ class ApiTests(Base):
         return last.data["take"]
 
     def test_overview_and_session(self):
+        """آزمون: overview and session."""
         r = self.c.get(self.base)
         self.assertEqual(r.status_code, 200)
         self.assertIn("capabilities", r.data)
@@ -286,12 +348,14 @@ class ApiTests(Base):
         self.assertEqual(self.c.get(f"{self.base}sessions/{s['id']}/").data["id"], s["id"])
 
     def test_reuse_photo_session(self):
+        """آزمون: reuse photo session."""
         s1 = self._session("photos")
         r = self.c.post(self.base + "sessions/", {"product": self.product.pk, "purpose": "photos", "reuse": True,
                                                   "analyze": False}, format="json")
         self.assertEqual(r.data["id"], s1["id"])
 
     def test_patch_plan_validates(self):
+        """آزمون: patch plan validates."""
         s = self._session()
         plan = s["plan"]
         plan["video"][0]["duration"] = 500
@@ -303,6 +367,7 @@ class ApiTests(Base):
         self.assertGreaterEqual(len(r.data["plan"]["photos"]), 3)
 
     def test_chunked_upload_resume_and_checks(self):
+        """آزمون: chunked upload resume and checks."""
         s = self._session("photos")
         photo = make_photo(self.work / "front.jpg")
         data = photo.read_bytes()
@@ -327,6 +392,7 @@ class ApiTests(Base):
         self.assertTrue(take["thumb"].startswith("/media/shoot/"))
 
     def test_blurry_upload_asks_retake_and_save_photos_in_order(self):
+        """آزمون: blurry upload asks retake and save photos in order."""
         s = self._session("photos")
         keys = [p["key"] for p in s["plan"]["photos"]]
         bad = self._upload(s["id"], keys[0], "photo", make_photo(self.work / "b.jpg", blur=True))
@@ -346,6 +412,7 @@ class ApiTests(Base):
         self.assertEqual(again.data["created"], [], "دوباره زدن تکراری نمی‌سازد")
 
     def test_take_accept_toggle_and_delete(self):
+        """آزمون: take accept toggle and delete."""
         s = self._session("photos")
         bad = self._upload(s["id"], "p_" + s["plan"]["photos"][0]["angle"], "photo",
                            make_photo(self.work / "b.jpg", blur=True))
@@ -355,12 +422,14 @@ class ApiTests(Base):
         self.assertFalse(ShootTake.objects.filter(pk=bad["id"]).exists())
 
     def test_outputs_require_takes(self):
+        """آزمون: outputs require takes."""
         s = self._session()
         r = self.c.post(f"{self.base}sessions/{s['id']}/outputs/", {"kind": "poster", "aspects": ["1:1"]},
                         format="json")
         self.assertEqual(r.status_code, 400)
 
     def test_other_user_cannot_see(self):
+        """آزمون: other user cannot see."""
         s = self._session()
         other = get_user_model().objects.create_user("x", "x@x.io", "pw")
         c = APIClient()
@@ -371,7 +440,14 @@ class ApiTests(Base):
 # ───────────────────────────── تدوین و پوستر
 
 class RenderTests(Base):
+    """گروهِ آزمون‌های «رندر» — 8 آزمون."""
     def _session_with_takes(self, n_video=2, photo=True):
+        """نشست با takes. (داخلی)
+        ورودی: n_video = 2، photo = True؛ خروجی: مقدارِ session.
+        اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: ShootTake؛ فراخوانی‌ها:
+        services.create_session، make_clip، objects.create، parent.mkdir، media.abs_path،
+        make_photo.
+        """
         session = services.create_session(self.store, self.product, self.user, purpose="ad", analyze=False)
         for i, shot in enumerate(session.plan["video"][:n_video]):
             rel = f"{session.dir_rel}/takes/{shot['key']}_1.mp4"
@@ -394,11 +470,13 @@ class RenderTests(Base):
         return session
 
     def test_best_take_is_highest_scored_accepted(self):
+        """آزمون: best take is highest scored accepted."""
         session = self._session_with_takes()
         self.assertEqual(services.best_take(session, "v1").score, 90)
 
     @mock.patch.dict(render.SIZES, {"9:16": (360, 640), "1:1": (360, 360)})
     def test_video_pipeline_with_music_and_voice(self):
+        """آزمون: video pipeline with music and voice."""
         session = self._session_with_takes()
         tone = make_tone(self.work / "music.wav", 20)
         voice = make_tone(self.work / "voice.mp3", 4, 220)
@@ -423,6 +501,7 @@ class RenderTests(Base):
 
     @mock.patch.dict(render.SIZES, {"9:16": (360, 640), "1:1": (360, 360)})
     def test_video_square_from_landscape_without_transitions(self):
+        """آزمون: video square from landscape without transitions."""
         session = self._session_with_takes(n_video=0)
         shot = session.plan["video"][0]
         rel = f"{session.dir_rel}/takes/wide.mp4"
@@ -437,6 +516,7 @@ class RenderTests(Base):
         self.assertTrue(info["audio"], "صدای بی‌صدا هم باید باشد (اینستاگرام)")
 
     def test_render_task_marks_ready_or_failed(self):
+        """آزمون: render task marks ready or failed."""
         from .tasks import render_poster_task
 
         session = self._session_with_takes(n_video=0, photo=False)
@@ -447,6 +527,7 @@ class RenderTests(Base):
         self.assertIn("عکس", out.error)
 
     def test_poster_templates_and_sizes(self):
+        """آزمون: poster templates and sizes."""
         photo = Image.open(make_photo(self.work / "p.jpg"))
         cut = Image.new("RGBA", (400, 600), (0, 0, 0, 0))
         ImageDraw.Draw(cut).ellipse([50, 50, 350, 550], fill=(200, 40, 40, 255))
@@ -463,6 +544,7 @@ class RenderTests(Base):
                     self.assertGreater(hi - lo, 100, (template, aspect))
 
     def test_render_poster_without_node_uses_blur(self):
+        """آزمون: render poster without node uses blur."""
         session = self._session_with_takes(n_video=0)
         out = services.new_output(session, kind="poster", aspect="4:5", template="bold",
                                   options={"cutout": True, "texts": {"cta": "بخرید"}})
@@ -474,6 +556,7 @@ class RenderTests(Base):
         self.assertIn("خاموش", result["stats"]["notes"][0])
 
     def test_output_to_product_and_content(self):
+        """آزمون: output to product and content."""
         session = self._session_with_takes(n_video=0)
         out = services.new_output(session, kind="poster", aspect="1:1", template="minimal", options={"cutout": False})
         result = render.render_poster(out)
@@ -486,6 +569,7 @@ class RenderTests(Base):
         self.assertEqual(GeneratedImage.objects.get(pk=r2["generated_image"]).kind, "POSTER")
 
     def test_delete_session_removes_files(self):
+        """آزمون: delete session removes files."""
         session = self._session_with_takes(n_video=1, photo=False)
         folder = media.abs_path(session.dir_rel)
         self.assertTrue(folder.is_dir())

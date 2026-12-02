@@ -14,6 +14,13 @@
     POST  stores/<id>/editor/projects/<pk>/versions/            {label?, data?} → snapshot now
     POST  stores/<id>/editor/projects/<pk>/versions/<name>/     restore (the current state is snapshotted first)
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: DirectorCatalogueView، DirectorRunView، DirectorRerunView، DirectorDraftsView، DirectorDraftOpenView،
+# DirectorDraftDetailView، EditorSettingsView، DirectorApplyView، ai_status، snapshot و 4 مورد دیگر
+# وابسته به: compute، compute.services، content.editor_project، content.models، content.tasks_director، jobs.models،
+# jobs.services و 16 مورد دیگر
+# توسط: content.urls
+# آزمون‌ها: content.tests_director_api
 from __future__ import annotations
 
 import json
@@ -53,6 +60,10 @@ MAX_VERSIONS = 20
 
 
 def _err(code, message, http=status.HTTP_400_BAD_REQUEST):
+    """خطا. (داخلی)
+    ورودی: code، message، http = …؛ خروجی: Response.
+    برمی‌گرداند: Response ({'error': {'code': code, 'message': message}}, status=http)
+    """
     return Response({"error": {"code": code, "message": message}}, status=http)
 
 
@@ -71,9 +82,17 @@ def ai_status(store) -> dict:
 
 
 class DirectorCatalogueView(APIView):
+    """نمای API «فهرستِ کارگردان»؛ مسیر: /api/v1/stores/<int:store_id>/editor/director/catalogue/؛
+    متدها: GET؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/editor/director/catalogue/.
+        خروجی: Response.
+        فراخوانی‌ها: access.get_store، Response، catalogue_for_ui، safezones.catalogue،
+        captions.status، ai_status.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         return Response({
             "tools": catalogue_for_ui(),
@@ -89,10 +108,18 @@ class DirectorCatalogueView(APIView):
 
 
 def _refs(raw) -> list[str]:
+    """مرجع‌ها. (داخلی)
+    ورودی: raw؛ خروجی: list[str].
+    برمی‌گرداند: [str (r)[:60] for r in (raw if isinstance (raw, list) else [])][:24]
+    """
     return [str(r)[:60] for r in (raw if isinstance(raw, list) else [])][:24]
 
 
 def _busy(store) -> bool:
+    """مشغول. (داخلی)
+    ورودی: store؛ خروجی: bool.
+    مدل‌ها: Job.
+    """
     from datetime import timedelta
 
     from django.utils import timezone
@@ -102,9 +129,17 @@ def _busy(store) -> bool:
 
 
 class DirectorRunView(APIView):
+    """نمای API «اجرای کارگردان»؛ مسیر: /api/v1/stores/<int:store_id>/editor/director/run/؛ متدها:
+    POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/editor/director/run/.
+        خروجی: نتیجهٔ _err | مقدارِ failed | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: access.get_store، _refs، _busy،
+        drafts_mod.purge، objects.create، dispatch_job.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         refs = _refs(request.data.get("refs"))
         prompt = str(request.data.get("prompt") or "").strip()[:600]
@@ -125,9 +160,17 @@ class DirectorRunView(APIView):
 
 
 class DirectorRerunView(APIView):
+    """نمای API «اجرای دوبارهٔ کارگردان»؛ مسیر:
+    /api/v1/stores/<int:store_id>/editor/director/rerun/؛ متدها: POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/editor/director/rerun/.
+        خروجی: نتیجهٔ _err | مقدارِ failed | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: access.get_store، _refs، _busy،
+        objects.create، dispatch_job، Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         refs = _refs(request.data.get("refs"))
         steps = request.data.get("steps")
@@ -146,9 +189,15 @@ class DirectorRerunView(APIView):
 
 
 class DirectorDraftsView(APIView):
+    """نمای API «پیش‌نویس‌های کارگردان»؛ مسیر:
+    /api/v1/stores/<int:store_id>/editor/director/drafts/؛ متدها: GET؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/editor/director/drafts/.
+        خروجی: Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         return Response({"drafts": drafts_mod.drafts_of(store), "draft_days": drafts_mod.get_settings(store)["draft_days"], "max_drafts": drafts_mod.get_settings(store)["max_drafts"]})
 
@@ -159,6 +208,11 @@ class DirectorDraftOpenView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST —
+        /api/v1/stores/<int:store_id>/editor/director/drafts/<int:pk>/open/.
+        خروجی: Response.
+        فراخوانی‌ها: access.get_store، get_object_or_404، drafts_mod.promote، Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         draft = get_object_or_404(DirectorDraft, pk=pk, store=store)
         project = drafts_mod.promote(draft)
@@ -166,9 +220,19 @@ class DirectorDraftOpenView(APIView):
 
 
 class DirectorDraftDetailView(APIView):
+    """نمای API «جزئیاتِ پیش‌نویسِ کارگردان»؛ مسیر:
+    /api/v1/stores/<int:store_id>/editor/director/drafts/<int:pk>/؛ متدها: DELETE؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE —
+        /api/v1/stores/<int:store_id>/editor/director/drafts/<int:pk>/.
+        خروجی: Response.
+        فراخوانی‌ها: access.get_store، get_object_or_404، draft.delete،
+        drafts_mod._drop_previews، Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         draft = get_object_or_404(DirectorDraft, pk=pk, store=store, project__isnull=True, promoted_at__isnull=True)
         run, job_id, sid = draft.run, draft.job_id, draft.store_id
@@ -183,10 +247,18 @@ class EditorSettingsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/editor/settings/.
+        خروجی: Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         return Response(drafts_mod.public_settings(store))
 
     def put(self, request, store_id):
+        """پاسخ به درخواستِ PUT — /api/v1/stores/<int:store_id>/editor/settings/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، drafts_mod.save_settings، Response، _err،
+        drafts_mod.public_settings.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         ai = request.data.get("ai_default")
         days = request.data.get("draft_days")
@@ -213,6 +285,10 @@ class DirectorApplyView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/editor/director/apply/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، validate_plan، store_ctx، Response، _err، apply_steps.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         data = request.data.get("data")
         steps = request.data.get("steps")
@@ -238,9 +314,17 @@ class DirectorApplyView(APIView):
 
 
 class EditorReframeView(APIView):
+    """نمای API «reframe ویرایشگر»؛ مسیر: /api/v1/stores/<int:store_id>/editor/reframe/؛ متدها:
+    POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/editor/reframe/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، Response، editor_project.describe، reframe.aspect_value،
+        _err، reframe.plan.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         ref = str(request.data.get("ref") or "")
         try:
@@ -276,6 +360,11 @@ class EditorScenesView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/editor/scenes/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، Response، editor_project.describe، _err،
+        scenes.detect_cuts.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         ref = str(request.data.get("ref") or "")
         try:
@@ -299,6 +388,11 @@ class EditorScenesView(APIView):
 
 
 def _version_dir(project: VideoProject) -> Path:
+    """پوشهٔ نسخه. (داخلی)
+    ورودی: project: VideoProject؛ خروجی: Path.
+    برمی‌گرداند: Path (settings.MEDIA_ROOT) / 'generated' / 'editing' / f'project_{project.pk}'
+    / 'versions'
+    """
     return Path(settings.MEDIA_ROOT) / "generated" / "editing" / f"project_{project.pk}" / "versions"
 
 
@@ -323,6 +417,10 @@ def snapshot(project: VideoProject, label: str = "") -> str | None:
 
 
 def _row(path: Path) -> dict | None:
+    """ردیف. (داخلی)
+    ورودی: path: Path؛ خروجی: dict | None.
+    فراخوانی‌ها: path.read_text، ops.project_length.
+    """
     try:
         d = json.loads(path.read_text(encoding="utf-8"))
         data = d.get("data") or {}
@@ -334,9 +432,18 @@ def _row(path: Path) -> dict | None:
 
 
 class ProjectVersionsView(APIView):
+    """نمای API «نسخه‌های پروژه»؛ مسیر:
+    /api/v1/stores/<int:store_id>/editor/projects/<int:pk>/versions/؛ متدها: GET، POST؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/editor/projects/<int:pk>/versions/.
+        خروجی: Response.
+        فراخوانی‌ها: access.get_store، get_object_or_404، _version_dir، Response، _row،
+        folder.glob.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         project = get_object_or_404(VideoProject, pk=pk, store=store)
         folder = _version_dir(project)
@@ -344,6 +451,12 @@ class ProjectVersionsView(APIView):
         return Response({"versions": rows})
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST —
+        /api/v1/stores/<int:store_id>/editor/projects/<int:pk>/versions/.
+        خروجی: نتیجهٔ _err | Response.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: access.get_store، get_object_or_404، snapshot،
+        Response، project.save، _err.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         project = get_object_or_404(VideoProject, pk=pk, store=store)
         data = request.data.get("data")
@@ -357,9 +470,19 @@ class ProjectVersionsView(APIView):
 
 
 class ProjectVersionRestoreView(APIView):
+    """نمای API «بازیابیِ نسخهٔ پروژه»؛ مسیر:
+    /api/v1/stores/<int:store_id>/editor/projects/<int:pk>/versions/<str:name>/؛ متدها: POST؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk, name):
+        """پاسخ به درخواستِ POST —
+        /api/v1/stores/<int:store_id>/editor/projects/<int:pk>/versions/<str:name>/.
+        خروجی: نتیجهٔ _err | Response.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: access.get_store، get_object_or_404، snapshot،
+        project.save، Response، re.fullmatch.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         project = get_object_or_404(VideoProject, pk=pk, store=store)
         if not re.fullmatch(r"\d{8}-\d{6}(-\d+)?\.json", name):

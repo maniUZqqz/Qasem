@@ -1,0 +1,46 @@
+# -*- coding: utf-8 -*-
+"""More words for the docstring generator (merged into fa_vocab.VERBS / NOUNS by docgen.py)."""
+
+VERBS = {
+    "fail": "شکست‌دادنِ", "rerun": "اجرای دوباره‌ی", "join": "پیوستنِ", "maintain": "نگه‌داریِ", "remember": "به‌خاطرسپاریِ", "settle": "تسویه‌یِ",
+    "insert": "درج", "learn": "یادگیریِ", "adopt": "به‌عهده‌گرفتنِ", "serve": "ارائه‌یِ", "enable": "فعال‌سازی", "disable": "غیرفعال‌سازی",
+    "submit": "ثبتِ", "defer": "به‌تعویق‌انداختنِ", "advance": "پیش‌بردنِ", "enter": "ورودِ", "exit": "خروجِ", "refund": "بازپرداختِ",
+    "revalidate": "اعتبارسنجیِ دوباره‌ی", "sanitize": "پاک‌سازیِ امنیتیِ", "slugify": "ساختِ شناسهٔ متنیِ", "promote": "ارتقایِ", "launch": "راه‌اندازیِ",
+    "undo": "واگردِ", "redo": "ازنوِ", "tidy": "مرتب‌سازیِ", "salvage": "نجاتِ", "polish": "پرداختِ", "regroup": "گروه‌بندیِ دوباره‌ی", "snap": "چسباندنِ",
+    "compile": "کامپایلِ", "drain": "تخلیه‌یِ", "materialize": "عینی‌سازیِ", "deepcopy": "کپیِ عمیقِ", "switch": "تعویضِ", "relay": "عبوردادنِ",
+    "transcribe": "نوشتنِ متنِ", "deliver": "تحویلِ", "append": "افزودن به انتهایِ", "withhold": "نگه‌داشتنِ", "nudge": "هل‌دادنِ", "listing": "فهرستِ",
+    "summarise": "خلاصه‌سازیِ", "summarize": "خلاصه‌سازیِ", "reload": "بارگذاریِ دوباره‌ی", "unpark": "برداشتنِ از پارکِ", "decode": "رمزگشاییِ",
+    "arm": "آماده‌کردنِ", "enroll": "ثبت‌نامِ", "preflight": "بررسیِ پیش از اجرایِ", "revoke": "ابطالِ", "grant": "اعطایِ", "assign": "تخصیصِ",
+    "convert_": "تبدیلِ", "unify": "یکپارچه‌سازیِ", "dedupe": "حذفِ تکراری‌هایِ", "dedup": "حذفِ تکراری‌هایِ", "clone": "کلون‌کردنِ", "diff": "مقایسهٔ تفاوتِ",
+}
+
+NOUNS = {
+    "genfill": "پرکردنِ هوشمند", "liquify": "مایع‌سازی", "nudge": "هل‌دادن", "listing": "فهرست", "eager": "فوری", "still": "ثابت", "fail": "شکست",
+    "rerun": "اجرای دوباره", "join": "پیوند", "blit": "کپیِ پیکسلی", "maintain": "نگه‌داری", "many": "چندین", "refusal": "امتناع", "remember": "حافظه",
+    "back": "بازگشت", "like": "شبیه", "out": "خروج", "rhu": "RHU", "develop": "ظهور", "operations": "عملیات", "autocheck": "بررسیِ خودکار", "percentile": "صدک",
+    "positions": "جایگاه‌ها", "gone": "ازدست‌رفته", "removed": "حذف‌شده", "device": "دستگاه", "devices": "دستگاه‌ها", "consumer": "مصرف‌کننده",
+    "consumers": "مصرف‌کننده‌ها", "supported": "پشتیبانی‌شده", "unsupported": "پشتیبانی‌نشده", "demand": "تقاضا", "excluded": "کنار‌گذاشته‌شده", "tehran": "تهران",
+    "waited": "انتظارکشیده", "durable": "ماندگار", "orphan": "یتیم", "orphaned": "یتیم‌شده", "timing": "زمان‌بندی", "overdue": "عقب‌افتاده", "closure": "بسته‌شدن",
+    "display": "نمایش", "missing": "ناموجود", "est": "تخمین", "since": "از", "band": "نوار", "only": "فقط", "fingerprint": "اثرِ انگشت", "vtuple": "چندتاییِ نسخه",
+    "uid": "شناسهٔ یکتا", "taken": "گرفته‌شده", "maintenance": "نگه‌داری", "pullable": "قابل‌دانلود", "ascii": "ASCII", "moment": "لحظه", "abagram": "آباگرام",
+    "metis": "متیس", "c21st": "21st", "definitions": "تعریف‌ها", "wrapper": "پوشش", "always": "همیشه", "worth": "ارزش", "queueing": "صف‌بندی", "outdated": "قدیمی",
+    "runtime": "زمان اجرا", "idle": "بی‌کار", "nightly": "شبانه", "ctl": "کنترل", "byte": "بایت", "submit": "ثبت", "desired": "مطلوب", "dt": "زمان", "guarded": "محافظت‌شده",
+    "automation": "خودکارسازی", "forecast": "پیش‌بینی", "autostart": "شروعِ خودکار", "day": "روز", "midnight": "نیمه‌شب", "resources": "منابع", "stat": "آمار",
+    "series": "سری", "qs": "کوئری‌ست", "declared": "اعلام‌شده", "power": "برق", "phase": "فاز", "advance": "پیشرفت", "awaiting": "منتظر", "holds": "نگه‌داشته‌ها",
+    "hardware": "سخت‌افزار", "completed": "تمام‌شده", "host": "میزبان", "reachable": "در‌دسترس", "timed": "زمان‌دار", "longest": "طولانی‌ترین", "minutes": "دقیقه‌ها",
+    "loaded": "بارگذاری‌شده", "enter": "ورود", "exit": "خروج", "refund": "بازپرداخت", "partial": "جزئی", "jsonable": "قابل‌تبدیل به JSON", "prerun": "پیش از اجرا",
+    "postrun": "پس از اجرا", "signals": "سیگنال‌ها", "embeddings": "امبدینگ‌ها", "recorded": "ثبت‌شده", "services": "سرویس‌ها", "fixture": "داده‌ٔ آزمون",
+    "graceful": "ملایم", "interactive": "تعاملی", "bad": "بد", "closest": "نزدیک‌ترین", "comfyui": "ComfyUI", "client": "کلاینت", "ip": "IP", "wav": "WAV",
+    "representation": "بازنمایی", "hashtags": "هشتگ‌ها", "leaks": "نشت‌ها", "similar": "مشابه", "reviewer": "بازبین", "comparable": "قابل‌مقایسه", "labelled": "برچسب‌خورده",
+    "where": "کجا", "pronunciations": "تلفظ‌ها", "glued": "چسبیده", "autoedit": "ویرایشِ خودکار", "guard": "نگهبان", "flux": "FLUX", "pause": "مکث", "pauses": "مکث‌ها",
+    "unwanted": "ناخواسته", "people": "افراد", "original": "اصلی", "owned": "مالکیت‌دار", "already": "از‌پیش", "edited": "ویرایش‌شده", "newest": "تازه‌ترین",
+    "mtime": "زمانِ تغییرِ فایل", "referenced": "ارجاع‌شده", "repeated": "تکراری", "banned": "ممنوع", "untouched": "دست‌نخورده", "scope": "دامنه", "rss": "RSS",
+    "compact": "فشرده", "gallery": "گالری", "vocab": "واژگان", "dto": "DTO", "warm": "گرم", "pal": "پالت", "unique": "یکتا", "launch": "راه‌اندازی",
+    "undo": "واگرد", "redo": "ازنو", "trans": "ترجمه", "src": "منبع", "tname": "نامِ ابزار", "canonical": "استاندارد", "reading": "خواندن", "simultaneous": "هم‌زمان",
+    "ancestors": "پدران", "fkey": "کلیدِ خارجی", "screen": "صفحه", "loop": "حلقه", "prog": "پیشرفت", "ticket": "بلیط", "shell": "پوسته", "win": "ویندوز", "bounds": "کران‌ها",
+    "regular": "منظم", "snap": "چسبیدن", "mux": "ترکیبِ صدا و تصویر", "vertical": "عمودی", "graphic": "گرافیکی", "offset": "جابه‌جایی", "watermark": "واترمارک",
+    "grabcut": "GrabCut", "existing": "موجود", "dev": "توسعه", "dtype": "نوعِ داده", "official": "رسمی", "stored": "ذخیره‌شده", "pieces": "تکه‌ها", "len": "طول",
+    "meters": "متر", "lanes": "لاین‌ها", "lane": "لاین", "peer": "همتا", "peers": "همتاها", "ratio_": "نسبت", "slider": "لغزنده", "sliders": "لغزنده‌ها", "archetype": "کهن‌الگو",
+    "archetypes": "کهن‌الگوها", "values_": "ارزش‌ها", "tonal": "تُنال", "taxonomy": "طبقه‌بندی", "spine": "ستون‌فقرات", "limbs": "اندام‌ها", "joint": "مفصل",
+    "joints": "مفصل‌ها", "hinge": "لولا", "pivot": "محور", "ik": "IK", "bone": "استخوان", "bones": "استخوان‌ها",
+}

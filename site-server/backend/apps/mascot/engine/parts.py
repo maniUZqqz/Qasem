@@ -7,6 +7,11 @@ SOURCE: ported from InstAI (maniUZqqz/Instai) instai/render/stick/parts.py @ 827
 
 شخصیت رو به راست کشیده می‌شود؛ برای رو به چپ، کلِ شخصیت آینه می‌شود (stage.py).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: expression_parts، build_rig، rig_for
+# وابسته به: mascot.engine.rig، mascot.engine.spec
+# توسط: brandchar.engine.figure، mascot.engine.compose، mascot.engine.stage
+# آزمون‌ها: mascot.tests_engine
 from __future__ import annotations
 
 from PIL import Image, ImageDraw, ImageOps
@@ -34,19 +39,34 @@ PROP_MODE = {"megaphone": "forward"}
 
 
 def expression_parts(expression: str) -> tuple[str, str, str, str]:
+    """بخش‌های expression.
+    ورودی: expression: str؛ خروجی: tuple[str, str, str, str].
+    برمی‌گرداند: _EXPR.get (expression) or _EXPR['neutral']
+    """
     return _EXPR.get(expression) or _EXPR["neutral"]
 
 
 def _canvas(w: int, h: int):
+    """بوم. (داخلی)
+    ورودی: w: int، h: int؛ خروجی: tuple (2 مقدار).
+    """
     im = Image.new("RGBA", (w * SS, h * SS), (0, 0, 0, 0))
     return im, ImageDraw.Draw(im)
 
 
 def _done(im: Image.Image, w: int, h: int) -> Image.Image:
+    """انجام‌شده. (داخلی)
+    ورودی: im: Image.Image، w: int، h: int؛ خروجی: Image.Image.
+    برمی‌گرداند: im.resize ((w * Q, h * Q), Image.LANCZOS)
+    """
     return im.resize((w * Q, h * Q), Image.LANCZOS)
 
 
 def _s(pts):
+    """تابعِ «s». (داخلی)
+    ورودی: pts؛ خروجی: list.
+    برمی‌گرداند: [(x * SS, y * SS) for (x, y) in pts]
+    """
     return [(x * SS, y * SS) for x, y in pts]
 
 
@@ -59,20 +79,36 @@ def _line(d, pts, width, fill):
 
 
 def _ell(d, box, fill=None, outline=None, width=0):
+    """تابعِ «ell». (داخلی)
+    ورودی: d، box، fill = None، outline = None، width = 0.
+    کار: d.ellipse ([v * SS for v in box], fill=fill, outline=outline, width=int (width * SS))
+    """
     d.ellipse([v * SS for v in box], fill=fill, outline=outline, width=int(width * SS))
 
 
 def _rr(d, box, r, fill=None, outline=None, width=0):
+    """تابعِ «rr». (داخلی)
+    ورودی: d، box، r، fill = None، outline = None، width = 0.
+    کار: d.rounded_rectangle ([v * SS for v in box], radius=r * SS, fill=fill, outline=outline,
+    width=int (width * SS))
+    """
     d.rounded_rectangle([v * SS for v in box], radius=r * SS, fill=fill, outline=outline, width=int(width * SS))
 
 
 def _poly(d, pts, fill=None, outline=None, width=0):
+    """چندضلعی. (داخلی)
+    ورودی: d، pts، fill = None، outline = None، width = 0.
+    """
     d.polygon(_s(pts), fill=fill, outline=outline)
     if outline and width:
         d.line(_s(pts + [pts[0]]), fill=outline, width=int(width * SS), joint="curve")
 
 
 def _head_dims(style: str) -> tuple[float, float]:
+    """dims سر. (داخلی)
+    ورودی: style: str؛ خروجی: tuple[float, float].
+    برمی‌گرداند: {'round': (78, 78), 'tall': (68, 90), 'wide': (90, 70)}[style]
+    """
     return {"round": (78, 78), "tall": (68, 90), "wide": (90, 70)}[style]
 
 
@@ -91,6 +127,11 @@ def _chest_tile(im: Image.Image, d, s: dict, logo: Image.Image, mirror: bool, cy
 
 
 def _body(s: dict, logo: Image.Image | None = None, mirror_logo: bool = False) -> Image.Image:
+    """بدن. (داخلی)
+    ورودی: s: dict، logo: Image.Image | None = None، mirror_logo: bool = False؛ خروجی:
+    Image.Image.
+    فراخوانی‌ها: _canvas، S.hex_rgba، _line، _done، _rr، _poly.
+    """
     w, h = 220, 300
     im, d = _canvas(w, h)
     c, W = S.hex_rgba(s["limb_colour"]), s["line_width"]
@@ -126,6 +167,10 @@ def _body(s: dict, logo: Image.Image | None = None, mirror_logo: bool = False) -
 
 
 def _limb(s: dict, length: float, *, hand: bool = False, foot: bool = False) -> Image.Image:
+    """اندام. (داخلی)
+    ورودی: s: dict، length: float، hand: bool = False، foot: bool = False؛ خروجی: Image.Image.
+    فراخوانی‌ها: _canvas، _line، _done، S.hex_rgba، _ell.
+    """
     w, h = 80, int(length + 36)
     im, d = _canvas(w, h)
     c, W = S.hex_rgba(s["limb_colour"]), s["line_width"]
@@ -151,6 +196,10 @@ def _thumb(s: dict) -> Image.Image:
 
 
 def _prop(s: dict, kind: str | None = None) -> Image.Image | None:
+    """ویژگی. (داخلی)
+    ورودی: s: dict، kind: str | None = None؛ خروجی: Image.Image | None.
+    فراخوانی‌ها: _canvas، _done، S.hex_rgba، _rr، _poly، _ell.
+    """
     kind = kind or s["prop"]
     if kind in ("none", "barbell"):                        # هالتر را صحنه بینِ دو دست می‌کشد (stage.py)
         return None
@@ -220,6 +269,10 @@ def _prop(s: dict, kind: str | None = None) -> Image.Image | None:
 # ------------------------------------------------------------------ سر و چهره
 
 def _head(s: dict) -> Image.Image:
+    """سر. (داخلی)
+    ورودی: s: dict؛ خروجی: Image.Image.
+    فراخوانی‌ها: _canvas، _head_dims، S.hex_rgba، _ell، _done، _line.
+    """
     w, h = 230, 230
     im, d = _canvas(w, h)
     rx, ry = _head_dims(s["head_style"])
@@ -264,6 +317,10 @@ def _head(s: dict) -> Image.Image:
 
 
 def _eyes(s: dict, kind: str) -> Image.Image:
+    """چشم‌ها. (داخلی)
+    ورودی: s: dict، kind: str؛ خروجی: Image.Image.
+    فراخوانی‌ها: _canvas، S.hex_rgba، _done، _ell، d.arc، d.rectangle.
+    """
     w, h = 160, 56
     im, d = _canvas(w, h)
     oc = S.hex_rgba(s["outline"])
@@ -296,6 +353,10 @@ def _eyes(s: dict, kind: str) -> Image.Image:
 
 
 def _brows(s: dict, kind: str) -> Image.Image:
+    """تابعِ «brows». (داخلی)
+    ورودی: s: dict، kind: str؛ خروجی: Image.Image.
+    فراخوانی‌ها: _canvas، S.hex_rgba، _done، _line.
+    """
     w, h = 170, 40
     im, d = _canvas(w, h)
     c = S.hex_rgba(s["outline"])
@@ -311,6 +372,10 @@ def _brows(s: dict, kind: str) -> Image.Image:
 
 
 def _mouth(s: dict, shape: str, variant: str = "flat") -> Image.Image:
+    """دهان. (داخلی)
+    ورودی: s: dict، shape: str، variant: str = «flat»؛ خروجی: Image.Image.
+    فراخوانی‌ها: _canvas، _done، S.hex_rgba، d.arc، _line، _ell.
+    """
     w, h = 110, 70
     im, d = _canvas(w, h)
     oc, red, white = S.hex_rgba(s["outline"]), S.hex_rgba("#9b2c3a"), S.hex_rgba("#ffffff")
@@ -350,6 +415,10 @@ def _mouth(s: dict, shape: str, variant: str = "flat") -> Image.Image:
 
 
 def _glasses(s: dict) -> Image.Image:
+    """تابعِ «glasses». (داخلی)
+    ورودی: s: dict؛ خروجی: Image.Image.
+    فراخوانی‌ها: _canvas، S.hex_rgba، _line، _done، _ell.
+    """
     w, h = 190, 70
     im, d = _canvas(w, h)
     c = S.hex_rgba(s["extra_colour"])
@@ -362,6 +431,10 @@ def _glasses(s: dict) -> Image.Image:
 # ------------------------------------------------------------------ the rig
 
 def _logo_key(logo: Image.Image | None) -> str:
+    """کلیدِ لوگو. (داخلی)
+    ورودی: logo: Image.Image | None؛ خروجی: str.
+    فراخوانی‌ها: resize، hexdigest، logo.convert، hashlib.sha1.
+    """
     if logo is None:
         return ""
     import hashlib
@@ -395,6 +468,9 @@ def build_rig(spec: dict, expression: str = "neutral", *, logo: Image.Image | No
         pics["prop"] = prop_img
 
     def P(name, pivot, pos, z, parent, group=None, state=None) -> Part:
+        """تابعِ «p». (تودرتو)
+        ورودی: name، pivot، pos، z، parent، group = None، state = None؛ خروجی: Part.
+        """
         return Part(name=name, image=pics.get(name), pivot=tuple(pivot), pos=tuple(pos), z=z, parent=parent, group=group, state=state)
 
     rig = Rig(size=DESIGN, anchor=ANCHOR)

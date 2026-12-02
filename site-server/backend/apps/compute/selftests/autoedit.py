@@ -13,6 +13,9 @@
 هر دو فقط وقتی اجرا می‌شوند که عاملِ گره همهٔ نوع‌کارهایی را که تدوینِ خودکار به کار می‌برد اعلام کرده باشد (`PIPELINE_KINDS`)؛ وگرنه «ردشده» با نامِ آنچه کم است
 (آزمونِ نیمه‌کاره‌ای که به‌خاطرِ عاملِ قدیمی رد شود بی‌معنی است).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: compute.models، compute.selftests.asr، compute.services، compute.transfer، services.editing،
+# services.editing.captions، services.editing.noderender و 1 مورد دیگر
 from __future__ import annotations
 
 import logging
@@ -30,12 +33,18 @@ MIX_BUDGET_S = 900
 
 
 def _st():
+    """ساختار. (داخلی)
+    خروجی: مقدارِ selftest_autoedit.
+    """
     from services.editing import selftest_autoedit
 
     return selftest_autoedit
 
 
 def _pipeline_available(node):
+    """در دسترسِ pipeline. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    """
     kinds = (node.capabilities or {}).get("kinds")
     if not isinstance(kinds, list):
         return False, "عاملِ این سرور قدیمی است (۲٫۱۱ به بعد لازم است)"
@@ -46,6 +55,10 @@ def _pipeline_available(node):
 
 
 def _render_available(node):
+    """رندرِ در دسترس. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: _pipeline_available.
+    """
     ok, why = _pipeline_available(node)
     if not ok:
         return ok, why
@@ -59,11 +72,18 @@ def _render_available(node):
 
 
 def _speech(ctx):
+    """گفتار. (داخلی)
+    ورودی: ctx.
+    """
     job = ctx.job("tts_piper")
     return ctx.read_output(job, "speech.wav") if job else None
 
 
 def build_words(ctx):
+    """ساختِ کلمه‌ها.
+    ورودی: ctx؛ خروجی: None | نتیجهٔ Spec.
+    فراخوانی‌ها: _speech، Spec، captions.whisper_payload.
+    """
     raw = _speech(ctx)
     if not raw:
         return None
@@ -73,6 +93,11 @@ def build_words(ctx):
 
 
 def check_words(ctx, job):
+    """بررسیِ کلمه‌ها.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.read_json، ctx.meta، check_words، Verdict.passed، Verdict.failed،
+    captions.words_from_asr.
+    """
     from services.editing import captions
 
     from .asr import EXPECTED
@@ -92,6 +117,10 @@ def check_words(ctx, job):
 
 
 def _work_root() -> Path:
+    """ریشهٔ کار. (داخلی)
+    خروجی: Path.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: root.mkdir، SV.data_root.
+    """
     from .. import services as SV
 
     root = SV.data_root() / "selftest-autoedit"
@@ -100,10 +129,18 @@ def _work_root() -> Path:
 
 
 def _state(ctx) -> dict:
+    """وضعیت. (داخلی)
+    ورودی: ctx؛ خروجی: dict.
+    """
     return dict(((ctx.result.extra if ctx.result is not None else None) or {}).get("autoedit_mix") or {})
 
 
 def _start_mix(ctx) -> Verdict:
+    """شروعِ میکس. (داخلی)
+    ورودی: ctx؛ خروجی: Verdict.
+    اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ افزودن به صفِ پردازش (compute)؛ فراخوانی‌ها:
+    _st، Verdict.waiting، _work_root، ST.make_media، noderender.build، SV.enqueue.
+    """
     from services.editing import noderender
 
     from .. import services as SV
@@ -129,6 +166,11 @@ def _start_mix(ctx) -> Verdict:
 
 
 def virtual_mix(ctx) -> Verdict:
+    """میکسِ مجازی.
+    ورودی: ctx؛ خروجی: Verdict.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: ComputeJob؛ فراخوانی‌ها: _state، ctx.output_path،
+    ctx.meta، Verdict.passed، _start_mix، Verdict.failed.
+    """
     from ..models import ComputeJob
 
     st = _state(ctx)
@@ -165,6 +207,10 @@ register(SelfTest(key="autoedit_words", label="تدوینِ خودکار: کلم
                   check=check_words, available=_pipeline_available, after=("tts_piper",), order=72,
                   describe="برشِ روی مرزِ کلمه، دوباره‌گویی و زیرنویسِ خودکار روی زمانِ کلمه‌ها ایستاده است"))
 def build_words_large(ctx):
+    """ساختِ large کلمه‌ها.
+    ورودی: ctx؛ خروجی: None | نتیجهٔ Spec.
+    فراخوانی‌ها: _speech، Spec.
+    """
     raw = _speech(ctx)
     if not raw:
         return None
@@ -184,6 +230,10 @@ def check_words_large(ctx, job):
 
 
 def _large_available(node):
+    """در دسترسِ large. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: _pipeline_available.
+    """
     ok, why = _pipeline_available(node)
     if not ok:
         return ok, why
@@ -220,6 +270,10 @@ def check_words_auto(ctx, job):
 
 
 def _auto_language_available(node):
+    """خودکارِ در دسترسِ زبان. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: _pipeline_available.
+    """
     ok, why = _pipeline_available(node)
     if not ok:
         return ok, why

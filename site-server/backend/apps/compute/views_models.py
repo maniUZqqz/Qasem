@@ -3,6 +3,10 @@
 
 دانلود از همان مسیرِ همیشگی: POST /api/v1/compute/nodes/<id>/models/download/ {packages, when}.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: models_listing، models_auto
+# وابسته به: compute.auto_models، compute.model_packages
+# توسط: compute.urls
 from rest_framework import permissions
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
@@ -13,6 +17,10 @@ from . import auto_models, model_packages
 @api_view(["GET"])
 @permission_classes([permissions.IsAdminUser])
 def models_listing(request):
+    """نمای API (تابعی) — متدها: GET: فهرستِ مدل‌ها. مسیر: /api/v1/compute/models/.
+    ورودی: request؛ خروجی: Response.
+    برمی‌گرداند: Response (model_packages.listing ())
+    """
     return Response(model_packages.listing())
 
 

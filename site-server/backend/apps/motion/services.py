@@ -1,4 +1,12 @@
 """منطقِ «استودیوی موشن»: ساختنِ رندر، فرستادن به گرهٔ پردازش یا رندرِ سایت، پیگیری و ثبتِ ویدیو در رسانهٔ فروشگاه."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: MotionError، node_status، choose_target، attach_style، materialize، preview_payload، build_job، create،
+# brand_with_defaults و 12 مورد دیگر
+# وابسته به: compute، compute.models، compute.services، content.models، motion.assets، motion.catalog، motion.custom و
+# 10 مورد دیگر
+# توسط: mktplan.producers، mktplan.runner، motion.director_bridge، motion.pipeline، motion.plans، motion.qa_browser،
+# motion.tasks و 3 مورد دیگر
+# آزمون‌ها: motion.tests_api، motion.tests_custom، motion.tests_director_motion، motion.tests_e2e2 و 3 مورد دیگر
 from __future__ import annotations
 
 import json
@@ -33,6 +41,10 @@ class MotionError(ValueError):
 # ───────────────────────────────────────────── node / site status
 
 def node_status() -> dict:
+    """وضعیتِ گره.
+    خروجی: dict.
+    مدل‌ها: ComputeNode؛ فراخوانی‌ها: n.has.
+    """
     nodes = list(ComputeNode.objects.filter(enabled=True))
     capable = [n for n in nodes if n.has(CAPABILITY)]
     online_capable = [n for n in capable if n.online]
@@ -79,6 +91,9 @@ def choose_target(requested: str | None) -> str:
 # ───────────────────────────────────────────── building the job
 
 def _slug(s: str) -> str:
+    """شناسهٔ متنی. (داخلی)
+    ورودی: s: str؛ خروجی: str.
+    """
     s = re.sub(r"[^\w؀-ۿ-]+", "-", s or "").strip("-")
     return (s or "motion")[:40]
 
@@ -124,6 +139,9 @@ def materialize(store, spec: dict) -> tuple[dict, dict[str, tuple[bytes, str]]]:
 
 
 def _deepcopy(o):
+    """کپیِ عمیق. (داخلی)
+    ورودی: o؛ خروجی: نتیجهٔ loads.
+    """
     import json
 
     return json.loads(json.dumps(o))
@@ -175,6 +193,12 @@ def build_job(render: MotionRender) -> tuple[dict, dict[str, tuple[bytes, str]]]
 def create(store, user, *, mode: str, title: str = "", spec: dict | None = None, code: str = "", quality: str = "",
            target: str | None = None, fps: int | None = None, size: tuple[int, int] | None = None, plan=None, qa: bool = True,
            critique: bool = False, prepare: bool = True) -> MotionRender:
+    """ایجاد.
+    ورودی: store، user، mode: str، title: str = «»، spec: dict | None = None، code: str = «»،
+    quality: str = «»، …؛ خروجی: MotionRender.
+    اثر: نوشتن در دیتابیس؛ خطا: MotionError؛ فراخوانی‌ها: choose_target، row.save، MotionRender،
+    attach_style، brand_with_defaults، safety.scan.
+    """
     target = choose_target(target)
     max_total = specs.MAX_TOTAL_S_SITE if target == MotionRender.Target.SITE else specs.MAX_TOTAL_S_NODE
     quality = quality if quality in specs.QUALITY else specs.DEFAULT_QUALITY
@@ -216,6 +240,9 @@ def brand_with_defaults(store, brand: dict | None) -> dict:
 
 
 def _default_title(spec: dict) -> str:
+    """عنوانِ پیش‌فرض. (داخلی)
+    ورودی: spec: dict؛ خروجی: str.
+    """
     st = catalog.get(spec["style"]) or {}
     first = spec["scenes"][0]
     base = first.get("title") or first.get("name") or first.get("text") or st.get("name_fa", "")
@@ -274,6 +301,10 @@ def switch_to_site(render: MotionRender) -> MotionRender:
 # ───────────────────────────────────────────── following a render
 
 def fail(render: MotionRender, message: str) -> MotionRender:
+    """شکست‌دادن.
+    ورودی: render: MotionRender، message: str؛ خروجی: MotionRender.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: render.save.
+    """
     render.state = MotionRender.State.FAILED
     render.error = message[:2000]
     render.message = "ناموفق"
@@ -283,6 +314,10 @@ def fail(render: MotionRender, message: str) -> MotionRender:
 
 
 def cancel(render: MotionRender) -> MotionRender:
+    """لغو.
+    ورودی: render: MotionRender؛ خروجی: MotionRender.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeJob؛ فراخوانی‌ها: render.save، CS.cancel.
+    """
     if render.state not in MotionRender.ACTIVE:
         return render
     if render.job_uid:
@@ -329,6 +364,10 @@ def refresh(render: MotionRender) -> bool:
 
 
 def finalize_from_job(render: MotionRender, job: ComputeJob) -> bool:
+    """نهایی‌سازی از کار.
+    ورودی: render: MotionRender، job: ComputeJob؛ خروجی: bool.
+    فراخوانی‌ها: CS.output_path، fail، finalize، logger.exception، out.stat.
+    """
     out = CS.output_path(job, "out.mp4")
     if not out.is_file() or out.stat().st_size < 1000:
         fail(render, "سرورِ پردازش کار را تمام‌شده گزارش کرد ولی ویدیو نرسید.")
@@ -343,6 +382,10 @@ def finalize_from_job(render: MotionRender, job: ComputeJob) -> bool:
 
 
 def _probe(path: Path) -> dict:
+    """کاوش. (داخلی)
+    ورودی: path: Path؛ خروجی: dict.
+    فراخوانی‌ها: ff.probe_video.
+    """
     from services.video import ffmpeg as ff
 
     try:
@@ -353,6 +396,11 @@ def _probe(path: Path) -> dict:
 
 
 def _poster(src: Path, dest: Path, at: float) -> bool:
+    """پوستر. (داخلی)
+    ورودی: src: Path، dest: Path، at: float؛ خروجی: bool.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ اجرای برنامهٔ بیرونی (ffmpeg)؛ فراخوانی‌ها: parent.mkdir،
+    subprocess.run، shutil.which.
+    """
     try:
         from services.video.ffmpeg import FFMPEG
     except Exception:  # noqa: BLE001
@@ -439,6 +487,11 @@ def render_on_site(render: MotionRender, on_wait=None) -> MotionRender:
         return render
 
     def cancelled() -> bool:
+        """لغوشده. (تودرتو)
+        خروجی: bool.
+        برمی‌گرداند: MotionRender.objects.filter (pk=render.pk,
+        state=MotionRender.State.CANCELLED).exists ()
+        """
         return MotionRender.objects.filter(pk=render.pk, state=MotionRender.State.CANCELLED).exists()
 
     lock = runner.SiteLock()
@@ -472,6 +525,10 @@ def render_on_site(render: MotionRender, on_wait=None) -> MotionRender:
             last = [0.0]
 
             def on_progress(ev):
+                """روی پیشرفت. (تودرتو)
+                ورودی: ev.
+                اثر: نوشتن در دیتابیس؛ مدل‌ها: MotionRender.
+                """
                 p = float(ev.get("progress") or 0)
                 if p - last[0] >= 0.02:
                     last[0] = p
@@ -500,6 +557,10 @@ def render_on_site(render: MotionRender, on_wait=None) -> MotionRender:
 # ───────────────────────────────────────────── JSON for the panel
 
 def video_url(render: MotionRender) -> str | None:
+    """نشانیِ ویدیو.
+    ورودی: render: MotionRender؛ خروجی: str | None.
+    مدل‌ها: UploadedVideo.
+    """
     if not render.video_id:
         return None
     from apps.content.models import UploadedVideo
@@ -511,6 +572,11 @@ def video_url(render: MotionRender) -> str | None:
 
 
 def render_dict(r: MotionRender) -> dict:
+    """رندرِ دیکشنری.
+    ورودی: r: MotionRender؛ خروجی: dict.
+    فراخوانی‌ها: r.get_mode_display، r.get_state_display، r.get_target_display، video_url،
+    qa_public، assets.media_url.
+    """
     st = catalog.get(r.style) if r.style else None
     return {
         "id": r.pk, "mode": r.mode, "mode_label": r.get_mode_display(), "title": r.title, "style": r.style,

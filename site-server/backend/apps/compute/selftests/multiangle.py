@@ -8,6 +8,9 @@ KIND = "multiangle.selftest"
 
 
 def _available(node):
+    """در دسترس. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    """
     kinds = (node.capabilities or {}).get("kinds")
     if isinstance(kinds, list) and KIND in kinds:
         return True, ""
@@ -15,10 +18,17 @@ def _available(node):
 
 
 def build(ctx):
+    """ساخت.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     return Spec(KIND, {"selftest": True}, timeout_s=1500)
 
 
 def check(ctx, job):
+    """بررسی.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.read_json، Verdict.failed، Verdict.passed.
+    """
     rep = ctx.read_json(job, "selftest.json")
     if not isinstance(rep, dict):
         return Verdict.failed("selftest.json از گره نرسید")

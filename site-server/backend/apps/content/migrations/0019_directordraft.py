@@ -1,8 +1,11 @@
+"""مایگریشنِ Django «0019_directordraft» از اپِ content: ایجادِ مدلِ DirectorDraft."""
+
 import django.db.models.deletion
 from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
+    """کلاسِ «migration» (زیرکلاسِ migrations.Migration)؛ ویژگی‌ها: dependencies، operations."""
 
     dependencies = [
         ("stores", "0001_initial"),

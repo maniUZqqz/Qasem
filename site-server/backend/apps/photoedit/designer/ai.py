@@ -7,6 +7,13 @@
 هر جواب سخت‌گیرانه وارسی می‌شود (کلیدِ ناشناخته دور، مقدار در بازه). اگر هوشِ مصنوعی در دسترس نبود ``AIUnavailable`` با دلیلِ
 فارسی برمی‌خیزد و فراخواننده بدونِ آن ادامه می‌دهد (و به کاربر می‌گوید کدام بخش به هوش مصنوعی نیاز داشت).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: AIUnavailable، clean_reason، validate_plan_reply، plan_with_ai، validate_critic_reply، critique_with_ai،
+# apply_fixes
+# وابسته به: photoedit.designer.colorx، photoedit.designer.grid، photoedit.designer.recipes،
+# photoedit.designer.toolspec، photoedit.smart
+# توسط: photoedit.designer.engine
+# آزمون‌ها: photoedit.tests_designer
 from __future__ import annotations
 
 import base64
@@ -44,6 +51,11 @@ def clean_reason(text) -> str:
 
 
 def _b64(img) -> str:
+    """تابعِ «b64». (داخلی)
+    ورودی: img؛ خروجی: str.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: img.convert، im.thumbnail، io.BytesIO، im.save،
+    base64.b64encode، buf.getvalue.
+    """
     im = img.convert("RGB")
     im.thumbnail((IMAGE_SIDE, IMAGE_SIDE))
     buf = io.BytesIO()
@@ -68,6 +80,10 @@ def _ask(store, prompt: str, image, timeout: int) -> tuple[dict, dict]:
 # ───────────────────────────── برنامه‌ریز
 
 def _plan_prompt(brief: dict, an_public: dict, store_name: str) -> str:
+    """پرامپتِ برنامه. (داخلی)
+    ورودی: brief: dict، an_public: dict، store_name: str؛ خروجی: str.
+    فراخوانی‌ها: toolspec.prompt_catalog.
+    """
     recs = "\n".join(f"- {k}: {v['title']} — {v['help']}" for k, v in recipes.RECIPES.items())
     pal = ", ".join(f"{p['hex']} ({p['name']}, {int(p['share'] * 100)}%)" for p in an_public["palette"][:4])
     return (
@@ -139,6 +155,10 @@ def plan_with_ai(store, image, brief: dict, an_public: dict) -> tuple[dict, dict
 # ───────────────────────────── منتقد
 
 def _rubric(fmt: str) -> str:
+    """تابعِ «rubric». (داخلی)
+    ورودی: fmt: str؛ خروجی: str.
+    فراخوانی‌ها: grid.safe_rect.
+    """
     safe = grid.safe_rect(fmt)
     zone = ("Story safe zones: keep important content out of the top 14% and bottom 20% (Instagram UI)."
             if fmt == "story" else f"Keep text inside a safe margin (~{int(safe[0] * 100)}% sides, ~{int(safe[1] * 100)}% top/bottom).")
@@ -154,6 +174,10 @@ def _rubric(fmt: str) -> str:
 
 
 def _critic_prompt(brief: dict, summary: dict, fmt: str) -> str:
+    """پرامپتِ منتقد. (داخلی)
+    ورودی: brief: dict، summary: dict، fmt: str؛ خروجی: str.
+    فراخوانی‌ها: _rubric.
+    """
     steps = "\n".join(f"- id={s['id']} tool={s['tool']} «{s['title']}» params={json.dumps({k: v for k, v in s['params'].items() if v not in ('', None, False, {}, [])}, ensure_ascii=False)}"
                       for s in summary["steps"] if s["on"])
     return (
@@ -171,6 +195,10 @@ def _critic_prompt(brief: dict, summary: dict, fmt: str) -> str:
 
 
 def validate_critic_reply(parsed) -> dict | None:
+    """اعتبارسنجیِ پاسخِ منتقد.
+    ورودی: parsed؛ خروجی: dict | None.
+    فراخوانی‌ها: smart._num، smart.clean_notes.
+    """
     if not isinstance(parsed, dict):
         return None
     sc_in = parsed.get("scores") if isinstance(parsed.get("scores"), dict) else {}
@@ -193,6 +221,10 @@ def validate_critic_reply(parsed) -> dict | None:
 
 
 def critique_with_ai(store, image, brief: dict, summary: dict, fmt: str) -> tuple[dict, dict]:
+    """نقد با هوش مصنوعی.
+    ورودی: store، image، brief: dict، summary: dict، fmt: str؛ خروجی: tuple[dict, dict].
+    خطا: AIUnavailable؛ فراخوانی‌ها: _ask، validate_critic_reply، _critic_prompt، AIUnavailable.
+    """
     parsed, meta = _ask(store, _critic_prompt(brief, summary, fmt), image, CRITIC_TIMEOUT)
     out = validate_critic_reply(parsed)
     if out is None:

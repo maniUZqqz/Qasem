@@ -6,6 +6,9 @@ Those two are worth naming, because everything else here is bookkeeping:
   approved.
 * RENDERING → RENDERING would spend the GPU minutes twice.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: TableTests، AdvanceTests، RestartSurvivalTests
+# وابسته به: jobs.machine، jobs.models، jobs.staleness، stores.models
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase
 
@@ -16,6 +19,7 @@ from .models import Job
 
 
 class TableTests(SimpleTestCase):
+    """گروهِ آزمون‌های «table» — 8 آزمون."""
     def test_the_roadmap_chain_is_walkable_end_to_end(self):
         """ROADMAP §11 phase 20 draws one path. It has to actually exist."""
         chain = [
@@ -30,13 +34,16 @@ class TableTests(SimpleTestCase):
             )
 
     def test_approval_cannot_be_skipped(self):
+        """آزمون: approval cannot be skipped."""
         self.assertFalse(machine.can(machine.WAITING_APPROVAL, machine.COMPLETED))
         self.assertFalse(machine.can(machine.WAITING_APPROVAL, machine.RENDERING))
 
     def test_a_job_cannot_re_enter_rendering(self):
+        """آزمون: a job cannot re enter rendering."""
         self.assertFalse(machine.can(machine.RENDERING, machine.RENDERING))
 
     def test_anything_can_fail_or_be_cancelled(self):
+        """آزمون: anything can fail or be cancelled."""
         for state in (machine.QUEUED, machine.PROCESSING, machine.PREVIEW,
                       machine.WAITING_APPROVAL, machine.APPROVED,
                       machine.RENDERING, machine.QC):
@@ -44,6 +51,7 @@ class TableTests(SimpleTestCase):
             self.assertTrue(machine.can(state, machine.CANCELLED))
 
     def test_nothing_leaves_a_terminal_state(self):
+        """آزمون: nothing leaves a terminal state."""
         for state in machine.TERMINAL:
             self.assertEqual(machine.allowed(state), frozenset())
             self.assertFalse(machine.can(state, machine.PROCESSING))
@@ -63,21 +71,28 @@ class TableTests(SimpleTestCase):
         self.assertTrue(machine.can(machine.QUEUED, machine.RUNNING))
 
     def test_every_state_has_a_persian_label(self):
+        """آزمون: every state has a persian label."""
         for state in list(machine.ACTIVE) + list(machine.TERMINAL):
             self.assertNotEqual(machine.label(state), state, f"«{state}» ترجمه ندارد")
 
 
 class AdvanceTests(TestCase):
+    """گروهِ آزمون‌های «پیشرفت» — 7 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         owner = User.objects.create_user("machine-owner", password="x")
         self.store = Store.objects.create(owner=owner, name="فروشگاه ماشین حالت")
 
     def _job(self, state=Job.State.QUEUED):
+        """کار. (داخلی)
+        ورودی: state = Job.State.QUEUED؛ خروجی: نتیجهٔ create.
+        """
         return Job.objects.create(
             store=self.store, type=Job.Type.VIDEO_GENERATION, state=state,
         )
 
     def test_a_legal_move_is_saved(self):
+        """آزمون: a legal move is saved."""
         job = self._job()
         job.advance(Job.State.PROCESSING, label="شروع شد")
         job.refresh_from_db()
@@ -85,6 +100,7 @@ class AdvanceTests(TestCase):
         self.assertEqual(job.current_step_label, "شروع شد")
 
     def test_an_illegal_move_raises_and_changes_nothing(self):
+        """آزمون: an illegal move raises and changes nothing."""
         job = self._job(Job.State.WAITING_APPROVAL)
         with self.assertRaises(machine.IllegalTransition):
             job.advance(Job.State.COMPLETED)
@@ -92,12 +108,14 @@ class AdvanceTests(TestCase):
         self.assertEqual(job.state, Job.State.WAITING_APPROVAL)
 
     def test_the_preview_payload_travels_with_the_move(self):
+        """آزمون: the preview payload travels with the move."""
         job = self._job(Job.State.PROCESSING)
         job.advance(Job.State.PREVIEW, preview={"segment_index": 1})
         job.refresh_from_db()
         self.assertEqual(job.preview["segment_index"], 1)
 
     def test_awaiting_human_is_derived_not_guessed(self):
+        """آزمون: awaiting human is derived not guessed."""
         self.assertTrue(self._job(Job.State.WAITING_APPROVAL).awaiting_human)
         self.assertFalse(self._job(Job.State.RENDERING).awaiting_human)
 
@@ -108,6 +126,7 @@ class AdvanceTests(TestCase):
         self.assertTrue(job.cancel_pending())
 
     def test_a_finished_job_cannot_be_asked_to_stop(self):
+        """آزمون: a finished job cannot be asked to stop."""
         job = self._job(Job.State.COMPLETED)
         self.assertFalse(job.request_cancel())
         self.assertFalse(job.cancel_pending())
@@ -129,15 +148,20 @@ class RestartSurvivalTests(TestCase):
     """
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         owner = User.objects.create_user("restart-owner", password="x")
         self.store = Store.objects.create(owner=owner, name="فروشگاه ری‌استارت")
 
     def _job(self, state):
+        """کار. (داخلی)
+        ورودی: state؛ خروجی: نتیجهٔ create.
+        """
         return Job.objects.create(
             store=self.store, type=Job.Type.VIDEO_GENERATION, state=state,
         )
 
     def test_a_parked_job_survives(self):
+        """آزمون: a parked job survives."""
         from django.test import override_settings
 
         from . import staleness

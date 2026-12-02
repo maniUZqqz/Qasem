@@ -35,6 +35,11 @@ under mild success.
 costs no thread. That is a deployment-wide change to make deliberately, not a
 side effect of adding a progress bar; `deploy/README.md` records it.)
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: EventStreamRenderer، JobStreamView، max_streams، open_stream_count، job_events
+# وابسته به: jobs.machine، jobs.models، jobs.serializers، stores، stores.access
+# توسط: jobs.urls
+# آزمون‌ها: jobs.tests_stream
 from __future__ import annotations
 
 import json
@@ -64,10 +69,18 @@ _stream_lock = threading.Lock()
 
 
 def max_streams() -> int:
+    """جریان‌های بیشینه.
+    خروجی: int.
+    برمی‌گرداند: int (settings.UPMARKET_AI.get ('MAX_SSE_STREAMS', 4))
+    """
     return int(settings.UPMARKET_AI.get("MAX_SSE_STREAMS", 4))
 
 
 def _acquire() -> bool:
+    """گرفتنِ قفل. (داخلی)
+    خروجی: bool.
+    فراخوانی‌ها: max_streams.
+    """
     global _open_streams
     with _stream_lock:
         if _open_streams >= max_streams():
@@ -77,12 +90,17 @@ def _acquire() -> bool:
 
 
 def _release() -> None:
+    """آزادسازی. (داخلی)"""
     global _open_streams
     with _stream_lock:
         _open_streams = max(0, _open_streams - 1)
 
 
 def open_stream_count() -> int:
+    """باز کردنِ تعدادِ جریان.
+    خروجی: int.
+    برمی‌گرداند: _open_streams
+    """
     return _open_streams
 
 #: How often the server looks at the row. Faster than the old client poll
@@ -99,6 +117,9 @@ HEARTBEAT_SECONDS = 20
 
 
 def _event(name: str, payload: dict) -> str:
+    """رویداد. (داخلی)
+    ورودی: name: str، payload: dict؛ خروجی: str.
+    """
     return f"event: {name}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
@@ -124,6 +145,10 @@ def job_events(job_id: int, user):
 
 
 def _tick(job_id: int, started: float, last_payload, last_sent):
+    """یک نوبتِ. (داخلی)
+    ورودی: job_id: int، started: float، last_payload، last_sent؛ خروجی: generator.
+    اثر: انتظار (sleep)؛ مدل‌ها: Job؛ فراخوانی‌ها: JobSerializer، logger.info، _event.
+    """
     while True:
         try:
             job = Job.objects.filter(pk=job_id).first()
@@ -186,6 +211,10 @@ class EventStreamRenderer(BaseRenderer):
     charset = "utf-8"
 
     def render(self, data, accepted_media_type=None, renderer_context=None):
+        """رندر.
+        ورودی: data، accepted_media_type = None، renderer_context = None؛ خروجی: مقدارِ data.
+        برمی‌گرداند: data
+        """
         return data
 
 
@@ -196,6 +225,11 @@ class JobStreamView(APIView):
     renderer_classes = [EventStreamRenderer, JSONRenderer]
 
     def get(self, request, pk):
+        """پاسخ به درخواستِ GET — /api/v1/jobs/<int:pk>/stream/.
+        خروجی: Response | مقدارِ response.
+        مدل‌ها: Job؛ خطا: Http404؛ فراخوانی‌ها: StreamingHttpResponse، Http404، _acquire،
+        logger.info، JsonResponse، job_events.
+        """
         job = Job.objects.filter(
             store__in=access.stores_for(request.user), pk=pk
         ).first()

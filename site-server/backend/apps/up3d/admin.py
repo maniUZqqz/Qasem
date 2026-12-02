@@ -1,3 +1,12 @@
+"""ثبتِ مدل‌های اپِ «up3d» در ادمینِ جنگو (/admin/): AiSettings، Project، SceneVersion، Job،
+Worker، Upload.
+
+نقشهٔ فایل (خودکار):
+اجزای اصلی: AiSettingsForm، AiSettingsAdmin، ProjectAdmin، SceneVersionAdmin، JobAdmin،
+WorkerAdmin، UploadAdmin
+وابسته به: up3d.models
+"""
+
 from django import forms
 from django.contrib import admin, messages
 from django.utils.html import format_html
@@ -6,16 +15,21 @@ from .models import AiSettings, Job, Project, SceneVersion, Upload, Worker
 
 
 class AiSettingsForm(forms.ModelForm):
+    """فرمِ جنگو «form تنظیماتِ هوش مصنوعی»."""
     api_key = forms.CharField(label='کلید (توکن)', required=False, widget=forms.PasswordInput(render_value=True))
     tts_api_key = forms.CharField(label='کلیدِ صدا (اختیاری)', required=False, widget=forms.PasswordInput(render_value=True))
 
     class Meta:
+        """تنظیماتِ Django برای «AiSettingsForm»: model، fields."""
         model = AiSettings
         fields = '__all__'
 
 
 @admin.register(AiSettings)
 class AiSettingsAdmin(admin.ModelAdmin):
+    """پیکربندیِ ادمینِ جنگو برای «تنظیماتِ هوش مصنوعی» (register (AiSettings))؛ ستون‌ها: __str__،
+    enabled، model، base_url، tts_enabled، tts_model، updated.
+    """
     name_en = "3D AI settings"
     description = ("کارگردانِ هوشِ مصنوعی و صدای ویدیوی سه‌بعدی (مدلِ متن و TTS). خالی باشد، از کلیدِ سراسریِ "
                    "محصول (AI_API_* در .env) استفاده می‌شود.")
@@ -26,13 +40,26 @@ class AiSettingsAdmin(admin.ModelAdmin):
                  ('صدا (TTS)', {'fields': ('tts_enabled', 'tts_model', 'tts_base_url', 'tts_api_key')}))
 
     def has_add_permission(self, request):
+        """آیا «دسترسیِ افزودن» وجود دارد؟
+        ورودی: request.
+        برمی‌گرداند: not AiSettings.objects.exists ()
+        """
         return not AiSettings.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
+        """آیا «دسترسیِ حذف» وجود دارد؟
+        ورودی: request، obj = None؛ خروجی: bool.
+        برمی‌گرداند: False
+        """
         return False
 
     @admin.action(description='آزمونِ اتصال (متن + صدا)')
     def test_connection(self, request, queryset):
+        """آزمونِ connection.
+        ورودی: request، queryset.
+        فراخوانی‌ها: admin.action، director._chat، self.message_user، tts.synthesize، s.llm،
+        default.
+        """
         from up3d import director, tts
         from up3d.assets import registry
         s = AiSettings.get()
@@ -50,6 +77,9 @@ class AiSettingsAdmin(admin.ModelAdmin):
 
 @admin.register(Project)
 class ProjectAdmin(admin.ModelAdmin):
+    """پیکربندیِ ادمینِ جنگو برای «پروژه» (register (Project))؛ ستون‌ها: id، title، current، owner،
+    created، updated.
+    """
     name_en = "3D video projects"
     description = "هر پروژه یک ویدیوی تبلیغاتیِ سه‌بعدی است: خلاصهٔ کار، نسخه‌های صحنه و کارهای رندرش."
     list_display = ('id', 'title', 'current', 'owner', 'created', 'updated')
@@ -61,6 +91,9 @@ class ProjectAdmin(admin.ModelAdmin):
 
 @admin.register(SceneVersion)
 class SceneVersionAdmin(admin.ModelAdmin):
+    """پیکربندیِ ادمینِ جنگو برای «نسخهٔ صحنه» (register (SceneVersion))؛ ستون‌ها: id، project،
+    number، source، valid، created.
+    """
     name_en = "Scene versions"
     description = "سندِ صحنه (JSON) در هر بار ویرایش یک نسخهٔ تازه می‌گیرد؛ «معتبر» یعنی از وارسی گذشته است."
     list_display = ('id', 'project', 'number', 'source', 'valid', 'created')
@@ -72,6 +105,9 @@ class SceneVersionAdmin(admin.ModelAdmin):
 
 @admin.register(Job)
 class JobAdmin(admin.ModelAdmin):
+    """پیکربندیِ ادمینِ جنگو برای «کار» (register (Job))؛ ستون‌ها: id، kind، profile، state،
+    progress_pct، owner، worker، created، finished.
+    """
     name_en = "3D jobs"
     description = ("برنامه‌ریزی، رندر، خروجیِ سه‌بعدی و نمونهٔ فریم. رندرهای سبک روی همین سرور (server-cpu) و "
                    "رندرهای باکیفیت روی سرورِ پردازشِ GPU انجام می‌شوند.")
@@ -92,14 +128,25 @@ class JobAdmin(admin.ModelAdmin):
 
     @admin.display(description='پیشرفت', ordering='progress')
     def progress_pct(self, obj):
+        """درصدِ پیشرفت.
+        ورودی: obj.
+        برمی‌گرداند: '%d٪' % int ((obj.progress or 0) * 100)
+        """
         return '%d٪' % int((obj.progress or 0) * 100)
 
     def has_add_permission(self, request):
+        """آیا «دسترسیِ افزودن» وجود دارد؟
+        ورودی: request؛ خروجی: bool.
+        برمی‌گرداند: False
+        """
         return False
 
 
 @admin.register(Worker)
 class WorkerAdmin(admin.ModelAdmin):
+    """پیکربندیِ ادمینِ جنگو برای «ورکر» (register (Worker))؛ ستون‌ها: name، online_badge، enabled،
+    gpu_text، jobs_done، last_seen.
+    """
     name_en = "Render workers"
     description = ("کارگرهای رندرِ Blender. «server-cpu» همین سرور است (فقط انیمیک و پیش‌نمایش)؛ کارگرِ GPU همان "
                    "سرورِ پردازش است که با توکنِ خودش وصل می‌شود.")
@@ -110,6 +157,10 @@ class WorkerAdmin(admin.ModelAdmin):
 
     @admin.display(description='وضعیت')
     def online_badge(self, obj):
+        """نشانِ آنلاین.
+        ورودی: obj؛ خروجی: نتیجهٔ format_html.
+        فراخوانی‌ها: admin.display، format_html.
+        """
         if not obj.enabled:
             return format_html('<span style="color:#888">غیرفعال</span>')
         return format_html('<span style="color:#0a0">● آنلاین</span>') if obj.online else format_html(
@@ -117,6 +168,10 @@ class WorkerAdmin(admin.ModelAdmin):
 
     @admin.display(description='سخت‌افزار')
     def gpu_text(self, obj):
+        """GPU (متن).
+        ورودی: obj.
+        فراخوانی‌ها: admin.display.
+        """
         gpu = (obj.capabilities or {}).get('gpu')
         if gpu:
             return 'GPU: ' + (', '.join(gpu) if isinstance(gpu, list) else str(gpu))
@@ -126,6 +181,9 @@ class WorkerAdmin(admin.ModelAdmin):
 
 @admin.register(Upload)
 class UploadAdmin(admin.ModelAdmin):
+    """پیکربندیِ ادمینِ جنگو برای «آپلود» (register (Upload))؛ ستون‌ها: name، kind، size، owner،
+    created.
+    """
     name_en = "3D uploads"
     description = "عکسِ برچسب، مدلِ سه‌بعدی و موسیقی که کاربر برای پروژه‌های سه‌بعدی بارگذاری کرده است."
     list_display = ('name', 'kind', 'size', 'owner', 'created')

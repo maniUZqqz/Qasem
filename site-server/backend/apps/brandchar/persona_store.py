@@ -1,4 +1,9 @@
 """ذخیره و نسخه‌بندیِ شخصیتِ گفتار: ساختن، ذخیره، قفل (تأیید)، بازگرداندن، پیش‌نویسِ خودکار و پیش‌نمایشِ بلوکِ تزریق."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: PersonaError، get، public، save، lock، unlock، set_active، versions، restore و 1 مورد دیگر
+# وابسته به: brandchar.inject، brandchar.models، brandchar.persona
+# توسط: brandchar.management.commands.brandchar_chagher، brandchar.services، brandchar.views، mktplan.facts
+# آزمون‌ها: brandchar.tests_persona
 from __future__ import annotations
 
 from django.db import transaction
@@ -15,10 +20,18 @@ class PersonaError(Exception):
 
 
 def get(store) -> BrandPersona | None:
+    """گرفتن.
+    ورودی: store؛ خروجی: BrandPersona | None.
+    برمی‌گرداند: BrandPersona.objects.filter (store=store).first ()
+    """
     return BrandPersona.objects.filter(store=store).first()
 
 
 def public(row: BrandPersona | None, store=None) -> dict:
+    """عمومی.
+    ورودی: row: BrandPersona | None، store = None؛ خروجی: dict.
+    فراخوانی‌ها: persona.normalize، persona.empty، persona.filled_score، persona.tone_words.
+    """
     data = persona.normalize(row.data) if row is not None else persona.empty()
     a = persona.ARCHETYPES.get(data["archetype"], {})
     return {
@@ -30,6 +43,10 @@ def public(row: BrandPersona | None, store=None) -> dict:
 
 
 def _snapshot(row: BrandPersona, user, note: str = "") -> None:
+    """عکس‌برداری از وضعیت. (داخلی)
+    ورودی: row: BrandPersona، user، note: str = «».
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: PersonaVersion؛ فراخوانی‌ها: update_or_create، delete.
+    """
     PersonaVersion.objects.update_or_create(persona=row, version=row.version, defaults={"data": row.data, "source": row.source, "note": note[:160], "created_by": user})
     old = list(PersonaVersion.objects.filter(persona=row).order_by("-version").values_list("pk", flat=True)[MAX_VERSIONS:])
     if old:
@@ -38,6 +55,12 @@ def _snapshot(row: BrandPersona, user, note: str = "") -> None:
 
 @transaction.atomic
 def save(store, user, data: dict, *, source: str = "manual", active: bool | None = None, note: str = "") -> BrandPersona:
+    """ذخیره.
+    ورودی: store، user، data: dict، source: str = «manual»، active: bool | None = None، note:
+    str = «»؛ خروجی: BrandPersona.
+    اثر: نوشتن در دیتابیس؛ داخلِ تراکنش؛ خطا: PersonaError؛ فراخوانی‌ها: persona.normalize،
+    row.save، BrandPersona، PersonaError.
+    """
     row = get(store) or BrandPersona(store=store)
     if row.pk and row.locked:
         raise PersonaError("شخصیتِ گفتار تأیید و قفل شده است؛ برای تغییر، اول «بازکردنِ قفل» را بزنید.")
@@ -52,6 +75,11 @@ def save(store, user, data: dict, *, source: str = "manual", active: bool | None
 
 @transaction.atomic
 def lock(store, user, note: str = "") -> BrandPersona:
+    """قفل کردن.
+    ورودی: store، user، note: str = «»؛ خروجی: BrandPersona.
+    اثر: نوشتن در دیتابیس؛ داخلِ تراکنش؛ خطا: PersonaError؛ فراخوانی‌ها: PersonaError، row.save،
+    _snapshot.
+    """
     row = get(store)
     if row is None or not row.data:
         raise PersonaError("هنوز شخصیتی ذخیره نشده است.")
@@ -65,6 +93,10 @@ def lock(store, user, note: str = "") -> BrandPersona:
 
 
 def unlock(store) -> BrandPersona:
+    """باز کردن قفل.
+    ورودی: store؛ خروجی: BrandPersona.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: row.save.
+    """
     row = get(store)
     if row is not None and row.locked:
         row.locked = False
@@ -73,6 +105,10 @@ def unlock(store) -> BrandPersona:
 
 
 def set_active(store, active: bool) -> BrandPersona:
+    """تنظیمِ فعال.
+    ورودی: store، active: bool؛ خروجی: BrandPersona.
+    اثر: نوشتن در دیتابیس؛ خطا: PersonaError؛ فراخوانی‌ها: row.save، PersonaError.
+    """
     row = get(store)
     if row is None:
         raise PersonaError("هنوز شخصیتی ذخیره نشده است.")
@@ -82,6 +118,9 @@ def set_active(store, active: bool) -> BrandPersona:
 
 
 def versions(store) -> list[dict]:
+    """نسخه‌ها.
+    ورودی: store؛ خروجی: list[dict].
+    """
     row = get(store)
     if row is None:
         return []
@@ -90,6 +129,11 @@ def versions(store) -> list[dict]:
 
 @transaction.atomic
 def restore(store, user, version: int) -> BrandPersona:
+    """بازیابی.
+    ورودی: store، user، version: int؛ خروجی: BrandPersona.
+    اثر: نوشتن در دیتابیس؛ داخلِ تراکنش؛ خطا: PersonaError؛ فراخوانی‌ها: persona.normalize،
+    row.save، PersonaError.
+    """
     row = get(store)
     v = row.versions.filter(version=version).first() if row else None
     if v is None:
@@ -103,6 +147,9 @@ def restore(store, user, version: int) -> BrandPersona:
 
 
 def prompt_preview(store, kind: str = "caption") -> dict:
+    """پیش‌نمایشِ پرامپت.
+    ورودی: store، kind: str = «caption»؛ خروجی: dict.
+    """
     row = get(store)
     text = inject.block_from_data(row.data, kind) if row is not None and row.data else ""
     return {"kind": kind, "text": text, "chars": len(text), "limit": inject.MAX_CHARS, "active": bool(row and row.active)}

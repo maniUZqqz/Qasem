@@ -2,6 +2,10 @@
 
 ``draw(kind, colour, ink, k)`` ⇒ لیستِ گره‌های ``vector``. ``k`` مقیاسِ وسیله است (چیبی کمی کوچک‌تر). رنگ‌ها از سند می‌آیند: ``colour`` رنگِ وسیله، ``ink`` رنگِ خط.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: draw
+# وابسته به: brandchar.engine.vector
+# توسط: brandchar.engine.figure
 from __future__ import annotations
 
 from . import vector as V
@@ -13,6 +17,10 @@ WOOD = "#b0763c"
 
 
 def _p(cmds, fill=None, stroke=None, sw=0.0, op=1.0, cap="round"):
+    """تابعِ «p». (داخلی)
+    ورودی: cmds، fill = None، stroke = None، sw = 0.0، op = 1.0، cap = «round»؛ خروجی: نتیجهٔ P.
+    برمی‌گرداند: V.P (cmds, fill=fill, stroke=stroke, sw=sw, op=op, cap=cap)
+    """
     return V.P(cmds, fill=fill, stroke=stroke, sw=sw, op=op, cap=cap)
 
 
@@ -21,6 +29,10 @@ def draw(kind: str, colour: str, ink: str, k: float = 1.0, *, ow: float = 0.0) -
     ou = ink if ow > 0 else None
 
     def sh(cmds, fill, w=None):
+        """اسکریپت شل. (تودرتو)
+        ورودی: cmds، fill، w = None؛ خروجی: نتیجهٔ _p.
+        برمی‌گرداند: _p (cmds, fill=fill, stroke=ou, sw=(ow if w is None else w) if ou else 0.0)
+        """
         return _p(cmds, fill=fill, stroke=ou, sw=(ow if w is None else w) if ou else 0.0)
 
     g = V.G()

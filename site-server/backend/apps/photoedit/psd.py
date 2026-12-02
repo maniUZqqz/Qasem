@@ -7,6 +7,10 @@
 نامِ فارسی در رکوردِ Pascal به‌صورتِ ASCII/«?» می‌آید و نامِ درست در ``luni`` است (Photoshop و Photopea از ``luni`` می‌خوانند).
 خواندنِ برگشتیِ همین فایل: ``read_psd`` (برای آزمون و «بازکردنِ PSD» در آینده).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: PsdLayer، write_psd، read_psd
+# توسط: photoedit.exportfmt، photoedit.psd_read، thumbs.services
+# آزمون‌ها: photoedit.tests_r6_export، photoedit.tests_r8_psd، thumbs.tests_api
 from __future__ import annotations
 
 import struct
@@ -28,6 +32,7 @@ MAX_SIDE = 30000
 
 @dataclass
 class PsdLayer:
+    """ساختارِ داده (dataclass) «لایهٔ PSD»؛ فیلدها: name، img، x، y، opacity، blend، visible."""
     name: str
     img: Image.Image            # RGBA، به اندازهٔ مستطیلِ خودش
     x: int = 0
@@ -38,16 +43,26 @@ class PsdLayer:
 
 
 def _pad4(b: bytes) -> bytes:
+    """تابعِ «pad4». (داخلی)
+    ورودی: b: bytes؛ خروجی: bytes.
+    """
     return b + b"\0" * ((-len(b)) % 4)
 
 
 def _pascal(name: str) -> bytes:
+    """تابعِ «pascal». (داخلی)
+    ورودی: name: str؛ خروجی: bytes.
+    """
     raw = name.encode("ascii", "replace")[:255]
     s = bytes([len(raw)]) + raw
     return s + b"\0" * ((-len(s)) % 4)
 
 
 def _luni(name: str) -> bytes:
+    """تابعِ «luni». (داخلی)
+    ورودی: name: str؛ خروجی: bytes.
+    فراخوانی‌ها: _pad4، struct.pack.
+    """
     u = name[:250].encode("utf-16-be")
     body = struct.pack(">I", len(u) // 2) + u
     body = _pad4(body)
@@ -55,6 +70,9 @@ def _luni(name: str) -> bytes:
 
 
 def _planes(img: Image.Image) -> list[bytes]:
+    """برنامه‌ها. (داخلی)
+    ورودی: img: Image.Image؛ خروجی: list[bytes].
+    """
     a = np.asarray(img.convert("RGBA"))
     return [a[..., 3].tobytes(), a[..., 0].tobytes(), a[..., 1].tobytes(), a[..., 2].tobytes()]
 

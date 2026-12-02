@@ -9,6 +9,8 @@
     + قابلیت‌هایی که فایل‌های خودشان در بستهٔ گره عوض شده. اجرای کامل: شبانه، دکمهٔ «آزمونِ کامل»، و نخستین اجرا.
   * آزمونِ سنگین (مدلِ بزرگ روی کارت) تا وقتی کارِ کاربر روی این گره در جریان یا در صف است ساخته نمی‌شود (حداکثر `HEAVY_HOLD_MAX_S`).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: compute.models، compute.park، compute.queue، compute.sched، compute.services، compute.updates
 from __future__ import annotations
 
 import fnmatch
@@ -58,6 +60,9 @@ FEATURE_FILES = {
 
 
 def is_cheap(t) -> bool:
+    """آیا «cheap» برقرار است؟
+    ورودی: t؛ خروجی: bool.
+    """
     return t.key in CHEAP
 
 
@@ -70,6 +75,9 @@ def is_heavy(t) -> bool:
 
 
 def feature_patterns(t) -> tuple:
+    """الگو‌های قابلیت.
+    ورودی: t؛ خروجی: tuple.
+    """
     return tuple(getattr(t, "files", ()) or ()) or FEATURE_FILES.get(t.key, ())
 
 
@@ -93,6 +101,9 @@ def feature_fp(patterns, files: dict) -> str:
 
 
 def code_fp(t, files: dict) -> str:
+    """fp کد.
+    ورودی: t، files: dict؛ خروجی: str.
+    """
     pats = feature_patterns(t)
     return feature_fp(pats, files) if pats and files else ""
 

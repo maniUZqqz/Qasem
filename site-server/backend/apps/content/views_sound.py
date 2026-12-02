@@ -21,6 +21,11 @@ Four endpoints:
 * `PATCH /video-scripts/{id}/scenes/{index}/on-camera/` — the person in this
   scene speaks the narration (lip-sync) instead of it being a voice-over.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: StoreVoiceView، VoicePreviewView، SoundCatalogueView، SceneSoundView، SceneSpeakerView
+# وابسته به: ai.models، content.models، content.serializers، stores، stores.access، services.ai.prompts.video_script،
+# services.audio و 10 مورد دیگر
+# توسط: content.urls
 from __future__ import annotations
 
 import hashlib
@@ -54,6 +59,10 @@ SAMPLE_TEXT = {
 
 
 def _error(code: str, message: str, http=status.HTTP_400_BAD_REQUEST) -> Response:
+    """خطا. (داخلی)
+    ورودی: code: str، message: str، http = …؛ خروجی: Response.
+    برمی‌گرداند: Response ({'error': {'code': code, 'message': message}}, status=http)
+    """
     return Response({"error": {"code": code, "message": message}}, status=http)
 
 
@@ -103,6 +112,11 @@ def _clean_pronunciations(raw) -> dict[str, str]:
 
 
 def _voice_payload(store) -> dict:
+    """بارِ درخواستِ صدا. (داخلی)
+    ورودی: store؛ خروجی: dict.
+    مدل‌ها: ClonedVoice؛ فراخوانی‌ها: from_store، voice_profile.VoiceProfile،
+    node_audio.moss_ready، saved.validate، saved.describe، voice_profile.options.
+    """
     from services.audio import engines, lexicon, profile as voice_profile, tts
 
     saved = voice_profile.VoiceProfile.from_store(store, "fa")
@@ -171,10 +185,18 @@ class StoreVoiceView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/voice/.
+        خروجی: Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         return Response(_voice_payload(store))
 
     def patch(self, request, store_id):
+        """پاسخ به درخواستِ PATCH — /api/v1/stores/<int:store_id>/voice/.
+        خروجی: نتیجهٔ _error | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: ClonedVoice؛ فراخوانی‌ها: access.get_store، Response،
+        profile_row.save، _voice_payload، _profile_from، _clean_pronunciations.
+        """
         from services.audio.profile import ProfileError
 
         store = access.get_store(request.user, store_id, access.CONTENT)
@@ -222,6 +244,11 @@ class VoicePreviewView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/voice/preview/.
+        خروجی: نتیجهٔ _error | Response.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: access.get_store، lexicon.apply،
+        lexicon.unresolved_latin، polish.settings_mix، Response، _profile_from.
+        """
         from services.audio import lexicon, polish, pronounce, tts
         from services.audio.profile import ProfileError
 
@@ -322,6 +349,10 @@ class SoundCatalogueView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        """پاسخ به درخواستِ GET — /api/v1/audio/sounds/.
+        خروجی: Response.
+        مدل‌ها: SoundClip؛ فراخوانی‌ها: soundscape.catalogue، settings_mix، Response.
+        """
         from apps.ai.models import SoundClip
         from services.audio import soundscape
         from services.audio.polish import settings_mix
@@ -364,6 +395,11 @@ class SceneSoundView(APIView):
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, pk, index):
+        """پاسخ به درخواستِ PATCH — /api/v1/video-scripts/<int:pk>/scenes/<int:index>/sound/.
+        خروجی: نتیجهٔ _error | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: VideoScript؛ فراخوانی‌ها: get_object_or_404،
+        access.get_store، _clean_sound، scene.save، Response، _error.
+        """
         from services.ai.prompts.video_script import _clean_sound
 
         script = get_object_or_404(
@@ -408,6 +444,11 @@ class SceneSpeakerView(APIView):
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, pk, index):
+        """پاسخ به درخواستِ PATCH — /api/v1/video-scripts/<int:pk>/scenes/<int:index>/on-camera/.
+        خروجی: نتیجهٔ _error | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: VideoScript؛ فراخوانی‌ها: get_object_or_404،
+        access.get_store، scene.save، Response، _error، VideoSceneSerializer.
+        """
         script = get_object_or_404(
             VideoScript.objects.filter(store__in=access.stores_for(request.user)), pk=pk,
         )

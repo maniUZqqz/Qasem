@@ -10,6 +10,12 @@ is split only when EVERY piece is a known word, so a legitimate single word
 («مربیگری») is never cut and an unknown word is left exactly as written.
 Nothing here calls a model; it works when the AI is off.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: clean، repair، parse، repair_all، is_glued
+# وابسته به: common.fatext
+# توسط: content.caption_guard، content.caption_rules، content.management.commands.repair_caption_copy،
+# content.serializers، content.views_caption_edit، mktplan.drafts
+# آزمون‌ها: content.tests_caption_quality
 from __future__ import annotations
 
 import re

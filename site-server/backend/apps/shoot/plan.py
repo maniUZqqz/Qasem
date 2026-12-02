@@ -9,6 +9,12 @@
 خالی یا بلند را با دستورِ قطعیِ همان زاویه عوض می‌کند و اگر چیزی کم بود از «الگوی آمادهٔ همان دسته» پر می‌کند.
 بی‌هوش مصنوعی هم (`template_plan`) همیشه یک برنامهٔ کامل هست.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: last_outage، fa_num، move_instruction، move_cues، detect_category، photo_item، video_item،
+# default_voiceover و 6 مورد دیگر
+# وابسته به: ai.models، ai.services، compute.deferred، services.ai، services.ai.gateway، services.ai.router
+# توسط: shoot.checks، shoot.services، shoot.views
+# آزمون‌ها: compute.tests_deferred، shoot.tests
 from __future__ import annotations
 
 import base64
@@ -22,6 +28,10 @@ _LAST = threading.local()                     # آخرین ask_model در این
 
 
 def last_outage() -> bool:
+    """قطعیِ last.
+    خروجی: bool.
+    برمی‌گرداند: bool (getattr (_LAST, 'outage', False))
+    """
     return bool(getattr(_LAST, "outage", False))
 
 PLAN_VERSION = 1
@@ -34,6 +44,9 @@ _FA_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 
 
 def fa_num(value) -> str:
+    """عددِ فارسی.
+    ورودی: value؛ خروجی: str.
+    """
     if isinstance(value, float) and value.is_integer():
         value = int(value)
     return str(value).translate(_FA_DIGITS)
@@ -89,6 +102,9 @@ SPEED_FA = {"slow": "آرام", "medium": "معمولی", "fast": "تند"}
 
 
 def _arrow_for(move: str, direction: str) -> str:
+    """پیکان برای. (داخلی)
+    ورودی: move: str، direction: str؛ خروجی: str.
+    """
     if move == "orbit":
         return "orbit_left" if direction == "left" else "orbit_right"
     if move == "push_in":
@@ -265,11 +281,17 @@ def detect_category(*texts: str) -> str:
 
 
 def _clip_text(value, limit: int) -> str:
+    """کلیپ (متن). (داخلی)
+    ورودی: value، limit: int؛ خروجی: str.
+    """
     text = re.sub(r"\s+", " ", str(value or "")).strip()
     return text[:limit].rstrip()
 
 
 def _num(value, default, low, high):
+    """عدد. (داخلی)
+    ورودی: value، default، low، high؛ خروجی: مقدارِ default | نتیجهٔ max.
+    """
     try:
         x = float(value)
     except (TypeError, ValueError):
@@ -282,6 +304,10 @@ def _num(value, default, low, high):
 # ───────────────────────────── ساختنِ قلم‌ها
 
 def photo_item(angle: str, *, instruction: str = "", tip: str = "") -> dict:
+    """موردِ عکس.
+    ورودی: angle: str، instruction: str = «»، tip: str = «»؛ خروجی: dict.
+    فراخوانی‌ها: _clip_text.
+    """
     spec = ANGLES[angle]
     text = _clip_text(instruction, 200)
     return {
@@ -295,6 +321,11 @@ def photo_item(angle: str, *, instruction: str = "", tip: str = "") -> dict:
 
 def video_item(index: int, move: str, params: dict | None = None, *, instruction: str = "", caption: str = "",
                cues=None, tip: str = "") -> dict:
+    """موردِ ویدیو.
+    ورودی: index: int، move: str، params: dict | None = None، instruction: str = «»، caption:
+    str = «»، cues = None، tip: str = «»؛ خروجی: dict.
+    فراخوانی‌ها: _clip_text، _num، move_instruction، _arrow_for، move_cues.
+    """
     base = MOVES[move]
     p = dict(params or {})
     duration = round(_num(p.get("duration"), base["duration"], 2, 12), 1)
@@ -343,6 +374,10 @@ def video_item(index: int, move: str, params: dict | None = None, *, instruction
 
 
 def _fallback_features(product) -> list[str]:
+    """قابلیت‌های جایگزین. (داخلی)
+    ورودی: product؛ خروجی: list[str].
+    فراخوانی‌ها: _clip_text.
+    """
     out = []
     for attr in getattr(product, "attributes", None).all() if hasattr(product, "attributes") else []:
         out.append(_clip_text(f"{attr.key}: {attr.value}", 60))
@@ -362,6 +397,10 @@ def _fallback_features(product) -> list[str]:
 
 
 def _price_text(product) -> str:
+    """قیمت (متن). (داخلی)
+    ورودی: product؛ خروجی: str.
+    فراخوانی‌ها: fa_num.
+    """
     try:
         price = int(float(getattr(product, "price", 0) or 0))
     except (TypeError, ValueError):
@@ -372,6 +411,10 @@ def _price_text(product) -> str:
 
 
 def default_voiceover(name: str, features: list[str], cta: str) -> str:
+    """گویندگیِ پیش‌فرض.
+    ورودی: name: str، features: list[str]، cta: str؛ خروجی: str.
+    فراخوانی‌ها: _clip_text.
+    """
     parts = [f"{name}."] if name else []
     if features:
         parts.append("، ".join(f.split(":")[-1].strip() for f in features[:3]) + ".")
@@ -380,6 +423,11 @@ def default_voiceover(name: str, features: list[str], cta: str) -> str:
 
 
 def template_plan(product, category: str | None = None, *, purpose: str = "ad") -> dict:
+    """برنامهٔ قالب.
+    ورودی: product، category: str | None = None، purpose: str = «ad»؛ خروجی: dict.
+    فراخوانی‌ها: _fallback_features، _assign_captions، detect_category، photo_item، video_item،
+    _clip_text.
+    """
     name = getattr(product, "name", "") or ""
     cat = category if category in TEMPLATES else detect_category(
         name, getattr(product, "description", ""), getattr(product, "brand", ""))
@@ -404,6 +452,10 @@ def template_plan(product, category: str | None = None, *, purpose: str = "ad") 
 
 
 def _assign_captions(plan: dict) -> None:
+    """تخصیصِ زیرنویس‌ها. (داخلی)
+    ورودی: plan: dict.
+    فراخوانی‌ها: _clip_text.
+    """
     feats = [f for f in plan.get("features") or [] if f]
     for i, shot in enumerate(plan.get("video") or []):
         if not shot.get("caption"):
@@ -525,6 +577,10 @@ SYSTEM = (
 
 
 def build_prompt(product, category_hint: str) -> str:
+    """ساختِ پرامپت.
+    ورودی: product، category_hint: str؛ خروجی: str.
+    فراخوانی‌ها: _price_text، _clip_text.
+    """
     attrs = "؛ ".join(f"{a.key}: {a.value}" for a in product.attributes.all()[:12])
     angles = ", ".join(ANGLES)
     moves = ", ".join(MOVES)
@@ -553,6 +609,11 @@ def build_prompt(product, category_hint: str) -> str:
 
 
 def _image_payload(product, limit: int = 2) -> list[str]:
+    """بارِ درخواستِ تصویر. (داخلی)
+    ورودی: product، limit: int = 2؛ خروجی: list[str].
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: ImageOps.exif_transpose، img.convert، img.thumbnail،
+    io.BytesIO، img.save، logger.info.
+    """
     from PIL import Image, ImageOps
 
     out = []

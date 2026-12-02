@@ -1,4 +1,7 @@
 """راه‌اندازیِ اولیه: کاربرِ مدیر، کارگرِ محلی، تنظیماتِ AI (اختیاری از متغیرهای محیطی)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Command
+# وابسته به: up3d.models
 import os
 
 from django.contrib.auth import get_user_model
@@ -8,12 +11,20 @@ from apps.up3d.models import AiSettings, Worker
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py up3d_setup."""
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        """
         parser.add_argument('--admin-user', default='admin')
         parser.add_argument('--admin-pass', default='')
         parser.add_argument('--local-worker', default='server-cpu')
 
     def handle(self, *args, **o):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: Worker، U؛ فراخوانی‌ها:
+        get_user_model، objects.get_or_create، ai.save، u.set_password، u.save، os.chmod.
+        """
         U = get_user_model()
         if o['admin_pass']:
             u, created = U.objects.get_or_create(username=o['admin_user'], defaults={'is_staff': True, 'is_superuser': True})

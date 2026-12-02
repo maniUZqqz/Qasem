@@ -1,4 +1,7 @@
 """ابزارِ ممیزیِ سبک‌ها (`manage.py motion_style_audit`): با مرورگرِ ساختگی، بدونِ رندرِ واقعی."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: ChagherPlan، AuditTool
+# وابسته به: motion.catalog، motion.qa_browser، motion.runner، motion.styleaudit، motion.tests_custom، stores.models
 import io
 import shutil
 import tempfile
@@ -18,6 +21,7 @@ User = get_user_model()
 
 
 class ChagherPlan(SimpleTestCase):
+    """گروهِ آزمون‌های «برنامهٔ چغر» — 1 آزمون."""
     def test_only_verified_facts_are_in_the_plan(self):
         """هر جمله از docs/chagher/brand-facts-fa.md آمده؛ هیچ قیمت یا آمارِ ساختگی نیست."""
         text = " ".join(str(v) for sc in styleaudit.chagher_scenes() for v in sc.values() if isinstance(v, (str, list)))
@@ -33,21 +37,29 @@ class ChagherPlan(SimpleTestCase):
 
 
 class AuditTool(TestCase):
+    """گروهِ آزمون‌های «ابزارِ ممیزی» — 5 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.out = Path(tempfile.mkdtemp(prefix="nm-audit-test-"))
         self.owner = User.objects.create_user("audit-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="چغر", description="دستیار هوش مصنوعیِ مربی‌ها.", colors={"primary": "#126F85", "secondary": "#163F75"})
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         shutil.rmtree(self.out, ignore_errors=True)
 
     def _patch(self, low_contrast=False):
+        """پچ. (داخلی)
+        ورودی: low_contrast = False؛ خروجی: tuple (3 مقدار).
+        فراخوانی‌ها: fake_measure، factory.
+        """
         factory = fake_measure(low_contrast=low_contrast)
         return (mock.patch.object(qa_browser, "available", return_value=(True, "")),
                 mock.patch.object(qa_browser, "make_measure", side_effect=lambda store, workdir, media_dir, prefix, per_scene=1, **kw: factory(store, workdir, media_dir, prefix)),
                 mock.patch.object(runner, "SiteLock", return_value=mock.Mock()))
 
     def test_rows_files_and_contact_sheets(self):
+        """آزمون: rows files and contact sheets."""
         p1, p2, p3 = self._patch()
         with p1, p2, p3:
             rows = styleaudit.run(self.store, ["pixel-art", "chalkboard"], ["9:16", "16:9"], self.out, plan="chagher", say=lambda *_: None)
@@ -62,6 +74,7 @@ class AuditTool(TestCase):
         self.assertIn("pixel-art", (self.out / "findings.txt").read_text(encoding="utf-8"))
 
     def test_a_style_that_cannot_be_read_is_reported_and_resume_skips_done_work(self):
+        """آزمون: a style that cannot be read is reported and resume skips done work."""
         p1, p2, p3 = self._patch(low_contrast=True)
         with p1, p2, p3:
             rows = styleaudit.run(self.store, ["pixel-art"], ["9:16"], self.out, plan="store", say=lambda *_: None)
@@ -70,11 +83,13 @@ class AuditTool(TestCase):
         self.assertEqual(again, [])
 
     def test_the_render_tool_missing_is_a_clear_error(self):
+        """آزمون: the render tool missing is a clear error."""
         with mock.patch.object(qa_browser, "available", return_value=(False, "no chrome")):
             with self.assertRaises(RuntimeError):
                 styleaudit.run(self.store, ["pixel-art"], ["9:16"], self.out)
 
     def test_management_command(self):
+        """آزمون: management command."""
         p1, p2, p3 = self._patch()
         buf = io.StringIO()
         with p1, p2, p3:
@@ -83,6 +98,7 @@ class AuditTool(TestCase):
         self.assertTrue((self.out / "glitch-art__9x16.json").exists())
 
     def test_every_catalog_style_gets_a_spec_in_both_aspects(self):
+        """آزمون: every catalog style gets a spec in both aspects."""
         for st in catalog.STYLES:
             for asp in ("9:16", "16:9"):
                 spec = styleaudit.audit_spec(self.store, st["id"], asp, plan="chagher")

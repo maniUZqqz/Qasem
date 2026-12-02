@@ -1,5 +1,9 @@
 """شخصیتِ گفتار: ۱۲ کهن‌الگو، لحن، نگهبانِ ادعا، پیش‌نویسِ قاعده‌محور (چغر فقط از سندِ واقعیت‌ها)، جادوگرِ هوش مصنوعی با بازگشت به قاعده، ذخیره/قفل/نسخه،
 بلوکِ تزریق (کران‌دار) و وصل‌بودنِ آن به همهٔ تولیدکننده‌های متنِ برند."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: ArchetypeAndNormalizeTests، FactsTests، WizardTests، StoreTests، InjectionBlockTests، WiringTests
+# وابسته به: ai_engine، ai_engine.services، brandchar.inject، brandchar.models، brandchar.persona، brandchar.persona_ai،
+# brandchar.persona_store و 11 مورد دیگر
 import ast
 import importlib
 import inspect
@@ -21,7 +25,9 @@ User = get_user_model()
 
 
 class ArchetypeAndNormalizeTests(SimpleTestCase):
+    """گروهِ آزمون‌های «کهن‌الگو و نرمال‌سازی» — 5 آزمون."""
     def test_twelve_archetypes_with_persian_names_and_tone_defaults(self):
+        """آزمون: twelve archetypes with persian names and tone defaults."""
         self.assertEqual(len(P.ARCHETYPES), 12)
         for key, a in P.ARCHETYPES.items():
             self.assertTrue(re.search(r"[؀-ۿ]", a["fa"]), key)
@@ -29,11 +35,13 @@ class ArchetypeAndNormalizeTests(SimpleTestCase):
             self.assertTrue(a["about"] and a["values"], key)
 
     def test_five_tone_sliders_with_both_ends_in_persian(self):
+        """آزمون: five tone sliders with both ends in persian."""
         self.assertEqual(len(P.TONE_SLIDERS), 5)
         for k, (label, lo, hi) in P.TONE_SLIDERS.items():
             self.assertTrue(label and lo and hi, k)
 
     def test_normalize_bounds_everything(self):
+        """آزمون: normalize bounds everything."""
         p = P.normalize({"name": "x" * 500, "archetype": "zzz", "tone": {"humor": 900, "energy": "abc"}, "values": ["a"] * 40, "do_words": ["w%d" % i for i in range(40)],
                          "catchphrases": ["یک", "دو", "یک"] * 10, "emoji": "wow", "address": "?", "voice": {"speed": 99, "gender": "x"}, "extra": "drop me"})
         self.assertEqual(p["archetype"], "everyman")
@@ -49,6 +57,7 @@ class ArchetypeAndNormalizeTests(SimpleTestCase):
         self.assertNotIn("extra", p)
 
     def test_claims_in_catchphrases_samples_and_greeting_are_dropped(self):
+        """آزمون: claims in catchphrases samples and greeting are dropped."""
         p = P.normalize({"catchphrases": ["با ما ۵۰٪ لاغر شو", "بهترین باش", "با ما شروع کن"], "greeting": "فقط ۹۹ هزار تومان!", "signoff": "خدانگهدار",
                          "sample_lines": [{"situation": "greeting", "text": "تخفیف ۳۰ درصد"}, {"situation": "invite", "text": "بیا شروع کنیم"}]})
         self.assertEqual(p["catchphrases"], ["با ما شروع کن"])
@@ -57,6 +66,7 @@ class ArchetypeAndNormalizeTests(SimpleTestCase):
         self.assertEqual([s["text"] for s in p["sample_lines"]], ["بیا شروع کنیم"])
 
     def test_score_lists_what_is_missing(self):
+        """آزمون: score lists what is missing."""
         s = P.filled_score(P.empty())
         self.assertEqual(s["done"], 0)
         self.assertIn("نام", s["missing"])
@@ -67,12 +77,15 @@ class FactsTests(SimpleTestCase):
     """چغر: پیش‌نویس فقط از سندِ واقعیت‌ها؛ هیچ قیمت، آمار یا ادعایی نمی‌آید."""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.facts = P.facts_text(Path(__file__).resolve().parents[3])
 
     def test_the_facts_document_is_available(self):
+        """آزمون: the facts document is available."""
         self.assertIn("با چغر چغر تر شو", self.facts)
 
     def test_every_fact_phrase_is_in_the_document(self):
+        """آزمون: every fact phrase is in the document."""
         for phrase in ("با چغر چغر تر شو", "پیش‌نویس", "کمتر از یک دقیقه", "مربی", "تصمیمِ نهایی با مربی است", "صمیمی ولی حرفه‌ای", "بدونِ اغراق", "جایگزینِ مربی", "تضمین"):
             self.assertIn(phrase, self.facts, phrase)
         for key in ("tagline", "catchphrases"):
@@ -82,6 +95,7 @@ class FactsTests(SimpleTestCase):
             self.assertIn("brand-facts-fa.md", src["source"])
 
     def test_chagher_draft_is_clean_and_uses_the_brand_colours(self):
+        """آزمون: chagher draft is clean and uses the brand colours."""
         store = SimpleNamespace(name="چغر", business_type="", description="", target_audience="")
         out = P.draft(store)
         self.assertEqual(out["origin"], "facts")
@@ -96,6 +110,7 @@ class FactsTests(SimpleTestCase):
         self.assertEqual(P.CHAGHER["colours"], ["#126F85", "#163F75"])
 
     def test_generic_draft_uses_only_the_store_profile(self):
+        """آزمون: generic draft uses only the store profile."""
         prof = SimpleNamespace(tone="صمیمی و پرانرژی", brand_voice="")
         store = SimpleNamespace(name="نانوایی سحر", business_type="آشپزی و غذا", description="نانِ تازه", target_audience="اهالی محله", profile=prof)
         out = P.draft(store)
@@ -110,16 +125,20 @@ class FactsTests(SimpleTestCase):
         self.assertTrue(out["notes"])
 
     def test_archetype_picker(self):
+        """آزمون: archetype picker."""
         self.assertEqual(P.pick_archetype("باشگاه ورزشی و مربی")[0] in ("sage", "hero"), True)
         self.assertEqual(P.pick_archetype("")[0], "everyman")
 
 
 class WizardTests(TestCase):
+    """گروهِ آزمون‌های «wizard» — 4 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("bc-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="چغر", business_type="ورزش")
 
     def test_ai_is_off_in_tests_and_the_rule_draft_comes_with_a_persian_reason(self):
+        """آزمون: ai is off in tests and the rule draft comes with a persian reason."""
         out = persona_ai.draft(self.store)
         self.assertFalse(out["ai"]["used"])
         self.assertTrue(out["ai"]["reason"])
@@ -127,7 +146,11 @@ class WizardTests(TestCase):
         self.assertTrue(any("هوش مصنوعی" in n for n in out["notes"]))
 
     def test_402_from_the_cloud_degrades_gracefully(self):
+        """آزمون: 402 from the cloud degrades gracefully."""
         def boom(store, prompt):
+            """متدِ «boom». (تودرتو)
+            ورودی: store، prompt.
+            """
             raise RuntimeError("HTTP 402 insufficient credit")
 
         out = persona_ai.draft(self.store, ask=boom)
@@ -136,7 +159,12 @@ class WizardTests(TestCase):
         self.assertTrue(out["persona"]["name"])
 
     def test_a_good_ai_answer_is_merged_and_sanitised_but_facts_stay(self):
+        """آزمون: a good ai answer is merged and sanitised but facts stay."""
         def ask(store, prompt):
+            """پرسیدن. (تودرتو)
+            ورودی: store، prompt؛ خروجی: dict با کلیدهای
+            name/archetype/tone/values/catchphrases/greeting.
+            """
             self.assertIn("VERIFIED FACTS", prompt)
             self.assertIn("با چغر چغر تر شو", prompt)
             return {"name": "نامِ خراب", "archetype": "jester", "tone": {"humor": 90}, "values": ["ارزشِ تازه"], "catchphrases": ["بهترین مربیِ جهان"], "greeting": "سلام رفیق!",
@@ -156,6 +184,7 @@ class WizardTests(TestCase):
         self.assertNotIn("بهترین", " ".join(p["catchphrases"]))
 
     def test_for_a_store_without_facts_the_ai_may_change_archetype_and_name(self):
+        """آزمون: for a store without facts the ai may change archetype and name."""
         other = Store.objects.create(owner=self.owner, name="گل‌فروشی بهار", business_type="گل و هدیه")
         out = persona_ai.draft(other, ask=lambda s, p: {"name": "بهارِ مهربان", "archetype": "lover", "tone": {"warmth": 95}, "values": ["ظرافت"]})
         self.assertTrue(out["ai"]["used"])
@@ -165,11 +194,14 @@ class WizardTests(TestCase):
 
 
 class StoreTests(TestCase):
+    """گروهِ آزمون‌های «فروشگاه» — 2 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("bc-owner2", password="x")
         self.store = Store.objects.create(owner=self.owner, name="چغر")
 
     def test_save_lock_version_restore(self):
+        """آزمون: save lock version restore."""
         row = persona_store.save(self.store, self.owner, {"name": "الف", "archetype": "sage"})
         self.assertEqual(row.version, 0)
         row = persona_store.lock(self.store, self.owner)
@@ -187,22 +219,27 @@ class StoreTests(TestCase):
             persona_store.restore(self.store, self.owner, 77)
 
     def test_public_for_a_missing_persona_is_an_empty_draft(self):
+        """آزمون: public for a missing persona is an empty draft."""
         pub = persona_store.public(None)
         self.assertFalse(pub["exists"])
         self.assertEqual(pub["score"]["done"], 0)
 
 
 class InjectionBlockTests(TestCase):
+    """گروهِ آزمون‌های «بلوکِ injection» — 7 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("bc-owner3", password="x")
         self.store = Store.objects.create(owner=self.owner, name="چغر")
 
     def test_without_a_persona_the_prompt_is_untouched(self):
+        """آزمون: without a persona the prompt is untouched."""
         self.assertEqual(inject.with_persona(self.store, "SYS", "caption"), "SYS")
         self.assertEqual(inject.block(self.store), "")
         self.assertIsNone(inject.with_persona(self.store, None, "caption"))
 
     def test_with_a_persona_the_block_is_appended_and_bounded(self):
+        """آزمون: with a persona the block is appended and bounded."""
         persona_store.save(self.store, self.owner, P.CHAGHER)
         out = inject.with_persona(self.store, "SYS", "sales")
         self.assertTrue(out.startswith("SYS\n\n"))
@@ -217,6 +254,7 @@ class InjectionBlockTests(TestCase):
             self.assertLessEqual(len(inject.block(self.store, kind)), inject.MAX_CHARS, kind)
 
     def test_a_huge_persona_is_cut_to_the_limit_and_keeps_the_essentials(self):
+        """آزمون: a huge persona is cut to the limit and keeps the essentials."""
         big = {**P.CHAGHER, "summary": "ب" * 600, "values": ["ارزش " + "ج" * 50] * 6, "do_words": ["واژه%d" % i for i in range(14)], "dont_words": ["نگو%d" % i for i in range(14)],
                "catchphrases": ["شعار " + "ش" * 90] * 8, "greeting": "س" * 150, "signoff": "خ" * 150}
         persona_store.save(self.store, self.owner, big)
@@ -227,19 +265,23 @@ class InjectionBlockTests(TestCase):
         self.assertIn("Do not invent", inject.block(self.store, "sales", 500))
 
     def test_an_inactive_persona_is_not_injected(self):
+        """آزمون: an inactive persona is not injected."""
         persona_store.save(self.store, self.owner, P.CHAGHER)
         persona_store.set_active(self.store, False)
         self.assertEqual(inject.with_persona(self.store, "SYS", "caption"), "SYS")
 
     def test_a_broken_lookup_never_stops_text_generation(self):
+        """آزمون: a broken lookup never stops text generation."""
         with mock.patch.object(inject, "persona_row", side_effect=RuntimeError("db down")):
             self.assertEqual(inject.with_persona(self.store, "SYS", "caption"), "SYS")
 
     def test_the_block_has_no_claim_in_it(self):
+        """آزمون: the block has no claim in it."""
         persona_store.save(self.store, self.owner, P.CHAGHER)
         self.assertEqual([f for f in copy_guard.check_text(inject.block(self.store, "sales").replace("Do not invent prices, statistics, result promises or customer reviews.", "")) if f["code"] in ("price",)], [])
 
     def test_site_binding_resolves_the_store(self):
+        """آزمون: site binding resolves the store."""
         SiteBinding.objects.create(project_slug="my-site", store=self.store)
         self.assertEqual(inject.store_of_project(SimpleNamespace(slug="my-site")), self.store)
         self.assertIsNone(inject.store_of_project(SimpleNamespace(slug="other")))
@@ -251,11 +293,13 @@ class WiringTests(TestCase):
     """هر تولیدکنندهٔ متنِ برند، شخصیت را در پرامپتِ سیستمی می‌گیرد (آزمونِ کارکردی با ساختنِ تماس؛ برای دو تابعِ سنگین، آزمونِ ساختاری روی خودِ فراخوانی)."""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("bc-wire", password="x")
         self.store = Store.objects.create(owner=self.owner, name="چغر")
         persona_store.save(self.store, self.owner, P.CHAGHER)
 
     def test_every_registered_point_exists_and_calls_with_persona(self):
+        """آزمون: every registered point exists and calls with persona."""
         for key, (label, path, kind) in inject.INJECTION_POINTS.items():
             mod_path, _, fn_name = path.rpartition(".")
             mod = importlib.import_module(mod_path)
@@ -266,6 +310,7 @@ class WiringTests(TestCase):
             self.assertTrue(label)
 
     def test_ast_the_system_argument_of_caption_and_sales_calls_is_wrapped(self):
+        """آزمون: ast the system argument of caption and sales calls is wrapped."""
         for path, fn_name, kind in (("apps.content.tasks", "generate_captions_task", "caption"), ("apps.customers.agent", "run_sales_agent", "sales")):
             mod = importlib.import_module(path)
             tree = ast.parse(inspect.getsource(mod))
@@ -278,11 +323,15 @@ class WiringTests(TestCase):
             self.assertTrue(found, path)
 
     def test_ideabank_system_prompt_carries_the_persona(self):
+        """آزمون: ideabank system prompt carries the persona."""
         from apps.ideabank import ai as IA
 
         seen = {}
 
         def fake(**kw):
+            """ساختگی. (تودرتو)
+            ورودی: **kw؛ خروجی: tuple (2 مقدار).
+            """
             seen.update(kw)
             return {"ideas": [{}]}, object()
 
@@ -294,11 +343,15 @@ class WiringTests(TestCase):
 
     @override_settings(IS_TEST=False)
     def test_thumbnail_system_prompt_carries_the_persona(self):
+        """آزمون: thumbnail system prompt carries the persona."""
         from apps.thumbs import ideation
 
         seen = {}
 
         def fake(**kw):
+            """ساختگی. (تودرتو)
+            ورودی: **kw؛ خروجی: tuple (2 مقدار).
+            """
             seen.update(kw)
             return {"ideas": [{}]}, object()
 
@@ -309,11 +362,15 @@ class WiringTests(TestCase):
         self.assertIn(inject.MARKER, seen["system"])
 
     def test_ig_trend_ideas_carry_the_persona(self):
+        """آزمون: ig trend ideas carry the persona."""
         from apps.igtrends import ideas
 
         seen = {}
 
         def fake(store, **kw):
+            """ساختگی. (تودرتو)
+            ورودی: store، **kw؛ خروجی: dict.
+            """
             seen.update(kw)
             return {}
 
@@ -325,11 +382,15 @@ class WiringTests(TestCase):
         self.assertIn(inject.MARKER, seen.get("system", ""))
 
     def test_motion_script_system_prompt_carries_the_persona(self):
+        """آزمون: motion script system prompt carries the persona."""
         from apps.motion import ai as MA
 
         seen = {}
 
         def fake_call(prov, user, system, schema, **kw):
+            """تماسِ ساختگی. (تودرتو)
+            ورودی: prov، user، system، schema، **kw؛ خروجی: dict با کلیدهای scenes.
+            """
             seen["system"] = system
             return {"scenes": []}
 
@@ -341,6 +402,7 @@ class WiringTests(TestCase):
         self.assertIn(inject.MARKER, seen["system"])
 
     def test_site_builder_copy_tasks_carry_the_persona_and_code_tasks_do_not(self):
+        """آزمون: site builder copy tasks carry the persona and code tasks do not."""
         from apps.ai_engine import services as AS
 
         SiteBinding.objects.create(project_slug="chagher-site", store=self.store)

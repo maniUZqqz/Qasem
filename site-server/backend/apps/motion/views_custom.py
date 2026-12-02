@@ -13,6 +13,13 @@
     POST   stores/<id>/motion/custom-styles/check/               {style} ⇒ کنترلِ کیفیت (پس‌زمینه)
     GET    stores/<id>/motion/custom-styles/check/<cid>/         وضعیت و گزارش
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: SchemaView، ListView، DetailView، ExportView، ImportView، ValidateView، DescribeView، PaletteView،
+# style_schema و 3 مورد دیگر
+# وابسته به: compute، compute.deferred، motion.assets، motion.catalog، motion.custom، motion.custom_ai، motion.models و
+# 6 مورد دیگر
+# توسط: motion.urls
+# آزمون‌ها: motion.tests_custom
 from __future__ import annotations
 
 import logging
@@ -36,13 +43,27 @@ SPRING_VALUES = {
 
 
 def _admin(user) -> bool:
+    """ادمین. (داخلی)
+    ورودی: user؛ خروجی: bool.
+    برمی‌گرداند: bool (getattr (user, 'is_staff', False) or getattr (user, 'is_superuser',
+    False))
+    """
     return bool(getattr(user, "is_staff", False) or getattr(user, "is_superuser", False))
 
 
 def style_schema() -> dict:
+    """ساختارِ سبک.
+    خروجی: dict.
+    فراخوانی‌ها: custom.schema، custom.font_options، section، custom.blank_style.
+    """
     sch = custom.schema()
 
     def section(sec: str, kinds) -> list:
+        """بخش. (تودرتو)
+        ورودی: sec: str، kinds؛ خروجی: list.
+        برمی‌گرداند: [{'id': k, 'label': custom.KIND_LABELS.get (sec, {}).get (k, k), 'params':
+        sch[sec].get (k, {})} for k in kinds]
+        """
         return [{"id": k, "label": custom.KIND_LABELS.get(sec, {}).get(k, k), "params": sch[sec].get(k, {})} for k in kinds]
 
     return {
@@ -65,13 +86,22 @@ def style_schema() -> dict:
 
 
 class SchemaView(APIView):
+    """نمای API «ساختار»؛ مسیر: /api/v1/motion/style-schema/؛ متدها: GET؛ دسترسی: IsAuthenticated."""
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        """پاسخ به درخواستِ GET — /api/v1/motion/style-schema/.
+        خروجی: Response.
+        برمی‌گرداند: Response (style_schema ())
+        """
         return Response(style_schema())
 
 
 def _rows(store) -> list:
+    """ردیف‌ها. (داخلی)
+    ورودی: store؛ خروجی: list.
+    مدل‌ها: MotionCustomStyle؛ فراخوانی‌ها: r.as_styledef.
+    """
     out = []
     for r in MotionCustomStyle.objects.filter(store=store).order_by("-updated_at"):
         out.append(r.as_styledef())
@@ -81,6 +111,10 @@ def _rows(store) -> list:
 
 
 def _style_in(request) -> dict:
+    """سبک در. (داخلی)
+    ورودی: request؛ خروجی: dict.
+    خطا: custom.StyleError؛ فراخوانی‌ها: custom.StyleError.
+    """
     d = request.data.get("style") if isinstance(request.data, dict) else None
     if not isinstance(d, dict):
         raise custom.StyleError("سبک فرستاده نشد.")
@@ -88,6 +122,10 @@ def _style_in(request) -> dict:
 
 
 def _owner_row(request, store, pk) -> MotionCustomStyle | None:
+    """ردیفِ مالک. (داخلی)
+    ورودی: request، store، pk؛ خروجی: MotionCustomStyle | None.
+    مدل‌ها: MotionCustomStyle.
+    """
     row = MotionCustomStyle.objects.filter(pk=pk).first()
     if row is None:
         return None
@@ -97,14 +135,25 @@ def _owner_row(request, store, pk) -> MotionCustomStyle | None:
 
 
 class ListView(APIView):
+    """نمای API «فهرست»؛ مسیر: /api/v1/stores/<int:store_id>/motion/custom-styles/؛ متدها: GET،
+    POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/motion/custom-styles/.
+        خروجی: Response.
+        """
         store = _store(request, store_id, write=False)
         return Response({"styles": _rows(store), "can_global": _admin(request.user),
                          "limits": {"per_store": custom.MAX_PER_STORE, "global": custom.MAX_GLOBAL}})
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/motion/custom-styles/.
+        خروجی: نتیجهٔ _err | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: MotionCustomStyle؛ فراخوانی‌ها: _store،
+        custom.contrast_report، stylecheck.passed، custom.make_id، create، Response.
+        """
         store = _store(request, store_id)
         try:
             raw = _style_in(request)
@@ -134,9 +183,16 @@ class ListView(APIView):
 
 
 class DetailView(APIView):
+    """نمای API «جزئیات»؛ مسیر: /api/v1/stores/<int:store_id>/motion/custom-styles/<int:pk>/؛
+    متدها: GET، PUT، DELETE؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/motion/custom-styles/<int:pk>/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: _store، _owner_row، Response، _err، row.as_styledef.
+        """
         store = _store(request, store_id, write=False)
         row = _owner_row(request, store, pk)
         if row is None:
@@ -144,6 +200,11 @@ class DetailView(APIView):
         return Response({"style": row.as_styledef()})
 
     def put(self, request, store_id, pk):
+        """پاسخ به درخواستِ PUT — /api/v1/stores/<int:store_id>/motion/custom-styles/<int:pk>/.
+        خروجی: نتیجهٔ _err | Response.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: _store، _owner_row، custom.contrast_report،
+        custom.style_hash، row.save، Response.
+        """
         store = _store(request, store_id)
         row = _owner_row(request, store, pk)
         if row is None:
@@ -169,6 +230,11 @@ class DetailView(APIView):
         return Response({"style": row.as_styledef()})
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE — /api/v1/stores/<int:store_id>/motion/custom-styles/<int:pk>/.
+        خروجی: نتیجهٔ _err | Response.
+        مدل‌ها: MotionRender؛ فراخوانی‌ها: _store، _owner_row، row.delete، Response، _err،
+        _admin.
+        """
         store = _store(request, store_id)
         row = _owner_row(request, store, pk)
         if row is None:
@@ -184,9 +250,17 @@ class DetailView(APIView):
 
 
 class ExportView(APIView):
+    """نمای API «خروجی»؛ مسیر: /api/v1/stores/<int:store_id>/motion/custom-styles/<int:pk>/export/؛
+    متدها: GET؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET —
+        /api/v1/stores/<int:store_id>/motion/custom-styles/<int:pk>/export/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: _store، _owner_row، Response، _err، custom.export_json.
+        """
         store = _store(request, store_id, write=False)
         row = _owner_row(request, store, pk)
         if row is None:
@@ -195,9 +269,16 @@ class ExportView(APIView):
 
 
 class ImportView(APIView):
+    """نمای API «درون‌ریزی»؛ مسیر: /api/v1/stores/<int:store_id>/motion/custom-styles/import/؛
+    متدها: POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/motion/custom-styles/import/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: _store، Response، _err، custom.import_json، custom.contrast_report.
+        """
         _store(request, store_id, write=False)
         payload = request.data.get("json", request.data.get("style"))
         if payload is None:
@@ -210,9 +291,17 @@ class ImportView(APIView):
 
 
 class ValidateView(APIView):
+    """نمای API «اعتبارسنجی»؛ مسیر: /api/v1/stores/<int:store_id>/motion/custom-styles/validate/؛
+    متدها: POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/motion/custom-styles/validate/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: _store، custom.contrast_report، Response، custom.sanitize،
+        custom.style_hash، custom.fix_palette.
+        """
         _store(request, store_id, write=False)
         notes: list = []
         try:
@@ -227,9 +316,17 @@ class ValidateView(APIView):
 
 
 class DescribeView(APIView):
+    """نمای API «توصیف»؛ مسیر: /api/v1/stores/<int:store_id>/motion/custom-styles/describe/؛ متدها:
+    POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/motion/custom-styles/describe/.
+        خروجی: نتیجهٔ _err | Response.
+        اثر: افزودن به صفِ پردازش (compute)؛ فراخوانی‌ها: _store، custom.contrast_report،
+        Response، custom_ai.describe، deferred.defer، _err.
+        """
         store = _store(request, store_id, write=False)
         text = str(request.data.get("text") or "")
         base_style = str(request.data.get("base_style") or "")
@@ -249,9 +346,16 @@ class DescribeView(APIView):
 
 
 class PaletteView(APIView):
+    """نمای API «پالت رنگ»؛ مسیر: /api/v1/stores/<int:store_id>/motion/custom-styles/palette/؛
+    متدها: POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/motion/custom-styles/palette/.
+        خروجی: Response.
+        فراخوانی‌ها: _store، custom.palette_from_colors، Response، assets.store_defaults.
+        """
         store = _store(request, store_id, write=False)
         cols = request.data.get("colors")
         if not isinstance(cols, list) or not cols:
@@ -262,9 +366,16 @@ class PaletteView(APIView):
 
 
 class PreviewView(APIView):
+    """نمای API «پیش‌نمایش»؛ مسیر: /api/v1/stores/<int:store_id>/motion/custom-styles/preview/،
+    /api/v1/stores/<int:store_id>/motion/preview/؛ متدها: POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/motion/custom-styles/preview/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: _store، Response، custom.sanitize، custom.draft، _style_in، _err.
+        """
         store = _store(request, store_id, write=False)
         try:
             clean = custom.sanitize(_style_in(request))
@@ -287,9 +398,17 @@ class PreviewView(APIView):
 
 
 class CheckView(APIView):
+    """نمای API «بررسی»؛ مسیر: /api/v1/stores/<int:store_id>/motion/custom-styles/check/؛ متدها:
+    POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/motion/custom-styles/check/.
+        خروجی: نتیجهٔ _err | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: MotionStyleCheck؛ فراخوانی‌ها: _store، stylecheck.start،
+        Response، custom.sanitize، _err، chk.save.
+        """
         store = _store(request, store_id)
         try:
             clean = custom.sanitize(_style_in(request))
@@ -307,9 +426,18 @@ class CheckView(APIView):
 
 
 class CheckDetailView(APIView):
+    """نمای API «جزئیاتِ بررسی»؛ مسیر:
+    /api/v1/stores/<int:store_id>/motion/custom-styles/check/<int:cid>/؛ متدها: GET؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, cid):
+        """پاسخ به درخواستِ GET —
+        /api/v1/stores/<int:store_id>/motion/custom-styles/check/<int:cid>/.
+        خروجی: نتیجهٔ _err | Response.
+        مدل‌ها: MotionStyleCheck؛ فراخوانی‌ها: _store، Response، _err، stylecheck.dto.
+        """
         store = _store(request, store_id, write=False)
         chk = MotionStyleCheck.objects.filter(pk=cid, store=store).first()
         if chk is None:

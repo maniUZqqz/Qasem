@@ -6,6 +6,10 @@
 عاملِ گره پیش از هر `ollama.pull` همین فهرست را از سایت می‌پرسد و هر برچسبِ بیرون از آن را نمی‌کشد (حتی اگر کاری با آن برچسب
 به او برسد) — پس «گره هیچ‌وقت ورودیِ دلخواه را دانلود نمی‌کند». فهرست در `services/ai/model_catalog.py` است.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: pullable
+# وابسته به: compute.api، services.ai، services.ai.model_catalog
+# توسط: compute.urls
 from rest_framework.response import Response
 
 from .api import _node, node_api
@@ -13,6 +17,10 @@ from .api import _node, node_api
 
 @node_api("GET")
 def pullable(request):
+    """قابل‌دانلود.
+    ورودی: request؛ خروجی: Response.
+    فراخوانی‌ها: node_api، _node، Response، model_catalog.pullable.
+    """
     _node(request)
     from services.ai import model_catalog
 

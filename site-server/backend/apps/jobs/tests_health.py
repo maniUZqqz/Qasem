@@ -10,6 +10,9 @@ The second: **parked is not stuck.** A job waiting for its owner to press
 approve is perfectly healthy. Counting it as a problem makes a working feature
 look like an outage every single day.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: LivenessTests، ReadinessTests، MetricsTests
+# وابسته به: jobs.health، jobs.models، stores.models
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -23,6 +26,7 @@ from .models import Job
 
 
 class LivenessTests(TestCase):
+    """گروهِ آزمون‌های «liveness» — 3 آزمون."""
     def test_healthz_needs_no_account(self):
         """A load balancer has no credentials."""
         self.assertEqual(self.client.get("/healthz").status_code, 200)
@@ -42,13 +46,16 @@ class LivenessTests(TestCase):
 
 
 class ReadinessTests(TestCase):
+    """گروهِ آزمون‌های «آمادگی» — 5 آزمون."""
     def test_readyz_reports_the_checks_it_ran(self):
+        """آزمون: readyz reports the checks it ran."""
         body = self.client.get("/readyz").json()
         self.assertTrue(body["ready"])
         self.assertIn("database", body["checks"])
         self.assertIn("queue", body["checks"])
 
     def test_a_dead_database_makes_it_not_ready(self):
+        """آزمون: a dead database makes it not ready."""
         with patch("apps.jobs.health._database", side_effect=RuntimeError("gone")):
             response = self.client.get("/readyz")
         self.assertEqual(response.status_code, 503)
@@ -76,12 +83,17 @@ class ReadinessTests(TestCase):
 
 
 class MetricsTests(TestCase):
+    """گروهِ آزمون‌های «سنجه‌ها» — 9 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("metrics-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه سلامت")
         self.staff = User.objects.create_user("metrics-staff", password="x", is_staff=True)
 
     def _job(self, state, **kwargs):
+        """کار. (داخلی)
+        ورودی: state، **kwargs؛ خروجی: نتیجهٔ create.
+        """
         return Job.objects.create(
             store=self.store, type=Job.Type.VIDEO_GENERATION, state=state, **kwargs
         )
@@ -93,9 +105,11 @@ class MetricsTests(TestCase):
         self.assertEqual(self.client.get("/metrics").status_code, 403)
 
     def test_an_anonymous_request_gets_nothing(self):
+        """آزمون: an anonymous request gets nothing."""
         self.assertIn(self.client.get("/metrics").status_code, (401, 403))
 
     def test_a_staff_user_sees_the_numbers(self):
+        """آزمون: a staff user sees the numbers."""
         self.client.force_login(self.staff)
         self.assertEqual(self.client.get("/metrics").status_code, 200)
 
@@ -109,6 +123,7 @@ class MetricsTests(TestCase):
         self.assertEqual(jobs["waiting_for_a_person"], 1)
 
     def test_a_job_running_far_too_long_is(self):
+        """آزمون: a job running far too long is."""
         job = self._job(Job.State.PROCESSING)
         Job.objects.filter(pk=job.pk).update(
             updated_at=timezone.now() - timedelta(hours=5),
@@ -128,6 +143,7 @@ class MetricsTests(TestCase):
         self.assertFalse(day["alarming"])
 
     def test_a_bad_night_is_flagged(self):
+        """آزمون: a bad night is flagged."""
         for _ in range(3):
             self._job(Job.State.FAILED)
         self._job(Job.State.COMPLETED)
@@ -137,6 +153,7 @@ class MetricsTests(TestCase):
         self.assertTrue(day["alarming"])
 
     def test_it_says_how_long_someone_has_been_waiting(self):
+        """آزمون: it says how long someone has been waiting."""
         job = self._job(Job.State.WAITING_APPROVAL)
         Job.objects.filter(pk=job.pk).update(
             updated_at=timezone.now() - timedelta(hours=30),

@@ -8,6 +8,8 @@
 
 اگر اپِ `apps.ideabank` در این نسخه نیست، چیزی ثبت نمی‌شود و هیچ خطایی نمی‌آید.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: compute.selftests.ollama، ideabank، ideabank.selftest
 try:  # pragma: no cover — بسته به این‌که وصلهٔ بانکِ ایده اعمال شده باشد
     from apps.ideabank import selftest as _ib
 except Exception:  # noqa: BLE001
@@ -18,12 +20,19 @@ from .ollama import _configured, _text_available, pick_text
 
 
 def build(ctx):
+    """ساخت.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     model = pick_text(ctx.installed_ollama(), _configured("text"))
     s = _ib.node_spec(model)
     return Spec(s["kind"], s["payload"], timeout_s=int(s.get("timeout_s") or 1800))
 
 
 def check(ctx, job):
+    """بررسی.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed.
+    فراخوانی‌ها: ctx.read_json، ctx.meta، _ib.node_check، Verdict.failed، Verdict.passed.
+    """
     data = ctx.read_json(job, "ollama.json")
     meta = ctx.meta(job)
     if not isinstance(data, dict):
@@ -38,6 +47,10 @@ def check(ctx, job):
 
 
 def virtual(ctx):
+    """مجازی.
+    ورودی: ctx؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: _ib.run_offline، Verdict.passed، Verdict.failed.
+    """
     res = _ib.run_offline()
     failed = [c for c in res["checks"] if not c["ok"]]
     if failed:

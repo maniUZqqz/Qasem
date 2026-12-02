@@ -1,5 +1,8 @@
 """Parametric EQ, detailed compressor, pitch shift and echo of a clip's sound: the project JSON is clamped by the timeline cleaner, becomes
 the right ffmpeg filters, and — measured on a real tone — really changes the sound the way the panel promises."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: CleanerTests، ChainTests، MeasuredTests
+# وابسته به: services.editing، services.editing.audiofx، services.editing.timeline، services.video.ffmpeg
 import shutil
 import subprocess
 import tempfile
@@ -16,6 +19,9 @@ HAVE_FFMPEG = bool(shutil.which(FFMPEG) or shutil.which("ffmpeg"))
 
 
 def clean(audio):
+    """پاک‌سازی.
+    ورودی: audio.
+    """
     return tl._clean_extras({"audio": audio})["audio"]
 
 
@@ -27,25 +33,37 @@ def run_chain(filters, source):
 
 
 def tone(freq, seconds=1.0):
+    """تُن.
+    ورودی: freq، seconds = 1.0؛ خروجی: list.
+    """
     return ["-f", "lavfi", "-i", f"sine=frequency={freq}:duration={seconds}:sample_rate=48000"]
 
 
 def rms_db(x):
+    """دیتابیسِ rms.
+    ورودی: x.
+    """
     return 20 * np.log10(max(1e-9, float(np.sqrt(np.mean(np.square(x))))))
 
 
 def dominant_hz(x, sr=48000):
+    """تابعِ «dominant hz».
+    ورودی: x، sr = 48000؛ خروجی: نتیجهٔ float.
+    """
     spec = np.abs(np.fft.rfft(x * np.hanning(len(x))))
     return float(np.argmax(spec) * sr / len(x))
 
 
 class CleanerTests(SimpleTestCase):
+    """گروهِ آزمون‌های «cleaner» — 3 آزمون."""
     def test_neutral_settings_leave_the_project_exactly_as_before(self):
+        """آزمون: neutral settings leave the project exactly as before."""
         self.assertEqual(clean({}), {})
         self.assertEqual(clean({"bands": [{"f": 1000, "g": 0}], "pitch": 0, "echo": {"on": False}, "cdetail": {"on": False}}), {})
         self.assertEqual(clean({"comp": 0.4}), {"comp": 0.4})
 
     def test_every_number_is_clamped_and_extras_are_dropped(self):
+        """آزمون: every number is clamped and extras are dropped."""
         a = clean({
             "bands": [{"f": 5, "g": 99, "q": 0}, {"f": 99999, "g": -99, "q": 99}, {"f": 1000, "g": 3}, "junk", {"f": 200, "g": 2}, {"f": 300, "g": 2}, {"f": 400, "g": 2}],
             "cdetail": {"on": True, "thr": -99, "ratio": 99, "attack": 0, "release": 99999, "makeup": 99},
@@ -59,12 +77,15 @@ class CleanerTests(SimpleTestCase):
         self.assertNotIn("evil", a)
 
     def test_garbage_types_do_not_crash(self):
+        """آزمون: garbage types do not crash."""
         a = clean({"bands": "x", "cdetail": 3, "pitch": "high", "echo": [1]})
         self.assertEqual(a, {})
 
 
 class ChainTests(SimpleTestCase):
+    """گروهِ آزمون‌های «chain» — 2 آزمون."""
     def test_the_filters_come_in_a_sensible_order(self):
+        """آزمون: the filters come in a sensible order."""
         audio = clean({"eq": "voice", "bands": [{"f": 1000, "g": 6, "q": 1}], "comp": 0.5, "cdetail": {"on": True, "thr": -20, "ratio": 4, "attack": 10, "release": 200, "makeup": 3},
                        "pitch": 3, "echo": {"on": True, "delay": 300, "decay": 0.4}, "normalize": True})
         chain = audiofx.fx_chain(audio)
@@ -76,16 +97,20 @@ class ChainTests(SimpleTestCase):
         self.assertLess(text.index("highpass"), text.index("equalizer=f=1000.0"))           # the preset first, then the bands
 
     def test_no_new_settings_means_the_old_chain_byte_for_byte(self):
+        """آزمون: no new settings means the old chain byte for byte."""
         self.assertEqual(audiofx.fx_chain({"eq": "warm", "comp": 0.3, "normalize": True}),
                          audiofx.EQ_CHAINS["warm"] + ["acompressor=threshold=0.190:ratio=3.8:attack=20:release=250:makeup=1.60", "loudnorm=I=-16:TP=-1.5:LRA=11"])
 
 
 class MeasuredTests(SimpleTestCase):
+    """گروهِ آزمون‌های «measured» — 4 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         if not HAVE_FFMPEG:
             self.skipTest("ffmpeg نیست")
 
     def test_a_band_boosts_its_own_frequency_only(self):
+        """آزمون: a band boosts its own frequency only."""
         flat = run_chain([], tone(1000))
         boosted = run_chain(audiofx.fx_chain(clean({"bands": [{"f": 1000, "g": 12, "q": 1}]})), tone(1000))
         elsewhere = run_chain(audiofx.fx_chain(clean({"bands": [{"f": 1000, "g": 12, "q": 1}]})), tone(100))
@@ -96,6 +121,7 @@ class MeasuredTests(SimpleTestCase):
         self.assertAlmostEqual(rms_db(cut) - rms_db(flat), -12.0, delta=1.5)
 
     def test_the_compressor_squeezes_loud_sound_and_makeup_gain_brings_it_back(self):
+        """آزمون: the compressor squeezes loud sound and makeup gain brings it back."""
         loud = tone(440)
         flat = run_chain([], loud)
         squeezed = run_chain(audiofx.fx_chain(clean({"cdetail": {"on": True, "thr": -30, "ratio": 10, "attack": 1, "release": 100, "makeup": 0}})), loud)
@@ -104,6 +130,7 @@ class MeasuredTests(SimpleTestCase):
         self.assertGreater(rms_db(restored), rms_db(squeezed) + 8)
 
     def test_pitch_moves_the_note_without_changing_the_length(self):
+        """آزمون: pitch moves the note without changing the length."""
         base = run_chain([], tone(440, 1.0))
         up = run_chain(audiofx.fx_chain(clean({"pitch": 12})), tone(440, 1.0))
         down = run_chain(audiofx.fx_chain(clean({"pitch": -12})), tone(440, 1.0))
@@ -116,6 +143,7 @@ class MeasuredTests(SimpleTestCase):
         self.assertAlmostEqual(dominant_hz(fifth), 440 * 2 ** (7 / 12), delta=6)
 
     def test_echo_repeats_a_short_burst_after_its_delay(self):
+        """آزمون: echo repeats a short burst after its delay."""
         burst = ["-f", "lavfi", "-i", "sine=frequency=800:duration=0.15:sample_rate=48000,apad=whole_dur=1.2", "-t", "1.2"]
         cmd = [FFMPEG, "-v", "error", *burst, "-af", ",".join(audiofx.fx_chain(clean({"echo": {"on": True, "delay": 400, "decay": 0.6}}))), "-ac", "1", "-ar", "48000", "-f", "f32le", "-"]
         raw = subprocess.run(cmd, capture_output=True, stdin=subprocess.DEVNULL)

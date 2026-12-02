@@ -8,6 +8,10 @@ Why a separate file: the project rule is that no studio, franchise, brand, artis
 search by those names, so the library matches them here and shows the generic look. Nothing in this file is ever sent to a model or shown as a label.
 Terms are lower-case; a Persian and an English spelling are both useful. Words already in a style's own name or tags need not be repeated.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: known_as، terms_for
+# توسط: looks.library
+# آزمون‌ها: looks.tests_library
 from __future__ import annotations
 
 ALIASES: dict[str, list[str]] = {
@@ -121,8 +125,16 @@ KNOWN_AS: dict[str, str] = {
 
 
 def known_as(key: str) -> str:
+    """شناخته‌شده به‌عنوان.
+    ورودی: key: str؛ خروجی: str.
+    برمی‌گرداند: KNOWN_AS.get (key, '')
+    """
     return KNOWN_AS.get(key, "")
 
 
 def terms_for(key: str) -> list[str]:
+    """terms برای.
+    ورودی: key: str؛ خروجی: list[str].
+    برمی‌گرداند: ALIASES.get (key, [])
+    """
     return ALIASES.get(key, [])

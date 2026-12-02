@@ -4,6 +4,10 @@
   · یک رندرِ واقعیِ سرتاسری با گویندهٔ فارسی (Piper) + موسیقی + افکت: MP4 با صدا، ‎-۱۴ LUFS، زمانِ کلمه‌ها، گزارشِ QA؛
   · (فقط با NM_REAL_WORLD_OUT=<پوشه>) دو ویدیوی کوتاهِ «چغر» با واقعیت‌های docs/chagher/brand-facts-fa.md؛ فریم‌ها و گزارش‌ها همان‌جا ذخیره می‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: Base، EveryComponent، EndToEnd، RealWorld، Overlays
+# وابسته به: content.models، motion.components، motion.models، motion.pipeline، motion.qa، motion.qa_browser،
+# motion.runner و 4 مورد دیگر
 import json
 import os
 import shutil
@@ -26,6 +30,9 @@ OUT = os.environ.get("NM_REAL_WORLD_OUT", "")
 
 
 def ready() -> bool:
+    """آماده.
+    خروجی: bool.
+    """
     return runner.site_status()["ready"] and (runner.tools_dir() / "qa.mjs").is_file()
 
 
@@ -41,7 +48,9 @@ def sample_specs(aspect: str) -> list:
 
 
 class Base(TestCase):
+    """گروهِ آزمونِ «پایه»."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         if not ready():
             self.skipTest("motion toolchain (bundle + browser + qa.mjs) is not built on this machine (manage.py motion_build)")
         self.media = tempfile.mkdtemp(prefix="nmmotion-e2e2-")
@@ -52,13 +61,18 @@ class Base(TestCase):
         self.work = Path(tempfile.mkdtemp(prefix="nmmotion-e2e2-work-"))
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         self.ov.disable()
         shutil.rmtree(self.media, ignore_errors=True)
         shutil.rmtree(self.work, ignore_errors=True)
 
 
 class EveryComponent(Base):
+    """کلاسِ «مؤلفهٔ every» (زیرکلاسِ Base)؛ متدهای عمومی:
+    test_every_component_renders_in_three_aspects_and_passes_the_geometry_qa.
+    """
     def test_every_component_renders_in_three_aspects_and_passes_the_geometry_qa(self):
+        """آزمون: every component renders in three aspects and passes the geometry qa."""
         problems, warns, before_loop, total = [], [], [], 0
         lock = runner.SiteLock()
         lock.acquire()
@@ -97,12 +111,19 @@ class EveryComponent(Base):
 
 
 def probe_audio(path: Path) -> dict:
+    """کاوشِ صدا.
+    ورودی: path: Path؛ خروجی: dict.
+    """
     out = subprocess.run([FFPROBE, "-v", "error", "-show_entries", "stream=codec_type,codec_name,channels,sample_rate,duration", "-of", "json", str(path)],
                          capture_output=True, text=True, check=True).stdout
     return json.loads(out)
 
 
 def loudness(path: Path) -> float:
+    """تابعِ «loudness».
+    ورودی: path: Path؛ خروجی: float.
+    اثر: اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: subprocess.run.
+    """
     import re
 
     p = subprocess.run([FFMPEG, "-hide_banner", "-i", str(path), "-af", "loudnorm=I=-14:print_format=json", "-f", "null", "-"], capture_output=True, text=True)
@@ -110,6 +131,11 @@ def loudness(path: Path) -> float:
 
 
 def run_pipeline(store, owner, spec: dict, title: str, quality: str = "540") -> MotionRender:
+    """اجرای pipeline.
+    ورودی: store، owner، spec: dict، title: str، quality: str = «540»؛ خروجی: MotionRender.
+    فراخوانی‌ها: services.create، pipeline.prepare_render، r.refresh_from_db، services.start،
+    services.render_on_site.
+    """
     r = services.create(store, owner, mode="template", title=title, spec=spec, quality=quality, target="site", qa=True)
     outcome = pipeline.prepare_render(r, geometry=True)
     r.refresh_from_db()
@@ -122,7 +148,11 @@ def run_pipeline(store, owner, spec: dict, title: str, quality: str = "540") -> 
 
 @override_settings(AUTOEDIT_STARTER_MUSIC=True)          # the site's own starter music (CC0) - switched off in test runs by default
 class EndToEnd(Base):
+    """کلاسِ «پایان به پایان» (زیرکلاسِ Base)؛ متدهای عمومی:
+    test_a_real_render_with_voice_music_and_sfx_has_synced_words_and_minus_14_lufs.
+    """
     def test_a_real_render_with_voice_music_and_sfx_has_synced_words_and_minus_14_lufs(self):
+        """آزمون: a real render with voice music and sfx has synced words and minus 14 lufs."""
         if not Path(FFMPEG).exists():
             self.skipTest("ffmpeg missing")
         spec = specs.normalize_spec({
@@ -184,7 +214,11 @@ def chagher_specs() -> list:
 
 @override_settings(AUTOEDIT_STARTER_MUSIC=True)
 class RealWorld(Base):
+    """کلاسِ «جهانِ واقعی» (زیرکلاسِ Base)؛ متدهای عمومی:
+    test_two_chagher_videos_through_the_whole_pipeline.
+    """
     def test_two_chagher_videos_through_the_whole_pipeline(self):
+        """آزمون: two chagher videos through the whole pipeline."""
         if not OUT:
             self.skipTest("set NM_REAL_WORLD_OUT=<folder> to make the two Chagher videos")
         out = Path(OUT)
@@ -214,7 +248,11 @@ class RealWorld(Base):
 
 
 class Overlays(Base):
+    """کلاسِ «رویه‌ها» (زیرکلاسِ Base)؛ متدهای عمومی:
+    test_overlays_render_on_top_of_a_scene_inside_the_platforms_safe_area.
+    """
     def test_overlays_render_on_top_of_a_scene_inside_the_platforms_safe_area(self):
+        """آزمون: overlays render on top of a scene inside the platforms safe area."""
         spec = specs.normalize_spec({
             "style": "flat-vector", "aspect": "9:16", "fps": 30, "lang": "fa", "platform": "reels",
             "brand": {"use_brand_colors": True, "show_logo": False, "colors": ["#126F85", "#163F75"]},

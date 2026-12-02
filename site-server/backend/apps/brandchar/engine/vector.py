@@ -6,6 +6,10 @@
 
 مختصات: ``x`` به راست، ``y`` به پایین (مثلِ SVG). ماتریس ``(a, b, c, d, e, f)`` مثلِ ``matrix()`` ِ SVG:  x' = a·x + c·y + e،  y' = b·x + d·y + f.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: P، G، Img، mmul، mapply، mtrans، mscale، mrot، mscale_of، r2، circle و 11 مورد دیگر
+# توسط: brandchar.engine.figure، brandchar.engine.props، brandchar.engine.render
+# آزمون‌ها: brandchar.tests_engine
 from __future__ import annotations
 
 import base64
@@ -30,19 +34,33 @@ def mmul(m: Matrix, n: Matrix) -> Matrix:
 
 
 def mapply(m: Matrix, x: float, y: float) -> tuple[float, float]:
+    """تابعِ «mapply».
+    ورودی: m: Matrix، x: float، y: float؛ خروجی: tuple[float, float].
+    """
     a, b, c, d, e, f = m
     return a * x + c * y + e, b * x + d * y + f
 
 
 def mtrans(tx: float, ty: float) -> Matrix:
+    """تابعِ «mtrans».
+    ورودی: tx: float، ty: float؛ خروجی: Matrix.
+    برمی‌گرداند: (1.0, 0.0, 0.0, 1.0, tx, ty)
+    """
     return (1.0, 0.0, 0.0, 1.0, tx, ty)
 
 
 def mscale(sx: float, sy: float | None = None) -> Matrix:
+    """مقیاسِ چندگانه.
+    ورودی: sx: float، sy: float | None = None؛ خروجی: Matrix.
+    برمی‌گرداند: (sx, 0.0, 0.0, sx if sy is None else sy, 0.0, 0.0)
+    """
     return (sx, 0.0, 0.0, sx if sy is None else sy, 0.0, 0.0)
 
 
 def mrot(deg: float) -> Matrix:
+    """تابعِ «mrot».
+    ورودی: deg: float؛ خروجی: Matrix.
+    """
     r = math.radians(deg)
     c, s = math.cos(r), math.sin(r)
     return (c, s, -s, c, 0.0, 0.0)
@@ -59,20 +77,34 @@ Cmd = tuple  # ("M", x, y) | ("L", x, y) | ("C", x1, y1, x2, y2, x, y) | ("Z",)
 
 
 def r2(v: float) -> float:
+    """تابعِ «r2».
+    ورودی: v: float؛ خروجی: float.
+    برمی‌گرداند: round (v, 2)
+    """
     return round(v, 2)
 
 
 def circle(cx: float, cy: float, r: float) -> list[Cmd]:
+    """دایره.
+    ورودی: cx: float، cy: float، r: float؛ خروجی: list[Cmd].
+    برمی‌گرداند: ellipse (cx, cy, r, r)
+    """
     return ellipse(cx, cy, r, r)
 
 
 def ellipse(cx: float, cy: float, rx: float, ry: float) -> list[Cmd]:
+    """تابعِ «ellipse».
+    ورودی: cx: float، cy: float، rx: float، ry: float؛ خروجی: list[Cmd].
+    """
     kx, ky = rx * K, ry * K
     return [("M", cx + rx, cy), ("C", cx + rx, cy + ky, cx + kx, cy + ry, cx, cy + ry), ("C", cx - kx, cy + ry, cx - rx, cy + ky, cx - rx, cy),
             ("C", cx - rx, cy - ky, cx - kx, cy - ry, cx, cy - ry), ("C", cx + kx, cy - ry, cx + rx, cy - ky, cx + rx, cy), ("Z",)]
 
 
 def rrect(x: float, y: float, w: float, h: float, r: float) -> list[Cmd]:
+    """تابعِ «rrect».
+    ورودی: x: float، y: float، w: float، h: float، r: float؛ خروجی: list[Cmd].
+    """
     r = max(0.0, min(r, w / 2, h / 2))
     k = r * (1 - K)
     return [("M", x + r, y), ("L", x + w - r, y), ("C", x + w - k, y, x + w, y + k, x + w, y + r), ("L", x + w, y + h - r), ("C", x + w, y + h - k, x + w - k, y + h, x + w - r, y + h),
@@ -80,6 +112,9 @@ def rrect(x: float, y: float, w: float, h: float, r: float) -> list[Cmd]:
 
 
 def poly(pts: list[tuple[float, float]], closed: bool = True) -> list[Cmd]:
+    """چندضلعی.
+    ورودی: pts: list[tuple[float, float]]، closed: bool = True؛ خروجی: list[Cmd].
+    """
     if not pts:
         return []
     out: list[Cmd] = [("M", pts[0][0], pts[0][1])] + [("L", x, y) for x, y in pts[1:]]
@@ -166,6 +201,10 @@ def from_unit_path(path: dict, box: dict) -> list[Cmd]:
     m = mmul(mtrans(cx, cy), mrot(rot))
 
     def P(x, y):
+        """تابعِ «p». (تودرتو)
+        ورودی: x، y؛ خروجی: نتیجهٔ mapply.
+        برمی‌گرداند: mapply (m, (x - 0.5) * w, (y - 0.5) * h)
+        """
         return mapply(m, (x - 0.5) * w, (y - 0.5) * h)
 
     out: list[Cmd] = []
@@ -208,12 +247,16 @@ class P:
 
 @dataclass
 class G:
+    """ساختارِ داده (dataclass) «g»؛ فیلدها: kids، m، op، name."""
     kids: list = field(default_factory=list)
     m: Matrix = IDENT
     op: float = 1.0
     name: str = ""
 
     def add(self, *nodes):
+        """افزودن.
+        ورودی: *nodes؛ خروجی: مقدارِ self.
+        """
         for n in nodes:
             if n is not None:
                 self.kids.append(n)
@@ -231,6 +274,10 @@ class Img:
 
 
 def _d(cmds: list) -> str:
+    """تابعِ «d». (داخلی)
+    ورودی: cmds: list؛ خروجی: str.
+    فراخوانی‌ها: r2.
+    """
     parts = []
     for c in cmds:
         k = c[0]
@@ -244,12 +291,19 @@ def _d(cmds: list) -> str:
 # ------------------------------------------------------------------ SVG
 
 def _png_b64(im: Image.Image) -> str:
+    """تابعِ «png b64». (داخلی)
+    ورودی: im: Image.Image؛ خروجی: str.
+    """
     buf = io.BytesIO()
     im.convert("RGBA").save(buf, "PNG", optimize=True)
     return base64.b64encode(buf.getvalue()).decode()
 
 
 def _svg_node(n, out: list, ind: int = 1) -> None:
+    """گرهٔ SVG. (داخلی)
+    ورودی: n، out: list، ind: int = 1.
+    فراخوانی‌ها: _svg_node، _d، r2، _png_b64.
+    """
     pad = "  " * ind
     if isinstance(n, P):
         a = [f'd="{_d(n.cmds)}"', f'fill="{n.fill}"' if n.fill else 'fill="none"']
@@ -292,6 +346,9 @@ def to_svg(root: G, view: tuple[float, float, float, float], *, size: tuple[int,
 # ------------------------------------------------------------------ Pillow
 
 def _rgba(hx: str | None, op: float = 1.0) -> tuple[int, int, int, int] | None:
+    """تابعِ «rgba». (داخلی)
+    ورودی: hx: str | None، op: float = 1.0؛ خروجی: tuple[int, int, int, int] | None.
+    """
     if not hx:
         return None
     h = hx.lstrip("#")
@@ -332,6 +389,10 @@ def _flatten(cmds: list, m: Matrix, tol: float = 0.35) -> list[tuple[list[tuple[
 
 
 def _walk(n, m: Matrix, op: float, out: list) -> None:
+    """پیمایش. (داخلی)
+    ورودی: n، m: Matrix، op: float، out: list.
+    فراخوانی‌ها: mmul، _walk.
+    """
     if isinstance(n, P):
         out.append((n, m, op))
     elif isinstance(n, Img):
@@ -343,6 +404,9 @@ def _walk(n, m: Matrix, op: float, out: list) -> None:
 
 
 def flat_items(root: G, view_m: Matrix = IDENT) -> list:
+    """مواردِ تخت.
+    ورودی: root: G، view_m: Matrix = IDENT؛ خروجی: list.
+    """
     out: list = []
     _walk(root, view_m, 1.0, out)
     return out
@@ -368,6 +432,10 @@ def bbox_of(root: G, view_m: Matrix = IDENT, *, with_stroke: bool = True) -> tup
 
 
 def _paste_img(layer: Image.Image, n: Img, m: Matrix, ss: float) -> None:
+    """چسباندنِ تصویر. (داخلی)
+    ورودی: layer: Image.Image، n: Img، m: Matrix، ss: float.
+    فراخوانی‌ها: mscale_of، ImageOps.contain، mmul، pic.transform، _safe_blit، im.convert.
+    """
     from PIL import ImageOps
 
     sc = mscale_of(m)
@@ -391,6 +459,10 @@ def _paste_img(layer: Image.Image, n: Img, m: Matrix, ss: float) -> None:
 
 
 def _safe_blit(canvas: Image.Image, layer: Image.Image, x: int, y: int) -> None:
+    """کپیِ پیکسلیِ امن. (داخلی)
+    ورودی: canvas: Image.Image، layer: Image.Image، x: int، y: int.
+    فراخوانی‌ها: canvas.alpha_composite، layer.crop.
+    """
     w, h = canvas.size
     sx0, sy0 = max(0, -x), max(0, -y)
     sx1, sy1 = min(layer.width, w - x), min(layer.height, h - y)
@@ -400,6 +472,11 @@ def _safe_blit(canvas: Image.Image, layer: Image.Image, x: int, y: int) -> None:
 
 
 def _draw_path(d: ImageDraw.ImageDraw, n: P, m: Matrix, op: float, canvas: Image.Image | None = None) -> None:
+    """ترسیمِ مسیر. (داخلی)
+    ورودی: d: ImageDraw.ImageDraw، n: P، m: Matrix، op: float، canvas: Image.Image | None =
+    None.
+    فراخوانی‌ها: _rgba، _flatten، _stroke، d.polygon، mscale_of.
+    """
     fill = _rgba(n.fill, n.op * op)
     stroke = _rgba(n.stroke, n.op * op) if (n.stroke and n.sw > 0) else None
     width = max(1.0, n.sw * mscale_of(m)) if stroke else 0.0
@@ -463,6 +540,10 @@ def rasterize(root: G, view_m: Matrix, size: tuple[int, int], *, ss: int = 3, re
 
 
 def _render_into(canvas: Image.Image, node, m: Matrix, op: float, ss: int) -> None:
+    """رندرِ به. (داخلی)
+    ورودی: canvas: Image.Image، node، m: Matrix، op: float، ss: int.
+    فراخوانی‌ها: mmul، Image.new، point، sub.putalpha، canvas.alpha_composite، ImageDraw.Draw.
+    """
     if isinstance(node, G):
         mm = mmul(m, node.m)
         if node.op < 1.0:

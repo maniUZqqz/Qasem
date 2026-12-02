@@ -10,6 +10,12 @@
 پردازش نمی‌شود: هر درخواست یک اثرِ انگشت (hash) دارد و اگر همان درخواست به‌تازگی با
 موفقیت انجام شده، همان خروجی برمی‌گردد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: ComputeNode، ComputeJob، ComputeNodeLog، ComputeSettings، capability_for، new_token
+# وابسته به: common.models، compute.bench_models، compute.models_platform، compute.models_report
+# توسط: brandchar.ai_render، compute.admin، compute.api، compute.apps، compute.autopilot، compute.bench_models،
+# compute.commands و 62 مورد دیگر
+# آزمون‌ها: ai.tests_models، ai.tests_priority، ai.tests_routing، ai_engine.tests_routing و 83 مورد دیگر
 import secrets
 import uuid
 
@@ -45,6 +51,9 @@ EXACT_CAPABILITY_FOR_KIND = {
 
 
 def capability_for(kind: str) -> str:
+    """توانایی برای.
+    ورودی: kind: str؛ خروجی: str.
+    """
     kind = kind or ""
     if kind in EXACT_CAPABILITY_FOR_KIND:
         return EXACT_CAPABILITY_FOR_KIND[kind]
@@ -52,10 +61,18 @@ def capability_for(kind: str) -> str:
 
 
 def new_token() -> str:
+    """توکنِ جدید.
+    خروجی: str.
+    برمی‌گرداند: secrets.token_urlsafe (36)
+    """
     return secrets.token_urlsafe(36)
 
 
 class ComputeNode(TimeStampedModel):
+    """مدلِ دیتابیس «گرهٔ پردازش» — جدولِ compute_computenode. فیلدها: name، token، enabled،
+    capabilities، stats، last_seen، jobs_done، notes، desired، auto_switch. متدها: online، has،
+    could_run، can_start، can_run.
+    """
     name = models.CharField("نام", max_length=60, unique=True)
     token = models.CharField(max_length=80, unique=True, default=new_token)
     enabled = models.BooleanField("فعال", default=True)
@@ -73,15 +90,22 @@ class ComputeNode(TimeStampedModel):
     auto_switch = models.BooleanField("سوئیچِ خودکارِ سرویس‌ها", default=True)
 
     class Meta:
+        """تنظیماتِ Django برای «ComputeNode»: verbose_name، verbose_name_plural، ordering."""
         verbose_name = "سرور پردازش"
         verbose_name_plural = "سرورهای پردازش"
         ordering = ["name"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return self.name
 
     @property
     def online(self) -> bool:
+        """ویژگیِ محاسبه‌شده (property): آنلاین.
+        خروجی: bool.
+        برمی‌گرداند: bool (self.last_seen and (timezone.now () - self.last_seen).total_seconds
+        () < 90)
+        """
         return bool(self.last_seen and (timezone.now() - self.last_seen).total_seconds() < 90)
 
     def has(self, capability: str) -> bool:
@@ -99,14 +123,28 @@ class ComputeNode(TimeStampedModel):
         return self.enabled and self.has(capability_for(kind))
 
     def can_start(self, capability: str) -> bool:
+        """آیا امکانِ «شروع» هست؟
+        ورودی: capability: str؛ خروجی: bool.
+        برمی‌گرداند: bool (((self.capabilities or {}).get ('startable') or {}).get (capability))
+        """
         return bool(((self.capabilities or {}).get("startable") or {}).get(capability))
 
     def can_run(self, kind: str) -> bool:
+        """آیا امکانِ «اجرا» هست؟
+        ورودی: kind: str؛ خروجی: bool.
+        برمی‌گرداند: self.enabled and self.has (capability_for (kind))
+        """
         return self.enabled and self.has(capability_for(kind))
 
 
 class ComputeJob(TimeStampedModel):
+    """مدلِ دیتابیس «کارِ پردازش» — جدولِ compute_computejob. فیلدها: uid، kind، payload، inputs،
+    priority، state، node→ComputeNode، node_wanted، request_hash، dedupe_of→self، origin،
+    store→Store، attempts، max_attempts و 20 فیلدِ دیگر. متدها: final، dir_rel، outputs،
+    required_capability.
+    """
     class State(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «وضعیت»: QUEUED، CLAIMED، RUNNING، COMPLETED، FAILED، CANCELLED."""
         QUEUED = "QUEUED", "در صف"
         CLAIMED = "CLAIMED", "گرفته شد"
         RUNNING = "RUNNING", "در حال پردازش"
@@ -167,27 +205,45 @@ class ComputeJob(TimeStampedModel):
     last_node_name = models.CharField("آخرین گره", max_length=60, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «ComputeJob»: verbose_name، verbose_name_plural، ordering، indexes."""
         verbose_name = "کار پردازشی"
         verbose_name_plural = "کارهای پردازشی"
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["state", "priority", "created_at"])]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"{self.kind} {str(self.uid)[:8]} [{self.state}]"
 
     @property
     def final(self) -> bool:
+        """ویژگیِ محاسبه‌شده (property): نهایی.
+        خروجی: bool.
+        برمی‌گرداند: self.state in self.FINAL
+        """
         return self.state in self.FINAL
 
     @property
     def dir_rel(self) -> str:
+        """ویژگیِ محاسبه‌شده (property): نسبیِ پوشه.
+        خروجی: str.
+        برمی‌گرداند: f'compute/jobs/{self.uid}'
+        """
         return f"compute/jobs/{self.uid}"
 
     def outputs(self) -> list:
+        """خروجی‌ها.
+        خروجی: list.
+        برمی‌گرداند: list ((self.result or {}).get ('outputs') or [])
+        """
         return list((self.result or {}).get("outputs") or [])
 
     @property
     def required_capability(self) -> str:
+        """ویژگیِ محاسبه‌شده (property): تواناییِ الزامی.
+        خروجی: str.
+        برمی‌گرداند: capability_for (self.kind)
+        """
         return capability_for(self.kind)
 
 
@@ -200,11 +256,13 @@ class ComputeNodeLog(models.Model):
     created_at = models.DateTimeField("زمان دریافت", auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ Django برای «ComputeNodeLog»: verbose_name، verbose_name_plural، ordering."""
         verbose_name = "لاگِ سرورِ پردازش"
         verbose_name_plural = "لاگ‌های سرورهای پردازش"
         ordering = ["-created_at"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"{self.node.name} {self.level}: {self.message[:60]}"
 
 
@@ -238,14 +296,19 @@ class ComputeSettings(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ Django برای «ComputeSettings»: verbose_name، verbose_name_plural."""
         verbose_name = "تنظیماتِ مسیرِ پردازش"
         verbose_name_plural = "تنظیماتِ مسیرِ پردازش"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return "مسیرِ پردازش"
 
     @classmethod
     def get(cls):
+        """گرفتن. (classmethod)
+        خروجی: مقدارِ obj.
+        """
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
 

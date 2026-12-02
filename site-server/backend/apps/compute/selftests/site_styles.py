@@ -5,6 +5,9 @@
   هیچ مدلی عوض نمی‌شود) به‌صورتِ یک کارِ `ollama.generate` فرستاده می‌شود. قبول یعنی: جوابِ فارسی، بی‌اسکریپت، و دست‌کم یک قطعهٔ داده‌شده را با کلاسِ `nbc-…` به‌کار برده.
 · `site_styles_render` (مجازی، بی‌گره): همهٔ سبک‌ها (۱۴ دست‌ساز + ۷۵ از ui-ux-pro-max، جمعاً ۸۹) × همهٔ قطعه‌های آماده بدونِ خطا رندر می‌شوند و پرامپتِ AI از سقف بیرون نمی‌زند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: compute.selftests.ollama، projects.builder، projects.builder.ai_context، projects.builder.clean،
+# projects.builder.components، projects.builder.render، projects.builder.styles و 1 مورد دیگر
 import re
 
 from . import SelfTest, Spec, Verdict, register
@@ -16,11 +19,18 @@ PINNED = ['hero_center_glow', 'cta_center_box']
 
 
 def _design():
+    """طراحی. (داخلی)
+    خروجی: نتیجهٔ build.
+    """
     from apps.projects.builder import ai_context
     return ai_context.build('bento-grid', BRIEF, 'home', PINNED, limit=2)
 
 
 def build(ctx):
+    """ساخت.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    فراخوانی‌ها: _design، pick_text، Spec، ctx.installed_ollama، _configured.
+    """
     import json
     design = _design()
     prompt = ('تو طراحِ فرانتِ یک سایتِ فارسی هستی. با «design» زیر یک صفحهٔ فرودِ کوتاه بساز: فقط HTMLِ بدنه (بدونِ توضیح و بدونِ ```). '
@@ -31,6 +41,11 @@ def build(ctx):
 
 
 def check(ctx, job):
+    """بررسی.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.read_json، ctx.meta، C.used_in_html، ai_context.attach_css، Verdict.passed،
+    Verdict.failed.
+    """
     from apps.projects.builder import ai_context, components as C
     data = ctx.read_json(job, 'ollama.json')
     if not isinstance(data, dict):
@@ -55,6 +70,10 @@ def check(ctx, job):
 
 
 def virtual(ctx):
+    """مجازی.
+    ورودی: ctx؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: Verdict.passed، render_doc، ai_context.build، clean_doc، Ctx، C.class_of.
+    """
     from apps.projects.builder import ai_context, components as C, styles as S, theme as T
     from apps.projects.builder.clean import clean_doc, new_block
     from apps.projects.builder.render import Ctx, render_doc

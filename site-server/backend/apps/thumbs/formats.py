@@ -7,6 +7,11 @@
 عددها **تقریبی** و بر پایهٔ راهنمای عمومیِ هر پلتفرم‌اند و ممکن است پلتفرم عوضشان کند؛ به همین دلیل به کاربر هم «تقریبی»
 گفته می‌شود. هیچ‌جا چیزی از یک پلتفرم کپی نشده؛ فقط اندازه‌ها.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Format، UnknownFormat، orientation، get، scaled، px_rect، safe_rect، avoid_rects
+# توسط: thumbs.ideation، thumbs.management.commands.thumbs_demo، thumbs.references، thumbs.render، thumbs.services،
+# thumbs.views
+# آزمون‌ها: looks.tests_integration، thumbs.tests_aibg، thumbs.tests_api، thumbs.tests_fixes و 2 مورد دیگر
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -16,6 +21,9 @@ Rect = tuple[float, float, float, float]       # x0, y0, x1, y1 (کسری از �
 
 @dataclass(frozen=True)
 class Format:
+    """ساختارِ داده (dataclass) «قالب»؛ فیلدها: key، title، platform، size، margin، avoid، note،
+    max_kb، aspect_label، keywords.
+    """
     key: str
     title: str                    # فارسی، برای منو
     platform: str                 # گروه در منو
@@ -32,17 +40,32 @@ class Format:
 
     @property
     def w(self) -> int:
+        """ویژگیِ محاسبه‌شده (property): w.
+        خروجی: int.
+        برمی‌گرداند: self.size[0]
+        """
         return self.size[0]
 
     @property
     def h(self) -> int:
+        """ویژگیِ محاسبه‌شده (property): h.
+        خروجی: int.
+        برمی‌گرداند: self.size[1]
+        """
         return self.size[1]
 
     @property
     def orient(self) -> str:
+        """ویژگیِ محاسبه‌شده (property): orient.
+        خروجی: str.
+        برمی‌گرداند: orientation (self.size)
+        """
         return orientation(self.size)
 
     def public(self) -> dict:
+        """عمومی.
+        خروجی: dict.
+        """
         return {"key": self.key, "title": self.title, "platform": self.platform, "width": self.w, "height": self.h,
                 "aspect": self.aspect_label, "orient": self.orient, "note": self.note, "max_kb": self.max_kb,
                 "margin": list(self.margin), "avoid": [{"rect": list(a[:4]), "note": a[4]} for a in self.avoid]}
@@ -95,10 +118,15 @@ DEFAULT_FORMAT = "youtube"
 
 
 class UnknownFormat(KeyError):
+    """خطای اختصاصی «قالبِ unknown»؛ از KeyError."""
     pass
 
 
 def get(key: str) -> Format:
+    """گرفتن.
+    ورودی: key: str؛ خروجی: Format.
+    خطا: UnknownFormat؛ فراخوانی‌ها: UnknownFormat.
+    """
     try:
         return FORMATS[key]
     except KeyError as exc:
@@ -112,15 +140,25 @@ def scaled(fmt: Format, scale: float) -> tuple[int, int]:
 
 
 def px_rect(rect: Rect, size: tuple[int, int]) -> tuple[int, int, int, int]:
+    """مستطیلِ px.
+    ورودی: rect: Rect، size: tuple[int, int]؛ خروجی: tuple[int, int, int, int].
+    """
     w, h = size
     return int(round(rect[0] * w)), int(round(rect[1] * h)), int(round(rect[2] * w)), int(round(rect[3] * h))
 
 
 def safe_rect(fmt: Format, size: tuple[int, int]) -> tuple[int, int, int, int]:
+    """مستطیلِ امن.
+    ورودی: fmt: Format، size: tuple[int, int]؛ خروجی: tuple[int, int, int, int].
+    """
     w, h = size
     l, t, r, b = fmt.margin
     return int(round(w * l)), int(round(h * t)), int(round(w * (1 - r))), int(round(h * (1 - b)))
 
 
 def avoid_rects(fmt: Format, size: tuple[int, int]) -> list[tuple[int, int, int, int]]:
+    """مستطیل‌های اجتناب.
+    ورودی: fmt: Format، size: tuple[int, int]؛ خروجی: list[tuple[int, int, int, int]].
+    برمی‌گرداند: [px_rect (a[:4], size) for a in fmt.avoid]
+    """
     return [px_rect(a[:4], size) for a in fmt.avoid]

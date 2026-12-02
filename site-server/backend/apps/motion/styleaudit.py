@@ -6,6 +6,12 @@
 (فرمانِ سنگین است: روی سرورِ مشترک زیرِ `flock /root/nm-heavy.lock` اجرا کنید.)
 
 طرحِ «چغر» فقط جمله‌های تأییدشدهٔ docs/chagher/brand-facts-fa.md را دارد (هیچ قیمت یا آماری نمی‌سازد)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: chagher_scenes، audit_spec، run، load_rows، sheets، default_out
+# وابسته به: motion.assets، motion.catalog، motion.custom، motion.qa، motion.qa_browser، motion.runner، motion.specs و 1
+# مورد دیگر
+# توسط: motion.management.commands.motion_style_audit
+# آزمون‌ها: motion.tests_audit
 from __future__ import annotations
 
 import json
@@ -31,6 +37,12 @@ def chagher_scenes() -> list:
 
 
 def audit_spec(store, style_id: str, aspect: str, *, plan: str = "store", brand: bool = True) -> dict:
+    """ممیزیِ مشخصات.
+    ورودی: store، style_id: str، aspect: str، plan: str = «store»، brand: bool = True؛ خروجی:
+    dict.
+    فراخوانی‌ها: assets.store_defaults، specs.normalize_spec، chagher_scenes،
+    stylecheck.sample_scenes.
+    """
     d = assets.store_defaults(store)
     colors = d["colors"] or (CHAGHER_COLORS if plan == "chagher" else [])
     b = {"use_brand_colors": bool(brand and colors), "show_logo": bool(d["logo"]), "colors": colors, "name": d["name"]}
@@ -41,10 +53,19 @@ def audit_spec(store, style_id: str, aspect: str, *, plan: str = "store", brand:
 
 
 def _tag(style_id: str, aspect: str) -> str:
+    """برچسب. (داخلی)
+    ورودی: style_id: str، aspect: str؛ خروجی: str.
+    برمی‌گرداند: f"{style_id}__{aspect.replace (':', 'x')}"
+    """
     return f"{style_id}__{aspect.replace(':', 'x')}"
 
 
 def _slim(findings: list) -> list:
+    """سبک‌شده. (داخلی)
+    ورودی: findings: list؛ خروجی: list.
+    برمی‌گرداند: [{k: f.get (k) for k in ('code', 'severity', 'scene', 'message', 'ratio')} for
+    f in findings]
+    """
     return [{k: f.get(k) for k in ("code", "severity", "scene", "message", "ratio")} for f in findings]
 
 
@@ -107,6 +128,10 @@ def run(store, ids, aspects, out: Path, *, plan: str = "store", frames: int = 1,
 
 
 def load_rows(out: Path, ids) -> list:
+    """بارگذاریِ ردیف‌ها.
+    ورودی: out: Path، ids؛ خروجی: list.
+    فراخوانی‌ها: p.read_text، _tag.
+    """
     rows = []
     for sid in ids:
         for asp in ("9:16", "16:9"):
@@ -165,6 +190,9 @@ def sheets(out: Path, ids, *, kind: str = "enter", per9: int = 8, per16: int = 1
 
 
 def default_out() -> Path:
+    """خروجِ پیش‌فرض.
+    خروجی: Path.
+    """
     from django.conf import settings
 
     return Path(settings.MEDIA_ROOT) / "generated" / "motion" / "style-audit" / time.strftime("%Y%m%d-%H%M%S")

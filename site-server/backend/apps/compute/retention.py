@@ -19,6 +19,11 @@
   * کارِ در جریان (QUEUED/CLAIMED/RUNNING) هرگز دست نمی‌خورد.
 مقدارِ آزادشده در `<داده>/compute/retention.json` جمع می‌شود و صفحهٔ گزارش نشانش می‌دهد (`report()`).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: jobs_dir، stats_path، dir_size، owner_taken، consumer_pending، plan، why_text، clean_job و 5 مورد دیگر
+# وابسته به: ai.models، compute.models، compute.park، compute.services، jobs، jobs.machine، jobs.models و 2 مورد دیگر
+# توسط: compute.tasks، compute.views_report
+# آزمون‌ها: compute.tests_retention
 from __future__ import annotations
 
 import json
@@ -61,14 +66,26 @@ STATS_NAME = "retention.json"
 
 
 def jobs_dir() -> Path:
+    """پوشهٔ کار‌ها.
+    خروجی: Path.
+    برمی‌گرداند: SV.data_root () / 'compute' / 'jobs'
+    """
     return SV.data_root() / "compute" / "jobs"
 
 
 def stats_path() -> Path:
+    """مسیرِ آمار.
+    خروجی: Path.
+    برمی‌گرداند: SV.data_root () / 'compute' / STATS_NAME
+    """
     return SV.data_root() / "compute" / STATS_NAME
 
 
 def dir_size(path) -> int:
+    """اندازهٔ پوشه.
+    ورودی: path؛ خروجی: int.
+    فراخوانی‌ها: os.walk، path.getsize.
+    """
     total = 0
     for base, _dirs, files in os.walk(path):
         for f in files:
@@ -154,6 +171,9 @@ def plan(job, now) -> dict:
 
 
 def why_text(why: str, job) -> str:
+    """چرا (متن).
+    ورودی: why: str، job؛ خروجی: str.
+    """
     if why == "taken":
         return "نتیجه پیش‌تر به فروشگاه منتقل شده بود"
     days = OUTPUT_DAYS.get(job.state, 7)
@@ -238,6 +258,10 @@ def _prune_rows(now, deadline) -> int:
 
 
 def load_stats() -> dict:
+    """بارگذاریِ آمار.
+    خروجی: dict.
+    فراخوانی‌ها: read_text، stats_path.
+    """
     try:
         return json.loads(stats_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -245,6 +269,11 @@ def load_stats() -> dict:
 
 
 def save_stats(stats: dict) -> None:
+    """ذخیرهٔ آمار.
+    ورودی: stats: dict.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: stats_path، parent.mkdir، tmp.write_text،
+    logger.warning.
+    """
     p = stats_path()
     try:
         p.parent.mkdir(parents=True, exist_ok=True)

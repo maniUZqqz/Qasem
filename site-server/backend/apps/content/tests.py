@@ -1,3 +1,11 @@
+"""آزمون‌های اپِ «content» (اجرا: python manage.py test apps.content).
+
+نقشهٔ فایل (خودکار):
+کلاس‌های آزمون: ContentTaskTests
+وابسته به: content.models، content.tasks، jobs.models، products.models، stores.models،
+services.video.anchor
+"""
+
 import shutil
 import tempfile
 from pathlib import Path
@@ -35,6 +43,9 @@ def anchor_via(fake_extract):
     from services.video.anchor import Choice
 
     def fake_apply(video_path, out_dir, *, label):
+        """اعمالِ ساختگی. (تودرتو)
+        ورودی: video_path، out_dir، label؛ خروجی: tuple (3 مقدار).
+        """
         frame = fake_extract(video_path, Path(out_dir) / f"{label}_last.png")
         return Path(video_path), frame, Choice(0, 0.0, 0.0, note="test")
 
@@ -87,12 +98,15 @@ VALID_SCRIPT = {
 
 @override_settings(MEDIA_ROOT=TEMP_MEDIA)
 class ContentTaskTests(APITestCase):
+    """گروهِ آزمون‌های «تسکِ محتوا» — 22 آزمون."""
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ گروهِ آزمون."""
         super().tearDownClass()
         shutil.rmtree(TEMP_MEDIA, ignore_errors=True)
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Alice Shop")
         self.product = Product.objects.create(store=self.store, name="کفش اسپرت")
@@ -101,6 +115,7 @@ class ContentTaskTests(APITestCase):
     # ---------------- captions ----------------
     @patch("apps.content.tasks.text_provider")
     def test_caption_task_creates_rows(self, mock_provider_cls):
+        """آزمون: caption task creates rows."""
         mock_provider_cls.return_value.generate_json.return_value = (dict(VALID_CAPTIONS), "{}")
         job = Job.objects.create(store=self.store, type=Job.Type.CAPTION_GENERATION)
         generate_captions_task.apply(
@@ -114,6 +129,7 @@ class ContentTaskTests(APITestCase):
 
     @patch("apps.content.tasks.text_provider")
     def test_caption_missing_platform_fails(self, mock_provider_cls):
+        """آزمون: caption missing platform fails."""
         only_insta = {"captions": [VALID_CAPTIONS["captions"][0]]}
         mock_provider_cls.return_value.generate_json.return_value = (only_insta, "{}")
         job = Job.objects.create(store=self.store, type=Job.Type.CAPTION_GENERATION)
@@ -126,6 +142,7 @@ class ContentTaskTests(APITestCase):
 
     @patch("apps.content.views.generate_captions_task")
     def test_caption_endpoint_202(self, mock_task):
+        """آزمون: caption endpoint 202."""
         mock_task.delay.return_value = MagicMock(id="x")
         resp = self.client.post(
             f"/api/v1/products/{self.product.id}/captions/",
@@ -161,6 +178,7 @@ class ContentTaskTests(APITestCase):
 
     @patch("apps.content.views.generate_captions_task")
     def test_caption_rejects_foreign_image_subject(self, mock_task):
+        """آزمون: caption rejects foreign image subject."""
         bob = User.objects.create_user("bob2", password="Str0ngPass!x")
         bob_store = Store.objects.create(owner=bob, name="Bob Shop 2")
         bob_product = Product.objects.create(store=bob_store, name="B2")
@@ -179,6 +197,7 @@ class ContentTaskTests(APITestCase):
     # ---------------- video script ----------------
     @patch("apps.content.tasks.text_provider")
     def test_video_script_task_creates_script_and_scenes(self, mock_provider_cls):
+        """آزمون: video script task creates script and scenes."""
         mock_provider_cls.return_value.generate_json.return_value = (dict(VALID_SCRIPT), "{}")
         job = Job.objects.create(store=self.store, type=Job.Type.VIDEO_SCRIPT)
         generate_video_script_task.apply(args=(job.id, self.product.id, 10, ""))
@@ -191,6 +210,7 @@ class ContentTaskTests(APITestCase):
 
     @patch("apps.content.tasks.text_provider")
     def test_video_script_invalid_transition_coerced(self, mock_provider_cls):
+        """آزمون: video script invalid transition coerced."""
         bad = {
             "concept": "c",
             "cta": "x",
@@ -208,6 +228,12 @@ class ContentTaskTests(APITestCase):
 
     # ---------------- video generation ----------------
     def _make_script_with_image(self):
+        """ساختِ اسکریپت با تصویر. (داخلی)
+        خروجی: مقدارِ script.
+        اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: VideoScript، VideoScene؛
+        فراخوانی‌ها: image_dir.mkdir، image_path.write_bytes، ProductImage، product_image.save،
+        objects.create.
+        """
         image_dir = Path(TEMP_MEDIA) / "products" / "images"
         image_dir.mkdir(parents=True, exist_ok=True)
         image_path = image_dir / "anchor.png"
@@ -226,21 +252,32 @@ class ContentTaskTests(APITestCase):
     @patch("apps.content.tasks.extract_last_frame")
     @patch("apps.content.tasks.ComfyUIClient")
     def test_video_generation_pipeline(self, mock_client_cls, mock_extract, mock_concat):
+        """آزمون: video generation pipeline."""
         script = self._make_script_with_image()
         out_dir = Path(TEMP_MEDIA) / "generated" / "videos" / f"script_{script.id}"
 
         def fake_generate(workflow, dest, filename=None, timeout=None):
+            """تولیدِ ساختگی. (تودرتو)
+            ورودی: workflow، dest، filename = None، timeout = None؛ خروجی: مقدارِ path.
+            اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: mkdir، path.write_bytes.
+            """
             Path(dest).mkdir(parents=True, exist_ok=True)
             path = Path(dest) / filename
             path.write_bytes(b"fakemp4")
             return path
 
         def fake_extract(video, out):
+            """استخراجِ ساختگی. (تودرتو)
+            ورودی: video، out؛ خروجی: نتیجهٔ Path.
+            """
             Path(out).parent.mkdir(parents=True, exist_ok=True)
             Path(out).write_bytes(b"fakepng")
             return Path(out)
 
         def fake_concat(paths, out):
+            """concat ساختگی. (تودرتو)
+            ورودی: paths، out؛ خروجی: نتیجهٔ Path.
+            """
             self.assertEqual(len(paths), 2)
             Path(out).write_bytes(b"finalmp4")
             return Path(out)
@@ -281,6 +318,7 @@ class ContentTaskTests(APITestCase):
     def test_video_generation_resume_skips_done_segments(
         self, mock_client_cls, mock_extract, mock_concat
     ):
+        """آزمون: video generation resume skips done segments."""
         script = self._make_script_with_image()
         out_dir = Path(TEMP_MEDIA) / "generated" / "videos" / f"script_{script.id}"
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -297,6 +335,9 @@ class ContentTaskTests(APITestCase):
         client.upload_image.return_value = "uploaded.png"
 
         def fake_generate(workflow, dest, filename=None, timeout=None):
+            """تولیدِ ساختگی. (تودرتو)
+            ورودی: workflow، dest، filename = None، timeout = None؛ خروجی: مقدارِ path.
+            """
             path = Path(dest) / filename
             path.write_bytes(b"fakemp4")
             return path
@@ -321,6 +362,7 @@ class ContentTaskTests(APITestCase):
         self.assertEqual(client.generate.call_count, 1)  # only segment 2 regenerated
 
     def test_video_generation_requires_product_image(self):
+        """آزمون: video generation requires product image."""
         script = VideoScript.objects.create(store=self.store, product=self.product)
         VideoScene.objects.create(
             script=script, index=1, duration=5, visual_prompt="shot", transition="NEW_SCENE"
@@ -330,6 +372,7 @@ class ContentTaskTests(APITestCase):
         self.assertEqual(resp.data["error"]["code"], "no_product_image")
 
     def test_video_script_get_null_before_generation(self):
+        """آزمون: video script get null before generation."""
         # 200 + null (not 404): "no script yet" is a normal state (beter.md #10)
         resp = self.client.get(f"/api/v1/products/{self.product.id}/video-script/")
         self.assertEqual(resp.status_code, 200)
@@ -343,6 +386,10 @@ class ContentTaskTests(APITestCase):
     }
 
     def _image_mocks(self, mock_provider_cls, mock_client_cls):
+        """mocks تصویر. (داخلی)
+        ورودی: mock_provider_cls، mock_client_cls؛ خروجی: مقدارِ client.
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: mkdir، path.write_bytes.
+        """
         mock_provider_cls.return_value.generate_json.return_value = (
             dict(self.VALID_IMAGE_DIRECTION),
             "{}",
@@ -351,6 +398,10 @@ class ContentTaskTests(APITestCase):
         client.upload_image.return_value = "uploaded.png"
 
         def fake_generate(workflow, dest, filename=None, timeout=None):
+            """تولیدِ ساختگی. (تودرتو)
+            ورودی: workflow، dest، filename = None، timeout = None؛ خروجی: مقدارِ path.
+            اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: mkdir، path.write_bytes.
+            """
             Path(dest).mkdir(parents=True, exist_ok=True)
             path = Path(dest) / (filename or "gen.png")
             path.write_bytes(b"fakepng")
@@ -362,6 +413,7 @@ class ContentTaskTests(APITestCase):
     @patch("apps.content.tasks.ComfyUIClient")
     @patch("apps.content.tasks.text_provider")
     def test_poster_falls_back_to_txt2img_without_photo(self, mock_provider_cls, mock_client_cls):
+        """آزمون: poster falls back to txt2img without photo."""
         client = self._image_mocks(mock_provider_cls, mock_client_cls)
         job = Job.objects.create(store=self.store, type=Job.Type.IMAGE_GENERATION)
         generate_image_task.apply(args=(job.id, self.product.id, "POSTER"))
@@ -392,6 +444,11 @@ class ContentTaskTests(APITestCase):
         client = self._image_mocks(mock_provider_cls, mock_client_cls)
 
         def fake_generate_real_png(workflow, dest, filename=None, timeout=None):
+            """تولیدِ ساختگی واقعی (PNG). (تودرتو)
+            ورودی: workflow، dest، filename = None، timeout = None؛ خروجی: مقدارِ path.
+            اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: mkdir، save،
+            PILImage.new.
+            """
             Path(dest).mkdir(parents=True, exist_ok=True)
             path = Path(dest) / (filename or "gen.png")
             PILImage.new("RGB", (416, 608), (30, 30, 60)).save(path)
@@ -428,6 +485,7 @@ class ContentTaskTests(APITestCase):
     @patch("apps.content.tasks.ComfyUIClient")
     @patch("apps.content.tasks.text_provider")
     def test_enhanced_uses_img_edit_with_source(self, mock_provider_cls, mock_client_cls):
+        """آزمون: enhanced uses img edit with source."""
         image_dir = Path(TEMP_MEDIA) / "products" / "images"
         image_dir.mkdir(parents=True, exist_ok=True)
         (image_dir / "p.png").write_bytes(b"png")
@@ -447,6 +505,7 @@ class ContentTaskTests(APITestCase):
 
     @patch("apps.content.views.generate_image_task")
     def test_image_studio_endpoint(self, mock_task):
+        """آزمون: image studio endpoint."""
         mock_task.delay.return_value = MagicMock(id="x")
         resp = self.client.post(
             f"/api/v1/products/{self.product.id}/image-studio/",
@@ -476,6 +535,7 @@ class ContentTaskTests(APITestCase):
         self, mock_get_tts, mock_probe, mock_fit, mock_silence, mock_narration_probe,
         mock_concat, mock_mix,
     ):
+        """آزمون: voice task mixes narration."""
         script = self._make_script_with_image()
         video_dir = Path(TEMP_MEDIA) / "generated" / "videos" / f"script_{script.id}"
         video_dir.mkdir(parents=True, exist_ok=True)
@@ -484,6 +544,9 @@ class ContentTaskTests(APITestCase):
         script.save()
 
         def write_file(path):
+            """نوشتنِ فایل. (تودرتو)
+            ورودی: path؛ خروجی: نتیجهٔ Path.
+            """
             Path(path).parent.mkdir(parents=True, exist_ok=True)
             Path(path).write_bytes(b"x")
             return Path(path)
@@ -510,6 +573,7 @@ class ContentTaskTests(APITestCase):
         self.assertEqual(tts.synthesize.call_count, 2)  # both scenes have narration
 
     def test_voice_endpoint_requires_final_video(self):
+        """آزمون: voice endpoint requires final video."""
         script = VideoScript.objects.create(store=self.store, product=self.product)
         resp = self.client.post(f"/api/v1/video-scripts/{script.id}/voice/")
         self.assertEqual(resp.status_code, 400)
@@ -526,6 +590,7 @@ class ContentTaskTests(APITestCase):
         self, mock_get_tts, mock_probe, mock_fit, mock_silence, mock_narration_probe,
         mock_concat, mock_mix,
     ):
+        """آزمون: voice task uses script language voice."""
         script = self._make_script_with_image()
         script.narration_language = "en"
         video_dir = Path(TEMP_MEDIA) / "generated" / "videos" / f"script_{script.id}"
@@ -535,6 +600,9 @@ class ContentTaskTests(APITestCase):
         script.save()
 
         def write_file(path):
+            """نوشتنِ فایل. (تودرتو)
+            ورودی: path؛ خروجی: نتیجهٔ Path.
+            """
             Path(path).parent.mkdir(parents=True, exist_ok=True)
             Path(path).write_bytes(b"x")
             return Path(path)
@@ -560,6 +628,7 @@ class ContentTaskTests(APITestCase):
         mock_get_tts.assert_called_once_with(language="en", store=self.store)
 
     def test_script_endpoint_accepts_language(self):
+        """آزمون: script endpoint accepts language."""
         with patch("apps.content.views.generate_video_script_task") as mock_task:
             mock_task.delay.return_value = MagicMock(id="x")
             resp = self.client.post(
@@ -574,6 +643,7 @@ class ContentTaskTests(APITestCase):
         self.assertEqual(job.context["language"], "en")
 
     def test_video_generate_blocked_while_running(self):
+        """آزمون: video generate blocked while running."""
         script = self._make_script_with_image()
         Job.objects.create(
             store=self.store,
@@ -586,6 +656,7 @@ class ContentTaskTests(APITestCase):
         self.assertEqual(resp.data["error"]["code"], "already_running")
 
     def test_voice_generate_blocked_while_running(self):
+        """آزمون: voice generate blocked while running."""
         script = self._make_script_with_image()
         script.final_video.name = "generated/videos/x.mp4"
         script.save()
@@ -600,6 +671,7 @@ class ContentTaskTests(APITestCase):
         self.assertEqual(resp.data["error"]["code"], "already_running")
 
     def test_tenancy_on_content_endpoints(self):
+        """آزمون: tenancy on content endpoints."""
         bob = User.objects.create_user("bob", password="Str0ngPass!x")
         bob_store = Store.objects.create(owner=bob, name="Bob Shop")
         foreign = Product.objects.create(store=bob_store, name="B1")

@@ -15,6 +15,13 @@
     POST  cutout/ · GET cutout/<uid>/    (حذفِ پس‌زمینه: روی سایت یا سرورِ پردازش)
     GET   library/ · POST library/upload/ · POST library/import/
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: OverviewView، SampleThrottle، StyleSampleView، MoodboardView، IdeasView، RefThrottle، ReferencesView،
+# ReferenceSearchView، styles_public، fonts_public و 16 مورد دیگر
+# وابسته به: compute، compute.deferred، compute.models، looks، looks.library، photoedit، photoedit.matting_nodes و 15
+# مورد دیگر
+# توسط: thumbs.urls
+# آزمون‌ها: thumbs.tests_openfix
 from __future__ import annotations
 
 import hashlib
@@ -45,10 +52,19 @@ logger = logging.getLogger(__name__)
 
 
 def _err(message: str, code: str = "thumbs", http=status.HTTP_400_BAD_REQUEST, extra: dict | None = None):
+    """خطا. (داخلی)
+    ورودی: message: str، code: str = «thumbs»، http = …، extra: dict | None = None؛ خروجی:
+    Response.
+    برمی‌گرداند: Response ({'error': {'code': code, 'message': message, **(extra or {})}},
+    status=http)
+    """
     return Response({"error": {"code": code, "message": message, **(extra or {})}}, status=http)
 
 
 def _int(value, default: int) -> int:
+    """عدد صحیح. (داخلی)
+    ورودی: value، default: int؛ خروجی: int.
+    """
     try:
         return int(value)
     except (TypeError, ValueError):
@@ -56,14 +72,26 @@ def _int(value, default: int) -> int:
 
 
 def _not_found():
+    """بدونِ یافت‌شده. (داخلی)
+    خروجی: نتیجهٔ _err.
+    برمی‌گرداند: _err ('پیدا نشد.', 'not_found', status.HTTP_404_NOT_FOUND)
+    """
     return _err("پیدا نشد.", "not_found", status.HTTP_404_NOT_FOUND)
 
 
 def _store(request, store_id, write: bool = True):
+    """فروشگاه. (داخلی)
+    ورودی: request، store_id، write: bool = True؛ خروجی: نتیجهٔ get_store.
+    برمی‌گرداند: access.get_store (request.user, store_id, access.CONTENT, write=write)
+    """
     return access.get_store(request.user, store_id, access.CONTENT, write=write)
 
 
 def _item(store, pk) -> Thumbnail | None:
+    """مورد. (داخلی)
+    ورودی: store، pk؛ خروجی: Thumbnail | None.
+    مدل‌ها: Thumbnail.
+    """
     try:
         return Thumbnail.objects.filter(store=store, pk=int(pk)).select_related("store").first()
     except (TypeError, ValueError):
@@ -71,23 +99,45 @@ def _item(store, pk) -> Thumbnail | None:
 
 
 def _sample_url(store_id):
+    """نشانیِ نمونه. (داخلی)
+    ورودی: store_id؛ خروجی: مقدارِ fn.
+    """
     def fn(style, fmt):
+        """تابع. (تودرتو)
+        ورودی: style، fmt؛ خروجی: str.
+        """
         return f"/api/v1/stores/{store_id}/thumbnails/styles/{style}/sample.jpg?fmt={fmt}"
     return fn
 
 
 def styles_public() -> list[dict]:
+    """سبک‌ها عمومی.
+    خروجی: list[dict].
+    برمی‌گرداند: [STYLES[k].public () for k in STYLE_ORDER]
+    """
     return [STYLES[k].public() for k in STYLE_ORDER]
 
 
 def fonts_public() -> list[dict]:
+    """فونت‌ها عمومی.
+    خروجی: list[dict].
+    برمی‌گرداند: [{'key': k, 'title': v[0]} for (k, v) in typo.FONT_CHOICES.items ()]
+    """
     return [{"key": k, "title": v[0]} for k, v in typo.FONT_CHOICES.items()]
 
 
 class OverviewView(APIView):
+    """نمای API «نمای کلی»؛ مسیر: /api/v1/stores/<int:store_id>/thumbnails/؛ متدها: GET؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/thumbnails/.
+        خروجی: Response.
+        فراخوانی‌ها: _store، services.nudge_waiting، services.brand_kit، Response،
+        styles_public، fonts_public.
+        """
         store = _store(request, store_id, write=False)
         services.nudge_waiting(store)
         kit = services.brand_kit(store)
@@ -117,6 +167,12 @@ class StyleSampleView(APIView):
     throttle_classes = [SampleThrottle]
 
     def get(self, request, store_id, key):
+        """پاسخ به درخواستِ GET —
+        /api/v1/stores/<int:store_id>/thumbnails/styles/<str:key>/sample.jpg.
+        خروجی: مقدارِ resp.
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ خطا: Http404؛ فراخوانی‌ها: photo.abs_path، FileResponse،
+        Http404، parent.mkdir، tmp.write_bytes، services.brand_kit.
+        """
         if key not in STYLES:
             raise Http404()
         fmt = request.query_params.get("fmt") or STYLES[key].formats[0]
@@ -138,18 +194,32 @@ class StyleSampleView(APIView):
 
 
 class MoodboardView(APIView):
+    """نمای API «مودبورد»؛ مسیر: /api/v1/stores/<int:store_id>/thumbnails/moodboard/؛ متدها: GET؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/thumbnails/moodboard/.
+        خروجی: Response.
+        """
         store = _store(request, store_id, write=False)
         return Response({"archetypes": archetypes.public(_sample_url(store.pk)), "origins": archetypes.ORIGINS,
                          "note": "توصیفِ گزیدهٔ الگوهای رایج است؛ از پینترست یا پوسترِ فیلم چیزی برداشته یا کپی نشده."})
 
 
 class IdeasView(APIView):
+    """نمای API «ایده‌ها»؛ مسیر: /api/v1/stores/<int:store_id>/thumbnails/ideas/؛ متدها: POST؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/thumbnails/ideas/.
+        خروجی: نتیجهٔ _err | Response.
+        اثر: افزودن به صفِ پردازش (compute)؛ مدل‌ها: Product؛ فراخوانی‌ها: _store،
+        services.save_idea_set، Response، _err، ideation.ideate، references.restyle.
+        """
         store = _store(request, store_id)
         d = request.data
         product = None
@@ -210,12 +280,21 @@ class ReferencesView(APIView):
     throttle_classes = [RefThrottle]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/thumbnails/references/.
+        خروجی: Response.
+        فراخوانی‌ها: _store، Response، references.listing.
+        """
         store = _store(request, store_id, write=False)
         return Response({"references": references.listing(store.pk), "max": references.MAX_REFS_PER_STORE,
                          "pinterest_note": "پینترست API ِ عمومیِ جست‌وجو ندارد؛ پینِ دلخواه را باز کنید و نشانیِ همان صفحه را بدهید. عکس‌های پینترست در ایران فیلتر است: اگر مرورگرتان (با VPN) به آن می‌رسد خودش آن را می‌گیرد، وگرنه عکس را ذخیره و از «عکسِ خودم» بارگذاری کنید. عکس فقط تحلیل می‌شود و در خروجی نمی‌آید.",
                          "sources": references.SOURCES})
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/thumbnails/references/.
+        خروجی: نتیجهٔ _err | Response.
+        اثر: نوشتن در دیتابیس؛ خطا: references.RefError؛ فراخوانی‌ها: _store، Response،
+        references._open_image، references.save، _err، references.RefError.
+        """
         store = _store(request, store_id)
         d = request.data
         try:
@@ -249,6 +328,10 @@ class ReferenceSearchView(APIView):
     throttle_classes = [RefThrottle]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/thumbnails/references/search/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: _store، Response، references.search_commons، _err، _int.
+        """
         _store(request, store_id, write=False)
         try:
             rows = references.search_commons(str(request.data.get("q") or ""), limit=_int(request.data.get("limit"), 12))
@@ -258,9 +341,17 @@ class ReferenceSearchView(APIView):
 
 
 class ReferenceView(APIView):
+    """نمای API «مرجع»؛ مسیر: /api/v1/stores/<int:store_id>/thumbnails/references/<str:rid>/؛
+    متدها: DELETE؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def delete(self, request, store_id, rid):
+        """پاسخ به درخواستِ DELETE —
+        /api/v1/stores/<int:store_id>/thumbnails/references/<str:rid>/.
+        خروجی: نتیجهٔ _not_found | Response.
+        فراخوانی‌ها: _store، Response، references.delete، _not_found.
+        """
         store = _store(request, store_id)
         if not references.delete(store.pk, rid):
             return _not_found()
@@ -268,9 +359,16 @@ class ReferenceView(APIView):
 
 
 class PreviewView(APIView):
+    """نمای API «پیش‌نمایش»؛ مسیر: /api/v1/stores/<int:store_id>/thumbnails/preview/؛ متدها: POST؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/thumbnails/preview/.
+        خروجی: Response | نتیجهٔ _err.
+        فراخوانی‌ها: _store، Response، services.preview، _err.
+        """
         store = _store(request, store_id, write=False)
         try:
             return Response(services.preview(store, request.data.get("spec")))
@@ -279,9 +377,16 @@ class PreviewView(APIView):
 
 
 class RenderView(APIView):
+    """نمای API «رندر»؛ مسیر: /api/v1/stores/<int:store_id>/thumbnails/render/؛ متدها: POST؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/thumbnails/render/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: _store، Response، services.create، _err، _int، services.thumb_dict.
+        """
         store = _store(request, store_id)
         d = request.data
         try:
@@ -293,9 +398,17 @@ class RenderView(APIView):
 
 
 class ItemListView(APIView):
+    """نمای API «مورد (فهرست)»؛ مسیر: /api/v1/stores/<int:store_id>/thumbnails/items/؛ متدها: GET؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/thumbnails/items/.
+        خروجی: Response.
+        فراخوانی‌ها: _store، services.nudge_waiting، services.history، Response،
+        services.thumb_dict.
+        """
         store = _store(request, store_id, write=False)
         services.nudge_waiting(store)
         try:
@@ -308,10 +421,17 @@ class ItemListView(APIView):
 
 
 class ItemView(APIView):
+    """نمای API «مورد»؛ مسیر: /api/v1/stores/<int:store_id>/thumbnails/items/<int:pk>/؛ متدها: GET،
+    PATCH، DELETE؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser, FormParser, MultiPartParser]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/thumbnails/items/<int:pk>/.
+        خروجی: نتیجهٔ _not_found | Response.
+        فراخوانی‌ها: _store، _item، Response، _not_found، services.refresh، t.refresh_from_db.
+        """
         store = _store(request, store_id, write=False)
         t = _item(store, pk)
         if t is None:
@@ -322,6 +442,11 @@ class ItemView(APIView):
         return Response(services.thumb_dict(t, full=True))
 
     def patch(self, request, store_id, pk):
+        """پاسخ به درخواستِ PATCH — /api/v1/stores/<int:store_id>/thumbnails/items/<int:pk>/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        فراخوانی‌ها: _store، _item، Response، _not_found، services.rerender،
+        services.thumb_dict.
+        """
         store = _store(request, store_id)
         t = _item(store, pk)
         if t is None:
@@ -336,6 +461,10 @@ class ItemView(APIView):
         return Response(services.thumb_dict(t, full=True))
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE — /api/v1/stores/<int:store_id>/thumbnails/items/<int:pk>/.
+        خروجی: نتیجهٔ _not_found | Response.
+        فراخوانی‌ها: _store، _item، services.delete، Response، _not_found.
+        """
         store = _store(request, store_id)
         t = _item(store, pk)
         if t is None:
@@ -345,9 +474,18 @@ class ItemView(APIView):
 
 
 class ItemDownloadView(APIView):
+    """نمای API «دانلودِ مورد»؛ مسیر:
+    /api/v1/stores/<int:store_id>/thumbnails/items/<int:pk>/download/؛ متدها: GET؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET —
+        /api/v1/stores/<int:store_id>/thumbnails/items/<int:pk>/download/.
+        خروجی: مقدارِ resp.
+        خطا: Http404؛ فراخوانی‌ها: _store، _item، FileResponse، Http404، quote، photo.abs_path.
+        """
         store = _store(request, store_id, write=False)
         t = _item(store, pk)
         kind = "png" if request.query_params.get("fmt") == "png" else "jpg"
@@ -360,9 +498,17 @@ class ItemDownloadView(APIView):
 
 
 class ItemEditorView(APIView):
+    """نمای API «ویرایشگرِ مورد»؛ مسیر:
+    /api/v1/stores/<int:store_id>/thumbnails/items/<int:pk>/editor/؛ متدها: POST؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/thumbnails/items/<int:pk>/editor/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        فراخوانی‌ها: _store، _item، Response، _not_found، services.open_in_editor، _err.
+        """
         store = _store(request, store_id)
         t = _item(store, pk)
         if t is None:
@@ -376,9 +522,18 @@ class ItemEditorView(APIView):
 
 
 class ItemLayersView(APIView):
+    """نمای API «لایه‌های مورد»؛ مسیر:
+    /api/v1/stores/<int:store_id>/thumbnails/items/<int:pk>/layers/؛ متدها: GET؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/thumbnails/items/<int:pk>/layers/.
+        خروجی: نتیجهٔ _err | مقدارِ resp.
+        خطا: Http404؛ فراخوانی‌ها: _store، _item، HttpResponse، Http404، services.layered_file،
+        logger.exception.
+        """
         store = _store(request, store_id, write=False)
         t = _item(store, pk)
         if t is None:
@@ -394,9 +549,18 @@ class ItemLayersView(APIView):
 
 
 class BatchZipView(APIView):
+    """نمای API «دسته (ZIP)»؛ مسیر:
+    /api/v1/stores/<int:store_id>/thumbnails/batches/<str:batch>/zip/؛ متدها: GET؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, batch):
+        """پاسخ به درخواستِ GET —
+        /api/v1/stores/<int:store_id>/thumbnails/batches/<str:batch>/zip/.
+        خروجی: مقدارِ resp.
+        خطا: Http404؛ فراخوانی‌ها: _store، services.zip_batch، HttpResponse، Http404.
+        """
         store = _store(request, store_id, write=False)
         data = services.zip_batch(store, batch)
         if data is None:
@@ -411,10 +575,18 @@ class BackgroundsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/thumbnails/backgrounds/.
+        خروجی: Response.
+        """
         _store(request, store_id, write=False)
         return Response({"availability": aibg.availability(), "presets": [{"key": k, "title": v[0]} for k, v in aibg.PRESETS.items()]})
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/thumbnails/backgrounds/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: _store، looks_library.known، aibg.resolve_prompt، Response، _err،
+        palette.theme_key.
+        """
         store = _store(request, store_id)
         d = request.data
         fmt = str(d.get("format") or F.DEFAULT_FORMAT)
@@ -443,9 +615,17 @@ class BackgroundsView(APIView):
 
 
 class BackgroundStatusView(APIView):
+    """نمای API «وضعیتِ پس‌زمینه»؛ مسیر:
+    /api/v1/stores/<int:store_id>/thumbnails/backgrounds/<uuid:uid>/؛ متدها: GET، DELETE؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, uid):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/thumbnails/backgrounds/<uuid:uid>/.
+        خروجی: نتیجهٔ _not_found | Response.
+        فراخوانی‌ها: _store، aibg.status، Response، _not_found.
+        """
         store = _store(request, store_id, write=False)
         out = aibg.status(store, uid)
         if out is None:
@@ -453,6 +633,10 @@ class BackgroundStatusView(APIView):
         return Response(out)
 
     def delete(self, request, store_id, uid):
+        """پاسخ به درخواستِ DELETE —
+        /api/v1/stores/<int:store_id>/thumbnails/backgrounds/<uuid:uid>/.
+        خروجی: Response.
+        """
         store = _store(request, store_id)
         return Response({"cancelled": bool(aibg.cancel(store, uid))})
 
@@ -462,10 +646,17 @@ class CutoutView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/thumbnails/cutout/.
+        خروجی: Response.
+        """
         store = _store(request, store_id, write=False)
         return Response(cutout.node_models(store))
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/thumbnails/cutout/.
+        خروجی: نتیجهٔ _not_found | Response | نتیجهٔ _err.
+        فراخوانی‌ها: _store، mn.request، Response، _not_found، _err، cutout.run_site.
+        """
         store = _store(request, store_id)
         try:
             asset = services.PhotoAsset.objects.filter(store=store, pk=int(request.data.get("asset") or 0)).first()
@@ -487,9 +678,18 @@ class CutoutView(APIView):
 
 
 class CutoutStatusView(APIView):
+    """نمای API «وضعیتِ برش‌خورده»؛ مسیر:
+    /api/v1/stores/<int:store_id>/thumbnails/cutout/<uuid:uid>/؛ متدها: GET؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, uid):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/thumbnails/cutout/<uuid:uid>/.
+        خروجی: نتیجهٔ _not_found | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeJob؛ فراخوانی‌ها: _store، mn.job_state، Response،
+        _not_found، mn.result_file، services.library_row.
+        """
         store = _store(request, store_id, write=False)
         from apps.compute.models import ComputeJob
         from apps.photoedit import matting_nodes as mn
@@ -515,19 +715,33 @@ class CutoutStatusView(APIView):
 
 
 class LibraryView(APIView):
+    """نمای API «کتابخانه»؛ مسیر: /api/v1/stores/<int:store_id>/thumbnails/library/؛ متدها: GET؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/thumbnails/library/.
+        خروجی: Response.
+        """
         store = _store(request, store_id, write=False)
         include = request.query_params.get("include")
         return Response({"assets": services.library(store, include_id=int(include) if str(include or "").isdigit() else None)})
 
 
 class LibraryUploadView(APIView):
+    """نمای API «آپلودِ کتابخانه»؛ مسیر: /api/v1/stores/<int:store_id>/thumbnails/library/upload/؛
+    متدها: POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/thumbnails/library/upload/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: _store، Response، FILES.getlist، _err، photo.add_upload،
+        services.library_row.
+        """
         store = _store(request, store_id)
         files = request.FILES.getlist("files") or request.FILES.getlist("file")
         if not files:
@@ -547,6 +761,10 @@ class LibraryImportView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/thumbnails/library/import/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: _store، Response، photo.add_ref، _err، services.library_row.
+        """
         store = _store(request, store_id)
         try:
             asset, _created = services.photo.add_ref(store, request.user, str(request.data.get("ref") or ""))

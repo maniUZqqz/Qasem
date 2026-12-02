@@ -8,6 +8,12 @@ filmstrip, beats, speech), the exact range preview, auto-captions and the render
     POST   stores/<id>/editor/captions/                          {ref, start, end, at, speed?} → job → caption clips
     GET    stores/<id>/editor/projects/<pk>/renders/             the queue: active and recent exports of the project
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: EditorCatalogueView، EditorAnalysisView، ProjectPreviewView، ProjectCollectView، CaptionsTranslateView،
+# CaptionsStatusView، CaptionsView، ProjectRendersView، snapshot_path
+# وابسته به: content.editor_project، content.models، content.tasks_editing، jobs.models، jobs.services، stores،
+# stores.access و 15 مورد دیگر
+# توسط: content.tasks_director، content.urls، content.views_autoedit، content.views_timeline
 from __future__ import annotations
 
 import json
@@ -39,6 +45,10 @@ MAX_QUEUED_PER_PROJECT = 3
 
 
 def _err(code, message, http=status.HTTP_400_BAD_REQUEST):
+    """خطا. (داخلی)
+    ورودی: code، message، http = …؛ خروجی: Response.
+    برمی‌گرداند: Response ({'error': {'code': code, 'message': message}}, status=http)
+    """
     return Response({"error": {"code": code, "message": message}}, status=http)
 
 
@@ -52,6 +62,10 @@ def snapshot_path(project: VideoProject, name: str, data: dict) -> str:
 
 
 def _data_from(request, project: VideoProject) -> dict:
+    """داده از. (داخلی)
+    ورودی: request، project: VideoProject؛ خروجی: dict.
+    خطا: tl.TimelineError؛ فراخوانی‌ها: tl.TimelineError.
+    """
     data = request.data.get("data")
     if isinstance(data, dict) and data.get("tracks"):
         if len(json.dumps(data, ensure_ascii=False)) > 600_000:
@@ -61,9 +75,17 @@ def _data_from(request, project: VideoProject) -> dict:
 
 
 class EditorCatalogueView(APIView):
+    """نمای API «فهرستِ ویرایشگر»؛ مسیر: /api/v1/stores/<int:store_id>/editor/catalogue/؛ متدها:
+    GET؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/editor/catalogue/.
+        خروجی: Response.
+        فراخوانی‌ها: access.get_store، Response، color.catalogue، titles.catalogue،
+        transitions.catalogue، export.catalogue.
+        """
         access.get_store(request.user, store_id, access.CONTENT, write=False)
         return Response({
             "color": color.catalogue(),
@@ -94,9 +116,17 @@ class EditorCatalogueView(APIView):
 
 
 class EditorAnalysisView(APIView):
+    """نمای API «تحلیلِ ویرایشگر»؛ مسیر: /api/v1/stores/<int:store_id>/editor/analysis/؛ متدها:
+    GET؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/editor/analysis/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، _err، editor_project.describe، Response،
+        media_cache.filmstrip، media_cache.waveform.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         ref = str(request.query_params.get("ref") or "")
         kind = str(request.query_params.get("kind") or "")
@@ -131,9 +161,18 @@ class EditorAnalysisView(APIView):
 
 
 class ProjectPreviewView(APIView):
+    """نمای API «پیش‌نمایشِ پروژه»؛ مسیر:
+    /api/v1/stores/<int:store_id>/editor/projects/<int:pk>/preview/؛ متدها: POST؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/editor/projects/<int:pk>/preview/.
+        خروجی: نتیجهٔ _err | مقدارِ failed | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: access.get_store، get_object_or_404،
+        editor_project.check، objects.create، snapshot_path، dispatch_job.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         project = get_object_or_404(VideoProject, pk=pk, store=store)
         try:
@@ -165,6 +204,11 @@ class ProjectCollectView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/editor/projects/<int:pk>/collect/.
+        خروجی: مقدارِ failed | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: access.get_store، get_object_or_404،
+        objects.create، dispatch_job، Response.
+        """
         from .tasks_editing import collect_project_task
 
         store = access.get_store(request.user, store_id, access.CONTENT)
@@ -182,6 +226,11 @@ class CaptionsTranslateView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/editor/captions/translate/.
+        خروجی: نتیجهٔ _err | مقدارِ failed | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: access.get_store، objects.create،
+        dispatch_job، Response، _err، translate.clean_items.
+        """
         from services.editing import translate
 
         store = access.get_store(request.user, store_id, access.CONTENT)
@@ -200,17 +249,31 @@ class CaptionsTranslateView(APIView):
 
 
 class CaptionsStatusView(APIView):
+    """نمای API «وضعیتِ زیرنویس‌ها»؛ مسیر: /api/v1/stores/<int:store_id>/editor/captions/status/؛
+    متدها: GET؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/editor/captions/status/.
+        خروجی: Response.
+        """
         access.get_store(request.user, store_id, access.CONTENT, write=False)
         return Response(captions.status())
 
 
 class CaptionsView(APIView):
+    """نمای API «زیرنویس‌ها»؛ مسیر: /api/v1/stores/<int:store_id>/editor/captions/؛ متدها: POST؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/editor/captions/.
+        خروجی: نتیجهٔ _err | مقدارِ failed | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: access.get_store، captions.status،
+        objects.create، dispatch_job، Response، editor_project.describe.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         ref = str(request.data.get("ref") or "")
         try:
@@ -244,6 +307,10 @@ class ProjectRendersView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/editor/projects/<int:pk>/renders/.
+        خروجی: Response.
+        مدل‌ها: Job؛ فراخوانی‌ها: access.get_store، get_object_or_404، Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         project = get_object_or_404(VideoProject, pk=pk, store=store)
         jobs = Job.objects.filter(store=store, type=Job.Type.VIDEO_EDIT, context__what="project", context__project_id=project.pk).order_by("-id")[:10]

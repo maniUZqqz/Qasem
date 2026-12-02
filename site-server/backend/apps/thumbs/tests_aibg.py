@@ -1,4 +1,9 @@
 """پس‌زمینهٔ هوش مصنوعی: گرافِ FLUX، انتخابِ مدل از توانایی‌های گره، صفِ ماندگار (گره خاموش/روشن)، تامنیلِ منتظر که خودش کامل می‌شود."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: GraphTests، QueueTests، WaitingThumbnailTests، SelfTestSpecTests، SelfTestAutoTests،
+# SelfTestCommandTests، CentralSelfTestTests
+# وابسته به: compute، compute.models، compute.selftests، compute.services، photoedit، photoedit.inpaint_graph،
+# photoedit.models و 9 مورد دیگر
 from unittest import mock
 
 from django.utils import timezone
@@ -16,11 +21,16 @@ from .tests_api import SPEC, ThumbsApiBase
 
 
 def node(online: bool = True, caps=None, name="gpu-thumb") -> ComputeNode:
+    """گره.
+    ورودی: online: bool = True، caps = None، name = «gpu-thumb»؛ خروجی: ComputeNode.
+    """
     return ComputeNode.objects.create(name=name, last_seen=timezone.now() if online else None, capabilities=caps if caps is not None else aibg.fake_caps())
 
 
 class GraphTests(ThumbsApiBase):
+    """گروهِ آزمون‌های «گراف» — 6 آزمون."""
     def test_graph_is_valid_for_checkpoint_and_unet_models(self):
+        """آزمون: graph is valid for checkpoint and unet models."""
         caps_ckpt = {"comfy_models": {"checkpoints": ["FLUX.1 [dev] FP8.safetensors"], "unet": []}}
         caps_unet = {"comfy_models": {"checkpoints": [], "unet": ["flux1-dev-fp8.safetensors"], "clip": ["clip_l.safetensors", "t5xxl_fp8_e4m3fn.safetensors"],
                                       "vae": ["ae.safetensors"]}}
@@ -35,6 +45,7 @@ class GraphTests(ThumbsApiBase):
             self.assertIn("SaveImage", aibg.required_nodes(choice))
 
     def test_fill_only_node_is_rejected_with_a_clear_message(self):
+        """آزمون: fill only node is rejected with a clear message."""
         with self.assertRaises(ig.GraphError) as cm:
             aibg.txt2img_choice({"comfy_models": {"checkpoints": ["FLUX.1-Fill-dev.safetensors"], "unet": []}})
         self.assertIn("FLUX", str(cm.exception))
@@ -43,17 +54,20 @@ class GraphTests(ThumbsApiBase):
         self.assertEqual(c["ckpt"], "FLUX.1 [dev] FP8.safetensors")
 
     def test_unreported_node_assumes_owner_checkpoint(self):
+        """آزمون: unreported node assumes owner checkpoint."""
         c = aibg.txt2img_choice({})
         self.assertEqual(c["ckpt"], ig.DEFAULT_DEV_CKPT)
         self.assertTrue(c["assumed"])
 
     def test_sizes_are_multiples_of_16_and_cover_every_format(self):
+        """آزمون: sizes are multiples of 16 and cover every format."""
         for fmt in F.FORMATS:
             w, h = aibg.SIZES[fmt]
             self.assertEqual((w % 16, h % 16), (0, 0), fmt)
             self.assertLessEqual(w * h, 1_200_000)
 
     def test_prompt_resolution(self):
+        """آزمون: prompt resolution."""
         p, info = aibg.resolve_prompt(self.store, preset="neon_city", colors=["#126F85", "#163F75"])
         self.assertIn("cyberpunk", p)
         self.assertIn("colour palette of", p)
@@ -69,6 +83,7 @@ class GraphTests(ThumbsApiBase):
         self.assertEqual(aibg.color_words(["#126F85"]), "deep teal")
 
     def test_every_style_and_preset_prompt_is_ascii_without_people_or_text(self):
+        """آزمون: every style and preset prompt is ascii without people or text."""
         for k, text in list(hooks.BG_PROMPTS.items()) + [(k, v[1]) for k, v in aibg.PRESETS.items()]:
             self.assertTrue(hooks.ASCII_PROMPT.match(text), k)
         for k in hooks.BG_PROMPTS:
@@ -76,7 +91,9 @@ class GraphTests(ThumbsApiBase):
 
 
 class QueueTests(ThumbsApiBase):
+    """گروهِ آزمون‌های «صف» — 7 آزمون."""
     def test_no_comfy_node_registered(self):
+        """آزمون: no comfy node registered."""
         out = aibg.availability()
         self.assertFalse(out["possible"])
         r = self.api.post(f"{self.base}/backgrounds/", {"preset": "studio_light", "format": "youtube"}, format="json")
@@ -84,6 +101,7 @@ class QueueTests(ThumbsApiBase):
         self.assertIn("ComfyUI", r.json()["error"]["message"])
 
     def test_offline_node_parks_the_job_instead_of_failing(self):
+        """آزمون: offline node parks the job instead of failing."""
         node(online=False)
         self.assertTrue(aibg.availability()["possible"])
         self.assertFalse(aibg.availability()["online"])
@@ -102,6 +120,7 @@ class QueueTests(ThumbsApiBase):
         self.assertIn("SaveImage", {n["class_type"] for n in j.payload["graph"].values()})
 
     def test_online_flow_creates_a_library_asset_once(self):
+        """آزمون: online flow creates a library asset once."""
         n = node()
         r = self.api.post(f"{self.base}/backgrounds/", {"preset": "pastel_paper", "format": "story", "use_brand": True}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
@@ -120,6 +139,7 @@ class QueueTests(ThumbsApiBase):
         self.assertEqual(PhotoAsset.objects.filter(source_ref=f"thumbbg:{uid}").count(), 1)
 
     def test_failed_job_has_a_persian_reason(self):
+        """آزمون: failed job has a persian reason."""
         n = node()
         uid = self.api.post(f"{self.base}/backgrounds/", {"preset": "studio_light", "format": "youtube"}, format="json").json()["jobs"][0]["job"]
         aibg.finish_for_test(ComputeJob.objects.get(uid=uid), n, error="CUDA out of memory (oom)")
@@ -128,12 +148,14 @@ class QueueTests(ThumbsApiBase):
         self.assertIn("حافظهٔ کارتِ گرافیک", st["error"])
 
     def test_cancel(self):
+        """آزمون: cancel."""
         node(online=False)
         uid = self.api.post(f"{self.base}/backgrounds/", {"preset": "studio_light", "format": "youtube"}, format="json").json()["jobs"][0]["job"]
         self.assertTrue(self.api.delete(f"{self.base}/backgrounds/{uid}/").json()["cancelled"])
         self.assertEqual(self.api.get(f"{self.base}/backgrounds/{uid}/").json()["state"], "CANCELLED")
 
     def test_limit_of_active_jobs(self):
+        """آزمون: limit of active jobs."""
         node(online=False)
         for _ in range(aibg.MAX_ACTIVE):
             self.assertEqual(self.api.post(f"{self.base}/backgrounds/", {"preset": "studio_light", "format": "youtube"}, format="json").status_code, 201)
@@ -142,6 +164,7 @@ class QueueTests(ThumbsApiBase):
         self.assertIn("پس‌زمینه", r.json()["error"]["message"])
 
     def test_node_missing_core_nodes_is_reported(self):
+        """آزمون: node missing core nodes is reported."""
         node(caps={"comfyui": True, "comfy_nodes": ["KSampler"], "comfy_models": {"checkpoints": [ig.DEFAULT_DEV_CKPT], "unet": []}})
         r = self.api.post(f"{self.base}/backgrounds/", {"preset": "studio_light", "format": "youtube"}, format="json")
         self.assertEqual(r.status_code, 503)
@@ -149,9 +172,11 @@ class QueueTests(ThumbsApiBase):
 
 
 class WaitingThumbnailTests(ThumbsApiBase):
+    """گروهِ آزمون‌های «تصویر بندانگشتیِ منتظر» — 6 آزمون."""
     SPEC_AI = {**SPEC, "background": {"kind": "ai"}}
 
     def test_thumbnail_waits_then_completes_by_itself(self):
+        """آزمون: thumbnail waits then completes by itself."""
         n = node()
         body = self.render(self.SPEC_AI, ai={"preset": "studio_light"})
         item = body["items"][0]
@@ -178,6 +203,7 @@ class WaitingThumbnailTests(ThumbsApiBase):
         self.assertIn("پس‌زمینه (عکس)", names)
 
     def test_list_endpoint_nudges_waiting_items(self):
+        """آزمون: list endpoint nudges waiting items."""
         n = node()
         item = self.render(self.SPEC_AI)["items"][0]
         aibg.finish_for_test(ComputeJob.objects.get(uid=item["bg_job"]), n)
@@ -185,6 +211,7 @@ class WaitingThumbnailTests(ThumbsApiBase):
         self.assertEqual(listed[0]["state"], "READY")
 
     def test_node_failure_falls_back_with_a_warning(self):
+        """آزمون: node failure falls back with a warning."""
         n = node()
         item = self.render(self.SPEC_AI)["items"][0]
         aibg.finish_for_test(ComputeJob.objects.get(uid=item["bg_job"]), n, error="ComfyUI unavailable (refused)")
@@ -194,12 +221,14 @@ class WaitingThumbnailTests(ThumbsApiBase):
         self.assertTrue(any("ComfyUI" in w for w in got["warnings"]), got["warnings"])
 
     def test_no_node_at_all_still_renders_with_auto_background(self):
+        """آزمون: no node at all still renders with auto background."""
         item = self.render(self.SPEC_AI)["items"][0]
         self.assertEqual(item["state"], "READY")
         self.assertTrue(any("پس‌زمینهٔ هوش مصنوعی ممکن نشد" in w for w in item["warnings"]))
         self.assertEqual(item["spec"]["background"]["kind"], "auto")
 
     def test_offline_node_keeps_the_thumbnail_waiting_without_losing_it(self):
+        """آزمون: offline node keeps the thumbnail waiting without losing it."""
         node(online=False)
         item = self.render(self.SPEC_AI)["items"][0]
         self.assertEqual(item["state"], "WAITING_BG")
@@ -214,6 +243,7 @@ class WaitingThumbnailTests(ThumbsApiBase):
         self.assertEqual(self.api.get(f"{self.base}/items/{item['id']}/").json()["state"], "READY")
 
     def test_ready_background_asset_can_be_reused_across_variants(self):
+        """آزمون: ready background asset can be reused across variants."""
         n = node()
         uid = self.api.post(f"{self.base}/backgrounds/", {"preset": "luxury_dark", "format": "youtube"}, format="json").json()["jobs"][0]["job"]
         aibg.finish_for_test(ComputeJob.objects.get(uid=uid), n, size=(1344, 768))
@@ -225,7 +255,9 @@ class WaitingThumbnailTests(ThumbsApiBase):
 
 
 class SelfTestSpecTests(ThumbsApiBase):
+    """گروهِ آزمون‌های «مشخصاتِ self» — 1 آزمون."""
     def test_selftest_spec_and_check(self):
+        """آزمون: selftest spec and check."""
         from . import selftest
 
         n = node()
@@ -253,6 +285,7 @@ class SelfTestAutoTests(ThumbsApiBase):
     """اجرای خودکارِ آزمون: گره روشن شد ⇒ بدونِ هیچ کارِ دستی آزموده می‌شود و نتیجه در پنل می‌آید."""
 
     def test_no_comfy_node_nothing_enqueued_and_status_says_why(self):
+        """آزمون: no comfy node nothing enqueued and status says why."""
         from . import selftest
 
         out = selftest.auto_step()
@@ -261,6 +294,7 @@ class SelfTestAutoTests(ThumbsApiBase):
         self.assertEqual(selftest.status()["state"], "none")
 
     def test_fill_only_model_is_reported_not_enqueued(self):
+        """آزمون: fill only model is reported not enqueued."""
         from . import selftest
 
         node(caps={"comfyui": True, "comfy_models": {"checkpoints": ["FLUX.1-Fill-dev.safetensors"], "unet": []}})
@@ -269,6 +303,7 @@ class SelfTestAutoTests(ThumbsApiBase):
         self.assertIn("FLUX", out["why"])
 
     def test_offline_node_job_is_parked_then_judged_and_retested(self):
+        """آزمون: offline node job is parked then judged and retested."""
         from datetime import timedelta
 
         from . import selftest
@@ -295,6 +330,7 @@ class SelfTestAutoTests(ThumbsApiBase):
         self.assertEqual(ComputeJob.objects.filter(origin=selftest.ORIGIN).count(), 2)
 
     def test_failed_selftest_is_visible_and_retried_after_six_hours(self):
+        """آزمون: failed selftest is visible and retried after six hours."""
         from datetime import timedelta
 
         from . import selftest
@@ -309,6 +345,7 @@ class SelfTestAutoTests(ThumbsApiBase):
         self.assertEqual(selftest.auto_step(now=timezone.now() + timedelta(hours=7))["action"], "enqueued")
 
     def test_overview_carries_the_selftest_line_and_beat_is_registered(self):
+        """آزمون: overview carries the selftest line and beat is registered."""
         from django.conf import settings
 
         from . import selftest, tasks
@@ -322,7 +359,9 @@ class SelfTestAutoTests(ThumbsApiBase):
 
 
 class SelfTestCommandTests(ThumbsApiBase):
+    """گروهِ آزمون‌های «فرمانِ self» — 1 آزمون."""
     def test_command_enqueues_waits_and_reports(self):
+        """آزمون: command enqueues waits and reports."""
         from io import StringIO
 
         from django.core.management import call_command
@@ -346,6 +385,7 @@ class CentralSelfTestTests(ThumbsApiBase):
     """ثبتِ آزمونِ «thumbs_bg» در آزمونِ پذیرشِ خودکارِ سرورِ پردازش (apps.compute.selftests)."""
 
     def test_registered_available_build_and_check(self):
+        """آزمون: registered available build and check."""
         from apps.compute.models import SelfTestRun
         from apps.compute.selftests import REGISTRY, Ctx, load_all
 

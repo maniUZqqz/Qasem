@@ -1,3 +1,14 @@
+"""مسیرهای HTTP اپِ «shoot» (پیشوند: /api/v1/): 9 مسیر؛ هر مسیر به یک نما در views.py وصل است.
+نمونه: stores/<int:store_id>/shoot/، stores/<int:store_id>/shoot/sessions/،
+stores/<int:store_id>/shoot/sessions/<int:pk>/،
+stores/<int:store_id>/shoot/sessions/<int:pk>/upload/،
+stores/<int:store_id>/shoot/sessions/<int:pk>/takes/<int:tid>/،
+stores/<int:store_id>/shoot/sessions/<int:pk>/outputs/.
+
+نقشهٔ فایل (خودکار):
+وابسته به: shoot.views
+"""
+
 from django.urls import path
 
 from . import views

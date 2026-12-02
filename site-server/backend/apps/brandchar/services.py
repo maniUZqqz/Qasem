@@ -3,6 +3,14 @@
 موتورِ برداری و برگه‌ها در ``engine/`` خالص‌اند؛ این‌جا فقط همه‌چیزِ وابسته به Django و فایل است. رنگ و لوگوی برند همان «سبکِ برند» ِ تامنیل‌ساز است
 (``apps.mascot.services``). هیچ‌جا هوش مصنوعی یا سرورِ پردازش لازم نیست؛ شخصیتِ کدکشیده هرگز منتظر نمی‌ماند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: CharError، effective_brand، persona_data، new_doc، create، from_mascot، update، lock، unlock و 27 مورد
+# دیگر
+# وابسته به: brandchar.engine، brandchar.engine.doc، brandchar.engine.render، brandchar.engine.sheet، brandchar.models،
+# brandchar.persona، brandchar.persona_store و 12 مورد دیگر
+# توسط: brandchar.ai_render، brandchar.concepts، brandchar.management.commands.brandchar_chagher، brandchar.selftest،
+# brandchar.templates، brandchar.usage، brandchar.views و 1 مورد دیگر
+# آزمون‌ها: mktplan.tests_fixes، motion.tests_refs
 from __future__ import annotations
 
 import base64
@@ -55,10 +63,17 @@ store_logo = MS.store_logo
 
 
 def effective_brand(c: BrandCharacter) -> list[str]:
+    """برندِ مؤثر.
+    ورودی: c: BrandCharacter؛ خروجی: list[str].
+    برمی‌گرداند: B.clean_colours (c.brand_colours)[:4] or brand_colours (c.store)
+    """
     return B.clean_colours(c.brand_colours)[:4] or brand_colours(c.store)
 
 
 def persona_data(store) -> dict | None:
+    """دادهٔ شخصیتِ برند.
+    ورودی: store؛ خروجی: dict | None.
+    """
     row = BrandPersona.objects.filter(store=store).first()
     return P.normalize(row.data) if row is not None and row.data else None
 
@@ -79,10 +94,18 @@ def new_doc(role: str, colours: list[str], name: str, *, style: str = "flat", lo
 
 
 def _clean_name(name, default: str) -> str:
+    """پاک‌سازیِ نام. (داخلی)
+    ورودی: name، default: str؛ خروجی: str.
+    برمی‌گرداند: ' '.join (str (name or '').split ())[:80] or default
+    """
     return " ".join(str(name or "").split())[:80] or default
 
 
 def _snapshot(c: BrandCharacter, user, note: str = "") -> None:
+    """عکس‌برداری از وضعیت. (داخلی)
+    ورودی: c: BrandCharacter، user، note: str = «».
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: CharacterVersion؛ فراخوانی‌ها: update_or_create، delete.
+    """
     CharacterVersion.objects.update_or_create(character=c, version=c.version, defaults={"doc": c.doc, "note": note[:160], "created_by": user})
     old = list(CharacterVersion.objects.filter(character=c).order_by("-version").values_list("pk", flat=True)[MAX_VERSIONS:])
     if old:
@@ -92,6 +115,12 @@ def _snapshot(c: BrandCharacter, user, note: str = "") -> None:
 @transaction.atomic
 def create(store, user, *, role: str = B.DEFAULT_ROLE, name: str = "", style: str = "flat", use_logo: bool = True, brand: list | None = None,
            doc: dict | None = None, concept: dict | None = None) -> BrandCharacter:
+    """ایجاد.
+    ورودی: store، user، role: str = B.DEFAULT_ROLE، name: str = «»، style: str = «flat»،
+    use_logo: bool = True، brand: list | None = None، …؛ خروجی: BrandCharacter.
+    اثر: نوشتن در دیتابیس؛ داخلِ تراکنش؛ مدل‌ها: BrandCharacter؛ خطا: CharError؛ فراخوانی‌ها:
+    _clean_name، objects.create، CharError، B.clean_colours، brand_colours، D.normalize.
+    """
     if BrandCharacter.objects.filter(store=store).count() >= MAX_CHARACTERS:
         raise CharError(f"هر فروشگاه حداکثر {MAX_CHARACTERS} شخصیتِ دیداری دارد؛ یکی را پاک کنید.")
     role = role if role in B.ROLES else B.DEFAULT_ROLE
@@ -147,6 +176,10 @@ def update(c: BrandCharacter, data: dict) -> BrandCharacter:
 
 
 def lock(c: BrandCharacter, user=None, note: str = "") -> BrandCharacter:
+    """قفل کردن.
+    ورودی: c: BrandCharacter، user = None، note: str = «»؛ خروجی: BrandCharacter.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: c.save، _snapshot.
+    """
     if not c.locked:
         c.locked, c.locked_at = True, timezone.now()
         c.version += 1
@@ -156,6 +189,10 @@ def lock(c: BrandCharacter, user=None, note: str = "") -> BrandCharacter:
 
 
 def unlock(c: BrandCharacter) -> BrandCharacter:
+    """باز کردن قفل.
+    ورودی: c: BrandCharacter؛ خروجی: BrandCharacter.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: c.save.
+    """
     if c.locked:
         c.locked = False
         c.save(update_fields=["locked", "updated_at"])
@@ -163,10 +200,17 @@ def unlock(c: BrandCharacter) -> BrandCharacter:
 
 
 def versions(c: BrandCharacter) -> list[dict]:
+    """نسخه‌ها.
+    ورودی: c: BrandCharacter؛ خروجی: list[dict].
+    """
     return [{"version": v.version, "note": v.note, "created_at": v.created_at, "style": (v.doc or {}).get("style", "")} for v in c.versions.all()]
 
 
 def restore(c: BrandCharacter, version: int) -> BrandCharacter:
+    """بازیابی.
+    ورودی: c: BrandCharacter، version: int؛ خروجی: BrandCharacter.
+    اثر: نوشتن در دیتابیس؛ خطا: CharError؛ فراخوانی‌ها: D.normalize، c.save، CharError.
+    """
     if c.locked:
         raise CharError("اول قفل را باز کنید.")
     v = c.versions.filter(version=version).first()
@@ -180,6 +224,10 @@ def restore(c: BrandCharacter, version: int) -> BrandCharacter:
 
 @transaction.atomic
 def set_primary(c: BrandCharacter) -> BrandCharacter:
+    """تنظیمِ اصلی.
+    ورودی: c: BrandCharacter؛ خروجی: BrandCharacter.
+    اثر: نوشتن در دیتابیس؛ داخلِ تراکنش؛ مدل‌ها: BrandCharacter؛ فراخوانی‌ها: c.save.
+    """
     BrandCharacter.objects.filter(store=c.store, is_primary=True).exclude(pk=c.pk).update(is_primary=False)
     c.is_primary = True
     c.save(update_fields=["is_primary", "updated_at"])
@@ -187,11 +235,21 @@ def set_primary(c: BrandCharacter) -> BrandCharacter:
 
 
 def primary(store) -> BrandCharacter | None:
+    """اصلی.
+    ورودی: store؛ خروجی: BrandCharacter | None.
+    برمی‌گرداند: BrandCharacter.objects.filter (store=store).order_by ('-is_primary',
+    '-updated_at').first ()
+    """
     return BrandCharacter.objects.filter(store=store).order_by("-is_primary", "-updated_at").first()
 
 
 @transaction.atomic
 def delete(c: BrandCharacter) -> None:
+    """حذف.
+    ورودی: c: BrandCharacter.
+    اثر: نوشتن در دیتابیس؛ داخلِ تراکنش؛ مدل‌ها: BrandCharacter؛ فراخوانی‌ها: c.delete،
+    nxt.save.
+    """
     store, was_primary = c.store, c.is_primary
     c.delete()
     if was_primary:
@@ -221,10 +279,18 @@ def publish_mascot(c: BrandCharacter) -> int:
 # ───────────────────────────── گزینه‌های ساخت
 
 def _opts_owner(c: BrandCharacter):
+    """مالکِ گزینه‌ها. (داخلی)
+    ورودی: c: BrandCharacter؛ خروجی: نتیجهٔ SimpleNamespace.
+    برمی‌گرداند: types.SimpleNamespace (role=c.role)
+    """
     return types.SimpleNamespace(role=c.role)
 
 
 def clean_options(d: dict, c: BrandCharacter | None = None) -> dict:
+    """پاک‌سازیِ گزینه‌ها.
+    ورودی: d: dict، c: BrandCharacter | None = None؛ خروجی: dict.
+    خطا: CharError؛ فراخوانی‌ها: MS.clean_options، CharError، _opts_owner.
+    """
     try:
         return MS.clean_options(d, _opts_owner(c) if c else None)
     except MS.MascotError as exc:
@@ -232,12 +298,20 @@ def clean_options(d: dict, c: BrandCharacter | None = None) -> dict:
 
 
 def check_claims(opts: dict) -> None:
+    """بررسیِ ادعاها.
+    ورودی: opts: dict.
+    کار: MS.check_claims (opts)
+    """
     MS.check_claims(opts)
 
 
 # ───────────────────────────── پیش‌نمایش
 
 def _work_doc(c: BrandCharacter, d: dict | None) -> dict:
+    """سندِ کار. (داخلی)
+    ورودی: c: BrandCharacter، d: dict | None؛ خروجی: dict.
+    فراخوانی‌ها: D.normalize، store_logo.
+    """
     doc = dict(c.doc or {})
     if isinstance(d, dict) and isinstance(d.get("doc"), dict):
         doc = {**doc, **d["doc"]}
@@ -283,24 +357,38 @@ def figure_svg(c: BrandCharacter, d: dict) -> dict:
 # ───────────────────────────── رندر و ثبت
 
 def _logo_key(logo: Image.Image | None) -> str:
+    """کلیدِ لوگو. (داخلی)
+    ورودی: logo: Image.Image | None؛ خروجی: str.
+    """
     if logo is None:
         return ""
     return hashlib.sha1(logo.convert("RGBA").resize((16, 16)).tobytes()).hexdigest()[:10]
 
 
 def _key(c: BrandCharacter, kind: str, payload: dict, colours: list[str], logo: Image.Image | None, doc: dict | None = None) -> str:
+    """کلید. (داخلی)
+    ورودی: c: BrandCharacter، kind: str، payload: dict، colours: list[str]، logo: Image.Image |
+    None، doc: dict | None = None؛ خروجی: str.
+    """
     d = doc or c.doc
     body = {"k": kind, "p": payload, "s": D.doc_hash(d), "v": c.version, "b": colours, "l": _logo_key(logo) if D.normalize(d)["logo"] == "chest" else "", "e": D.ENGINE_VERSION}
     return hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:24]
 
 
 def _png(img: Image.Image) -> bytes:
+    """تابعِ «png». (داخلی)
+    ورودی: img: Image.Image؛ خروجی: bytes.
+    """
     buf = io.BytesIO()
     img.save(buf, "PNG", compress_level=6)
     return buf.getvalue()
 
 
 def _hit(c: BrandCharacter, key: str) -> CharacterRender | None:
+    """برخورد. (داخلی)
+    ورودی: c: BrandCharacter، key: str؛ خروجی: CharacterRender | None.
+    مدل‌ها: CharacterRender؛ فراخوانی‌ها: r.delete، photo.abs_path.
+    """
     r = CharacterRender.objects.filter(character=c, key=key).select_related("asset").first()
     if r is None:
         return None
@@ -313,6 +401,10 @@ def _hit(c: BrandCharacter, key: str) -> CharacterRender | None:
 
 
 def _write_file(c: BrandCharacter, key: str, ext: str, data: bytes) -> str:
+    """نوشتنِ فایل. (داخلی)
+    ورودی: c: BrandCharacter، key: str، ext: str، data: bytes؛ خروجی: str.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: parent.mkdir، path.write_bytes.
+    """
     rel = f"brandchar/s{c.store_id}/c{c.pk}/{key}.{ext}"
     path = Path(settings.MEDIA_ROOT) / rel
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -321,6 +413,9 @@ def _write_file(c: BrandCharacter, key: str, ext: str, data: bytes) -> str:
 
 
 def _prune(c: BrandCharacter) -> None:
+    """هرس. (داخلی)
+    ورودی: c: BrandCharacter.
+    """
     old = list(CharacterRender.objects.filter(character=c).order_by("-pk").values_list("pk", flat=True)[MAX_RENDERS:])
     if old:
         CharacterRender.objects.filter(pk__in=old).delete()
@@ -328,6 +423,12 @@ def _prune(c: BrandCharacter) -> None:
 
 def _register(c: BrandCharacter, user, kind: str, key: str, png: bytes | None, title: str, size: tuple[int, int], params: dict, qa_res: dict | None, *, doc: dict | None = None,
               file: tuple[str, bytes] | None = None) -> CharacterRender:
+    """ثبت. (داخلی)
+    ورودی: c: BrandCharacter، user، kind: str، key: str، png: bytes | None، title: str، size:
+    tuple[int, int]، …؛ خروجی: CharacterRender.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: CharacterRender، PhotoAsset؛ فراخوانی‌ها: update_or_create،
+    _prune، _write_file، photo._asset_from_bytes، D.doc_hash، R.qa_public.
+    """
     asset = None
     if png is not None:
         ref = f"brandchar:{key}"[:60]
@@ -365,6 +466,10 @@ def render_shot(c: BrandCharacter, user, d: dict) -> tuple[CharacterRender, bool
 
 
 def sticker_payload(d: dict) -> dict:
+    """بارِ درخواستِ استیکر.
+    ورودی: d: dict؛ خروجی: dict.
+    خطا: CharError؛ فراخوانی‌ها: CharError.
+    """
     d = d if isinstance(d, dict) else {}
     pose = d.get("pose") or "thumbs_up"
     if pose not in poses.POSES:
@@ -396,6 +501,10 @@ def render_sticker(c: BrandCharacter, user, d: dict) -> tuple[CharacterRender, b
 
 
 def render_sheet(c: BrandCharacter, user) -> tuple[CharacterRender, bool]:
+    """رندرِ برگه.
+    ورودی: c: BrandCharacter، user؛ خروجی: tuple[CharacterRender, bool].
+    فراخوانی‌ها: _work_doc، effective_brand، persona_data، _key، _hit، store_logo.
+    """
     doc = _work_doc(c, None)
     logo = store_logo(c.store) if doc["logo"] == "chest" else None
     colours = effective_brand(c)
@@ -410,6 +519,10 @@ def render_sheet(c: BrandCharacter, user) -> tuple[CharacterRender, bool]:
 
 
 def render_pdf(c: BrandCharacter, user) -> tuple[CharacterRender, bool]:
+    """رندرِ PDF.
+    ورودی: c: BrandCharacter، user؛ خروجی: tuple[CharacterRender, bool].
+    فراخوانی‌ها: _work_doc، effective_brand، persona_data، _key، _hit، store_logo.
+    """
     doc = _work_doc(c, None)
     logo = store_logo(c.store) if doc["logo"] == "chest" else None
     colours = effective_brand(c)
@@ -424,6 +537,10 @@ def render_pdf(c: BrandCharacter, user) -> tuple[CharacterRender, bool]:
 
 
 def render_svg(c: BrandCharacter, user, d: dict) -> tuple[CharacterRender, bool]:
+    """رندرِ SVG.
+    ورودی: c: BrandCharacter، user، d: dict؛ خروجی: tuple[CharacterRender, bool].
+    فراخوانی‌ها: _work_doc، effective_brand، _key، _hit، store_logo، R.svg.
+    """
     d = d if isinstance(d, dict) else {}
     doc = _work_doc(c, None)
     pose = d.get("pose") if d.get("pose") in poses.POSES else "stand"
@@ -444,6 +561,10 @@ def render_svg(c: BrandCharacter, user, d: dict) -> tuple[CharacterRender, bool]
 
 
 def read_file(r: CharacterRender) -> bytes | None:
+    """خواندنِ فایل.
+    ورودی: r: CharacterRender؛ خروجی: bytes | None.
+    فراخوانی‌ها: p.read_bytes.
+    """
     if not r.file:
         return None
     p = Path(settings.MEDIA_ROOT) / r.file
@@ -505,6 +626,10 @@ def run_check(c: BrandCharacter, *, flip_too: bool = True) -> dict:
 # ───────────────────────────── کاربرد
 
 def log_use(store, character, surface: str, ref: str = "", meta: dict | None = None, user=None) -> None:
+    """ثبت لاگِ استفاده از.
+    ورودی: store، character، surface: str، ref: str = «»، meta: dict | None = None، user = None.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: UsageEvent؛ فراخوانی‌ها: objects.create.
+    """
     try:
         UsageEvent.objects.create(store=store, character=character, surface=surface[:20], ref=str(ref)[:120], meta=meta or {}, created_by=user)
     except Exception:  # noqa: BLE001 — ثبتِ کاربرد هرگز کارِ اصلی را نمی‌شکند
@@ -514,10 +639,18 @@ def log_use(store, character, surface: str, ref: str = "", meta: dict | None = N
 # ───────────────────────────── نمایش
 
 def asset_row(a: PhotoAsset | None) -> dict | None:
+    """ردیفِ دارایی.
+    ورودی: a: PhotoAsset | None؛ خروجی: dict | None.
+    برمی‌گرداند: MS.asset_row (a)
+    """
     return MS.asset_row(a)
 
 
 def render_dict(r: CharacterRender, *, cached: bool | None = None) -> dict:
+    """رندرِ دیکشنری.
+    ورودی: r: CharacterRender، cached: bool | None = None؛ خروجی: dict.
+    فراخوانی‌ها: r.get_kind_display، asset_row، photo.media_url.
+    """
     a = r.asset
     base = f"/api/v1/stores/{r.store_id}/brand-character/characters/{r.character_id}/renders/{r.pk}/download/"
     out = {"id": r.pk, "character": r.character_id, "kind": r.kind, "kind_fa": r.get_kind_display(), "version": r.version, "locked": r.locked, "params": r.params, "qa": r.qa,
@@ -530,6 +663,10 @@ def render_dict(r: CharacterRender, *, cached: bool | None = None) -> dict:
 
 
 def character_dict(c: BrandCharacter, *, with_cover: bool = True) -> dict:
+    """شخصیت (دیکشنری).
+    ورودی: c: BrandCharacter، with_cover: bool = True؛ خروجی: dict.
+    فراخوانی‌ها: D.normalize، D.palette، cover_row، photo.media_url.
+    """
     doc = D.normalize(c.doc, name=c.name)
     role = B.ROLES.get(c.role) or {}
     out = {"id": c.pk, "name": c.name, "role": c.role, "role_fa": role.get("fa", c.role), "doc": doc, "palette": D.palette(doc), "version": c.version, "locked": c.locked,
@@ -573,6 +710,10 @@ def ensure_cover(c: BrandCharacter, user) -> CharacterRender | None:
 
 
 def options_public() -> dict:
+    """گزینه‌ها عمومی.
+    خروجی: dict.
+    فراخوانی‌ها: MS.options_public.
+    """
     base = MS.options_public()
     base["choices"] = {k: [{"key": o, "fa": D.CHOICE_LABELS_FA.get(k, {}).get(o, o)} for o in opts] for k, opts in D.CHOICES.items()}
     base["bools"] = [{"key": k, "fa": D.BOOL_LABELS_FA[k]} for k in D.BOOLS]
@@ -589,6 +730,11 @@ def options_public() -> dict:
 
 
 def overview(store) -> dict:
+    """نمای کلی.
+    ورودی: store؛ خروجی: dict.
+    مدل‌ها: BrandCharacter؛ فراخوانی‌ها: persona_store.public، character_dict، B.roles_public،
+    options_public، copy_guard.suggested_lines، usage.summary.
+    """
     from . import persona_store, usage
 
     chars = [character_dict(c) for c in BrandCharacter.objects.filter(store=store)]

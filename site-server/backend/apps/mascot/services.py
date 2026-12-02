@@ -3,6 +3,13 @@
 موتور (``engine/``) خالص است و دیتابیس نمی‌شناسد؛ این‌جا همهٔ چیزِ وابسته به Django و فایل است: رنگ و لوگوی برندِ فروشگاه (همان «سبکِ برند» ِ
 تامنیل‌ساز)، رکوردها، کَش با کلیدِ هش و ثبتِ هر خروجی به‌عنوانِ ``PhotoAsset``. هیچ‌جا هوش مصنوعی یا سرورِ پردازش لازم نیست.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: MascotError، ClaimsError، brand_colours، store_logo، effective_brand، create، update، lock، unlock،
+# clean_options و 12 مورد دیگر
+# وابسته به: mascot.engine، mascot.engine.brand، mascot.engine.compose، mascot.engine.copy_guard، mascot.engine.poses،
+# mascot.engine.qa، mascot.engine.scenes و 9 مورد دیگر
+# توسط: brandchar.services، brandchar.views، mascot.management.commands.mascot_demo، mascot.views
+# آزمون‌ها: mascot.tests_api
 from __future__ import annotations
 
 import base64
@@ -38,7 +45,11 @@ class MascotError(Exception):
 
 
 class ClaimsError(MascotError):
+    """خطای اختصاصی «ادعاها»؛ از MascotError."""
     def __init__(self, found: list[dict]):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: found: list[dict]. ویژگی‌ها:
+        found.
+        """
         super().__init__(copy_guard.message_fa(found))
         self.found = found
 
@@ -77,17 +88,30 @@ def store_logo(store) -> Image.Image | None:
 
 
 def effective_brand(m: Mascot) -> list[str]:
+    """برندِ مؤثر.
+    ورودی: m: Mascot؛ خروجی: list[str].
+    برمی‌گرداند: B.clean_colours (m.brand_colours)[:4] or brand_colours (m.store)
+    """
     return B.clean_colours(m.brand_colours)[:4] or brand_colours(m.store)
 
 
 # ───────────────────────────── رکوردها
 
 def _clean_name(name, default: str) -> str:
+    """پاک‌سازیِ نام. (داخلی)
+    ورودی: name، default: str؛ خروجی: str.
+    """
     n = " ".join(str(name or "").split())[:80]
     return n or default
 
 
 def create(store, user, *, role: str = B.DEFAULT_ROLE, name: str = "", use_logo: bool = True, brand: list | None = None) -> Mascot:
+    """ایجاد.
+    ورودی: store، user، role: str = B.DEFAULT_ROLE، name: str = «»، use_logo: bool = True،
+    brand: list | None = None؛ خروجی: Mascot.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: Mascot؛ خطا: MascotError؛ فراخوانی‌ها: _clean_name،
+    B.spec_from_brand، objects.create، MascotError، B.clean_colours، brand_colours.
+    """
     if Mascot.objects.filter(store=store).count() >= MAX_MASCOTS:
         raise MascotError(f"هر فروشگاه حداکثر {MAX_MASCOTS} ماسکوت دارد؛ یکی را پاک کنید.")
     role = role if role in B.ROLES else B.DEFAULT_ROLE
@@ -141,6 +165,10 @@ def lock(m: Mascot) -> Mascot:
 
 
 def unlock(m: Mascot) -> Mascot:
+    """باز کردن قفل.
+    ورودی: m: Mascot؛ خروجی: Mascot.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: m.save.
+    """
     if m.locked:
         m.locked = False
         m.save(update_fields=["locked", "updated_at"])
@@ -150,11 +178,18 @@ def unlock(m: Mascot) -> Mascot:
 # ───────────────────────────── گزینه‌های ساخت
 
 def _hex_or_none(v) -> str | None:
+    """هگز یا هیچ. (داخلی)
+    ورودی: v؛ خروجی: str | None.
+    """
     c = B.clean_colours([v])
     return c[0] if c else None
 
 
 def clean_options(d: dict, m: Mascot | None = None) -> dict:
+    """پاک‌سازیِ گزینه‌ها.
+    ورودی: d: dict، m: Mascot | None = None؛ خروجی: dict.
+    خطا: MascotError؛ فراخوانی‌ها: MascotError، _hex_or_none.
+    """
     d = d if isinstance(d, dict) else {}
     role = B.ROLES.get(m.role if m else B.DEFAULT_ROLE) or B.ROLES[B.DEFAULT_ROLE]
     size = d.get("size") or compose.DEFAULT_SIZE
@@ -203,6 +238,10 @@ def check_claims(opts: dict) -> None:
 
 
 def _scene(m: Mascot, opts: dict, colours: list[str], *, scale: float = 1.0) -> dict:
+    """صحنه. (داخلی)
+    ورودی: m: Mascot، opts: dict، colours: list[str]، scale: float = 1.0؛ خروجی: dict.
+    فراخوانی‌ها: compose.size_of.
+    """
     w0, h0 = compose.size_of(opts["size"])
     scene: dict = {"size": opts["size"], "brand": colours, "position": opts["position"],
                    "background": {"color": opts["background"]} if str(opts["background"]).startswith("#") else opts["background"],
@@ -242,26 +281,44 @@ def preview(m: Mascot, d: dict) -> dict:
 # ───────────────────────────── رندر و ثبت
 
 def _logo_key(logo: Image.Image | None) -> str:
+    """کلیدِ لوگو. (داخلی)
+    ورودی: logo: Image.Image | None؛ خروجی: str.
+    """
     if logo is None:
         return ""
     return hashlib.sha1(logo.convert("RGBA").resize((16, 16)).tobytes()).hexdigest()[:10]
 
 
 def _key(m: Mascot, kind: str, payload: dict, colours: list[str], logo: Image.Image | None) -> str:
+    """کلید. (داخلی)
+    ورودی: m: Mascot، kind: str، payload: dict، colours: list[str]، logo: Image.Image | None؛
+    خروجی: str.
+    """
     body = {"k": kind, "p": payload, "s": S.spec_hash(m.spec), "v": m.version, "b": colours, "l": _logo_key(logo) if (m.spec or {}).get("logo") == "chest" else "", "e": S.ENGINE_VERSION}
     return hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:24]
 
 
 def _public_opts(opts: dict) -> dict:
+    """گزینه‌های عمومی. (داخلی)
+    ورودی: opts: dict؛ خروجی: dict.
+    برمی‌گرداند: {k: v for (k, v) in opts.items () if k != 'allow_claims'}
+    """
     return {k: v for k, v in opts.items() if k != "allow_claims"}
 
 
 def qa_public(res: dict) -> dict:
+    """کنترل کیفیت عمومی.
+    ورودی: res: dict؛ خروجی: dict.
+    """
     return {"ok": res["ok"], "score": res["palette_score"], "colours": [{k: c[k] for k in ("role", "hex", "name", "found", "share")} for c in res["colours"]],
             "notes": [qa.note_fa(n) for n in res["notes"]], "scope": res.get("scope", "figure")}
 
 
 def _hit(m: Mascot, key: str) -> MascotRender | None:
+    """برخورد. (داخلی)
+    ورودی: m: Mascot، key: str؛ خروجی: MascotRender | None.
+    مدل‌ها: MascotRender؛ فراخوانی‌ها: r.delete، photo.abs_path.
+    """
     r = MascotRender.objects.filter(mascot=m, key=key).select_related("asset").first()
     if r is not None and r.asset_id and r.asset and photo.abs_path(r.asset.original).is_file():
         return r
@@ -271,12 +328,21 @@ def _hit(m: Mascot, key: str) -> MascotRender | None:
 
 
 def _png(img: Image.Image) -> bytes:
+    """تابعِ «png». (داخلی)
+    ورودی: img: Image.Image؛ خروجی: bytes.
+    """
     buf = io.BytesIO()
     img.save(buf, "PNG", compress_level=6)
     return buf.getvalue()
 
 
 def _register(m: Mascot, user, kind: str, key: str, png: bytes, title: str, size: tuple[int, int], params: dict, qa_res: dict | None) -> MascotRender:
+    """ثبت. (داخلی)
+    ورودی: m: Mascot، user، kind: str، key: str، png: bytes، title: str، size: tuple[int, int]،
+    …؛ خروجی: MascotRender.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: MascotRender، PhotoAsset؛ فراخوانی‌ها: update_or_create،
+    photo._asset_from_bytes، delete، S.spec_hash، photo.abs_path، qa_public.
+    """
     ref = f"mascot:{key}"[:60]
     asset = PhotoAsset.objects.filter(store=m.store, source_ref=ref).first()
     if asset is None or not photo.abs_path(asset.original).is_file():
@@ -339,6 +405,10 @@ def render_sticker(m: Mascot, user, d: dict) -> tuple[MascotRender, bool]:
 
 
 def render_sheet(m: Mascot, user) -> tuple[MascotRender, bool]:
+    """رندرِ برگه.
+    ورودی: m: Mascot، user؛ خروجی: tuple[MascotRender, bool].
+    فراخوانی‌ها: effective_brand، _key، _hit، store_logo، compose.model_sheet، _register.
+    """
     logo = store_logo(m.store) if m.spec.get("logo") == "chest" else None
     colours = effective_brand(m)
     key = _key(m, "sheet", {"title": m.name, "store": m.store.name}, colours, logo)
@@ -367,6 +437,10 @@ def run_check(m: Mascot) -> dict:
 # ───────────────────────────── نمایش
 
 def asset_row(a: PhotoAsset | None) -> dict | None:
+    """ردیفِ دارایی.
+    ورودی: a: PhotoAsset | None؛ خروجی: dict | None.
+    فراخوانی‌ها: photo.media_url.
+    """
     if a is None:
         return None
     return {"id": a.pk, "title": a.title, "thumb": photo.media_url(a.thumb), "url": photo.media_url(a.original), "width": a.width, "height": a.height,
@@ -374,6 +448,10 @@ def asset_row(a: PhotoAsset | None) -> dict | None:
 
 
 def render_dict(r: MascotRender, *, cached: bool | None = None) -> dict:
+    """رندرِ دیکشنری.
+    ورودی: r: MascotRender، cached: bool | None = None؛ خروجی: dict.
+    فراخوانی‌ها: r.get_kind_display، asset_row، photo.media_url.
+    """
     a = r.asset
     out = {"id": r.pk, "mascot": r.mascot_id, "kind": r.kind, "kind_fa": r.get_kind_display(), "version": r.version, "locked": r.locked, "params": r.params, "qa": r.qa,
            "width": r.width, "height": r.height, "asset": asset_row(a), "created_at": r.created_at,
@@ -386,6 +464,10 @@ def render_dict(r: MascotRender, *, cached: bool | None = None) -> dict:
 
 
 def mascot_dict(m: Mascot, *, with_cover: bool = True) -> dict:
+    """ماسکوت (دیکشنری).
+    ورودی: m: Mascot، with_cover: bool = True؛ خروجی: dict.
+    فراخوانی‌ها: S.normalize، S.palette، S.anchor_text، photo.media_url.
+    """
     spec = S.normalize(m.spec)
     role = B.ROLES.get(m.role) or {}
     out = {"id": m.pk, "name": m.name, "role": m.role, "role_fa": role.get("fa", m.role), "spec": spec, "palette": S.palette(spec), "anchor": S.anchor_text(spec),
@@ -399,6 +481,10 @@ def mascot_dict(m: Mascot, *, with_cover: bool = True) -> dict:
 
 
 def options_public() -> dict:
+    """گزینه‌ها عمومی.
+    خروجی: dict.
+    فراخوانی‌ها: poses.tags_of.
+    """
     return {
         "poses": [{"key": k, "fa": poses.POSE_LABELS[k][0], "en": poses.POSE_LABELS[k][1], "tags": poses.tags_of(k), "original": k in poses.ORIGINAL_24} for k in poses.POSES],
         "pose_tags": [{"key": k, "fa": v["fa"], "poses": list(v["poses"])} for k, v in poses.MARKETING_TAGS.items()],
@@ -414,6 +500,11 @@ def options_public() -> dict:
 
 
 def overview(store) -> dict:
+    """نمای کلی.
+    ورودی: store؛ خروجی: dict.
+    مدل‌ها: Mascot؛ فراخوانی‌ها: brand_colours، B.roles_public، options_public،
+    copy_guard.suggested_lines، mascot_dict، store_logo.
+    """
     kit_colours = brand_colours(store)
     return {
         "store": {"id": store.pk, "name": store.name, "colors": kit_colours, "has_logo": store_logo(store) is not None},

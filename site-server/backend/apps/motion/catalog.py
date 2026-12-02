@@ -6,6 +6,12 @@
 
 نام‌های «الهام‌گرفته از …» فقط الهامِ زیبایی‌شناختی‌اند: هیچ شخصیت، لوگو یا دارایی‌ای از آن استودیوها کپی نمی‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: S، styles، get، public_list، export_json، write_generated
+# وابسته به: motion.catalog_looks، motion.custom
+# توسط: motion.ai، motion.buildlib، motion.custom، motion.custom_ai، motion.director_bridge،
+# motion.management.commands.motion_style_audit، motion.motionlib و 11 مورد دیگر
+# آزمون‌ها: motion.tests_api، motion.tests_audit، motion.tests_catalog، motion.tests_custom و 8 مورد دیگر
 from __future__ import annotations
 
 import json
@@ -60,6 +66,9 @@ PAL_KEYS = ("bg", "bg2", "ink", "paper", "accent", "accent2", "accent3", "muted"
 
 
 def _pal(s: str) -> dict:
+    """پالت. (داخلی)
+    ورودی: s: str؛ خروجی: dict.
+    """
     parts = s.split()
     assert len(parts) == 8, s
     return dict(zip(PAL_KEYS, parts))
@@ -67,6 +76,10 @@ def _pal(s: str) -> dict:
 
 def S(id, fa, en, group, pal, font, bg, text, *, shape=None, decor=None, tex=None, motion=None, trans=("fade", 16), fx=None,
       bg2=None, inspired=None, about="", tags=(), fits=""):
+    """تابعِ «s».
+    ورودی: id، fa، en، group، pal، font، bg، …؛ خروجی: مقدارِ row.
+    فراخوانی‌ها: _pal.
+    """
     f = {"latin": "vazirmatn", "fa": "vazirmatn", "weight": 700, "body_latin": None, "body_fa": None, "case": "none", "track": 0,
          "lh": 1.3}
     f.update(font)
@@ -826,6 +839,7 @@ STYLES.extend(_looks.rows(S))
 
 
 def _validate_unique():
+    """اعتبارسنجیِ یکتا. (داخلی)"""
     ids = [s["id"] for s in STYLES]
     assert len(ids) == len(set(ids)), "duplicate style id"
 
@@ -834,10 +848,18 @@ _validate_unique()
 
 
 def styles() -> list[dict]:
+    """سبک‌ها.
+    خروجی: list[dict].
+    برمی‌گرداند: STYLES
+    """
     return STYLES
 
 
 def get(style_id: str) -> dict | None:
+    """گرفتن.
+    ورودی: style_id: str؛ خروجی: dict | None.
+    فراخوانی‌ها: custom.lookup.
+    """
     st = next((s for s in STYLES if s["id"] == style_id), None)
     if st is None and style_id and style_id[0] in "ug" and "-" in style_id:
         # a style the user made (u<store>-name / g-name): custom.py asks the database. Outside Django (tools that load this file by path) there is none.
@@ -855,10 +877,18 @@ def public_list() -> list[dict]:
 
 
 def export_json() -> dict:
+    """خروجی گرفتن ازِ JSON.
+    خروجی: dict.
+    برمی‌گرداند: {'styles': STYLES, 'groups': GROUPS, 'scene_types': list (SCENE_TYPES)}
+    """
     return {"styles": STYLES, "groups": GROUPS, "scene_types": list(SCENE_TYPES)}
 
 
 def write_generated(path: str | Path) -> Path:
+    """نوشتنِ تولیدشده.
+    ورودی: path: str | Path؛ خروجی: Path.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: parent.mkdir، p.write_text، export_json.
+    """
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(export_json(), ensure_ascii=False, indent=1, sort_keys=False) + "\n", encoding="utf-8")

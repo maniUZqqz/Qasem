@@ -9,6 +9,12 @@
 * ``suggest(store)``: ۳ تا ۵ سبکِ پیشنهادی از روی «نوعِ کسب‌وکار، توضیحات، مخاطب و رنگ‌های برند»ِ خودِ فروشگاه
   (برای «چغر» هم فقط از همین پروفایل؛ هیچ نگاشتِ ویژه‌ای برای یک فروشگاهِ خاص نیست).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: fragments، scene_fragments، product_safe_of، ad_fit_of، with_fit، fold، business_matches، brand_primary و
+# 1 مورد دیگر
+# وابسته به: looks.schema
+# توسط: looks.compose، looks.library
+# آزمون‌ها: looks.tests_compose، looks.tests_integration، looks.tests_library
 from __future__ import annotations
 
 import colorsys
@@ -36,6 +42,10 @@ PRODUCT_GUARD = "the exact same product, unchanged shape, colour and branding"
 
 
 def fragments(text: str) -> list[str]:
+    """تکه‌ها.
+    ورودی: text: str؛ خروجی: list[str].
+    برمی‌گرداند: [p.strip () for p in (text or '').split (',') if p.strip ()]
+    """
     return [p.strip() for p in (text or "").split(",") if p.strip()]
 
 
@@ -66,6 +76,9 @@ AD_FIT_OVERRIDES = {
 
 
 def ad_fit_of(key: str, style: dict) -> list[str]:
+    """جاسازیِ تبلیغ.
+    ورودی: key: str، style: dict؛ خروجی: list[str].
+    """
     if key in AD_FIT_OVERRIDES:
         return list(AD_FIT_OVERRIDES[key])
     suit = style.get("suitability") or []
@@ -197,11 +210,17 @@ def fold(text: str) -> str:
 
 
 def _score(text: str, words: tuple[str, ...]) -> int:
+    """امتیازدهی. (داخلی)
+    ورودی: text: str، words: tuple[str, ...]؛ خروجی: int.
+    """
     t = f" {fold(text)} "
     return sum(1 for w in words if fold(w) in t)
 
 
 def _profile_texts(store) -> dict[str, str]:
+    """متن‌های پروفایل. (داخلی)
+    ورودی: store؛ خروجی: dict[str, str].
+    """
     prof = getattr(store, "profile", None)
     vis = getattr(prof, "visual_preferences", None) or {}
     return {
@@ -225,11 +244,18 @@ def business_matches(store) -> list[tuple[int, tuple]]:
 
 
 def _hex_rgb(c: str) -> tuple[float, float, float]:
+    """RGB هگز. (داخلی)
+    ورودی: c: str؛ خروجی: tuple[float, float, float].
+    """
     c = c.lstrip("#")
     return tuple(int(c[i:i + 2], 16) / 255 for i in (0, 2, 4))  # type: ignore[return-value]
 
 
 def brand_primary(store) -> str:
+    """اصلیِ برند.
+    ورودی: store؛ خروجی: str.
+    فراخوانی‌ها: re.fullmatch.
+    """
     colors = getattr(store, "colors", None)
     vals: list = []
     if isinstance(colors, dict):
@@ -249,6 +275,10 @@ def nearest_themes(color: str, themes: dict[str, dict], n: int = 2) -> list[str]
     h, s, v = colorsys.rgb_to_hsv(*_hex_rgb(color))
 
     def dist(key: str) -> float:
+        """فاصله. (تودرتو)
+        ورودی: key: str؛ خروجی: float.
+        فراخوانی‌ها: colorsys.rgb_to_hsv، _hex_rgb.
+        """
         pal = themes[key]["palette"]
         if len(pal) < 2:
             return 9.0

@@ -176,3 +176,79 @@ SPA با React 18 + TypeScript + Vite + Tailwind 4، زیرِ `/panel/` (`vite.c
   حذفِ کامنت برای CSS/sh) ثابت می‌شود؛ فایلِ ردشده برمی‌گردد. پیش از commit ِ هر تغییرِ فقط‌-مستندسازی آن را اجرا کنید.
 - فایل‌های ساخته‌شده/وندور/داده (مایگریشن‌ها، lock ها، `dist/`، `.next/`، مدل‌ها) مستند نمی‌شوند.
 - UI ِ فارسی، راست‌به‌چپ و هم‌سبکِ بخش‌های موجود؛ نامِ محصولاتِ Adobe در رابط نیاید.
+
+<!-- docsnm2:begin -->
+## پیوست — اپ‌های رسانه و پردازش (دستهٔ ۲ مستندسازی)
+
+
+### ۱. اپ‌ها یک‌نگاهی
+
+| اپ | کار |
+|---|---|
+| `compute` | صفِ ماندگارِ کارهای سنگین + پروتکلِ «گرهٔ پردازش» (GPU) + پنلِ صف/گزارش/امشب/به‌روزرسانی |
+| `jobs` | مدلِ `Job` (کارِ تولیدِ محتوا)، ماشینِ حالت، لغو/تلاشِ دوباره/ازسرگیری، پیشرفتِ زنده، سلامت |
+| `content` | کپشن، ادیتورِ ویدیو («دستی»، «کارگردان»، ویرایشِ خودکار)، صدا، آپلودِ تکه‌تکه |
+| `motion` | استودیوی موشن (Remotion): طرحِ صحنه ⇒ ویدیو |
+| `photoedit` | ادیتورِ عکس: لایه‌ها، فیلترها، PSD، پرکردنِ هوشمند، طراحِ خودکار |
+| `thumbs` | تامنیل‌ساز (Pillow) |
+| `looks` | کتابخانهٔ «سبک تصویر» (۱۱۶ سبک + ۲۴ تم) |
+| `mascot` / `brandchar` | ماسکوتِ آدمک‌چوبی / شخصیتِ برند (گفتار + دیداری) |
+| `multiangle` | چندزاویه (زاویهٔ مجازی، حرکتِ دوربینِ ۲٫۵بعدی) |
+| `shoot` | فیلم‌برداریِ هدایت‌شده با گوشی + تدوینِ خودکار |
+| `regen` | بازسازیِ یک تکه از وسطِ ویدیو |
+| `up3d` | ویدیوی سه‌بعدی (پنل + پروتکلِ کارگرِ رندر) |
+| `code_generation` | ساختِ پروژهٔ جنگو از تعریفِ استودیو |
+| `template_editor` | خالی (فقط ثبت در INSTALLED_APPS) |
+
+### ۲. جریانِ یک درخواستِ رسانه‌ای (نمودارِ متنی)
+
+```
+ پنل React (/panel/)
+      │  HTTP JSON  (/api/v1/stores/<id>/<ویژگی>/...)
+      ▼
+ gunicorn ⇒ Django ⇒ apps/<app>/urls.py ⇒ views.py (DRF) ⇒ services.py
+      │
+      ├─ کارِ سبک ........ همان‌جا روی سرورِ سایت (Pillow / numpy / ffmpeg)
+      │
+      ├─ کارِ پس‌زمینه ... apps/<app>/tasks.py (Celery) ◄─ Redis ◄─ beat (config/settings.py: CELERY_BEAT_SCHEDULE)
+      │        │              پیشرفت روی `Job` (apps/jobs) ⇒ پنل با stream.py (SSE) یا فهرستِ jobs می‌خواند
+      │        ▼
+      └─ کارِ سنگین ...... apps.compute.services.enqueue / enqueue_durable  ⇒  ردیفِ ComputeJob (SQLite)
+                                   ▲  heartbeat / claim / package / progress / upload / finish
+                                   │  (HTTP، سرآیندِ Authorization: Node <token>؛ apps/compute/api.py)
+                          «گرهٔ پردازش» = برنامهٔ processing/ روی کامپیوترِ GPU
+                          (اگر خاموش بود: کار «پارک/ماندگار» می‌ماند و با روشن شدنِ گره اجرا می‌شود)
+```
+
+فایل‌های کار: زیرِ `NM_DATA_DIR` (پوشهٔ هر کار: `<data>/<job.dir_rel>/inputs|outputs`)، رسانه‌های کاربر زیرِ `MEDIA_ROOT`. خروجیِ کارِ گره از `/api/v1/compute/jobs/<uid>/outputs/<name>` برای کاربرِ واردشده خوانده می‌شود.
+
+### ۳. چرخهٔ عمرِ کارِ گره
+
+`QUEUED` ⇒ (گره `claim` می‌کند) `CLAIMED` ⇒ (`progress`) `RUNNING` ⇒ `COMPLETED` | `FAILED` | `CANCELLED`.
+گرهٔ خاموش‌شده: `requeue_stale` (هر دقیقه از `compute.tasks.maintenance`) کار را دوباره `QUEUED` می‌کند؛ ناموفقِ قابلِ‌تکرار تا `max_attempts` دوباره صف می‌شود (`services.finish`).
+
+### ۴. کارهای دوره‌ایِ این دسته (beat)
+
+- `apps.compute.tasks.maintenance` — هر ۶۰ ثانیه (صف، پارک، خودکارها، به‌تعویق‌افتاده‌ها، خودترمیمی، گزارش، نگه‌داریِ فایل‌ها).
+- `apps.looks.tasks.step` — هر ۳۰۰ ثانیه (تصویرِ نمونهٔ سبک‌ها).
+- `apps.thumbs.tasks.selftest_when_online` — هر ۳۰۰ ثانیه.
+- `apps.multiangle.tasks.*` — هر ۱۲۰ ثانیه (آماده‌سازیِ گرهِ چندزاویه‌دار).
+(فهرستِ کامل: `config/settings.py` ⇒ `CELERY_BEAT_SCHEDULE`.)
+
+### ۵. اگر خواستید X را عوض کنید ⇐ کجا
+
+| می‌خواهم | بروید به |
+|---|---|
+| نوعِ کارِ تازه روی گره | `compute/services.py` (`CAPABILITY_PREFIXES`) + `compute/models.py` (`capability_for`) + `compute/queue.py` (`KIND_LABELS`) + `processing/` |
+| متنِ «چرا در صف است» | `compute/queue.py` |
+| نگه‌داریِ فایلِ کارها | `compute/retention.py` |
+| وضعیت/گذارِ کارِ تولید | `jobs/machine.py`، `jobs/models.py` |
+| کپشن/هشتگ | `content/caption_rules.py`، `content/caption_guard.py`، `content/hashtags.py` |
+| ابزارِ ادیتورِ ویدیو | `content/views_*.py`، `content/tasks_editing.py` |
+| سبکِ موشنِ تازه | `motion/catalog.py` (سپس `manage.py motion_build`) |
+| افکتِ ادیتورِ عکس | `photoedit/effects.py`، `photoedit/catalog.py` |
+| سبکِ تامنیل | `thumbs/styles.py` |
+| سبکِ تصویر | `looks/builtin_styles.py`، `looks/styles_more.py` |
+| ژستِ ماسکوت | `mascot/engine/poses.py` |
+| تزریقِ شخصیتِ برند در یک تولیدکنندهٔ متن | `brandchar/inject.py` |
+<!-- docsnm2:end -->

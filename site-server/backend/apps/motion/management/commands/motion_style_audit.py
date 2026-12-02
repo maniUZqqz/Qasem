@@ -1,3 +1,12 @@
+"""فرمانِ مدیریتیِ motion_style_audit: ممیزیِ دسته‌ایِ سبک‌های استودیوی موشن (هر سبک در ۹:۱۶ و ۱۶:۹
+با یک طرحِ واقعی، با QA و برگهٔ تماس). سنگین است؛ زیرِ flock /root/nm-heavy.lock اجرا کنید.
+منطقِ اصلی در motion/styleaudit.py است.
+
+نقشهٔ فایل (خودکار):
+اجزای اصلی: Command
+وابسته به: motion.catalog، motion.styleaudit، stores.models
+"""
+
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.motion import catalog, styleaudit
@@ -5,10 +14,17 @@ from apps.stores.models import Store
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py motion_style_audit — استودیوی موشن: هر سبکِ کاتالوگ را در
+    ۹:۱۶ و ۱۶:۹ با یک طرحِ واقعی رندر و با QA می‌سنجد و برگه‌های تماس می‌سازد (سنگین: زیرِ flock
+    /root/nm-heavy.lock اجرا کنید)
+    """
     help = ("استودیوی موشن: هر سبکِ کاتالوگ را در ۹:۱۶ و ۱۶:۹ با یک طرحِ واقعی رندر و با QA می‌سنجد و برگه‌های تماس می‌سازد (سنگین: زیرِ flock /root/nm-heavy.lock اجرا کنید). "
             "نمونه: manage.py motion_style_audit --store 34 --plan chagher --out /tmp/audit")
 
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        """
         parser.add_argument("--store", type=int, required=True, help="شناسهٔ فروشگاه (متن، رنگ و لوگوی برند از آن می‌آید)")
         parser.add_argument("--styles", default="all", help="شناسه‌ها با ویرگول، یا all")
         parser.add_argument("--aspects", default="9:16,16:9")
@@ -21,6 +37,10 @@ class Command(BaseCommand):
         parser.add_argument("--sheets-only", action="store_true", help="فقط برگه‌ها را از نتیجه‌های موجود بساز")
 
     def handle(self, *args, **o):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        مدل‌ها: Store؛ خطا: CommandError؛ فراخوانی‌ها: styleaudit.sheets، CommandError،
+        styleaudit.default_out، styleaudit.run، __import__.
+        """
         store = Store.objects.filter(pk=o["store"]).first()
         if store is None:
             raise CommandError("فروشگاه پیدا نشد")

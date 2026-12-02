@@ -1,3 +1,18 @@
+"""مدل‌های دیتابیسِ اپِ «content»: هر کلاسِ Model یک جدول است (Caption، GeneratedImage،
+VideoScript، VideoScene، VideoCut، VideoSegment، EditDecision، UploadedVideo، VideoProject،
+DirectorDraft). تغییرِ فیلد ⇒ python manage.py makemigrations و migrate.
+
+نقشهٔ فایل (خودکار):
+اجزای اصلی: Caption، GeneratedImage، VideoScript، VideoScene، VideoCut، VideoSegment،
+EditDecision، UploadedVideo و 2 مورد دیگر
+وابسته به: ai.models، common.models، products.models، stores.models
+توسط: analytics.services، api_platform.views، campaigns.models، campaigns.serializers،
+content.admin، content.editor_project، content.management.commands.director_drafts و 33 مورد
+دیگر
+آزمون‌ها: campaigns.tests، campaigns.tests_scheduling_guard، content.tests،
+content.tests_audio_studio و 36 مورد دیگر
+"""
+
 from django.db import models
 
 from apps.ai.models import AIRequest
@@ -10,6 +25,7 @@ class Caption(TimeStampedModel):
     """Platform-specific caption set for a product (Phase 10)."""
 
     class Platform(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «پلتفرم»: INSTAGRAM، TELEGRAM، LINKEDIN."""
         INSTAGRAM = "INSTAGRAM", "اینستاگرام"
         TELEGRAM = "TELEGRAM", "تلگرام"
         LINKEDIN = "LINKEDIN", "لینکدین"
@@ -40,11 +56,13 @@ class Caption(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ Django برای «Caption»: verbose_name، verbose_name_plural، ordering."""
         verbose_name = "کپشن"
         verbose_name_plural = "کپشن‌ها"
         ordering = ["-created_at"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"{self.platform} caption for {self.product.name}"
 
 
@@ -52,6 +70,7 @@ class GeneratedImage(TimeStampedModel):
     """AI-generated marketing image (Phase 9 — Image Studio)."""
 
     class Kind(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «نوع»: POSTER، PRODUCT_SHOT، ENHANCED."""
         POSTER = "POSTER", "پوستر تبلیغاتی"
         PRODUCT_SHOT = "PRODUCT_SHOT", "عکس محصول آماده‌ی اینستاگرام"
         ENHANCED = "ENHANCED", "بهبود تصویر با حفظ خود محصول"
@@ -75,11 +94,13 @@ class GeneratedImage(TimeStampedModel):
     metadata = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «GeneratedImage»: verbose_name، verbose_name_plural، ordering."""
         verbose_name = "تصویر تولیدشده"
         verbose_name_plural = "تصویرهای تولیدشده"
         ordering = ["-created_at"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"{self.kind} image for {self.product.name}"
 
 
@@ -87,6 +108,7 @@ class VideoScript(TimeStampedModel):
     """Machine-readable advertising video plan (Phase 11)."""
 
     class Status(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «وضعیت»: DRAFT، GENERATING، READY، FAILED."""
         DRAFT = "DRAFT", "پیش‌نویس"
         GENERATING = "GENERATING", "در حال ساخت ویدیو"
         READY = "READY", "ویدیو آماده"
@@ -159,16 +181,23 @@ class VideoScript(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ Django برای «VideoScript»: verbose_name، verbose_name_plural، ordering."""
         verbose_name = "سناریوی ویدیو"
         verbose_name_plural = "سناریوهای ویدیو"
         ordering = ["-created_at"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"Video script #{self.id} for {self.product.name}"
 
 
 class VideoScene(models.Model):
+    """مدلِ دیتابیس «صحنهٔ ویدیو» — جدولِ content_videoscene. فیلدها: script→VideoScript، index،
+    duration، visual_prompt، motion_prompt، narration، transition، state، sound،
+    speaker_on_camera.
+    """
     class Transition(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «گذار»: CONTINUE، TRANSITION، NEW_SCENE."""
         CONTINUE = "CONTINUE", "Continue from last frame"
         TRANSITION = "TRANSITION", "Soft transition"
         NEW_SCENE = "NEW_SCENE", "New visual anchor"
@@ -200,12 +229,14 @@ class VideoScene(models.Model):
     speaker_on_camera = models.BooleanField(default=False)
 
     class Meta:
+        """تنظیماتِ Django برای «VideoScene»: ordering، constraints."""
         ordering = ["index"]
         constraints = [
             models.UniqueConstraint(fields=["script", "index"], name="uniq_scene_index")
         ]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"Scene {self.index} of script #{self.script_id}"
 
 
@@ -233,6 +264,9 @@ class VideoCut(TimeStampedModel):
     has_audio = models.BooleanField(default=False)
 
     class Meta:
+        """تنظیماتِ Django برای «VideoCut»: ordering، constraints، verbose_name،
+        verbose_name_plural.
+        """
         ordering = ["script", "format"]
         constraints = [
             models.UniqueConstraint(
@@ -243,6 +277,7 @@ class VideoCut(TimeStampedModel):
         verbose_name_plural = "برش‌های ویدیو"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"{self.format} of script #{self.script_id}"
 
 
@@ -250,6 +285,7 @@ class VideoSegment(TimeStampedModel):
     """One generated ~5s clip. Files live under MEDIA and are tracked here (Phase 12)."""
 
     class Status(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «وضعیت»: PENDING، GENERATING، DONE، FAILED."""
         PENDING = "PENDING", "Pending"
         GENERATING = "GENERATING", "Generating"
         DONE = "DONE", "Done"
@@ -270,12 +306,14 @@ class VideoSegment(TimeStampedModel):
     scene_state = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «VideoSegment»: ordering، constraints."""
         ordering = ["index"]
         constraints = [
             models.UniqueConstraint(fields=["script", "index"], name="uniq_segment_index")
         ]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"Segment {self.index} of script #{self.script_id} [{self.status}]"
 
 
@@ -289,6 +327,7 @@ class EditDecision(TimeStampedModel):
     """
 
     class Source(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «منبع»: SUGGESTED، MANUAL، DIRECTED، AUTO."""
         SUGGESTED = "SUGGESTED", "پیشنهاد سیستم"
         MANUAL = "MANUAL", "خود کاربر"
         DIRECTED = "DIRECTED", "کارگردانی"
@@ -311,10 +350,12 @@ class EditDecision(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ Django برای «EditDecision»: ordering، indexes."""
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["store", "tool"])]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"{self.tool} {'✓' if self.accepted else '✗'} ({self.store_id})"
 
 
@@ -328,6 +369,7 @@ class UploadedVideo(TimeStampedModel):
     """
 
     class State(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «وضعیت»: UPLOADED، ANALYZING، READY، EDITED، FAILED."""
         UPLOADED = "UPLOADED", "آپلود شد"
         ANALYZING = "ANALYZING", "در حال بررسی"
         READY = "READY", "آماده‌ی تدوین"
@@ -369,9 +411,11 @@ class UploadedVideo(TimeStampedModel):
     error = models.TextField(blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «UploadedVideo»: ordering."""
         ordering = ["-created_at"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return self.title or f"Upload #{self.pk}"
 
 
@@ -384,6 +428,7 @@ class VideoProject(TimeStampedModel):
     """
 
     class State(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «وضعیت»: DRAFT، RENDERING، READY، FAILED."""
         DRAFT = "DRAFT", "پیش‌نویس"
         RENDERING = "RENDERING", "در حال رندر"
         READY = "READY", "رندر شد"
@@ -399,9 +444,11 @@ class VideoProject(TimeStampedModel):
     error = models.TextField(blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «VideoProject»: ordering."""
         ordering = ["-updated_at"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return self.title or f"Project #{self.pk}"
 
 
@@ -431,7 +478,9 @@ class DirectorDraft(TimeStampedModel):
     promoted_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «DirectorDraft»: ordering."""
         ordering = ["-created_at", "key"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return self.title or f"Draft #{self.pk}"

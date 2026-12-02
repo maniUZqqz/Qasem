@@ -3,6 +3,11 @@
 قاعده‌ها: ویرایش پس از «برگشت» شاخهٔ جلوتر را دور می‌اندازد (مثلِ هر ویرایشگر)، حداکثر ۶۰ نسخه نگه داشته می‌شود، و همهٔ تغییرها از
 specs.normalize_spec می‌گذرند؛ پس طرحِ ذخیره‌شده همیشه معتبر است.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: PlanError، create، commit، apply_ops، history، step، restore، can_undo، can_redo و 2 مورد دیگر
+# وابسته به: motion.models، motion.patch، motion.services، motion.sound، motion.specs
+# توسط: motion.critique، motion.pipeline، motion.tasks، motion.views_v2
+# آزمون‌ها: motion.tests_critique، motion.tests_fix، motion.tests_plan
 from __future__ import annotations
 
 from django.db import transaction
@@ -17,10 +22,15 @@ SOURCES = ("user", "ai", "chat", "patch", "qa", "critique", "audio", "import", "
 
 
 class PlanError(ValueError):
+    """خطای اختصاصی «برنامه»؛ از ValueError."""
     pass
 
 
 def _clean(spec: dict, notes=None) -> dict:
+    """پاک‌سازی. (داخلی)
+    ورودی: spec: dict، notes = None؛ خروجی: dict.
+    خطا: PlanError؛ فراخوانی‌ها: specs.normalize_spec، PlanError.
+    """
     try:
         out = specs.normalize_spec(spec, max_total=specs.MAX_TOTAL_S_NODE, notes=notes)
     except specs.SpecError as exc:
@@ -31,6 +41,12 @@ def _clean(spec: dict, notes=None) -> dict:
 
 @transaction.atomic
 def create(store, user, spec: dict, *, title: str = "", source: str = "user", label: str = "نسخهٔ اول") -> MotionPlan:
+    """ایجاد.
+    ورودی: store، user، spec: dict، title: str = «»، source: str = «user»، label: str = «نسخهٔ
+    اول»؛ خروجی: MotionPlan.
+    اثر: نوشتن در دیتابیس؛ داخلِ تراکنش؛ مدل‌ها: MotionPlan، MotionPlanRev؛ فراخوانی‌ها: _clean،
+    objects.create، _title_of.
+    """
     clean = _clean(spec)
     plan = MotionPlan.objects.create(store=store, user=user, title=(title or _title_of(clean))[:200], spec=clean, cursor=1)
     MotionPlanRev.objects.create(plan=plan, n=1, spec=clean, label=label[:160], source=source if source in SOURCES else "user")
@@ -38,6 +54,9 @@ def create(store, user, spec: dict, *, title: str = "", source: str = "user", la
 
 
 def _title_of(spec: dict) -> str:
+    """عنوان. (داخلی)
+    ورودی: spec: dict؛ خروجی: str.
+    """
     sc = spec["scenes"][0]
     return str(sc.get("title") or sc.get("name") or sc.get("text") or sc.get("caption") or "طرحِ موشن")[:80]
 
@@ -70,6 +89,9 @@ def commit(plan: MotionPlan, spec: dict, *, label: str = "", source: str = "user
 
 
 def _same(a: dict, b: dict) -> bool:
+    """همان. (داخلی)
+    ورودی: a: dict، b: dict؛ خروجی: bool.
+    """
     f = lambda s: {k: v for k, v in s.items() if k not in ("total_s", "safe")}  # noqa: E731
     return f(a) == f(b)
 
@@ -87,6 +109,9 @@ def apply_ops(plan: MotionPlan, ops, *, label: str = "", source: str = "patch") 
 
 
 def history(plan: MotionPlan) -> list:
+    """تاریخچه.
+    ورودی: plan: MotionPlan؛ خروجی: list.
+    """
     return [{"n": r.n, "label": r.label, "source": r.source, "current": r.n == plan.cursor, "created_at": r.created_at.isoformat(), "ops": r.ops}
             for r in MotionPlanRev.objects.filter(plan=plan).order_by("n")]
 
@@ -106,6 +131,11 @@ def step(plan: MotionPlan, direction: int) -> MotionPlan:
 
 @transaction.atomic
 def restore(plan: MotionPlan, n: int) -> MotionPlan:
+    """بازیابی.
+    ورودی: plan: MotionPlan، n: int؛ خروجی: MotionPlan.
+    اثر: نوشتن در دیتابیس؛ داخلِ تراکنش؛ مدل‌ها: MotionPlanRev، MotionPlan؛ خطا: PlanError؛
+    فراخوانی‌ها: plan.save، PlanError، select_for_update.
+    """
     rev = MotionPlanRev.objects.filter(plan=plan, n=n).first()
     if rev is None:
         raise PlanError("این نسخه پیدا نشد.")
@@ -116,10 +146,18 @@ def restore(plan: MotionPlan, n: int) -> MotionPlan:
 
 
 def can_undo(plan: MotionPlan) -> bool:
+    """آیا امکانِ «واگرد» هست؟
+    ورودی: plan: MotionPlan؛ خروجی: bool.
+    برمی‌گرداند: MotionPlanRev.objects.filter (plan=plan, n=plan.cursor - 1).exists ()
+    """
     return MotionPlanRev.objects.filter(plan=plan, n=plan.cursor - 1).exists()
 
 
 def can_redo(plan: MotionPlan) -> bool:
+    """آیا امکانِ «ازنو» هست؟
+    ورودی: plan: MotionPlan؛ خروجی: bool.
+    برمی‌گرداند: MotionPlanRev.objects.filter (plan=plan, n=plan.cursor + 1).exists ()
+    """
     return MotionPlanRev.objects.filter(plan=plan, n=plan.cursor + 1).exists()
 
 
@@ -139,6 +177,11 @@ def warnings(plan: MotionPlan) -> list:
 
 
 def plan_dict(plan: MotionPlan, *, with_history: bool = True) -> dict:
+    """برنامه (دیکشنری).
+    ورودی: plan: MotionPlan، with_history: bool = True؛ خروجی: dict.
+    فراخوانی‌ها: can_undo، can_redo، services.qa_public، services.critique_public، warnings،
+    history.
+    """
     from . import services
 
     spec = dict(plan.spec)

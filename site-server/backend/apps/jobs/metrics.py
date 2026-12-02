@@ -21,6 +21,11 @@ Two deliberate choices:
   fails a third of the time costs 6 minutes per usable output, and a table of
   successful renders would hide that completely.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: RenderMetric، measured، summarise
+# وابسته به: common.models، services، services.hardware
+# توسط: content.tasks، jobs.management.commands.benchmark، jobs.models
+# آزمون‌ها: jobs.tests_metrics
 from __future__ import annotations
 
 import logging
@@ -37,6 +42,7 @@ class RenderMetric(TimeStampedModel):
     """One measured unit of generation work."""
 
     class Kind(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «نوع»: VIDEO_SEGMENT، IMAGE، TEXT، VISION، MODEL_SWAP، AUDIO."""
         VIDEO_SEGMENT = "VIDEO_SEGMENT", "قطعه ویدیو"
         IMAGE = "IMAGE", "تصویر"
         TEXT = "TEXT", "متن / تحلیل"
@@ -80,6 +86,9 @@ class RenderMetric(TimeStampedModel):
     context = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «RenderMetric»: ordering، indexes، verbose_name،
+        verbose_name_plural.
+        """
         ordering = ["-created_at"]
         indexes = [
             models.Index(fields=["kind", "engine", "hardware"]),
@@ -89,6 +98,7 @@ class RenderMetric(TimeStampedModel):
         verbose_name_plural = "اندازه‌گیری‌های رندر"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"{self.kind} {self.engine} {self.duration_s:.1f}s"
 
     @property
@@ -128,6 +138,11 @@ class measured:
         resolution: str = "",
         context: dict | None = None,
     ):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: kind: str، engine: str،
+        output_units: float = 1، job = None، store = None، resolution: str = «»، context: dict |
+        None = None. ویژگی‌ها: kind، engine، output_units، job، store، resolution، context،
+        started ....
+        """
         self.kind = kind
         self.engine = engine
         self.output_units = output_units
@@ -145,6 +160,7 @@ class measured:
         self.load_s = time.monotonic() - self.started
 
     def __enter__(self) -> "measured":
+        """ورود به بلوکِ with (مدیرِ زمینه)."""
         self.started = time.monotonic()
         try:
             from services import hardware
@@ -155,6 +171,7 @@ class measured:
         return self
 
     def __exit__(self, exc_type, exc, tb):
+        """خروج از بلوکِ with و آزادسازی منابع."""
         duration = time.monotonic() - self.started
         try:
             from services import hardware

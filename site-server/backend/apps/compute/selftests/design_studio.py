@@ -8,6 +8,8 @@
 
 اگر اپِ `apps.design_studio` در این نسخه نیست، چیزی ثبت نمی‌شود و هیچ خطایی نمی‌آید.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: compute.selftests.ollama، design_studio، design_studio.selftest
 try:  # pragma: no cover — بسته به این‌که وصلهٔ استودیوی طراحی اعمال شده باشد
     from apps.design_studio import selftest as _ds
 except Exception:  # noqa: BLE001
@@ -18,12 +20,19 @@ from .ollama import _configured, _text_available, pick_text
 
 
 def build_ai(ctx):
+    """ساختِ هوش مصنوعی.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     model = pick_text(ctx.installed_ollama(), _configured("text"))
     s = _ds.node_spec(model)
     return Spec(s["kind"], s["payload"], timeout_s=int(s.get("timeout_s") or 1800))
 
 
 def check_ai(ctx, job):
+    """بررسیِ هوش مصنوعی.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed.
+    فراخوانی‌ها: ctx.read_json، ctx.meta، _ds.node_check، Verdict.failed، Verdict.passed.
+    """
     data = ctx.read_json(job, "ollama.json")
     meta = ctx.meta(job)
     dev = meta.get("device", "")
@@ -47,11 +56,18 @@ def _video_available(node):
 
 
 def build_video(ctx):
+    """ساختِ ویدیو.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     s = _ds.video_spec()
     return Spec(s["kind"], s["payload"], files=s["files"], timeout_s=int(s.get("timeout_s") or 600))
 
 
 def check_video(ctx, job):
+    """بررسیِ ویدیو.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.read_json، _ds.video_check، Verdict.passed، Verdict.failed.
+    """
     info = ctx.read_json(job, "video.json")
     ok, message, dev = _ds.video_check(info)
     if not ok:
@@ -62,6 +78,10 @@ def check_video(ctx, job):
 
 
 def virtual(ctx):
+    """مجازی.
+    ورودی: ctx؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: _ds.run_offline، Verdict.passed، Verdict.failed.
+    """
     res = _ds.run_offline()
     failed = [c for c in res["checks"] if not c["ok"]]
     if failed:

@@ -3,6 +3,10 @@
 کلیپ: فلشِ سفید در فریم‌های ۳۰، ۹۰ (و …) و بوقِ بلندِ ۱ کیلوهرتزی در همان لحظه‌ها روی صدای گفتارمانند — پس
 «صدا و تصویر هنوز با هم‌اند» یعنی فاصلهٔ هر بوق از فلشِ متناظرش.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: AudioAndCutTests
+# وابسته به: ai.audio_library_models، compute، compute.models، compute.services، content.models، regen.models،
+# regen.services و 9 مورد دیگر
 import shutil
 import tempfile
 from pathlib import Path
@@ -29,17 +33,21 @@ CLIP, TONE = TMP / "clip.mp4", TMP / "tone.mp3"
 
 
 def setUpModule():
+    """آماده‌سازیِ یک‌بارهٔ ماژولِ آزمون."""
     make_clip(CLIP, seconds=4.0)          # فلش و بوق در ۱ و ۳ ثانیه، ۱۲۰ فریم
     make_tone(TONE, 2000, 3.0)
 
 
 def tearDownModule():
+    """پاک‌سازیِ یک‌بارهٔ ماژولِ آزمون (پس از همهٔ آزمون‌ها)."""
     shutil.rmtree(TMP, ignore_errors=True)
 
 
 @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
 class AudioAndCutTests(TestCase):
+    """گروهِ آزمون‌های «صدا و برش» — 8 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.media = Path(tempfile.mkdtemp(prefix="nmregen-amedia-"))
         self.data = Path(tempfile.mkdtemp(prefix="nmregen-adata-"))
         self.override = override_settings(MEDIA_ROOT=str(self.media), NM_DATA_DIR=self.data)
@@ -57,11 +65,16 @@ class AudioAndCutTests(TestCase):
         self.assertEqual(self.session["state"], "READY")
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         self.override.disable()
         shutil.rmtree(self.media, ignore_errors=True)
         shutil.rmtree(self.data, ignore_errors=True)
 
     def _version(self, body):
+        """نسخه. (داخلی)
+        ورودی: body؛ خروجی: tuple (2 مقدار).
+        مدل‌ها: RegenVersion؛ فراخوانی‌ها: client.post، json، r.json.
+        """
         r = self.client.post(f"{self.base}/sessions/{self.session['id']}/versions/", body,
                              content_type="application/json")
         self.assertEqual(r.status_code, 201, r.content)
@@ -70,9 +83,13 @@ class AudioAndCutTests(TestCase):
         return v, RegenVersion.objects.get(pk=v["id"])
 
     def _paths(self, row):
+        """مسیر‌ها. (داخلی)
+        ورودی: row؛ خروجی: tuple (2 مقدار).
+        """
         return services.abs_path(row.session.original), services.abs_path(row.files["result"])
 
     def test_mute_keeps_picture_sync_and_length(self):
+        """آزمون: mute keeps picture sync and length."""
         v, row = self._version({"mode": "audio", "start": 75, "end": 104,                # ۲٫۵ … ۳٫۵ ثانیه
                                 "audio": {"op": "mute", "fade_ms": 80}})
         self.assertEqual(v["mode"], "audio")
@@ -90,6 +107,7 @@ class AudioAndCutTests(TestCase):
         self.assertTrue(v["urls"]["before"] and v["urls"]["after"] and v["urls"]["piece"])
 
     def test_volume_lowers_by_the_asked_amount(self):
+        """آزمون: volume lowers by the asked amount."""
         _v, row = self._version({"mode": "audio", "start": 30, "end": 74, "audio": {"op": "volume", "gain_db": -12}})
         src, out = self._paths(row)
         a, b = pcm(src), pcm(out)
@@ -97,6 +115,7 @@ class AudioAndCutTests(TestCase):
         self.assertAlmostEqual(rms_db(b[inner]) - rms_db(a[inner]), -12.0, delta=0.6)
 
     def test_replace_with_uploaded_file_and_mix(self):
+        """آزمون: replace with uploaded file and mix."""
         with open(TONE, "rb") as fh:
             r = self.client.post(f"{self.base}/sessions/{self.session['id']}/audio/",
                                  {"file": SimpleUploadedFile("tone.mp3", fh.read(), "audio/mpeg")})
@@ -114,6 +133,7 @@ class AudioAndCutTests(TestCase):
             self.assertEqual(media.count_frames(out), 120)
 
     def test_cut_removes_picture_and_sound_together(self):
+        """آزمون: cut removes picture and sound together."""
         v, row = self._version({"mode": "cut", "start": 45, "end": 74})                  # ۱٫۵ … ۲٫۵ ثانیه
         self.assertEqual(v["removed_frames"], 30)
         src, out = self._paths(row)
@@ -133,6 +153,7 @@ class AudioAndCutTests(TestCase):
         self.assertIn("filmstrip_v", s["filmstrip"]["url"])
 
     def test_waveform_shows_where_the_sound_is(self):
+        """آزمون: waveform shows where the sound is."""
         r = self.client.get(f"{self.base}/sessions/{self.session['id']}/waveform/", {"n": 40})
         w = r.json()
         self.assertTrue(w["has_audio"])
@@ -143,6 +164,7 @@ class AudioAndCutTests(TestCase):
         self.assertEqual(len(z["peaks"]), 30)
 
     def test_bad_requests(self):
+        """آزمون: bad requests."""
         url = f"{self.base}/sessions/{self.session['id']}/versions/"
         for body in ({"mode": "audio", "start": 10, "end": 20, "audio": {"op": "keep"}},
                      {"mode": "audio", "start": 10, "end": 20, "audio": {"op": "replace"}},

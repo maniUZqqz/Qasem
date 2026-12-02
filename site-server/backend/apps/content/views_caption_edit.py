@@ -7,6 +7,10 @@ to generate a whole new set. This is the missing «ویرایش».
 
 Nothing here calls a model and nothing is published.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: CaptionDetailView
+# وابسته به: content.hashtags، content.models، content.serializers، content.views
+# توسط: content.urls
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -23,6 +27,11 @@ TAGS_MAX = 40
 
 
 def _error(code: str, message: str) -> Response:
+    """خطا. (داخلی)
+    ورودی: code: str، message: str؛ خروجی: Response.
+    برمی‌گرداند: Response ({'error': {'code': code, 'message': message}},
+    status=status.HTTP_400_BAD_REQUEST)
+    """
     return Response({"error": {"code": code, "message": message}}, status=status.HTTP_400_BAD_REQUEST)
 
 
@@ -31,6 +40,11 @@ class CaptionDetailView(APIView):
     long_text, cta, hashtags (a list, or text like «#چغر #برنامه_ورزشی»)."""
 
     def patch(self, request, pk, caption_id):
+        """پاسخ به درخواستِ PATCH — /api/v1/products/<int:pk>/captions/<int:caption_id>/.
+        خروجی: نتیجهٔ _error | Response.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: _owned_product، get_object_or_404، caption.save،
+        Response، hashtag_tools.repair_all، _error.
+        """
         product = _owned_product(request, pk)
         caption = get_object_or_404(Caption, pk=caption_id, product=product)
 

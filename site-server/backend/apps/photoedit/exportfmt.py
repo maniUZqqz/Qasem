@@ -11,6 +11,11 @@
 * ``rgb16`` — ۱۶بیتی در هر کانال (PNG، TIFF): ترکیبِ ما ۸بیتی است؛ این قالب برای تحویل به نرم‌افزارهایی است که ۱۶بیت می‌خواهند (دقتِ بیشتری ساخته نمی‌شود).
 * ``lab`` — CIE L*a*b* (TIFF).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: ExportError، srgb_profile، rgb_to_cmyk، png16_bytes، tiff16_bytes، convert، psd_bytes، svg_bytes
+# وابسته به: photoedit.layers، photoedit.psd
+# توسط: photoedit.services
+# آزمون‌ها: photoedit.tests_r6_export، photoedit.tests_r8_export
 from __future__ import annotations
 
 import io
@@ -87,6 +92,11 @@ def rgb_to_cmyk(img: Image.Image) -> Image.Image:
 
 
 def _png_chunk(tag: bytes, data: bytes) -> bytes:
+    """تکهٔ PNG. (داخلی)
+    ورودی: tag: bytes، data: bytes؛ خروجی: bytes.
+    برمی‌گرداند: struct.pack ('>I', len (data)) + tag + data + struct.pack ('>I', zlib.crc32
+    (tag + data) & 4294967295)
+    """
     return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
 
 
@@ -139,6 +149,9 @@ def tiff16_bytes(img: Image.Image) -> bytes:
             pos += 1
     extra = bytearray()                                     # آرایه‌های بزرگ‌تر از ۴ بایت بعد از نوارها
     def put(data: bytes) -> int:
+        """قرار دادن. (تودرتو)
+        ورودی: data: bytes؛ خروجی: int.
+        """
         nonlocal pos
         at = pos
         extra.extend(data)
@@ -224,6 +237,10 @@ def _mode_save(img: Image.Image, fmt: str, quality: int, mode: str) -> bytes:
 
 
 def _flat(img: Image.Image, bg=(255, 255, 255)) -> Image.Image:
+    """تخت. (داخلی)
+    ورودی: img: Image.Image، bg = …؛ خروجی: Image.Image.
+    فراخوانی‌ها: img.convert، Image.new، out.paste، img.getchannel.
+    """
     if img.mode == "RGBA":
         out = Image.new("RGB", img.size, bg)
         out.paste(img, mask=img.getchannel("A"))
@@ -297,6 +314,9 @@ _SVG_BLEND = {"multiply": "multiply", "screen": "screen", "overlay": "overlay", 
 
 
 def _num(v: float) -> str:
+    """عدد. (داخلی)
+    ورودی: v: float؛ خروجی: str.
+    """
     s = f"{v:.2f}".rstrip("0").rstrip(".")
     return s or "0"
 
@@ -308,6 +328,9 @@ def _svg_path_d(path: dict, x0: float, y0: float, w: float, h: float) -> str:
         return ""
 
     def P(p, key=None):
+        """تابعِ «p». (تودرتو)
+        ورودی: p، key = None؛ خروجی: tuple (2 مقدار).
+        """
         dx, dy = (0.0, 0.0)
         hv = p.get(key) if key else None
         if isinstance(hv, (list, tuple)) and len(hv) >= 2:

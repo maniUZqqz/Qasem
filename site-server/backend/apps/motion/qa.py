@@ -9,6 +9,11 @@
 هر یافته یک اصلاحِ خودکار دارد (فهرستِ عملیاتِ patch.py): کوچک/جمع‌کردنِ متن، بلندترکردنِ صحنه، رنگِ خوانا، جابه‌جاییِ رویه به ناحیهٔ امن، شکستنِ صحنهٔ شلوغ.
 run_loop بعد از هر دور دوباره می‌سنجد (حداکثر ۳ دور) و گزارشِ کاملِ دورها را برمی‌گرداند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: fa، parse_color، luminance، contrast، hexof، best_text_color، reading_needed، speech_needed و 11 مورد دیگر
+# وابسته به: motion.catalog، motion.components، motion.motionlib، motion.patch، motion.specs، motion.timeline
+# توسط: motion.critique، motion.pipeline، motion.qa_browser، motion.styleaudit، motion.stylecheck
+# آزمون‌ها: motion.tests_critique، motion.tests_custom، motion.tests_e2e2، motion.tests_fix و 3 مورد دیگر
 from __future__ import annotations
 
 import math
@@ -30,12 +35,19 @@ FA_NUM = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 
 
 def fa(n) -> str:
+    """فارسی.
+    ورودی: n؛ خروجی: str.
+    برمی‌گرداند: str (n).translate (FA_NUM)
+    """
     return str(n).translate(FA_NUM)
 
 
 # ───────────────────────────────────────────── رنگ (WCAG)
 
 def parse_color(c: str):
+    """تجزیهٔ رنگ.
+    ورودی: c: str؛ خروجی: None | tuple (4 مقدار).
+    """
     if not c:
         return None
     c = c.strip().lower()
@@ -51,25 +63,43 @@ def parse_color(c: str):
 
 
 def _lin(v: float) -> float:
+    """تابعِ «lin». (داخلی)
+    ورودی: v: float؛ خروجی: float.
+    """
     v /= 255.0
     return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
 
 
 def luminance(rgb) -> float:
+    """روشنایی.
+    ورودی: rgb؛ خروجی: float.
+    برمی‌گرداند: 0.2126 * _lin (rgb[0]) + 0.7152 * _lin (rgb[1]) + 0.0722 * _lin (rgb[2])
+    """
     return 0.2126 * _lin(rgb[0]) + 0.7152 * _lin(rgb[1]) + 0.0722 * _lin(rgb[2])
 
 
 def contrast(a, b) -> float:
+    """کنتراست.
+    ورودی: a، b؛ خروجی: float.
+    """
     la, lb = luminance(a), luminance(b)
     hi, lo = max(la, lb), min(la, lb)
     return (hi + 0.05) / (lo + 0.05)
 
 
 def _mix(a, b, t: float) -> tuple:
+    """میکس. (داخلی)
+    ورودی: a، b، t: float؛ خروجی: tuple.
+    برمی‌گرداند: tuple ((round (a[k] + (b[k] - a[k]) * t) for k in range (3)))
+    """
     return tuple(round(a[k] + (b[k] - a[k]) * t) for k in range(3))
 
 
 def hexof(rgb) -> str:
+    """تابعِ «hexof».
+    ورودی: rgb؛ خروجی: str.
+    برمی‌گرداند: '#%02x%02x%02x' % tuple ((int (x) for x in rgb[:3]))
+    """
     return "#%02x%02x%02x" % tuple(int(x) for x in rgb[:3])
 
 
@@ -82,10 +112,17 @@ def best_text_color(bg, candidates=("#ffffff", "#111111")) -> tuple:
 # ───────────────────────────────────────────── ابزارِ یافته
 
 def _finding(code, severity, scene, message, ops=None, **extra) -> dict:
+    """یافته. (داخلی)
+    ورودی: code، severity، scene، message، ops = None، **extra؛ خروجی: dict.
+    """
     return {"code": code, "label": LABELS.get(code, code), "severity": severity, "scene": scene, "message": message, "ops": ops or [], "auto": bool(ops), **extra}
 
 
 def _scene_words(sc: dict) -> int:
+    """کلمه‌های صحنه. (داخلی)
+    ورودی: sc: dict؛ خروجی: int.
+    فراخوانی‌ها: specs.word_count.
+    """
     comp = components.get(sc.get("type", ""))
     if not comp:
         return 0
@@ -124,6 +161,10 @@ def reading_needed(sc: dict, lang: str = "fa") -> float:
 
 
 def speech_needed(sc: dict) -> float:
+    """موردنیازِ گفتار.
+    ورودی: sc: dict؛ خروجی: float.
+    فراخوانی‌ها: specs.word_count.
+    """
     cues = sc.get("cues") or []
     if cues:
         return round(max(c["e"] for c in cues) + 0.45, 2)
@@ -132,6 +173,9 @@ def speech_needed(sc: dict) -> float:
 
 
 def _items_count(sc: dict) -> int:
+    """تعدادِ موارد. (داخلی)
+    ورودی: sc: dict؛ خروجی: int.
+    """
     comp = components.get(sc.get("type", "")) or {}
     key = comp.get("items")
     if key and isinstance(sc.get(key), list):
@@ -146,6 +190,10 @@ def simultaneous(sc: dict) -> int:
 
 
 def _can_split(sc: dict) -> bool:
+    """آیا امکانِ «تقسیم» هست؟ (داخلی)
+    ورودی: sc: dict؛ خروجی: bool.
+    برمی‌گرداند: len (patch_mod.split_scene (sc)) == 2
+    """
     return len(patch_mod.split_scene(sc)) == 2
 
 
@@ -155,6 +203,11 @@ LONG_STATIC_S = 6.0           # a scene this long that never moves feels dead: a
 
 
 def static_findings(spec: dict) -> list:
+    """یافته‌های ایستا.
+    ورودی: spec: dict؛ خروجی: list.
+    فراخوانی‌ها: reading_needed، speech_needed، _scene_words، simultaneous، parse_color،
+    _can_split.
+    """
     out: list = []
     lang = spec.get("lang", "fa")
     st = catalog.get(spec.get("style", "")) or {}
@@ -260,17 +313,26 @@ def vis(b: dict) -> dict:
 
 
 def _rect(b: dict):
+    """مستطیل. (داخلی)
+    ورودی: b: dict؛ خروجی: tuple (4 مقدار).
+    """
     v = vis(b)
     return (v["x"], v["y"], v["x"] + v["w"], v["y"] + v["h"])
 
 
 def _inter(a, b) -> float:
+    """تابعِ «inter». (داخلی)
+    ورودی: a، b؛ خروجی: float.
+    """
     w = min(a[2], b[2]) - max(a[0], b[0])
     h = min(a[3], b[3]) - max(a[1], b[1])
     return max(0.0, w) * max(0.0, h)
 
 
 def _ancestors(box: dict, by_id: dict) -> set:
+    """پدران. (داخلی)
+    ورودی: box: dict، by_id: dict؛ خروجی: set.
+    """
     out, cur, guard = set(), box.get("parent", -1), 0
     while cur is not None and cur >= 0 and guard < 50:
         out.add(cur)
@@ -310,6 +372,10 @@ def sample_background(image, box: dict, scale: float, text_rgb) -> tuple | None:
 
 
 def geometry_findings(spec: dict, shots: list) -> list:
+    """یافته‌های هندسه.
+    ورودی: spec: dict، shots: list؛ خروجی: list.
+    فراخوانی‌ها: can_shrink_text، vis، _can_split، _inter، parse_color، sample_background.
+    """
     out: list = []
     seen: set = set()
     for shot in shots:
@@ -324,6 +390,9 @@ def geometry_findings(spec: dict, shots: list) -> list:
         cur_fs = float(((scene.get("tokens") or {}).get("font_scale")) or 1.0)
 
         def add(f):
+            """افزودن. (تودرتو)
+            ورودی: f.
+            """
             key = (f["code"], f["scene"], f.get("key", ""))
             if key not in seen:
                 seen.add(key)
@@ -341,6 +410,9 @@ def geometry_findings(spec: dict, shots: list) -> list:
             return not size or (size * new_fs / max(cur_fs, 0.01)) / H >= motionlib.MIN_FONT_WARN
 
         def fallback_ops(b) -> list:
+            """عملیاتِ جایگزین. (تودرتو)
+            ورودی: b؛ خروجی: list.
+            """
             if can_shrink_text(b):
                 return [shrink]
             return [{"op": "split_scene", "index": sc_i}] if _can_split(scene) else []
@@ -410,6 +482,11 @@ def geometry_findings(spec: dict, shots: list) -> list:
             accents = [parse_color(c) for c in _accent_colours(spec, scene)]
 
             def _is_accent(col) -> bool:
+                """آیا «رنگ تأکید» برقرار است؟ (داخلی، تودرتو)
+                ورودی: col؛ خروجی: bool.
+                برمی‌گرداند: any ((c and sum (((c[k] - col[k]) ** 2 for k in range (3))) < 28 **
+                2 for c in accents))
+                """
                 return any(c and sum((c[k] - col[k]) ** 2 for k in range(3)) < 28 ** 2 for c in accents)
 
             meas = []                                                       # (box, colour, dominant colour behind it, needed ratio)
@@ -445,6 +522,14 @@ def geometry_findings(spec: dict, shots: list) -> list:
                     # worst-off label would turn the labels on a light background white). Moving decoration (blobs, stripes) behind the text is
                     # what makes the backdrop change from word to word: when no single colour works, the decoration is calmed for this scene.
                     def floor(rgb, peers=plain_peers) -> float:
+                        """کف. (تودرتو)
+                        ورودی: rgb، peers = plain_peers؛ خروجی: float.
+                        برمی‌گرداند: min ((contrast (rgb, m[2]) / m[3] for m in peers))
+                        یادداشتِ کد: ordinary text shares ONE colour per scene: judge the
+                        candidates against EVERY text of the scene (a colour that only suits the
+                        worst-off label would turn the labels on a light background white).
+                        Moving decoration (blobs,
+                        """
                         return min(contrast(rgb, m[2]) / m[3] for m in peers)
 
                     cands = {"#ffffff": (255, 255, 255), "#111111": (17, 17, 17)}
@@ -463,6 +548,9 @@ def geometry_findings(spec: dict, shots: list) -> list:
 
 
 def _accent_colours(spec: dict, scene: dict) -> list:
+    """رنگ‌های رنگ تأکید. (داخلی)
+    ورودی: spec: dict، scene: dict؛ خروجی: list.
+    """
     st = catalog.get(spec.get("style", "")) or {}
     pal = st.get("palette") or {}
     out = [pal.get(k) for k in ("accent", "accent2", "accent3")]
@@ -490,6 +578,9 @@ def _surface_ops(spec: dict, scene: dict, sc_i: int, col, bg, need: float) -> li
 
 
 def _overlay_index(scene: dict, kind) -> int | None:
+    """رویه‌گذاریِ فهرست. (داخلی)
+    ورودی: scene: dict، kind؛ خروجی: int | None.
+    """
     if not kind:
         return None
     for i, ov in enumerate(scene.get("overlays") or []):
@@ -499,6 +590,9 @@ def _overlay_index(scene: dict, kind) -> int | None:
 
 
 def _slim(b: dict) -> dict:
+    """سبک‌شده. (داخلی)
+    ورودی: b: dict؛ خروجی: dict.
+    """
     return {k: (round(v, 1) if isinstance(v, float) else v) for k, v in b.items() if k in ("x", "y", "w", "h", "gx", "gy", "gw", "gh", "size", "role", "text", "overlay")}
 
 
@@ -508,6 +602,9 @@ GROUP = {"duration": "duration", "font_scale": "font", "tokens/text": "color", "
 
 
 def _group(op: dict) -> str:
+    """گروه. (داخلی)
+    ورودی: op: dict؛ خروجی: str.
+    """
     path = str(op.get("path", ""))
     if op.get("op") in ("split_scene", "remove_scene"):
         return "struct"
@@ -518,10 +615,17 @@ def _group(op: dict) -> str:
 
 
 def _slim_finding(f: dict) -> dict:
+    """یافتهٔ سبک‌شده. (داخلی)
+    ورودی: f: dict؛ خروجی: dict.
+    برمی‌گرداند: {k: v for (k, v) in f.items () if k not in ('_image',)}
+    """
     return {k: v for k, v in f.items() if k not in ("_image",)}
 
 
 def _order(findings: list) -> list:
+    """ترتیب. (داخلی)
+    ورودی: findings: list؛ خروجی: list.
+    """
     return sorted(findings, key=lambda f: (PRIORITY.index(f["code"]) if f["code"] in PRIORITY else 99, SEVERITY_ORDER.get(f["severity"], 3)))
 
 
@@ -561,6 +665,10 @@ def apply_fixes(spec: dict, findings: list, *, max_total: float = specs.MAX_TOTA
 # حلقه فقط وقتی «اصلاح» می‌کند که سنجشِ بعدی بهتر شده باشد.
 
 def _fkey(f: dict) -> str:
+    """کلیدِ خارجی. (داخلی)
+    ورودی: f: dict؛ خروجی: str.
+    برمی‌گرداند: f"{f['code']}|{f.get ('scene')}|{f.get ('key', '')}"
+    """
     return f"{f['code']}|{f.get('scene')}|{f.get('key', '')}"
 
 
@@ -588,6 +696,11 @@ def _font_dirs(spec: dict, ops: list) -> dict:
 
 
 def _score(findings: list) -> int:
+    """امتیازدهی. (داخلی)
+    ورودی: findings: list؛ خروجی: int.
+    برمی‌گرداند: sum ((10 if f['severity'] == 'error' else 1 for f in findings if f['severity']
+    in ('error', 'warn')))
+    """
     return sum(10 if f["severity"] == "error" else 1 for f in findings if f["severity"] in ("error", "warn"))
 
 
@@ -618,6 +731,10 @@ def run_loop(spec: dict, *, measure=None, rounds: int = 3, max_total: float = sp
     t0 = time.monotonic()
 
     def prog(n: int, phase: str, message: str) -> None:
+        """پیشرفت. (تودرتو)
+        ورودی: n: int، phase: str، message: str.
+        فراخوانی‌ها: on_progress.
+        """
         if on_progress:
             try:
                 on_progress({"n": n, "rounds": rounds, "phase": phase, "message": message})
@@ -705,10 +822,19 @@ def run_loop(spec: dict, *, measure=None, rounds: int = 3, max_total: float = sp
 
 
 def _shot_meta(s: dict) -> dict:
+    """فرادادهٔ نما. (داخلی)
+    ورودی: s: dict؛ خروجی: dict.
+    برمی‌گرداند: {k: s.get (k) for k in ('scene', 'kind', 'frame', 'image_rel', 'W', 'H') if k
+    in s}
+    """
     return {k: s.get(k) for k in ("scene", "kind", "frame", "image_rel", "W", "H") if k in s}
 
 
 def summary_fa(report: dict) -> str:
+    """خلاصه (فارسی).
+    ورودی: report: dict؛ خروجی: str.
+    فراخوانی‌ها: fa.
+    """
     fixed, rem = report.get("fixed", 0), len(report.get("remaining") or [])
     geo = "" if report.get("geometry") else " (بررسیِ هندسیِ کادر انجام نشد: ابزارِ رندر در دسترس نبود)"
     if not fixed and not rem:
@@ -722,6 +848,10 @@ def summary_fa(report: dict) -> str:
 
 
 def open_image(path):
+    """باز کردنِ تصویر.
+    ورودی: path؛ خروجی: مقدارِ im.
+    فراخوانی‌ها: im.load.
+    """
     from PIL import Image
 
     im = Image.open(Path(path))

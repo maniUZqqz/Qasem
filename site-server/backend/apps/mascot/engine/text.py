@@ -4,18 +4,30 @@ InstAI draws its bubble/caption text with its own fa_text shaper (the owner's Wi
 ``apps.thumbs.typo`` (shaping, bidi, automatic fitting, ``*highlight*`` words), so the ported bubble/caption code calls that instead - one text
 engine for every picture of the product (see item notes of the port). SOURCE of the layout: instai/render/stick/compose.py ``_bubble`` / ``_caption`` @ 82733b0.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: typo، block، draw_text
+# وابسته به: thumbs، thumbs.typo
+# توسط: brandchar.engine.sheet، mascot.engine.compose
+# آزمون‌ها: mascot.tests_engine
 from __future__ import annotations
 
 from PIL import Image
 
 
 def typo():
+    """تابعِ «typo».
+    خروجی: مقدارِ _typo.
+    """
     from apps.thumbs import typo as _typo
 
     return _typo
 
 
 def _blit(canvas: Image.Image, layer: Image.Image, x: int, y: int) -> None:
+    """کپیِ پیکسلی. (داخلی)
+    ورودی: canvas: Image.Image، layer: Image.Image، x: int، y: int.
+    فراخوانی‌ها: canvas.alpha_composite، layer.crop.
+    """
     w, h = canvas.size
     sx0, sy0 = max(0, -x), max(0, -y)
     sx1, sy1 = min(layer.width, w - x), min(layer.height, h - y)

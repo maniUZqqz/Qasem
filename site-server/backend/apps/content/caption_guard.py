@@ -11,6 +11,11 @@ plain warnings; the panel shows them next to the text and the owner decides.
 Every rule here is arithmetic or a list the owner wrote («never_say» in the
 sales-agent rules) — no model is asked, so the check works when the AI is off.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: hook_key، check، banned_for
+# وابسته به: common.fatext، content.hashtags، stores.models
+# توسط: content.serializers، content.tasks
+# آزمون‌ها: content.tests_caption_guard، content.tests_caption_quality، content.tests_caption_round3
 from __future__ import annotations
 
 import re
@@ -71,6 +76,9 @@ _HOOK_STRIP = re.compile(r"[\W_]+|" + _EMOJI.pattern)
 
 
 def _fields(caption) -> list[tuple[str, str]]:
+    """فیلدها. (داخلی)
+    ورودی: caption؛ خروجی: list[tuple[str, str]].
+    """
     return [
         ("short_text", caption.short_text or ""),
         ("medium_text", caption.medium_text or ""),
@@ -110,6 +118,9 @@ def check(caption, banned: list[str] | None = None, hook_counts: dict[str, int] 
     seen: set[tuple[str, str]] = set()
 
     def add(code: str, message: str, key: str = "") -> None:
+        """افزودن. (تودرتو)
+        ورودی: code: str، message: str، key: str = «».
+        """
         if (code, key) not in seen:
             seen.add((code, key))
             warnings.append({"code": code, "message": message})

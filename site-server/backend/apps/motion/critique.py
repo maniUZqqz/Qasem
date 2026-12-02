@@ -4,6 +4,12 @@
 نتیجه (تاریخچهٔ دورها با فریم‌های «قبل/بعد») روی MotionPlan.critique می‌ماند و پنل نشانش می‌دهد؛ هر patch یک نسخهٔ قابل‌برگشت از طرح است.
 بدونِ ابزارِ رندرِ سایت (فریم‌ها) نقد ممکن نیست و حالتش «unavailable» با دلیلِ فارسی است؛ قواعدِ بدونِ مدل (qa.py) همیشه جدا اجرا می‌شوند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: schema، pick_frames، ask، apply_valid، run، deferred_run، on_deferred_end، request
+# وابسته به: compute، compute.deferred، motion.ai، motion.models، motion.patch، motion.plans، motion.promptkit و 4 مورد
+# دیگر
+# توسط: motion.tasks
+# آزمون‌ها: compute.tests_deferred_e، motion.tests_critique
 from __future__ import annotations
 
 import base64
@@ -36,6 +42,10 @@ Fix ONLY the scenes that have issues with a JSON PATCH (a few ops at most, never
 
 
 def schema() -> dict:
+    """ساختار.
+    خروجی: dict.
+    فراخوانی‌ها: promptkit.patch_schema.
+    """
     ops = promptkit.patch_schema()["properties"]["ops"]
     return {"type": "object", "properties": {
         "verdict": {"type": "string", "enum": ["ok", "fix"]},
@@ -70,6 +80,11 @@ def _b64(shot) -> str:
 
 
 def ask(prov, spec: dict, shots: list) -> dict:
+    """پرسیدن.
+    ورودی: prov، spec: dict، shots: list؛ خروجی: dict.
+    خطا: ValueError؛ فراخوانی‌ها: ai._call_json، schema، ValueError، promptkit.compact_plan،
+    _b64.
+    """
     listing = ", ".join(f"image {k + 1} = scene {s['scene']}" for k, s in enumerate(shots))
     user = f"Images: {listing}.\nPLAN:\n{promptkit.compact_plan(spec)}\nStyle: {spec['style']}; aspect {spec['aspect']}; platform {spec.get('platform') or 'none'}."
     data = ai._call_json(prov, user, SYSTEM, schema(), temperature=0.2, num_predict=1100, images=[_b64(s) for s in shots])
@@ -94,6 +109,11 @@ def apply_valid(spec: dict, ops: list) -> tuple:
 
 
 def _meta(shots: list) -> list:
+    """فراداده. (داخلی)
+    ورودی: shots: list؛ خروجی: list.
+    برمی‌گرداند: [{'scene': s['scene'], 'frame': s['frame'], 'image_rel': s.get ('image_rel',
+    '')} for s in shots]
+    """
     return [{"scene": s["scene"], "frame": s["frame"], "image_rel": s.get("image_rel", "")} for s in shots]
 
 
@@ -164,11 +184,17 @@ def run(plan: MotionPlan, *, provider=None, measure=None, max_rounds: int = MAX_
 
 
 def _save(plan: MotionPlan, state: dict) -> None:
+    """ذخیره. (داخلی)
+    ورودی: plan: MotionPlan، state: dict.
+    """
     MotionPlan.objects.filter(pk=plan.pk).update(critique=json.loads(json.dumps(state, default=str)), updated_at=timezone.now())
     plan.critique = state
 
 
 def _finish(plan, state, name: str, message: str) -> dict:
+    """پایان. (داخلی)
+    ورودی: plan، state، name: str، message: str؛ خروجی: dict.
+    """
     state.update(state=name, message=message, finished_at=timezone.now().isoformat())
     _save(plan, state)
     return state

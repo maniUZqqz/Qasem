@@ -7,6 +7,11 @@
 `npm install --os=win32 --cpu=x64` ساخته می‌شود. به‌همراهِ دو فایلِ آینهٔ رسمی (Node.js portable و Chrome headless shell ِ win64) در پوشهٔ
 دانلودهای سایت (`<data>/up3d/downloads`) می‌نشیند؛ عاملِ گره (processing/motion_jobs.py) همه را خودکار و با sha256 می‌گیرد و نصب می‌کند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: say، run، sha256_file، download، step_toolchain، step_catalog، step_fonts، step_shell و 6 مورد دیگر
+# وابسته به: compute، compute.updates، motion.catalog، motion.runner
+# توسط: motion.management.commands.motion_build
+# آزمون‌ها: compute.selftests.motion_looks، compute.selftests.motion_styles، motion.tests_custom
 from __future__ import annotations
 
 import hashlib
@@ -43,10 +48,18 @@ ENGINE_FEATURES = ("style_def",)
 
 
 def say(msg: str) -> None:
+    """تابعِ «say».
+    ورودی: msg: str.
+    کار: print (msg, flush=True)
+    """
     print(msg, flush=True)
 
 
 def run(cmd, cwd=None, timeout=1800, env=None):
+    """اجرا.
+    ورودی: cmd، cwd = None، timeout = 1800، env = None.
+    اثر: اجرای برنامهٔ بیرونی؛ خطا: RuntimeError؛ فراخوانی‌ها: subprocess.run، RuntimeError.
+    """
     e = dict(os.environ)
     e.update(env or {})
     p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=e)
@@ -56,6 +69,10 @@ def run(cmd, cwd=None, timeout=1800, env=None):
 
 
 def sha256_file(path: Path) -> str:
+    """فایلِ SHA-256.
+    ورودی: path: Path؛ خروجی: str.
+    فراخوانی‌ها: hashlib.sha256، h.hexdigest.
+    """
     h = hashlib.sha256()
     with open(path, "rb") as fh:
         for chunk in iter(lambda: fh.read(1 << 20), b""):
@@ -116,21 +133,35 @@ def step_toolchain() -> None:
 
 
 def step_catalog() -> None:
+    """فهرستِ مرحله.
+    فراخوانی‌ها: catalog.write_generated، say، runner.repo_motion_dir.
+    """
     p = catalog.write_generated(runner.repo_motion_dir() / "remotion" / "src" / "styles.generated.json")
     say(f"catalog: {len(catalog.STYLES)} styles -> {p.name}")
 
 
 def step_fonts() -> None:
+    """فونت‌های مرحله.
+    فراخوانی‌ها: runner.node_bin، say، run، runner.repo_motion_dir، runner.tools_dir.
+    """
     node = runner.node_bin()
     say(run([node, str(runner.tools_dir() / "prepare-fonts.mjs")], cwd=str(runner.repo_motion_dir())).strip())
 
 
 def step_shell() -> None:
+    """پوستهٔ مرحله.
+    فراخوانی‌ها: runner.node_bin، say، run، runner.bundle_dir، runner.repo_motion_dir،
+    runner.tools_dir.
+    """
     node = runner.node_bin()
     say(run([node, str(runner.tools_dir() / "build-shell.mjs"), str(runner.bundle_dir())], cwd=str(runner.repo_motion_dir()), timeout=1800).strip())
 
 
 def step_player() -> None:
+    """پخش‌کنندهٔ مرحله.
+    فراخوانی‌ها: runner.node_bin، say، runner.data_dir، run، runner.repo_motion_dir،
+    runner.tools_dir.
+    """
     node = runner.node_bin()
     out = runner.data_dir() / "player"
     say(run([node, str(runner.tools_dir() / "build-player.mjs"), str(out)], cwd=str(runner.repo_motion_dir()), timeout=900).strip())
@@ -151,6 +182,11 @@ def step_browser() -> None:
 
 
 def _node_sha() -> str:
+    """SHA گره. (داخلی)
+    خروجی: str.
+    اثر: درخواستِ شبکه (HTTP)؛ خطا: RuntimeError؛ فراخوانی‌ها: RuntimeError، request.urlopen،
+    request.Request.
+    """
     for u in NODE_SUMS_URLS:
         try:
             with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "nm-motion-build/1.0"}), timeout=60) as r:
@@ -181,6 +217,11 @@ def _win_modules(work: Path) -> Path:
 
 
 def source_hash() -> str:
+    """هشِ منبع.
+    خروجی: str.
+    فراخوانی‌ها: hashlib.sha256، runner.bundle_version، read_bytes، h.hexdigest،
+    runner.tools_dir.
+    """
     v = runner.bundle_version() or {}
     h = hashlib.sha256()
     h.update(str(v.get("hash", "")).encode())
@@ -192,6 +233,10 @@ def source_hash() -> str:
 
 
 def downloads_dir() -> Path:
+    """پوشهٔ دانلودها.
+    خروجی: Path.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: updates.downloads_dir، d.mkdir.
+    """
     from apps.compute import updates
 
     d = updates.downloads_dir()
@@ -253,6 +298,10 @@ ORDER = ["toolchain", "catalog", "fonts", "shell", "player", "browser", "pack"]
 
 
 def build(only: list[str] | None = None, skip: list[str] | None = None) -> int:
+    """ساخت.
+    ورودی: only: list[str] | None = None، skip: list[str] | None = None؛ خروجی: int.
+    فراخوانی‌ها: say.
+    """
     failures = 0
     for name in ORDER:
         if only and name not in only:

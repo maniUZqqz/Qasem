@@ -1,3 +1,11 @@
+"""ثبتِ مدل‌های اپِ «compute» در ادمینِ جنگو (/admin/): ComputeNode، ComputeJob، ComputeNodeLog،
+ComputeSettings.
+
+نقشهٔ فایل (خودکار):
+اجزای اصلی: ComputeNodeAdmin، ComputeJobAdmin، ComputeNodeLogAdmin، ComputeSettingsAdmin
+وابسته به: compute.models، compute.services
+"""
+
 from django.contrib import admin, messages
 from django.utils import timezone
 from django.utils.html import format_html
@@ -8,6 +16,9 @@ from .models import ComputeJob, ComputeNode, ComputeNodeLog, ComputeSettings, ne
 
 @admin.register(ComputeNode)
 class ComputeNodeAdmin(admin.ModelAdmin):
+    """پیکربندیِ ادمینِ جنگو برای «گرهٔ پردازش» (register (ComputeNode))؛ ستون‌ها: name،
+    online_badge، enabled، auto_switch، capability_list، jobs_done، last_seen.
+    """
     name_en = "Compute nodes"
     description = (
         "کامپیوترهای گرافیکی (بی‌IP ثابت) که با توکنِ خودشان به سایت وصل می‌شوند و کارِ تصویر/ویدیو/صدا "
@@ -28,6 +39,10 @@ class ComputeNodeAdmin(admin.ModelAdmin):
 
     @admin.display(description="وضعیت")
     def online_badge(self, obj):
+        """نشانِ آنلاین.
+        ورودی: obj؛ خروجی: نتیجهٔ format_html.
+        فراخوانی‌ها: admin.display، format_html.
+        """
         if not obj.enabled:
             return format_html('<span style="color:#888">غیرفعال</span>')
         if obj.online:
@@ -36,6 +51,10 @@ class ComputeNodeAdmin(admin.ModelAdmin):
 
     @admin.display(description="توانایی‌ها")
     def capability_list(self, obj):
+        """توانایی (فهرست).
+        ورودی: obj.
+        فراخوانی‌ها: admin.display.
+        """
         skip = {"hostname", "version", "agent", "platform", "comfy_nodes", "gpu", "slots", "ollama_models", "comfy_profiles"}
         caps = [k for k, v in (obj.capabilities or {}).items() if v is True and k not in skip]
         gpu = (obj.capabilities or {}).get("gpu")
@@ -44,6 +63,11 @@ class ComputeNodeAdmin(admin.ModelAdmin):
 
     @admin.action(description="توکنِ تازه بساز (سرور باید با فایلِ راه‌اندازیِ جدید اجرا شود)")
     def rotate_token(self, request, queryset):
+        """چرخاندنِ توکن.
+        ورودی: request، queryset.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: admin.action، self.message_user، new_token،
+        node.save.
+        """
         for node in queryset:
             node.token = new_token()
             node.save(update_fields=["token"])
@@ -51,15 +75,26 @@ class ComputeNodeAdmin(admin.ModelAdmin):
 
     @admin.action(description="فعال کن")
     def enable_nodes(self, request, queryset):
+        """فعال‌سازیِ گره‌ها.
+        ورودی: request، queryset.
+        کار: queryset.update (enabled=True)
+        """
         queryset.update(enabled=True)
 
     @admin.action(description="غیرفعال کن (دیگر کار نمی‌گیرد)")
     def disable_nodes(self, request, queryset):
+        """غیرفعال‌سازیِ گره‌ها.
+        ورودی: request، queryset.
+        کار: queryset.update (enabled=False)
+        """
         queryset.update(enabled=False)
 
 
 @admin.register(ComputeJob)
 class ComputeJobAdmin(admin.ModelAdmin):
+    """پیکربندیِ ادمینِ جنگو برای «کارِ پردازش» (register (ComputeJob))؛ ستون‌ها: short_uid، kind،
+    state، progress_pct، node، origin، attempts، created_at، finished_at.
+    """
     name_en = "Compute jobs"
     description = (
         "کارهایی که به سرورهای پردازش سپرده شده‌اند (گرافِ ComfyUI، پروفایلِ FLUX/Wan، ویرایشِ عکس/ویدیو، صدا، متن). "
@@ -82,14 +117,26 @@ class ComputeJobAdmin(admin.ModelAdmin):
 
     @admin.display(description="کار", ordering="uid")
     def short_uid(self, obj):
+        """شناسهٔ یکتای کوتاه.
+        ورودی: obj.
+        برمی‌گرداند: str (obj.uid)[:8]
+        """
         return str(obj.uid)[:8]
 
     @admin.display(description="پیشرفت", ordering="progress")
     def progress_pct(self, obj):
+        """درصدِ پیشرفت.
+        ورودی: obj؛ خروجی: str.
+        برمی‌گرداند: f'{int (obj.progress * 100)}٪'
+        """
         return f"{int(obj.progress * 100)}٪"
 
     @admin.action(description="لغو کن")
     def cancel_jobs(self, request, queryset):
+        """لغوی کار‌ها.
+        ورودی: request، queryset.
+        فراخوانی‌ها: admin.action، self.message_user، services.cancel.
+        """
         n = 0
         for job in queryset:
             if not job.final:
@@ -99,6 +146,10 @@ class ComputeJobAdmin(admin.ModelAdmin):
 
     @admin.action(description="دوباره در صف بگذار (برای کارِ ناموفق)")
     def requeue_jobs(self, request, queryset):
+        """بازگرداندن به صفِ کار‌ها.
+        ورودی: request، queryset.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: admin.action، self.message_user، job.save.
+        """
         n = 0
         for job in queryset.filter(state__in=["FAILED", "CANCELLED"]):
             job.state = ComputeJob.State.QUEUED
@@ -114,11 +165,18 @@ class ComputeJobAdmin(admin.ModelAdmin):
         self.message_user(request, f"{n} کار دوباره در صف رفت.", messages.SUCCESS)
 
     def has_add_permission(self, request):
+        """آیا «دسترسیِ افزودن» وجود دارد؟
+        ورودی: request؛ خروجی: bool.
+        برمی‌گرداند: False
+        """
         return False  # کارها از پنل/برنامه ساخته می‌شوند، نه با دست
 
 
 @admin.register(ComputeNodeLog)
 class ComputeNodeLogAdmin(admin.ModelAdmin):
+    """پیکربندیِ ادمینِ جنگو برای «ثبت لاگِ گرهٔ پردازش» (register (ComputeNodeLog))؛ ستون‌ها:
+    created_at، node، level، short_message.
+    """
     name_en = "Compute node logs"
     description = "خطاها و هشدارهایی که خودِ سرورهای پردازش به سایت فرستاده‌اند (۵۰۰ خطِ آخرِ هر سرور)."
     list_display = ("created_at", "node", "level", "short_message")
@@ -128,20 +186,39 @@ class ComputeNodeLogAdmin(admin.ModelAdmin):
 
     @admin.display(description="پیام")
     def short_message(self, obj):
+        """پیامِ کوتاه.
+        ورودی: obj.
+        برمی‌گرداند: obj.message[:140]
+        """
         return obj.message[:140]
 
     def has_add_permission(self, request):
+        """آیا «دسترسیِ افزودن» وجود دارد؟
+        ورودی: request؛ خروجی: bool.
+        برمی‌گرداند: False
+        """
         return False
 
 
 @admin.register(ComputeSettings)
 class ComputeSettingsAdmin(admin.ModelAdmin):
+    """پیکربندیِ ادمینِ جنگو برای «تنظیماتِ پردازش» (register (ComputeSettings))؛ ستون‌ها: __str__،
+    image_video_node، updated_at.
+    """
     name_en = "Compute routing"
     description = "تصویر/ویدیو روی کدام سرورِ پردازش ساخته شود (خالی = هر سرورِ ComfyUI‌دار). از پنل هم عوض می‌شود."
     list_display = ("__str__", "image_video_node", "updated_at")
 
     def has_add_permission(self, request):
+        """آیا «دسترسیِ افزودن» وجود دارد؟
+        ورودی: request.
+        برمی‌گرداند: not ComputeSettings.objects.exists ()
+        """
         return not ComputeSettings.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
+        """آیا «دسترسیِ حذف» وجود دارد؟
+        ورودی: request، obj = None؛ خروجی: bool.
+        برمی‌گرداند: False
+        """
         return False

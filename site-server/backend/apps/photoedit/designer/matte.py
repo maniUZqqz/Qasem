@@ -8,6 +8,11 @@
 طراحِ خودکار آن‌وقت محصول را جدا نمی‌کند و بقیهٔ طراحی را روی عکسِ کامل می‌سازد (و همین را به کاربر می‌گوید).
 سرورِ پردازش روشن باشد، «حذف پس‌زمینهٔ کیت» (BiRefNet) در حالتِ دستی دقیق‌تر است.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: compute، cutout_image
+# وابسته به: photoedit.designer.analyze، photoedit.matting
+# توسط: photoedit.designer.build
+# آزمون‌ها: photoedit.tests_designer، photoedit.tests_r4
 from __future__ import annotations
 
 import cv2
@@ -21,6 +26,10 @@ SIDE = 512
 
 
 def _fill_holes(m: np.ndarray) -> np.ndarray:
+    """holes پرکردن. (داخلی)
+    ورودی: m: np.ndarray؛ خروجی: np.ndarray.
+    فراخوانی‌ها: np.zeros، cv2.floodFill، cv2.bitwise_not، cv2.bitwise_or.
+    """
     h, w = m.shape
     ff = m.copy()
     pad = np.zeros((h + 2, w + 2), np.uint8)

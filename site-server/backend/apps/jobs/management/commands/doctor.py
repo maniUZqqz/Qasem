@@ -12,6 +12,9 @@ so this command checks them all in one pass and writes the result to
 
 Read-only: it starts nothing, stops nothing and writes only that log.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Command
+# وابسته به: ai.management.commands.audio_setup، cms.models، jobs.services، services.video.ffmpeg
 from __future__ import annotations
 
 import os
@@ -32,6 +35,10 @@ MARK = {OK: "[ OK ]", WARN: "[WARN]", BAD: "[BAD ]", INFO: "[ .. ]"}
 
 
 def _port_open(host: str, port: int, timeout: float = 0.8) -> bool:
+    """باز کردنِ پورت. (داخلی)
+    ورودی: host: str، port: int، timeout: float = 0.8؛ خروجی: bool.
+    فراخوانی‌ها: socket.create_connection.
+    """
     try:
         with socket.create_connection((host, port), timeout=timeout):
             return True
@@ -51,12 +58,22 @@ def _get(url: str, timeout: float = 6.0):
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py doctor — بررسی کامل سرویس‌ها، صف، مدل‌ها، سایت عمومی و
+    محتوای منتشرشده
+    """
     help = "بررسی کامل سرویس‌ها، صف، مدل‌ها، سایت عمومی و محتوای منتشرشده"
 
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        """
         parser.add_argument("--quiet", action="store_true", help="فقط موارد مشکل‌دار")
 
     def handle(self, *args, **options):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: self.services، self.queue، self.database،
+        self.public_site، self.ai_engines، self.media_tools.
+        """
         self.rows: list[tuple[str, str, str]] = []
         self.quiet = options["quiet"]
 
@@ -95,6 +112,9 @@ class Command(BaseCommand):
     # ------------------------------------------------------------ helpers
 
     def add(self, state: str, title: str, detail: str = ""):
+        """افزودن.
+        ورودی: state: str، title: str، detail: str = «».
+        """
         if self.quiet and state == OK:
             return
         self.rows.append((state, title, detail))
@@ -102,6 +122,11 @@ class Command(BaseCommand):
     # ------------------------------------------------------------ checks
 
     def services(self):
+        """سرویس‌ها.
+        فراخوانی‌ها: os.getenv، _get.
+        یادداشتِ کد: روی سرورِ مستقرشده همه پشتِ nginx هستند؛ نشانی‌ها از .env می‌آیند
+        (DOCTOR_*)، پیش‌فرض همان چیدمانِ توسعه
+        """
         # روی سرورِ مستقرشده همه پشتِ nginx هستند؛ نشانی‌ها از .env می‌آیند (DOCTOR_*)، پیش‌فرض همان چیدمانِ توسعه
         backend = os.getenv("DOCTOR_BACKEND_URL", "http://127.0.0.1:8000").rstrip("/")
         panel = os.getenv("DOCTOR_PANEL_URL", "http://127.0.0.1:5173/")
@@ -119,6 +144,9 @@ class Command(BaseCommand):
                          f"{url} — {body}. با start.bat بالا بیاورید.")
 
     def queue(self):
+        """صف.
+        فراخوانی‌ها: urlparse، _port_open، workers_online، eager_mode، broker_reachable.
+        """
         from apps.jobs.services import broker_reachable, eager_mode, workers_online
 
         parsed = urlparse(settings.CELERY_BROKER_URL or "")
@@ -141,6 +169,9 @@ class Command(BaseCommand):
                  f" · Redis: {'بله' if broker_reachable(force=True) else 'خیر'}")
 
     def database(self):
+        """دیتابیس.
+        فراخوانی‌ها: MigrationExecutor، executor.migration_plan، leaf_nodes.
+        """
         from django.db import connection
         from django.db.migrations.executor import MigrationExecutor
 
@@ -259,6 +290,9 @@ class Command(BaseCommand):
             self.add(OK, "ویرایش‌های جنگو ادمین بلافاصله روی سایت می‌نشینند", site)
 
     def ai_engines(self):
+        """موتورهای هوش مصنوعی.
+        فراخوانی‌ها: urlparse، _get، _port_open.
+        """
         conf = settings.UPMARKET_AI
         for label, url, extra in (
             ("Ollama (متن و بینایی)", conf.get("OLLAMA_BASE_URL", ""), "/api/tags"),
@@ -295,6 +329,10 @@ class Command(BaseCommand):
         self.add(INFO, "حالت هوش مصنوعی", str(mode))
 
     def media_tools(self):
+        """ابزارهای رسانه.
+        اثر: اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: missing، subprocess.run، AudioSetup،
+        shutil.which.
+        """
         import shutil
         import subprocess
 

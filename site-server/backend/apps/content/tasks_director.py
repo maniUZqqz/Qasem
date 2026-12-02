@@ -4,6 +4,14 @@ The job result carries everything the panel shows (brief, AI notes, what was deg
 is saved as a lightweight `DirectorDraft` (the project JSON + plan + critique; the media stay where they are). It becomes an ordinary
 `VideoProject` only when the owner opens it in the manual workspace; unopened drafts expire (`services.editing.director.drafts`).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: slim_plan، slim_critique، node_pending، deliver_draft، preview_reviewer، director_task،
+# director_fill_task، director_vision_task
+# وابسته به: compute، compute.park، content.editor_project، content.models، content.tasks_editing،
+# content.views_autoedit، content.views_editor_pro و 18 مورد دیگر
+# توسط: content.management.commands.queue_autoedit_rerun، content.views_autoedit، content.views_director
+# آزمون‌ها: content.tests_autoedit_api، content.tests_node_wait، motion.tests_director_motion،
+# services.tests_autoedit_fixes و 1 مورد دیگر
 from __future__ import annotations
 
 import base64
@@ -32,17 +40,26 @@ logger = logging.getLogger(__name__)
 
 
 def _editing_root() -> Path:
+    """ریشهٔ ویرایش. (داخلی)
+    خروجی: Path.
+    """
     path = Path(settings.MEDIA_ROOT) / "generated" / "editing"
     path.mkdir(parents=True, exist_ok=True)
     return path
 
 
 def slim_plan(views: list[dict]) -> list[dict]:
+    """برنامهٔ سبک‌شده.
+    ورودی: views: list[dict]؛ خروجی: list[dict].
+    """
     keys = ("id", "tool", "title", "text", "group", "why", "params", "on", "round", "ok", "skipped", "message", "notes")
     return [{k: v.get(k) for k in keys if k in v} for v in views]
 
 
 def slim_critique(report: dict) -> dict:
+    """نقدِ سبک‌شده.
+    ورودی: report: dict؛ خروجی: dict.
+    """
     return {"score": report["score"], "summary": report["summary"], "vision": report.get("vision"),
             "items": [{k: i.get(k) for k in ("key", "title", "ok", "severity", "detail")} for i in report["items"]]}
 
@@ -146,6 +163,11 @@ def _queue_fill(job: Job, store, payload: dict, result: dict, final: dict, deliv
 
 
 def _frames_of(video: Path, total: float, n: int = 6) -> list[str]:
+    """فریم‌ها. (داخلی)
+    ورودی: video: Path، total: float، n: int = 6؛ خروجی: list[str].
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: video.with_name،
+    subprocess.run، jpg.unlink، jpg.stat، base64.b64encode، jpg.read_bytes.
+    """
     from services.video.ffmpeg import FFMPEG
 
     out = []
@@ -168,6 +190,11 @@ def preview_reviewer(job: Job, store, holder: dict):
     from .tasks_editing import _render_slot
 
     def review(project: dict) -> list[str]:
+        """بازبینی. (تودرتو)
+        ورودی: project: dict؛ خروجی: list[str].
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: folder.mkdir، _frames_of، _editing_root،
+        _render_slot، media.media_rel، editor_project.sources.
+        """
         folder = _editing_root() / f"director_{job.id}"
         folder.mkdir(parents=True, exist_ok=True)
         out = folder / "preview.mp4"
@@ -183,6 +210,10 @@ def preview_reviewer(job: Job, store, holder: dict):
 
 
 def _options(raw: dict) -> director_loop.Options:
+    """گزینه‌ها. (داخلی)
+    ورودی: raw: dict؛ خروجی: director_loop.Options.
+    فراخوانی‌ها: director_loop.Options.
+    """
     raw = raw if isinstance(raw, dict) else {}
     return director_loop.Options(
         variants=max(1, min(3, int(raw.get("variants") or 3))),
@@ -196,6 +227,11 @@ def _options(raw: dict) -> director_loop.Options:
 
 @shared_task(bind=True)
 def director_task(self, job_id, payload):
+    """تسکِ Celery: تسکِ کارگردان.
+    ورودی: job_id، payload؛ خروجی: dict با کلیدهای ok | dict با کلیدهای error.
+    مدل‌ها: Job، DirectorDraft؛ خطا: ValueError؛ فراخوانی‌ها: shared_task، job.mark_running،
+    captions_mod.clean_language، store_ctx، drafts_mod.purge، job.mark_progress.
+    """
     job = Job.objects.get(id=job_id)
     store = job.store
     try:
@@ -216,6 +252,10 @@ def director_task(self, job_id, payload):
                 missing.append(ref)
 
         def report(fraction, label=""):
+            """گزارش. (تودرتو)
+            ورودی: fraction، label = «».
+            کار: job.mark_progress (int (100 * max (0.0, min (0.99, fraction))), label)
+            """
             job.mark_progress(int(100 * max(0.0, min(0.99, fraction))), label)
 
         holder: dict = {}

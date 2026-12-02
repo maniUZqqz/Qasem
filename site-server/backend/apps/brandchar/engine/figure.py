@@ -7,6 +7,12 @@
 ``build`` ⇒ ``Built`` (گرافِ صحنه + جای سر و دست‌ها)؛ ``render_actor`` همان امضای ``apps.mascot.engine.stage.render_actor`` را دارد (پس پس‌زمینه‌ها، حباب، کپشن و
 اندازه‌های پست همه مشترک‌اند)؛ ``to_svg`` همان صحنه را متنِ SVG می‌کند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: St، Built، _B، shade، build، layer_node، to_svg، figure_bbox، render_actor، register
+# وابسته به: brandchar.engine.doc، brandchar.engine.props، brandchar.engine.vector، mascot.engine، mascot.engine.parts،
+# mascot.engine.poses، mascot.engine.rig و 1 مورد دیگر
+# توسط: brandchar.apps، brandchar.engine.render، brandchar.engine.sheet
+# آزمون‌ها: brandchar.tests_engine، brandchar.tests_fixes
 from __future__ import annotations
 
 import math
@@ -33,6 +39,9 @@ HEAD_OVERLAP = 8.0
 
 @dataclass(frozen=True)
 class St:
+    """ساختارِ داده (dataclass) «ساختار»؛ فیلدها: key، head_rx، head_ry، torso، upper، fore، thigh،
+    shin، arm_w، leg_w.
+    """
     key: str
     head_rx: float
     head_ry: float
@@ -82,6 +91,9 @@ def shade(hx: str, f: float) -> str:
 
 @dataclass
 class Built:
+    """ساختارِ داده (dataclass) «built»؛ فیلدها: root، head، hands، prop، pose، expression،
+    palette_ok، frames، anchors، ground_dy.
+    """
     root: V.G
     head: tuple[float, float, float]                 # مرکز و شعاعِ سر در مختصاتِ طراحی (پس از زمین‌گذاری)
     hands: tuple[tuple[float, float], tuple[float, float]]
@@ -98,9 +110,15 @@ class _B:
     """سازندهٔ شکل‌ها با خطِ دورِ همان سبک."""
 
     def __init__(self, st: St, ink: str):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: st: St، ink: str."""
         self.st, self.ink = st, ink
 
     def sh(self, cmds, fill, *, ow: float | None = None, stroke: str | None = None, op: float = 1.0) -> V.P:
+        """اسکریپت شل.
+        ورودی: cmds، fill، ow: float | None = None، stroke: str | None = None، op: float = 1.0؛
+        خروجی: V.P.
+        فراخوانی‌ها: V.P، shade.
+        """
         w = self.st.ow if ow is None else ow
         if w <= 0 or fill is None and stroke is None:
             return V.P(cmds, fill=fill, op=op)
@@ -108,6 +126,10 @@ class _B:
         return V.P(cmds, fill=fill, stroke=col, sw=w, op=op, join="round")
 
     def line(self, pts, colour, w, *, cap="round", closed=False) -> V.P:
+        """خط.
+        ورودی: pts، colour، w، cap = «round»، closed = False؛ خروجی: V.P.
+        برمی‌گرداند: V.P (V.poly (pts, closed), stroke=colour, sw=w, cap=cap, join='round')
+        """
         return V.P(V.poly(pts, closed), stroke=colour, sw=w, cap=cap, join="round")
 
 
@@ -117,9 +139,16 @@ SHOULDER_K = 0.78            # محورِ شانه = این کسر از نیم�
 
 
 def _rig(st: St, hip_y: float, shoulder_dx: float = 4.0) -> g.Rig:
+    """اسکلت. (داخلی)
+    ورودی: st: St، hip_y: float، shoulder_dx: float = 4.0؛ خروجی: g.Rig.
+    فراخوانی‌ها: g.Rig، part، rig.validate، g.Part.
+    """
     rig = g.Rig(size=DESIGN, anchor=(CX, GROUND))
 
     def part(name, pos, parent, z):
+        """بخش. (تودرتو)
+        ورودی: name، pos، parent، z.
+        """
         rig.parts[name] = g.Part(name=name, image=None, pivot=(0.0, 0.0), pos=pos, z=z, parent=parent)
 
     hip = (CX, hip_y)
@@ -148,6 +177,10 @@ VECTOR_POSES: dict[str, dict[str, dict]] = {
 
 
 def _pose_tuples(pose: str, k: float, style: str = "flat") -> dict:
+    """چندتایی‌های ژست. (داخلی)
+    ورودی: pose: str، k: float، style: str = «flat»؛ خروجی: dict.
+    فراخوانی‌ها: stage.pose_tuples.
+    """
     out = stage.pose_tuples(pose)
     over = VECTOR_POSES.get(style, {}).get(pose)
     if over:
@@ -311,6 +344,10 @@ def _head_nodes(B: _B, d: dict, st: St, expression: str, rx: float, ry: float, b
 
 
 def _hat(B: _B, d: dict, st: St, rx: float, ry: float, front: list, back: list) -> None:
+    """تابعِ «hat». (داخلی)
+    ورودی: B: _B، d: dict، st: St، rx: float، ry: float، front: list، back: list.
+    فراخوانی‌ها: B.sh، V.P، V.curve، V.rounded_poly، shade، V.circle.
+    """
     hat, c = d["hat"], d["hat_colour"]
     if hat == "none":
         return
@@ -423,10 +460,17 @@ def _limb(B: _B, pts: list, widths: list, cols: list, outline: str | None, st: S
 
 
 def _seg(a: tuple, b: tuple, t0: float, t1: float) -> tuple[tuple, tuple]:
+    """تابعِ «seg». (داخلی)
+    ورودی: a: tuple، b: tuple، t0: float، t1: float؛ خروجی: tuple[tuple, tuple].
+    """
     return (a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0), (a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1)
 
 
 def _arm_nodes(B: _B, d: dict, st: St, bk: tuple, sh: tuple, el: tuple, wr: tuple, far: bool, show_thumb: bool, thumb_dir: tuple) -> list:
+    """آماده‌کردنِ گره‌ها. (داخلی)
+    ورودی: B: _B، d: dict، st: St، bk: tuple، sh: tuple، el: tuple، wr: tuple، …؛ خروجی: list.
+    فراخوانی‌ها: shade، V.P، B.sh، V.poly، V.circle، _seg.
+    """
     outfit = d["outfit"]
     skin, top, top2 = d["skin"], d["top"], d["top2"]
     if far:
@@ -460,6 +504,10 @@ def _arm_nodes(B: _B, d: dict, st: St, bk: tuple, sh: tuple, el: tuple, wr: tupl
 
 
 def _leg_nodes(B: _B, d: dict, st: St, bk: tuple, hp: tuple, kn: tuple, an: tuple, far: bool, shin_m: V.Matrix, ground: list) -> list:
+    """گره‌های leg. (داخلی)
+    ورودی: B: _B، d: dict، st: St، bk: tuple، hp: tuple، kn: tuple، an: tuple، …؛ خروجی: list.
+    فراخوانی‌ها: V.G، math.hypot، shade، V.P، V.poly، B.sh.
+    """
     skin, bot, shoe = d["skin"], d["bottom"], d["shoes"]
     if far:
         skin, bot, shoe = shade(skin, 0.88), shade(bot, 0.86), shade(shoe, 0.86)
@@ -501,12 +549,22 @@ def _leg_nodes(B: _B, d: dict, st: St, bk: tuple, hp: tuple, kn: tuple, an: tupl
 # ------------------------------------------------------------------ ساخت
 
 def _hex_gray(v: float) -> str:
+    """خاکستریِ هگز. (داخلی)
+    ورودی: v: float؛ خروجی: str.
+    """
     c = max(0, min(255, int(v)))
     return "#%02x%02x%02x" % (c, c, c)
 
 
 def build(doc: dict, pose: str = "stand", expression: str = "neutral", *, flip: bool = False, prop: str | None = None, logo: Image.Image | None = None,
           style: str | None = None, with_layers: bool = True) -> Built:
+    """ساخت.
+    ورودی: doc: dict، pose: str = «stand»، expression: str = «neutral»، flip: bool = False،
+    prop: str | None = None، logo: Image.Image | None = None، style: str | None = None، …؛
+    خروجی: Built.
+    فراخوانی‌ها: D.normalize، stage.pose_of، stage.resolve_prop، _rig، _pose_tuples،
+    rig.world_matrices.
+    """
     d = D.normalize(doc)
     sk = style or d["style"]
     if sk not in STYLE:
@@ -529,6 +587,10 @@ def build(doc: dict, pose: str = "stand", expression: str = "neutral", *, flip: 
     ground: list = []
 
     def at(name: str, x: float = 0.0, y: float = 0.0) -> tuple[float, float]:
+        """در. (تودرتو)
+        ورودی: name: str، x: float = 0.0، y: float = 0.0؛ خروجی: tuple[float, float].
+        برمی‌گرداند: g.apply (mats[name], x, y)
+        """
         return g.apply(mats[name], x, y)
 
     # --- پشت: لایه‌های دستیِ «زیرِ شخصیت»
@@ -633,6 +695,10 @@ def build(doc: dict, pose: str = "stand", expression: str = "neutral", *, flip: 
 
 
 def _barbell(B: _B, d: dict, st: St, left: tuple, right: tuple) -> V.G:
+    """هالتر. (داخلی)
+    ورودی: B: _B، d: dict، st: St، left: tuple، right: tuple؛ خروجی: V.G.
+    فراخوانی‌ها: V.G، math.hypot، V.P، V.poly، B.sh، V.rounded_poly.
+    """
     (lx, ly), (rx_, ry_) = left, right
     dx, dy = rx_ - lx, ry_ - ly
     dist = math.hypot(dx, dy) or 1.0
@@ -655,6 +721,10 @@ def _barbell(B: _B, d: dict, st: St, left: tuple, right: tuple) -> V.G:
 def _halo(root: V.G, border: float, colour: str = "#ffffff") -> V.G:
     """حاشیهٔ سفیدِ استیکر: همهٔ شکل‌ها با خطِ سفیدِ پهن (و پُرِ سفید) زیرِ شخصیت."""
     def clone(n):
+        """کلون‌کردن. (تودرتو)
+        ورودی: n؛ خروجی: نتیجهٔ P | نتیجهٔ G | None.
+        فراخوانی‌ها: V.P، V.G، V.rrect، clone.
+        """
         if isinstance(n, V.P):
             sw = (n.sw if n.stroke else 0.0) + border * 2
             return V.P(n.cmds, fill="#ffffff" if n.fill else None, stroke="#ffffff", sw=sw if (n.fill or n.stroke) else 0.0, cap="round", join="round")
@@ -703,6 +773,11 @@ VIEW_BOX = (0.0, 0.0, float(DESIGN[0]), float(DESIGN[1]))
 
 
 def to_svg(built: Built, *, view: tuple | None = None, size: tuple[int, int] | None = None, background: str | None = None, title: str = "", flip: bool = False) -> str:
+    """به SVG.
+    ورودی: built: Built، view: tuple | None = None، size: tuple[int, int] | None = None،
+    background: str | None = None، title: str = «»، flip: bool = False؛ خروجی: str.
+    فراخوانی‌ها: V.to_svg، V.G.
+    """
     root = built.root
     if flip:
         root = V.G(kids=[root], m=(-1.0, 0.0, 0.0, 1.0, float(DESIGN[0]), 0.0))
@@ -710,6 +785,9 @@ def to_svg(built: Built, *, view: tuple | None = None, size: tuple[int, int] | N
 
 
 def figure_bbox(built: Built, flip: bool = False) -> tuple[float, float, float, float] | None:
+    """کادر محاصرهٔ شکل.
+    ورودی: built: Built، flip: bool = False؛ خروجی: tuple[float, float, float, float] | None.
+    """
     m = (-1.0, 0.0, 0.0, 1.0, float(DESIGN[0]), 0.0) if flip else V.IDENT
     return V.bbox_of(built.root, m)
 

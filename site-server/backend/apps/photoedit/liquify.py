@@ -17,6 +17,10 @@
 
 قلم‌های ساده (``brush_*``) برای آزمون و بازپخشِ سمتِ سرور اند؛ مرورگر قلم‌های خودش را دارد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: LiquifyError، parse_header، peek، decode، encode، load_field، save_field، zeros، is_identity و 7 مورد دیگر
+# توسط: photoedit.ops، photoedit.services، photoedit.views
+# آزمون‌ها: photoedit.tests_pro2
 from __future__ import annotations
 
 import struct
@@ -38,6 +42,10 @@ class LiquifyError(ValueError):
 
 
 def _check_header(head: bytes, size: int) -> tuple[int, int]:
+    """بررسیِ هدر. (داخلی)
+    ورودی: head: bytes، size: int؛ خروجی: tuple[int, int].
+    خطا: LiquifyError؛ فراخوانی‌ها: struct.unpack، LiquifyError.
+    """
     if size > MAX_BYTES:
         raise LiquifyError("نقشهٔ مایع‌سازی بزرگ‌تر از ۲ مگابایت است.")
     if size < 8 or head[:4] != MAGIC:
@@ -83,10 +91,18 @@ def encode(field: np.ndarray) -> bytes:
 
 
 def load_field(path) -> np.ndarray:
+    """بارگذاریِ فیلد.
+    ورودی: path؛ خروجی: np.ndarray.
+    برمی‌گرداند: decode (Path (path).read_bytes ())
+    """
     return decode(Path(path).read_bytes())
 
 
 def save_field(path, field: np.ndarray) -> None:
+    """ذخیرهٔ فیلد.
+    ورودی: path، field: np.ndarray.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: parent.mkdir، tmp.write_bytes.
+    """
     data = encode(field)
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -96,10 +112,18 @@ def save_field(path, field: np.ndarray) -> None:
 
 
 def zeros(gw: int, gh: int) -> np.ndarray:
+    """تابعِ «zeros».
+    ورودی: gw: int، gh: int؛ خروجی: np.ndarray.
+    برمی‌گرداند: np.zeros ((gh, gw, 2), np.float32)
+    """
     return np.zeros((gh, gw, 2), np.float32)
 
 
 def is_identity(field: np.ndarray) -> bool:
+    """آیا «identity» برقرار است؟
+    ورودی: field: np.ndarray؛ خروجی: bool.
+    برمی‌گرداند: not np.any (field)
+    """
     return not np.any(field)
 
 
@@ -125,6 +149,10 @@ def upsample_rows(field: np.ndarray, W: int, H: int, y0: int, y1: int) -> np.nda
 
 
 def upsample(field: np.ndarray, W: int, H: int) -> np.ndarray:
+    """بزرگ‌نمایی.
+    ورودی: field: np.ndarray، W: int، H: int؛ خروجی: np.ndarray.
+    برمی‌گرداند: upsample_rows (field, W, H, 0, H)
+    """
     return upsample_rows(field, W, H, 0, H)
 
 
@@ -167,11 +195,18 @@ def apply(img, field: np.ndarray, quality: str = "fast"):
 # ───────────────────────────── قلم‌های ساده روی میدانِ float (آزمون / بازپخشِ سرور)
 
 def _falloff(d: np.ndarray, radius: float) -> np.ndarray:
+    """تابعِ «falloff». (داخلی)
+    ورودی: d: np.ndarray، radius: float؛ خروجی: np.ndarray.
+    """
     t = np.clip(d / max(1e-9, radius), 0.0, 1.0)
     return 1.0 - t * t * (3.0 - 2.0 * t)
 
 
 def _grid_xy(field: np.ndarray):
+    """مختصاتِ شبکه. (داخلی)
+    ورودی: field: np.ndarray؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: np.arange.
+    """
     gh, gw = field.shape[:2]
     xs = (np.arange(gw, dtype=np.float32) + 0.5) / gw
     ys = (np.arange(gh, dtype=np.float32) + 0.5) / gh

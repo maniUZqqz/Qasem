@@ -3,6 +3,12 @@
 مدل هرگز منحنی یا عددِ فنر نمی‌نویسد؛ فقط یک «نام» از همین فهرست‌ها برمی‌دارد. هر نام در `motion/remotion/src/presets.ts` (و anim.ts) هم هست
 و یک آزمون (tests_lib.py) این دو فهرست را با هم مقایسه می‌کند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: platform_safe
+# وابسته به: motion.catalog
+# توسط: motion.ai، motion.custom، motion.custom_ai، motion.patch، motion.promptkit، motion.qa، motion.specs و 2 مورد
+# دیگر
+# آزمون‌ها: motion.tests_fix، motion.tests_lib، motion.tests_qa
 from __future__ import annotations
 
 from . import catalog

@@ -1,3 +1,10 @@
+"""ثبتِ مدل‌های اپِ «jobs» در ادمینِ جنگو (/admin/): Job.
+
+نقشهٔ فایل (خودکار):
+اجزای اصلی: JobAdmin
+وابسته به: jobs.models
+"""
+
 from django.contrib import admin
 
 from .models import Job
@@ -5,6 +12,9 @@ from .models import Job
 
 @admin.register(Job)
 class JobAdmin(admin.ModelAdmin):
+    """پیکربندیِ ادمینِ جنگو برای «کار» (register (Job))؛ ستون‌ها: id، type، state، store،
+    progress_step، total_steps، created_at.
+    """
     name_en = "Jobs"
     description = (
         "هر کاری که سیستم در پس‌زمینه انجام می‌دهد یک ردیف اینجاست — تحلیل محصول، "

@@ -1,3 +1,14 @@
+"""پیکربندیِ اپِ «کارها و صفِ پردازش» (jobs).
+
+ready () دو کار می‌کند: ۱) سیگنال‌های «پردازشِ دوباره» را وصل می‌کند (retry.connect_signals)؛ ۲)
+در اولین درخواستِ HTTP یک بار کارهای یتیمِ پردازشِ قبلی را جمع می‌کند (staleness.reap_on_start)
+— نه هنگامِ migrate/test/shell.
+
+نقشهٔ فایل (خودکار):
+اجزای اصلی: JobsConfig
+وابسته به: jobs.retry، jobs.staleness
+"""
+
 import sys
 
 from django.apps import AppConfig
@@ -19,6 +30,7 @@ _NON_SERVER_COMMANDS = {
 
 
 class JobsConfig(AppConfig):
+    """پیکربندیِ اپِ Django «jobs»؛ متدِ ready هنگامِ بالا آمدنِ اپ اجرا می‌شود."""
     default_auto_field = "django.db.models.BigAutoField"
     name = "apps.jobs"
     label = "jobs"
@@ -45,6 +57,10 @@ class JobsConfig(AppConfig):
         state = {"done": False}
 
         def _reap_once(**_kwargs):
+            """جمع‌آوریِ یک‌بار. (داخلی، تودرتو)
+            ورودی: **_kwargs.
+            فراخوانی‌ها: request_started.disconnect، staleness.reap_on_start.
+            """
             if state["done"]:
                 return
             state["done"] = True

@@ -13,6 +13,9 @@ MIN_AGENT = "2.25"            # عاملی که instai_jobs.py را دارد (د
 
 
 def _available(node):
+    """در دسترس. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    """
     rep = (node.capabilities or {}).get("instai")
     if not isinstance(rep, dict):
         return False, "عاملِ این گره گزارشِ InstAI نمی‌دهد (processing/instai_jobs.py در بستهٔ گره نیست؟)"
@@ -20,6 +23,9 @@ def _available(node):
 
 
 def _fa(n):
+    """فارسی. (داخلی)
+    ورودی: n؛ خروجی: نتیجهٔ translate.
+    """
     return str(n).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
 
 
@@ -65,6 +71,9 @@ def evaluate(rep: dict) -> Verdict:
 
 
 def virtual(ctx):
+    """مجازی.
+    ورودی: ctx؛ خروجی: نتیجهٔ evaluate.
+    """
     return evaluate((ctx.caps or {}).get("instai") or {})
 
 

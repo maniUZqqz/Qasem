@@ -2,6 +2,12 @@
 
 ورودی یک تصویرِ PIL (معمولاً همان «بومِ قاب‌شده» که متن رویش می‌نشیند). همهٔ مختصات‌های خروجی کسری از همان تصویرند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: border_stats، plain_mask، spectral_saliency، subject_of، region_stats، calm_score، slot_scores، analyze و
+# 2 مورد دیگر
+# وابسته به: photoedit.designer.colorx، photoedit.designer.grid
+# توسط: photoedit.designer.build، photoedit.designer.engine، photoedit.designer.matte، photoedit.views_designer
+# آزمون‌ها: photoedit.tests_designer
 from __future__ import annotations
 
 import cv2
@@ -26,6 +32,10 @@ def _small(img: Image.Image, side: int = WORK_SIDE) -> tuple[np.ndarray, np.ndar
 
 
 def _largest_component(mask: np.ndarray, min_frac: float = 0.01) -> np.ndarray:
+    """مؤلفهٔ largest. (داخلی)
+    ورودی: mask: np.ndarray، min_frac: float = 0.01؛ خروجی: np.ndarray.
+    فراخوانی‌ها: connectedComponentsWithStats، np.zeros_like، np.argmax.
+    """
     n, lab, stats, _ = cv2.connectedComponentsWithStats((mask > 0).astype(np.uint8), connectivity=8)
     if n <= 1:
         return np.zeros_like(mask, dtype=np.uint8)
@@ -37,6 +47,10 @@ def _largest_component(mask: np.ndarray, min_frac: float = 0.01) -> np.ndarray:
 
 
 def border_stats(rgb: np.ndarray) -> dict:
+    """آمارِ border.
+    ورودی: rgb: np.ndarray؛ خروجی: dict.
+    فراخوانی‌ها: np.concatenate، np.median، linalg.norm، np.percentile.
+    """
     h, w = rgb.shape[:2]
     m = max(2, int(min(h, w) * 0.05))
     ring = np.concatenate([rgb[:m].reshape(-1, 3), rgb[-m:].reshape(-1, 3), rgb[:, :m].reshape(-1, 3), rgb[:, -m:].reshape(-1, 3)])

@@ -7,6 +7,9 @@
 
 فقط کارهای origin = photoexact / photosubject را برمی‌دارد؛ کارِ واقعیِ هیچ کاربری را نه.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Command
+# وابسته به: compute.models، photoedit.services
 from datetime import timedelta
 
 from django.core.management.base import BaseCommand, CommandError
@@ -19,9 +22,15 @@ ORIGINS = ("photoexact", "photosubject", "photogenfill")
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py photoedit_fake_node — گرهٔ پردازشِ ساختگی برای آزمونِ
+    ادیتورِ عکس (online | finish | offline).
+    """
     help = "گرهٔ پردازشِ ساختگی برای آزمونِ ادیتورِ عکس (online | finish | offline)."
 
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        """
         parser.add_argument("action", choices=["online", "finish", "offline"])
         parser.add_argument("--name", default="gpu-fake")
         parser.add_argument("--factor", type=float, default=1.2, help="روشن‌کردنِ عکس (فقط exact)")
@@ -30,6 +39,11 @@ class Command(BaseCommand):
                             help="گره ComfyUI (چک‌پوینتِ FLUX dev) هم داشته باشد — برای «پرکردنِ هوشمند» (photogenfill)")
 
     def handle(self, *args, **opt):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNode، ComputeJob؛ خطا: CommandError؛ فراخوانی‌ها:
+        node.save، delete، get_or_create، CommandError، genfill_finish_for_test،
+        services.exact_finish_for_test.
+        """
         name = opt["name"]
         if opt["action"] == "offline":
             n, _ = ComputeNode.objects.filter(name=name).delete()

@@ -18,6 +18,10 @@
 پوشش: هر پیکسل ``ss × ss`` (پیش‌فرض ۲×۲) نمونه دارد، نمونه‌ها در مرکزِ زیرپیکسل‌اند ((i+0.5)/ss)، و پوشش = تعدادِ نمونه‌های
 درون ÷ ss². خروجی float32 در ۰..۱. خطِ دور با ``cv2.polylines`` (گوشه و سرِ گرد) روی همان شبکهٔ نمونه‌ها رسم می‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: flatten، fill_coverage، stroke_polygons، fill_polygons، stroke_coverage، rasterize_mask
+# توسط: photoedit.layers، photoedit.textlayer
+# آزمون‌ها: photoedit.tests_pro2
 from __future__ import annotations
 
 import math
@@ -30,6 +34,9 @@ _CHUNK_SAMPLES = 4_000_000
 
 
 def _handle(h):
+    """پردازش. (داخلی)
+    ورودی: h؛ خروجی: tuple (2 مقدار) | None.
+    """
     if isinstance(h, (list, tuple)) and len(h) >= 2:
         return float(h[0]), float(h[1])
     return None
@@ -78,6 +85,10 @@ def fill_coverage(poly: list[tuple[float, float]], width: int, height: int, ss: 
 
 
 def _fill_edges(polys: list[np.ndarray], width: int, height: int, ss: int) -> np.ndarray:
+    """لبه‌های پرکردن. (داخلی)
+    ورودی: polys: list[np.ndarray]، width: int، height: int، ss: int؛ خروجی: np.ndarray.
+    فراخوانی‌ها: np.zeros، np.concatenate، np.maximum، np.repeat، np.lexsort، np.cumsum.
+    """
     cov = np.zeros((height, width), np.float32)
     if width < 1 or height < 1:
         return cov
@@ -145,6 +156,9 @@ def _oriented(pts: np.ndarray) -> np.ndarray:
 
 
 def _circle(cx: float, cy: float, r: float) -> np.ndarray:
+    """دایره. (داخلی)
+    ورودی: cx: float، cy: float، r: float؛ خروجی: np.ndarray.
+    """
     n = max(8, min(48, int(math.ceil(r * 2.0)) + 6))
     th = np.linspace(0.0, 2 * math.pi, n, endpoint=False)
     return np.stack([cx + r * np.cos(th), cy + r * np.sin(th)], axis=1)

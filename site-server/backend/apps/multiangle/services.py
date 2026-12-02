@@ -10,6 +10,13 @@
 سرورِ پردازش خودش هم محیط و مدل‌ها را نصب می‌کند (processing/multiangle_jobs.py)؛ این‌جا فقط اگر چیزی نصب نشده و گره خودش مشغولِ دانلود
 نیست، همان را از سمتِ سایت هم درخواست می‌کنیم (voice_models.start_download با «همین الان»).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: MultiAngleError، media_root، media_url، presets، list_sources، multiangle_nodes، old_nodes، update_text،
+# node_row و 18 مورد دیگر
+# وابسته به: compute، compute.autopilot، compute.models، compute.queue، compute.services، compute.voice_models، content
+# و 7 مورد دیگر
+# توسط: compute.queue، multiangle.tasks، multiangle.views
+# آزمون‌ها: multiangle.tests
 from __future__ import annotations
 
 import hashlib
@@ -44,7 +51,11 @@ INSTALL_GRACE_MIN = 20
 
 
 class MultiAngleError(Exception):
+    """خطای اختصاصی «زاویهٔ چند»؛ از Exception."""
     def __init__(self, message: str, status: int = 400, code: str = "multiangle"):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: message: str، status: int =
+        400، code: str = «multiangle».
+        """
         super().__init__(message)
         self.status, self.code = status, code
 
@@ -52,16 +63,26 @@ class MultiAngleError(Exception):
 # ------------------------------------------------------------------ small helpers
 
 def media_root() -> Path:
+    """ریشهٔ رسانه.
+    خروجی: Path.
+    برمی‌گرداند: Path (settings.MEDIA_ROOT)
+    """
     return Path(settings.MEDIA_ROOT)
 
 
 def media_url(rel: str | None) -> str | None:
+    """نشانیِ رسانه.
+    ورودی: rel: str | None؛ خروجی: str | None.
+    """
     if not rel:
         return None
     return settings.MEDIA_URL.rstrip("/") + "/" + str(rel).replace("\\", "/").lstrip("/")
 
 
 def _num(v, lo, hi, default):
+    """عدد. (داخلی)
+    ورودی: v، lo، hi، default؛ خروجی: مقدارِ default | نتیجهٔ max.
+    """
     try:
         x = float(v)
     except (TypeError, ValueError):
@@ -72,6 +93,9 @@ def _num(v, lo, hi, default):
 
 
 def _choice(v, allowed, default):
+    """انتخاب. (داخلی)
+    ورودی: v، allowed، default.
+    """
     v = str(v or "").strip()
     return v if v in allowed else default
 
@@ -153,20 +177,36 @@ def _locate_input(store, ref: str, want: tuple):
 # ------------------------------------------------------------------ the nodes
 
 def _nodes():
+    """گره‌ها. (داخلی)
+    خروجی: list.
+    """
     from apps.compute.models import ComputeNode
 
     return [n for n in ComputeNode.objects.filter(enabled=True)]
 
 
 def _caps(node) -> dict:
+    """توانایی‌ها. (داخلی)
+    ورودی: node؛ خروجی: dict.
+    برمی‌گرداند: node.capabilities or {}
+    """
     return node.capabilities or {}
 
 
 def multiangle_nodes():
+    """گره‌های چندزاویه.
+    خروجی: list.
+    برمی‌گرداند: [n for n in _nodes () if _caps (n).get ('multiangle')]
+    """
     return [n for n in _nodes() if _caps(n).get("multiangle")]
 
 
 def old_nodes():
+    """گره‌های قدیمی.
+    خروجی: list.
+    برمی‌گرداند: [n for n in _nodes () if _caps (n).get ('agent') and (not _caps (n).get
+    ('multiangle'))]
+    """
     return [n for n in _nodes() if _caps(n).get("agent") and not _caps(n).get("multiangle")]
 
 
@@ -213,6 +253,10 @@ def update_text(old) -> str:
 
 
 def node_row(node) -> dict:
+    """ردیفِ گره.
+    ورودی: node؛ خروجی: dict.
+    فراخوانی‌ها: _caps، selftest_summary.
+    """
     caps = _caps(node)
     rt = caps.get("multiangle_runtime") or {}
     models = caps.get("multiangle_models") or {}
@@ -243,6 +287,10 @@ def node_row(node) -> dict:
 
 
 def status() -> dict:
+    """وضعیت.
+    خروجی: dict.
+    فراخوانی‌ها: multiangle_nodes، old_nodes، node_row، update_text، _nodes.
+    """
     ns = multiangle_nodes()
     old = old_nodes()
     rows = [node_row(n) for n in sorted(ns, key=lambda n: (not n.online, n.name))]
@@ -265,6 +313,10 @@ def status() -> dict:
 # ------------------------------------------------------------------ the self-test
 
 def selftest_summary(node_name: str) -> dict | None:
+    """خلاصهٔ خودآزمون.
+    ورودی: node_name: str؛ خروجی: dict | None.
+    فراخوانی‌ها: _checks_fa، _selftests.
+    """
     run = _selftests(node_name).first()
     if run is None:
         return None
@@ -273,15 +325,26 @@ def selftest_summary(node_name: str) -> dict | None:
 
 
 def _selftests(node_name: str):
+    """خودآزمون‌ها. (داخلی)
+    ورودی: node_name: str؛ خروجی: نتیجهٔ order_by.
+    برمی‌گرداند: MultiAngleRun.objects.filter (mode=MultiAngleRun.Mode.SELFTEST,
+    params__node=node_name).order_by ('-created_at')
+    """
     return MultiAngleRun.objects.filter(mode=MultiAngleRun.Mode.SELFTEST, params__node=node_name).order_by("-created_at")
 
 
 def _checks_fa(checks) -> list[dict]:
+    """بررسی‌ها (فارسی). (داخلی)
+    ورودی: checks؛ خروجی: list[dict].
+    """
     return [{"name": c.get("name"), "label": ma.CHECK_FA.get(c.get("name"), c.get("name")), "ok": bool(c.get("ok")), "detail": str(c.get("detail") or "")[:200]}
             for c in checks or []]
 
 
 def _stamp(node) -> str:
+    """تابعِ «stamp». (داخلی)
+    ورودی: node؛ خروجی: str.
+    """
     caps = _caps(node)
     return "%s|%s" % (caps.get("multiangle_version") or "", (caps.get("code") or {}).get("id") or caps.get("agent") or "")
 
@@ -306,6 +369,10 @@ def request_selftest(node, user=None) -> MultiAngleRun:
 
 
 def _need_selftest(node) -> bool:
+    """آیا نیاز به «خودآزمون» هست؟ (داخلی)
+    ورودی: node؛ خروجی: bool.
+    فراخوانی‌ها: _stamp، _selftests.
+    """
     last = _selftests(node.name).first()
     if last is None:
         return True
@@ -319,6 +386,10 @@ def _need_selftest(node) -> bool:
 
 
 def _install_in_flight(node) -> bool:
+    """نصب در flight. (داخلی)
+    ورودی: node؛ خروجی: bool.
+    مدل‌ها: ComputeJob؛ فراخوانی‌ها: _caps.
+    """
     from apps.compute.models import ComputeJob
 
     caps = _caps(node)
@@ -385,6 +456,10 @@ def autocheck() -> dict:
 # ------------------------------------------------------------------ requests
 
 def clean_virtual(data: dict) -> dict:
+    """پاک‌سازیِ مجازی.
+    ورودی: data: dict؛ خروجی: dict.
+    خطا: MultiAngleError؛ فراخوانی‌ها: ma.core، MultiAngleError، _choice، _num.
+    """
     c = ma.core()
     angles = [a for a in (data.get("angles") or ["wide", "medium", "close"]) if a in c.ANGLES]
     angles = [a for a in c.ANGLE_ORDER if a in angles]
@@ -398,6 +473,10 @@ def clean_virtual(data: dict) -> dict:
 
 
 def clean_move(data: dict) -> dict:
+    """پاک‌سازیِ حرکت.
+    ورودی: data: dict؛ خروجی: dict.
+    فراخوانی‌ها: ma.core، _choice، _num.
+    """
     c = ma.core()
     return {
         "move": _choice(data.get("move"), c.MOVES, "dolly_in"), "amount": round(_num(data.get("amount"), 0.0, 1.0, 0.5), 2),
@@ -408,6 +487,9 @@ def clean_move(data: dict) -> dict:
 
 
 def _sentences(obj) -> list[dict]:
+    """تابعِ «sentences». (داخلی)
+    ورودی: obj؛ خروجی: list[dict].
+    """
     rows = []
     for row in getattr(obj, "transcript", None) or []:
         try:
@@ -456,6 +538,10 @@ def waiting_text() -> str:
 
 
 def _prune(store) -> None:
+    """هرس. (داخلی)
+    ورودی: store.
+    مدل‌ها: MultiAngleRun؛ فراخوانی‌ها: delete_run.
+    """
     keep = MAX_RUNS
     ids = list(MultiAngleRun.objects.filter(store=store).order_by("-created_at").values_list("pk", flat=True)[keep:])
     for run in MultiAngleRun.objects.filter(pk__in=ids).exclude(state__in=MultiAngleRun.ACTIVE):
@@ -533,6 +619,9 @@ _ERR_FA = {
 
 
 def error_fa(raw: str) -> str:
+    """خطا (فارسی).
+    ورودی: raw: str؛ خروجی: str.
+    """
     raw = (raw or "").strip()
     m = re.search(r"\[(\w+)\]\s*$", raw.splitlines()[-1] if raw else "")
     if m and m.group(1) in _ERR_FA:
@@ -551,6 +640,9 @@ def _label(message: str) -> str:
 
 
 def _job(run):
+    """کار. (داخلی)
+    ورودی: run.
+    """
     from apps.compute.models import ComputeJob
 
     return ComputeJob.objects.filter(uid=run.job_uid).first() if run.job_uid else None
@@ -602,11 +694,18 @@ def refresh(run: MultiAngleRun) -> MultiAngleRun:
 
 
 def _fail(run: MultiAngleRun, message: str) -> None:
+    """شکست‌دادن. (داخلی)
+    ورودی: run: MultiAngleRun، message: str.
+    """
     run.state, run.error, run.message = MultiAngleRun.State.FAILED, message, "ناموفق"
     run.save(update_fields=["state", "error", "message", "updated_at"])
 
 
 def cancel(run: MultiAngleRun) -> MultiAngleRun:
+    """لغو.
+    ورودی: run: MultiAngleRun؛ خروجی: MultiAngleRun.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: _job، run.save، SV.cancel.
+    """
     from apps.compute import services as SV
 
     if not run.active:
@@ -638,6 +737,10 @@ def delete_run(run: MultiAngleRun) -> None:
 # ------------------------------------------------------------------ bringing the result home
 
 def _sha256(path: Path) -> str:
+    """تابعِ «sha256». (داخلی)
+    ورودی: path: Path؛ خروجی: str.
+    فراخوانی‌ها: hashlib.sha256، h.hexdigest.
+    """
     h = hashlib.sha256()
     with open(path, "rb") as fh:
         for chunk in iter(lambda: fh.read(1 << 20), b""):
@@ -808,6 +911,10 @@ def real_cameras(store, user, refs: list[str], pace: str = "medium") -> dict:
 # ------------------------------------------------------------------ the JSON the page reads
 
 def run_dict(run: MultiAngleRun, *, detail: bool = True) -> dict:
+    """اجرای دیکشنری.
+    ورودی: run: MultiAngleRun، detail: bool = True؛ خروجی: dict.
+    فراخوانی‌ها: run.get_mode_display، run.get_state_display، media_url، _checks_fa.
+    """
     plan = run.plan or {}
     files = run.files or {}
     angles = []

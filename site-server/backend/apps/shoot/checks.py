@@ -6,6 +6,13 @@
 ویدیو: مدت، روشنایی و تیزیِ چند فریمِ نمونه (ffmpeg روی سرورِ سایت).
 هر مشکل یک جملهٔ فارسیِ قابلِ‌اجراست («گوشی را کمی به راست ببر»)، نه یک عدد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: subject_box، peak_sharpness، photo_metrics، judge_photo، vision_probe، vision_check، merge_vision، summary
+# و 4 مورد دیگر
+# وابسته به: ai.services، compute.deferred، photoedit، photoedit.ops، shoot.plan، services.ai، services.ai.gateway و 4
+# مورد دیگر
+# توسط: shoot.services
+# آزمون‌ها: compute.tests_deferred_e، shoot.tests
 from __future__ import annotations
 
 import base64
@@ -27,6 +34,9 @@ CENTER_TOL = 0.2
 
 
 def _gray_small(img: Image.Image, side: int = 256) -> np.ndarray:
+    """خاکستری کوچک. (داخلی)
+    ورودی: img: Image.Image، side: int = 256؛ خروجی: np.ndarray.
+    """
     t = img.convert("RGB")
     t.thumbnail((side, side))
     return np.asarray(t, dtype=np.float32)
@@ -74,6 +84,10 @@ def peak_sharpness(g: np.ndarray, grid: int = 8) -> float:
 
 
 def photo_metrics(img: Image.Image) -> dict:
+    """سنجه‌های عکس.
+    ورودی: img: Image.Image؛ خروجی: dict.
+    فراخوانی‌ها: ops.measure، ops._small_gray، subject_box، peak_sharpness.
+    """
     from apps.photoedit import ops
 
     m = ops.measure(img)
@@ -86,6 +100,10 @@ def photo_metrics(img: Image.Image) -> dict:
 
 
 def _problem(code: str, message: str, weight: float) -> dict:
+    """مشکل. (داخلی)
+    ورودی: code: str، message: str، weight: float؛ خروجی: dict.
+    برمی‌گرداند: {'code': code, 'message': message, 'weight': weight}
+    """
     return {"code": code, "message": message, "weight": weight}
 
 
@@ -199,6 +217,10 @@ def vision_check(store, img: Image.Image, *, product_name: str, shot: dict) -> d
 
 
 def merge_vision(result: dict, vision: dict | None) -> dict:
+    """ادغامِ بینایی.
+    ورودی: result: dict، vision: dict | None؛ خروجی: dict.
+    فراخوانی‌ها: _problem.
+    """
     if not vision:
         return result
     extra, ok = [], result["ok"]
@@ -216,6 +238,9 @@ def merge_vision(result: dict, vision: dict | None) -> dict:
 
 
 def summary(result: dict) -> str:
+    """خلاصه.
+    ورودی: result: dict؛ خروجی: str.
+    """
     if result["ok"] and not result["problems"]:
         return "عالی؛ قبول شد."
     if result["ok"]:
@@ -226,10 +251,20 @@ def summary(result: dict) -> str:
 # ───────────────────────────── ویدیو
 
 def _frame_sharpness(path: Path) -> float:
+    """وضوحِ فریم. (داخلی)
+    ورودی: path: Path؛ خروجی: float.
+    برمی‌گرداند: peak_sharpness (np.asarray (Image.open (path).convert ('L'), dtype=np.float32),
+    grid=6)
+    """
     return peak_sharpness(np.asarray(Image.open(path).convert("L"), dtype=np.float32), grid=6)
 
 
 def video_metrics(path, work_dir) -> dict:
+    """سنجه‌های ویدیو.
+    ورودی: path، work_dir؛ خروجی: dict.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: probe_video، qc.sample_frames، img.load،
+    f.unlink، qc._luma، _frame_sharpness.
+    """
     from services.video import qc
     from services.video.ffmpeg import probe_video
 
@@ -261,6 +296,10 @@ def video_metrics(path, work_dir) -> dict:
 
 
 def judge_video(metrics: dict, check: dict | None = None) -> dict:
+    """داوریِ ویدیو.
+    ورودی: metrics: dict، check: dict | None = None؛ خروجی: dict.
+    فراخوانی‌ها: _problem، _fa.
+    """
     check = check or {}
     problems = []
     dur = float(metrics.get("duration") or 0)
@@ -285,16 +324,27 @@ def judge_video(metrics: dict, check: dict | None = None) -> dict:
 
 
 def _fa(value) -> str:
+    """فارسی. (داخلی)
+    ورودی: value؛ خروجی: str.
+    """
     from .plan import fa_num
 
     return fa_num(value)
 
 
 def clean_problems(problems: list[dict]) -> list[dict]:
+    """پاک‌سازیِ مشکلات.
+    ورودی: problems: list[dict]؛ خروجی: list[dict].
+    برمی‌گرداند: [{'code': p['code'], 'message': p['message']} for p in problems]
+    """
     return [{"code": p["code"], "message": p["message"]} for p in problems]
 
 
 def is_finite(x) -> bool:
+    """آیا «finite» برقرار است؟
+    ورودی: x؛ خروجی: bool.
+    فراخوانی‌ها: math.isfinite.
+    """
     try:
         return math.isfinite(float(x))
     except (TypeError, ValueError):

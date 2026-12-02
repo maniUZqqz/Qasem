@@ -2,6 +2,9 @@
 """«زیرنویس: داخلِ تصویر / فایلِ جدا» on the real render path: the same project exported both ways, then the FRAMES are compared.
 Burned-in = the text is in the picture; separate file = the picture is exactly the picture without any caption, and the .srt carries the words.
 Real ffmpeg on a tiny clip; no node, no model."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: CaptionModeRenderTests
+# وابسته به: content.models، content.tests_editor_modes، jobs.models، stores.models، services.video.ffmpeg
 import atexit
 import json
 import shutil
@@ -36,19 +39,23 @@ def frame(path: Path, t: float) -> np.ndarray:
 
 @override_settings(MEDIA_ROOT=TEMP_MEDIA, NM_DATA_DIR=Path(TEMP_DATA))
 class CaptionModeRenderTests(TestCase):
+    """گروهِ آزمون‌های «رندرِ حالتِ زیرنویس» — 3 آزمون."""
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ گروهِ آزمون."""
         super().setUpClass()
         if shutil.which(FFMPEG) or shutil.which("ffmpeg"):
             cls.clip = make_video(Path(TEMP_MEDIA) / "uploads/videos/cap_clip.mp4", seconds=4)
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ گروهِ آزمون."""
         shutil.rmtree(TEMP_MEDIA, ignore_errors=True)
         shutil.rmtree(TEMP_DATA, ignore_errors=True)
         super().tearDownClass()
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         if not hasattr(self, "clip"):
             self.skipTest("ffmpeg نیست")
         self.owner = User.objects.create_user("cap-owner", password="x")
@@ -58,9 +65,15 @@ class CaptionModeRenderTests(TestCase):
         self.up = UploadedVideo.objects.create(store=self.store, title="با صدا", video="uploads/videos/cap_clip.mp4", state="READY", duration=4.0, has_audio=True)
 
     def call(self, url, body):
+        """تماس.
+        ورودی: url، body؛ خروجی: نتیجهٔ post.
+        """
         return self.client.post(self.base + url, json.dumps(body), content_type="application/json")
 
     def data(self, mode=None, captions=True):
+        """داده.
+        ورودی: mode = None، captions = True؛ خروجی: dict با کلیدهای format/tracks/export.
+        """
         tracks = [{"kind": "video", "clips": [{"ref": f"video:{self.up.pk}", "at": 0, "start": 0, "end": 3}]}]
         if captions:
             tracks.append({"kind": "text", "caption": True, "clips": [{"text": "سلام به چغر", "at": 0.5, "duration": 2.0, "size": 14, "caption": True,
@@ -68,6 +81,10 @@ class CaptionModeRenderTests(TestCase):
         return {"format": {"width": W, "height": H, "fps": 25}, "tracks": tracks, "export": {"captions": mode} if mode else {}}
 
     def export(self, **kw):
+        """خروجی گرفتن از.
+        ورودی: **kw؛ خروجی: tuple (2 مقدار).
+        مدل‌ها: Job، VideoProject؛ فراخوانی‌ها: self.call، self.data، made.json، done.json.
+        """
         made = self.call("/editor/projects/", {"title": "زیرنویس", "data": self.data(**kw)})
         self.assertEqual(made.status_code, 201, made.content)
         pid = made.json()["project"]["id"]
@@ -79,6 +96,9 @@ class CaptionModeRenderTests(TestCase):
         return info, Path(TEMP_MEDIA) / info["rel"]
 
     def test_burned_in_puts_the_text_in_the_picture_and_a_separate_file_leaves_the_picture_clean(self):
+        """آزمون: burned in puts the text in the picture and a separate file leaves the picture
+        clean.
+        """
         burn_info, burn = self.export(mode="burn")
         soft_info, soft = self.export(mode="soft")
         _plain_info, plain = self.export(captions=False)
@@ -90,6 +110,7 @@ class CaptionModeRenderTests(TestCase):
         self.assertEqual((burn_info["captions"], soft_info["captions"]), ("burn", "soft"))
 
     def test_both_modes_hand_over_the_srt_with_the_words(self):
+        """آزمون: both modes hand over the srt with the words."""
         for mode in ("burn", "soft", None):
             info, _out = self.export(mode=mode)
             self.assertTrue(info.get("srt_url"), mode)
@@ -97,5 +118,6 @@ class CaptionModeRenderTests(TestCase):
             self.assertIn("سلام به چغر", srt.read_text(encoding="utf-8-sig"), mode)
 
     def test_no_choice_means_burned_in_as_before(self):
+        """آزمون: no choice means burned in as before."""
         info, _out = self.export(mode=None)
         self.assertEqual(info["captions"], "burn")

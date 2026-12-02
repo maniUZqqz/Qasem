@@ -9,6 +9,13 @@ SOURCE: the idea (one fixed neutral subject, queued in chunks, resumable, stored
   گره خاموش ⇒ کارها در صف می‌مانند و با روشن‌شدنش خودکار ساخته می‌شوند؛ هیچ دکمه‌ای لازم نیست. اولویتشان از کارهای مالک پایین‌تر است.
 * هیچ نوعِ کارِ تازه‌ای در عاملِ گره لازم نیست: همان ``comfy.graph`` ِ تامنیل‌ساز (گرافِ FLUX از توانایی‌های گره).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: SampleError، root، sample_path، load_index، save_index، sample_urls، seed_for، prompt_for، steps_for و 13
+# مورد دیگر
+# وابسته به: compute، compute.models، compute.services، looks.compose، looks.library، photoedit، photoedit.inpaint_graph
+# و 3 مورد دیگر
+# توسط: looks.selftest، looks.tasks، looks.views
+# آزمون‌ها: looks.tests_api، looks.tests_samples
 from __future__ import annotations
 
 import hashlib
@@ -49,10 +56,18 @@ class SampleError(Exception):
 # ───────────────────────────── مسیرها و فهرست
 
 def root() -> Path:
+    """ریشه.
+    خروجی: Path.
+    برمی‌گرداند: Path (settings.NM_DATA_DIR) / 'looks' / 'samples'
+    """
     return Path(settings.NM_DATA_DIR) / "looks" / "samples"
 
 
 def sample_path(key: str) -> Path | None:
+    """مسیرِ نمونه.
+    ورودی: key: str؛ خروجی: Path | None.
+    فراخوانی‌ها: root.
+    """
     if key not in library.STYLES:
         return None
     p = root() / f"{key}.jpg"
@@ -60,10 +75,18 @@ def sample_path(key: str) -> Path | None:
 
 
 def _index_path() -> Path:
+    """مسیرِ فهرست. (داخلی)
+    خروجی: Path.
+    برمی‌گرداند: root () / 'index.json'
+    """
     return root() / "index.json"
 
 
 def load_index() -> dict:
+    """بارگذاریِ فهرست.
+    خروجی: dict.
+    فراخوانی‌ها: read_text، _index_path.
+    """
     try:
         data = json.loads(_index_path().read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
@@ -72,6 +95,11 @@ def load_index() -> dict:
 
 
 def save_index(index: dict) -> None:
+    """ذخیرهٔ فهرست.
+    ورودی: index: dict.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: mkdir، tmp.write_text، _index_path، root،
+    os.getpid.
+    """
     root().mkdir(parents=True, exist_ok=True)
     tmp = _index_path().with_suffix(f".{os.getpid()}.tmp")
     tmp.write_text(json.dumps(index, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
@@ -92,6 +120,10 @@ def sample_urls() -> dict[str, str]:
 # ───────────────────────────── دستور
 
 def seed_for(key: str) -> int:
+    """بذر برای.
+    ورودی: key: str؛ خروجی: int.
+    برمی‌گرداند: int (hashlib.sha256 (key.encode ()).hexdigest ()[:8], 16) % (2 ** 31 - 1) + 1
+    """
     return int(hashlib.sha256(key.encode()).hexdigest()[:8], 16) % (2 ** 31 - 1) + 1
 
 
@@ -102,6 +134,9 @@ def prompt_for(key: str) -> tuple[str, str, dict]:
 
 
 def steps_for(hints: dict) -> int:
+    """مراحل برای.
+    ورودی: hints: dict؛ خروجی: int.
+    """
     try:
         n = int(hints.get("steps") or 24)
     except (TypeError, ValueError):
@@ -110,6 +145,9 @@ def steps_for(hints: dict) -> int:
 
 
 def guidance_for(hints: dict) -> float:
+    """guidance برای.
+    ورودی: hints: dict؛ خروجی: float.
+    """
     try:
         g = float(hints.get("guidance") or 3.5)
     except (TypeError, ValueError):
@@ -118,6 +156,9 @@ def guidance_for(hints: dict) -> float:
 
 
 def prompt_hash(key: str) -> str:
+    """هشِ پرامپت.
+    ورودی: key: str؛ خروجی: str.
+    """
     pos, neg, hints = prompt_for(key)
     return hashlib.sha256(f"flux|{pos}|{neg}|{steps_for(hints)}|{guidance_for(hints)}|{SIZE}".encode()).hexdigest()[:20]
 
@@ -137,18 +178,27 @@ def build_payload(key: str, caps=None) -> dict:
 # ───────────────────────────── وضعیت و صف
 
 def _jobs():
+    """کار‌ها. (داخلی)
+    خروجی: نتیجهٔ filter.
+    """
     from apps.compute.models import ComputeJob
 
     return ComputeJob.objects.filter(origin=ORIGIN)
 
 
 def active_jobs():
+    """کار‌های فعال.
+    خروجی: نتیجهٔ filter.
+    """
     from apps.compute.models import ComputeJob
 
     return _jobs().filter(state__in=(ComputeJob.State.QUEUED, ComputeJob.State.CLAIMED, ComputeJob.State.RUNNING))
 
 
 def _recently_failed(row, now_ts: float) -> bool:
+    """recently ناموفق. (داخلی)
+    ورودی: row، now_ts: float؛ خروجی: bool.
+    """
     return bool(isinstance(row, dict) and row.get("failed_at") and now_ts - float(row["failed_at"]) < AUTO_RETRY_H * 3600)
 
 
@@ -188,6 +238,10 @@ def node_state() -> dict:
 
 
 def status() -> dict:
+    """وضعیت.
+    خروجی: dict.
+    فراخوانی‌ها: pending، node_state، active_jobs، sample_path.
+    """
     total = len(library.STYLES)
     todo = pending()
     done = len([k for k in library.STYLES if sample_path(k) is not None])
@@ -208,6 +262,11 @@ def status() -> dict:
 
 
 def enqueue_one(key: str, caps=None):
+    """افزودن به صفِ یک.
+    ورودی: key: str، caps = None؛ خروجی: نتیجهٔ enqueue_durable.
+    اثر: افزودن به صفِ پردازش (compute)؛ خطا: SampleError؛ فراخوانی‌ها: build_payload،
+    ig.check_nodes، SampleError، compute.enqueue_durable، _node_caps.
+    """
     from apps.compute import services as compute
     from apps.photoedit import inpaint_graph as ig
 
@@ -223,6 +282,9 @@ def enqueue_one(key: str, caps=None):
 
 
 def _node_caps() -> dict:
+    """توانایی‌های گره. (داخلی)
+    خروجی: dict.
+    """
     from apps.thumbs import aibg
 
     return aibg.node_caps()

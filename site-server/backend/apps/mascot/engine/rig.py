@@ -8,6 +8,9 @@ Part pictures are PIL images held in memory (no part files on disk).
 مختصاتِ هر قطعه پیکسلِ «بومِ طراحی» است (۶۰۰×۹۰۰)؛ ``pivot`` لولاست (درونِ تصویرِ خودِ قطعه) و ``pos`` جای لولا در فضای والد. قطعه‌هایی که ``group``
 یکسان دارند (دهان، چشم، ابرو، شست) جایگزینِ هم‌اند: در هر لحظه فقط یک ``state`` از هر گروه دیده می‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: RigError، Part، Rig، mul، translate، scale، rotate، apply، invert، pil_inverse، bbox
+# توسط: brandchar.engine.figure، mascot.engine.parts، mascot.engine.stage
 from __future__ import annotations
 
 import math
@@ -36,10 +39,18 @@ def mul(m: Matrix, n: Matrix) -> Matrix:
 
 
 def translate(tx: float, ty: float) -> Matrix:
+    """ترجمه.
+    ورودی: tx: float، ty: float؛ خروجی: Matrix.
+    برمی‌گرداند: (1.0, 0.0, 0.0, 1.0, tx, ty)
+    """
     return (1.0, 0.0, 0.0, 1.0, tx, ty)
 
 
 def scale(sx: float, sy: float | None = None) -> Matrix:
+    """مقیاس‌دهی.
+    ورودی: sx: float، sy: float | None = None؛ خروجی: Matrix.
+    برمی‌گرداند: (sx, 0.0, 0.0, sx if sy is None else sy, 0.0, 0.0)
+    """
     return (sx, 0.0, 0.0, sx if sy is None else sy, 0.0, 0.0)
 
 
@@ -51,11 +62,18 @@ def rotate(deg: float) -> Matrix:
 
 
 def apply(m: Matrix, x: float, y: float) -> tuple[float, float]:
+    """اعمال.
+    ورودی: m: Matrix، x: float، y: float؛ خروجی: tuple[float, float].
+    """
     a, b, c, d, e, f = m
     return a * x + c * y + e, b * x + d * y + f
 
 
 def invert(m: Matrix) -> Matrix:
+    """وارونه‌سازی.
+    ورودی: m: Matrix؛ خروجی: Matrix.
+    خطا: ValueError؛ فراخوانی‌ها: ValueError.
+    """
     a, b, c, d, e, f = m
     det = a * d - b * c
     if abs(det) < 1e-12:
@@ -71,6 +89,9 @@ def pil_inverse(m: Matrix) -> tuple[float, float, float, float, float, float]:
 
 
 def bbox(m: Matrix, w: float, h: float) -> tuple[float, float, float, float]:
+    """کادر محاصره.
+    ورودی: m: Matrix، w: float، h: float؛ خروجی: tuple[float, float, float, float].
+    """
     pts = [apply(m, x, y) for x, y in ((0, 0), (w, 0), (w, h), (0, h))]
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
     return min(xs), min(ys), max(xs), max(ys)
@@ -79,11 +100,13 @@ def bbox(m: Matrix, w: float, h: float) -> tuple[float, float, float, float]:
 # ------------------------------------------------------------------ the rig
 
 class RigError(ValueError):
+    """خطای اختصاصی «اسکلت»؛ از ValueError."""
     pass
 
 
 @dataclass
 class Part:
+    """ساختارِ داده (dataclass) «بخش»؛ فیلدها: name، image، pivot، pos، z، parent، group، state."""
     name: str
     image: Image.Image | None
     pivot: tuple[float, float] = (0.0, 0.0)
@@ -100,11 +123,15 @@ PoseTuple = tuple[float, float, float, float, float]
 
 @dataclass
 class Rig:
+    """ساختارِ داده (dataclass) «اسکلت»؛ فیلدها: size، anchor، parts."""
     size: tuple[int, int]
     anchor: tuple[float, float]
     parts: dict[str, Part] = field(default_factory=dict)
 
     def validate(self) -> None:
+        """اعتبارسنجی.
+        خطا: RigError؛ فراخوانی‌ها: RigError.
+        """
         for p in self.parts.values():
             if p.parent is not None and p.parent not in self.parts:
                 raise RigError(f"part {p.name}: unknown parent {p.parent}")
@@ -119,6 +146,9 @@ class Rig:
             raise RigError("no root part")
 
     def groups(self) -> dict[str, dict[str, Part]]:
+        """گروه‌ها.
+        خروجی: dict[str, dict[str, Part]].
+        """
         out: dict[str, dict[str, Part]] = {}
         for p in self.parts.values():
             if p.group and p.state:
@@ -153,6 +183,10 @@ class Rig:
         mats: dict[str, Matrix] = {}
 
         def world(name: str) -> Matrix:
+            """جهان. (تودرتو)
+            ورودی: name: str؛ خروجی: Matrix.
+            فراخوانی‌ها: mul، world، rotate، scale.
+            """
             if name in mats:
                 return mats[name]
             p = self.parts[name]

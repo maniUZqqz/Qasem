@@ -6,6 +6,12 @@
 * ``slot``: جعبه‌های نام‌دار داخلِ حاشیهٔ امن (کسری از بوم) برای چیدنِ تیتر، قیمت، دکمه…
   همه راست‌به‌چپ فکر شده‌اند: «شروع» = راست.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: canvas_size، safe_rect، class_of، slot، inside، overlap_area، area
+# وابسته به: photoedit.catalog
+# توسط: photoedit.designer.ai، photoedit.designer.analyze، photoedit.designer.build، photoedit.designer.engine،
+# photoedit.designer.qa، photoedit.designer.recipes، photoedit.designer.toolspec و 1 مورد دیگر
+# آزمون‌ها: photoedit.tests_designer
 from __future__ import annotations
 
 from .. import catalog
@@ -27,6 +33,9 @@ _SAFE = {
 
 
 def canvas_size(fmt: str, photo_size: tuple[int, int] | None = None) -> tuple[int, int]:
+    """اندازهٔ بوم.
+    ورودی: fmt: str، photo_size: tuple[int, int] | None = None؛ خروجی: tuple[int, int].
+    """
     if fmt in catalog.SOCIAL_FORMATS:
         w, h, _ = catalog.SOCIAL_FORMATS[fmt]
         return w, h
@@ -59,6 +68,10 @@ def slot(name: str, fmt: str, W: int, H: int) -> tuple[float, float, float, floa
     cls = class_of(fmt, W, H)
 
     def box(fx0, fy0, fx1, fy1):
+        """کادر. (تودرتو)
+        ورودی: fx0، fy0، fx1، fy1؛ خروجی: tuple (4 مقدار).
+        برمی‌گرداند: (sx0 + sw * fx0, sy0 + sh * fy0, sx0 + sw * fx1, sy0 + sh * fy1)
+        """
         return (sx0 + sw * fx0, sy0 + sh * fy0, sx0 + sw * fx1, sy0 + sh * fy1)
 
     th = 0.26 if cls == "post" else 0.30 if cls == "story" else 0.40   # ارتفاعِ باندِ بالا/پایین
@@ -93,14 +106,24 @@ SLOT_FA = {"top": "بالا", "bottom": "پایین", "middle": "وسط", "upper
 
 
 def inside(rect, safe) -> bool:
+    """درون.
+    ورودی: rect، safe؛ خروجی: bool.
+    """
     return rect[0] >= safe[0] - 1e-3 and rect[1] >= safe[1] - 1e-3 and rect[2] <= safe[2] + 1e-3 and rect[3] <= safe[3] + 1e-3
 
 
 def overlap_area(a, b) -> float:
+    """مساحتِ هم‌پوشانی.
+    ورودی: a، b؛ خروجی: float.
+    """
     w = min(a[2], b[2]) - max(a[0], b[0])
     h = min(a[3], b[3]) - max(a[1], b[1])
     return max(0.0, w) * max(0.0, h)
 
 
 def area(a) -> float:
+    """مساحت.
+    ورودی: a؛ خروجی: float.
+    برمی‌گرداند: max (0.0, a[2] - a[0]) * max (0.0, a[3] - a[1])
+    """
     return max(0.0, a[2] - a[0]) * max(0.0, a[3] - a[1])

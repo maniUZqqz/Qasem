@@ -14,6 +14,10 @@ poster overlay and the real ffmpeg video concatenation.
 Nothing is written to your data: the run happens in a throwaway store that is
 deleted afterwards, and all media goes to a temporary folder.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Failure، Command، check
+# وابسته به: ai.models، ai.tasks، billing.models، content.models، content.tasks، customers.agent، customers.models و 7
+# مورد دیگر
 
 import shutil
 import subprocess
@@ -69,18 +73,28 @@ UNRECOVERABLE_STYLE = ("truncated_always", "خروجی همیشه قطع می‌
 
 
 class Failure(Exception):
+    """خطای اختصاصی «شکست»؛ از Exception."""
     pass
 
 
 def check(condition, message):
+    """بررسی.
+    ورودی: condition، message.
+    """
     if not condition:
         raise Failure(message)
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py selftest — Run every AI pipeline against a fake
+    Ollama/ComfyUI and report pass/fail.
+    """
     help = "Run every AI pipeline against a fake Ollama/ComfyUI and report pass/fail."
 
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        """
         parser.add_argument(
             "--only",
             default="",
@@ -133,10 +147,17 @@ class Command(BaseCommand):
         return store, product
 
     def _cleanup(self):
+        """پاک‌سازی. (داخلی)
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Store، User؛ فراخوانی‌ها: delete.
+        """
         Store.objects.filter(name=SELFTEST_STORE).delete()
         User.objects.filter(username="__selftest_user__").delete()
 
     def _set_style(self, style, first_model_fails=False):
+        """تنظیمِ سبک. (داخلی)
+        ورودی: style، first_model_fails = False.
+        اثر: درخواستِ شبکه (HTTP)؛ فراخوانی‌ها: requests.post، net.clear_cache.
+        """
         requests.post(
             f"{self.ollama_url}/_control",
             json={"style": style, "first_model_fails": first_model_fails},
@@ -146,10 +167,19 @@ class Command(BaseCommand):
         net.clear_cache()
 
     def _job(self, store, job_type):
+        """کار. (داخلی)
+        ورودی: store، job_type؛ خروجی: نتیجهٔ create.
+        برمی‌گرداند: Job.objects.create (store=store, type=job_type)
+        """
         return Job.objects.create(store=store, type=job_type)
 
     # ------------------------------------------------------------------ checks
     def _run_analysis(self, store, product):
+        """اجرای تحلیل. (داخلی)
+        ورودی: store، product؛ خروجی: str.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: ProductIntelligence؛ فراخوانی‌ها: delete، self._job،
+        analyze_product_task.apply، job.refresh_from_db، check.
+        """
         ProductIntelligence.objects.filter(product=product).delete()
         job = self._job(store, Job.Type.PRODUCT_ANALYSIS)
         analyze_product_task.apply(args=(job.id, product.id))
@@ -166,6 +196,11 @@ class Command(BaseCommand):
         return f"{len(row.selling_points)} نقطه قوت، {len(row.objections)} اعتراض"
 
     def _run_market(self, store, product):
+        """اجرای بازار. (داخلی)
+        ورودی: store، product؛ خروجی: str.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: MarketResearch؛ فراخوانی‌ها: delete، self._job،
+        analyze_market_task.apply، job.refresh_from_db، check.
+        """
         MarketResearch.objects.filter(product=product).delete()
         job = self._job(store, Job.Type.MARKET_ANALYSIS)
         analyze_market_task.apply(args=(job.id, product.id, ""))
@@ -183,6 +218,11 @@ class Command(BaseCommand):
         return f"{len(competitors)} رقیب، اطمینان {row.confidence}"
 
     def _run_captions(self, store, product):
+        """اجرای زیرنویس‌ها. (داخلی)
+        ورودی: store، product؛ خروجی: str.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Caption؛ فراخوانی‌ها: delete، self._job،
+        generate_captions_task.apply، job.refresh_from_db، check.
+        """
         Caption.objects.filter(product=product).delete()
         job = self._job(store, Job.Type.CAPTION_GENERATION)
         platforms = ["INSTAGRAM", "TELEGRAM", "LINKEDIN"]
@@ -199,6 +239,11 @@ class Command(BaseCommand):
         return f"{len(rows)} پلتفرم"
 
     def _run_image(self, store, product):
+        """اجرای تصویر. (داخلی)
+        ورودی: store، product؛ خروجی: str.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: GeneratedImage؛ فراخوانی‌ها: delete، self._job،
+        generate_image_task.apply، job.refresh_from_db، check.
+        """
         GeneratedImage.objects.filter(product=product).delete()
         job = self._job(store, Job.Type.IMAGE_GENERATION)
         generate_image_task.apply(args=(job.id, product.id, "POSTER", "مینیمال", ""))
@@ -222,6 +267,11 @@ class Command(BaseCommand):
         return f"{path.name} — «{overlay['headline']}» / {badge}"
 
     def _run_script(self, store, product):
+        """اجرای اسکریپت. (داخلی)
+        ورودی: store، product؛ خروجی: str.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: VideoScript؛ فراخوانی‌ها: delete، self._job، apply،
+        job.refresh_from_db، check.
+        """
         VideoScript.objects.filter(product=product).delete()
         job = self._job(store, Job.Type.VIDEO_SCRIPT)
         generate_video_script_task.apply(args=(job.id, product.id, 15, "", "fa"))
@@ -239,6 +289,11 @@ class Command(BaseCommand):
         return f"{len(scenes)} صحنه، CTA: «{script.cta[:28]}»"
 
     def _run_video(self, store, product):
+        """اجرای ویدیو. (داخلی)
+        ورودی: store، product؛ خروجی: str.
+        مدل‌ها: VideoScript؛ فراخوانی‌ها: check، self._job، generate_video_task.apply،
+        job.refresh_from_db، script.refresh_from_db، self._probe.
+        """
         script = VideoScript.objects.filter(product=product).first()
         check(script is not None, "run the script step first")
         job = self._job(store, Job.Type.VIDEO_GENERATION)
@@ -268,6 +323,11 @@ class Command(BaseCommand):
         return f"final.mp4 {final.stat().st_size // 1024}KB، {duration}، {len(segments)} قطعه"
 
     def _run_chat(self, store, product):
+        """اجرای گفتگو. (داخلی)
+        ورودی: store، product؛ خروجی: str.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Customer، Conversation؛ فراخوانی‌ها:
+        objects.get_or_create، objects.create، run_sales_agent، check.
+        """
         from apps.customers.agent import run_sales_agent
         from apps.customers.models import Conversation, Customer
 
@@ -280,6 +340,10 @@ class Command(BaseCommand):
 
     @staticmethod
     def _probe(path):
+        """کاوش. (داخلی، static)
+        ورودی: path؛ خروجی: str.
+        اثر: اجرای برنامهٔ بیرونی (ffprobe)؛ فراخوانی‌ها: subprocess.run.
+        """
         try:
             out = subprocess.run(
                 ["ffprobe", "-v", "error", "-show_entries", "format=duration",
@@ -292,6 +356,10 @@ class Command(BaseCommand):
 
     # ------------------------------------------------------------------ driver
     def handle(self, *args, **options):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ خطا: SystemExit؛ فراخوانی‌ها: fake_ai_stack.serve،
+        tempfile.mkdtemp، net.clear_cache، shutil.rmtree، SystemExit، style.SUCCESS.
+        """
         media_root = Path(tempfile.mkdtemp(prefix="upmarket-selftest-media-"))
         self.ollama_url, comfy_url, _servers = fake_ai_stack.serve()
 
@@ -408,6 +476,10 @@ class Command(BaseCommand):
         return 0
 
     def _attempt(self, runner, store, product, label) -> int:
+        """تلاش. (داخلی)
+        ورودی: runner، store، product، label؛ خروجی: int.
+        فراخوانی‌ها: runner، style.ERROR.
+        """
         started = time.monotonic()
         try:
             detail = runner(store, product)

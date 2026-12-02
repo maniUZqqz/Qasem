@@ -8,6 +8,12 @@ that pressed "see what you'd do" would find their video already changed.
 So `POST .../plan/` measures and decides and touches nothing. `POST .../edit/`
 is the only thing that writes a frame.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: UploadedVideoSerializer، UploadedVideoListView، UploadedVideoDetailView، EditPlanView، EditApplyView،
+# EditRejectView، RepurposeUploadView، RealPhotoView و 4 مورد دیگر
+# وابسته به: content.media_cleanup، content.models، content.tasks_editing، jobs.models، jobs.services، stores،
+# stores.access و 15 مورد دیگر
+# توسط: content.urls، content.views_upload
 import logging
 
 from django.shortcuts import get_object_or_404
@@ -36,11 +42,16 @@ ALLOWED_SUFFIXES = (".mp4", ".mov", ".m4v", ".webm", ".avi", ".mkv")
 
 
 class UploadedVideoSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «ویدیوی آپلودشده» — تبدیلِ داده بین API و پایتون؛ مدل: UploadedVideo؛ فیلدها:
+    id، title، state، duration، has_audio، facts، findings، video_url، edited_url، edit_outcome،
+    error، created_at.
+    """
     findings = serializers.SerializerMethodField()
     video_url = serializers.SerializerMethodField()
     edited_url = serializers.SerializerMethodField()
 
     class Meta:
+        """تنظیماتِ Django برای «UploadedVideoSerializer»: model، fields."""
         model = UploadedVideo
         fields = [
             "id", "title", "state", "duration", "has_audio", "facts",
@@ -49,12 +60,24 @@ class UploadedVideoSerializer(serializers.ModelSerializer):
         ]
 
     def get_findings(self, obj) -> list:
+        """گرفتنِ یافته‌ها.
+        ورودی: obj؛ خروجی: list.
+        برمی‌گرداند: analysis.obvious_problems (obj.facts or {})
+        """
         return analysis.obvious_problems(obj.facts or {})
 
     def get_video_url(self, obj) -> str | None:
+        """گرفتنِ نشانیِ ویدیو.
+        ورودی: obj؛ خروجی: str | None.
+        برمی‌گرداند: obj.video.url if obj.video else None
+        """
         return obj.video.url if obj.video else None
 
     def get_edited_url(self, obj) -> str | None:
+        """گرفتنِ نشانیِ ویرایش‌شده.
+        ورودی: obj؛ خروجی: str | None.
+        برمی‌گرداند: obj.edited.url if obj.edited else None
+        """
         return obj.edited.url if obj.edited else None
 
 
@@ -65,6 +88,11 @@ class UploadedVideoListView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/videos/.
+        خروجی: Response.
+        فراخوانی‌ها: access.get_store، Response، tools.catalogue، preferences.explain،
+        UploadedVideoSerializer.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         return Response({
             "videos": UploadedVideoSerializer(
@@ -76,6 +104,11 @@ class UploadedVideoListView(APIView):
         })
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/videos/.
+        خروجی: Response | مقدارِ failed.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: UploadedVideo، Job؛ فراخوانی‌ها: access.get_store،
+        objects.create، dispatch_job، Response، UploadedVideoSerializer.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
 
         uploaded = request.FILES.get("video")
@@ -124,14 +157,25 @@ class UploadedVideoListView(APIView):
 
 
 class UploadedVideoDetailView(APIView):
+    """نمای API «جزئیاتِ ویدیوی آپلودشده»؛ مسیر: /api/v1/stores/<int:store_id>/videos/<int:pk>/؛
+    متدها: GET، DELETE؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/videos/<int:pk>/.
+        خروجی: Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         upload = get_object_or_404(UploadedVideo, pk=pk, store=store)
         return Response(UploadedVideoSerializer(upload).data)
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE — /api/v1/stores/<int:store_id>/videos/<int:pk>/.
+        خروجی: Response.
+        فراخوانی‌ها: access.get_store، get_object_or_404، media_cleanup.snapshot، upload.delete،
+        media_cleanup.purge_upload، Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         upload = get_object_or_404(UploadedVideo, pk=pk, store=store)
         snap = media_cleanup.snapshot(upload)
@@ -152,6 +196,11 @@ class EditPlanView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/videos/<int:pk>/plan/.
+        خروجی: Response.
+        فراخوانی‌ها: access.get_store، get_object_or_404، analysis.obvious_problems،
+        tools.validate، Response، agent.ask_model_ex.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         upload = get_object_or_404(UploadedVideo, pk=pk, store=store)
 
@@ -227,6 +276,11 @@ class EditApplyView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/videos/<int:pk>/edit/.
+        خروجی: Response | مقدارِ failed.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: access.get_store، get_object_or_404،
+        objects.create، dispatch_job، Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         upload = get_object_or_404(UploadedVideo, pk=pk, store=store)
 
@@ -268,6 +322,11 @@ class EditRejectView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/videos/<int:pk>/reject/.
+        خروجی: Response.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: access.get_store، get_object_or_404،
+        preferences.refresh، Response، preferences.record، row.save.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         upload = get_object_or_404(UploadedVideo, pk=pk, store=store)
 
@@ -306,6 +365,11 @@ class RepurposeUploadView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/videos/<int:pk>/repurpose/.
+        خروجی: مقدارِ failed | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: access.get_store، get_object_or_404،
+        objects.create، dispatch_job، Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         upload = get_object_or_404(UploadedVideo, pk=pk, store=store)
 
@@ -337,6 +401,11 @@ class RealPhotoView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/video-scripts/<int:pk>/real-photo/.
+        خروجی: Response.
+        مدل‌ها: VideoScript؛ فراخوانی‌ها: access.get_store، get_object_or_404، Response،
+        trust.available.
+        """
         from services.content import trust
 
         from .models import VideoScript
@@ -353,6 +422,12 @@ class RealPhotoView(APIView):
         })
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST —
+        /api/v1/stores/<int:store_id>/video-scripts/<int:pk>/real-photo/.
+        خروجی: Response | مقدارِ failed.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: access.get_store، get_object_or_404،
+        objects.create، dispatch_job، Response.
+        """
         from .models import VideoScript
         from .tasks_editing import append_real_photo_task
 
@@ -392,6 +467,12 @@ class SubtitleView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/video-scripts/<int:pk>/subtitles/.
+        خروجی: Response.
+        مدل‌ها: VideoScript؛ فراخوانی‌ها: access.get_store، get_object_or_404،
+        subtitles.word_level_available، Response، subtitles.subtitles_wanted،
+        subtitles.subtitles_burned.
+        """
         from services.video import subtitles
 
         from .models import VideoScript
@@ -449,6 +530,11 @@ class SubtitleView(APIView):
         return self.get(request, store_id, pk)
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/video-scripts/<int:pk>/subtitles/.
+        خروجی: مقدارِ failed | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: access.get_store، get_object_or_404،
+        objects.create، dispatch_job، Response.
+        """
         from .models import VideoScript
         from .tasks_editing import build_subtitles_task
 
@@ -480,6 +566,10 @@ class MusicView(APIView):
     SUFFIXES = (".mp3", ".m4a", ".wav", ".aac", ".ogg", ".flac")
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/video-scripts/<int:pk>/music/.
+        خروجی: Response.
+        فراخوانی‌ها: access.get_store، get_object_or_404، Response.
+        """
         from services.audio import music as music_engine
 
         from .models import VideoScript
@@ -506,6 +596,11 @@ class MusicView(APIView):
         })
 
     def put(self, request, store_id, pk):
+        """پاسخ به درخواستِ PUT — /api/v1/stores/<int:store_id>/video-scripts/<int:pk>/music/.
+        خروجی: Response.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: access.get_store، get_object_or_404، script.save،
+        Response.
+        """
         from .models import VideoScript
 
         store = access.get_store(request.user, store_id, access.CONTENT)
@@ -547,6 +642,11 @@ class MusicView(APIView):
         return Response({"music": uploaded.name}, status=status.HTTP_201_CREATED)
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/video-scripts/<int:pk>/music/.
+        خروجی: Response | مقدارِ failed.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: access.get_store، get_object_or_404،
+        objects.create، dispatch_job، Response، script.save.
+        """
         from .models import VideoScript
         from .tasks_editing import add_music_task
 
@@ -597,6 +697,11 @@ class UploadSubtitleView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/videos/<int:pk>/subtitles/.
+        خروجی: Response.
+        فراخوانی‌ها: access.get_store، get_object_or_404، transcribe.available، Response،
+        subtitles.subtitles_wanted، subtitles.subtitles_burned.
+        """
         from services.audio import transcribe
         from services.video import subtitles
 
@@ -625,6 +730,10 @@ class UploadSubtitleView(APIView):
         })
 
     def patch(self, request, store_id, pk):
+        """پاسخ به درخواستِ PATCH — /api/v1/stores/<int:store_id>/videos/<int:pk>/subtitles/.
+        خروجی: نتیجهٔ get.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: access.get_store، get_object_or_404، upload.save.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         upload = get_object_or_404(UploadedVideo, pk=pk, store=store)
 
@@ -640,6 +749,11 @@ class UploadSubtitleView(APIView):
         return self.get(request, store_id, pk)
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/videos/<int:pk>/subtitles/.
+        خروجی: مقدارِ failed | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: access.get_store، get_object_or_404،
+        objects.create، dispatch_job، Response.
+        """
         from .tasks_editing import transcribe_upload_task
 
         store = access.get_store(request.user, store_id, access.CONTENT)
@@ -667,6 +781,10 @@ class MusicLibraryView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/music-library/.
+        خروجی: Response.
+        فراخوانی‌ها: access.get_store، Response، library.available.
+        """
         from services.audio import library
 
         access.get_store(request.user, store_id, access.CONTENT, write=False)

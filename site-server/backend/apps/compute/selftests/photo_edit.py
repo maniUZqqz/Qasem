@@ -14,15 +14,26 @@ IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp")
 
 
 def _available(node):
+    """در دسترس. (داخلی)
+    ورودی: node؛ خروجی: نتیجهٔ caps_ok.
+    """
     return caps_ok(node, "photo", why="سرویسِ ویرایشگرِ عکس روی این سرور نیست")
 
 
 def build_edit(ctx):
+    """ساختِ ویرایش.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     return Spec("photo.edit", {"image": "selftest.png", "auto": True, "recipe": {"output": {"format": "png"}}},
                 files={"selftest.png": png("subject", 320)}, timeout_s=600)
 
 
 def check_edit(ctx, job):
+    """بررسیِ ویرایش.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.read_output، Verdict.passed، Verdict.failed، im.load، job.outputs،
+    io.BytesIO.
+    """
     outs = [o for o in job.outputs() if str(o.get("name", "")).lower().endswith(IMAGE_EXT)]
     if not outs:
         return Verdict.failed("هیچ تصویری از ویرایشگرِ عکس نرسید (خروجی‌ها: %s)" % (", ".join(str(o.get("name")) for o in job.outputs()) or "هیچ"))
@@ -46,10 +57,17 @@ def check_edit(ctx, job):
 
 
 def build_analyze(ctx):
+    """ساختِ تحلیل.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     return Spec("photo.analyze", {"image": "selftest.png"}, files={"selftest.png": png("subject", 320)}, timeout_s=600)
 
 
 def check_analyze(ctx, job):
+    """بررسیِ تحلیل.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.read_json، Verdict.passed، Verdict.failed.
+    """
     data = ctx.read_json(job, "analyze.json")
     if not isinstance(data, dict) or not data:
         return Verdict.failed("analyze.json خالی است یا خوانده نشد")

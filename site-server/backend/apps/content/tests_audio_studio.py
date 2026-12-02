@@ -3,6 +3,10 @@ sound source, and the background mix under a finished video (with real ffmpeg).
 
 The processing node is faked in-process (claim → write outputs → finish), as in the compute and clone tests.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: AudioStudioTests
+# وابسته به: ai.models، compute، compute.models، compute.services، content.models، content.tasks_audio، products.models
+# و 10 مورد دیگر
 import io
 import json
 import shutil
@@ -30,6 +34,11 @@ TMP = tempfile.mkdtemp(prefix="nm-audio-studio-")
 
 
 def wav_bytes(seconds=2.0, sr=24000, freq=220.0):
+    """WAV (بایت).
+    ورودی: seconds = 2.0، sr = 24000، freq = 220.0؛ خروجی: نتیجهٔ getvalue.
+    فراخوانی‌ها: io.BytesIO، buf.getvalue، np.arange، w.setnchannels، w.setsampwidth،
+    w.setframerate.
+    """
     t = np.arange(int(seconds * sr)) / sr
     a = (0.3 * np.sin(2 * np.pi * freq * t)).astype(np.float32)
     buf = io.BytesIO()
@@ -46,12 +55,15 @@ AUDIO_ALL = {"moss": True, "sfx": True, "music": True}
 
 @override_settings(NM_DATA_DIR=Path(TMP), MEDIA_ROOT=TMP, IS_TEST=True, CELERY_TASK_ALWAYS_EAGER=True)
 class AudioStudioTests(TestCase):
+    """گروهِ آزمون‌های «studio صدا» — 20 آزمون."""
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ گروهِ آزمون."""
         super().tearDownClass()
         shutil.rmtree(TMP, ignore_errors=True)
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("audio-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه صدا")
         self.client.force_login(self.owner)
@@ -61,9 +73,17 @@ class AudioStudioTests(TestCase):
 
     # ------------------------------------------------------------------ helpers
     def post(self, **body):
+        """پست.
+        ورودی: **body؛ خروجی: نتیجهٔ post.
+        """
         return self.client.post(self.base + "assets/", body, content_type="application/json")
 
     def complete(self, job, name="speech.wav", seconds=2.0, ok=True, error=""):
+        """متدِ «complete».
+        ورودی: job، name = «speech.wav»، seconds = 2.0، ok = True، error = «».
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: SV.claim، SV.finish، write_bytes، wav_bytes،
+        SV.output_path.
+        """
         claimed = SV.claim(self.node)
         self.assertIsNotNone(claimed)
         self.assertEqual(claimed.pk, job.pk)
@@ -72,6 +92,10 @@ class AudioStudioTests(TestCase):
         SV.finish(job, self.node, ok, error, {"retryable": False} if not ok else {})
 
     def set_audio(self, **audio):
+        """تنظیمِ صدا.
+        ورودی: **audio.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: node.save.
+        """
         caps = dict(self.node.capabilities)
         caps["audio"] = {**AUDIO_ALL, **audio}
         self.node.capabilities = caps
@@ -79,6 +103,7 @@ class AudioStudioTests(TestCase):
 
     # ------------------------------------------------------------------ overview / routing
     def test_overview(self):
+        """آزمون: overview."""
         data = self.client.get(self.base).json()
         self.assertTrue(data["status"]["engines"]["moss"]["ready"])
         self.assertEqual(data["status"]["engines"]["music"]["license"], "MIT")
@@ -92,6 +117,7 @@ class AudioStudioTests(TestCase):
         self.assertTrue(data["music_styles"])
 
     def test_node_messages(self):
+        """آزمون: node messages."""
         self.set_audio(sfx=False)
         msg = self.client.get(self.base).json()["status"]["engines"]["sfx"]["message"]
         self.assertIn("«دانلود»", msg)  # the owner presses a button; no command line
@@ -106,6 +132,7 @@ class AudioStudioTests(TestCase):
 
     # ------------------------------------------------------------------ speech
     def test_moss_speech_end_to_end(self):
+        """آزمون: moss speech end to end."""
         r = self.post(kind="speech", text="سفارش 1250 آماده است", voice="moss:arash", speed=1.0)
         self.assertEqual(r.status_code, 201, r.content)
         a = r.json()
@@ -132,6 +159,7 @@ class AudioStudioTests(TestCase):
         self.assertFalse(path.exists())
 
     def test_failed_node_job_is_reported(self):
+        """آزمون: failed node job is reported."""
         a = self.post(kind="speech", text="سلام", voice="moss:mana").json()
         job = ComputeJob.objects.get(kind="voice.tts")
         job.max_attempts = 1
@@ -142,6 +170,7 @@ class AudioStudioTests(TestCase):
         self.assertIn("نصب نیست", a["error"])
 
     def test_a_failed_take_can_be_made_again_on_the_same_row(self):
+        """آزمون: a failed take can be made again on the same row."""
         a = self.post(kind="speech", text="سلام دوستان چغر", voice="moss:mana", speed=1.1).json()
         self.client.patch(f"{self.base}assets/{a['id']}/", {"saved": True}, content_type="application/json")
         job = ComputeJob.objects.get(kind="voice.tts")
@@ -170,6 +199,7 @@ class AudioStudioTests(TestCase):
         self.assertEqual(done["params"]["speed"], 1.1, "the speed of the first try is kept")
 
     def test_old_moss_failures_are_remade_once_by_themselves_when_a_node_is_online(self):
+        """آزمون: old moss failures are remade once by themselves when a node is online."""
         from apps.content import tasks_audio
 
         err = "MOSS-TTS Persian speech: RuntimeError: expected mat1 and mat2 to have the same dtype, but got: float != struct c10::BFloat16"
@@ -214,6 +244,7 @@ class AudioStudioTests(TestCase):
         self.assertEqual(tasks_audio.sync_waiting_audio(), 0, "nothing left to bring up to date")
 
     def test_a_bad_row_does_not_stop_the_sync_of_the_others(self):
+        """آزمون: a bad row does not stop the sync of the others."""
         from apps.content import tasks_audio
 
         a = self.post(kind="speech", text="سلام یک", voice="moss:mana").json()
@@ -224,6 +255,10 @@ class AudioStudioTests(TestCase):
         calls = []
 
         def flaky(asset):
+            """متدِ «flaky». (تودرتو)
+            ورودی: asset؛ خروجی: نتیجهٔ real.
+            خطا: RuntimeError؛ فراخوانی‌ها: real، RuntimeError.
+            """
             calls.append(asset.pk)
             if len(calls) == 1:
                 raise RuntimeError("boom")
@@ -236,13 +271,18 @@ class AudioStudioTests(TestCase):
         self.assertEqual({a["id"], b["id"]}, set(AudioAsset.objects.values_list("pk", flat=True)))
 
     def test_retry_is_only_for_a_failed_take(self):
+        """آزمون: retry is only for a failed take."""
         a = self.post(kind="speech", text="سلام", voice="moss:mana").json()
         r = self.client.post(f"{self.base}assets/{a['id']}/retry/")
         self.assertEqual(r.status_code, 409)
         self.assertEqual(r.json()["error"]["code"], "not_failed")
 
     def test_piper_speech_is_immediate_and_deduplicated(self):
+        """آزمون: piper speech is immediate and deduplicated."""
         def fake(self_, text, out_path):
+            """ساختگی. (تودرتو)
+            ورودی: self_، text، out_path؛ خروجی: مقدارِ out.
+            """
             out = Path(out_path).with_suffix(".wav")
             out.write_bytes(wav_bytes(1.0, 22050))
             return out
@@ -253,6 +293,7 @@ class AudioStudioTests(TestCase):
         self.assertEqual(a["id"], b["id"], "the same request reuses the same take")
 
     def test_edge_respects_the_data_policy(self):
+        """آزمون: edge respects the data policy."""
         from apps.ai.models import StoreAIPolicy
 
         StoreAIPolicy.objects.update_or_create(store=self.store, defaults={"mode": "LOCAL_ONLY"})
@@ -260,6 +301,7 @@ class AudioStudioTests(TestCase):
         self.assertEqual(r.status_code, 409)
 
     def test_cloned_voice_speech(self):
+        """آزمون: cloned voice speech."""
         voice = ClonedVoice.objects.create(store=self.store, name="صدای من", person="من", consent_text="x",
                                            consent_at=timezone.now(), engine="moss-fa", status="READY", revision=1,
                                            node_voice_id="nm-s-v")
@@ -275,6 +317,7 @@ class AudioStudioTests(TestCase):
 
     # ------------------------------------------------------------------ effects / music
     def test_sfx_from_a_preset_and_a_persian_description(self):
+        """آزمون: sfx from a preset and a persian description."""
         a = self.post(kind="sfx", preset="rain", seconds=45).json()
         job = ComputeJob.objects.get(kind="voice.sfx")
         self.assertIn("rain", job.payload["prompt"])
@@ -287,12 +330,14 @@ class AudioStudioTests(TestCase):
                          "footsteps on a wooden floor")
 
     def test_translation_refuses_rather_than_guesses(self):
+        """آزمون: translation refuses rather than guesses."""
         with patch("apps.ai.services.recorded_json_call", side_effect=RuntimeError("no model")):
             with self.assertRaises(studio.StudioError):
                 studio.to_english("صدای باران", self.store, "sfx")
         self.assertEqual(studio.to_english("rain on a roof", self.store, "sfx"), "rain on a roof")
 
     def test_music_style(self):
+        """آزمون: music style."""
         a = self.post(kind="music", style="persian", seconds=500).json()
         job = ComputeJob.objects.get(kind="voice.music")
         self.assertIn("santur", job.payload["prompt"])
@@ -304,6 +349,7 @@ class AudioStudioTests(TestCase):
 
     @override_settings(NM_AUDIO_DAILY_SECONDS=40)
     def test_daily_allowance(self):
+        """آزمون: daily allowance."""
         self.assertEqual(self.post(kind="music", style="calm", seconds=30).status_code, 201)
         r = self.post(kind="music", style="calm", seconds=30)
         self.assertEqual(r.status_code, 429)
@@ -311,6 +357,7 @@ class AudioStudioTests(TestCase):
 
     # ------------------------------------------------------------------ library
     def test_library_scoping_and_draft_sweep(self):
+        """آزمون: library scoping and draft sweep."""
         a = self.post(kind="sfx", preset="cafe", seconds=5).json()
         AudioAsset.objects.filter(pk=a["id"]).update(created_at=timezone.now() - timedelta(days=2))
         kept = self.post(kind="sfx", preset="city", seconds=5, save=True).json()
@@ -324,6 +371,7 @@ class AudioStudioTests(TestCase):
 
     # ------------------------------------------------------------------ narration + scene sounds
     def test_moss_narrates_with_the_profiles_preset(self):
+        """آزمون: moss narrates with the profiles preset."""
         profile = self.store.profile
         profile.voice_profile = {"gender": "male", "preset": "kaveh"}
         profile.save()
@@ -339,6 +387,9 @@ class AudioStudioTests(TestCase):
         real_wait = SV.wait
 
         def fake_wait(job, timeout_s=None, **kw):
+            """انتظارِ ساختگی. (تودرتو)
+            ورودی: job، timeout_s = None، **kw؛ خروجی: نتیجهٔ real_wait.
+            """
             self.complete(job)
             return real_wait(job, 5, poll=0.01)
         with patch("apps.compute.services.wait", side_effect=fake_wait):
@@ -350,12 +401,16 @@ class AudioStudioTests(TestCase):
         self.assertNotIn("moss", names, "with the node off MOSS is skipped and Edge/Piper read")
 
     def test_scene_sound_from_moss_joins_the_library(self):
+        """آزمون: scene sound from moss joins the library."""
         from services.audio import soundscape
 
         AudioEngine.objects.filter(role="SOUND").exclude(kind="NODE_SFX").update(is_active=False)
         real_wait = SV.wait
 
         def fake_wait(job, timeout_s=None, **kw):
+            """انتظارِ ساختگی. (تودرتو)
+            ورودی: job، timeout_s = None، **kw؛ خروجی: نتیجهٔ real_wait.
+            """
             self.complete(job, "sfx.wav", 6)
             return real_wait(job, 5, poll=0.01)
         work = Path(TMP) / "scape"
@@ -368,6 +423,7 @@ class AudioStudioTests(TestCase):
 
     # ------------------------------------------------------------------ under a finished video (real ffmpeg)
     def test_video_background_mix(self):
+        """آزمون: video background mix."""
         from services.video.ffmpeg import FFMPEG
 
         product = Product.objects.create(store=self.store, name="کفش", price=1000)

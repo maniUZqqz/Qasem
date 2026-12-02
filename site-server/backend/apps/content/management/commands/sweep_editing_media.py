@@ -4,20 +4,32 @@
     python manage.py sweep_editing_media                # remove: a work folder with no video older than 3 days,
                                                         #         an uploaded file no row points at older than 7 days
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Command
+# وابسته به: content.media_cleanup
 from django.core.management.base import BaseCommand
 
 from apps.content import media_cleanup
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py sweep_editing_media — پوشهٔ کاریِ ویدیوهای پاک‌شده و
+    فایل‌های آپلودیِ بی‌صاحب را (فقط قدیمی‌ها) پاک می‌کند.
+    """
     help = "پوشهٔ کاریِ ویدیوهای پاک‌شده و فایل‌های آپلودیِ بی‌صاحب را (فقط قدیمی‌ها) پاک می‌کند."
 
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        """
         parser.add_argument("--dry-run", action="store_true", help="فقط بگو چه چیزی پاک می‌شد")
         parser.add_argument("--work-days", type=float, default=media_cleanup.ORPHAN_WORK_DAYS)
         parser.add_argument("--upload-days", type=float, default=media_cleanup.ORPHAN_UPLOAD_DAYS)
 
     def handle(self, *args, **opts):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        فراخوانی‌ها: media_cleanup.sweep_orphans.
+        """
         report = media_cleanup.sweep_orphans(dry_run=opts["dry_run"], work_days=opts["work_days"], upload_days=opts["upload_days"])
         verb = "پاک می‌شد" if opts["dry_run"] else "پاک شد"
         for item in report["removed"]:

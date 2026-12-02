@@ -1,5 +1,11 @@
 """قالب‌های پست و استوری با شخصیتِ برند (استودیوی تصویر): ۱۰ قالبِ آماده؛ متنِ حباب و کپشن از لحنِ ثبت‌شدهٔ برند می‌آید (یا جمله‌های بی‌ادعای عمومی)
 و همیشه از نگهبانِ ادعا می‌گذرد. هر قالب با ``render_shot`` ساخته می‌شود؛ پس کَش، کتابخانهٔ ادیتورِ عکس و بررسیِ رنگ همان است."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: persona_line، defaults، listing، options_for، render
+# وابسته به: brandchar.models، brandchar.services، mascot.engine، mascot.engine.brand، mascot.engine.compose،
+# mascot.engine.copy_guard، mascot.engine.scenes
+# توسط: brandchar.management.commands.brandchar_chagher، brandchar.views
+# آزمون‌ها: brandchar.tests_api
 from __future__ import annotations
 
 from apps.mascot.engine import compose, copy_guard, scenes
@@ -23,11 +29,18 @@ BY_ID = {t["id"]: t for t in TEMPLATES}
 
 
 def _clean(text: str) -> str:
+    """پاک‌سازی. (داخلی)
+    ورودی: text: str؛ خروجی: str.
+    """
     t = " ".join(str(text or "").split())
     return "" if copy_guard.check_text(t) else t
 
 
 def persona_line(persona: dict | None, situation: str | None, default: str) -> str:
+    """خطِ شخصیتِ برند.
+    ورودی: persona: dict | None، situation: str | None، default: str؛ خروجی: str.
+    فراخوانی‌ها: _clean.
+    """
     if persona:
         if situation == "greeting" and persona.get("greeting"):
             return _clean(persona["greeting"]) or default
@@ -40,6 +53,10 @@ def persona_line(persona: dict | None, situation: str | None, default: str) -> s
 
 
 def defaults(tid: str, persona: dict | None) -> dict:
+    """پیش‌فرض‌ها.
+    ورودی: tid: str، persona: dict | None؛ خروجی: dict.
+    فراخوانی‌ها: persona_line، _clean.
+    """
     t = BY_ID[tid]
     bubble = persona_line(persona, t["bubble"][0], t["bubble"][1]) if t["bubble"][1] or t["bubble"][0] else ""
     cap = t["caption"]
@@ -51,6 +68,10 @@ def defaults(tid: str, persona: dict | None) -> dict:
 
 
 def listing(c: BrandCharacter, persona: dict | None) -> list[dict]:
+    """فهرست.
+    ورودی: c: BrandCharacter، persona: dict | None؛ خروجی: list[dict].
+    فراخوانی‌ها: defaults.
+    """
     out = []
     for t in TEMPLATES:
         s = compose.SIZES[t["size"]]
@@ -63,6 +84,11 @@ def listing(c: BrandCharacter, persona: dict | None) -> list[dict]:
 
 
 def options_for(c: BrandCharacter, tid: str, persona: dict | None, over: dict | None = None) -> dict:
+    """گزینه‌ها برای.
+    ورودی: c: BrandCharacter، tid: str، persona: dict | None، over: dict | None = None؛ خروجی:
+    dict.
+    خطا: KeyError؛ فراخوانی‌ها: defaults، KeyError.
+    """
     t = BY_ID.get(tid)
     if t is None:
         raise KeyError(tid)
@@ -84,6 +110,12 @@ def options_for(c: BrandCharacter, tid: str, persona: dict | None, over: dict | 
 
 
 def render(c: BrandCharacter, user, tid: str, over: dict | None = None) -> tuple[CharacterRender, bool]:
+    """رندر.
+    ورودی: c: BrandCharacter، user، tid: str، over: dict | None = None؛ خروجی:
+    tuple[CharacterRender, bool].
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: S.persona_data، options_for، S.render_shot، S.log_use،
+    row.save.
+    """
     from . import services as S
 
     persona = S.persona_data(c.store)

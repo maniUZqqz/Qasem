@@ -1,5 +1,9 @@
 """نوبت ۶ ادیتور عکس: کارهایی که پردازششان روی سرورِ پردازش است و سرور خاموش است «در صف — منتظرِ سرورِ پردازش» می‌مانند
 (صفِ ماندگارِ apps.compute)، نه شکست. بی شبکه، بی هوشِ مصنوعیِ واقعی."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: QueuedMessageTests، DesignWaitsForNodeTests، SmartOfflineChoiceTests
+# وابسته به: compute.models، photoedit.designer، photoedit.designer.engine، photoedit.models، photoedit.services،
+# photoedit.tests، photoedit.tests_designer
 import time
 from datetime import timedelta
 from unittest import mock
@@ -18,12 +22,17 @@ WAIT = "در صف — منتظرِ سرورِ پردازش"
 
 
 def offline_node(**caps):
+    """گرهٔ آفلاین.
+    ورودی: **caps؛ خروجی: نتیجهٔ create.
+    """
     return ComputeNode.objects.create(name="gpu-off", last_seen=timezone.now() - timedelta(hours=2),
                                       capabilities={"photo": True, "ollama": True} | caps)
 
 
 class QueuedMessageTests(ApiTestBase):
+    """گروهِ آزمون‌های «پیامِ در صف» — 3 آزمون."""
     def test_constants_are_the_shared_persian_text(self):
+        """آزمون: constants are the shared persian text."""
         self.assertEqual(services.WAIT_NODE, WAIT)
         self.assertTrue(services.GENFILL_WAIT_MESSAGE.startswith(WAIT))
         self.assertEqual(services.queued_message(object(), False), WAIT)
@@ -33,6 +42,7 @@ class QueuedMessageTests(ApiTestBase):
             self.assertEqual(services.queued_message(object(), True), "در صف — نفرِ ۲ام")
 
     def test_kit_edit_waits_for_an_offline_node_and_is_not_failed_by_polling(self):
+        """آزمون: kit edit waits for an offline node and is not failed by polling."""
         ids = self.upload(photo(seed=5))
         offline_node()
         r = self.api.post(f"{self.base}/edits/", {"assets": ids, "operations": [{"tool": "kit_auto"}]}, format="json")
@@ -46,17 +56,23 @@ class QueuedMessageTests(ApiTestBase):
         self.assertEqual(job.state, "QUEUED")
 
     def test_analysis_waits_with_the_same_text(self):
+        """آزمون: analysis waits with the same text."""
         ids = self.upload(photo(seed=9))
         r = self.api.post(f"{self.base}/assets/{ids[0]}/analyze/", {}, format="json")
         self.assertEqual(r.json()["asset"]["kit_analysis"]["message"], WAIT)
 
 
 class DesignWaitsForNodeTests(DesignerBase):
+    """گروهِ آزمون‌های «انتظار‌های طراحی برای گره» — 5 آزمون."""
     def new_design(self, asset, **kw):
+        """طراحیِ جدید.
+        ورودی: asset، **kw؛ خروجی: نتیجهٔ create.
+        """
         base = {"prompt": "حراجِ پاییزه برای کفش ورزشی، تخفیف ۳۰ درصد", "quality": "normal", "variants": 1, "use_ai": True}
         return engine.create(self.store, self.owner, asset, base | kw)
 
     def test_ai_design_parks_then_resumes_when_the_node_returns(self):
+        """آزمون: ai design parks then resumes when the node returns."""
         asset = self.asset()
         node = offline_node()
         d = self.new_design(asset)
@@ -95,6 +111,7 @@ class DesignWaitsForNodeTests(DesignerBase):
         self.assertTrue(d.ai["critic"]["used"])
 
     def test_critic_failure_before_any_round_also_waits(self):
+        """آزمون: critic failure before any round also waits."""
         asset = self.asset()
         offline_node()
         d = self.new_design(asset)
@@ -104,6 +121,7 @@ class DesignWaitsForNodeTests(DesignerBase):
         self.assertEqual((d.state, d.message), ("QUEUED", WAIT))
 
     def test_gives_up_after_a_day_and_finishes_without_ai(self):
+        """آزمون: gives up after a day and finishes without ai."""
         asset = self.asset()
         offline_node()
         d = self.new_design(asset)
@@ -116,6 +134,7 @@ class DesignWaitsForNodeTests(DesignerBase):
         self.assertFalse(d.ai["planner"]["used"])
 
     def test_no_wait_without_a_registered_node_or_when_waiting_is_not_allowed(self):
+        """آزمون: no wait without a registered node or when waiting is not allowed."""
         asset = self.asset()
         d = self.new_design(asset)                                   # هیچ سروری ثبت نیست
         with patch_ai(FakeVision(RuntimeError("a"), RuntimeError("b"))):
@@ -131,6 +150,7 @@ class DesignWaitsForNodeTests(DesignerBase):
         self.assertEqual(PhotoDesign.objects.filter(state="QUEUED").count(), 0)
 
     def test_online_node_never_parks(self):
+        """آزمون: online node never parks."""
         asset = self.asset()
         self.node()
         d = self.new_design(asset)
@@ -144,12 +164,17 @@ class SmartOfflineChoiceTests(ApiTestBase):
     """«ویرایش با دستور» وقتی سرورِ پردازش خاموش است: کاربر انتخاب می‌کند (هوشِ سادهٔ سایت یا در صف بماند)؛ «به‌خاطر بسپار» در تنظیمات."""
 
     def post(self, **kw):
+        """پست.
+        ورودی: **kw؛ خروجی: نتیجهٔ post.
+        فراخوانی‌ها: self.upload، api.post، photo.
+        """
         ids = self.upload(photo(seed=3))
         body = {"assets": ids, "recipe": "smart", "operations": [{"tool": "kit_smart", "params": {"goal": "گرم و روشن"}},
                                                                   {"tool": "export", "params": {"format": "jpeg", "quality": 92}}]} | kw
         return self.api.post(f"{self.base}/edits/", body, format="json")
 
     def test_offline_asks_first_and_creates_nothing(self):
+        """آزمون: offline asks first and creates nothing."""
         offline_node()
         r = self.post()
         self.assertEqual(r.status_code, 409, r.content)
@@ -159,6 +184,7 @@ class SmartOfflineChoiceTests(ApiTestBase):
         self.assertEqual(PhotoEdit.objects.count(), 0)
 
     def test_queue_choice_waits_durably_for_the_node(self):
+        """آزمون: queue choice waits durably for the node."""
         offline_node()
         r = self.post(smart_offline="queue")
         self.assertEqual(r.status_code, 201, r.content)
@@ -170,6 +196,7 @@ class SmartOfflineChoiceTests(ApiTestBase):
         self.assertTrue(e.stats["smart"]["pending"])
 
     def test_site_choice_uses_the_light_site_path_without_a_compute_job(self):
+        """آزمون: site choice uses the light site path without a compute job."""
         offline_node()
         with patch_ai(FakeVision(RuntimeError("down"))):
             r = self.post(smart_offline="site")
@@ -180,6 +207,7 @@ class SmartOfflineChoiceTests(ApiTestBase):
         self.assertEqual(e.compute_job, "")
 
     def test_remember_stores_the_choice_and_later_runs_do_not_ask(self):
+        """آزمون: remember stores the choice and later runs do not ask."""
         offline_node()
         r = self.post(smart_offline="queue", remember=True)
         self.assertEqual(r.status_code, 201, r.content)
@@ -193,6 +221,7 @@ class SmartOfflineChoiceTests(ApiTestBase):
         self.assertEqual(self.post().status_code, 409)
 
     def test_a_working_node_never_asks_and_other_tools_never_ask(self):
+        """آزمون: a working node never asks and other tools never ask."""
         self.node()
         self.assertEqual(self.post().status_code, 201)
         offline_node()

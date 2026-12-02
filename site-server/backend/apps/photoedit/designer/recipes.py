@@ -5,6 +5,12 @@
 
 نام‌های فارسیِ مرحله‌ها (title/why) همان چیزی است که کاربر در پنل می‌بیند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: parse_prompt، infer_recipe، merged_copy، auto_grade، product_ad، story، catalog_white، sale_banner و 6
+# مورد دیگر
+# وابسته به: photoedit.designer.colorx، photoedit.designer.grid، photoedit.designer.typo
+# توسط: photoedit.batch، photoedit.designer.ai، photoedit.designer.engine، photoedit.views_designer
+# آزمون‌ها: photoedit.tests_designer، photoedit.tests_r4
 from __future__ import annotations
 
 import math
@@ -17,6 +23,11 @@ CUTOUT_RECIPES = ("product_ad", "story", "catalog_white", "price_tag")
 
 
 def _s(tool: str, sid: str, title: str, why: str = "", **params) -> dict:
+    """تابعِ «s». (داخلی)
+    ورودی: tool: str، sid: str، title: str، why: str = «»، **params؛ خروجی: dict.
+    برمی‌گرداند: {'id': sid, 'tool': tool, 'title': title, 'why': why, 'on': True, 'params':
+    params}
+    """
     return {"id": sid, "tool": tool, "title": title, "why": why, "on": True, "params": params}
 
 
@@ -28,6 +39,10 @@ _QUOTE = re.compile(r"[«\"“]([^»\"”]{2,60})[»\"”]")
 
 
 def _clean_title(t: str | None) -> str:
+    """پاک‌سازیِ عنوان. (داخلی)
+    ورودی: t: str | None؛ خروجی: str.
+    فراخوانی‌ها: re.fullmatch.
+    """
     t = (t or "").strip()
     if not t or re.fullmatch(r"(?i)(img|dsc|pxl|photo|image|screenshot)?[-_ ]?\d[\w\- ]*", t) or re.fullmatch(r"[A-Za-z0-9_\-. ]+", t):
         return ""
@@ -64,6 +79,9 @@ def parse_prompt(prompt: str) -> dict:
 
 
 def infer_recipe(prompt: str) -> str | None:
+    """دستورِ ساختِ infer.
+    ورودی: prompt: str؛ خروجی: str | None.
+    """
     p = str(prompt or "")
     for words, key in ((("قبل و بعد", "قبل‌وبعد", "قبل/بعد"), "before_after"), (("تخفیف", "حراج", "فروش ویژه", "off"), "sale_banner"),
                        (("جدید", "رونمایی", "تازه", "اولین"), "new_arrival"), (("کاتالوگ", "پس‌زمینه سفید", "پس زمینه سفید", "فروشگاهی"), "catalog_white"),
@@ -127,15 +145,28 @@ def _fmt_defaults(fmt: str, bottom_row: bool = True) -> dict:
 
 
 def _headline_fonts(variation: int) -> tuple[str, int]:
+    """فونت‌های headline. (داخلی)
+    ورودی: variation: int؛ خروجی: tuple[str, int].
+    برمی‌گرداند: (('estedad', 800), ('lalezar', 400), ('vazirmatn', 800))[variation % 3]
+    """
     return (("estedad", 800), ("lalezar", 400), ("vazirmatn", 800))[variation % 3]
 
 
 def _title_role(text: str) -> str:
+    """نقشِ عنوان. (داخلی)
+    ورودی: text: str؛ خروجی: str.
+    برمی‌گرداند: 'hero' if len (text) <= 14 else 'title'
+    """
     return "hero" if len(text) <= 14 else "title"
 
 
 def _text_steps(cp: dict, cls: str, *, variation: int, slot: str, with_cta: bool = True, align: str = "center", v: str = "start",
                 role: str | None = None, ids=("h", "s")) -> list[dict]:
+    """مراحلِ متن. (داخلی)
+    ورودی: cp: dict، variation: int، slot: str، with_cta: bool = True، align: str = «center»، v:
+    str = «start»، role: str | None = None، …؛ خروجی: list[dict].
+    فراخوانی‌ها: _headline_fonts، _s، _title_role.
+    """
     out: list[dict] = []
     font, weight = _headline_fonts(variation)
     if cp["headline"]:
@@ -148,10 +179,17 @@ def _text_steps(cp: dict, cls: str, *, variation: int, slot: str, with_cta: bool
 
 
 def _grade(an, mood, scope="auto", pop=1.0, **extra) -> dict:
+    """تصحیح رنگ. (داخلی)
+    ورودی: an، mood، scope = «auto»، pop = 1.0، **extra؛ خروجی: dict.
+    """
     return _s("grade", "g", "نور و رنگ", "تنظیمِ خودکارِ نور و رنگ از روی اندازه‌گیریِ همین عکس", adjust=auto_grade(an, mood, pop=pop), scope=scope, **extra)
 
 
 def product_ad(b: dict) -> dict:
+    """تبلیغِ محصول.
+    ورودی: b: dict؛ خروجی: dict.
+    فراخوانی‌ها: grid.class_of، _fmt_defaults، _text_steps، _s، _grade.
+    """
     fmt, an, cp, var = b["format"], b["an"], b["copy"], b["variation"]
     cls = grid.class_of(fmt)
     mood = b["mood"]
@@ -192,6 +230,10 @@ def product_ad(b: dict) -> dict:
 
 
 def story(b: dict) -> dict:
+    """استوری.
+    ورودی: b: dict؛ خروجی: dict.
+    فراخوانی‌ها: product_ad.
+    """
     b = dict(b, format="story")
     plan = product_ad(b)
     plan["recipe"] = "story"
@@ -200,6 +242,10 @@ def story(b: dict) -> dict:
 
 
 def catalog_white(b: dict) -> dict:
+    """سفیدِ فهرست.
+    ورودی: b: dict؛ خروجی: dict.
+    فراخوانی‌ها: _s، _grade.
+    """
     fmt, an, var = b["format"], b["an"], b["variation"]
     steps = [_s("frame", "f", "قابِ خروجی", "قابِ فروشگاه/کاتالوگ", format=fmt, fit="cover", focus="smart")]
     if b["can_cutout"]:
@@ -218,6 +264,10 @@ def catalog_white(b: dict) -> dict:
 
 
 def sale_banner(b: dict) -> dict:
+    """تابعِ «sale banner».
+    ورودی: b: dict؛ خروجی: dict.
+    فراخوانی‌ها: grid.class_of، _headline_fonts، _s، _grade، typo.fa_digits.
+    """
     fmt, an, cp, var = b["format"], b["an"], b["copy"], b["variation"]
     cls = grid.class_of(fmt)
     mood = b["mood"] if b["mood"] != "auto" else "vibrant"
@@ -249,6 +299,10 @@ def sale_banner(b: dict) -> dict:
 
 
 def new_arrival(b: dict) -> dict:
+    """arrival جدید.
+    ورودی: b: dict؛ خروجی: dict.
+    فراخوانی‌ها: grid.class_of، _headline_fonts، _s، _grade، _title_role.
+    """
     fmt, an, cp, var = b["format"], b["an"], b["copy"], b["variation"]
     cls = grid.class_of(fmt)
     mood = b["mood"] if b["mood"] != "auto" else ("elegant", "light", "dark")[var % 3]
@@ -270,6 +324,10 @@ def new_arrival(b: dict) -> dict:
 
 
 def price_tag(b: dict) -> dict:
+    """برچسبِ قیمت.
+    ورودی: b: dict؛ خروجی: dict.
+    فراخوانی‌ها: grid.class_of، _s، _grade، _headline_fonts، typo.fa_digits.
+    """
     fmt, an, cp, var = b["format"], b["an"], b["copy"], b["variation"]
     cls = grid.class_of(fmt)
     mood = b["mood"] if b["mood"] != "auto" else "vibrant"
@@ -296,6 +354,10 @@ def price_tag(b: dict) -> dict:
 
 
 def before_after(b: dict) -> dict:
+    """پیش از پس از.
+    ورودی: b: dict؛ خروجی: dict.
+    فراخوانی‌ها: _s، _grade.
+    """
     fmt, an, var = b["format"], b["an"], b["variation"]
     mood = b["mood"] if b["mood"] != "auto" else "light"
     steps = [_s("frame", "f", "قابِ خروجی", f"اندازهٔ {grid.FORMAT_FA.get(fmt, fmt)}", format=fmt, fit="cover", focus="smart"),
@@ -307,6 +369,10 @@ def before_after(b: dict) -> dict:
 
 
 def caption(b: dict) -> dict:
+    """زیرنویس.
+    ورودی: b: dict؛ خروجی: dict.
+    فراخوانی‌ها: _s، _grade، _headline_fonts، _text_steps، grid.class_of.
+    """
     fmt, an, cp, var = b["format"], b["an"], b["copy"], b["variation"]
     mood = b["mood"]
     steps = [_s("frame", "f", "قابِ خروجی", f"اندازهٔ {grid.FORMAT_FA.get(fmt, fmt)}", format=fmt, fit="cover", focus="smart"),
@@ -339,6 +405,9 @@ RECIPES = {
 
 
 def ui_list() -> list[dict]:
+    """رابط (فهرست).
+    خروجی: list[dict].
+    """
     return [{"key": k, "title": v["title"], "help": v["help"], "format": v["format"], "fields": v["fields"]} for k, v in RECIPES.items()]
 
 

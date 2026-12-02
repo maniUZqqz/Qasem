@@ -11,6 +11,11 @@
   {"op":"add_scene","at":2,"scene":{...}} · {"op":"remove_scene","index":2} · {"op":"move_scene","from":1,"to":3} · {"op":"duplicate_scene","index":1}
   {"op":"split_scene","index":1}                                      صحنهٔ پرآیتم را به دو صحنه (نیمهٔ اول/دوم) می‌شکند
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: PatchError، split_scene، apply_patch، diff_summary، rules_patch
+# وابسته به: motion.catalog، motion.components، motion.motionlib، motion.specs
+# توسط: motion.ai، motion.critique، motion.plans، motion.promptkit، motion.qa، motion.views_v2
+# آزمون‌ها: motion.tests_patch، motion.tests_plan، motion.tests_qa
 from __future__ import annotations
 
 import colorsys
@@ -31,6 +36,10 @@ class PatchError(ValueError):
 # ───────────────────────────────────────────── مسیر
 
 def _parts(path: str) -> list:
+    """بخش‌ها. (داخلی)
+    ورودی: path: str؛ خروجی: list.
+    خطا: PatchError؛ فراخوانی‌ها: PatchError، re.fullmatch.
+    """
     if not isinstance(path, str) or not path.strip("/"):
         raise PatchError("مسیرِ تغییر خالی است.")
     out: list = []
@@ -42,6 +51,10 @@ def _parts(path: str) -> list:
 
 
 def _walk(root, parts: list, create: bool):
+    """پیمایش. (داخلی)
+    ورودی: root، parts: list، create: bool؛ خروجی: مقدارِ cur.
+    خطا: PatchError؛ فراخوانی‌ها: PatchError.
+    """
     cur = root
     for i, p in enumerate(parts[:-1]):
         nxt = parts[i + 1]
@@ -61,6 +74,9 @@ def _walk(root, parts: list, create: bool):
 
 
 def _get(root, parts: list, default=None):
+    """گرفتن. (داخلی)
+    ورودی: root، parts: list، default = None؛ خروجی: مقدارِ default | مقدارِ cur.
+    """
     cur = root
     for p in parts:
         if isinstance(p, int):
@@ -75,6 +91,10 @@ def _get(root, parts: list, default=None):
 
 
 def _set(root, parts: list, value) -> None:
+    """تنظیم. (داخلی)
+    ورودی: root، parts: list، value.
+    خطا: PatchError؛ فراخوانی‌ها: _walk، PatchError.
+    """
     cur = _walk(root, parts, True)
     last = parts[-1]
     if isinstance(last, int):
@@ -91,6 +111,10 @@ def _set(root, parts: list, value) -> None:
 
 
 def _remove(root, parts: list) -> None:
+    """برداشتن. (داخلی)
+    ورودی: root، parts: list.
+    فراخوانی‌ها: _walk.
+    """
     cur = _walk(root, parts, False)
     last = parts[-1]
     if isinstance(last, int):
@@ -103,6 +127,10 @@ def _remove(root, parts: list) -> None:
 # ───────────────────────────────────────────── عملیات
 
 def _idx(plan: dict, v, name="index") -> int:
+    """اندیس. (داخلی)
+    ورودی: plan: dict، v، name = «index»؛ خروجی: int.
+    خطا: PatchError؛ فراخوانی‌ها: PatchError.
+    """
     try:
         i = int(v)
     except (TypeError, ValueError):
@@ -142,6 +170,10 @@ def split_scene(sc: dict) -> list:
 
 
 def _apply_one(plan: dict, op: dict) -> None:
+    """اعمالِ یک. (داخلی)
+    ورودی: plan: dict، op: dict.
+    خطا: PatchError؛ فراخوانی‌ها: _set، _parts، copy.deepcopy، _remove، _get، PatchError.
+    """
     kind = op.get("op")
     if kind == "set":
         _set(plan, _parts(op.get("path")), copy.deepcopy(op.get("value")))
@@ -216,6 +248,10 @@ def apply_patch(spec: dict, ops, *, max_total: float = specs.MAX_TOTAL_S_NODE, n
 
 
 def _strip(s: dict) -> dict:
+    """حذفِ حاشیه از. (داخلی)
+    ورودی: s: dict؛ خروجی: dict.
+    برمی‌گرداند: {k: v for (k, v) in s.items () if k not in ('total_s', 'safe')}
+    """
     return {k: v for k, v in s.items() if k not in ("total_s", "safe")}
 
 
@@ -248,6 +284,9 @@ STYLE_ALIAS = {}
 
 
 def _norm(t: str) -> str:
+    """نرمال‌سازی. (داخلی)
+    ورودی: t: str؛ خروجی: str.
+    """
     t = (t or "").translate(_FA_DIGITS)
     t = t.replace("ي", "ی").replace("ك", "ک").replace("‌", " ").replace("‍", "")
     t = re.sub(r"[ً-ٟ]", "", t)
@@ -273,6 +312,10 @@ def _targets(text: str, n: int) -> list:
 
 
 def _warm(hexc: str, amount: float) -> str:
+    """گرم. (داخلی)
+    ورودی: hexc: str، amount: float؛ خروجی: str.
+    فراخوانی‌ها: colorsys.rgb_to_hsv، colorsys.hsv_to_rgb.
+    """
     r, g, b = (int(hexc[i:i + 2], 16) / 255 for i in (1, 3, 5))
     h, s, v = colorsys.rgb_to_hsv(r, g, b)
     # گرم‌تر = نزدیک‌شدن به رنگ‌مایهٔ ۰٫۰۸ (نارنجی)؛ سردتر = ۰٫۵۵ (آبیِ فیروزه‌ای)
@@ -296,6 +339,9 @@ def rules_patch(text: str, plan: dict) -> dict:
     ids = tg or list(range(n))
 
     def per(fn):
+        """برای هر. (تودرتو)
+        ورودی: fn.
+        """
         for i in ids:
             fn(i)
 
@@ -382,6 +428,9 @@ def rules_patch(text: str, plan: dict) -> dict:
 
 
 def _brand_accent(plan: dict) -> str:
+    """رنگ تأکیدِ برند. (داخلی)
+    ورودی: plan: dict؛ خروجی: str.
+    """
     cols = (plan.get("brand") or {}).get("colors") or []
     if cols:
         return cols[0]

@@ -4,6 +4,8 @@
 
 ستون‌ها یکی‌اند (همان مدل‌ها)؛ شناسه‌ها حفظ می‌شوند؛ مالکِ پروژه‌ها خالی می‌ماند (کاربرانِ قدیمی وارد نمی‌شوند).
 فایل‌های کارها (jobs/<uid>/…) و آپلودها باید در UP3D_DATA_DIR باشند (پوشهٔ data ی قدیمی را همان‌جا بگذارید)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Command
 import sqlite3
 
 from django.core.management.base import BaseCommand
@@ -14,10 +16,19 @@ DROP_COLUMNS = {'project': {'owner_id'}, 'upload': {'owner_id'}}
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py up3d_import_legacy."""
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        کار: parser.add_argument ('--db', required=True)
+        """
         parser.add_argument('--db', required=True)
 
     def handle(self, *a, **o):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        اثر: داخلِ تراکنش؛ فراخوانی‌ها: sqlite3.connect، transaction.atomic، connection.cursor،
+        cur.execute، fetchall، cur.fetchall.
+        """
         old = sqlite3.connect(o['db'])
         old.row_factory = sqlite3.Row
         with transaction.atomic(), connection.cursor() as cur:

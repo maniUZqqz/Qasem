@@ -8,6 +8,11 @@
 و در ۱۲ ساعتِ اخیر کمتر از ۲ بار ناموفق شده، وقتی گرهٔ دارایِ Ollama روشن است دوباره صف می‌شود — هر دقیقه حداکثر یکی، و هیچ‌وقت بیش از ۲ تحلیلِ زنده هم‌زمان.
 محصولی که هرگز تحلیل نخواسته (فروشگاهِ تازه‌واردِ پر از محصول) به این روش خودکار تحلیل نمی‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: orphaned_products، live_count، requeue_analysis، tick
+# وابسته به: ai.models، ai.tasks، compute.services، jobs.models، jobs.services، products.models
+# توسط: compute.tasks
+# آزمون‌ها: compute.tests_tonight
 from __future__ import annotations
 
 import logging
@@ -26,6 +31,9 @@ FAIL_WINDOW = timedelta(hours=12)
 
 
 def _live_states():
+    """آمار‌های زنده. (داخلی)
+    خروجی: tuple (4 مقدار).
+    """
     from apps.jobs.models import Job
 
     return (Job.State.QUEUED, Job.State.PROCESSING, Job.State.PREVIEW, Job.State.WAITING_APPROVAL)
@@ -64,6 +72,9 @@ def orphaned_products(limit: int = 20) -> list:
 
 
 def live_count() -> int:
+    """تعدادِ زنده.
+    خروجی: int.
+    """
     from apps.jobs.models import Job
 
     return Job.objects.filter(type=Job.Type.PRODUCT_ANALYSIS, state__in=_live_states()).count()
@@ -95,6 +106,10 @@ def requeue_analysis(limit: int = 1) -> int:
 
 
 def tick() -> dict:
+    """یک نوبتِ.
+    خروجی: dict.
+    فراخوانی‌ها: requeue_analysis، logger.exception.
+    """
     out: dict = {}
     try:
         out["analysis"] = requeue_analysis()

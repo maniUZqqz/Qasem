@@ -4,6 +4,11 @@
 حالتِ ترکیب، پنهان‌بودن، نامِ یونیکد (luni). نمی‌خواند: لایهٔ تنظیم، متنِ قابل‌ویرایش، شیءِ هوشمند، سبکِ لایه، ماسکِ لایه (فقط پیکسلِ لایه می‌آید)،
 CMYK/Lab، PSB. گروه‌ها صاف می‌شوند (فرزندان می‌مانند). هر چیزِ نخوانده در ``notes`` گزارش می‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: PsdReadError، PsdLayerIn، PsdDoc، unpackbits، read_psd_full
+# وابسته به: photoedit.psd
+# توسط: photoedit.psd_import، photoedit.views_matting
+# آزمون‌ها: photoedit.tests_r8_psd
 from __future__ import annotations
 
 import struct
@@ -25,6 +30,7 @@ class PsdReadError(ValueError):
 
 @dataclass
 class PsdLayerIn:
+    """ساختارِ داده (dataclass) «لایهٔ PSD در»؛ فیلدها: name، x، y، rgba، opacity، blend، visible."""
     name: str
     x: int
     y: int
@@ -36,6 +42,7 @@ class PsdLayerIn:
 
 @dataclass
 class PsdDoc:
+    """ساختارِ داده (dataclass) «سندِ PSD»؛ فیلدها: size، layers، merged، notes."""
     size: tuple[int, int]
     layers: list[PsdLayerIn]
     merged: np.ndarray | None        # (H, W, 3) uint8
@@ -94,6 +101,10 @@ def _plane(raw: bytes, p: int, h: int, w: int, depth: int, comp: int, end: int) 
 
 
 def _unicode_name(extra: bytes) -> str | None:
+    """نامِ unicode. (داخلی)
+    ورودی: extra: bytes؛ خروجی: str | None.
+    فراخوانی‌ها: extra.find، struct.unpack.
+    """
     i = extra.find(b"8BIMluni")
     if i < 0:
         return None
@@ -117,6 +128,11 @@ def _section_kind(extra: bytes) -> int:
 
 
 def read_psd_full(raw: bytes) -> PsdDoc:
+    """خواندنِ PSD کامل.
+    ورودی: raw: bytes؛ خروجی: PsdDoc.
+    خطا: PsdReadError؛ فراخوانی‌ها: struct.unpack، PsdDoc، PsdReadError، np.stack،
+    _section_kind، _unicode_name.
+    """
     if raw[:4] != b"8BPS":
         raise PsdReadError("این فایل PSD نیست.")
     try:

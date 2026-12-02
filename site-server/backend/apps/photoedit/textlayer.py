@@ -7,6 +7,13 @@
 * اگر libraqm نباشد، مثلِ ``services.imaging.text_overlay`` با arabic_reshaper + python-bidi شکل داده می‌شود.
 * فاصلهٔ حروف: متنِ لاتین ⇐ حرف‌به‌حرف؛ متنِ فارسی ⇐ فقط بینِ کلمه‌ها (اتصالِ حروف هرگز شکسته نمی‌شود).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: warp_params، warp_extra، warp_tile، font_files، font_path، font_path_for، is_rtl_text، wrap_lines و 6 مورد
+# دیگر
+# وابسته به: photoedit.fontreg، photoedit.paths، services.imaging، services.imaging.text_overlay
+# توسط: design_studio.fonts، design_studio.outline، design_studio.typeset، photoedit.designer.qa،
+# photoedit.designer.typo، photoedit.effects، photoedit.layers و 3 مورد دیگر
+# آزمون‌ها: photoedit.tests_designer، photoedit.tests_pro، photoedit.tests_r6_text، photoedit.tests_r8_text
 from __future__ import annotations
 
 import math
@@ -90,6 +97,10 @@ def font_files() -> dict[int, str]:
 
 
 def font_path(weight: int) -> str:
+    """مسیرِ فونت.
+    ورودی: weight: int؛ خروجی: str.
+    خطا: tov.OverlayError؛ فراخوانی‌ها: font_files، tov.OverlayError.
+    """
     files = font_files()
     if not files:
         raise tov.OverlayError("هیچ فونتِ فارسی روی سرور پیدا نشد.")
@@ -110,10 +121,18 @@ def font_path_for(key, weight: int) -> str:
 
 @lru_cache(maxsize=64)
 def _font(path: str, size: float):
+    """فونت. (داخلی، نتیجه کَش می‌شود)
+    ورودی: path: str، size: float؛ خروجی: نتیجهٔ truetype.
+    برمی‌گرداند: ImageFont.truetype (path, max (4.0, size))
+    """
     return ImageFont.truetype(path, max(4.0, size))
 
 
 def is_rtl_text(text: str) -> bool:
+    """آیا «راست‌به‌چپ متن» برقرار است؟
+    ورودی: text: str؛ خروجی: bool.
+    فراخوانی‌ها: unicodedata.bidirectional.
+    """
     for ch in text:
         bidi = unicodedata.bidirectional(ch)
         if bidi in ("R", "AL"):
@@ -124,12 +143,19 @@ def is_rtl_text(text: str) -> bool:
 
 
 def _kw(rtl: bool) -> dict:
+    """تابعِ «kw». (داخلی)
+    ورودی: rtl: bool؛ خروجی: dict.
+    """
     if HAS_RAQM:
         return {"direction": "rtl" if rtl else "ltr", "language": "fa" if rtl else "en"}
     return {}
 
 
 def _shape(text: str, rtl: bool) -> str:
+    """شکل. (داخلی)
+    ورودی: text: str، rtl: bool؛ خروجی: str.
+    فراخوانی‌ها: tov.shape_rtl.
+    """
     if HAS_RAQM or not text:
         return text
     if rtl:
@@ -138,6 +164,9 @@ def _shape(text: str, rtl: bool) -> str:
 
 
 def _len(draw: ImageDraw.ImageDraw, text: str, font, rtl: bool) -> float:
+    """طول. (داخلی)
+    ورودی: draw: ImageDraw.ImageDraw، text: str، font، rtl: bool؛ خروجی: float.
+    """
     if not text:
         return 0.0
     return float(draw.textlength(_shape(text, rtl), font=font, **_kw(rtl)))
@@ -165,6 +194,9 @@ def wrap_lines(draw, text: str, font, max_w: float) -> list[str]:
 
 
 def _hex(c: str, alpha: int = 255) -> tuple[int, int, int, int]:
+    """هگز. (داخلی)
+    ورودی: c: str، alpha: int = 255؛ خروجی: tuple[int, int, int, int].
+    """
     c = c.lstrip("#")
     return int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16), max(0, min(255, int(alpha)))
 

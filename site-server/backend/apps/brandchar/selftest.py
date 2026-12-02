@@ -3,6 +3,12 @@
 ``run_engine`` شخصیتِ «مربیِ چغر» (رنگ‌های برندِ چغر و یک لوگوی ساختگی) را در هر چهار سبک × ژست‌ها × چهار اندازه می‌کشد (فقط شخصیت روی بومِ شفاف) و می‌سنجد
 خالی نیست و همهٔ رنگ‌های امضا دیده می‌شود. ``node_spec`` / ``check_node_image`` کارِ واقعیِ کوچکِ ``brandchar.render`` را برای گره می‌سازند و خروجی‌اش را می‌سنجند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: chagher_doc، run_engine، node_spec، check_node_image
+# وابسته به: brandchar.ai_render، brandchar.engine، brandchar.engine.doc، brandchar.engine.render، brandchar.services،
+# mascot، mascot.engine و 2 مورد دیگر
+# توسط: brandchar.management.commands.brandchar_selftest
+# آزمون‌ها: brandchar.tests_api، brandchar.tests_engine، compute.selftests.brandchar
 from __future__ import annotations
 
 import io
@@ -23,12 +29,20 @@ SIZE_KEYS = R.SIZE_KEYS
 
 
 def chagher_doc(style: str = "flat") -> dict:
+    """سندِ چغر.
+    ورودی: style: str = «flat»؛ خروجی: dict.
+    """
     from . import services as S
 
     return S.new_doc("coach", CHAGHER_COLOURS, "مربی چغر", style=style, logo=True)
 
 
 def run_engine(*, styles: tuple[str, ...] | None = None, pose_list: tuple[str, ...] | None = None, sizes: tuple[str, ...] | None = None, min_px: float = R.MIN_PX) -> dict:
+    """اجرای موتور.
+    ورودی: styles: tuple[str, ...] | None = None، pose_list: tuple[str, ...] | None = None،
+    sizes: tuple[str, ...] | None = None، min_px: float = R.MIN_PX؛ خروجی: dict.
+    فراخوانی‌ها: MST.synthetic_logo، R.grid، chagher_doc.
+    """
     t0 = time.time()
     styles = tuple(styles or D.STYLES)
     logo = MST.synthetic_logo()
@@ -54,6 +68,11 @@ def node_spec() -> dict:
 
 
 def check_node_image(raw: bytes) -> tuple[bool, str]:
+    """بررسیِ تصویرِ گره.
+    ورودی: raw: bytes؛ خروجی: tuple[bool, str].
+    فراخوانی‌ها: chagher_doc، ai_render.key_background، R.sticker، ai_render.consistency،
+    convert، MST.synthetic_logo.
+    """
     if not raw or len(raw) < 4000:
         return False, "تصویر خالی یا خیلی کوچک است (%d بایت)" % len(raw or b"")
     try:

@@ -13,6 +13,11 @@
     POST   stores/<id>/motion/plans/<pk>/critique/         نقدِ بصری (پس‌زمینه؛ مدل نبود ⇒ منتظر و خودکار)
     POST   stores/<id>/motion/plans/<pk>/render/           {quality?, target?, qa?, critique?, title?} ⇒ رندر از همین طرح
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: LibraryView، SoundView، PlansView، PlanView، PlanActionView، component_thumb
+# وابسته به: ai.models، motion.ai، motion.assets، motion.catalog، motion.components، motion.models، motion.motionlib و
+# 10 مورد دیگر
+# توسط: motion.urls
 from __future__ import annotations
 
 import logging
@@ -40,9 +45,14 @@ COMPONENT_THUMBS = Path(__file__).resolve().parent / "thumbs" / "components"
 
 
 class LibraryView(APIView):
+    """نمای API «کتابخانه»؛ مسیر: /api/v1/motion/library/؛ متدها: GET؛ دسترسی: IsAuthenticated."""
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        """پاسخ به درخواستِ GET — /api/v1/motion/library/.
+        خروجی: Response.
+        فراخوانی‌ها: Response، components.public_list.
+        """
         return Response({
             "components": components.public_list(), "groups": components.GROUP_LABELS,
             "eases": [{"id": k, "name": v} for k, v in motionlib.EASES.items()], "springs": [{"id": k, "name": v} for k, v in motionlib.SPRINGS.items()],
@@ -58,6 +68,10 @@ class LibraryView(APIView):
 
 @require_GET
 def component_thumb(request, cid: str):
+    """بندانگشتیِ مؤلفه.
+    ورودی: request، cid: str؛ خروجی: مقدارِ resp.
+    خطا: Http404؛ فراخوانی‌ها: FileResponse.
+    """
     if cid not in components.COMPONENTS:
         raise Http404
     p = COMPONENT_THUMBS / f"{cid}.jpg"
@@ -74,6 +88,10 @@ class SoundView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/motion/sound/.
+        خروجی: Response.
+        مدل‌ها: AudioAsset؛ فراخوانی‌ها: _store، Response، studio.voices.
+        """
         store = _store(request, store_id, write=False)
         voices, music, note = [], [], ""
         try:
@@ -95,9 +113,16 @@ class SoundView(APIView):
 
 
 class PlansView(APIView):
+    """نمای API «برنامه‌ها»؛ مسیر: /api/v1/stores/<int:store_id>/motion/plans/؛ متدها: GET، POST؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/motion/plans/.
+        خروجی: Response.
+        مدل‌ها: MotionPlan؛ فراخوانی‌ها: _store، Response.
+        """
         store = _store(request, store_id, write=False)
         rows = MotionPlan.objects.filter(store=store).annotate(n_renders=Count("renders")).order_by("-updated_at")[:60]
         return Response({"plans": [{"id": p.pk, "title": p.title, "updated_at": p.updated_at.isoformat(), "rev": p.cursor, "style": p.spec.get("style"),
@@ -105,6 +130,11 @@ class PlansView(APIView):
                                     "renders": p.n_renders} for p in rows]})
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/motion/plans/.
+        خروجی: Response | نتیجهٔ _err.
+        مدل‌ها: MotionPlan؛ فراخوانی‌ها: _store، Response، plans._clean، plans.create،
+        plans._same، _err.
+        """
         store = _store(request, store_id)
         try:
             # the same untouched draft (rev 1, identical plan) is returned instead of piling up copies: every visit to the page used to leave one behind
@@ -120,19 +150,34 @@ class PlansView(APIView):
 
 
 class PlanView(APIView):
+    """نمای API «برنامه»؛ مسیر: /api/v1/stores/<int:store_id>/motion/plans/<int:pk>/؛ متدها: GET،
+    PUT، DELETE؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def _plan(self, request, store_id, pk, write):
+        """برنامه. (داخلی)
+        ورودی: request، store_id، pk، write؛ خروجی: tuple (2 مقدار).
+        """
         store = _store(request, store_id, write=write)
         return store, MotionPlan.objects.filter(pk=pk, store=store).select_related("store").first()
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/motion/plans/<int:pk>/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: self._plan، Response، _err، plans.plan_dict.
+        """
         _, plan = self._plan(request, store_id, pk, False)
         if plan is None:
             return _err("پیدا نشد.", "not_found", status.HTTP_404_NOT_FOUND)
         return Response({"plan": plans.plan_dict(plan)})
 
     def put(self, request, store_id, pk):
+        """پاسخ به درخواستِ PUT — /api/v1/stores/<int:store_id>/motion/plans/<int:pk>/.
+        خروجی: نتیجهٔ _err | Response.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: self._plan، Response، _err، specs.normalize_spec،
+        plans.commit، plan.save.
+        """
         _, plan = self._plan(request, store_id, pk, True)
         if plan is None:
             return _err("پیدا نشد.", "not_found", status.HTTP_404_NOT_FOUND)
@@ -148,6 +193,10 @@ class PlanView(APIView):
         return Response({"plan": plans.plan_dict(plan), "notes": notes})
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE — /api/v1/stores/<int:store_id>/motion/plans/<int:pk>/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: self._plan، plan.delete، Response، _err.
+        """
         _, plan = self._plan(request, store_id, pk, True)
         if plan is None:
             return _err("پیدا نشد.", "not_found", status.HTTP_404_NOT_FOUND)
@@ -156,9 +205,19 @@ class PlanView(APIView):
 
 
 class PlanActionView(APIView):
+    """نمای API «کنشِ برنامه»؛ مسیر:
+    /api/v1/stores/<int:store_id>/motion/plans/<int:pk>/<str:action>/؛ متدها: POST؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk, action):
+        """پاسخ به درخواستِ POST —
+        /api/v1/stores/<int:store_id>/motion/plans/<int:pk>/<str:action>/.
+        خروجی: نتیجهٔ _err | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: MotionPlan، MotionRender؛ فراخوانی‌ها: _store، _err،
+        plans.apply_ops، Response، ai.patch_from_chat، plans.step.
+        """
         store = _store(request, store_id)
         plan = MotionPlan.objects.filter(pk=pk, store=store).select_related("store").first()
         if plan is None:

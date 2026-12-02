@@ -6,6 +6,13 @@ Pillow + libraqm (شکل‌دهی و جهتِ درستِ فارسی). اگر raq
 ``render_text`` یک «بلوکِ متن» (RGBA + اندازهٔ اسمی) برمی‌گرداند؛ جاگذاری با ``place``.
 کلمهٔ پررنگ‌شده: در متن بنویسید ``*کلمه*`` (یا خودکار، آخرین کلمه). ``|`` یعنی «اینجا خط را بشکن».
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: TextStyle، TextBlock، is_rtl، font_path، to_fa_digits، clean، parse_marked، plain، fit، render_text و 2
+# مورد دیگر
+# وابسته به: photoedit، photoedit.textlayer، thumbs.primitives
+# توسط: mascot.engine.text، thumbs.hooks، thumbs.ideation، thumbs.phrases، thumbs.render، thumbs.services، thumbs.styles
+# و 1 مورد دیگر
+# آزمون‌ها: mascot.tests_engine، thumbs.tests_fixes، thumbs.tests_ideation، thumbs.tests_pass2 و 1 مورد دیگر
 from __future__ import annotations
 
 import math
@@ -35,10 +42,17 @@ _HL_RE = re.compile(r"\*([^*]+)\*")
 
 
 def is_rtl(text: str) -> bool:
+    """آیا «راست‌به‌چپ» برقرار است؟
+    ورودی: text: str؛ خروجی: bool.
+    برمی‌گرداند: bool (_RTL_RE.search (text or ''))
+    """
     return bool(_RTL_RE.search(text or ""))
 
 
 def font_path(key: str, weight: int) -> str:
+    """مسیرِ فونت.
+    ورودی: key: str، weight: int؛ خروجی: str.
+    """
     from apps.photoedit import textlayer
 
     return textlayer.font_path_for(key if key in FONT_CHOICES else "vazirmatn", weight)
@@ -46,10 +60,18 @@ def font_path(key: str, weight: int) -> str:
 
 @lru_cache(maxsize=96)
 def _font(path: str, px: int):
+    """فونت. (داخلی، نتیجه کَش می‌شود)
+    ورودی: path: str، px: int؛ خروجی: نتیجهٔ truetype.
+    برمی‌گرداند: ImageFont.truetype (path, px)
+    """
     return ImageFont.truetype(path, px)
 
 
 def _kw(rtl: bool) -> dict:
+    """تابعِ «kw». (داخلی)
+    ورودی: rtl: bool؛ خروجی: dict.
+    برمی‌گرداند: {'direction': 'rtl', 'language': 'fa'} if rtl and HAS_RAQM else {}
+    """
     return {"direction": "rtl", "language": "fa"} if (rtl and HAS_RAQM) else {}
 
 
@@ -75,12 +97,18 @@ def to_fa_digits(text: str) -> str:
 
 
 def clean(text) -> str:
+    """پاک‌سازی.
+    ورودی: text؛ خروجی: str.
+    """
     t = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]+", " ", str(text or ""))
     return re.sub(r"[ \t]+", " ", t).strip()
 
 
 @dataclass
 class TextStyle:
+    """ساختارِ داده (dataclass) «سبکِ متن»؛ فیلدها: fill، fill2، hl، stroke، stroke_w، shadow،
+    glow، extrude، align، line_gap.
+    """
     fill: str = "#ffffff"
     fill2: str | None = None          # پایینِ گرادیانِ عمودیِ پُرکننده
     hl: str | None = None             # رنگِ کلمهٔ پررنگ‌شده
@@ -101,6 +129,7 @@ class TextStyle:
 
 @dataclass
 class TextBlock:
+    """ساختارِ داده (dataclass) «بلوکِ متن»؛ فیلدها: img، nominal، origin، lines، px، ink."""
     img: Image.Image                  # RGBA (شاملِ لبه‌های جلوه)
     nominal: tuple[int, int]          # اندازهٔ جعبهٔ اسمیِ متن (بدونِ جلوه‌ها)
     origin: tuple[int, int]           # جابه‌جاییِ گوشهٔ جعبهٔ اسمی داخلِ img
@@ -110,6 +139,10 @@ class TextBlock:
 
     @property
     def size(self) -> tuple[int, int]:
+        """ویژگیِ محاسبه‌شده (property): اندازه.
+        خروجی: tuple[int, int].
+        برمی‌گرداند: self.img.size
+        """
         return self.img.size
 
 
@@ -185,6 +218,10 @@ def _balance(words, widths, space, avail, n_lines) -> list[list[int]]:
 
 
 def _line_width(idx: list[int], widths: list[float], space: float) -> float:
+    """عرضِ خط. (داخلی)
+    ورودی: idx: list[int]، widths: list[float]، space: float؛ خروجی: float.
+    برمی‌گرداند: sum ((widths[i] for i in idx)) + space * max (0, len (idx) - 1)
+    """
     return sum(widths[i] for i in idx) + space * max(0, len(idx) - 1)
 
 
@@ -284,6 +321,10 @@ def render_text(text: str, box_w: float, box_h: float, style: TextStyle, *, max_
     d_fill, d_hl, d_stroke = ImageDraw.Draw(m_fill), ImageDraw.Draw(m_hl), ImageDraw.Draw(m_stroke)
 
     def draw_to(draw, xy, s, anchor, stroke):
+        """ترسیمِ به. (تودرتو)
+        ورودی: draw، xy، s، anchor، stroke.
+        فراخوانی‌ها: draw.text.
+        """
         if stroke:
             draw.text(xy, s, font=f, fill=255, anchor=anchor, stroke_width=sw, stroke_fill=255, **kw)
         else:

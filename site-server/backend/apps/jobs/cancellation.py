@@ -19,6 +19,12 @@ the process dies between the two, a job stuck in a non-terminal state is
 visible and fixable, whereas a CANCELLED job whose credit was never returned
 looks finished and is silently wrong.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: cancel
+# وابسته به: billing، billing.credits، billing.models، billing.services، compute، compute.park، content.models و 4 مورد
+# دیگر
+# توسط: compute.park، jobs.views، jobs.views_approval، mobile.monitor
+# آزمون‌ها: content.tests_autoedit_fixes، jobs.tests_cancellation
 from __future__ import annotations
 
 import logging

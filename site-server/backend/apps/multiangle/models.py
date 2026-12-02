@@ -3,6 +3,11 @@
 کارِ سنگین روی سرورِ پردازش (GPU) انجام می‌شود؛ این‌جا فقط وضعیت و نتیجه نگه داشته می‌شود. فایل‌های نتیجه در
 `<MEDIA_ROOT>/generated/multiangle/run<id>/` می‌مانند و هر زاویه یک «ویدیوی آپلودشده» (UploadedVideo) هم می‌شود تا در سطلِ رسانهٔ ادیتور باشد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: MultiAngleRun
+# وابسته به: common.models
+# توسط: multiangle.admin، multiangle.services، multiangle.views
+# آزمون‌ها: multiangle.tests
 from django.conf import settings
 from django.db import models
 
@@ -10,12 +15,18 @@ from apps.common.models import TimeStampedModel
 
 
 class MultiAngleRun(TimeStampedModel):
+    """مدلِ دیتابیس «اجرای زاویهٔ چند» — جدولِ multiangle_multianglerun. فیلدها: store→Store،
+    created_by→AUTH_USER_MODEL، mode، state، title، source_ref، params، job_uid، progress،
+    message، error، plan، files، warnings و 2 فیلدِ دیگر. متدها: active، dir_rel.
+    """
     class Mode(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «حالت»: VIRTUAL، MOVE، SELFTEST."""
         VIRTUAL = "virtual", "زاویه‌های مجازی"
         MOVE = "move25d", "حرکتِ دوربینِ ۲٫۵بعدی"
         SELFTEST = "selftest", "آزمونِ خودکار"
 
     class State(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «وضعیت»: QUEUED، RUNNING، INGEST، READY، FAILED، CANCELLED."""
         QUEUED = "QUEUED", "در صف"
         RUNNING = "RUNNING", "در حال ساخت"
         INGEST = "INGEST", "آوردنِ نتیجه به سایت"
@@ -52,17 +63,27 @@ class MultiAngleRun(TimeStampedModel):
     checks = models.JSONField(default=list, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «MultiAngleRun»: ordering، verbose_name، verbose_name_plural."""
         ordering = ["-created_at"]
         verbose_name = "اجرای چندزاویه"
         verbose_name_plural = "اجراهای چندزاویه"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return self.title or f"multiangle #{self.pk}"
 
     @property
     def active(self) -> bool:
+        """ویژگیِ محاسبه‌شده (property): فعال.
+        خروجی: bool.
+        برمی‌گرداند: self.state in self.ACTIVE
+        """
         return self.state in self.ACTIVE
 
     @property
     def dir_rel(self) -> str:
+        """ویژگیِ محاسبه‌شده (property): نسبیِ پوشه.
+        خروجی: str.
+        برمی‌گرداند: f'generated/multiangle/run{self.pk}'
+        """
         return f"generated/multiangle/run{self.pk}"

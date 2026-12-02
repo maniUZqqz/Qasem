@@ -1,9 +1,14 @@
 """آزمونِ صدای محیط (MOSS-SoundEffect) و موسیقی (ACE-Step) — اختیاری؛ موسیقی فقط در «آزمونِ عمیق»."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: compute.selftests.tts
 from . import SelfTest, Spec, Verdict, register
 from .tts import _check_wav
 
 
 def _sfx_available(node):
+    """در دسترسِ افکت صوتی. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    """
     caps = node.capabilities or {}
     if ((node.desired or {}).get("audio") or {}).get("sfx") is False:
         return False, "مدلِ صدای محیط در پنل برای این سرور خاموش است"
@@ -14,6 +19,9 @@ def _sfx_available(node):
 
 
 def _music_available(node):
+    """در دسترسِ موسیقی. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    """
     caps = node.capabilities or {}
     if ((node.desired or {}).get("audio") or {}).get("music") is False:
         return False, "مدلِ موسیقی در پنل برای این سرور خاموش است"
@@ -24,19 +32,31 @@ def _music_available(node):
 
 
 def build_sfx(ctx):
+    """ساختِ افکت صوتی.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     return Spec("voice.sfx", {"prompt": "a short wooden door knock", "seconds": 2, "out": "sfx.wav", "seed": 5}, timeout_s=1800)
 
 
 def check_sfx(ctx, job):
+    """بررسیِ افکت صوتی.
+    ورودی: ctx، job؛ خروجی: bool.
+    """
     secs, bad = _check_wav(ctx, job, "sfx.wav", 0.5)
     return bad or Verdict.passed("%.1f ثانیه صدا در %s ثانیه" % (secs, job.run_s))
 
 
 def build_music(ctx):
+    """ساختِ موسیقی.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     return Spec("voice.music", {"prompt": "calm soft piano, warm, instrumental", "seconds": 10, "out": "music.wav", "seed": 11}, timeout_s=2400)
 
 
 def check_music(ctx, job):
+    """بررسیِ موسیقی.
+    ورودی: ctx، job؛ خروجی: bool.
+    """
     secs, bad = _check_wav(ctx, job, "music.wav", 5.0)
     return bad or Verdict.passed("%.1f ثانیه موسیقی در %s ثانیه" % (secs, job.run_s))
 

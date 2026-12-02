@@ -13,6 +13,11 @@
     مگر قدیمی‌ترین کارِ کوتاهِ موتورِ دیگر بیش از ۱۰ دقیقه منتظر مانده باشد.
   * دانلودها (ollama.pull، node.models) آخرند و فقط وقتی گره کارِ دیگری ندارد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: engine_of، est_seconds، job_class، burst_of، order، system_turn، after_claim، light_only و 1 مورد دیگر
+# وابسته به: compute.models، compute.queue، compute.services
+# توسط: compute.services، compute.tonight، compute.views_platform، up3d.services
+# آزمون‌ها: compute.selftests.scope، compute.tests_audit_queue، compute.tests_platform
 from __future__ import annotations
 
 from datetime import timedelta
@@ -43,12 +48,18 @@ VIDEO_NODES = ("VHS_VideoCombine", "SaveVideo", "CreateVideo", "WanImageToVideo"
 
 
 def engine_of(kind: str) -> str:
+    """موتور.
+    ورودی: kind: str؛ خروجی: str.
+    """
     fam = (kind or "").split(".", 1)[0]
     return {"ollama": "ollama", "comfy": "comfy", "voice": "audio", "asr": "audio", "photo": "photo", "edit": "ffmpeg",
             "video": "ffmpeg", "node": "node", "selftest": "node", "echo": "node"}.get(fam, fam)
 
 
 def est_seconds(job, node=None) -> float:
+    """ثانیهٔ تخمین.
+    ورودی: job، node = None؛ خروجی: float.
+    """
     stats = ((node.stats if node is not None else None) or {}).get(job.kind) or {}
     if stats.get("n") and stats.get("seconds"):
         return float(stats["seconds"])
@@ -70,6 +81,10 @@ def est_seconds(job, node=None) -> float:
 
 
 def job_class(job, node=None) -> str:
+    """کلاسِ کار.
+    ورودی: job، node = None؛ خروجی: str.
+    فراخوانی‌ها: est_seconds.
+    """
     if job.kind in DOWNLOAD_KINDS:
         return "download"
     if (job.timeout_s or 0) >= 3600 and job.kind not in ("echo",) and not job.kind.startswith("selftest."):
@@ -83,6 +98,9 @@ def job_class(job, node=None) -> str:
 
 
 def burst_of(settings_obj=None) -> int:
+    """انفجار.
+    ورودی: settings_obj = None؛ خروجی: int.
+    """
     try:
         return max(1, int(getattr(settings_obj, "short_burst", DEFAULT_BURST) or DEFAULT_BURST))
     except (TypeError, ValueError):
@@ -105,10 +123,18 @@ def order(node, candidates, auto, node_busy: bool = False, burst: int = DEFAULT_
 
 
 def _since(job, now):
+    """از. (داخلی)
+    ورودی: job، now؛ خروجی: bool.
+    برمی‌گرداند: job.queued_at or job.created_at or now
+    """
     return job.queued_at or job.created_at or now
 
 
 def _order_band(node, band, auto, node_busy, burst, now):
+    """نوارِ ترتیب. (داخلی)
+    ورودی: node، band، auto، node_busy، burst، now.
+    فراخوانی‌ها: job_class، engine_of، _since.
+    """
     classes = {j.pk: job_class(j, node) for j in band}
     short = [j for j in band if classes[j.pk] == "short"]
     rest = [j for j in band if classes[j.pk] in ("medium", "long")]
@@ -174,6 +200,10 @@ def after_claim(auto, job, node=None) -> None:
 
 
 def light_only(candidates):
+    """فقطِ نور.
+    ورودی: candidates؛ خروجی: list.
+    برمی‌گرداند: [j for j in candidates if j.kind in LIGHT_KINDS]
+    """
     return [j for j in candidates if j.kind in LIGHT_KINDS]
 
 
@@ -188,6 +218,9 @@ def progress_by_kind(now=None, hours: int = 24) -> dict:
     rows: dict = {}
 
     def bump(kind, key, n):
+        """افزایشِ. (تودرتو)
+        ورودی: kind، key، n.
+        """
         r = rows.setdefault(kind, {"queued": 0, "running": 0, "done": 0, "failed": 0, "cancelled": 0})
         r[key] += n
 

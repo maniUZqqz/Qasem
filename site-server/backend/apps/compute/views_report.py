@@ -7,6 +7,12 @@
 بازه‌ها `from=YYYY-MM-DD&to=YYYY-MM-DD` به **وقتِ تهران** و شاملِ روزِ پایان‌اند؛ پیش‌فرض ۷ روزِ آخر و سقف ۹۰ روز.
 کارهای «wait.node» (جایگزینِ داخلیِ کارهای Celeryِ منتظر) در هیچ آماری نمی‌آیند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: _Echo، parse_range، build_report، report، logs، export_csv
+# وابسته به: compute.models، compute.models_report، compute.park، compute.queue، compute.report، compute.retention،
+# compute.services و 1 مورد دیگر
+# توسط: compute.urls
+# آزمون‌ها: compute.tests_platform، compute.tests_report
 from __future__ import annotations
 
 import csv
@@ -50,6 +56,11 @@ _DAY_RX = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 # ───────────────────────────── ورودی‌ها
 
 def _parse_day(value, field: str) -> date:
+    """تجزیهٔ روز. (داخلی)
+    ورودی: value، field: str؛ خروجی: date.
+    خطا: ValueError، exceptions.ValidationError؛ فراخوانی‌ها: date.fromisoformat،
+    _DAY_RX.fullmatch، ValueError، exceptions.ValidationError.
+    """
     text = str(value or "").strip()
     try:
         if not _DAY_RX.fullmatch(text):
@@ -103,6 +114,10 @@ def parse_range(params, now=None, required: bool = True):
 
 
 def _node_id(params):
+    """شناسهٔ گره. (داخلی)
+    ورودی: params؛ خروجی: None | نتیجهٔ int.
+    خطا: exceptions.ValidationError؛ فراخوانی‌ها: exceptions.ValidationError.
+    """
     raw = params.get("node")
     if raw in (None, "", "all"):
         return None
@@ -113,6 +128,9 @@ def _node_id(params):
 
 
 def _int(value, default, lo, hi):
+    """عدد صحیح. (داخلی)
+    ورودی: value، default، lo، hi؛ خروجی: نتیجهٔ max | مقدارِ default.
+    """
     try:
         return max(lo, min(hi, int(value)))
     except (TypeError, ValueError):
@@ -120,6 +138,9 @@ def _int(value, default, lo, hi):
 
 
 def _short(text: str, n: int = 220) -> str:
+    """کوتاه. (داخلی)
+    ورودی: text: str، n: int = 220؛ خروجی: str.
+    """
     for line in str(text or "").strip().splitlines():
         if line.strip():
             return line.strip()[:n]
@@ -129,6 +150,10 @@ def _short(text: str, n: int = 220) -> str:
 # ───────────────────────────── بخش‌های گزارش
 
 def _resources(caps: dict) -> dict:
+    """منابع. (داخلی)
+    ورودی: caps: dict؛ خروجی: dict.
+    فراخوانی‌ها: RP.sample_values، RP.ram_used_pct، RP.used_pct.
+    """
     v = RP.sample_values(caps)
     disk_used = (v["disk_total_gb"] - v["disk_free_gb"]) if v["disk_total_gb"] and v["disk_free_gb"] is not None else None
     return {**v,
@@ -138,6 +163,10 @@ def _resources(caps: dict) -> dict:
 
 
 def _text_list(value, n: int, width: int) -> list[str]:
+    """متن (فهرست). (داخلی)
+    ورودی: value، n: int، width: int؛ خروجی: list[str].
+    برمی‌گرداند: [str (x)[:width] for x in value if x][:n] if isinstance (value, list) else []
+    """
     return [str(x)[:width] for x in value if x][:n] if isinstance(value, list) else []
 
 
@@ -177,11 +206,17 @@ def _job_groups(rng, node_id=None):
 
 
 def _blank_stat():
+    """آمارِ خالی. (داخلی)
+    خروجی: dict با کلیدهای count/success/failed/cancelled/running/waiting.
+    """
     return {"count": 0, "success": 0, "failed": 0, "cancelled": 0, "running": 0, "waiting": 0,
             "_run_sum": 0.0, "_run_n": 0, "_wait_sum": 0.0, "_wait_n": 0}
 
 
 def _add(stat, g):
+    """افزودن. (داخلی)
+    ورودی: stat، g.
+    """
     stat["count"] += g["n"]
     key = {S.COMPLETED: "success", S.FAILED: "failed", S.CANCELLED: "cancelled", S.QUEUED: "waiting",
            S.CLAIMED: "running", S.RUNNING: "running"}.get(g["state"])
@@ -194,6 +229,9 @@ def _add(stat, g):
 
 
 def _finish(stat) -> dict:
+    """پایان. (داخلی)
+    ورودی: stat؛ خروجی: dict.
+    """
     out = {k: v for k, v in stat.items() if not k.startswith("_")}
     out["avg_run_s"] = round(stat["_run_sum"] / stat["_run_n"], 1) if stat["_run_n"] else None
     out["avg_wait_s"] = round(stat["_wait_sum"] / stat["_wait_n"], 1) if stat["_wait_n"] else None
@@ -203,6 +241,11 @@ def _finish(stat) -> dict:
 
 
 def _jobs_section(rng, node_id=None):
+    """بخشِ کار‌ها. (داخلی)
+    ورودی: rng، node_id = None؛ خروجی: dict با کلیدهای per_kind/totals/per_node/per_node_kind.
+    مدل‌ها: ComputeJob؛ فراخوانی‌ها: _job_groups، defaultdict، _blank_stat، _add، rows_of،
+    _finish.
+    """
     groups = _job_groups(rng, node_id)
     per_kind: dict[str, dict] = defaultdict(_blank_stat)
     per_node: dict = defaultdict(_blank_stat)
@@ -224,6 +267,10 @@ def _jobs_section(rng, node_id=None):
         runs[kind].append(run_s)
 
     def rows_of(stats: dict, with_pct: bool) -> list[dict]:
+        """ردیف‌ها. (تودرتو)
+        ورودی: stats: dict، with_pct: bool؛ خروجی: list[dict].
+        فراخوانی‌ها: _finish، QV.kind_label، RP.percentile.
+        """
         rows = []
         for kind, stat in stats.items():
             row = _finish(stat)
@@ -279,6 +326,10 @@ def _devices_section(rng, node_id=None) -> dict:
 
 
 def _queue_now() -> dict:
+    """اکنونِ صف. (داخلی)
+    خروجی: dict.
+    مدل‌ها: ComputeJob؛ فراخوانی‌ها: QV.human_duration، Coalesce.
+    """
     rows = (ComputeJob.objects.exclude(kind=PARK_KIND).filter(state__in=[S.QUEUED, S.CLAIMED, S.RUNNING])
             .values("state").annotate(n=Count("id"), oldest=Min(Coalesce("queued_at", "created_at"))))
     waiting = running = 0
@@ -318,6 +369,10 @@ def _error_items(rng, node_id=None, limit: int = 50) -> list[dict]:
 
 
 def _download_q() -> Q:
+    """دانلودِ q. (داخلی)
+    خروجی: Q.
+    برمی‌گرداند: Q (category='download') | Q (kind__in=DOWNLOAD_KINDS)
+    """
     return Q(category="download") | Q(kind__in=DOWNLOAD_KINDS)
 
 
@@ -330,6 +385,10 @@ def _progress_numbers(done, total, speed_bps):
 
 
 def _job_download_item(j: ComputeJob) -> dict:
+    """موردِ دانلودِ کار. (داخلی)
+    ورودی: j: ComputeJob؛ خروجی: dict.
+    فراخوانی‌ها: RP.num، _progress_numbers، QV.title_of.
+    """
     live = (j.result or {}).get("live")
     live = live if isinstance(live, dict) else {}
     mbs = RP.num(live.get("speed_mbs"), 0, 1e6)
@@ -367,6 +426,11 @@ def _node_download_item(n: ComputeNode, dm: dict) -> dict:
 
 
 def _downloads_section(rng, nodes: list, node_id=None, now=None) -> dict:
+    """بخشِ دانلودها. (داخلی)
+    ورودی: rng، nodes: list، node_id = None، now = None؛ خروجی: dict.
+    مدل‌ها: ComputeJob؛ فراخوانی‌ها: _job_download_item، QV._positions، _download_history_item،
+    QV.job_row، _node_download_item، _download_q.
+    """
     now = now or timezone.now()
     base = ComputeJob.objects.filter(_download_q()).exclude(kind=PARK_KIND).select_related("node", "store")
     picked = [n for n in nodes if n.pk == node_id] if node_id else nodes
@@ -395,6 +459,10 @@ def _downloads_section(rng, nodes: list, node_id=None, now=None) -> dict:
 
 
 def _download_history_item(j: ComputeJob) -> dict:
+    """دانلودِ موردِ تاریخچه. (داخلی)
+    ورودی: j: ComputeJob؛ خروجی: dict.
+    فراخوانی‌ها: RP.num، QV.title_of، j.get_state_display، _short، RP.explain.
+    """
     result = j.result or {}
     meta = result.get("meta") if isinstance(result.get("meta"), dict) else {}
     live = result.get("live") if isinstance(result.get("live"), dict) else {}
@@ -408,6 +476,11 @@ def _download_history_item(j: ComputeJob) -> dict:
 
 
 def _series_and_sessions(rng, nodes: list, now, retention_days: int):
+    """سری و نشست‌ها. (داخلی)
+    ورودی: rng، nodes: list، now، retention_days: int؛ خروجی: tuple (2 مقدار).
+    مدل‌ها: ComputeNodeSession، ComputeNodeSample؛ فراخوانی‌ها: defaultdict، iterator،
+    RP.ram_used_pct، RP.used_pct، RP.session_spans، RP.merge_spans.
+    """
     ids = [n.pk for n in nodes]
     lo, hi = rng["start"].timestamp(), rng["end"].timestamp()
     sess = defaultdict(list)
@@ -458,6 +531,11 @@ def _series_and_sessions(rng, nodes: list, now, retention_days: int):
 
 
 def build_report(rng, node_id=None, now=None) -> dict:
+    """ساختِ گزارش.
+    ورودی: rng، node_id = None، now = None؛ خروجی: dict.
+    مدل‌ها: ComputeNode، ComputeNodeLog؛ خطا: exceptions.ValidationError؛ فراخوانی‌ها: latest،
+    _series_and_sessions، _jobs_section، defaultdict، _error_items، Counter.
+    """
     now = now or timezone.now()
     all_nodes = list(ComputeNode.objects.all())
     picked = all_nodes
@@ -529,11 +607,17 @@ def _storage_section() -> dict:
 @api_view(["GET"])
 @permission_classes([permissions.IsAdminUser])
 def report(request):
+    """نمای API (تابعی) — متدها: GET: گزارش. مسیر: /api/v1/compute/report/.
+    ورودی: request؛ خروجی: Response.
+    """
     rng = parse_range(request.query_params)
     return Response(build_report(rng, _node_id(request.query_params)))
 
 
 def _level_q(level: str) -> Q | None:
+    """q سطح. (داخلی)
+    ورودی: level: str؛ خروجی: Q | None.
+    """
     level = (level or "").strip().lower()
     if not level or level == "all":
         return None
@@ -562,6 +646,11 @@ def _log_qs(request, rng):
 @api_view(["GET"])
 @permission_classes([permissions.IsAdminUser])
 def logs(request):
+    """نمای API (تابعی) — متدها: GET: لاگ‌ها. مسیر: /api/v1/compute/report/logs/.
+    ورودی: request؛ خروجی: Response.
+    مدل‌ها: ComputeNodeLog؛ فراخوانی‌ها: api_view، permission_classes، _log_qs، Response،
+    parse_range، _int.
+    """
     qp = request.query_params
     qs, node_id = _log_qs(request, parse_range(qp, required=False))
     limit, offset = _int(qp.get("limit"), 200, 1, 500), _int(qp.get("offset"), 0, 0, 100_000)
@@ -581,7 +670,12 @@ def logs(request):
 # ───────────────────────────── CSV
 
 class _Echo:
+    """کلاسِ «echo»؛ متدهای عمومی: write."""
     def write(self, value):
+        """نوشتن.
+        ورودی: value؛ خروجی: مقدارِ value.
+        برمی‌گرداند: value
+        """
         return value
 
 
@@ -605,10 +699,19 @@ def _cell(value):
 
 
 def _stream(header, rows, filename: str) -> StreamingHttpResponse:
+    """جریان. (داخلی)
+    ورودی: header، rows، filename: str؛ خروجی: StreamingHttpResponse.
+    فراخوانی‌ها: csv.writer، StreamingHttpResponse، _Echo، itertools.islice، gen،
+    writer.writerow.
+    """
     writer = csv.writer(_Echo())
     cap = MAX_CSV_ROWS
 
     def gen():
+        """تولید. (تودرتو)
+        خروجی: generator.
+        فراخوانی‌ها: itertools.islice، writer.writerow، _cell.
+        """
         yield "﻿"                                     # BOM: Excel فارسی را درست می‌خواند
         yield writer.writerow(header)
         count = 0
@@ -626,6 +729,10 @@ def _stream(header, rows, filename: str) -> StreamingHttpResponse:
 
 
 def _rows_jobs(rng, node_id):
+    """کار‌های ردیف‌ها. (داخلی)
+    ورودی: rng، node_id؛ خروجی: generator.
+    مدل‌ها: ComputeJob؛ فراخوانی‌ها: iterator، QV.kind_label.
+    """
     qs = ComputeJob.objects.exclude(kind=PARK_KIND).filter(created_at__gte=rng["start"], created_at__lt=rng["end"])
     if node_id:
         qs = qs.filter(node_id=node_id)
@@ -637,6 +744,10 @@ def _rows_jobs(rng, node_id):
 
 
 def _rows_sessions(rng, node_id):
+    """نشست‌های ردیف‌ها. (داخلی)
+    ورودی: rng، node_id؛ خروجی: generator.
+    مدل‌ها: ComputeNodeSession؛ فراخوانی‌ها: iterator، RP.session_spans.
+    """
     qs = ComputeNodeSession.objects.filter(started_at__lte=rng["end"]).filter(
         Q(ended_at__gte=rng["start"]) | Q(ended_at__isnull=True, last_beat__gte=rng["start"]))
     if node_id:
@@ -649,6 +760,10 @@ def _rows_sessions(rng, node_id):
 
 
 def _rows_samples(rng, node_id):
+    """نمونه‌های ردیف‌ها. (داخلی)
+    ورودی: rng، node_id؛ خروجی: generator.
+    مدل‌ها: ComputeNodeSample؛ فراخوانی‌ها: iterator.
+    """
     qs = ComputeNodeSample.objects.filter(at__gte=rng["start"], at__lte=rng["end"])
     if node_id:
         qs = qs.filter(node_id=node_id)
@@ -658,18 +773,28 @@ def _rows_samples(rng, node_id):
 
 
 def _rows_logs(rng, node_id, request):
+    """لاگ‌های ردیف‌ها. (داخلی)
+    ورودی: rng، node_id، request؛ خروجی: generator.
+    """
     qs, _ = _log_qs(request, rng)
     for r in qs.select_related("node").order_by("-created_at", "-id").iterator(chunk_size=2000):
         yield [r.node.name, r.level, r.logged_at or r.created_at, r.message]
 
 
 def _rows_errors(rng, node_id):
+    """خطاهای ردیف‌ها. (داخلی)
+    ورودی: rng، node_id؛ خروجی: generator.
+    """
     for e in _error_items(rng, node_id, MAX_CSV_ROWS // 2):
         yield [e["at"], "کار" if e["source"] == "job" else "لاگ", e["node"] or "", e["kind_label"], e["short"],
                e["explain"]["what"], e["explain"]["advice"], e["text"][:1000]]
 
 
 def _rows_downloads(rng, node_id):
+    """دانلودهای ردیف‌ها. (داخلی)
+    ورودی: rng، node_id؛ خروجی: generator.
+    مدل‌ها: ComputeJob؛ فراخوانی‌ها: iterator، _download_history_item، _download_q.
+    """
     base = ComputeJob.objects.filter(_download_q()).exclude(kind=PARK_KIND).filter(
         state__in=ComputeJob.FINAL, finished_at__gte=rng["start"], finished_at__lt=rng["end"])
     if node_id:
@@ -698,6 +823,11 @@ LOGS_HEADER = ["سرور", "سطح", "زمان (وقتِ تهران)", "پیام
 @api_view(["GET"])
 @permission_classes([permissions.IsAdminUser])
 def export_csv(request):
+    """نمای API (تابعی) — متدها: GET: خروجی گرفتن ازِ CSV. مسیر: /api/v1/compute/report/export.csv.
+    ورودی: request؛ خروجی: نتیجهٔ _stream.
+    خطا: exceptions.ValidationError؛ فراخوانی‌ها: api_view، permission_classes، parse_range،
+    _node_id، _stream، exceptions.ValidationError.
+    """
     qp = request.query_params
     section = (qp.get("section") or "").strip()
     if section != "logs" and section not in CSV_SECTIONS:

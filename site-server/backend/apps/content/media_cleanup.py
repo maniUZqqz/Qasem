@@ -12,6 +12,12 @@ Three pieces, all of them conservative (they only ever touch the editor's own fo
 * ``sweep_orphans(...)``  - a daily safety net: a work folder whose upload no longer exists AND that is older than 3 days, and an upload
   file no row points at AND older than 7 days.  Every removal is logged.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: media_root، editing_root، work_dir_of، snapshot، purge_upload، promote، edit_running، trim_after_edit و 1
+# مورد دیگر
+# وابسته به: content.models، jobs.models
+# توسط: content.management.commands.sweep_editing_media، content.tasks_editing، content.views_editing
+# آزمون‌ها: content.tests_media_cleanup
 from __future__ import annotations
 
 import logging
@@ -35,18 +41,33 @@ _AFTER = re.compile(r"^after\d+$")
 
 
 def media_root() -> Path:
+    """ریشهٔ رسانه.
+    خروجی: Path.
+    برمی‌گرداند: Path (settings.MEDIA_ROOT).resolve ()
+    """
     return Path(settings.MEDIA_ROOT).resolve()
 
 
 def editing_root() -> Path:
+    """ریشهٔ ویرایش.
+    خروجی: Path.
+    برمی‌گرداند: media_root () / 'generated' / 'editing'
+    """
     return media_root() / "generated" / "editing"
 
 
 def work_dir_of(pk: int) -> Path:
+    """پوشهٔ کار.
+    ورودی: pk: int؛ خروجی: Path.
+    برمی‌گرداند: editing_root () / f'upload_{int (pk)}'
+    """
     return editing_root() / f"upload_{int(pk)}"
 
 
 def _inside(path: Path, root: Path) -> bool:
+    """درون. (داخلی)
+    ورودی: path: Path، root: Path؛ خروجی: bool.
+    """
     try:
         path.resolve().relative_to(root.resolve())
         return True
@@ -55,6 +76,10 @@ def _inside(path: Path, root: Path) -> bool:
 
 
 def _tree_size(path: Path) -> int:
+    """اندازهٔ درخت. (داخلی)
+    ورودی: path: Path؛ خروجی: int.
+    فراخوانی‌ها: os.walk، path.is_symlink، path.lstat، os.lstat.
+    """
     total = 0
     try:
         if path.is_file() or path.is_symlink():
@@ -110,6 +135,10 @@ def _remove(path: Path, root: Path, report: dict, why: str) -> bool:
 
 
 def _new_report() -> dict:
+    """گزارشِ جدید. (داخلی)
+    خروجی: dict.
+    برمی‌گرداند: {'removed': [], 'kept': [], 'bytes': 0}
+    """
     return {"removed": [], "kept": [], "bytes": 0}
 
 

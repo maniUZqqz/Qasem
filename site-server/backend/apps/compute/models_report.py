@@ -9,12 +9,20 @@
 
 منطقِ نوشتن/نگه‌داری در report.py است؛ این‌جا فقط مدل‌ها.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: ComputeNodeSession، ComputeNodeSample
+# وابسته به: compute.models
+# توسط: compute.models، compute.report، compute.views_report
+# آزمون‌ها: compute.tests_report
 from django.db import models
 
 from .models import ComputeNode
 
 
 class ComputeNodeSession(models.Model):
+    """مدلِ دیتابیس «نشستِ گرهٔ پردازش» — جدولِ compute_computenodesession. فیلدها:
+    node→ComputeNode، started_at، last_beat، ended_at، agent، hostname، gpu.
+    """
     node = models.ForeignKey(ComputeNode, on_delete=models.CASCADE, related_name="sessions", verbose_name="سرور")
     started_at = models.DateTimeField("شروعِ اتصال")
     #: آخرین heartbeat ی که همین نوبت را ادامه داد
@@ -26,6 +34,9 @@ class ComputeNodeSession(models.Model):
     gpu = models.CharField("کارتِ گرافیک", max_length=200, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «ComputeNodeSession»: verbose_name، verbose_name_plural، ordering،
+        indexes.
+        """
         verbose_name = "نوبتِ اتصالِ سرورِ پردازش"
         verbose_name_plural = "نوبت‌های اتصالِ سرورهای پردازش"
         ordering = ["-started_at"]
@@ -36,10 +47,15 @@ class ComputeNodeSession(models.Model):
         ]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"{self.node.name} {self.started_at:%Y-%m-%d %H:%M}"
 
 
 class ComputeNodeSample(models.Model):
+    """مدلِ دیتابیس «نمونهٔ گرهٔ پردازش» — جدولِ compute_computenodesample. فیلدها:
+    node→ComputeNode، at، kind، ram_free_mb، ram_total_mb، vram_used_mb، vram_total_mb،
+    disk_free_gb، disk_total_gb، gpu_util_pct، gpu_temp_c، running_jobs، services.
+    """
     RAW = "raw"
     M15 = "15m"
     KINDS = [(RAW, "خام"), (M15, "میانگینِ ۱۵ دقیقه")]
@@ -61,6 +77,9 @@ class ComputeNodeSample(models.Model):
     services = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «ComputeNodeSample»: verbose_name، verbose_name_plural، ordering،
+        indexes، constraints.
+        """
         verbose_name = "نمونهٔ منابعِ سرورِ پردازش"
         verbose_name_plural = "نمونه‌های منابعِ سرورهای پردازش"
         ordering = ["at"]
@@ -74,4 +93,5 @@ class ComputeNodeSample(models.Model):
         ]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"{self.node.name} {self.kind} {self.at:%Y-%m-%d %H:%M}"

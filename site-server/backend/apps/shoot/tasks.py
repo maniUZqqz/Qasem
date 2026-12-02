@@ -1,4 +1,9 @@
 """کارهای Celery ِ فیلم‌برداریِ هدایت‌شده (صفِ پیش‌فرضِ celery؛ همه روی سرورِ سایت به جز حذفِ پس‌زمینه)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: analyze_task، voice_task، render_video_task، render_poster_task
+# وابسته به: shoot.models، shoot.render، shoot.services، shoot.voice
+# توسط: shoot.views
+# آزمون‌ها: shoot.tests
 from __future__ import annotations
 
 import logging
@@ -12,6 +17,10 @@ logger = logging.getLogger(__name__)
 
 @shared_task(ignore_result=True, soft_time_limit=300)
 def analyze_task(session_id: int) -> None:
+    """تسکِ Celery: تحلیلِ تسک.
+    ورودی: session_id: int.
+    مدل‌ها: ShootSession؛ فراخوانی‌ها: shared_task، services.run_analysis.
+    """
     from . import services
 
     session = ShootSession.objects.filter(pk=session_id).select_related("product", "store").first()
@@ -21,6 +30,11 @@ def analyze_task(session_id: int) -> None:
 
 @shared_task(ignore_result=True, soft_time_limit=900)
 def voice_task(session_id: int) -> None:
+    """تسکِ Celery: تسکِ صدا.
+    ورودی: session_id: int.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: ShootSession؛ فراخوانی‌ها: shared_task، voice.build_cues،
+    logger.exception.
+    """
     from . import voice
 
     session = ShootSession.objects.filter(pk=session_id).select_related("store").first()
@@ -35,6 +49,10 @@ def voice_task(session_id: int) -> None:
 
 
 def _run_output(output_id: int, user_id, kind: str) -> None:
+    """اجرای خروجی. (داخلی)
+    ورودی: output_id: int، user_id، kind: str.
+    مدل‌ها: ShootOutput؛ فراخوانی‌ها: services.set_output، fn، logger.exception، get_user_model.
+    """
     from django.contrib.auth import get_user_model
 
     from . import render, services
@@ -47,6 +65,11 @@ def _run_output(output_id: int, user_id, kind: str) -> None:
     services.set_output(output, state=ShootOutput.State.RUNNING, progress=0.02, message="شروع شد")
 
     def progress(frac: float, message: str) -> None:
+        """پیشرفت. (تودرتو)
+        ورودی: frac: float، message: str.
+        کار: services.set_output (output, progress=round (min (0.99, max (0.0, frac)), 3),
+        message=message[:300])
+        """
         services.set_output(output, progress=round(min(0.99, max(0.0, frac)), 3), message=message[:300])
 
     try:
@@ -62,9 +85,17 @@ def _run_output(output_id: int, user_id, kind: str) -> None:
 
 @shared_task(ignore_result=True, soft_time_limit=1800)
 def render_video_task(output_id: int, user_id=None) -> None:
+    """تسکِ Celery: رندرِ تسکِ ویدیو.
+    ورودی: output_id: int، user_id = None.
+    کار: _run_output (output_id, user_id, ShootOutput.Kind.VIDEO)
+    """
     _run_output(output_id, user_id, ShootOutput.Kind.VIDEO)
 
 
 @shared_task(ignore_result=True, soft_time_limit=600)
 def render_poster_task(output_id: int, user_id=None) -> None:
+    """تسکِ Celery: رندرِ تسکِ پوستر.
+    ورودی: output_id: int، user_id = None.
+    کار: _run_output (output_id, user_id, ShootOutput.Kind.POSTER)
+    """
     _run_output(output_id, user_id, ShootOutput.Kind.POSTER)

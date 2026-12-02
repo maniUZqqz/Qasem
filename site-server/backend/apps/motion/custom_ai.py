@@ -6,6 +6,11 @@
   · قاعده‌ای (بدونِ مدل؛ اعتبارِ متیس تمام یا گره خاموش): واژه‌های کلیدیِ فارسی/انگلیسی ⇒ یک سبکِ پایه از همین کاتالوگ (۹۶ سبک) + رنگ‌مایه + شخصیتِ حرکت.
     همیشه جواب می‌دهد، پس صفحه بی‌هوش‌مصنوعی هم کار می‌کند و با برگشتنِ هوش مصنوعی همان دکمه از مسیرِ اصلی می‌رود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: pick_base، make_name، rules_style، describe، deferred_describe
+# وابسته به: motion.ai، motion.catalog، motion.custom، motion.motionlib
+# توسط: motion.views_custom
+# آزمون‌ها: motion.tests_custom
 from __future__ import annotations
 
 import copy
@@ -62,11 +67,18 @@ ENERGY = [
 
 
 def _has(text: str, words) -> bool:
+    """تابعِ «has». (داخلی)
+    ورودی: text: str، words؛ خروجی: bool.
+    """
     low = text.lower()
     return any(w in low for w in words)
 
 
 def pick_base(text: str, base_id: str | None = None) -> str:
+    """انتخابِ پایه.
+    ورودی: text: str، base_id: str | None = None؛ خروجی: str.
+    فراخوانی‌ها: _has.
+    """
     if base_id and catalog.get(base_id):
         return base_id
     for words, sid in BASES:
@@ -121,6 +133,10 @@ def rules_style(text: str, base_id: str | None = None) -> dict:
 # ───────────────────────────────────────────── the model path
 
 def _vocab() -> str:
+    """واژگان. (داخلی)
+    خروجی: str.
+    فراخوانی‌ها: custom.schema، custom.fonts.
+    """
     sch = custom.schema()
     return (
         "پس‌زمینه (bg.kind): " + ", ".join(catalog.BG_KINDS) + "\n"
@@ -137,6 +153,10 @@ def _vocab() -> str:
 
 
 def _prompt(text: str, base: dict) -> tuple[str, str]:
+    """پرامپت. (داخلی)
+    ورودی: text: str، base: dict؛ خروجی: tuple[str, str].
+    فراخوانی‌ها: _vocab، __import__.
+    """
     system = (
         "تو طراحِ موشن‌گرافیک هستی. توصیفِ فارسیِ یک سبک را به «توکن‌های سبک» (JSON) تبدیل کن. فقط JSON برگردان، بدونِ توضیح.\n"
         "قاعده‌ها: palette باید دقیقاً ۸ کلید داشته باشد (bg, bg2, ink, paper, accent, accent2, accent3, muted) با رنگِ hex شش‌رقمی؛ ink باید روی bg "

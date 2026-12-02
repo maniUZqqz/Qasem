@@ -1,4 +1,8 @@
 """«هر محصولِ چغر تحلیل دارد یا تحلیلش در صف است» در خودآزمونِ چغر (selftests/chagher_content.py)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: ChagherAnalysisCoverageTests
+# وابسته به: ai.models، compute.models، compute.selftests، compute.selftests.chagher_content، jobs.models،
+# products.models، stores.models
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -15,7 +19,9 @@ from .selftests import REGISTRY, Ctx, load_all
 
 
 class ChagherAnalysisCoverageTests(TestCase):
+    """گروهِ آزمون‌های «پوششِ تحلیلِ چغر» — 5 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.user = get_user_model().objects.create_user("owner-cc", password="x")
         self.store = Store.objects.create(id=34, owner=self.user, name="chagher-test")
         self.node = ComputeNode.objects.create(name="GPU-cc", last_seen=timezone.now(), capabilities={"agent": "2.18"})
@@ -23,6 +29,11 @@ class ChagherAnalysisCoverageTests(TestCase):
         load_all()
 
     def verdict(self):
+        """حکم.
+        خروجی: نتیجهٔ virtual.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: SelfTestRun، SelfTestResult؛ فراخوانی‌ها: objects.create،
+        virtual، Ctx.
+        """
         from .selftests.chagher_content import virtual
 
         run = SelfTestRun.objects.create(node=self.node, trigger="manual")
@@ -30,27 +41,32 @@ class ChagherAnalysisCoverageTests(TestCase):
         return virtual(Ctx(self.node, run, {}, result=res))
 
     def test_still_registered_and_optional(self):
+        """آزمون: still registered and optional."""
         self.assertTrue(REGISTRY["chagher_content"].optional)
 
     def test_a_product_with_no_analysis_and_nothing_queued_fails_and_names_it(self):
+        """آزمون: a product with no analysis and nothing queued fails and names it."""
         v = self.verdict()
         self.assertFalse(v.ok)
         self.assertIn(str(self.flagship.pk), v.detail)
         self.assertEqual(v.extra["no_analysis"], [self.flagship.pk])
 
     def test_a_queued_analysis_job_counts(self):
+        """آزمون: a queued analysis job counts."""
         Job.objects.create(store=self.store, type=Job.Type.PRODUCT_ANALYSIS, state=Job.State.QUEUED,
                            context={"product_id": self.flagship.pk})
         v = self.verdict()
         self.assertTrue(v.ok, v.detail)
 
     def test_a_cancelled_analysis_job_does_not_count(self):
+        """آزمون: a cancelled analysis job does not count."""
         # the exact situation of job 371: cancelled once, never queued again
         Job.objects.create(store=self.store, type=Job.Type.PRODUCT_ANALYSIS, state=Job.State.CANCELLED,
                            context={"product_id": self.flagship.pk})
         self.assertFalse(self.verdict().ok)
 
     def test_a_finished_analysis_counts(self):
+        """آزمون: a finished analysis counts."""
         ProductIntelligence.objects.create(product=self.flagship)
         v = self.verdict()
         self.assertTrue(v.ok, v.detail)

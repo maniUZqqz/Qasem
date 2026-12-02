@@ -1,3 +1,14 @@
+"""مسیرهای HTTP اپِ «content» (پیشوند: /api/v1/): 85 مسیر؛ هر مسیر به یک نما در views.py وصل است.
+نمونه: products/<int:pk>/captions/، products/<int:pk>/captions/<int:caption_id>/،
+products/<int:pk>/image-studio/، products/<int:pk>/video-script/، products/<int:pk>/readiness/،
+video-scripts/<int:pk>/generate/.
+
+نقشهٔ فایل (خودکار):
+وابسته به: content.views، content.views_audio، content.views_autoedit،
+content.views_caption_edit، content.views_director، content.views_editing،
+content.views_editor_pro و 5 مورد دیگر
+"""
+
 from django.urls import path
 
 from .views_caption_edit import CaptionDetailView

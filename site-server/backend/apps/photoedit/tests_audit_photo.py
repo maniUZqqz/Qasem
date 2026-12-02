@@ -4,6 +4,10 @@
  - خروجیِ «قالبِ دیگر» وقتی از ۱۲۸۰ پیکسل کوچک‌تر شده این را صادقانه می‌گوید؛
  - مثال‌های دستورِ طراحِ خودکار از فروشگاه ساخته می‌شود و هیچ قیمت یا تخفیفی ندارد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: GraphicDetectionTests، FindingsStoredTests، ReanalyzeCommandTests، ExportCapNoteTests،
+# ExampleChipsTests
+# وابسته به: photoedit.examples، photoedit.models، photoedit.ops، photoedit.services، photoedit.tests، products.models
 import io
 from io import StringIO
 from urllib.parse import unquote
@@ -37,10 +41,15 @@ def slide(w=1080, h=1350, top=(12, 28, 60), bottom=(17, 36, 72)) -> Image.Image:
 
 
 class GraphicDetectionTests(SimpleTestCase):
+    """گروهِ آزمون‌های «detection گرافیکی» — 7 آزمون."""
     def kinds(self, img):
+        """نوع‌ها.
+        ورودی: img؛ خروجی: set.
+        """
         return {f["what"] for f in ops.findings(ops.measure(img))}
 
     def test_designed_slide_is_graphic_and_gets_no_photo_warnings(self):
+        """آزمون: designed slide is graphic and gets no photo warnings."""
         s = slide()
         m = ops.measure(s)
         self.assertTrue(m["graphic"], m)
@@ -48,28 +57,33 @@ class GraphicDetectionTests(SimpleTestCase):
         self.assertEqual(self.kinds(s), set())
 
     def test_flat_background_upload_is_graphic(self):
+        """آزمون: flat background upload is graphic."""
         flat = Image.new("RGB", (1440, 1920), (20, 150, 160))
         self.assertTrue(ops.measure(flat)["graphic"])
         self.assertEqual(self.kinds(flat), set())
 
     def test_graphic_keeps_size_warnings(self):
+        """آزمون: graphic keeps size warnings."""
         small = slide(600, 600)
         k = self.kinds(small)
         self.assertEqual(k, {"small"})
 
     def test_real_photo_still_gets_its_warnings(self):
+        """آزمون: real photo still gets its warnings."""
         dark = photo(dark=True)
         m = ops.measure(dark)
         self.assertFalse(m["graphic"], m)
         self.assertIn("dark", self.kinds(dark))
 
     def test_noisy_photo_on_white_background_is_not_graphic(self):
+        """آزمون: noisy photo on white background is not graphic."""
         studio = photo(plain=True)             # زمینهٔ سفید + نویزِ حسگر
         m = ops.measure(studio)
         self.assertFalse(m["graphic"], m)
         self.assertIn("plain_bg", self.kinds(studio))
 
     def test_photo_like_gradient_with_texture_is_not_graphic(self):
+        """آزمون: photo like gradient with texture is not graphic."""
         rng = np.random.default_rng(7)
         h, w = 900, 1200
         yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
@@ -79,6 +93,7 @@ class GraphicDetectionTests(SimpleTestCase):
         self.assertFalse(ops.measure(img)["graphic"])
 
     def test_transparent_cutout_is_judged_on_opaque_pixels(self):
+        """آزمون: transparent cutout is judged on opaque pixels."""
         cut = photo(alpha=True)
         self.assertFalse(ops.measure(cut)["graphic"])
         empty = Image.new("RGBA", (200, 200), (0, 0, 0, 0))
@@ -86,7 +101,9 @@ class GraphicDetectionTests(SimpleTestCase):
 
 
 class FindingsStoredTests(ApiTestBase):
+    """گروهِ آزمون‌های «ذخیره‌شدهٔ یافته‌ها» — 2 آزمون."""
     def test_upload_of_slide_stores_graphic_and_no_findings_but_photo_keeps_them(self):
+        """آزمون: upload of slide stores graphic and no findings but photo keeps them."""
         s_id, p_id = self.upload(slide(), photo(dark=True))
         s, p = PhotoAsset.objects.get(pk=s_id), PhotoAsset.objects.get(pk=p_id)
         self.assertTrue(s.facts["graphic"])
@@ -98,6 +115,7 @@ class FindingsStoredTests(ApiTestBase):
         self.assertEqual(by_id[s_id]["findings"], [])
 
     def test_suggest_plan_for_a_slide_does_not_try_to_fix_it(self):
+        """آزمون: suggest plan for a slide does not try to fix it."""
         (aid,) = self.upload(slide())
         r = self.api.post(f"{self.base}/plan/", {"asset": aid, "recipe": "suggest"}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
@@ -107,7 +125,12 @@ class FindingsStoredTests(ApiTestBase):
 
 
 class ReanalyzeCommandTests(ApiTestBase):
+    """گروهِ آزمون‌های «فرمانِ reanalyze» — 2 آزمون."""
     def stale(self):
+        """کهنه.
+        خروجی: مقدارِ a.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: PhotoAsset؛ فراخوانی‌ها: self.upload، a.save، slide.
+        """
         (aid,) = self.upload(slide())
         a = PhotoAsset.objects.get(pk=aid)
         # حالتِ قدیمی: facts بی‌«graphic» و هشدارهای تیره/کم‌کنتراست
@@ -118,11 +141,15 @@ class ReanalyzeCommandTests(ApiTestBase):
         return a
 
     def run_cmd(self, *args):
+        """اجرای cmd.
+        ورودی: *args؛ خروجی: نتیجهٔ getvalue.
+        """
         out = StringIO()
         call_command("photoedit_reanalyze_findings", *args, stdout=out)
         return out.getvalue()
 
     def test_dry_run_changes_nothing_then_real_run_clears_and_is_idempotent(self):
+        """آزمون: dry run changes nothing then real run clears and is idempotent."""
         a = self.stale()
         text = self.run_cmd("--dry-run")
         self.assertIn("تغییر می‌کند 1", text)
@@ -136,6 +163,7 @@ class ReanalyzeCommandTests(ApiTestBase):
         self.assertIn("تغییر کرد 0", self.run_cmd())
 
     def test_real_photos_keep_their_findings_and_missing_files_are_skipped(self):
+        """آزمون: real photos keep their findings and missing files are skipped."""
         (pid,) = self.upload(photo(dark=True))
         before = list(PhotoAsset.objects.get(pk=pid).findings)
         ghost = PhotoAsset.objects.create(store=self.store, title="بی‌فایل", original="photoedit/none.jpg")
@@ -145,13 +173,19 @@ class ReanalyzeCommandTests(ApiTestBase):
 
 
 class ExportCapNoteTests(ApiTestBase):
+    """گروهِ آزمون‌های «یادداشتِ cap خروجی» — 3 آزمون."""
     def make_project(self, w, h):
+        """ساختِ پروژه.
+        ورودی: w، h.
+        فراخوانی‌ها: self.upload، api.post، photo، r.json.
+        """
         (aid,) = self.upload(photo(w, h))
         r = self.api.post(f"{self.base}/projects/", {"asset": aid, "title": "پروژه", "data": {"layers": []}}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         return r.json()["project"]["id"]
 
     def test_big_source_export_says_it_is_capped_in_the_note_and_header(self):
+        """آزمون: big source export says it is capped in the note and header."""
         pid = self.make_project(1700, 1300)
         for fmt in ("tiff", "pdf", "png"):
             r = self.api.get(f"{self.base}/projects/{pid}/export/?fmt={fmt}")
@@ -162,12 +196,14 @@ class ExportCapNoteTests(ApiTestBase):
         self.assertIn("ساخت و ذخیره", services.EXPORT_CAP_NOTE)
 
     def test_small_source_export_has_no_cap_note(self):
+        """آزمون: small source export has no cap note."""
         pid = self.make_project(800, 600)
         r = self.api.get(f"{self.base}/projects/{pid}/export/?fmt=tiff")
         self.assertEqual(r.status_code, 200)
         self.assertNotIn(services.EXPORT_CAP_NOTE, unquote(r["X-Export-Notes"]))
 
     def test_export_project_direct_note_is_first(self):
+        """آزمون: export project direct note is first."""
         from .models import PhotoProject
 
         pid = self.make_project(2000, 1500)
@@ -181,11 +217,16 @@ BAD = ("تومان", "ریال", "تخفیف", "درصد", "٪", "%", "قیمت"
 
 
 def has_digit(text: str) -> bool:
+    """آیا «digit» وجود دارد؟
+    ورودی: text: str؛ خروجی: bool.
+    """
     return any(c.isdigit() for c in text)
 
 
 class ExampleChipsTests(ApiTestBase):
+    """گروهِ آزمون‌های «chips example» — 4 آزمون."""
     def test_examples_come_from_the_store_and_carry_no_price_or_number(self):
+        """آزمون: examples come from the store and carry no price or number."""
         Product.objects.all().delete()
         for name, price in (("بستهٔ توکنِ «عادی» — ۵۰ توکن", 600_000), ("برنامهٔ تکی با هوش مصنوعی (فقط ورزشی یا فقط غذایی)", 300_000),
                             ("کتابخانهٔ حرکت‌ها و اسکنِ دستگاه", 0), ("پکیجِ ۳۰٪ تخفیف", 1)):
@@ -205,6 +246,7 @@ class ExampleChipsTests(ApiTestBase):
         self.assertNotIn("کفش", joined)
 
     def test_store_without_products_gets_generic_priceless_chips(self):
+        """آزمون: store without products gets generic priceless chips."""
         Product.objects.all().delete()
         out = examples.design_examples(self.store)
         self.assertGreaterEqual(len(out), 3)
@@ -215,6 +257,7 @@ class ExampleChipsTests(ApiTestBase):
                 self.assertNotIn(w, chip)
 
     def test_clean_name_rules(self):
+        """آزمون: clean name rules."""
         self.assertEqual(examples.clean_name("قهوهٔ ترک"), "قهوهٔ ترک")
         self.assertEqual(examples.clean_name("اشتراک ماهانه — ۱۲۰ هزار تومان"), "اشتراک ماهانه")
         self.assertEqual(examples.clean_name("پکیج ۳ ماهه"), "")
@@ -222,6 +265,7 @@ class ExampleChipsTests(ApiTestBase):
         self.assertEqual(examples.clean_name(""), "")
 
     def test_overview_endpoint_includes_examples(self):
+        """آزمون: overview endpoint includes examples."""
         body = self.api.get(f"{self.base}/").json()
         self.assertIn("design", body["examples"])
         self.assertTrue(all(not has_digit(c) for c in body["examples"]["design"]))

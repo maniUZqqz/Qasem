@@ -15,6 +15,11 @@ Rejecting is not the same as cancelling, and the difference is the credit:
 Conflating them would either make our own quality numbers look terrible every
 time someone changes their mind, or let genuine failures hide.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: JobApproveView، JobRejectView، JobRegenerateView، JobModeView
+# وابسته به: billing، billing.credits، billing.models، content.models، jobs.cancellation، jobs.machine، jobs.models و 4
+# مورد دیگر
+# توسط: jobs.urls
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -28,6 +33,10 @@ from .serializers import JobSerializer
 
 
 def _job(request, pk, permission=access.CONTENT):
+    """کار. (داخلی)
+    ورودی: request، pk، permission = access.CONTENT؛ خروجی: مقدارِ job.
+    مدل‌ها: Job؛ خطا: Http404؛ فراخوانی‌ها: access.stores_for، access.get_store، Http404.
+    """
     store_ids = access.stores_for(request.user)
     job = Job.objects.filter(store__in=store_ids, pk=pk).select_related("store").first()
     if job is None:
@@ -44,6 +53,10 @@ class JobApproveView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST — /api/v1/jobs/<int:pk>/approve/.
+        خروجی: Response.
+        فراخوانی‌ها: _job، job.advance، resume، job.refresh_from_db، Response، JobSerializer.
+        """
         job = _job(request, pk)
         if not job.awaiting_human:
             return Response(
@@ -72,6 +85,10 @@ class JobRejectView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST — /api/v1/jobs/<int:pk>/reject/.
+        خروجی: Response.
+        فراخوانی‌ها: _job، cancellation.cancel، job.refresh_from_db، Response، JobSerializer.
+        """
         job = _job(request, pk)
         if job.state in machine.TERMINAL:
             return Response(
@@ -116,6 +133,11 @@ class JobRegenerateView(APIView):
     }
 
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST — /api/v1/jobs/<int:pk>/regenerate/.
+        خروجی: Response.
+        مدل‌ها: VideoSegment، Usage؛ فراخوانی‌ها: _job، job.advance، resume،
+        job.refresh_from_db، Response، self._send_back.
+        """
         from apps.billing import credits
         from apps.billing.models import Usage
         from apps.content.models import VideoSegment
@@ -268,6 +290,10 @@ class JobModeView(APIView):
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, pk):
+        """پاسخ به درخواستِ PATCH — /api/v1/jobs/<int:pk>/mode/.
+        خروجی: Response.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: _job، job.save، Response، JobSerializer.
+        """
         job = _job(request, pk)
         mode = request.data.get("mode")
         if mode not in Job.Mode.values:

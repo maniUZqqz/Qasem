@@ -4,6 +4,12 @@ SOURCE: search/filter part ported from InstAI:instai/styles/library.py @ 2f8aa90
 adapted for store advertising. InstAI سبک‌های کاربر را هم در دیتابیس نگه می‌دارد؛ در NM فعلاً فقط سبک‌های کدیِ فقط‌خواندنی هست
 (سبکِ ساخته‌شده توسط کاربر کارِ بعدی است) پس هیچ مدل و مهاجرتی لازم نیست.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: style، theme، known، join، entry، list_entries، theme_entry، list_themes و 7 مورد دیگر
+# وابسته به: looks.aliases، looks.builtin_styles، looks.builtin_themes، looks.fit، looks.schema
+# توسط: design_studio.brand، looks.compose، looks.samples، looks.selftest، looks.views، thumbs.palette، thumbs.render و
+# 1 مورد دیگر
+# آزمون‌ها: brandchar.tests_api، looks.tests_api، looks.tests_compose، looks.tests_integration و 2 مورد دیگر
 from __future__ import annotations
 
 from . import fit, schema
@@ -15,6 +21,10 @@ API_PREFIX = "/api/v1/looks"
 
 
 def _sorted_styles() -> dict[str, dict]:
+    """سبک‌های sorted. (داخلی)
+    خروجی: dict[str, dict].
+    فراخوانی‌ها: schema.normalize_style، fit.with_fit.
+    """
     rows = {k: schema.normalize_style(fit.with_fit(k, v)) for k, v in BUILTIN_STYLES.items()}
     order = lambda kv: (schema.GROUP_ORDER.index(kv[1]["group"]) if kv[1]["group"] in schema.GROUP_ORDER else 99,  # noqa: E731
                         schema.REALISM_ORDER.index(kv[1]["realism"]), kv[1]["name_en"].lower())
@@ -27,10 +37,18 @@ THEMES: dict[str, dict] = {k: schema.normalize_theme(v) for k, v in BUILTIN_THEM
 
 
 def style(key: str) -> dict | None:
+    """سبک.
+    ورودی: key: str؛ خروجی: dict | None.
+    برمی‌گرداند: STYLES.get (str (key or ''))
+    """
     return STYLES.get(str(key or ""))
 
 
 def theme(key: str) -> dict | None:
+    """تم.
+    ورودی: key: str؛ خروجی: dict | None.
+    برمی‌گرداند: THEMES.get (str (key or ''))
+    """
     return THEMES.get(str(key or ""))
 
 
@@ -53,6 +71,11 @@ def join(*parts: str) -> str:
 # ───────────────────────────── ردیف‌های عمومی برای API
 
 def entry(key: str, *, detail: bool = False, sample_urls: dict[str, str] | None = None) -> dict:
+    """ورودی.
+    ورودی: key: str، detail: bool = False، sample_urls: dict[str, str] | None = None؛ خروجی:
+    dict.
+    فراخوانی‌ها: terms_for، known_as، fit.scene_fragments.
+    """
     s = STYLES[key]
     out = {
         "key": key, "name_fa": s["name_fa"], "name_en": s["name_en"], "description_fa": s["description_fa"],
@@ -75,20 +98,34 @@ def entry(key: str, *, detail: bool = False, sample_urls: dict[str, str] | None 
 
 
 def list_entries(sample_urls: dict[str, str] | None = None) -> list[dict]:
+    """فهرستِ ورودی‌ها.
+    ورودی: sample_urls: dict[str, str] | None = None؛ خروجی: list[dict].
+    برمی‌گرداند: [entry (k, sample_urls=sample_urls) for k in STYLES]
+    """
     return [entry(k, sample_urls=sample_urls) for k in STYLES]
 
 
 def theme_entry(key: str) -> dict:
+    """ورودیِ تم.
+    ورودی: key: str؛ خروجی: dict.
+    """
     t = THEMES[key]
     return {"key": key, "name_fa": t["name_fa"], "name_en": t["name_en"], "description_fa": t["description_fa"], "palette": t["palette"],
             "lighting": t["lighting"], "mood": t["mood"], "tags": t["tags"], "mood_key": f"theme:{key}"}
 
 
 def list_themes() -> list[dict]:
+    """فهرستِ تم‌ها.
+    خروجی: list[dict].
+    برمی‌گرداند: [theme_entry (k) for k in THEMES]
+    """
     return [theme_entry(k) for k in THEMES]
 
 
 def groups() -> list[dict]:
+    """گروه‌ها.
+    خروجی: list[dict].
+    """
     counts: dict[str, int] = {}
     for s in STYLES.values():
         counts[s["group"]] = counts.get(s["group"], 0) + 1
@@ -96,6 +133,9 @@ def groups() -> list[dict]:
 
 
 def realism_levels() -> list[dict]:
+    """سطح‌های realism.
+    خروجی: list[dict].
+    """
     counts: dict[str, int] = {}
     for s in STYLES.values():
         counts[s["realism"]] = counts.get(s["realism"], 0) + 1
@@ -103,6 +143,9 @@ def realism_levels() -> list[dict]:
 
 
 def ad_fits() -> list[dict]:
+    """fits تبلیغ.
+    خروجی: list[dict].
+    """
     return [{"key": k, "fa": v["fa"], "count": sum(1 for s in STYLES.values() if k in s["ad_fit"])} for k, v in schema.AD_FITS.items()]
 
 
@@ -135,6 +178,11 @@ def matches(row: dict, q: str) -> bool:
 
 def filter_entries(rows: list[dict], *, q: str = "", group: str = "", realism: str = "", ad_fit: str = "", suitability: str = "",
                    family: str = "", product_safe: bool | None = None) -> list[dict]:
+    """فیلترِ ورودی‌ها.
+    ورودی: rows: list[dict]، q: str = «»، group: str = «»، realism: str = «»، ad_fit: str = «»،
+    suitability: str = «»، family: str = «»، …؛ خروجی: list[dict].
+    فراخوانی‌ها: matches.
+    """
     out = []
     for r in rows:
         if group and r.get("group") != group:

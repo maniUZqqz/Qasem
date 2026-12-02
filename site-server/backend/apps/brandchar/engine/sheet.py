@@ -2,6 +2,12 @@
 
 همین برگه را مالک یک بار تأیید می‌کند و مرجعِ هر تصویرِ بعدی است (کارکنان، طراح‌ها و مدل‌های تصویرساز). متنِ فارسی با موتورِ تایپوگرافیِ تامنیل‌ساز کشیده می‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: model_sheet، styles_page، poses_page، pdf_bytes
+# وابسته به: brandchar.engine.doc، brandchar.engine.figure، brandchar.engine.render، brandchar.persona، mascot.engine،
+# mascot.engine.compose، mascot.engine.poses و 3 مورد دیگر
+# توسط: brandchar.management.commands.brandchar_chagher، brandchar.services
+# آزمون‌ها: brandchar.tests_engine، brandchar.tests_fixes
 from __future__ import annotations
 
 import io
@@ -20,16 +26,29 @@ INK = (31, 36, 48, 255)
 
 
 def _fa(v) -> str:
+    """فارسی. (داخلی)
+    ورودی: v؛ خروجی: str.
+    برمی‌گرداند: str (v).translate (str.maketrans ('0123456789', '۰۱۲۳۴۵۶۷۸۹'))
+    """
     return str(v).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
 
 
 def _rgb(hx: str) -> tuple[int, int, int]:
+    """تابعِ «rgb». (داخلی)
+    ورودی: hx: str؛ خروجی: tuple[int, int, int].
+    """
     h = hx.lstrip("#")
     return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
 
 def _cell(doc: dict, size: tuple[int, int], *, pose: str = "stand", expression: str = "neutral", flip: bool = False, zoom_head: bool = False,
           logo: Image.Image | None = None, prop: str | None = "none", style: str | None = None) -> Image.Image:
+    """سلول. (داخلی)
+    ورودی: doc: dict، size: tuple[int, int]، pose: str = «stand»، expression: str = «neutral»،
+    flip: bool = False، zoom_head: bool = False، logo: Image.Image | None = None، …؛ خروجی:
+    Image.Image.
+    فراخوانی‌ها: R.logo_for، R.actor، stage.render_actor، F.build.
+    """
     w, h = size
     d = dict(doc, style=style) if style else doc
     lg = R.logo_for(d, logo)
@@ -55,6 +74,12 @@ def _cell(doc: dict, size: tuple[int, int], *, pose: str = "stand", expression: 
 
 def model_sheet(doc: dict, *, title: str = "", store_name: str = "", version: int | None = None, logo: Image.Image | None = None, persona: dict | None = None,
                 brand: list[str] | None = None) -> Image.Image:
+    """برگهٔ مدل.
+    ورودی: doc: dict، title: str = «»، store_name: str = «»، version: int | None = None، logo:
+    Image.Image | None = None، persona: dict | None = None، brand: list[str] | None = None؛
+    خروجی: Image.Image.
+    فراخوانی‌ها: D.normalize، Image.new، ImageDraw.Draw، dr.rectangle، text.draw_text، label.
+    """
     d = D.normalize(doc)
     sheet = Image.new("RGBA", (W, H), PAPER)
     dr = ImageDraw.Draw(sheet)
@@ -66,6 +91,11 @@ def model_sheet(doc: dict, *, title: str = "", store_name: str = "", version: in
         text.draw_text(sheet, store_name, (W // 2, 36), 36, fill="#c8cedc", anchor="ma", max_w=500)
 
     def label(x, y, txt, px=30, anchor="ma", fill="#3c404c", weight=800):
+        """برچسب. (تودرتو)
+        ورودی: x، y، txt، px = 30، anchor = «ma»، fill = «#3c404c»، weight = 800.
+        کار: text.draw_text (sheet, txt, (x, y), px, fill=fill, anchor=anchor, max_w=700,
+        weight=weight)
+        """
         text.draw_text(sheet, txt, (x, y), px, fill=fill, anchor=anchor, max_w=700, weight=weight)
 
     for i, flip in enumerate((False, True)):

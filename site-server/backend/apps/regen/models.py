@@ -4,6 +4,11 @@
 ساختن نسخهٔ تازه‌ای است با پیش‌نمایش‌ها، نتیجهٔ کامل و نمرهٔ درز؛ کاربر یکی را «قبول» می‌کند و همان پایهٔ
 ویرایش‌های بعدی (تکه‌های دیگر) می‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: RegenSession، RegenVersion
+# وابسته به: common.models
+# توسط: compute.queue، compute.retention، regen.admin، regen.services، regen.tasks، regen.views
+# آزمون‌ها: regen.tests، regen.tests_audio
 from django.conf import settings
 from django.db import models
 
@@ -11,7 +16,12 @@ from apps.common.models import TimeStampedModel
 
 
 class RegenSession(TimeStampedModel):
+    """مدلِ دیتابیس «نشستِ بازسازی» — جدولِ regen_regensession. فیلدها: store→Store،
+    created_by→AUTH_USER_MODEL، title، source_kind، source_ref، original، state، error، info،
+    filmstrip، current→RegenVersion. متدها: dir_rel.
+    """
     class State(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «وضعیت»: PREPARING، READY، FAILED."""
         PREPARING = "PREPARING", "در حال بررسیِ ویدیو"
         READY = "READY", "آماده"
         FAILED = "FAILED", "خطا"
@@ -35,20 +45,34 @@ class RegenSession(TimeStampedModel):
     current = models.ForeignKey("RegenVersion", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
+        """تنظیماتِ Django برای «RegenSession»: ordering، verbose_name، verbose_name_plural."""
         ordering = ["-created_at"]
         verbose_name = "جلسهٔ بازسازیِ تکه"
         verbose_name_plural = "جلسه‌های بازسازیِ تکه"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return self.title or f"regen #{self.pk}"
 
     @property
     def dir_rel(self) -> str:
+        """ویژگیِ محاسبه‌شده (property): نسبیِ پوشه.
+        خروجی: str.
+        برمی‌گرداند: f'generated/regen/s{self.pk}'
+        """
         return f"generated/regen/s{self.pk}"
 
 
 class RegenVersion(TimeStampedModel):
+    """مدلِ دیتابیس «نسخهٔ بازسازی» — جدولِ regen_regenversion. فیلدها: session→RegenSession، mode،
+    audio، number، base→self، created_by→AUTH_USER_MODEL، start_frame، end_frame، prompt،
+    model_prompt، negative_prompt، engine، quality، seed و 14 فیلدِ دیگر. متدها: dir_rel،
+    active.
+    """
     class State(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «وضعیت»: QUEUED، PREPARING، GENERATING، STITCHING، READY، FAILED،
+        CANCELLED.
+        """
         QUEUED = "QUEUED", "در صف"
         PREPARING = "PREPARING", "آماده‌سازی"
         GENERATING = "GENERATING", "ساختِ تکه روی سرورِ پردازش"
@@ -60,6 +84,7 @@ class RegenVersion(TimeStampedModel):
     ACTIVE = ("QUEUED", "PREPARING", "GENERATING", "STITCHING")
 
     class Mode(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «حالت»: PICTURE، AUDIO، CUT."""
         PICTURE = "picture", "تصویرِ تازه (و اگر خواسته شد صدا)"
         AUDIO = "audio", "فقط صدای بازه"
         CUT = "cut", "حذفِ بازه (برش)"
@@ -103,18 +128,30 @@ class RegenVersion(TimeStampedModel):
     discarded = models.BooleanField(default=False)
 
     class Meta:
+        """تنظیماتِ Django برای «RegenVersion»: ordering، verbose_name، verbose_name_plural،
+        constraints.
+        """
         ordering = ["-created_at"]
         verbose_name = "نسخهٔ بازسازیِ تکه"
         verbose_name_plural = "نسخه‌های بازسازیِ تکه"
         constraints = [models.UniqueConstraint(fields=["session", "number"], name="regen_version_number")]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"{self.session} v{self.number} [{self.state}]"
 
     @property
     def dir_rel(self) -> str:
+        """ویژگیِ محاسبه‌شده (property): نسبیِ پوشه.
+        خروجی: str.
+        برمی‌گرداند: f'{self.session.dir_rel}/v{self.number}'
+        """
         return f"{self.session.dir_rel}/v{self.number}"
 
     @property
     def active(self) -> bool:
+        """ویژگیِ محاسبه‌شده (property): فعال.
+        خروجی: bool.
+        برمی‌گرداند: self.state in self.ACTIVE
+        """
         return self.state in self.ACTIVE

@@ -6,6 +6,13 @@ because nothing is consuming the queue — that is exactly what produced the
 actually listening, and a failed dispatch always leaves the job in a terminal
 state with a message the store owner can act on.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: broker_host_port، broker_reachable، eager_mode، workers_online، queue_is_available،
+# queue_unavailable_response، dispatch_job
+# وابسته به: jobs.serializers، config.celery
+# توسط: ai.views، ai.views_competitors، ai.views_trends، api_platform.views، campaigns.views، compute.heal،
+# content.management.commands.queue_autoedit_rerun و 18 مورد دیگر
+# آزمون‌ها: common.tests_ops، jobs.tests
 import logging
 import socket
 import time
@@ -42,6 +49,9 @@ _worker_cache = {"at": 0.0, "up": False}
 
 
 def broker_host_port() -> tuple[str, int]:
+    """پورتِ میزبانِ واسط.
+    خروجی: tuple[str, int].
+    """
     parsed = urlparse(settings.CELERY_BROKER_URL or "")
     return (parsed.hostname or "localhost", parsed.port or 6379)
 

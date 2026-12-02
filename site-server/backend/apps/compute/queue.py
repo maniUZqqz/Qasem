@@ -3,6 +3,14 @@
 سمتِ پنل (فقط کارکنان): `GET /api/v1/compute/queue/`، `.../queue/summary/`، `POST .../queue/<uid>/cancel|retry/`.
 منطقِ صف خودش در services.py است؛ این‌جا فقط خواندن و ترجمه به زبانِ آدم است.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: kind_label، fa، human_duration، capability_of، node_takes، status_text، title_of، can_cancel و 19 مورد
+# دیگر
+# وابسته به: ai.models، compute.matting، compute.models، compute.park، compute.services، jobs، jobs.models و 5 مورد دیگر
+# توسط: compute.api، compute.sched، compute.tonight، compute.views_matting، compute.views_report، compute.views_retry،
+# multiangle.services و 2 مورد دیگر
+# آزمون‌ها: compute.selftests.requeue، compute.selftests.runner، compute.selftests.scope، compute.tests_audit_queue و 11
+# مورد دیگر
 from __future__ import annotations
 
 import re
@@ -59,6 +67,9 @@ CONSUMER_ORIGINS = ("audio_studio", "photoedit", "regen")
 
 
 def kind_label(kind: str) -> str:
+    """برچسبِ نوع.
+    ورودی: kind: str؛ خروجی: str.
+    """
     if kind in KIND_LABELS:
         return KIND_LABELS[kind]
     return KIND_LABEL_PREFIX.get((kind or "").split(".", 1)[0], kind or "—")
@@ -68,6 +79,10 @@ _FA = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 
 
 def fa(n) -> str:
+    """فارسی.
+    ورودی: n؛ خروجی: str.
+    برمی‌گرداند: str (n).translate (_FA)
+    """
     return str(n).translate(_FA)
 
 
@@ -85,6 +100,10 @@ def _clock(dt) -> str:
 
 
 def human_duration(seconds) -> str:
+    """مدتِ قابل‌خواندن.
+    ورودی: seconds؛ خروجی: str.
+    فراخوانی‌ها: fa.
+    """
     if seconds is None:
         return ""
     s = int(max(0, seconds))
@@ -100,6 +119,9 @@ def human_duration(seconds) -> str:
 
 
 def capability_of(job: ComputeJob) -> str:
+    """توانایی.
+    ورودی: job: ComputeJob؛ خروجی: str.
+    """
     if job.kind == PARK_KIND:
         return (job.payload or {}).get("capability") or "any"
     return capability_for(job.kind)
@@ -154,6 +176,10 @@ def _wait_reason(j: ComputeJob, now, nodes: list, pos: int) -> tuple[str, str]:
     cap = capability_of(j)
 
     def can_serve(n):
+        """آیا امکانِ «ارائه‌ی» هست؟ (تودرتو)
+        ورودی: n؛ خروجی: bool | نتیجهٔ node_takes.
+        فراخوانی‌ها: node_takes، n.has.
+        """
         if not (n.enabled and n.online):
             return False
         if j.kind == PARK_KIND:
@@ -187,6 +213,10 @@ def _wait_reason(j: ComputeJob, now, nodes: list, pos: int) -> tuple[str, str]:
 
 
 def status_text(j: ComputeJob, reason_text: str) -> str:
+    """وضعیت (متن).
+    ورودی: j: ComputeJob، reason_text: str؛ خروجی: str.
+    فراخوانی‌ها: fa.
+    """
     if j.state == S.QUEUED:
         return reason_text
     if j.state in (S.CLAIMED, S.RUNNING):
@@ -202,6 +232,10 @@ def status_text(j: ComputeJob, reason_text: str) -> str:
 
 
 def title_of(j: ComputeJob) -> str:
+    """عنوان.
+    ورودی: j: ComputeJob؛ خروجی: str.
+    فراخوانی‌ها: kind_label.
+    """
     p = j.payload or {}
     if j.kind == PARK_KIND:
         return p.get("title") or kind_label(j.kind)
@@ -214,6 +248,11 @@ def title_of(j: ComputeJob) -> str:
 
 
 def can_cancel(j: ComputeJob) -> bool:
+    """آیا امکانِ «لغو» هست؟
+    ورودی: j: ComputeJob؛ خروجی: bool.
+    برمی‌گرداند: not j.final and (not (j.state in (S.CLAIMED, S.RUNNING) and
+    j.cancel_requested))
+    """
     return not j.final and not (j.state in (S.CLAIMED, S.RUNNING) and j.cancel_requested)
 
 
@@ -272,10 +311,18 @@ def inputs_gone(j: ComputeJob) -> bool:
 
 
 def can_retry(j: ComputeJob, owners: dict | None = None) -> bool:
+    """آیا امکانِ «تلاش دوباره برای» هست؟
+    ورودی: j: ComputeJob، owners: dict | None = None؛ خروجی: bool.
+    برمی‌گرداند: bool (retry_mode (j, owners))
+    """
     return bool(retry_mode(j, owners))
 
 
 def _owner_label(owner) -> str:
+    """برچسبِ مالک. (داخلی)
+    ورودی: owner؛ خروجی: str.
+    فراخوانی‌ها: owner.get_type_display.
+    """
     try:
         return owner.get_type_display()
     except Exception:  # noqa: BLE001
@@ -283,6 +330,10 @@ def _owner_label(owner) -> str:
 
 
 def retry_hint(j: ComputeJob, mode: str, owners: dict | None = None) -> str:
+    """تلاش دوباره برایِ راهنما.
+    ورودی: j: ComputeJob، mode: str، owners: dict | None = None؛ خروجی: str.
+    فراخوانی‌ها: inputs_gone، owners_of، _owner_label.
+    """
     if mode == "owner":
         owner = (owners if owners is not None else owners_of([j])).get(j.job_ref)
         return f"کارِ اصلی («{_owner_label(owner)}») از اول دوباره فرستاده می‌شود." if owner else ""
@@ -305,6 +356,9 @@ _MEDIA = {"image": (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"), "video": 
 
 
 def _media_of(name: str, given: str = "") -> str:
+    """رسانه. (داخلی)
+    ورودی: name: str، given: str = «»؛ خروجی: str.
+    """
     if given in _MEDIA:
         return given
     low = (name or "").lower()
@@ -360,6 +414,12 @@ def device_of(j: ComputeJob) -> dict:
 
 
 def job_row(j: ComputeJob, now, nodes: list, positions: dict, owners: dict | None = None) -> dict:
+    """ردیفِ کار.
+    ورودی: j: ComputeJob، now، nodes: list، positions: dict، owners: dict | None = None؛ خروجی:
+    dict.
+    فراخوانی‌ها: retry_mode، _wait_reason، kind_label، title_of، j.get_state_display،
+    status_text.
+    """
     pos = positions.get(j.pk, 0)
     reason, text = ("", "")
     waiting_s = None
@@ -397,6 +457,10 @@ def job_row(j: ComputeJob, now, nodes: list, positions: dict, owners: dict | Non
 
 
 def _nodes():
+    """گره‌ها. (داخلی)
+    خروجی: نتیجهٔ list.
+    برمی‌گرداند: list (ComputeNode.objects.all ())
+    """
     return list(ComputeNode.objects.all())
 
 
@@ -414,6 +478,12 @@ def counts() -> dict:
 
 def listing(state: str = "all", kind: str = "", q: str = "", limit: int = 100, offset: int = 0, category: str = "",
             since=None, until=None) -> dict:
+    """فهرست.
+    ورودی: state: str = «all»، kind: str = «»، q: str = «»، limit: int = 100، offset: int = 0،
+    category: str = «»، since = None، …؛ خروجی: dict.
+    مدل‌ها: ComputeJob؛ فراخوانی‌ها: _nodes، _positions، owners_of، re.fullmatch، counts،
+    job_row.
+    """
     now = timezone.now()
     base = ComputeJob.objects.select_related("node", "store")
     if kind:
@@ -462,6 +532,10 @@ def listing(state: str = "all", kind: str = "", q: str = "", limit: int = 100, o
 
 
 def one(job: ComputeJob) -> dict:
+    """یک.
+    ورودی: job: ComputeJob؛ خروجی: dict.
+    مدل‌ها: ComputeJob؛ فراخوانی‌ها: _nodes، job_row، _positions.
+    """
     now = timezone.now()
     nodes = _nodes()
     queued_all = list(ComputeJob.objects.filter(state=S.QUEUED).only("id", "priority", "created_at", "kind", "payload"))
@@ -469,6 +543,11 @@ def one(job: ComputeJob) -> dict:
 
 
 def summary() -> dict:
+    """خلاصه.
+    خروجی: dict.
+    مدل‌ها: ComputeJob؛ فراخوانی‌ها: _nodes، SV.demand_excluded_q، human_duration،
+    SV.system_origin_q، SV.background_origin_q، fa.
+    """
     now = timezone.now()
     nodes = _nodes()
     enabled = [n for n in nodes if n.enabled]
@@ -505,6 +584,10 @@ RETRY_NOTICE = "کار دوباره در صف گذاشته شد."
 
 
 def _requeue(job: ComputeJob) -> None:
+    """بازگرداندن به صفِ. (داخلی)
+    ورودی: job: ComputeJob.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeJob؛ فراخوانی‌ها: SV.online_nodes، capability_of.
+    """
     now = timezone.now()
     ComputeJob.objects.filter(pk=job.pk).update(
         state=S.QUEUED, attempts=0, lost_count=0, error="", progress=0.0, node=None, claimed_at=None, finished_at=None,
@@ -603,6 +686,10 @@ def retry_many(state: str = "FAILED", kind: str = "", limit: int = 200) -> dict:
 # ───────────────────────────── کارهای فروشگاه (apps.jobs) که ناموفق/لغو شده‌اند — بخشی از همین صفحه
 
 def store_job_row(job) -> dict:
+    """ردیفِ کارِ فروشگاه.
+    ورودی: job؛ خروجی: dict.
+    فراخوانی‌ها: job.get_type_display، job.get_state_display، JR.can_retry.
+    """
     from apps.jobs import retry as JR
 
     store = getattr(job, "store", None)
@@ -615,6 +702,10 @@ def store_job_row(job) -> dict:
 
 
 def store_jobs(state: str = "bad", days: int = 7, limit: int = 50) -> dict:
+    """کار‌های فروشگاه.
+    ورودی: state: str = «bad»، days: int = 7، limit: int = 50؛ خروجی: dict.
+    مدل‌ها: Job؛ فراخوانی‌ها: _td، store_job_row.
+    """
     from datetime import timedelta as _td
 
     from apps.jobs.models import Job

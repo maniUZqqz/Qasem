@@ -1,4 +1,8 @@
 """Round 5 clip tools in the export: «لایهٔ تنظیم» (adjustment layer), «کلیدِ روشنایی» (luma key) and «اصلاحِ لنز» (lens correction)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: CleanTests، AnchorCleanTests، TrackMatteCleanTests، GraphTests، RenderTests، TrackMatteRenderTests
+# وابسته به: content.tests_editor_modes، services.editing، services.editing.compose، services.editing.export،
+# services.editing.timeline، services.video.ffmpeg
 import shutil
 import subprocess
 import tempfile
@@ -18,6 +22,9 @@ HAVE = bool(shutil.which(FFMPEG) or shutil.which("ffmpeg"))
 
 
 def media(i=0, at=0.0, end=2.0, **extra):
+    """رسانه.
+    ورودی: i = 0، at = 0.0، end = 2.0، **extra؛ خروجی: dict.
+    """
     return {"id": f"c{i}", "type": "media", "ref": "x", "label": "x", "kind": "video", "at": at, "start": 0, "end": end, "src": 3, "opacity": 1, "x": 0, "y": 0,
             "width": 1, "height": 1, "volume": 1, "speed": 1, "fit": "cover", "fade_in": 0, "fade_out": 0, "audio_on": False, "has_audio": False, "effects": [],
             "transition": None, **extra}
@@ -30,14 +37,24 @@ def layer(at=0.0, end=2.0, **extra):
 
 
 def project(*tracks, w=320, h=180):
+    """پروژه.
+    ورودی: *tracks، w = 320، h = 180؛ خروجی: dict با کلیدهای format/tracks/global_ops.
+    """
     return {"format": {"width": w, "height": h, "fps": 12, "preset": "reel"}, "tracks": [{"id": f"t{i}", "kind": "video", "name": "v", "clips": c} for i, c in enumerate(tracks)],
             "global_ops": []}
 
 
 def build(data, src="/x.mp4"):
+    """ساخت.
+    ورودی: data، src = «/x.mp4»؛ خروجی: نتیجهٔ from_project.
+    فراخوانی‌ها: tl.from_project، tl.TimelineError.
+    """
     info = {"path": src, "kind": "video", "has_audio": False, "duration": 3.0, "width": 320, "height": 180}
 
     def resolve(ref):
+        """تعیین. (تودرتو)
+        ورودی: ref؛ خروجی: نتیجهٔ dict.
+        """
         if not ref:
             raise tl.TimelineError("ref خالی")
         return dict(info)
@@ -45,7 +62,9 @@ def build(data, src="/x.mp4"):
 
 
 class CleanTests(SimpleTestCase):
+    """گروهِ آزمون‌های «پاک‌سازی» — 4 آزمون."""
     def test_adjustment_layer_needs_no_source_and_keeps_its_colour_and_effects(self):
+        """آزمون: adjustment layer needs no source and keeps its colour and effects."""
         t = build(project([media()], [layer(color={"exposure": 0.4})]))
         adj = t.tracks[1].clips[0]
         self.assertTrue(adj.adjust)
@@ -55,12 +74,14 @@ class CleanTests(SimpleTestCase):
         self.assertTrue(adj.color)
 
     def test_adjust_flag_only_counts_when_it_is_exactly_true_and_never_has_a_transition(self):
+        """آزمون: adjust flag only counts when it is exactly true and never has a transition."""
         t = build(project([media()], [layer(adjust="yes", ref="x")]))
         self.assertFalse(t.tracks[1].clips[0].adjust)
         t = build(project([media()], [layer(transition={"kind": "fade", "duration": 1})]))
         self.assertIsNone(t.tracks[1].clips[0].transition)
 
     def test_luma_key_is_clamped_and_off_means_absent(self):
+        """آزمون: luma key is clamped and off means absent."""
         t = build(project([media(luma={"on": True, "mode": "bright", "tolerance": 9, "softness": -3})]))
         self.assertEqual(t.tracks[0].clips[0].luma, {"on": True, "mode": "bright", "tolerance": 1.0, "softness": 0.0})
         t = build(project([media(luma={"on": False, "tolerance": 0.3})]))
@@ -69,6 +90,7 @@ class CleanTests(SimpleTestCase):
         self.assertEqual(t.tracks[0].clips[0].luma["mode"], "dark")
 
     def test_lens_is_clamped_and_a_flat_lens_is_dropped(self):
+        """آزمون: lens is clamped and a flat lens is dropped."""
         t = build(project([media(lens={"k1": 5, "k2": -5})]))
         self.assertEqual(t.tracks[0].clips[0].lens, {"k1": 1.0, "k2": -1.0})
         t = build(project([media(lens={"k1": 0.001, "k2": 0})]))
@@ -78,13 +100,16 @@ class CleanTests(SimpleTestCase):
 
 
 class AnchorCleanTests(SimpleTestCase):
+    """گروهِ آزمون‌های «پاک‌سازیِ لنگر» — 2 آزمون."""
     def test_anchor_is_clamped_and_the_centre_is_dropped(self):
+        """آزمون: anchor is clamped and the centre is dropped."""
         t = build(project([media(anchor={"x": 3, "y": -3})]))
         self.assertEqual(t.tracks[0].clips[0].anchor, {"x": 1.0, "y": -1.0})
         t = build(project([media(anchor={"x": 0.001, "y": 0})]))
         self.assertFalse(t.tracks[0].clips[0].anchor)
 
     def test_the_graph_moves_the_centre_by_the_anchor_term_only_when_turning(self):
+        """آزمون: the graph moves the centre by the anchor term only when turning."""
         g = compose.build_graph(build(project([media(anchor={"x": -0.5, "y": -0.5}, scale=2.0)])), need_base=True).graph
         self.assertIn("cos(", g)
         self.assertIn("sin(", g)
@@ -93,7 +118,9 @@ class AnchorCleanTests(SimpleTestCase):
 
 
 class TrackMatteCleanTests(SimpleTestCase):
+    """گروهِ آزمون‌های «پاک‌سازیِ ماسکِ ماتِ تراک» — 5 آزمون."""
     def test_track_matte_is_cleaned_and_off_means_absent(self):
+        """آزمون: track matte is cleaned and off means absent."""
         t = build(project([media(track_matte={"mode": "alpha", "invert": True})]))
         self.assertEqual(t.tracks[0].clips[0].track_matte, {"mode": "alpha", "invert": True})
         t = build(project([media(track_matte={"mode": "weird"})]))
@@ -104,6 +131,7 @@ class TrackMatteCleanTests(SimpleTestCase):
         self.assertFalse(t.tracks[0].clips[0].track_matte)
 
     def test_the_graph_uses_the_upper_clip_as_the_matte_and_does_not_draw_it(self):
+        """آزمون: the graph uses the upper clip as the matte and does not draw it."""
         data = project([media(0, track_matte={"mode": "luma", "invert": False})], [media(1)])
         t = build(data)
         b = compose.Builder(t)
@@ -116,6 +144,7 @@ class TrackMatteCleanTests(SimpleTestCase):
         self.assertEqual(g.count("overlay="), 3, g)     # a on its canvas, m on its canvas, the merge — and nothing for m on its own
 
     def test_alpha_mode_and_invert(self):
+        """آزمون: alpha mode and invert."""
         data = project([media(0, track_matte={"mode": "alpha", "invert": True})], [media(1)])
         b = compose.Builder(build(data))
         b.build_video()
@@ -124,6 +153,7 @@ class TrackMatteCleanTests(SimpleTestCase):
         self.assertIn("alphaextract,negate", g)
 
     def test_without_an_overlapping_clip_above_the_matte_is_ignored_with_a_note(self):
+        """آزمون: without an overlapping clip above the matte is ignored with a note."""
         data = project([media(0, end=2.0, track_matte={"mode": "luma", "invert": False})], [media(1, at=5.0, end=1.0)])
         b = compose.Builder(build(data))
         b.build_video()
@@ -132,6 +162,7 @@ class TrackMatteCleanTests(SimpleTestCase):
         self.assertNotIn("alphaextract", ";".join(b.parts))
 
     def test_two_clips_never_share_one_matte(self):
+        """آزمون: two clips never share one matte."""
         data = project([media(0, at=0, end=1, track_matte={"mode": "luma", "invert": False}), media(2, at=1, end=1, track_matte={"mode": "luma", "invert": False})], [media(1, at=0, end=2)])
         b = compose.Builder(build(data))
         b.build_video()
@@ -139,25 +170,33 @@ class TrackMatteCleanTests(SimpleTestCase):
 
 
 class GraphTests(SimpleTestCase):
+    """گروهِ آزمون‌های «گراف» — 4 آزمون."""
     def graph(self, data):
+        """گراف.
+        ورودی: data.
+        """
         return compose.build_graph(build(data), need_base=True).graph
 
     def test_a_layer_splits_what_is_below_and_corrects_one_copy_only_for_its_duration(self):
+        """آزمون: a layer splits what is below and corrects one copy only for its duration."""
         g = self.graph(project([media()], [layer(at=0.5, end=1.0, color={"exposure": 0.4})]))
         self.assertIn("split=2", g)
         self.assertIn("overlay=x=0:y=0:enable='between(t,0.500,1.500)'", g)
         self.assertEqual(g.count("-i"), 0)
 
     def test_a_layer_at_partial_opacity_blends(self):
+        """آزمون: a layer at partial opacity blends."""
         g = self.graph(project([media()], [layer(opacity=0.5, color={"exposure": 0.4})]))
         self.assertIn("blend=all_mode=normal:all_opacity=0.500", g)
 
     def test_an_empty_layer_changes_nothing(self):
+        """آزمون: an empty layer changes nothing."""
         plain = self.graph(project([media()]))
         with_empty = self.graph(project([media()], [layer()]))
         self.assertEqual(with_empty.count("split"), plain.count("split"))
 
     def test_luma_key_and_lens_filters_appear(self):
+        """آزمون: luma key and lens filters appear."""
         g = self.graph(project([media(luma={"on": True, "mode": "dark", "tolerance": 0.2, "softness": 0.1}, lens={"k1": -0.3, "k2": 0.1})]))
         self.assertIn("lumakey=threshold=0:tolerance=0.2:softness=0.1", g)
         self.assertIn("lenscorrection=cx=0.5:cy=0.5:k1=-0.3:k2=0.1", g)
@@ -166,6 +205,9 @@ class GraphTests(SimpleTestCase):
 
 
 def frame(path, t=0.5):
+    """فریم.
+    ورودی: path، t = 0.5؛ خروجی: نتیجهٔ astype.
+    """
     raw = subprocess.run([FFMPEG, "-v", "error", "-ss", str(t), "-i", str(path), "-frames:v", "1", "-vf", "scale=64:36", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                          capture_output=True, check=True).stdout
     return np.frombuffer(raw, dtype=np.uint8).reshape(36, 64, 3).astype(float)
@@ -173,26 +215,34 @@ def frame(path, t=0.5):
 
 @override_settings(MEDIA_ROOT=TEMP)
 class RenderTests(TestCase):
+    """گروهِ آزمون‌های «رندر» — 5 آزمون."""
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ گروهِ آزمون."""
         super().setUpClass()
         if HAVE:
             cls.src = make_video(Path(TEMP) / "m.mp4", size="320x180", seconds=3, audio=False)
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ گروهِ آزمون."""
         shutil.rmtree(TEMP, ignore_errors=True)
         super().tearDownClass()
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         if not HAVE:
             self.skipTest("ffmpeg نیست")
 
     def render(self, data, name):
+        """رندر.
+        ورودی: data، name؛ خروجی: نتیجهٔ render.
+        """
         t = build(data, str(self.src))
         return export.render(t, Path(TEMP) / name, quality="draft")
 
     def test_the_layer_darkens_only_its_own_stretch_of_the_whole_picture_below(self):
+        """آزمون: the layer darkens only its own stretch of the whole picture below."""
         data = project([media(end=2.0)], [layer(at=1.0, end=1.0, color={"exposure": -0.8})])
         out = self.render(data, "adj.mp4")
         before, after = frame(out, 0.4), frame(out, 1.5)
@@ -201,17 +251,20 @@ class RenderTests(TestCase):
         self.assertLess(float(after.mean()), float(frame(plain, 1.5).mean()) - 20, "inside the layer it is darker")
 
     def test_a_layer_reaches_down_through_every_lower_track(self):
+        """آزمون: a layer reaches down through every lower track."""
         data = project([media(end=2.0)], [media(1, at=0.0, end=2.0, x=0.0, y=0.0, width=0.5, height=0.5)], [layer(color={"exposure": -0.8})])
         out = self.render(data, "adj2.mp4")
         plain = self.render(project([media(end=2.0)], [media(1, at=0.0, end=2.0, x=0.0, y=0.0, width=0.5, height=0.5)]), "plain2.mp4")
         self.assertLess(float(frame(out, 1.0).mean()), float(frame(plain, 1.0).mean()) - 20)
 
     def test_lens_correction_changes_the_picture_and_keeps_the_size(self):
+        """آزمون: lens correction changes the picture and keeps the size."""
         out = self.render(project([media(lens={"k1": -0.4, "k2": 0.0})]), "lens.mp4")
         plain = self.render(project([media()]), "nolens.mp4")
         self.assertGreater(float(np.mean(np.abs(frame(out, 0.5) - frame(plain, 0.5)))), 4.0)
 
     def test_luma_key_makes_the_dark_parts_see_through(self):
+        """آزمون: luma key makes the dark parts see through."""
         base = media(0, end=2.0, flip_h=True)
         top = media(1, end=2.0, luma={"on": True, "mode": "dark", "tolerance": 0.5, "softness": 0.0})
         data = project([base], [top])
@@ -220,11 +273,15 @@ class RenderTests(TestCase):
         self.assertGreater(float(np.mean(np.abs(frame(out, 0.5) - frame(plain, 0.5)))), 0.5)
 
     def red(self):
+        """قرمز.
+        خروجی: مقدارِ path.
+        """
         path = Path(TEMP) / "red.mp4"
         subprocess.run([FFMPEG, "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=320x180:d=3:r=12", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)], check=True)
         return path
 
     def test_scaling_about_a_corner_anchor_keeps_that_corner_in_place(self):
+        """آزمون: scaling about a corner anchor keeps that corner in place."""
         src = self.red()
         box = dict(x=0.25, y=0.25, width=0.5, height=0.5, scale=2.0)
         centre = export.render(build(project([media(**box)]), str(src)), Path(TEMP) / "a0.mp4", quality="draft")
@@ -237,8 +294,10 @@ class RenderTests(TestCase):
 
 @override_settings(MEDIA_ROOT=TEMP)
 class TrackMatteRenderTests(TestCase):
+    """گروهِ آزمون‌های «رندرِ ماسکِ ماتِ تراک» — 2 آزمون."""
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ گروهِ آزمون."""
         super().setUpClass()
         if HAVE:
             cls.src = make_video(Path(TEMP) / "mt.mp4", size="320x180", seconds=3, audio=False)
@@ -248,18 +307,27 @@ class TrackMatteRenderTests(TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ گروهِ آزمون."""
         shutil.rmtree(TEMP, ignore_errors=True)
         super().tearDownClass()
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         if not HAVE:
             self.skipTest("ffmpeg نیست")
 
     def render(self, matte, name):
+        """رندر.
+        ورودی: matte، name؛ خروجی: نتیجهٔ render.
+        فراخوانی‌ها: project، export.render، tl.from_project، media.
+        """
         data = project([media(0, end=2.0, track_matte=matte)], [media(1, end=2.0)])
         info = {"0": str(self.src), "1": str(self.half)}
 
         def resolve(ref):
+            """تعیین. (تودرتو)
+            ورودی: ref؛ خروجی: dict با کلیدهای path/kind/has_audio/duration/width/height.
+            """
             return {"path": info[ref], "kind": "video", "has_audio": False, "duration": 3.0, "width": 320, "height": 180}
         for t, ref in zip(data["tracks"], ("0", "1")):
             for c in t["clips"]:
@@ -267,12 +335,14 @@ class TrackMatteRenderTests(TestCase):
         return export.render(tl.from_project(data, resolve), Path(TEMP) / name, quality="draft")
 
     def test_the_lower_clip_shows_only_where_the_matte_is_bright(self):
+        """آزمون: the lower clip shows only where the matte is bright."""
         out = self.render({"mode": "luma", "invert": False}, "tm1.mp4")
         f = frame(out, 0.5)
         self.assertGreater(float(f[18, 8].mean()), 40, "left half (matte white) shows the picture")
         self.assertLess(float(f[18, 56].mean()), 12, "right half (matte black) is the black base")
 
     def test_invert_swaps_the_halves(self):
+        """آزمون: invert swaps the halves."""
         out = self.render({"mode": "luma", "invert": True}, "tm2.mp4")
         f = frame(out, 0.5)
         self.assertLess(float(f[18, 8].mean()), 12)

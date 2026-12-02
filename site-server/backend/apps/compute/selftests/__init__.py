@@ -24,6 +24,9 @@
 
 اولویت: آزمون‌ها اولویتِ سیستمی (۱۵۰) دارند، یعنی همیشه پشتِ کارِ مالک؛ نگاه کنید به selftests/scope.py.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: Spec، Verdict، SelfTest، Ctx
+# وابسته به: compute.models، compute.selftests.docs_loader، compute.services
 from __future__ import annotations
 
 import importlib
@@ -39,6 +42,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class Spec:
+    """ساختارِ داده (dataclass) «مشخصات»؛ فیلدها: kind، payload، files، timeout_s، priority."""
     kind: str
     payload: dict = field(default_factory=dict)
     files: dict = field(default_factory=dict)          # {نامِ فایل: bytes}
@@ -48,6 +52,7 @@ class Spec:
 
 @dataclass
 class Verdict:
+    """ساختارِ داده (dataclass) «حکم»؛ فیلدها: ok، detail، device، warning، skip، wait، extra."""
     ok: bool
     detail: str = ""
     device: str = ""
@@ -58,22 +63,37 @@ class Verdict:
 
     @classmethod
     def passed(cls, detail: str = "", **kw):
+        """متدِ «passed». (classmethod)
+        ورودی: detail: str = «»، **kw؛ خروجی: نتیجهٔ cls.
+        """
         return cls(True, detail, **kw)
 
     @classmethod
     def failed(cls, detail: str, **kw):
+        """ناموفق. (classmethod)
+        ورودی: detail: str، **kw؛ خروجی: نتیجهٔ cls.
+        """
         return cls(False, detail, **kw)
 
     @classmethod
     def skipped(cls, detail: str):
+        """ردشده. (classmethod)
+        ورودی: detail: str؛ خروجی: نتیجهٔ cls.
+        """
         return cls(False, detail, skip=True)
 
     @classmethod
     def waiting(cls, detail: str, **kw):
+        """منتظر. (classmethod)
+        ورودی: detail: str، **kw؛ خروجی: نتیجهٔ cls.
+        """
         return cls(False, detail, wait=True, **kw)
 
 
 def _always(node):
+    """همیشه. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    """
     return True, ""
 
 
@@ -86,6 +106,9 @@ BOOT_BUSY = ("installing", "waiting")
 
 
 def version_tuple(v) -> tuple:
+    """نسخه (چندتایی).
+    ورودی: v؛ خروجی: tuple.
+    """
     out = []
     for part in str(v or "").strip().lstrip("vV").split(".")[:3]:
         digits = "".join(ch for ch in part if ch.isdigit())
@@ -120,6 +143,7 @@ def bootstrap_features(caps: dict) -> dict | None:
 
 @dataclass
 class SelfTest:
+    """گروهِ آزمونِ «self»."""
     key: str
     label: str
     group: str = "system"
@@ -148,6 +172,9 @@ _LOADED = {"done": False}
 
 
 def register(test: SelfTest) -> SelfTest:
+    """ثبت.
+    ورودی: test: SelfTest؛ خروجی: SelfTest.
+    """
     REGISTRY[test.key] = test
     return test
 
@@ -174,6 +201,7 @@ def load_all(force: bool = False) -> dict:
 
 
 def tests(deep: bool = False) -> list[SelfTest]:
+    """آزمون: tests."""
     load_all()
     out = [t for t in REGISTRY.values() if deep or not t.deep]
     return sorted(out, key=lambda t: (t.order, t.key))
@@ -202,6 +230,9 @@ class Ctx:
     """آنچه یک آزمون هنگامِ ساخت و سنجش می‌بیند."""
 
     def __init__(self, node, run, results: dict | None = None, result=None):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: node، run، results: dict |
+        None = None، result = None. ویژگی‌ها: node، run، results، result.
+        """
         self.node = node
         self.run = run
         self.results = results or {}          # key ⇒ SelfTestResult
@@ -209,20 +240,34 @@ class Ctx:
 
     @property
     def caps(self) -> dict:
+        """ویژگیِ محاسبه‌شده (property): توانایی‌ها.
+        خروجی: dict.
+        """
         return self.node.capabilities or {}
 
     def job(self, key: str):
+        """کار.
+        ورودی: key: str.
+        مدل‌ها: ComputeJob.
+        """
         from ..models import ComputeJob
 
         r = self.results.get(key)
         return ComputeJob.objects.filter(uid=r.job_uid).first() if r and r.job_uid else None
 
     def output_path(self, job, name: str):
+        """مسیرِ خروجی.
+        ورودی: job، name: str؛ خروجی: نتیجهٔ output_path.
+        """
         from .. import services as SV
 
         return SV.output_path(job, name)
 
     def read_output(self, job, name: str) -> bytes | None:
+        """خواندنِ خروجی.
+        ورودی: job، name: str؛ خروجی: bytes | None.
+        فراخوانی‌ها: self.output_path، p.read_bytes.
+        """
         p = self.output_path(job, name)
         try:
             return p.read_bytes() if p.is_file() else None
@@ -230,6 +275,10 @@ class Ctx:
             return None
 
     def read_json(self, job, name: str):
+        """خواندنِ JSON.
+        ورودی: job، name: str؛ خروجی: None | نتیجهٔ loads.
+        فراخوانی‌ها: self.read_output.
+        """
         raw = self.read_output(job, name)
         if raw is None:
             return None
@@ -239,9 +288,15 @@ class Ctx:
             return None
 
     def meta(self, job) -> dict:
+        """فراداده.
+        ورودی: job؛ خروجی: dict.
+        """
         return ((job.result or {}).get("meta") or {}) if job else {}
 
     def installed_ollama(self) -> list[str]:
+        """متدِ «installed ollama».
+        خروجی: list[str].
+        """
         return [m for m in (self.caps.get("ollama_models") or []) if isinstance(m, str)]
 
 

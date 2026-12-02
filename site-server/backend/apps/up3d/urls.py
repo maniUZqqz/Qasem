@@ -6,6 +6,8 @@
 
 نماهای JSON ِ پنل در api_urls.py زیرِ /api/v1/up3d/ هستند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: up3d.api
 import os
 
 from django.conf import settings

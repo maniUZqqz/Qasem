@@ -10,6 +10,12 @@
 
 شرطِ قبولی: کار تمام شده، خروجی یک PNG است، بزرگ‌تر از ۱۰ کیلوبایت، ۵۱۲×۵۱۲، و یک‌رنگ نیست.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: spec، check، enqueue، latest، status، auto_step
+# وابسته به: compute، compute.models، compute.services، looks.compose، looks.library، looks.samples، photoedit و 3 مورد
+# دیگر
+# توسط: looks.tasks، looks.views
+# آزمون‌ها: compute.selftests.looks، looks.tests_samples
 from __future__ import annotations
 
 from pathlib import Path
@@ -28,6 +34,11 @@ TIMEOUT_S = 900
 
 
 def spec(caps=None) -> dict:
+    """مشخصات.
+    ورودی: caps = None؛ خروجی: dict.
+    فراخوانی‌ها: compose.compose، aibg.txt2img_choice، aibg.build_graph، aibg.node_caps،
+    samples.guidance_for.
+    """
     from apps.thumbs import aibg
 
     c = compose.compose(LOOK, "SAMPLE")
@@ -84,6 +95,9 @@ def enqueue():
 
 
 def latest():
+    """آخرین.
+    خروجی: نتیجهٔ first.
+    """
     from apps.compute.models import ComputeJob
 
     return ComputeJob.objects.filter(origin=ORIGIN).order_by("-created_at").first()
@@ -97,6 +111,10 @@ _FINISHED = ("COMPLETED", "FAILED", "CANCELLED")
 
 
 def _verdict(job) -> dict | None:
+    """حکم. (داخلی)
+    ورودی: job؛ خروجی: dict | None.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: check، job.save.
+    """
     from django.utils import timezone
 
     if job.state not in _FINISHED:

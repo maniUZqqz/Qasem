@@ -12,6 +12,9 @@
     git -C /root/qasem-repo archive f241be1 processing-server | tar -x -C /root/stage/e2e/node210
     NM_E2E_NODE=1 NM_E2E_OLD_NODE=/root/stage/e2e/node210/processing-server python manage.py test apps.compute.tests_e2e_node --noinput
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: MorningWithTheRealAgent
+# وابسته به: compute.autopilot، compute.models، compute.selftests، compute.selftests.runner، compute.services
 import json
 import os
 import shutil
@@ -52,6 +55,10 @@ WRAPPER = textwrap.dedent('''
 
 
 def agent_version(folder: Path) -> str:
+    """نسخهٔ عامل.
+    ورودی: folder: Path؛ خروجی: str.
+    فراخوانی‌ها: read_text.
+    """
     for line in (folder / "agent.py").read_text(encoding="utf-8").splitlines():
         if line.startswith("VERSION = "):
             return line.split('"')[1]
@@ -83,14 +90,17 @@ def kill_processes_in(folder) -> int:
 @unittest.skipUnless(ENABLED and OLD_NODE and os.path.isdir(OLD_NODE), "opt-in: NM_E2E_NODE=1 and NM_E2E_OLD_NODE=<folder of agent 2.10>")
 @override_settings(NM_DATA_DIR=TMP / "site-data", IS_TEST=True)
 class MorningWithTheRealAgent(LiveServerTestCase):
+    """گروهِ آزمون‌های «morning با عاملِ واقعی» — 2 آزمون."""
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ گروهِ آزمون."""
         super().tearDownClass()
         kill_processes_in(TMP)
         if os.environ.get("NM_E2E_KEEP") != "1":
             shutil.rmtree(TMP, ignore_errors=True)               # up to ~1.3 GB of downloaded models and unpacked packages
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         (TMP / "site-data").mkdir(parents=True, exist_ok=True)
         self.folder = TMP / "node"
         if self.folder.exists():
@@ -109,6 +119,7 @@ class MorningWithTheRealAgent(LiveServerTestCase):
         self.timeline = []
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         try:
             self.stop.write_text("stop")
         except OSError:
@@ -127,11 +138,18 @@ class MorningWithTheRealAgent(LiveServerTestCase):
         print("\n----- timeline -----\n" + "\n".join(self.timeline))
 
     def note(self, text):
+        """یادداشت.
+        ورودی: text.
+        """
         line = "%5.0fs  %s" % (time.time() - self.t0, text)
         self.timeline.append(line)
         print(line, flush=True)
 
     def start_node(self):
+        """شروعِ گره.
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: write_text،
+        subprocess.Popen.
+        """
         env = dict(os.environ, NM_SITE=self.live_server_url, NM_TOKEN=self.node.token, NM_NODE=self.node.name, NM_DATA=str(TMP / "node-data"),
                    NM_DATA_POINTER=str(TMP / "pointer.txt"), NM_NO_MIGRATE="1", NM_SETUP_WAIT_S="5", PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
         env.pop("NM_AUTO_UPDATE", None)          # the panel's «update» runs `update.py --auto`, which does nothing when NM_AUTO_UPDATE=0
@@ -140,9 +158,16 @@ class MorningWithTheRealAgent(LiveServerTestCase):
                                      stdout=open(self.log_path, "w", encoding="utf-8"), stderr=subprocess.STDOUT)
 
     def fresh(self):
+        """متدِ «fresh».
+        خروجی: نتیجهٔ get.
+        """
         return ComputeNode.objects.get(pk=self.node.pk)
 
     def wait(self, what, cond, timeout, every=3.0, tick=True):
+        """انتظار برای.
+        ورودی: what، cond، timeout، every = 3.0، tick = True؛ خروجی: مقدارِ got.
+        اثر: انتظار (sleep)؛ فراخوانی‌ها: self.fail، cond، autopilot.tick، self.note.
+        """
         end = time.time() + timeout
         while time.time() < end:
             if tick:
@@ -157,6 +182,7 @@ class MorningWithTheRealAgent(LiveServerTestCase):
         self.fail("timed out after %ds waiting for: %s" % (timeout, what))
 
     def test_the_whole_morning(self):
+        """آزمون: the whole morning."""
         new_version = agent_version(Path(settings.BASE_DIR).parent / "processing")
         self.assertNotEqual(new_version, "2.10")
         self.start_node()
@@ -191,6 +217,9 @@ class MorningWithTheRealAgent(LiveServerTestCase):
         self.note("acceptance run #%s (%s) started" % (run.pk, run.trigger))
 
         def finished():
+            """متدِ «finished». (تودرتو)
+            مدل‌ها: SelfTestRun.
+            """
             r = SelfTestRun.objects.get(pk=run.pk)
             return r if r.state != "RUNNING" else None
         done = self.wait("the acceptance run to finish", finished, 900, every=5)

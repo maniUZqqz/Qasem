@@ -1,4 +1,7 @@
 """دورِ ۸ ادیتور عکس: قلم‌موی دلخواه (PhotoPreset با kind="brush"). بی شبکه، بی هوش مصنوعی."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: NormalizeBrushTests، BrushApiTests
+# وابسته به: photoedit.services، photoedit.tests، stores.models
 import base64
 import io
 
@@ -14,13 +17,18 @@ from .tests import ApiTestBase
 
 
 def tip_url(size=24, alpha=200) -> str:
+    """نشانیِ tip.
+    ورودی: size = 24، alpha = 200؛ خروجی: str.
+    """
     buf = io.BytesIO()
     Image.new("RGBA", (size, size), (0, 0, 0, alpha)).save(buf, "PNG")
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
 class NormalizeBrushTests(SimpleTestCase):
+    """گروهِ آزمون‌های «قلم‌موی نرمال‌سازی» — 4 آزمون."""
     def test_defaults_and_clamping(self):
+        """آزمون: defaults and clamping."""
         out = services.normalize_brush_data({})
         self.assertEqual(out, {"size": 24, "hardness": 0.5, "flow": 1, "spacing": 0.14, "scatter": 0, "kind": "soft", "tip": None})
         out = services.normalize_brush_data({"size": 9999, "hardness": -3, "flow": 0, "spacing": 50, "scatter": 7, "kind": "spray", "color": "#ABCDEF"})
@@ -29,12 +37,14 @@ class NormalizeBrushTests(SimpleTestCase):
         self.assertEqual(services.normalize_brush_data(None)["size"], 24)
 
     def test_bad_values_are_refused(self):
+        """آزمون: bad values are refused."""
         for bad in ([1], "x", {"kind": "laser"}, {"size": "abc"}, {"size": float("nan")}, {"color": "red"}, {"tip": "http://evil/x.png"},
                     {"tip": "data:image/svg+xml;base64,AAAA"}, {"tip": 5}):
             with self.assertRaises(services.PhotoError, msg=repr(bad)):
                 services.normalize_brush_data(bad)
 
     def test_tip_size_cap(self):
+        """آزمون: tip size cap."""
         ok = tip_url(24)
         self.assertEqual(services.normalize_brush_data({"tip": ok})["tip"], ok)
         huge = "data:image/png;base64," + "A" * (services.BRUSH_MAX_TIP_BYTES + 10)
@@ -42,12 +52,15 @@ class NormalizeBrushTests(SimpleTestCase):
             services.normalize_brush_data({"tip": huge})
 
     def test_by_kind_routes(self):
+        """آزمون: by kind routes."""
         self.assertIn("size", services.normalize_by_kind("brush", {"size": 10}))
         self.assertIn("steps", services.normalize_by_kind("action", {"steps": []}))
 
 
 class BrushApiTests(ApiTestBase):
+    """گروهِ آزمون‌های «API قلم‌مو» — 3 آزمون."""
     def test_create_list_patch_delete_and_apply_is_refused(self):
+        """آزمون: create list patch delete and apply is refused."""
         body = {"name": " ستاره ", "kind": "brush", "data": {"size": 40, "hardness": 0.2, "flow": 0.8, "spacing": 0.5, "scatter": 0.3, "kind": "soft", "tip": tip_url()}}
         r = self.api.post(f"{self.base}/presets/", body, format="json")
         self.assertEqual(r.status_code, 201, r.content)
@@ -67,12 +80,14 @@ class BrushApiTests(ApiTestBase):
         self.assertEqual(self.api.delete(f"{self.base}/presets/{p['id']}/").status_code, 204)
 
     def test_bad_brush_is_400_and_empty_brush_gets_defaults(self):
+        """آزمون: bad brush is 400 and empty brush gets defaults."""
         self.assertEqual(self.api.post(f"{self.base}/presets/", {"name": "بد", "kind": "brush", "data": {"tip": "javascript:alert(1)"}}, format="json").status_code, 400)
         r = self.api.post(f"{self.base}/presets/", {"name": "ساده", "kind": "brush"}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual(r.json()["preset"]["data"]["size"], 24)
 
     def test_other_users_store_is_isolated(self):
+        """آزمون: other users store is isolated."""
         r = self.api.post(f"{self.base}/presets/", {"name": "من", "kind": "brush", "data": {"size": 5}}, format="json")
         pid = r.json()["preset"]["id"]
         other = get_user_model().objects.create_user("intruder-r8b", password="x")

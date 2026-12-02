@@ -1,5 +1,8 @@
 """به‌روزرسانیِ کدِ گره از خودِ سایت: ساختِ بسته (بی مدل/venv/node.json)، فهرست و زیپ با توکنِ گره، دسترسی،
 «نسخهٔ تازه» در فهرستِ سرورها و کارِ node.update."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: UpdatePackageTests
+# وابسته به: compute.models، compute.services، compute.updates
 import hashlib
 import io
 import shutil
@@ -34,6 +37,9 @@ NEVER = {"node.json": "{}", "services.json": "{}", "logs/agent.log": "l", "venvs
 
 
 def make_src():
+    """ساختِ منبع.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: shutil.rmtree، parent.mkdir، p.write_text.
+    """
     shutil.rmtree(SRC, ignore_errors=True)
     for rel, text in {**SHIPPED, **NEVER}.items():
         p = SRC / rel
@@ -43,7 +49,9 @@ def make_src():
 
 @override_settings(NM_DATA_DIR=TMP / "data", NM_PROCESSING_DIR=SRC)
 class UpdatePackageTests(TestCase):
+    """گروهِ آزمون‌های «بستهٔ به‌روزرسانی» — 9 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         make_src()
         shutil.rmtree(TMP / "data" / "processing-update", ignore_errors=True)
         U._CACHE.update(at=0.0, fp=None, manifest=None)
@@ -54,6 +62,7 @@ class UpdatePackageTests(TestCase):
         self.staff.force_authenticate(get_user_model().objects.create_user("upd", "u@x.io", "pw", is_staff=True))
 
     def test_package_has_only_code(self):
+        """آزمون: package has only code."""
         m = U.current_manifest()
         self.assertEqual({f["path"] for f in m["files"]}, set(SHIPPED))
         self.assertEqual((m["version"], m["downloader"], m["updater"]), ("2.0", "1.2", "1.0"))
@@ -66,6 +75,7 @@ class UpdatePackageTests(TestCase):
                 self.assertEqual(hashlib.sha256(zf.read(U.PREFIX + f["path"])).hexdigest(), f["sha256"], f["path"])
 
     def test_rebuilt_only_when_the_code_changes(self):
+        """آزمون: rebuilt only when the code changes."""
         m1 = U.current_manifest()
         m2 = U.current_manifest(max_age=0)
         self.assertEqual((m1["id"], m1["zip_name"]), (m2["id"], m2["zip_name"]))
@@ -81,6 +91,7 @@ class UpdatePackageTests(TestCase):
         self.assertEqual(U.package_path(m1["zip_sha256"]), U.build_dir() / m1["zip_name"])
 
     def test_node_downloads_manifest_and_zip(self):
+        """آزمون: node downloads manifest and zip."""
         r = self.nc.get("/api/v1/compute/update/")
         self.assertEqual(r.status_code, 200)
         m = r.data
@@ -96,6 +107,7 @@ class UpdatePackageTests(TestCase):
         self.assertEqual(zipfile.ZipFile(io.BytesIO(b"".join(r.streaming_content))).testzip(), None)
 
     def test_package_download_resumes_with_range(self):
+        """آزمون: package download resumes with range."""
         m = U.current_manifest()
         url = "/api/v1/compute/update/package/?zip=" + m["zip_sha256"]
         whole = b"".join(self.nc.get(url).streaming_content)
@@ -116,6 +128,7 @@ class UpdatePackageTests(TestCase):
         self.assertEqual(r["Accept-Ranges"], "bytes")
 
     def test_bootstrap_is_public_small_and_follows_the_code(self):
+        """آزمون: bootstrap is public small and follows the code."""
         anon = APIClient()
         info = anon.get("/api/v1/compute/update/bootstrap/?info=1")
         self.assertEqual(info.status_code, 200)
@@ -138,12 +151,14 @@ class UpdatePackageTests(TestCase):
         self.assertNotEqual(anon.get("/api/v1/compute/update/bootstrap/?info=1").data["sha256"], info.data["sha256"])
 
     def test_update_bat_is_public_and_has_crlf(self):
+        """آزمون: update bat is public and has crlf."""
         r = APIClient().get("/api/v1/compute/update/Update.bat")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.content, b"@echo off&echo hi\r\nREM python part\r\n")
         self.assertIn('filename="Update.bat"', r["Content-Disposition"])
 
     def test_downloads_list_gives_size_and_sha256_to_nodes_only(self):
+        """آزمون: downloads list gives size and sha256 to nodes only."""
         d = U.downloads_dir()
         shutil.rmtree(TMP / "data" / "up3d", ignore_errors=True)
         d.mkdir(parents=True)
@@ -164,6 +179,7 @@ class UpdatePackageTests(TestCase):
         self.assertIn(APIClient().get("/api/v1/compute/downloads/?name=real.bin").status_code, (401, 403))
 
     def test_access(self):
+        """آزمون: access."""
         anon = APIClient()
         self.assertIn(anon.get("/api/v1/compute/update/").status_code, (401, 403))
         self.assertIn(anon.get("/api/v1/compute/update/package/").status_code, (401, 403))
@@ -177,6 +193,7 @@ class UpdatePackageTests(TestCase):
         self.assertEqual(self.staff.get("/api/v1/compute/update/").status_code, 200)
 
     def test_panel_shows_waiting_update_and_queues_node_update(self):
+        """آزمون: panel shows waiting update and queues node update."""
         rows = {n["name"]: n for n in self.staff.get("/api/v1/compute/nodes/").data}
         self.assertEqual(rows["gpu-1"]["agent_latest"], "2.0")
         self.assertTrue(rows["gpu-1"]["update_waiting"])

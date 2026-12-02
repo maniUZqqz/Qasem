@@ -11,6 +11,10 @@ MOSS_ENGINES = ("moss-fa", "moss", "moss-tts")
 
 
 def wav_seconds(raw: bytes):
+    """ثانیهٔ WAV.
+    ورودی: raw: bytes.
+    فراخوانی‌ها: io.BytesIO، w.getnframes، w.getframerate.
+    """
     try:
         with wave.open(io.BytesIO(raw), "rb") as w:
             return w.getnframes() / float(w.getframerate())
@@ -19,6 +23,10 @@ def wav_seconds(raw: bytes):
 
 
 def _check_wav(ctx, job, name="speech.wav", min_s=1.0):
+    """بررسیِ WAV. (داخلی)
+    ورودی: ctx، job، name = «speech.wav»، min_s = 1.0؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: ctx.read_output، wav_seconds، Verdict.failed.
+    """
     raw = ctx.read_output(job, name)
     if not raw or raw[:4] != b"RIFF":
         return None, Verdict.failed("فایلِ صوتیِ %s ساخته نشد یا wav نیست" % name)
@@ -29,14 +37,24 @@ def _check_wav(ctx, job, name="speech.wav", min_s=1.0):
 
 
 def _piper_available(node):
+    """در دسترسِ piper. (داخلی)
+    ورودی: node؛ خروجی: نتیجهٔ caps_ok.
+    """
     return caps_ok(node, "voice", why="سرویسِ صدا (PersianAiKit.Voice) روی این سرور نیست")
 
 
 def build_piper(ctx):
+    """ساختِ piper.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     return Spec("voice.tts", {"text": TEXT, "engine": "piper", "out": "speech.wav"}, timeout_s=900)
 
 
 def check_piper(ctx, job):
+    """بررسیِ piper.
+    ورودی: ctx، job؛ خروجی: مقدارِ bad | نتیجهٔ passed.
+    فراخوانی‌ها: _check_wav، Verdict.passed.
+    """
     secs, bad = _check_wav(ctx, job)
     if bad:
         return bad
@@ -44,6 +62,9 @@ def check_piper(ctx, job):
 
 
 def _moss_available(node):
+    """در دسترسِ moss. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    """
     caps = node.capabilities or {}
     if ((node.desired or {}).get("audio") or {}).get("speech") is False:
         return False, "مدلِ گفتارِ MOSS در پنل برای این سرور خاموش است"
@@ -54,10 +75,17 @@ def _moss_available(node):
 
 
 def build_moss(ctx):
+    """ساختِ moss.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     return Spec("voice.tts", {"text": TEXT, "engine": "moss-fa", "voice": "mana", "out": "speech.wav", "selftest": True}, timeout_s=1800)
 
 
 def check_moss(ctx, job):
+    """بررسیِ moss.
+    ورودی: ctx، job؛ خروجی: مقدارِ bad | نتیجهٔ passed.
+    فراخوانی‌ها: _check_wav، Verdict.passed.
+    """
     secs, bad = _check_wav(ctx, job)
     if bad:
         return bad
@@ -65,6 +93,9 @@ def check_moss(ctx, job):
 
 
 def _is_moss(job) -> bool:
+    """آیا «moss» برقرار است؟ (داخلی)
+    ورودی: job؛ خروجی: bool.
+    """
     return str((job.payload or {}).get("engine") or "").lower() in MOSS_ENGINES
 
 

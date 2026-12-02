@@ -16,6 +16,12 @@
     GET|DELETE  stores/<id>/motion/renders/<pk>/
     POST   stores/<id>/motion/renders/<pk>/<cancel|site|retry>/
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: StylesView، OverviewView، AssetsView، AssetView، SourcesView، PreviewView، AiView، AiCodeView،
+# style_thumb، player_page، player_js، player_font و 4 مورد دیگر
+# وابسته به: brandchar، brandchar.usage، compute، compute.deferred، motion.ai، motion.assets، motion.catalog و 11 مورد
+# دیگر
+# توسط: motion.urls، motion.views_custom، motion.views_v2
 from __future__ import annotations
 
 import logging
@@ -43,19 +49,32 @@ THUMBS_DIR = Path(__file__).resolve().parent / "thumbs"
 
 
 def _err(message: str, code: str = "motion", http=status.HTTP_400_BAD_REQUEST, **extra):
+    """خطا. (داخلی)
+    ورودی: message: str، code: str = «motion»، http = …، **extra؛ خروجی: Response.
+    برمی‌گرداند: Response ({'error': {'code': code, 'message': message, **extra}}, status=http)
+    """
     return Response({"error": {"code": code, "message": message, **extra}}, status=http)
 
 
 def _store(request, store_id, write=True):
+    """فروشگاه. (داخلی)
+    ورودی: request، store_id، write = True؛ خروجی: نتیجهٔ get_store.
+    برمی‌گرداند: access.get_store (request.user, store_id, access.CONTENT, write=write)
+    """
     return access.get_store(request.user, store_id, access.CONTENT, write=write)
 
 
 # ───────────────────────────────────────────── public: catalog, thumbnails, player
 
 class StylesView(APIView):
+    """نمای API «سبک‌ها»؛ مسیر: /api/v1/motion/styles/؛ متدها: GET؛ دسترسی: IsAuthenticated."""
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        """پاسخ به درخواستِ GET — /api/v1/motion/styles/.
+        خروجی: Response.
+        فراخوانی‌ها: Response، catalog.public_list.
+        """
         return Response({"styles": catalog.public_list(), "groups": catalog.GROUPS, "templates": specs.TEMPLATES,
                          "scene_types": [{"id": k, "name": v} for k, v in specs.SCENE_LABELS_FA.items()],
                          "schema_version": specs.SCHEMA_VERSION,
@@ -65,6 +84,10 @@ class StylesView(APIView):
 
 @require_GET
 def style_thumb(request, style_id: str):
+    """بندانگشتیِ سبک.
+    ورودی: request، style_id: str؛ خروجی: مقدارِ resp.
+    خطا: Http404؛ فراخوانی‌ها: FileResponse.
+    """
     if not catalog.get(style_id):
         raise Http404
     p = THUMBS_DIR / f"{style_id}.jpg"
@@ -90,6 +113,10 @@ PLAYER_CSP = ("default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 
 @xframe_options_sameorigin
 @require_GET
 def player_page(request):
+    """صفحهٔ پخش‌کننده.
+    ورودی: request؛ خروجی: مقدارِ resp.
+    فراخوانی‌ها: HttpResponse، runner.bundle_version.
+    """
     v = (runner.bundle_version() or {}).get("hash", "dev")
     resp = HttpResponse(PLAYER_HTML.replace("__V__", v), content_type="text/html; charset=utf-8")
     resp["Content-Security-Policy"] = PLAYER_CSP
@@ -98,11 +125,19 @@ def player_page(request):
 
 
 def _player_js_path() -> Path:
+    """مسیرِ JS پخش‌کننده. (داخلی)
+    خروجی: Path.
+    برمی‌گرداند: runner.data_dir () / 'player' / 'player.js'
+    """
     return runner.data_dir() / "player" / "player.js"
 
 
 @require_GET
 def player_js(request):
+    """JS پخش‌کننده.
+    ورودی: request؛ خروجی: Response | مقدارِ resp.
+    فراخوانی‌ها: _player_js_path، FileResponse، HttpResponse.
+    """
     p = _player_js_path()
     if not p.is_file():
         return HttpResponse("// player is not built (manage.py motion_build)", content_type="application/javascript", status=404)
@@ -113,6 +148,11 @@ def player_js(request):
 
 @require_GET
 def player_font(request, name: str):
+    """فونتِ پخش‌کننده.
+    ورودی: request، name: str؛ خروجی: مقدارِ resp.
+    خطا: Http404؛ فراخوانی‌ها: re.fullmatch، FileResponse، runner.bundle_dir،
+    runner.repo_motion_dir.
+    """
     import re
 
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]+\.(woff2|ttf)", name):
@@ -130,9 +170,17 @@ def player_font(request, name: str):
 # ───────────────────────────────────────────── per store
 
 class OverviewView(APIView):
+    """نمای API «نمای کلی»؛ مسیر: /api/v1/stores/<int:store_id>/motion/؛ متدها: GET؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/motion/.
+        خروجی: Response.
+        مدل‌ها: MotionRender؛ فراخوانی‌ها: _store، Response، _nudge، services.node_status،
+        assets.store_defaults، specs.sample_spec.
+        """
         store = _store(request, store_id, write=False)
         rows = list(MotionRender.objects.filter(store=store).order_by("-created_at")[:40])
         for r in rows:
@@ -161,14 +209,25 @@ def _nudge(r: MotionRender) -> None:
 
 
 class AssetsView(APIView):
+    """نمای API «دارایی‌ها»؛ مسیر: /api/v1/stores/<int:store_id>/motion/assets/؛ متدها: GET، POST؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/motion/assets/.
+        خروجی: Response.
+        """
         store = _store(request, store_id, write=False)
         return Response({"assets": [assets.asset_dict(a) for a in MotionAsset.objects.filter(store=store)[:200]]})
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/motion/assets/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: _store، Response، FILES.getlist، _err، assets.asset_dict،
+        assets.add_upload.
+        """
         store = _store(request, store_id)
         files = request.FILES.getlist("file") or request.FILES.getlist("files")
         if not files:
@@ -185,9 +244,17 @@ class AssetsView(APIView):
 
 
 class AssetView(APIView):
+    """نمای API «دارایی»؛ مسیر: /api/v1/stores/<int:store_id>/motion/assets/<int:pk>/؛ متدها:
+    DELETE؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE — /api/v1/stores/<int:store_id>/motion/assets/<int:pk>/.
+        خروجی: نتیجهٔ _err | Response.
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: MotionAsset؛ فراخوانی‌ها: _store، a.delete،
+        Response، _err، unlink.
+        """
         store = _store(request, store_id)
         a = MotionAsset.objects.filter(pk=pk, store=store).first()
         if a is None:
@@ -206,6 +273,11 @@ class SourcesView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/motion/sources/.
+        خروجی: Response.
+        مدل‌ها: MotionAsset، PhotoAsset، ProductImage؛ فراخوانی‌ها: _store،
+        assets.store_defaults، Response، brand_usage.motion_sources، assets.media_url.
+        """
         store = _store(request, store_id, write=False)
         from apps.products.models import ProductImage
 
@@ -240,9 +312,16 @@ class SourcesView(APIView):
 
 
 class PreviewView(APIView):
+    """نمای API «پیش‌نمایش»؛ مسیر: /api/v1/stores/<int:store_id>/motion/custom-styles/preview/،
+    /api/v1/stores/<int:store_id>/motion/preview/؛ متدها: POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/motion/custom-styles/preview/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: _store، Response، specs.normalize_spec، services.preview_payload، _err.
+        """
         store = _store(request, store_id, write=False)
         try:
             spec = specs.normalize_spec(request.data.get("spec") or {})
@@ -253,9 +332,17 @@ class PreviewView(APIView):
 
 
 class AiView(APIView):
+    """نمای API «هوش مصنوعی»؛ مسیر: /api/v1/stores/<int:store_id>/motion/ai/؛ متدها: POST؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/motion/ai/.
+        خروجی: نتیجهٔ _err | Response.
+        اثر: افزودن به صفِ پردازش (compute)؛ فراخوانی‌ها: _store، Response،
+        specs.normalize_brand، ai.script_from_idea، deferred.defer، _err.
+        """
         store = _store(request, store_id)
         d = request.data
         try:
@@ -278,9 +365,17 @@ class AiView(APIView):
 
 
 class AiCodeView(APIView):
+    """نمای API «کدِ هوش مصنوعی»؛ مسیر: /api/v1/stores/<int:store_id>/motion/ai-code/؛ متدها: POST؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/motion/ai-code/.
+        خروجی: نتیجهٔ _err | Response.
+        اثر: افزودن به صفِ پردازش (compute)؛ فراخوانی‌ها: _store، Response، ai.code_from_idea،
+        _err، deferred.defer.
+        """
         store = _store(request, store_id)
         d = request.data
         try:
@@ -301,9 +396,16 @@ class AiCodeView(APIView):
 
 
 class CodeCheckView(APIView):
+    """نمای API «بررسیِ کد»؛ مسیر: /api/v1/stores/<int:store_id>/motion/code/check/؛ متدها: POST؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/motion/code/check/.
+        خروجی: Response.
+        فراخوانی‌ها: _store، runner.compile_code، Response.
+        """
         _store(request, store_id, write=False)
         res = runner.compile_code(str(request.data.get("code") or ""))
         res.pop("js", None)
@@ -311,14 +413,25 @@ class CodeCheckView(APIView):
 
 
 class RenderListView(APIView):
+    """نمای API «رندر (فهرست)»؛ مسیر: /api/v1/stores/<int:store_id>/motion/renders/؛ متدها: GET،
+    POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/motion/renders/.
+        خروجی: Response.
+        """
         store = _store(request, store_id, write=False)
         rows = MotionRender.objects.filter(store=store).order_by("-created_at")[:100]
         return Response({"renders": [services.render_dict(r) for r in rows]})
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/motion/renders/.
+        خروجی: نتیجهٔ _err | Response.
+        مدل‌ها: MotionRender؛ فراخوانی‌ها: _store، dispatch، r.refresh_from_db، Response، _err،
+        services.create.
+        """
         store = _store(request, store_id)
         d = request.data
         mode = str(d.get("mode") or "template")
@@ -340,13 +453,23 @@ class RenderListView(APIView):
 
 
 class RenderView(APIView):
+    """نمای API «رندر»؛ مسیر: /api/v1/stores/<int:store_id>/motion/renders/<int:pk>/؛ متدها: GET،
+    DELETE؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def _get(self, request, store_id, pk, write):
+        """گرفتن. (داخلی)
+        ورودی: request، store_id، pk، write؛ خروجی: tuple (2 مقدار).
+        """
         store = _store(request, store_id, write=write)
         return store, MotionRender.objects.filter(pk=pk, store=store).select_related("store").first()
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/motion/renders/<int:pk>/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: self._get، _nudge، r.refresh_from_db، services.render_dict، Response، _err.
+        """
         _, r = self._get(request, store_id, pk, False)
         if r is None:
             return _err("پیدا نشد.", "not_found", status.HTTP_404_NOT_FOUND)
@@ -358,6 +481,10 @@ class RenderView(APIView):
         return Response({"render": d})
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE — /api/v1/stores/<int:store_id>/motion/renders/<int:pk>/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: self._get، r.delete، Response، _err، services.cancel.
+        """
         _, r = self._get(request, store_id, pk, True)
         if r is None:
             return _err("پیدا نشد.", "not_found", status.HTTP_404_NOT_FOUND)
@@ -368,9 +495,19 @@ class RenderView(APIView):
 
 
 class RenderActionView(APIView):
+    """نمای API «کنشِ رندر»؛ مسیر:
+    /api/v1/stores/<int:store_id>/motion/renders/<int:pk>/<str:action>/؛ متدها: POST؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk, action):
+        """پاسخ به درخواستِ POST —
+        /api/v1/stores/<int:store_id>/motion/renders/<int:pk>/<str:action>/.
+        خروجی: نتیجهٔ _err | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: MotionRender؛ فراخوانی‌ها: _store، r.refresh_from_db،
+        Response، _err، services.cancel، services.render_dict.
+        """
         store = _store(request, store_id)
         r = MotionRender.objects.filter(pk=pk, store=store).select_related("store").first()
         if r is None:

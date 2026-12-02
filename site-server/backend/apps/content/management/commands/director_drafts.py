@@ -9,6 +9,10 @@
 saved at most 90 seconds after they were made (every edit in the editor autosaves, which moves `updated_at`).
 A project the owner edited, rendered or snapshotted is never touched.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Command، du، untouched_director_projects
+# وابسته به: content.models، stores.models، services.editing.director، services.editing.director.drafts،
+# services.editing.director.projectops
 import json
 import os
 from datetime import timedelta
@@ -24,6 +28,10 @@ from services.editing.director import projectops as ops
 
 
 def du(path: Path) -> int:
+    """تابعِ «du».
+    ورودی: path: Path؛ خروجی: int.
+    فراخوانی‌ها: os.walk، path.getsize.
+    """
     total = 0
     for dp, _dn, fn in os.walk(path):
         for f in fn:
@@ -35,6 +43,10 @@ def du(path: Path) -> int:
 
 
 def untouched_director_projects():
+    """پروژه‌های کارگردانِ دست‌نخورده.
+    خروجی: مقدارِ out.
+    مدل‌ها: VideoProject؛ فراخوانی‌ها: drafts_mod.editing_root.
+    """
     root = drafts_mod.editing_root()
     out = []
     for p in VideoProject.objects.all().order_by("pk"):
@@ -49,15 +61,26 @@ def untouched_director_projects():
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py director_drafts — Director drafts: stats, purge, migrate
+    old untouched director projects to drafts.
+    """
     help = "Director drafts: stats, purge, migrate old untouched director projects to drafts."
 
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        """
         parser.add_argument("action", choices=["stats", "purge", "migrate"])
         parser.add_argument("--store", type=int, default=None)
         parser.add_argument("--dry-run", action="store_true")
         parser.add_argument("--backup", default="")
 
     def handle(self, *args, action, store, dry_run, backup, **opts):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: VideoProject، DirectorDraft،
+        Store؛ خطا: CommandError؛ فراخوانی‌ها: drafts_mod.editing_root،
+        untouched_director_projects، out، parent.mkdir، path.write_text، CommandError.
+        """
         out = self.stdout.write
         root = drafts_mod.editing_root()
         if action == "stats":

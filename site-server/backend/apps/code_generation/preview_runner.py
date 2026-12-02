@@ -8,6 +8,10 @@
 ⚠ رمزِ ادمینِ پیش‌نمایش هر بار تصادفی است (نه admin/admin) چون پورت‌ها رو به
    اینترنت باز است؛ در صفحهٔ «پیش‌نمایش» نشان داده می‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: status، admin_login، log_tail، env_for، start، stop
+# وابسته به: code_generation.envs
+# توسط: ai_engine.services، project_importer.api، projects.api، projects.builder.api، projects.builder.publish
 import json
 import os
 import secrets
@@ -44,6 +48,10 @@ print('STUDIO_ADMIN_USER=' + str(getattr(u, f)))
 
 
 def _p(project, name):
+    """تابعِ «p». (داخلی)
+    ورودی: project، name؛ خروجی: نتیجهٔ join.
+    برمی‌گرداند: os.path.join (str (project.path), name)
+    """
     return os.path.join(str(project.path), name)
 
 
@@ -51,6 +59,11 @@ WINDOWS = os.name == 'nt'
 
 
 def _alive(pid):
+    """تابعِ «alive». (داخلی)
+    ورودی: pid؛ خروجی: bool.
+    فراخوانی‌ها: k32.OpenProcess، ctypes.c_ulong، k32.GetExitCodeProcess، k32.CloseHandle،
+    os.kill، ctypes.byref.
+    """
     if WINDOWS:
         # ⚠ در ویندوز os.kill(pid, 0) یعنی Ctrl+C فرستادن؛ با API ِ خودِ ویندوز بپرس
         import ctypes
@@ -75,6 +88,10 @@ def _alive(pid):
 
 
 def _kill(pid):
+    """کشتن. (داخلی)
+    ورودی: pid.
+    اثر: اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: subprocess.run، os.killpg، os.getpgid، os.kill.
+    """
     if WINDOWS:
         subprocess.run(['taskkill', '/PID', str(pid), '/T', '/F'], capture_output=True)
         return
@@ -109,11 +126,18 @@ def admin_login(project):
 
 
 def _port_free(port):
+    """پورت آزاد. (داخلی)
+    ورودی: port؛ خروجی: bool.
+    """
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         return s.connect_ex(('127.0.0.1', port)) != 0
 
 
 def _pick_port():
+    """انتخابِ پورت. (داخلی)
+    خروجی: مقدارِ port.
+    خطا: RuntimeError؛ فراخوانی‌ها: RuntimeError، _port_free.
+    """
     lo, hi = settings.PREVIEW_PORT_RANGE
     for port in range(lo, hi + 1):
         if _port_free(port):
@@ -122,6 +146,10 @@ def _pick_port():
 
 
 def log_tail(project, n=4000):
+    """ثبت لاگِ دنباله.
+    ورودی: project، n = 4000؛ خروجی: str.
+    فراخوانی‌ها: _p.
+    """
     try:
         with open(_p(project, LOG_FILE), encoding='utf-8', errors='replace') as fh:
             return fh.read()[-n:]
@@ -130,6 +158,9 @@ def log_tail(project, n=4000):
 
 
 def env_for(project):
+    """محیط برای.
+    ورودی: project؛ خروجی: نتیجهٔ dict.
+    """
     root = str(project.path)
     return dict(os.environ, PYTHONPATH=root, DJANGO_SETTINGS_MODULE=project.settings_module_name,
                 DJANGO_ALLOWED_HOSTS='*', DJANGO_DEBUG='True', PYTHONUNBUFFERED='1',
@@ -189,6 +220,10 @@ def start(project):
 
 
 def stop(project):
+    """توقف.
+    ورودی: project؛ خروجی: مقدارِ running.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: status، _kill، _p.
+    """
     running, port, pid = status(project)
     if pid:
         _kill(pid)

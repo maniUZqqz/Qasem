@@ -13,6 +13,12 @@ under a finished social video.
 
 Everything is store-scoped with the CONTENT permission, like the rest of the content tools.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: AudioOverviewView، AudioAssetListView، AudioAssetUploadView، AudioAssetDetailView، AudioAssetRetryView،
+# AudioAssetFileView، VideoSoundMixView
+# وابسته به: ai.models، content.models، content.tasks_audio، jobs.models، jobs.services، stores، stores.access و 8 مورد
+# دیگر
+# توسط: content.urls
 from __future__ import annotations
 
 import logging
@@ -39,10 +45,18 @@ AMBIENCE_LEVELS = (-40.0, -20.0)
 
 
 def _error(code, message, http=status.HTTP_400_BAD_REQUEST):
+    """خطا. (داخلی)
+    ورودی: code، message، http = …؛ خروجی: Response.
+    برمی‌گرداند: Response ({'error': {'code': code, 'message': message}}, status=http)
+    """
     return Response({"error": {"code": code, "message": message}}, status=http)
 
 
 def _asset(request, store_id, pk, *, write):
+    """دارایی. (داخلی)
+    ورودی: request، store_id، pk، write؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: access.get_store، get_object_or_404.
+    """
     from apps.ai.models import AudioAsset
 
     store = access.get_store(request.user, store_id, access.CONTENT, write=write)
@@ -50,9 +64,17 @@ def _asset(request, store_id, pk, *, write):
 
 
 class AudioOverviewView(APIView):
+    """نمای API «نمای کلیِ صدا»؛ مسیر: /api/v1/stores/<int:store_id>/audio/؛ متدها: GET؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/audio/.
+        خروجی: Response.
+        فراخوانی‌ها: access.get_store، Response، node_audio.status، studio.voices،
+        studio.daily_limit، studio.used_today.
+        """
         from services.audio import node_audio, soundscape, studio
 
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
@@ -69,9 +91,17 @@ class AudioOverviewView(APIView):
 
 
 class AudioAssetListView(APIView):
+    """نمای API «داراییِ صدا (فهرست)»؛ مسیر: /api/v1/stores/<int:store_id>/audio/assets/؛ متدها:
+    GET، POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/audio/assets/.
+        خروجی: Response.
+        مدل‌ها: AudioAsset؛ فراخوانی‌ها: access.get_store، studio.sweep_drafts، Response،
+        studio.asset_json، studio.sync.
+        """
         from apps.ai.models import AudioAsset
         from services.audio import studio
 
@@ -92,6 +122,11 @@ class AudioAssetListView(APIView):
         return Response({"assets": out})
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/audio/assets/.
+        خروجی: نتیجهٔ _error | Response.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: access.get_store، Response، asset.save،
+        studio.asset_json، studio.create_speech، _error.
+        """
         from services.audio import node_audio, studio
 
         store = access.get_store(request.user, store_id, access.CONTENT)
@@ -137,6 +172,12 @@ class AudioAssetUploadView(APIView):
     MAX_SECONDS = 900
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/audio/assets/upload/.
+        خروجی: نتیجهٔ _error | Response.
+        اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ اجرای برنامهٔ بیرونی؛ مدل‌ها:
+        AudioAsset؛ فراخوانی‌ها: access.get_store، Response، _error، tempfile.mkdtemp،
+        subprocess.run، studio._probe.
+        """
         import subprocess
         import tempfile
 
@@ -186,15 +227,26 @@ class AudioAssetUploadView(APIView):
 
 
 class AudioAssetDetailView(APIView):
+    """نمای API «جزئیاتِ داراییِ صدا»؛ مسیر: /api/v1/stores/<int:store_id>/audio/assets/<int:pk>/؛
+    متدها: GET، PATCH، DELETE؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/audio/assets/<int:pk>/.
+        خروجی: Response.
+        فراخوانی‌ها: _asset، Response، studio.asset_json، studio.sync.
+        """
         from services.audio import studio
 
         _store, asset = _asset(request, store_id, pk, write=False)
         return Response(studio.asset_json(studio.sync(asset)))
 
     def patch(self, request, store_id, pk):
+        """پاسخ به درخواستِ PATCH — /api/v1/stores/<int:store_id>/audio/assets/<int:pk>/.
+        خروجی: Response.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: _asset، Response، asset.save، studio.asset_json.
+        """
         from services.audio import studio
 
         _store, asset = _asset(request, store_id, pk, write=True)
@@ -210,6 +262,10 @@ class AudioAssetDetailView(APIView):
         return Response(studio.asset_json(asset))
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE — /api/v1/stores/<int:store_id>/audio/assets/<int:pk>/.
+        خروجی: Response.
+        فراخوانی‌ها: _asset، studio.delete، Response.
+        """
         from services.audio import studio
 
         _store, asset = _asset(request, store_id, pk, write=True)
@@ -223,6 +279,10 @@ class AudioAssetRetryView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/audio/assets/<int:pk>/retry/.
+        خروجی: Response | نتیجهٔ _error.
+        فراخوانی‌ها: _asset، Response، studio.asset_json، _error، studio.retry.
+        """
         from services.audio import node_audio, studio
 
         _store, asset = _asset(request, store_id, pk, write=True)
@@ -235,9 +295,17 @@ class AudioAssetRetryView(APIView):
 
 
 class AudioAssetFileView(APIView):
+    """نمای API «فایلِ داراییِ صدا»؛ مسیر:
+    /api/v1/stores/<int:store_id>/audio/assets/<int:pk>/file/؛ متدها: GET؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/audio/assets/<int:pk>/file/.
+        خروجی: مقدارِ response.
+        خطا: Http404؛ فراخوانی‌ها: _asset، studio.asset_path، FileResponse، Http404، ch.isalnum.
+        """
         from services.audio import studio
 
         _store, asset = _asset(request, store_id, pk, write=False)
@@ -255,6 +323,10 @@ class AudioAssetFileView(APIView):
 # ───────────────────────────── a finished video's background sound
 
 def _script(request, store_id, pk, *, write):
+    """اسکریپت. (داخلی)
+    ورودی: request، store_id، pk، write؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: access.get_store، get_object_or_404.
+    """
     from .models import VideoScript
 
     store = access.get_store(request.user, store_id, access.CONTENT, write=write)
@@ -262,6 +334,9 @@ def _script(request, store_id, pk, *, write):
 
 
 def _sound_state(script) -> dict:
+    """وضعیتِ صدا. (داخلی)
+    ورودی: script؛ خروجی: dict.
+    """
     from services.audio import music as music_engine
 
     bed = (script.finishing or {}).get("ambience_bed") or {}
@@ -277,6 +352,9 @@ def _sound_state(script) -> dict:
 
 
 def _clamp(value, bounds, default):
+    """محدودسازی. (داخلی)
+    ورودی: value، bounds، default؛ خروجی: نتیجهٔ max | مقدارِ default.
+    """
     try:
         return max(bounds[0], min(bounds[1], float(value)))
     except (TypeError, ValueError):
@@ -289,10 +367,18 @@ class VideoSoundMixView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/video-scripts/<int:pk>/sound-mix/.
+        خروجی: Response.
+        """
         _store, script = _script(request, store_id, pk, write=False)
         return Response(_sound_state(script))
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/video-scripts/<int:pk>/sound-mix/.
+        خروجی: نتیجهٔ _error | Response | مقدارِ failed.
+        اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: Job، AudioAsset؛ فراخوانی‌ها:
+        _script، script.save، objects.create، dispatch_job، Response، studio.sync.
+        """
         from apps.ai.models import AudioAsset
         from apps.jobs.models import Job
         from apps.jobs.services import dispatch_job
@@ -309,6 +395,11 @@ class VideoSoundMixView(APIView):
         now = timezone.now().isoformat()
 
         def library(asset_id, kind):
+            """کتابخانه. (تودرتو)
+            ورودی: asset_id، kind؛ خروجی: tuple (2 مقدار).
+            مدل‌ها: AudioAsset؛ خطا: ValueError؛ فراخوانی‌ها: studio.sync، studio.asset_path،
+            ValueError.
+            """
             asset = AudioAsset.objects.filter(pk=asset_id, store=store, kind=kind).first()
             if asset is None:
                 raise ValueError("این صدا در کتابخانه‌ی فروشگاه نیست.")

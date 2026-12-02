@@ -3,6 +3,10 @@
 قاعده: هیچ قیمت، درصدِ تخفیف یا عددِ ساختگی در مثال‌ها نمی‌آید (مثالِ «کفش ورزشی با تخفیف ۳۰ درصد» برای فروشگاهِ خدماتِ
 دیجیتال غلط بود). اگر نامِ محصول عدد، قیمت یا نشانهٔ تخفیف دارد کنار گذاشته می‌شود؛ بخشِ بعد از « — » و پرانتز هم حذف می‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: clean_name، design_examples، for_store
+# توسط: photoedit.views
+# آزمون‌ها: photoedit.tests_audit_photo
 from __future__ import annotations
 
 import re
@@ -68,4 +72,8 @@ def design_examples(store, products=None) -> list[str]:
 
 
 def for_store(store) -> dict:
+    """برای فروشگاه.
+    ورودی: store؛ خروجی: dict.
+    برمی‌گرداند: {'design': design_examples (store)}
+    """
     return {"design": design_examples(store)}

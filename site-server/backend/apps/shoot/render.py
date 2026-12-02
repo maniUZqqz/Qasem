@@ -9,6 +9,13 @@
 ۷. ترتیبِ برنامه + گذار (xfade) + کارتِ پایانی (همان طرحِ پوستر: نام، قیمت، دعوت به خرید، لوگو).
 ۸. گویندهٔ اختیاری (موتورِ گفتارِ سایت) + موسیقی از کتابخانهٔ صدا با داکینگ (services.audio.music).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: fit_graph، grade_filter، caption_png، segment_video، segment_still، join، add_audio، music_path و 2 مورد
+# دیگر
+# وابسته به: ai.models، shoot.media، shoot.models، shoot.poster، shoot.services، shoot.voice، services.audio و 3 مورد
+# دیگر
+# توسط: shoot.tasks، shoot.views
+# آزمون‌ها: shoot.tests
 from __future__ import annotations
 
 import logging
@@ -33,6 +40,10 @@ MAX_STILLS = 4
 
 
 def _even(x: float) -> int:
+    """تابعِ «even». (داخلی)
+    ورودی: x: float؛ خروجی: int.
+    برمی‌گرداند: int (round (x / 2)) * 2
+    """
     return int(round(x / 2)) * 2
 
 
@@ -50,6 +61,9 @@ def fit_graph(src_w: int, src_h: int, W: int, H: int, inp: str, out: str) -> str
 
 
 def grade_filter(brightness) -> str:
+    """تصحیح رنگِ فیلتر.
+    ورودی: brightness؛ خروجی: str.
+    """
     try:
         b = float(brightness)
     except (TypeError, ValueError):
@@ -59,6 +73,11 @@ def grade_filter(brightness) -> str:
 
 
 def caption_png(text: str, W: int, H: int, path: Path, *, style: str = "lower") -> Path | None:
+    """زیرنویس (PNG).
+    ورودی: text: str، W: int، H: int، path: Path، style: str = «lower»؛ خروجی: Path | None.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: Image.new، ImageDraw.Draw، poster._font، poster._wrap،
+    poster._line_h، d.rounded_rectangle.
+    """
     text = (text or "").strip()
     if not text:
         return None
@@ -83,17 +102,31 @@ def caption_png(text: str, W: int, H: int, path: Path, *, style: str = "lower") 
 
 
 def _caption_tail(dur: float) -> str:
+    """دنبالهٔ زیرنویس. (داخلی)
+    ورودی: dur: float؛ خروجی: str.
+    """
     out_at = max(0.5, dur - 0.65)
     return (f"[1:v]format=rgba,fade=t=in:st=0.2:d=0.35:alpha=1,fade=t=out:st={out_at:.2f}:d=0.35:alpha=1[cap];"
             f"[g][cap]overlay=0:0:shortest=1,format=yuv420p[out]")
 
 
 def _encode_args(out: Path) -> list:
+    """کدگذاریِ آرگومان‌ها. (داخلی)
+    ورودی: out: Path؛ خروجی: list.
+    برمی‌گرداند: ['-an', '-r', str (FPS), '-c:v', 'libx264', '-preset', 'veryfast', '-crf',
+    '18', '-pix_fmt', 'yuv420p', out]
+    """
     return ["-an", "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", out]
 
 
 def segment_video(take: ShootTake, start: float, dur: float, W: int, H: int, work: Path, idx: int,
                   caption: Path | None, stabilize: bool) -> Path:
+    """ویدیوی قطعه.
+    ورودی: take: ShootTake، start: float، dur: float، W: int، H: int، work: Path، idx: int، …؛
+    خروجی: Path.
+    فراخوانی‌ها: media.abs_path، grade_filter، media.run_ff، fit_graph، _caption_tail،
+    _encode_args.
+    """
     src = media.abs_path(take.file)
     out = work / f"seg{idx:02d}.mp4"
     pre = f"[0:v]fps={FPS},format=yuv420p[src];" + fit_graph(take.width, take.height, W, H, "src", "fit")
@@ -118,6 +151,11 @@ def segment_video(take: ShootTake, start: float, dur: float, W: int, H: int, wor
 
 def segment_still(image_path: Path, dur: float, W: int, H: int, work: Path, idx: int, caption: Path | None,
                   *, zoom: bool = True) -> Path:
+    """ثابتِ قطعه.
+    ورودی: image_path: Path، dur: float، W: int، H: int، work: Path، idx: int، caption: Path |
+    None، …؛ خروجی: Path.
+    فراخوانی‌ها: media.run_ff، fit_graph، _even، _caption_tail، _encode_args.
+    """
     out = work / f"seg{idx:02d}.mp4"
     with Image.open(image_path) as im:
         iw, ih = im.size
@@ -139,6 +177,10 @@ def segment_still(image_path: Path, dur: float, W: int, H: int, work: Path, idx:
 
 
 def join(segments: list[tuple[Path, float]], out: Path, transition: str) -> float:
+    """پیوستن.
+    ورودی: segments: list[tuple[Path, float]]، out: Path، transition: str؛ خروجی: float.
+    فراخوانی‌ها: media.run_ff، media.has_filter.
+    """
     xname = TRANSITIONS.get(transition, "fade")
     if xname and not media.has_filter("xfade"):
         xname = ""
@@ -167,6 +209,10 @@ def join(segments: list[tuple[Path, float]], out: Path, transition: str) -> floa
 
 
 def add_audio(silent: Path, out: Path, total: float, voice_mp3: Path | None) -> Path:
+    """افزودنِ صدا.
+    ورودی: silent: Path، out: Path، total: float، voice_mp3: Path | None؛ خروجی: Path.
+    فراخوانی‌ها: media.run_ff.
+    """
     if voice_mp3:
         media.run_ff(["-y", "-i", silent, "-i", voice_mp3, "-filter_complex",
                       "[1:a]adelay=700|700,aresample=48000,aformat=channel_layouts=stereo,apad[a]",
@@ -180,6 +226,9 @@ def add_audio(silent: Path, out: Path, total: float, voice_mp3: Path | None) -> 
 
 
 def _trim_window(take_dur: float, want: float) -> tuple[float, float]:
+    """کوتاه‌سازیِ بازه. (داخلی)
+    ورودی: take_dur: float، want: float؛ خروجی: tuple[float, float].
+    """
     if take_dur <= 0:
         return 0.0, want
     if take_dur >= want + 0.6:
@@ -189,6 +238,10 @@ def _trim_window(take_dur: float, want: float) -> tuple[float, float]:
 
 
 def music_path(store, asset_id) -> tuple[Path | None, str]:
+    """مسیرِ موسیقی.
+    ورودی: store، asset_id؛ خروجی: tuple[Path | None, str].
+    مدل‌ها: AudioAsset؛ فراخوانی‌ها: studio.asset_path.
+    """
     if not asset_id:
         return None, ""
     from apps.ai.models import AudioAsset
@@ -201,6 +254,11 @@ def music_path(store, asset_id) -> tuple[Path | None, str]:
 
 
 def render_video(output: ShootOutput, user=None, progress=lambda f, m: None) -> dict:
+    """رندرِ ویدیو.
+    ورودی: output: ShootOutput، user = None، progress = …؛ خروجی: dict.
+    اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ خطا: ValueError؛ فراخوانی‌ها:
+    media.abs_path، work.mkdir، media.capabilities، progress، poster.compose، card.save.
+    """
     from services.audio import music as music_mod
     from services.video.ffmpeg import probe_duration
 
@@ -357,6 +415,11 @@ def render_video(output: ShootOutput, user=None, progress=lambda f, m: None) -> 
 
 
 def render_poster(output: ShootOutput, user=None, progress=lambda f, m: None) -> dict:
+    """رندرِ پوستر.
+    ورودی: output: ShootOutput، user = None، progress = …؛ خروجی: dict.
+    اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ خطا: ValueError؛ فراخوانی‌ها: progress،
+    convert، poster.compose، media.abs_path، parent.mkdir، img.save.
+    """
     session = output.session
     plan = session.plan or {}
     opts = output.options or {}

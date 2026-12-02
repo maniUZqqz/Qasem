@@ -22,6 +22,11 @@ The legacy states (RUNNING) stay in the enum. Old rows exist, and rewriting
 history to make a state diagram prettier is how you lose the ability to explain
 an invoice from last month.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: IllegalTransition، label، allowed، can، check
+# توسط: compute.park، compute.retention، jobs.cancellation، jobs.health، jobs.models، jobs.serializers، jobs.stream و 1
+# مورد دیگر
+# آزمون‌ها: jobs.tests_machine
 from __future__ import annotations
 
 QUEUED = "QUEUED"
@@ -93,6 +98,10 @@ class IllegalTransition(Exception):
 
 
 def label(state: str) -> str:
+    """برچسب.
+    ورودی: state: str؛ خروجی: str.
+    برمی‌گرداند: _LABEL.get (state, state)
+    """
     return _LABEL.get(state, state)
 
 

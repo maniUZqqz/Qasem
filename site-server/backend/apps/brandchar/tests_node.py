@@ -1,5 +1,8 @@
 """گرهٔ پردازش: ماژولِ ``processing/brandchar_jobs.py`` (انتخابِ پروفایل، کنترل‌ها، ثبتِ کار و گزارشِ قابلیت)، ثبتِ یک‌خطیِ محافظت‌شده در ``agent.py``،
 فایلِ نصبِ خودکار (``requirements.d/brandchar.json``) و آزمونِ خودکارِ سرورِ پردازش."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: ModuleTests، WiringFilesTests
+# وابسته به: compute، compute.models، compute.selftests
 import importlib
 import json
 import sys
@@ -18,18 +21,24 @@ PROFILES = [
 
 
 def load():
+    """بارگذاری.
+    خروجی: نتیجهٔ import_module.
+    """
     if str(PROC) not in sys.path:
         sys.path.insert(0, str(PROC))
     return importlib.import_module("brandchar_jobs")
 
 
 class ModuleTests(SimpleTestCase):
+    """گروهِ آزمون‌های «ماژول» — 8 آزمون."""
     def test_kind_and_version(self):
+        """آزمون: kind and version."""
         m = load()
         self.assertEqual(m.KIND, "brandchar.render")
         self.assertEqual(m.KINDS, ("brandchar.render",))
 
     def test_profile_choice(self):
+        """آزمون: profile choice."""
         m = load()
         self.assertEqual(m.pick_profile(PROFILES, "", True)["id"], "flux-edit-balanced")
         self.assertEqual(m.pick_profile(PROFILES, "flux-edit-preserve", True)["id"], "flux-edit-preserve")
@@ -38,6 +47,7 @@ class ModuleTests(SimpleTestCase):
         self.assertIsNone(m.pick_profile([{"id": "wan22-480p-short", "kind": "video"}], "", True))
 
     def test_controls_are_clamped_and_limited_to_the_profile(self):
+        """آزمون: controls are clamped and limited to the profile."""
         m = load()
         edit = PROFILES[1]
         c = m.controls_from({"width": 99999, "height": 100, "steps": 500, "guidance": "x", "denoise": 0.01, "seed": 7, "evil": 1}, edit)
@@ -49,27 +59,41 @@ class ModuleTests(SimpleTestCase):
         self.assertEqual(m.controls_from({"seed": "-5"}, edit)["seed"], -5)
 
     def test_identity_tools_are_reported_not_required(self):
+        """آزمون: identity tools are reported not required."""
         m = load()
         self.assertEqual(m.identity_tools(["KSampler", "ApplyPulidFlux", "IPAdapterAdvanced"]), ["ipadapter", "pulid"])
         self.assertEqual(m.identity_tools(["KSampler"]), [])
         self.assertEqual(m.identity_tools(None), [])
 
     def test_run_builds_the_graph_through_the_agents_own_functions(self):
+        """آزمون: run builds the graph through the agents own functions."""
         m = load()
         calls = {}
 
         class Job:
+            """کلاسِ «کار»؛ ویژگی‌ها: uid، payload، progress_msgs؛ متدهای عمومی: input_path،
+            input_bytes، progress.
+            """
             uid = "abcdef1234567890"
             payload = {"prompt": "a mascot", "negative_prompt": "text", "reference": "reference.png", "width": 512, "height": 512, "steps": 4, "denoise": 0.55, "seed": 7, "mode": "illustrated"}
             progress_msgs = []
 
             def input_path(self, n):
+                """مسیرِ ورودی. (تودرتو)
+                ورودی: n.
+                """
                 return "/x/" + n
 
             def input_bytes(self, n):
+                """ورودی (بایت). (تودرتو)
+                ورودی: n؛ خروجی: bytes.
+                """
                 return b"PNG"
 
             def progress(self, f, msg="", meta=None):
+                """پیشرفت. (تودرتو)
+                ورودی: f، msg = «»، meta = None.
+                """
                 self.progress_msgs.append(msg)
 
         agent = SimpleNamespace(load_profiles=lambda: PROFILES, comfy_upload=lambda name, data: calls.setdefault("upload", name) or name,
@@ -84,13 +108,18 @@ class ModuleTests(SimpleTestCase):
         self.assertTrue(calls["image"].startswith("nm_bc_"))
 
     def test_run_refuses_an_empty_prompt_and_a_node_without_flux(self):
+        """آزمون: run refuses an empty prompt and a node without flux."""
         m = load()
 
         class J:
+            """کلاسِ «j»؛ ویژگی‌ها: uid، payload؛ متدهای عمومی: input_path."""
             uid = "u" * 16
             payload = {"prompt": ""}
 
             def input_path(self, n):
+                """مسیرِ ورودی. (تودرتو)
+                ورودی: n.
+                """
                 return None
 
         with self.assertRaises(RuntimeError):
@@ -101,11 +130,16 @@ class ModuleTests(SimpleTestCase):
         self.assertIn("FLUX", str(cm.exception))
 
     def test_register_adds_the_handler_and_the_capability_once(self):
+        """آزمون: register adds the handler and the capability once."""
         m = load()
         probe_calls = []
 
         class Caps:
+            """کلاسِ «توانایی‌ها»؛ متدهای عمومی: probe."""
             def probe(self):
+                """کاوش. (تودرتو)
+                خروجی: dict با کلیدهای comfy_nodes/agent.
+                """
                 probe_calls.append(1)
                 return {"comfy_nodes": ["ApplyPulidFlux"], "agent": "2.27"}
 
@@ -120,10 +154,15 @@ class ModuleTests(SimpleTestCase):
         self.assertEqual(len(probe_calls), 1)
 
     def test_a_broken_probe_never_stops_the_heartbeat(self):
+        """آزمون: a broken probe never stops the heartbeat."""
         m = load()
 
         class Caps:
+            """کلاسِ «توانایی‌ها»؛ متدهای عمومی: probe."""
             def probe(self):
+                """کاوش. (تودرتو)
+                خروجی: dict با کلیدهای comfy_nodes.
+                """
                 return {"comfy_nodes": None}
 
         agent = SimpleNamespace(Capabilities=Caps, load_profiles=lambda: (_ for _ in ()).throw(RuntimeError("profiles broken")))
@@ -133,7 +172,9 @@ class ModuleTests(SimpleTestCase):
 
 
 class WiringFilesTests(SimpleTestCase):
+    """گروهِ آزمون‌های «فایل‌های wiring» — 5 آزمون."""
     def test_agent_has_one_guarded_registration(self):
+        """آزمون: agent has one guarded registration."""
         src = (PROC / "agent.py").read_text(encoding="utf-8")
         self.assertEqual(src.count("brandchar_jobs.register("), 1)
         i = src.index("brandchar_jobs.register(")
@@ -142,6 +183,7 @@ class WiringFilesTests(SimpleTestCase):
         self.assertIn("except Exception", block)
 
     def test_requirements_file_is_valid_and_gates_the_kind(self):
+        """آزمون: requirements file is valid and gates the kind."""
         spec = json.loads((PROC / "requirements.d" / "brandchar.json").read_text(encoding="utf-8"))
         self.assertEqual(spec["feature"], "brandchar")
         self.assertEqual(spec["kinds"], ["brandchar.render"])
@@ -151,16 +193,19 @@ class WiringFilesTests(SimpleTestCase):
         self.assertIn("brandchar_jobs.py", " ".join(item["check"]))
 
     def test_check_command_fails_without_profiles_or_checkpoint(self):
+        """آزمون: check command fails without profiles or checkpoint."""
         m = load()
         self.assertIn(m.check(), (0, 1, 2))
 
     def test_the_site_side_routing_knows_the_kind(self):
+        """آزمون: the site side routing knows the kind."""
         from apps.compute import models as CM
 
         self.assertEqual(CM.capability_for("brandchar.render"), "comfyui")
         self.assertEqual(CM.capability_for("brandchar.anything"), "comfyui")
 
     def test_selftests_are_registered_with_agent_and_feature_gates(self):
+        """آزمون: selftests are registered with agent and feature gates."""
         from apps.compute import selftests as ST
 
         ST.load_all(force=True)

@@ -5,6 +5,10 @@
 
 هیچ‌چیز منتشر نمی‌شود؛ ``--apply`` فقط پیش‌نویس می‌سازد و مالک در پنل ویرایش و تأیید می‌کند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Command
+# وابسته به: brandchar.engine، brandchar.engine.doc، brandchar.engine.render، brandchar.engine.sheet، brandchar.persona،
+# brandchar.persona_store، brandchar.services و 5 مورد دیگر
 from __future__ import annotations
 
 import os
@@ -24,14 +28,25 @@ CONTACT_POSES = ("stand", "wave", "thumbs_up", "point_up", "think", "cheer", "cu
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py brandchar_chagher — پیش‌نویسِ شخصیتِ چغر (گفتار از سندِ
+    واقعیت‌ها + شخصیتِ مربی) و برگهٔ تماس
+    """
     help = "پیش‌نویسِ شخصیتِ چغر (گفتار از سندِ واقعیت‌ها + شخصیتِ مربی) و برگهٔ تماس"
 
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        """
         parser.add_argument("--store", type=int, default=34)
         parser.add_argument("--out", default="")
         parser.add_argument("--apply", action="store_true")
 
     def handle(self, *args, **o):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: Store؛ خطا: CommandError؛
+        فراخوانی‌ها: P.draft، S.store_logo، CommandError، os.makedirs، S.brand_colours،
+        S.new_doc.
+        """
         store = Store.objects.filter(pk=o["store"]).first()
         if store is None:
             raise CommandError(f"فروشگاه {o['store']} نیست")

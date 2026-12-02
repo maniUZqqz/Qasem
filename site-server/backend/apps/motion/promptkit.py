@@ -4,6 +4,12 @@
 اصل: مدل ویدیو نمی‌سازد؛ «طرحِ صحنه» (JSON) می‌نویسد که قطعه‌های آماده (components.py) را کنار هم می‌گذارد و عددهایشان را تعیین می‌کند.
 اندازهٔ پرامپت کران‌دار است (MAX_PROMPT_CHARS)؛ یک آزمون آن را با ایدهٔ بسیار بلند هم می‌سنجد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: style_tokens، pick_components، catalogue، name_lists، json_schema، patch_schema، patch_max، build_prompt و
+# 3 مورد دیگر
+# وابسته به: motion.catalog، motion.components، motion.motionlib، motion.patch، motion.specs
+# توسط: motion.ai، motion.critique
+# آزمون‌ها: motion.tests_plan، motion.tests_promptkit
 from __future__ import annotations
 
 import json
@@ -52,6 +58,9 @@ EXAMPLES = [
 
 
 def style_tokens(style_id: str) -> str:
+    """توکن‌های سبک.
+    ورودی: style_id: str؛ خروجی: str.
+    """
     st = catalog.get(style_id)
     if not st:
         return ""
@@ -62,6 +71,9 @@ def style_tokens(style_id: str) -> str:
 
 
 def _tokens(text: str) -> set:
+    """توکن‌ها. (داخلی)
+    ورودی: text: str؛ خروجی: set.
+    """
     t = (text or "").lower().replace("‌", " ")
     return set(w for w in re.findall(r"[\w؀-ۿ]{2,}", t))
 
@@ -97,6 +109,10 @@ def pick_components(idea: str, *, limit: int = MAX_COMPONENTS, must=("title", "c
 
 
 def catalogue(ids: list) -> str:
+    """فهرست.
+    ورودی: ids: list؛ خروجی: str.
+    فراخوانی‌ها: components.field_doc.
+    """
     lines = []
     for cid in ids:
         c = components.COMPONENTS[cid]
@@ -111,6 +127,9 @@ def name_lists(ids: list) -> str:
     out = []
 
     def uses(key: str) -> bool:
+        """تابعِ «uses». (تودرتو)
+        ورودی: key: str؛ خروجی: bool.
+        """
         for cid in ids:
             c = components.COMPONENTS[cid]
             if key in c["fields"] or any(isinstance(f, dict) and key in (f.get("fields") or {}) for f in c["fields"].values()):
@@ -126,6 +145,9 @@ def name_lists(ids: list) -> str:
 
 
 def _examples_for(ids: list, n: int = 2) -> list:
+    """نمونه‌ها برای. (داخلی)
+    ورودی: ids: list، n: int = 2؛ خروجی: list.
+    """
     ranked = sorted(EXAMPLES, key=lambda e: -len(set(e["uses"]) & set(ids)))
     out = []
     for e in ranked[:n]:
@@ -137,6 +159,10 @@ def _examples_for(ids: list, n: int = 2) -> list:
 # ───────────────────────────────────────────── شمای JSON (خروجیِ مقیدشده)
 
 def _prop(spec: dict) -> dict:
+    """ویژگی. (داخلی)
+    ورودی: spec: dict؛ خروجی: dict.
+    فراخوانی‌ها: _prop.
+    """
     k = spec["kind"]
     if k == "str":
         return {"type": "string"}
@@ -181,6 +207,10 @@ def json_schema(ids: list, *, max_scenes: int = 8) -> dict:
 
 
 def patch_schema() -> dict:
+    """ساختارِ پچ.
+    خروجی: dict.
+    فراخوانی‌ها: patch_max.
+    """
     return {"type": "object", "properties": {
         "say": {"type": "string"},
         "ops": {"type": "array", "maxItems": patch_max(), "items": {"type": "object", "properties": {
@@ -191,6 +221,9 @@ def patch_schema() -> dict:
 
 
 def patch_max() -> int:
+    """بیشینهٔ پچ.
+    خروجی: int.
+    """
     from . import patch
 
     return patch.MAX_OPS
@@ -238,6 +271,9 @@ camera{move,amount}, transition, emphasis[], overlays[], narration, plus the com
 
 
 def compact_plan(spec: dict) -> str:
+    """برنامهٔ فشرده.
+    ورودی: spec: dict؛ خروجی: str.
+    """
     keep = {k: v for k, v in spec.items() if k not in ("total_s", "safe", "assets", "brand")}
     sc = []
     for i, s in enumerate(keep.get("scenes") or []):
@@ -249,11 +285,17 @@ def compact_plan(spec: dict) -> str:
 
 
 def build_patch_prompt(spec: dict, request: str) -> dict:
+    """ساختِ پرامپتِ پچ.
+    ورودی: spec: dict، request: str؛ خروجی: dict.
+    """
     user = f"PLAN:\n{compact_plan(spec)}\n\nREQUEST (Persian): {(request or '').strip()[:500]}"
     return {"system": PATCH_GUIDE, "user": user, "schema": patch_schema(), "chars": len(PATCH_GUIDE) + len(user)}
 
 
 def style_gallery_hint(style_id: str) -> dict:
+    """راهنمای گالریِ سبک.
+    ورودی: style_id: str؛ خروجی: dict.
+    """
     st = catalog.get(style_id) or {}
     return {"id": style_id, "name": st.get("name_fa", ""), "palette": st.get("palette", {})}
 

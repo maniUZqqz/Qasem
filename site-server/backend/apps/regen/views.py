@@ -9,6 +9,12 @@
     GET  stores/<id>/regen/versions/<pk>/           یک نسخه (وضعیتِ کارِ گره را هم تازه می‌کند)
     POST stores/<id>/regen/versions/<pk>/<accept|discard|cancel|editor>/
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: OverviewView، SessionListView، SessionView، FrameView، EstimateView، VersionCreateView، VersionView،
+# AudioUploadView، version_dict، session_dict و 1 مورد دیگر
+# وابسته به: regen.models، regen.services، regen.tasks، stores، stores.access، services.video.regen،
+# services.video.regen.media و 1 مورد دیگر
+# توسط: regen.urls
 from __future__ import annotations
 
 import logging
@@ -32,10 +38,18 @@ logger = logging.getLogger(__name__)
 
 
 def _err(message: str, code: str = "regen", http=status.HTTP_400_BAD_REQUEST):
+    """خطا. (داخلی)
+    ورودی: message: str، code: str = «regen»، http = …؛ خروجی: Response.
+    برمی‌گرداند: Response ({'error': {'code': code, 'message': message}}, status=http)
+    """
     return Response({"error": {"code": code, "message": message}}, status=http)
 
 
 def _dispatch(task, *args) -> None:
+    """توزیع. (داخلی)
+    ورودی: task، *args.
+    اثر: صف‌کردنِ تسکِ Celery: task؛ فراخوانی‌ها: task.delay، logger.warning، task.
+    """
     try:
         task.delay(*args)
     except Exception:  # noqa: BLE001 — بی‌بروکر (محیطِ آزمایشی): همین‌جا
@@ -44,6 +58,10 @@ def _dispatch(task, *args) -> None:
 
 
 def version_dict(v: RegenVersion) -> dict:
+    """نسخه (دیکشنری).
+    ورودی: v: RegenVersion؛ خروجی: dict.
+    فراخوانی‌ها: v.get_state_display، v.get_mode_display، services.media_url.
+    """
     f = v.files or {}
     st = v.stats or {}
     plan = v.plan or {}
@@ -71,6 +89,10 @@ def version_dict(v: RegenVersion) -> dict:
 
 
 def session_dict(s: RegenSession, *, versions: bool = True) -> dict:
+    """نشست (دیکشنری).
+    ورودی: s: RegenSession، versions: bool = True؛ خروجی: dict.
+    فراخوانی‌ها: services.media_url، services.max_seconds، version_dict، asm.smart_possible.
+    """
     cur = s.current
     base_url = services.media_url(cur.files.get("result")) if cur and cur.files.get("result") else \
         services.media_url(s.original)
@@ -95,9 +117,17 @@ def session_dict(s: RegenSession, *, versions: bool = True) -> dict:
 
 
 class OverviewView(APIView):
+    """نمای API «نمای کلی»؛ مسیر: /api/v1/stores/<int:store_id>/regen/؛ متدها: GET؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/regen/.
+        خروجی: Response.
+        مدل‌ها: RegenSession؛ فراخوانی‌ها: access.get_store، Response، services.list_sources،
+        services.engines_status، services.max_seconds، session_dict.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         sessions = RegenSession.objects.filter(store=store).order_by("-updated_at")[:30]
         return Response({
@@ -111,10 +141,18 @@ class OverviewView(APIView):
 
 
 class SessionListView(APIView):
+    """نمای API «نشست (فهرست)»؛ مسیر: /api/v1/stores/<int:store_id>/regen/sessions/؛ متدها: POST؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/regen/sessions/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، Response، services.create_session، _dispatch،
+        session.refresh_from_db، _err.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         try:
             session = services.create_session(store, request.user, ref=str(request.data.get("source") or ""),
@@ -129,13 +167,23 @@ class SessionListView(APIView):
 
 
 class SessionView(APIView):
+    """نمای API «نشست»؛ مسیر: /api/v1/stores/<int:store_id>/regen/sessions/<int:pk>/؛ متدها: GET،
+    DELETE؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def _get(self, request, store_id, pk, write=False):
+        """گرفتن. (داخلی)
+        ورودی: request، store_id، pk، write = False؛ خروجی: نتیجهٔ first.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=write)
         return RegenSession.objects.filter(pk=pk, store=store).select_related("current").first()
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/regen/sessions/<int:pk>/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: self._get، Response، _err، _nudge، session_dict، services.engines_status.
+        """
         s = self._get(request, store_id, pk)
         if s is None:
             return _err("پیدا نشد.", "not_found", status.HTTP_404_NOT_FOUND)
@@ -144,6 +192,11 @@ class SessionView(APIView):
         return Response({"session": session_dict(s), "engines": services.engines_status()})
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE — /api/v1/stores/<int:store_id>/regen/sessions/<int:pk>/.
+        خروجی: نتیجهٔ _err | Response.
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: self._get، shutil.rmtree، s.delete، Response،
+        _err، services.cancel.
+        """
         s = self._get(request, store_id, pk, write=True)
         if s is None:
             return _err("پیدا نشد.", "not_found", status.HTTP_404_NOT_FOUND)
@@ -168,9 +221,17 @@ def _nudge(v: RegenVersion) -> None:
 
 
 class FrameView(APIView):
+    """نمای API «فریم»؛ مسیر: /api/v1/stores/<int:store_id>/regen/sessions/<int:pk>/frame/؛ متدها:
+    GET؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/regen/sessions/<int:pk>/frame/.
+        خروجی: نتیجهٔ _err | مقدارِ resp.
+        مدل‌ها: RegenSession؛ فراخوانی‌ها: access.get_store، HttpResponse، _err،
+        services.current_base، media.jpeg، services.abs_path.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         s = RegenSession.objects.filter(pk=pk, store=store, state=RegenSession.State.READY).first()
         if s is None:
@@ -201,9 +262,17 @@ class FrameView(APIView):
 
 
 class EstimateView(APIView):
+    """نمای API «تخمین»؛ مسیر: /api/v1/stores/<int:store_id>/regen/sessions/<int:pk>/estimate/؛
+    متدها: GET؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/regen/sessions/<int:pk>/estimate/.
+        خروجی: نتیجهٔ _err | Response.
+        مدل‌ها: RegenSession؛ فراخوانی‌ها: access.get_store، services.current_base، Response،
+        _err، planmod.make_plan، services.plan_summary.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         s = RegenSession.objects.filter(pk=pk, store=store, state=RegenSession.State.READY).first()
         if s is None:
@@ -220,9 +289,18 @@ class EstimateView(APIView):
 
 
 class VersionCreateView(APIView):
+    """نمای API «ایجادِ نسخه»؛ مسیر:
+    /api/v1/stores/<int:store_id>/regen/sessions/<int:pk>/versions/؛ متدها: POST؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/regen/sessions/<int:pk>/versions/.
+        خروجی: نتیجهٔ _err | Response.
+        مدل‌ها: RegenSession؛ فراخوانی‌ها: access.get_store، _dispatch، v.refresh_from_db،
+        Response، _err، services.create_version.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         s = RegenSession.objects.filter(pk=pk, store=store).first()
         if s is None:
@@ -237,13 +315,24 @@ class VersionCreateView(APIView):
 
 
 class VersionView(APIView):
+    """نمای API «نسخه»؛ مسیر: /api/v1/stores/<int:store_id>/regen/versions/<int:pk>/،
+    /api/v1/stores/<int:store_id>/regen/versions/<int:pk>/<str:action>/؛ متدها: GET، POST؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def _get(self, request, store_id, pk, write=False):
+        """گرفتن. (داخلی)
+        ورودی: request، store_id، pk، write = False؛ خروجی: نتیجهٔ first.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=write)
         return RegenVersion.objects.filter(pk=pk, session__store=store).select_related("session").first()
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/regen/versions/<int:pk>/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: self._get، Response، _err، _nudge، v.refresh_from_db، version_dict.
+        """
         v = self._get(request, store_id, pk)
         if v is None:
             return _err("پیدا نشد.", "not_found", status.HTTP_404_NOT_FOUND)
@@ -253,6 +342,11 @@ class VersionView(APIView):
         return Response({"version": version_dict(v)})
 
     def post(self, request, store_id, pk, action):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/regen/versions/<int:pk>/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: self._get، v.refresh_from_db، Response، _err، services.accept،
+        version_dict.
+        """
         v = self._get(request, store_id, pk, write=True)
         if v is None:
             return _err("پیدا نشد.", "not_found", status.HTTP_404_NOT_FOUND)
@@ -282,6 +376,11 @@ class AudioUploadView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/regen/sessions/<int:pk>/audio/.
+        خروجی: نتیجهٔ _err | Response.
+        مدل‌ها: RegenSession؛ فراخوانی‌ها: access.get_store، _err، Response،
+        services.save_audio_upload.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         s = RegenSession.objects.filter(pk=pk, store=store).first()
         if s is None:
@@ -301,6 +400,10 @@ class WaveformView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/regen/sessions/<int:pk>/waveform/.
+        خروجی: نتیجهٔ _err | Response.
+        مدل‌ها: RegenSession؛ فراخوانی‌ها: access.get_store، Response، _err، services.waveform.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         s = RegenSession.objects.filter(pk=pk, store=store, state=RegenSession.State.READY).first()
         if s is None:

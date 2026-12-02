@@ -3,6 +3,10 @@
 * ماژولِ ``translate``: فارسی، انگلیسی، ترکیبی، خروجیِ بد (تلاشِ دوباره)، مترجمِ ناموجود، کَش.
 * سرویس/API: کارِ منتظرِ ترجمه (گره نمی‌گیردش)، آزادشدن با رسیدنِ مترجم یا با انگلیسیِ نوشتهٔ کاربر، شکست، لغو، پیش‌نمایش.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: FakeLLM، AllFailed، CacheDirMixin، TextTests، TranslateTests، PreviewTests، GenFillTranslationApiTests
+# وابسته به: compute، compute.models، compute.services، photoedit.inpaint_graph، photoedit.services، photoedit.tests،
+# photoedit.tests_inpaint و 1 مورد دیگر
 import io
 import shutil
 import tempfile
@@ -27,6 +31,10 @@ class FakeLLM:
     """همان رابطِ RoutedTextProvider: generate / describe / availability."""
 
     def __init__(self, replies=(), *, error=None, available=(True, ""), label="لوکال (gemma3:12b)"):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: replies = …، error = None،
+        available = …، label = «لوکال (gemma3:12b)». ویژگی‌ها: replies، error، available، calls،
+        label.
+        """
         self.replies = list(replies)
         self.error = error
         self.available = available
@@ -34,15 +42,23 @@ class FakeLLM:
         self.label = label
 
     def availability(self):
+        """دسترس‌پذیری."""
         return self.available
 
     def generate(self, prompt, **kw):
+        """تولید.
+        ورودی: prompt، **kw.
+        خطا: self.error.
+        """
         self.calls.append((prompt, kw))
         if self.error is not None:
             raise self.error
         return self.replies.pop(0) if self.replies else ""
 
     def describe(self):
+        """توصیف.
+        خروجی: dict با کلیدهای via/model/label/fell_back/fallback_reason.
+        """
         return {"via": "local", "model": "gemma3:12b", "label": self.label, "fell_back": False, "fallback_reason": ""}
 
 
@@ -55,7 +71,9 @@ OFFLINE_WHY = "لوکال: سرورِ پردازش خاموش است؛ متیس:
 
 
 class CacheDirMixin:
+    """کلاسِ «mixin پوشهٔ کش»؛ متدهای عمومی: setUp، tearDown."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         super().setUp()
         self._tmp = tempfile.mkdtemp(prefix="nmtr-")
         self._ov = override_settings(NM_DATA_DIR=Path(self._tmp))
@@ -63,13 +81,16 @@ class CacheDirMixin:
         self.store = SimpleNamespace(pk=7)
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         self._ov.disable()
         shutil.rmtree(self._tmp, ignore_errors=True)
         super().tearDown()
 
 
 class TextTests(SimpleTestCase):
+    """گروهِ آزمون‌های «متن» — 5 آزمون."""
     def test_script_detection(self):
+        """آزمون: script detection."""
         self.assertTrue(translate.needs_translation("آسمان آبی"))
         self.assertTrue(translate.needs_translation("a red vase با گل"))        # ترکیبی
         self.assertFalse(translate.needs_translation("blue sky over 3 hills"))
@@ -77,6 +98,7 @@ class TextTests(SimpleTestCase):
         self.assertFalse(translate.needs_translation("   "))
 
     def test_normalize_and_cache_key(self):
+        """آزمون: normalize and cache key."""
         self.assertEqual(translate.normalize("  سیبِ   قرمز \n "), "سیبِ قرمز")
         self.assertEqual(translate.normalize("كتاب ياقوت"), "کتاب یاقوت")          # ی/ک عربی ⇐ فارسی
         self.assertEqual(translate.for_model("۳ سیب و ٤ گلابی"), "3 سیب و 4 گلابی")
@@ -84,6 +106,7 @@ class TextTests(SimpleTestCase):
         self.assertNotEqual(translate.key_for("سیب"), translate.key_for("گلابی"))
 
     def test_valid_english(self):
+        """آزمون: valid english."""
         self.assertTrue(translate.valid_english("blue sky"))
         self.assertFalse(translate.valid_english("آسمان آبی"))
         self.assertFalse(translate.valid_english("blue آبی"))
@@ -92,6 +115,7 @@ class TextTests(SimpleTestCase):
         self.assertFalse(translate.valid_english("x" * 600))
 
     def test_output_checks(self):
+        """آزمون: output checks."""
         src = "یک گلدان آبی روی میز"
         ok, t = translate.check_output('English: "a blue vase on the table"', src)
         self.assertEqual((ok, t), (True, "a blue vase on the table"))             # برچسب و نقل‌قول برداشته می‌شود
@@ -102,13 +126,16 @@ class TextTests(SimpleTestCase):
         self.assertFalse(translate.check_output("a beautiful " * 12, "گل")[0])
 
     def test_example_leak_is_rejected_but_a_matching_input_is_fine(self):
+        """آزمون: example leak is rejected but a matching input is fine."""
         fa, en = translate.EXAMPLES[0]
         self.assertFalse(translate.check_output(en, "یک ماشین قرمز در خیابان")[0])     # مدل مثال را بازگو کرده
         self.assertTrue(translate.check_output(en, fa.replace("ِ", ""))[0])           # ورودیِ همان مثال ⇒ درست
 
 
 class TranslateTests(CacheDirMixin, SimpleTestCase):
+    """گروهِ آزمون‌های «ترجمه» — 10 آزمون."""
     def test_persian_is_translated_with_the_dedicated_low_temperature_instruction(self):
+        """آزمون: persian is translated with the dedicated low temperature instruction."""
         llm = FakeLLM(["a blue glass vase on 3 wooden shelves"])
         tr = translate.translate("یک گلدان شیشه‌ای آبی روی ۳ قفسهٔ چوبی", store=self.store, provider=llm)
         self.assertEqual((tr.en, tr.source, tr.cached), ("a blue glass vase on 3 wooden shelves", "auto", False))
@@ -124,6 +151,7 @@ class TranslateTests(CacheDirMixin, SimpleTestCase):
         self.assertNotIn("۳", prompt)
 
     def test_english_and_empty_skip_the_translator(self):
+        """آزمون: english and empty skip the translator."""
         llm = FakeLLM(["should never be used"])
         for text in ("blue sky over the sea", "", "   "):
             tr = translate.translate(text, store=self.store, provider=llm)
@@ -131,6 +159,7 @@ class TranslateTests(CacheDirMixin, SimpleTestCase):
         self.assertEqual(llm.calls, [])
 
     def test_mixed_text_is_translated_and_keeps_english_words(self):
+        """آزمون: mixed text is translated and keeps english words."""
         llm = FakeLLM(["a red vase with flowers"])
         tr = translate.translate("یک vase قرمز با گل", store=self.store, provider=llm)
         self.assertEqual(tr.en, "a red vase with flowers")
@@ -138,6 +167,7 @@ class TranslateTests(CacheDirMixin, SimpleTestCase):
         self.assertIn("vase", llm.calls[0][0])
 
     def test_bad_output_is_retried_once_then_accepted(self):
+        """آزمون: bad output is retried once then accepted."""
         llm = FakeLLM(["آسمان آبی", "blue sky"])                  # پژواکِ فارسی ⇒ ردّ ⇒ تلاشِ دوم
         tr = translate.translate("آسمان آبی", store=self.store, provider=llm)
         self.assertEqual(tr.en, "blue sky")
@@ -146,6 +176,7 @@ class TranslateTests(CacheDirMixin, SimpleTestCase):
         self.assertIn(translate.RETRY_HINT, llm.calls[1][0])
 
     def test_bad_output_twice_fails_and_nothing_is_cached(self):
+        """آزمون: bad output twice fails and nothing is cached."""
         for first, second in (("Sure! Here is the translation: blue sky", "blue sky\nNote: literal"), ("", "x"),
                               ("آسمان آبی", "یک آسمان")):
             llm = FakeLLM([first, second])
@@ -156,6 +187,7 @@ class TranslateTests(CacheDirMixin, SimpleTestCase):
             self.assertIsNone(translate.cache_get(self.store, "آسمان آبی"))
 
     def test_translator_unavailable(self):
+        """آزمون: translator unavailable."""
         # ۱) مسیریاب از پیش می‌گوید هیچ مسیری نیست (گره خاموش و متیس ۴۰۲) ⇒ حتی صدا هم زده نمی‌شود
         off = FakeLLM(["x"], available=(False, OFFLINE_WHY))
         with self.assertRaises(translate.Unavailable) as cm:
@@ -180,11 +212,13 @@ class TranslateTests(CacheDirMixin, SimpleTestCase):
         self.assertIn("سیاستِ داده", cm.exception.reason)
 
     def test_real_gateway_is_never_called_under_test(self):
+        """آزمون: real gateway is never called under test."""
         with self.assertRaises(translate.Unavailable) as cm:
             translate.translate("آسمان آبی", store=self.store)
         self.assertIn("زیرِ آزمون", str(cm.exception))
 
     def test_cache_hit_skips_the_translator(self):
+        """آزمون: cache hit skips the translator."""
         llm = FakeLLM(["blue sky with white clouds"])
         first = translate.translate("آسمانِ آبی با ابرهای سفید", store=self.store, provider=llm)
         self.assertFalse(first.cached)
@@ -202,6 +236,7 @@ class TranslateTests(CacheDirMixin, SimpleTestCase):
                                              provider=FakeLLM(available=(False, "x"))).en, "blue sky with white clouds")
 
     def test_user_correction_is_remembered(self):
+        """آزمون: user correction is remembered."""
         translate.translate("سیب", store=self.store, provider=FakeLLM(["apple"]))
         translate.remember_user(self.store, "سیب", "a red apple")
         got = translate.translate("سیب", store=self.store, provider=FakeLLM(available=(False, "x")))
@@ -210,19 +245,28 @@ class TranslateTests(CacheDirMixin, SimpleTestCase):
         self.assertEqual(translate.cache_get(self.store, "سیب").en, "a red apple")
 
     def test_cache_survives_version_bump_by_ignoring_old_rows(self):
+        """آزمون: cache survives version bump by ignoring old rows."""
         translate.translate("سیب", store=self.store, provider=FakeLLM(["apple"]))
         with mock.patch.object(translate, "VERSION", "99"):
             self.assertIsNone(translate.cache_get(self.store, "سیب"))
 
 
 class PreviewTests(CacheDirMixin, SimpleTestCase):
+    """گروهِ آزمون‌های «پیش‌نمایش» — 2 آزمون."""
     def run_now(self, store_id, fa):
+        """اجرای اکنون.
+        ورودی: store_id، fa.
+        """
         translate.run_preview(self.store, fa)
 
     def test_states(self):
+        """آزمون: states."""
         calls = []
 
         def dispatch(sid, fa):
+            """توزیع. (تودرتو)
+            ورودی: sid، fa.
+            """
             calls.append(fa)
             self.run_now(sid, fa)
 
@@ -249,6 +293,7 @@ class PreviewTests(CacheDirMixin, SimpleTestCase):
         self.assertIn("درست درنیامد", bad["message"])
 
     def test_pending_is_reported_while_the_worker_has_not_finished(self):
+        """آزمون: pending is reported while the worker has not finished."""
         res = translate.preview_request(self.store, "آسمان آبی", lambda sid, fa: None)        # celery هنوز کاری نکرده
         self.assertEqual(res["state"], "pending")
         # دوباره پرسیدن در همان فاصله ⇒ باز pending و کارِ دومی صف نمی‌شود
@@ -258,15 +303,20 @@ class PreviewTests(CacheDirMixin, SimpleTestCase):
 
 
 def _png(im: Image.Image) -> bytes:
+    """تابعِ «png». (داخلی)
+    ورودی: im: Image.Image؛ خروجی: bytes.
+    """
     buf = io.BytesIO()
     im.save(buf, "PNG")
     return buf.getvalue()
 
 
 class GenFillTranslationApiTests(ApiTestBase):
+    """گروهِ آزمون‌های «API ترجمهٔ پرکردنِ تولید» — 18 آزمون."""
     W, H = 900, 700
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         super().setUp()
         (self.aid,) = self.upload(photo(self.W, self.H, seed=5))
         self.scene = photo(self.W, self.H, seed=9)
@@ -274,22 +324,35 @@ class GenFillTranslationApiTests(ApiTestBase):
         self.url = f"{self.base}/genfill/"
 
     def post(self, **fields):
+        """پست.
+        ورودی: **fields؛ خروجی: نتیجهٔ post.
+        """
         body = {"image": png_file(self.scene, "image.png"), "mask": png_file(self.mask, "mask.png"), "asset": self.aid} | fields
         return self.api.post(self.url, body, format="multipart")
 
     def job(self, uid):
+        """کار.
+        ورودی: uid؛ خروجی: نتیجهٔ get.
+        """
         return ComputeJob.objects.get(uid=uid)
 
     def comfy_node(self):
+        """گرهٔ ComfyUI.
+        خروجی: نتیجهٔ create.
+        """
         return ComputeNode.objects.create(name="gpu-comfy", last_seen=timezone.now(),
                                           capabilities={"photo": True} | services.genfill_fake_caps())
 
     def graph_text(self, uid):
+        """گراف (متن).
+        ورودی: uid.
+        """
         return self.job(uid).payload["graph"]["20"]["inputs"]["text"]
 
     # ── مترجم نیست: کار گم نمی‌شود
 
     def test_persian_without_a_translator_is_held_and_no_node_can_take_it(self):
+        """آزمون: persian without a translator is held and no node can take it."""
         node = self.comfy_node()
         r = self.post(prompt="یک آسمان آبی با ابر", seed="3")
         self.assertEqual(r.status_code, 201, r.content)
@@ -311,6 +374,7 @@ class GenFillTranslationApiTests(ApiTestBase):
         self.assertEqual(self.job(body["job"]).payload["x_genfill"]["prompt_fa"], "یک آسمان آبی با ابر")
 
     def test_translator_arrives_later_job_is_translated_released_and_runs(self):
+        """آزمون: translator arrives later job is translated released and runs."""
         node = self.comfy_node()
         body = self.post(prompt="یک آسمان آبی با ابر", seed="3").json()
         uid = body["job"]
@@ -336,6 +400,7 @@ class GenFillTranslationApiTests(ApiTestBase):
         self.assertEqual(str(claimed.uid), uid)
 
     def test_translated_job_shows_translation_on_the_result(self):
+        """آزمون: translated job shows translation on the result."""
         node = self.comfy_node()
         uid = self.post(prompt="یک آسمان آبی", seed="3").json()["job"]
         with mock.patch.object(translate, "get_provider", return_value=FakeLLM(["a blue sky"])):
@@ -347,6 +412,7 @@ class GenFillTranslationApiTests(ApiTestBase):
                          ("ok", "a blue sky", "یک آسمان آبی"))
 
     def test_translator_ready_at_request_time_releases_immediately(self):
+        """آزمون: translator ready at request time releases immediately."""
         llm = FakeLLM(["a red apple on a table"])
         with mock.patch.object(translate, "get_provider", return_value=llm):
             r = self.post(prompt="یک سیب قرمز روی میز")
@@ -361,6 +427,7 @@ class GenFillTranslationApiTests(ApiTestBase):
         self.assertEqual(len(llm.calls), 1)
 
     def test_cached_translation_needs_no_hold_and_no_call(self):
+        """آزمون: cached translation needs no hold and no call."""
         with mock.patch.object(translate, "get_provider", return_value=FakeLLM(["a red apple"])):
             translate.translate("سیب قرمز", store=self.store)
         body = self.post(prompt="سیب قرمز").json()                                       # مترجم دیگر در دسترس نیست؛ کَش هست
@@ -372,6 +439,7 @@ class GenFillTranslationApiTests(ApiTestBase):
     # ── انگلیسیِ نوشتهٔ کاربر / ترجمهٔ ویرایش‌شده
 
     def test_edited_translation_is_used_as_is_and_remembered(self):
+        """آزمون: edited translation is used as is and remembered."""
         body = self.post(prompt="سیب قرمز", prompt_en="a shiny red apple").json()
         self.assertEqual(body["translation"]["state"], "ok")
         self.assertEqual(body["translation"]["source"], "user")
@@ -382,6 +450,7 @@ class GenFillTranslationApiTests(ApiTestBase):
         self.assertEqual(translate.cache_get(self.store, "سیب قرمز").en, "a shiny red apple")
 
     def test_english_prompt_and_empty_prompt_are_untouched(self):
+        """آزمون: english prompt and empty prompt are untouched."""
         for prompt, want_state in (("blue sky", "none"), ("", "none")):
             body = self.post(prompt=prompt).json()
             self.assertEqual(body["translation"]["state"], want_state)
@@ -395,12 +464,14 @@ class GenFillTranslationApiTests(ApiTestBase):
         self.assertEqual(self.graph_text(body["job"]), ig.DEFAULT_PROMPT)
 
     def test_persian_in_the_english_field_is_refused(self):
+        """آزمون: persian in the english field is refused."""
         r = self.post(prompt="سیب", prompt_en="سیب قرمز")
         self.assertEqual(r.status_code, 400)
         self.assertIn("حرفِ لاتین", r.json()["error"]["message"])
         self.assertEqual(ComputeJob.objects.filter(origin="photogenfill").count(), 0)
 
     def test_user_types_english_for_a_held_job_and_it_is_released(self):
+        """آزمون: user types english for a held job and it is released."""
         node = self.comfy_node()
         uid = self.post(prompt="گربهٔ سیاه روی مبل").json()["job"]
         self.assertEqual(self.job(uid).node_wanted, services.GENFILL_HOLD)
@@ -419,6 +490,7 @@ class GenFillTranslationApiTests(ApiTestBase):
         self.assertIn("دیگر منتظرِ ترجمه نیست", r.json()["error"]["message"])
 
     def test_prompt_endpoint_validation_and_isolation(self):
+        """آزمون: prompt endpoint validation and isolation."""
         uid = self.post(prompt="گربهٔ سیاه").json()["job"]
         for bad in ("", "گربه", "x", "12"):
             r = self.api.post(f"{self.url}{uid}/prompt/", {"prompt_en": bad}, format="json")
@@ -430,6 +502,7 @@ class GenFillTranslationApiTests(ApiTestBase):
     # ── شکست و لغو
 
     def test_bad_translator_output_twice_fails_the_job_with_a_persian_reason(self):
+        """آزمون: bad translator output twice fails the job with a persian reason."""
         node = self.comfy_node()
         uid = self.post(prompt="گربهٔ سیاه").json()["job"]
         with mock.patch.object(translate, "get_provider", return_value=FakeLLM(["گربه", "Sure! cat\nmore"])):
@@ -444,6 +517,7 @@ class GenFillTranslationApiTests(ApiTestBase):
         self.assertNotIn("ساختنِ تصویر روی سرورِ پردازش ناموفق", st["error"])
 
     def test_cancel_a_held_job(self):
+        """آزمون: cancel a held job."""
         node = self.comfy_node()
         uid = self.post(prompt="گربهٔ سیاه").json()["job"]
         self.assertEqual(self.api.delete(f"{self.url}{uid}/").status_code, 204)
@@ -452,6 +526,7 @@ class GenFillTranslationApiTests(ApiTestBase):
         self.assertIsNone(compute.claim(node))
 
     def test_a_job_waiting_for_three_days_gives_up_clearly(self):
+        """آزمون: a job waiting for three days gives up clearly."""
         uid = self.post(prompt="گربهٔ سیاه").json()["job"]
         job = self.job(uid)
         payload = job.payload
@@ -463,6 +538,7 @@ class GenFillTranslationApiTests(ApiTestBase):
         self.assertIn("۷۲ ساعت", st["error"])
 
     def test_two_steps_at_once_do_not_clash(self):
+        """آزمون: two steps at once do not clash."""
         uid = self.post(prompt="گربهٔ سیاه").json()["job"]
         job = self.job(uid)
         lock = services._genfill_dir(job.store, job.payload["x_genfill"]["asset"]) / f"{uid[:12]}.tr.lock"
@@ -471,6 +547,7 @@ class GenFillTranslationApiTests(ApiTestBase):
         lock.unlink()
 
     def test_status_poll_restarts_a_dead_retry_chain(self):
+        """آزمون: status poll restarts a dead retry chain."""
         uid = self.post(prompt="گربهٔ سیاه").json()["job"]
         job = self.job(uid)
         payload = job.payload
@@ -486,6 +563,7 @@ class GenFillTranslationApiTests(ApiTestBase):
     # ── پیش‌نمایشِ پنل
 
     def test_preview_endpoint(self):
+        """آزمون: preview endpoint."""
         url = f"{self.url}translate/"
         r = self.api.post(url, {"prompt": "blue sky"}, format="json")
         self.assertEqual((r.status_code, r.json()["state"], r.json()["needed"]), (200, "none", False))
@@ -500,11 +578,13 @@ class GenFillTranslationApiTests(ApiTestBase):
         self.assertEqual(self.api.post(url, {"prompt": ""}, format="json").json()["state"], "none")
 
     def test_preview_requires_login_and_store_access(self):
+        """آزمون: preview requires login and store access."""
         from rest_framework.test import APIClient
 
         self.assertIn(APIClient().post(f"{self.url}translate/", {"prompt": "سیب"}, format="json").status_code, (401, 403))
 
     def test_old_clients_without_prompt_en_still_work(self):
+        """آزمون: old clients without prompt en still work."""
         # نسخهٔ قدیمیِ پنل فقط prompt می‌فرستد: با مترجمِ آماده ترجمه می‌شود، بی مترجم منتظر می‌ماند — در هر دو حال ۲۰۱
         with mock.patch.object(translate, "get_provider", return_value=FakeLLM(["a pear"])):
             self.assertEqual(self.post(prompt="گلابی").status_code, 201)

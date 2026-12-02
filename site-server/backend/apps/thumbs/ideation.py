@@ -9,6 +9,12 @@
 
 هیچ مسیری عددِ آماری، قیمت یا ادعای تأییدنشده نمی‌سازد (جزئیات: ``hooks``).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: AIUnavailable، facts_of، price_text، clean_ai_ideas، decorate، ideate، deferred_ideas، moodboard
+# وابسته به: ai.models، ai.services، brandchar.inject، compute.deferred، photoedit، photoedit.translate، products.models
+# و 14 مورد دیگر
+# توسط: thumbs.services، thumbs.views
+# آزمون‌ها: brandchar.tests_persona، compute.tests_deferred، ideabank.tests_seeds، thumbs.tests_fixes و 1 مورد دیگر
 from __future__ import annotations
 
 import json
@@ -37,6 +43,9 @@ class AIUnavailable(RuntimeError):
 # ───────────────────────────── واقعیت‌های فروشگاه / محصول
 
 def facts_of(store, product=None) -> dict:
+    """واقعیت‌ها.
+    ورودی: store، product = None؛ خروجی: dict.
+    """
     prof = getattr(store, "profile", None)
     f = {
         "store": store.name, "business": store.business_type or "", "about": (store.description or "")[:240],
@@ -60,6 +69,10 @@ def price_text(product) -> str:
 # ───────────────────────────── پرسش از هوش مصنوعی
 
 def _prompt(topic: str, fmt_title: str, styles: list[str], facts: dict, count: int, number, other: str) -> str:
+    """پرامپت. (داخلی)
+    ورودی: topic: str، fmt_title: str، styles: list[str]، facts: dict، count: int، number،
+    other: str؛ خروجی: str.
+    """
     style_lines = "\n".join(f"- {k}: {STYLES[k].title} — {STYLES[k].short}" for k in styles)
     src = json.dumps({k: v for k, v in facts.items() if v}, ensure_ascii=False)
     return (
@@ -111,10 +124,18 @@ def _default_ask(store, prompt: str) -> tuple[dict, dict]:
 # ───────────────────────────── وارسیِ جوابِ هوش مصنوعی
 
 def _fa(text) -> str:
+    """فارسی. (داخلی)
+    ورودی: text؛ خروجی: str.
+    برمی‌گرداند: typo.to_fa_digits (typo.clean (text))
+    """
     return typo.to_fa_digits(typo.clean(text))
 
 
 def _risky(text: str, source: str) -> bool:
+    """تابعِ «risky». (داخلی)
+    ورودی: text: str، source: str؛ خروجی: bool.
+    برمی‌گرداند: any ((w in text and w not in source for w in RISKY))
+    """
     return any(w in text and w not in source for w in RISKY)
 
 
@@ -140,6 +161,10 @@ def clean_ai_ideas(parsed, *, fmt: str, source_text: str) -> list[dict]:
         style = raw.get("style") if raw.get("style") in STYLES else pref[i % len(pref)]
 
         def field(name, limit):
+            """فیلد. (تودرتو)
+            ورودی: name، limit.
+            فراخوانی‌ها: _risky، phrases.clip، _fa.
+            """
             v = _EMOJI.sub("", _fa(raw.get(name))).strip()
             if len(v) > limit:                                   # سقفِ حرف: روی مرزِ واژه، نه وسطِ کلمه (و روی واژهٔ ناتمام هم نه)
                 v = phrases.clip(v, 999, limit)[0]
@@ -265,4 +290,8 @@ def deferred_ideas(store, *, topic: str = "", product_id=None, fmt: str = "youtu
 
 
 def moodboard(sample_url) -> list[dict]:
+    """مودبورد.
+    ورودی: sample_url؛ خروجی: list[dict].
+    برمی‌گرداند: archetypes.public (sample_url)
+    """
     return archetypes.public(sample_url)

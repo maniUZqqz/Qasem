@@ -6,6 +6,9 @@
 برای هر سبک و هر قالبِ خواسته یک JPEG می‌نویسد (سوژهٔ نمونه = شخصِ کارتونیِ ساختگی، نه عکسِ واقعی) و یک ``contact-sheet.jpg``.
 متن‌ها را شما می‌دهید؛ هیچ قیمت یا آماری ساخته نمی‌شود. رنگ‌ها و لوگو از «سبکِ برند»/پروفایلِ همان فروشگاه می‌آید.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Command
+# وابسته به: photoedit، photoedit.ops، stores.models، thumbs.formats، thumbs.render، thumbs.services، thumbs.styles
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
@@ -19,9 +22,15 @@ from apps.thumbs.styles import STYLES
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py thumbs_demo — نمونهٔ همهٔ سبک‌های تامنیل‌ساز با رنگ و لوگوی
+    واقعیِ یک فروشگاه (بدونِ نوشتن در دیتابیس).
+    """
     help = "نمونهٔ همهٔ سبک‌های تامنیل‌ساز با رنگ و لوگوی واقعیِ یک فروشگاه (بدونِ نوشتن در دیتابیس)."
 
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        """
         parser.add_argument("--store", type=int, required=True)
         parser.add_argument("--out", default="/tmp/thumbs-demo")
         parser.add_argument("--formats", default="youtube,ig_portrait,story")
@@ -32,6 +41,11 @@ class Command(BaseCommand):
         parser.add_argument("--width", type=int, default=640)
 
     def handle(self, *args, **o):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: Store؛ خطا: CommandError؛
+        فراخوانی‌ها: out.mkdir، services.brand_kit، Image.new، sheet.save، CommandError،
+        R.clean_spec.
+        """
         store = Store.objects.filter(pk=o["store"]).first()
         if store is None:
             raise CommandError("فروشگاه پیدا نشد.")

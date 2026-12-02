@@ -13,6 +13,12 @@
     DELETE stores/<id>/shoot/sessions/<pk>/outputs/<oid>/
     POST   stores/<id>/shoot/sessions/<pk>/outputs/<oid>/<product|content|editor>/
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: OverviewView، SessionListView، SessionView، SessionActionView، UploadView، TakeView، OutputListView،
+# OutputView
+# وابسته به: ai.models، jobs.services، photoedit، photoedit.services، shoot.media، shoot.models، shoot.plan و 6 مورد
+# دیگر
+# توسط: shoot.urls
 from __future__ import annotations
 
 import logging
@@ -34,14 +40,27 @@ logger = logging.getLogger(__name__)
 
 
 def _err(message: str, code: str = "shoot", http=status.HTTP_400_BAD_REQUEST, **extra):
+    """خطا. (داخلی)
+    ورودی: message: str، code: str = «shoot»، http = …، **extra؛ خروجی: Response.
+    برمی‌گرداند: Response ({'error': {'code': code, 'message': message}, **extra}, status=http)
+    """
     return Response({"error": {"code": code, "message": message}, **extra}, status=http)
 
 
 def _shoot_err(exc: services.ShootError):
+    """خطای فیلم‌برداری. (داخلی)
+    ورودی: exc: services.ShootError؛ خروجی: نتیجهٔ _err.
+    برمی‌گرداند: _err (str (exc), exc.code, exc.status, **exc.extra)
+    """
     return _err(str(exc), exc.code, exc.status, **exc.extra)
 
 
 def _dispatch(task, *args) -> None:
+    """توزیع. (داخلی)
+    ورودی: task، *args.
+    اثر: صف‌کردنِ تسکِ Celery: task؛ فراخوانی‌ها: task، broker_reachable، eager_mode،
+    task.delay، logger.warning.
+    """
     from apps.jobs.services import broker_reachable, eager_mode
 
     if not eager_mode() and broker_reachable():
@@ -54,10 +73,18 @@ def _dispatch(task, *args) -> None:
 
 
 def _perm(purpose: str) -> str:
+    """تابعِ «perm». (داخلی)
+    ورودی: purpose: str؛ خروجی: str.
+    برمی‌گرداند: access.PRODUCTS if purpose == ShootSession.Purpose.PHOTOS else access.CONTENT
+    """
     return access.PRODUCTS if purpose == ShootSession.Purpose.PHOTOS else access.CONTENT
 
 
 def _session(request, store_id, pk, *, write: bool):
+    """نشست. (داخلی)
+    ورودی: request، store_id، pk، write: bool؛ خروجی: tuple (2 مقدار).
+    مدل‌ها: ShootSession؛ فراخوانی‌ها: access.get_store، access.can، _err، _perm.
+    """
     store = access.get_store(request.user, store_id, None, write=False)
     session = ShootSession.objects.filter(store=store, pk=pk).select_related("product", "store").first()
     if session is None:
@@ -68,6 +95,9 @@ def _session(request, store_id, pk, *, write: bool):
 
 
 def _bool(v, default=False) -> bool:
+    """بولی. (داخلی)
+    ورودی: v، default = False؛ خروجی: bool.
+    """
     if v is None:
         return default
     if isinstance(v, bool):
@@ -76,6 +106,9 @@ def _bool(v, default=False) -> bool:
 
 
 def _texts(raw) -> dict:
+    """متن‌ها. (داخلی)
+    ورودی: raw؛ خروجی: dict.
+    """
     raw = raw if isinstance(raw, dict) else {}
     out = {}
     for key, limit in (("title", 60), ("price", 40), ("old_price", 40), ("cta", 40)):
@@ -87,9 +120,18 @@ def _texts(raw) -> dict:
 
 
 class OverviewView(APIView):
+    """نمای API «نمای کلی»؛ مسیر: /api/v1/stores/<int:store_id>/shoot/؛ متدها: GET؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/shoot/.
+        خروجی: Response.
+        مدل‌ها: ShootSession، AudioAsset؛ فراخوانی‌ها: access.get_store، Response،
+        photo_services.node_status، services.media_free_note، services.session_dict،
+        media.capabilities.
+        """
         from apps.ai.models import AudioAsset
         from apps.photoedit import services as photo_services
 
@@ -124,9 +166,17 @@ class OverviewView(APIView):
 
 
 class SessionListView(APIView):
+    """نمای API «نشست (فهرست)»؛ مسیر: /api/v1/stores/<int:store_id>/shoot/sessions/؛ متدها: POST؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/shoot/sessions/.
+        خروجی: نتیجهٔ _err | Response.
+        مدل‌ها: ShootSession؛ فراخوانی‌ها: _perm، access.get_store، _bool،
+        services.create_session، Response، _dispatch.
+        """
         purpose = str(request.data.get("purpose") or "ad")
         perm = _perm(purpose)
         store = access.get_store(request.user, store_id, perm, write=True)
@@ -149,16 +199,27 @@ class SessionListView(APIView):
 
 
 class SessionView(APIView):
+    """نمای API «نشست»؛ مسیر: /api/v1/stores/<int:store_id>/shoot/sessions/<int:pk>/؛ متدها: GET،
+    PATCH، DELETE؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/shoot/sessions/<int:pk>/.
+        خروجی: مقدارِ err | Response.
+        فراخوانی‌ها: _session، Response، services.session_dict.
+        """
         session, err = _session(request, store_id, pk, write=False)
         if err:
             return err
         return Response(services.session_dict(session))
 
     def patch(self, request, store_id, pk):
+        """پاسخ به درخواستِ PATCH — /api/v1/stores/<int:store_id>/shoot/sessions/<int:pk>/.
+        خروجی: مقدارِ err | نتیجهٔ _err | Response.
+        فراخوانی‌ها: _session، services.save_plan، Response، _err، services.session_dict.
+        """
         session, err = _session(request, store_id, pk, write=True)
         if err:
             return err
@@ -168,6 +229,10 @@ class SessionView(APIView):
         return Response(services.session_dict(session) | {"problems": problems})
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE — /api/v1/stores/<int:store_id>/shoot/sessions/<int:pk>/.
+        خروجی: مقدارِ err | Response.
+        فراخوانی‌ها: _session، services.delete_session، Response.
+        """
         session, err = _session(request, store_id, pk, write=True)
         if err:
             return err
@@ -176,9 +241,19 @@ class SessionView(APIView):
 
 
 class SessionActionView(APIView):
+    """نمای API «کنشِ نشست»؛ مسیر:
+    /api/v1/stores/<int:store_id>/shoot/sessions/<int:pk>/<str:action>/؛ متدها: POST؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk, action):
+        """پاسخ به درخواستِ POST —
+        /api/v1/stores/<int:store_id>/shoot/sessions/<int:pk>/<str:action>/.
+        خروجی: مقدارِ err | Response | نتیجهٔ _err.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: _session، session.refresh_from_db، Response،
+        session.save، _dispatch، services.session_dict.
+        """
         session, err = _session(request, store_id, pk, write=True)
         if err:
             return err
@@ -200,10 +275,17 @@ class SessionActionView(APIView):
 
 
 class UploadView(APIView):
+    """نمای API «آپلود»؛ مسیر: /api/v1/stores/<int:store_id>/shoot/sessions/<int:pk>/upload/؛
+    متدها: GET، POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/shoot/sessions/<int:pk>/upload/.
+        خروجی: مقدارِ err | Response | نتیجهٔ _shoot_err.
+        فراخوانی‌ها: _session، Response، _shoot_err، services.received.
+        """
         session, err = _session(request, store_id, pk, write=True)
         if err:
             return err
@@ -213,6 +295,11 @@ class UploadView(APIView):
             return _shoot_err(exc)
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/shoot/sessions/<int:pk>/upload/.
+        خروجی: مقدارِ err | نتیجهٔ _err | Response | ….
+        فراخوانی‌ها: _session، Response، _err، services.receive_chunk، services.finalize،
+        _shoot_err.
+        """
         session, err = _session(request, store_id, pk, write=True)
         if err:
             return err
@@ -239,10 +326,18 @@ class UploadView(APIView):
 
 
 class TakeView(APIView):
+    """نمای API «برداشتن»؛ مسیر:
+    /api/v1/stores/<int:store_id>/shoot/sessions/<int:pk>/takes/<int:tid>/؛ متدها: PATCH،
+    DELETE؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser]
 
     def _take(self, request, store_id, pk, tid):
+        """برداشتن. (داخلی)
+        ورودی: request، store_id، pk، tid؛ خروجی: tuple (2 مقدار).
+        فراخوانی‌ها: _session، _err.
+        """
         session, err = _session(request, store_id, pk, write=True)
         if err:
             return None, err
@@ -252,6 +347,12 @@ class TakeView(APIView):
         return take, None
 
     def patch(self, request, store_id, pk, tid):
+        """پاسخ به درخواستِ PATCH —
+        /api/v1/stores/<int:store_id>/shoot/sessions/<int:pk>/takes/<int:tid>/.
+        خروجی: مقدارِ err | Response.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: self._take، Response، _bool، take.save،
+        services.take_dict.
+        """
         take, err = self._take(request, store_id, pk, tid)
         if err:
             return err
@@ -261,6 +362,11 @@ class TakeView(APIView):
         return Response(services.take_dict(take))
 
     def delete(self, request, store_id, pk, tid):
+        """پاسخ به درخواستِ DELETE —
+        /api/v1/stores/<int:store_id>/shoot/sessions/<int:pk>/takes/<int:tid>/.
+        خروجی: مقدارِ err | Response.
+        فراخوانی‌ها: self._take، services.delete_take، Response.
+        """
         take, err = self._take(request, store_id, pk, tid)
         if err:
             return err
@@ -269,10 +375,19 @@ class TakeView(APIView):
 
 
 class OutputListView(APIView):
+    """نمای API «خروجی (فهرست)»؛ مسیر:
+    /api/v1/stores/<int:store_id>/shoot/sessions/<int:pk>/outputs/؛ متدها: POST؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/shoot/sessions/<int:pk>/outputs/.
+        خروجی: مقدارِ err | نتیجهٔ _err | Response.
+        فراخوانی‌ها: _session، session.refresh_from_db، Response، _err، services.new_output،
+        _dispatch.
+        """
         session, err = _session(request, store_id, pk, write=True)
         if err:
             return err
@@ -330,10 +445,19 @@ class OutputListView(APIView):
 
 
 class OutputView(APIView):
+    """نمای API «خروجی»؛ مسیر:
+    /api/v1/stores/<int:store_id>/shoot/sessions/<int:pk>/outputs/<int:oid>/،
+    /api/v1/stores/<int:store_id>/shoot/sessions/<int:pk>/outputs/<int:oid>/<str:action>/؛
+    متدها: DELETE، POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser]
 
     def _output(self, request, store_id, pk, oid):
+        """خروجی. (داخلی)
+        ورودی: request، store_id، pk، oid؛ خروجی: tuple (2 مقدار).
+        فراخوانی‌ها: _session، _err.
+        """
         session, err = _session(request, store_id, pk, write=True)
         if err:
             return None, err
@@ -343,6 +467,11 @@ class OutputView(APIView):
         return out, None
 
     def delete(self, request, store_id, pk, oid):
+        """پاسخ به درخواستِ DELETE —
+        /api/v1/stores/<int:store_id>/shoot/sessions/<int:pk>/outputs/<int:oid>/.
+        خروجی: مقدارِ err | Response.
+        فراخوانی‌ها: self._output، services.delete_output، Response.
+        """
         out, err = self._output(request, store_id, pk, oid)
         if err:
             return err
@@ -350,6 +479,12 @@ class OutputView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     def post(self, request, store_id, pk, oid, action):
+        """پاسخ به درخواستِ POST —
+        /api/v1/stores/<int:store_id>/shoot/sessions/<int:pk>/outputs/<int:oid>/.
+        خروجی: مقدارِ err | نتیجهٔ _err | نتیجهٔ _shoot_err | ….
+        فراخوانی‌ها: self._output، out.refresh_from_db، Response، services.output_to_product،
+        _shoot_err، services.output_dict.
+        """
         out, err = self._output(request, store_id, pk, oid)
         if err:
             return err

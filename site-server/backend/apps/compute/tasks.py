@@ -1,3 +1,22 @@
+"""تسک‌های Celeryِ اپِ compute.
+
+maintenance — هر دقیقه از beat (config/settings.py ⇒
+CELERY_BEAT_SCHEDULE["compute-maintenance"]) اجرا می‌شود و به‌ترتیب: کارهای گرهٔ خاموش‌شده را
+دوباره در صف می‌گذارد، خودکارها (autopilot)، بیدارکردنِ کارهای «پارک‌شده» و درخواست‌های
+به‌تعویق‌افتادهٔ هوش مصنوعی، خودترمیمی (heal)، آزمونِ دوبارهٔ قرمزها، نگه‌داریِ آمارِ گزارش و
+پاک‌سازیِ فایل‌های کارهای تمام‌شده (retention). هر گام در try جداست تا خطای یکی بقیه را
+نخواباند.
+run_deferred — یک درخواستِ هوش مصنوعیِ صف‌دار را اجرا می‌کند (از maintenance فرستاده می‌شود).
+
+نقشهٔ فایل (خودکار):
+اجزای اصلی: maintenance، run_deferred
+وابسته به: compute.autopilot، compute.deferred، compute.heal، compute.ops_status، compute.park،
+compute.report، compute.retention و 1 مورد دیگر
+توسط: compute.deferred، compute.tonight
+آزمون‌ها: compute.tests_deferred، compute.tests_platform، compute.tests_report،
+compute.tests_retention
+"""
+
 from celery import shared_task
 
 

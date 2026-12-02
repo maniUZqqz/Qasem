@@ -8,6 +8,11 @@
 * ایده‌پردازیِ بدونِ هوش مصنوعی: عنوان‌ها وسطِ جمله تمام نمی‌شوند، زیرعنوان خالی نیست، «جمله» با «عبارتِ اسمی» فرق دارد؛
 * دلیلِ نبودنِ هوش مصنوعی وسطِ کلمه بریده نمی‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: AutoLogoTests، BadgePlacementTests، NoSubjectTests، DigitsAndForcedLinesTests، VariantsDifferTests،
+# IdeaQualityMixin، IdeaQualityTests، PhraseToolsTests و 3 مورد دیگر
+# وابسته به: stores.models، thumbs.cutout، thumbs.fixtures، thumbs.formats، thumbs.hooks، thumbs.ideation،
+# thumbs.palette و 7 مورد دیگر
 import io
 import math
 
@@ -24,28 +29,43 @@ from .tests_render import CONTENT, SCALE, inputs, spec
 
 
 def area(a, b) -> float:
+    """مساحت.
+    ورودی: a، b؛ خروجی: float.
+    """
     ix = min(a[2], b[2]) - max(a[0], b[0])
     iy = min(a[3], b[3]) - max(a[1], b[1])
     return ix * iy if ix > 0 and iy > 0 else 0.0
 
 
 def circle_hits_rect(bbox, rect, shrink=0.95) -> bool:
+    """مستطیلِ برخورد‌های دایره.
+    ورودی: bbox، rect، shrink = 0.95؛ خروجی: bool.
+    """
     cx, cy, r = (bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2, (bbox[2] - bbox[0]) / 2 * shrink
     dx, dy = max(rect[0] - cx, 0, cx - rect[2]), max(rect[1] - cy, 0, cy - rect[3])
     return math.hypot(dx, dy) < r
 
 
 class AutoLogoTests(SimpleTestCase):
+    """گروهِ آزمون‌های «لوگوی خودکارِ» — 8 آزمون."""
     #: شکلِ لوگو: کشیده، مربع (مثلِ لوگوی چغر ۶۴۰×۶۴۰) و بلند. لوگوی مربع کاشیِ بلندتری می‌سازد و جلدِ مجله در ۱۶:۹ را بی‌گوشهٔ آزاد می‌کرد
     LOGOS = {"wide": (300, 120), "square": (400, 400), "tall": (160, 320)}
 
     def with_logo(self, shape: str):
+        """با لوگو.
+        ورودی: shape: str؛ خروجی: مقدارِ inp.
+        فراخوانی‌ها: inputs، Image.new.
+        """
         inp = inputs(logo=True)
         w, h = self.LOGOS[shape]
         inp.logo = Image.new("RGBA", (w, h), (20, 120, 140, 255))
         return inp
 
     def check(self, res, ctx):
+        """بررسی.
+        ورودی: res، ctx.
+        فراخوانی‌ها: area.
+        """
         logo = next((x for x in res.layers if x["kind"] == "logo"), None)
         self.assertIsNotNone(logo, ctx)
         for t in res.texts:
@@ -74,6 +94,7 @@ class AutoLogoTests(SimpleTestCase):
                         self.check(R.render(spec(style, fmt, colors={"variation": 1}), inp, scale=SCALE), (shape, style, fmt, "B"))
 
     def test_tall_logo_on_every_style_and_format(self):
+        """آزمون: tall logo on every style and format."""
         inp = self.with_logo("tall")
         for style in STYLES:
             for fmt in F.FORMATS:
@@ -105,6 +126,7 @@ class AutoLogoTests(SimpleTestCase):
                 self.assertEqual(area(logo["bbox"], title["bbox"]), 0)
 
     def test_manual_position_is_still_respected(self):
+        """آزمون: manual position is still respected."""
         inp = inputs(logo=True)
         quad = {"tl": (0, 0), "tr": (1, 0), "bl": (0, 1), "br": (1, 1)}
         for pos, (qx, qy) in quad.items():
@@ -115,6 +137,7 @@ class AutoLogoTests(SimpleTestCase):
                 self.assertEqual((cx > 0.5, cy > 0.5), (bool(qx), bool(qy)), (pos, b))
 
     def test_logo_can_be_hidden(self):
+        """آزمون: logo can be hidden."""
         res = R.render(spec("face_text", "youtube", logo={"show": False, "position": "auto"}), inputs(logo=True), scale=SCALE)
         self.assertFalse(any(x["kind"] == "logo" for x in res.layers))
 
@@ -126,9 +149,14 @@ class AutoLogoTests(SimpleTestCase):
 
 
 class BadgePlacementTests(SimpleTestCase):
+    """گروهِ آزمون‌های «جایگذاریِ نشان» — 2 آزمون."""
     STYLES_WITH_BADGE = ("face_text", "sticker_outline", "product_hero", "pinterest_collage", "magazine_cover", "retro_poster")
 
     def check(self, res, ctx):
+        """بررسی.
+        ورودی: res، ctx.
+        فراخوانی‌ها: circle_hits_rect.
+        """
         for x in res.layers:
             if x["name"] != "نشانِ تخفیف/قیمت":
                 continue
@@ -138,6 +166,7 @@ class BadgePlacementTests(SimpleTestCase):
                 self.assertFalse(circle_hits_rect(x["bbox"], t["bbox"], 0.9), (ctx, "نشان روی متن", t["name"], x["bbox"], t["bbox"]))
 
     def test_badge_never_sits_on_title_or_subtitle(self):
+        """آزمون: badge never sits on title or subtitle."""
         inp = inputs()
         for style in self.STYLES_WITH_BADGE:
             for fmt in F.FORMATS:
@@ -146,6 +175,7 @@ class BadgePlacementTests(SimpleTestCase):
                         self.check(R.render(spec(style, fmt, colors={"variation": var}), inp, scale=SCALE), (style, fmt, var))
 
     def test_reported_cases_face_text_variant_b_and_pinterest_on_youtube(self):
+        """آزمون: reported cases face text variant b and pinterest on youtube."""
         inp = inputs()
         content = {**CONTENT, "subtitle": "قبل از شروع ببینید", "badge": "تازه"}
         for style, var in (("face_text", 1), ("face_text", 0), ("pinterest_collage", 0), ("pinterest_collage", 1)):
@@ -158,9 +188,11 @@ class BadgePlacementTests(SimpleTestCase):
 
 
 class NoSubjectTests(SimpleTestCase):
+    """گروهِ آزمون‌های «سوژهٔ no» — 5 آزمون."""
     PLACEHOLDER_NAMES = ("انفجارِ جایگزین", "جرقه", "شکلِ جایگزین")
 
     def test_no_cartoon_placeholder_in_any_style_or_format(self):
+        """آزمون: no cartoon placeholder in any style or format."""
         inp = R.Inputs(brand_colors=["#126F85", "#163F75"])
         for style in STYLES:
             for fmt in F.FORMATS:
@@ -172,6 +204,7 @@ class NoSubjectTests(SimpleTestCase):
                     self.assertGreater(float(np.asarray(res.image.convert("L"), dtype=np.float32).std()), 18)
 
     def test_recommended_styles_warn_when_there_is_no_photo(self):
+        """آزمون: recommended styles warn when there is no photo."""
         inp = R.Inputs()
         for style, sd in STYLES.items():
             if sd.subject != "recommended":
@@ -181,10 +214,12 @@ class NoSubjectTests(SimpleTestCase):
                 self.assertIn(R.NO_SUBJECT_WARNING, res.warnings)
 
     def test_with_a_subject_there_is_no_warning(self):
+        """آزمون: with a subject there is no warning."""
         res = R.render(spec("face_text", "youtube"), inputs(), scale=SCALE)
         self.assertNotIn(R.NO_SUBJECT_WARNING, res.warnings)
 
     def test_blank_gradient_photo_is_not_a_subject(self):
+        """آزمون: blank gradient photo is not a subject."""
         grad = P.gradient((600, 600), [(0.0, "#2563eb"), (1.0, "#93c5fd")], 40).convert("RGB")
         self.assertTrue(P.is_blank(grad))
         self.assertTrue(P.is_blank(Image.new("RGB", (400, 300), "#ffffff")))
@@ -224,7 +259,9 @@ class NoSubjectTests(SimpleTestCase):
 
 
 class DigitsAndForcedLinesTests(SimpleTestCase):
+    """گروهِ آزمون‌های «رقم‌ها و خط‌های forced» — 5 آزمون."""
     def test_numeric_only_strings_become_persian_but_latin_text_is_untouched(self):
+        """آزمون: numeric only strings become persian but latin text is untouched."""
         self.assertEqual(typo.to_fa_digits("7"), "۷")
         self.assertEqual(typo.to_fa_digits("20%"), "۲۰%")
         self.assertEqual(typo.to_fa_digits("10:30"), "۱۰:۳۰")
@@ -233,6 +270,7 @@ class DigitsAndForcedLinesTests(SimpleTestCase):
             self.assertEqual(typo.to_fa_digits(keep), keep)
 
     def test_big_number_field_is_drawn_with_persian_digits(self):
+        """آزمون: big number field is drawn with persian digits."""
         res = R.render(spec("number_list", "ig_portrait", content={"number": "7", "title": "7 اشتباه رایج در تمرین پا"}), inputs(), scale=SCALE)
         num = next(t for t in res.texts if t["name"] == "عدد")
         self.assertEqual(num["text"], "۷")
@@ -250,6 +288,7 @@ class DigitsAndForcedLinesTests(SimpleTestCase):
                 self.assertGreaterEqual(t["px"] / res.size[0], 0.05, t)
 
     def test_forced_lines_in_other_styles(self):
+        """آزمون: forced lines in other styles."""
         for style in ("face_text", "neon", "number_list", "minimal_luxury", "retro_poster"):
             with self.subTest(style=style):
                 res = R.render(spec(style, "ig_portrait", content={"title": "الف|ب|ج|د", "subtitle": "x"}), inputs(), scale=SCALE)
@@ -257,6 +296,7 @@ class DigitsAndForcedLinesTests(SimpleTestCase):
                 self.assertGreaterEqual(t["px"] / res.size[0], 0.03, t)
 
     def test_text_fit_does_not_shrink_below_floor_for_forced_breaks(self):
+        """آزمون: text fit does not shrink below floor for forced breaks."""
         st = typo.TextStyle(font_key="lalezar", weight=400)
         blk = typo.render_text("اول|دوم|سوم", 600, 420, st, max_lines=2, min_px=12, max_px=200)
         self.assertIsNotNone(blk)
@@ -269,11 +309,18 @@ class VariantsDifferTests(SimpleTestCase):
 
     @staticmethod
     def mad(a: Image.Image, b: Image.Image) -> float:
+        """متدِ «mad». (static)
+        ورودی: a: Image.Image، b: Image.Image؛ خروجی: float.
+        """
         x = np.asarray(a.convert("RGB").resize((64, 64)), dtype=np.float32)
         y = np.asarray(b.convert("RGB").resize((64, 64)), dtype=np.float32)
         return float(np.abs(x - y).mean())
 
     def renders(self, style, fmt, n=6):
+        """رندرها.
+        ورودی: style، fmt، n = 6؛ خروجی: tuple (2 مقدار).
+        فراخوانی‌ها: spec، services.variation_plan، inputs، R.render.
+        """
         from . import services
 
         sp = spec(style, fmt)
@@ -282,6 +329,7 @@ class VariantsDifferTests(SimpleTestCase):
         return plans, [R.render(s, inp, scale=0.22).image for s, _ in plans]
 
     def test_every_pair_is_distinguishable(self):
+        """آزمون: every pair is distinguishable."""
         for style, fmt in (("number_list", "ig_portrait"), ("number_list", "youtube"), ("face_text", "ig_portrait"), ("minimal_luxury", "ig_square"),
                            ("product_hero", "ig_portrait"), ("question_hook", "story"), ("neon", "ig_portrait"), ("sticker_outline", "ig_square"),
                            ("magazine_cover", "ig_portrait"), ("quote_card", "ig_square"), ("cinema_poster", "poster")):
@@ -293,6 +341,7 @@ class VariantsDifferTests(SimpleTestCase):
                         self.assertGreater(self.mad(ims[i], ims[j]), 6.0)
 
     def test_a_vs_b_and_a_vs_d_are_clearly_different_on_centred_layouts(self):
+        """آزمون: a vs b and a vs d are clearly different on centred layouts."""
         for style, fmt in (("number_list", "ig_portrait"), ("face_text", "ig_portrait"), ("product_hero", "ig_portrait"), ("minimal_luxury", "ig_square")):
             plans, ims = self.renders(style, fmt, 4)
             with self.subTest(style=style, format=fmt):
@@ -300,6 +349,7 @@ class VariantsDifferTests(SimpleTestCase):
                 self.assertGreater(self.mad(ims[0], ims[3]), 15.0)
 
     def test_notes_are_persian_and_name_the_change(self):
+        """آزمون: notes are persian and name the change."""
         from . import services
 
         plans = services.variation_plan(spec("number_list", "ig_portrait"), 6)
@@ -342,11 +392,19 @@ TOPICS = ["برنامهٔ ورزشی شخصی برای مبتدی‌ها در خ
 
 
 def plain_words(text: str) -> list[str]:
+    """کلمه‌های ساده.
+    ورودی: text: str؛ خروجی: list[str].
+    """
     return typo.plain(text).split()
 
 
 class IdeaQualityMixin:
+    """کلاسِ «mixin کیفیتِ ایده»؛ متدهای عمومی: assert_sound، assert_ideas_sound."""
     def assert_sound(self, text: str, ctx, *, allow_empty=False):
+        """صدای assert.
+        ورودی: text: str، ctx، allow_empty = False.
+        فراخوانی‌ها: typo.plain، phrases.dangling، phrases.norm.
+        """
         plain = typo.plain(text)
         if not plain:
             self.assertTrue(allow_empty, (ctx, "متنِ خالی"))
@@ -362,6 +420,10 @@ class IdeaQualityMixin:
         self.assertLessEqual(len(words), 12, (ctx, plain))
 
     def assert_ideas_sound(self, ideas, ctx):
+        """صدای ایده‌های assert.
+        ورودی: ideas، ctx.
+        فراخوانی‌ها: typo.plain، plain_words.
+        """
         self.assertTrue(ideas, ctx)
         for i in ideas:
             self.assert_sound(i["title"], (ctx, i["formula"], "title"))
@@ -372,19 +434,23 @@ class IdeaQualityMixin:
 
 
 class IdeaQualityTests(IdeaQualityMixin, SimpleTestCase):
+    """گروهِ آزمون‌های «کیفیتِ ایده» — 15 آزمون."""
     def test_every_topic_every_format_gives_sound_titles_and_subtitles(self):
+        """آزمون: every topic every format gives sound titles and subtitles."""
         for topic in TOPICS:
             for fmt in F.FORMATS:
                 with self.subTest(topic=topic, format=fmt):
                     self.assert_ideas_sound(hooks.rule_ideas(topic, fmt=fmt, count=8, audience=AUDIENCE, store_name="چغر"), (topic, fmt))
 
     def test_products_give_sound_titles_and_subtitles(self):
+        """آزمون: products give sound titles and subtitles."""
         for prod in PRODUCTS:
             for fmt in ("youtube", "ig_portrait", "ig_square", "story"):
                 with self.subTest(product=prod["name"], format=fmt):
                     self.assert_ideas_sound(hooks.rule_ideas("x", fmt=fmt, count=8, product=prod, audience=AUDIENCE, store_name="چغر"), (prod["name"], fmt))
 
     def test_long_topic_is_cut_before_the_preposition_and_the_rest_becomes_the_subtitle(self):
+        """آزمون: long topic is cut before the preposition and the rest becomes the subtitle."""
         ideas = hooks.rule_ideas("برنامهٔ ورزشی شخصی برای مبتدی‌ها در خانه", fmt="youtube", count=8, audience=AUDIENCE)
         for i in ideas:
             self.assertFalse(typo.plain(i["title"]).endswith("برای"), i["title"])
@@ -421,6 +487,7 @@ class IdeaQualityTests(IdeaQualityMixin, SimpleTestCase):
             self.assertFalse(typo.plain(i["title"]).count("۷") > 1, i["title"])
 
     def test_audience_phrase_is_a_whole_group(self):
+        """آزمون: audience phrase is a whole group."""
         self.assertEqual(hooks.audience_phrase(AUDIENCE), "مربی‌های باشگاه")
         self.assertEqual(hooks.audience_phrase("ورزشکاران"), "ورزشکاران")
         self.assertEqual(hooks.audience_phrase(""), "")
@@ -432,6 +499,7 @@ class IdeaQualityTests(IdeaQualityMixin, SimpleTestCase):
             self.assertNotIn("تمرین شکم حرف", typo.plain(i["title"]))
 
     def test_how_to_topics_do_not_use_noun_only_formulas(self):
+        """آزمون: how to topics do not use noun only formulas."""
         ideas = hooks.rule_ideas("چطور بدون باشگاه عضله بسازیم", fmt="youtube", count=8)
         self.assertGreaterEqual(len(ideas), 4)
         for i in ideas:
@@ -446,12 +514,14 @@ class IdeaQualityTests(IdeaQualityMixin, SimpleTestCase):
             self.assertLessEqual(typo.plain(i["title"]).count("؟"), 1, i["title"])          # «؟؟» نشود
 
     def test_topic_kind_detection(self):
+        """آزمون: topic kind detection."""
         for t, kind in (("برنامهٔ ورزشی", "noun"), ("چطور عضله بسازیم", "clause"), ("چرا همه ورزش می‌کنند", "clause"), ("آیا کراتین خوب است", "clause"),
                         ("تمرین راست‌دست", "noun"), ("مربی و ورزشکار", "noun"), ("دمبل یا هالتر", "noun")):
             with self.subTest(topic=t):
                 self.assertEqual(phrases.parse_topic(t).kind, kind)
 
     def test_product_parentheses_and_dashes_move_to_the_subtitle(self):
+        """آزمون: product parentheses and dashes move to the subtitle."""
         ideas = hooks.rule_ideas("x", fmt="ig_portrait", count=8, product=PRODUCTS[0], audience=AUDIENCE)
         for i in ideas:
             self.assertNotIn("(", i["title"] + i["subtitle"])
@@ -464,12 +534,14 @@ class IdeaQualityTests(IdeaQualityMixin, SimpleTestCase):
         self.assertNotIn("تومان", hero["subtitle"])                    # قیمت فقط وقتی کاربر خواسته
 
     def test_product_subtitle_is_a_whole_clause_not_a_cut_sentence(self):
+        """آزمون: product subtitle is a whole clause not a cut sentence."""
         for prod, want in ((PRODUCTS[1], "پیش‌نویسِ کاملِ برنامهٔ ورزشی و غذاییِ اختصاصیِ یک ورزشکار"),
                            (PRODUCTS[3], "بیش از ۱٬۳۰۰ حرکتِ فارسی با گیف و عکس")):
             hero = next(i for i in hooks.rule_ideas("x", fmt="ig_portrait", count=8, product=prod) if i["formula"] == "new_product")
             self.assertEqual(hero["subtitle"], want)
 
     def test_versus_from_a_parenthesis(self):
+        """آزمون: versus from a parenthesis."""
         ideas = hooks.rule_ideas("x", fmt="youtube", count=8, product=PRODUCTS[2])
         vs = [i for i in ideas if i["style"] == "versus"]
         self.assertTrue(vs)
@@ -482,16 +554,19 @@ class IdeaQualityTests(IdeaQualityMixin, SimpleTestCase):
         self.assertEqual(typo.plain(d[0]["title"]), "دمبل یا هالتر؟")          # نه «دمبل یا هالتر یا هالتر؟»
 
     def test_audience_formula_is_skipped_when_the_topic_already_has_a_for_clause(self):
+        """آزمون: audience formula is skipped when the topic already has a for clause."""
         for i in hooks.rule_ideas("رژیم غذایی برای افزایش وزن", fmt="youtube", count=8, audience=AUDIENCE):
             self.assertNotEqual(i["formula"], "for_audience")
 
     def test_titles_are_unique_per_style(self):
+        """آزمون: titles are unique per style."""
         for topic in TOPICS:
             ideas = hooks.rule_ideas(topic, fmt="youtube", count=8)
             keys = [(typo.plain(i["title"]), i["style"]) for i in ideas]
             self.assertEqual(len(keys), len(set(keys)), topic)
 
     def test_still_no_invented_claims(self):
+        """آزمون: still no invented claims."""
         for topic in TOPICS:
             for i in hooks.rule_ideas(topic, fmt="story", count=8, audience=AUDIENCE):
                 for text in (i["title"], i["subtitle"], i["badge"], i["kicker"]):
@@ -499,12 +574,15 @@ class IdeaQualityTests(IdeaQualityMixin, SimpleTestCase):
                         self.assertNotIn(risky, text, (topic, text))
 
     def test_product_clause_with_risky_words_is_skipped(self):
+        """آزمون: product clause with risky words is skipped."""
         self.assertEqual(phrases.first_clause("ویرایش رایگان است؛ برنامه را در کمتر از یک دقیقه می‌سازد"), "برنامه را در کمتر از یک دقیقه می‌سازد")
         self.assertEqual(phrases.first_clause("هر ۵۰ توکن ۶۰۰٬۰۰۰ تومان"), "")
 
 
 class PhraseToolsTests(SimpleTestCase):
+    """گروهِ آزمون‌های «ابزارهای عبارت» — 6 آزمون."""
     def test_clip_never_ends_on_a_function_word(self):
+        """آزمون: clip never ends on a function word."""
         cases = [("برنامهٔ ورزشی شخصی برای مبتدی‌ها در خانه", 3, "برنامهٔ ورزشی شخصی", "برای مبتدی‌ها در خانه"),
                  ("برنامهٔ ورزشی شخصی برای مبتدی‌ها در خانه", 4, "برنامهٔ ورزشی شخصی", "برای مبتدی‌ها در خانه"),
                  ("برنامهٔ ورزشی شخصی برای مبتدی‌ها در خانه", 5, "برنامهٔ ورزشی شخصی برای مبتدی‌ها", "در خانه"),
@@ -520,34 +598,40 @@ class PhraseToolsTests(SimpleTestCase):
         self.assertEqual(phrases.clip("سلام دنیا", 1)[0], "سلام")
 
     def test_dangling_words(self):
+        """آزمون: dangling words."""
         for w in ("برای", "و", "یا", "را", "که", "با", "از", "در", "به", "بدونِ", "یک", "این", "برنامهٔ", "کاملِ", "دربارهٔ", "+"):
             self.assertTrue(phrases.dangling(w), w)
         for w in ("ورزشی", "خانه", "پا", "مبتدی‌ها", "۵۰", "چغر"):
             self.assertFalse(phrases.dangling(w), w)
 
     def test_split_paren(self):
+        """آزمون: split paren."""
         self.assertEqual(phrases.split_paren("برنامه‌ساز (بدونِ هوش مصنوعی)"), ("برنامه‌ساز", "بدونِ هوش مصنوعی"))
         self.assertEqual(phrases.split_paren("بسته «عادی» — ۵۰ توکن"), ("بسته عادی", "۵۰ توکن"))
         self.assertEqual(phrases.split_paren("الف (ب"), ("الف ب", ""))
 
     def test_first_clause(self):
+        """آزمون: first clause."""
         self.assertEqual(phrases.first_clause("بیش از ۱٬۳۰۰ حرکتِ فارسی با گیف و عکس، و اسکنِ دستگاه‌ها — فعلاً بدونِ هزینه"), "بیش از ۱٬۳۰۰ حرکتِ فارسی با گیف و عکس")
         self.assertEqual(phrases.first_clause(""), "")
         self.assertEqual(phrases.first_clause("a b"), "")                    # غیرفارسی
 
     def test_lead_number_topics(self):
+        """آزمون: lead number topics."""
         t = phrases.parse_topic("7 نکته برای خرید مکمل")
         self.assertEqual((t.lead_n, t.lead_noun, t.lead_prep, t.main), ("۷", "نکته", "برای", "خرید مکمل"))
         t = phrases.parse_topic("۳ روز تا شروع")                       # «روز» واژهٔ فهرست نیست
         self.assertEqual(t.lead_n, "")
 
     def test_mark_key_prefers_a_content_word(self):
+        """آزمون: mark key prefers a content word."""
         self.assertEqual(phrases.mark_key("چطور بدون باشگاه"), "چطور بدون *باشگاه*")
         self.assertEqual(phrases.mark_key("ورزش"), "*ورزش*")
         self.assertEqual(phrases.mark_key(""), "")
 
 
 class ReasonTextTests(SimpleTestCase):
+    """گروهِ آزمون‌های «دلیل (متن)» — 5 آزمون."""
     #: پیامِ واقعیِ «هر دو مسیر جواب ندادند» وقتی سرورِ پردازش خاموش و متیس بسته است (همان که بازبین بریده‌شده دید)
     REAL = ("هیچ‌کدام از دو مسیرِ هوش مصنوعی جواب ندادند — لوکال (Ollama روی سرورِ پردازش): سرورِ پردازش خاموش است؛ متیس (پشتیبان): "
             "سیاستِ داده‌ی این فروشگاه اجازه‌ی فرستادنِ این داده به سرویسِ بیرونی (متیس) را نمی‌دهد. ")
@@ -558,9 +642,13 @@ class ReasonTextTests(SimpleTestCase):
 
     @staticmethod
     def tokens(text: str) -> set[str]:
+        """توکن‌ها. (static)
+        ورودی: text: str؛ خروجی: set[str].
+        """
         return {t.strip("؛.،:—-()«»") for t in text.replace("—", " ").split()}
 
     def test_the_real_router_message_fits_without_any_cut(self):
+        """آزمون: the real router message fits without any cut."""
         out = hooks.friendly_reason(self.REAL)
         self.assertLessEqual(len(out), 170)
         self.assertFalse(out.endswith("…"), out)
@@ -569,6 +657,7 @@ class ReasonTextTests(SimpleTestCase):
         self.assertNotIn("نمی‌ده…", out)
 
     def test_long_router_message_is_never_cut_mid_word(self):
+        """آزمون: long router message is never cut mid word."""
         for limit in (40, 60, 90, 120, 170, 240):
             cut = hooks.fit_text(self.LONG, limit)
             self.assertLessEqual(len(cut), limit, (limit, cut))
@@ -582,17 +671,22 @@ class ReasonTextTests(SimpleTestCase):
         self.assertTrue(self.tokens(out.rstrip("…")) <= self.tokens(hooks.friendly_reason(self.LONG, 999)))
 
     def test_fit_text_prefers_whole_clauses(self):
+        """آزمون: fit text prefers whole clauses."""
         self.assertEqual(hooks.fit_text("کوتاه است", 50), "کوتاه است")
         self.assertEqual(hooks.fit_text("اولی کامل است؛ دومی هم کامل است؛ سومی خیلی خیلی بلند است و جا نمی‌شود", 36), "اولی کامل است؛ دومی هم کامل است")
         out = hooks.fit_text("الف " * 100, 50)
         self.assertTrue(out.endswith("…") and len(out) <= 50)
 
     def test_reason_from_router_failures(self):
+        """آزمون: reason from router failures."""
         class F_:
+            """کلاسِ «f»."""
             def __init__(self, kind, message):
+                """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: kind، message."""
                 self.kind, self.message = kind, message
 
         class AllFailed(Exception):
+            """خطای اختصاصی «all ناموفق»؛ از Exception."""
             failures = {"local": F_("offline", "x"), "metis": F_("policy", "سیاستِ داده‌ی این فروشگاه اجازه‌ی فرستادنِ این داده به سرویسِ بیرونی (متیس) را نمی‌دهد. ...")}
 
         out = hooks.reason_from_exception(AllFailed("long " * 80))
@@ -604,6 +698,7 @@ class ReasonTextTests(SimpleTestCase):
         self.assertEqual(hooks.reason_from_exception(None, fallback_text="اعتبار credit تمام شد"), "اعتبارِ سرویسِ ابری (متیس) تمام شده است (۴۰۲)")
 
     def test_old_contract_still_holds(self):
+        """آزمون: old contract still holds."""
         self.assertEqual(hooks.friendly_reason(None), "")
         self.assertLessEqual(len(hooks.friendly_reason("الف " * 200)), 170)
         self.assertNotIn("{", hooks.friendly_reason('سرورِ پردازش پاسخ نداد {"detail": {"a": 1}}   دوباره امتحان کنید'))
@@ -612,7 +707,9 @@ class ReasonTextTests(SimpleTestCase):
 # ───────────────────────────── API
 
 class NoSubjectApiTests(TestCase):
+    """گروهِ آزمون‌های «API سوژهٔ no» — 5 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         import shutil
         import tempfile
         from pathlib import Path
@@ -635,11 +732,16 @@ class NoSubjectApiTests(TestCase):
         self.base = f"/api/v1/stores/{self.store.pk}/thumbnails"
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         self.override.disable()
         self._rm(self.media, ignore_errors=True)
         self._rm(self.data, ignore_errors=True)
 
     def upload(self, img, name="p.png") -> int:
+        """آپلود.
+        ورودی: img، name = «p.png»؛ خروجی: int.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: io.BytesIO، img.save، buf.seek، api.post، r.json.
+        """
         buf = io.BytesIO()
         img.save(buf, "PNG")
         buf.seek(0)
@@ -649,6 +751,7 @@ class NoSubjectApiTests(TestCase):
         return r.json()["assets"][0]["id"]
 
     def test_final_render_without_a_photo_warns_and_has_no_placeholder(self):
+        """آزمون: final render without a photo warns and has no placeholder."""
         spec_ = {"format": "ig_square", "style": "product_hero",
                  "content": {"kicker": "پیشنهاد", "title": "*برنامهٔ* ورزشی + غذایی را ببینید", "subtitle": "یک راهنمای کوتاه", "cta": "دیدن و سفارش"}}
         r = self.api.post(f"{self.base}/render/", {"spec": spec_, "variants": 1}, format="json")
@@ -662,11 +765,13 @@ class NoSubjectApiTests(TestCase):
             self.assertNotIn(bad, layer_names)
 
     def test_preview_warns_too(self):
+        """آزمون: preview warns too."""
         r = self.api.post(f"{self.base}/preview/", {"spec": {"format": "youtube", "style": "face_text", "content": {"title": "*سلام* دنیا"}}}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
         self.assertIn(R.NO_SUBJECT_WARNING, r.json()["warnings"])
 
     def test_a_blank_gradient_product_photo_is_ignored_with_a_clear_note(self):
+        """آزمون: a blank gradient product photo is ignored with a clear note."""
         grad = P.gradient((700, 700), [(0.0, "#0ea5e9"), (1.0, "#e0f2fe")], 60).convert("RGB")
         aid = self.upload(grad)
         r = self.api.post(f"{self.base}/preview/", {"spec": {"format": "ig_square", "style": "product_hero", "subject": {"asset": aid},
@@ -685,6 +790,7 @@ class NoSubjectApiTests(TestCase):
         self.assertTrue(any(x["kind"] == "subject" for x in r.json()["layers"]))
 
     def test_ideas_endpoint_titles_are_sound_for_the_reported_topic(self):
+        """آزمون: ideas endpoint titles are sound for the reported topic."""
         r = self.api.post(f"{self.base}/ideas/", {"topic": "برنامهٔ ورزشی شخصی برای مبتدی‌ها در خانه", "format": "youtube", "ai": False}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
         for i in r.json()["ideas"]:
@@ -692,6 +798,7 @@ class NoSubjectApiTests(TestCase):
             self.assertTrue(typo.plain(i["subtitle"]), i)
 
     def test_big_number_is_persian_through_the_api(self):
+        """آزمون: big number is persian through the api."""
         r = self.api.post(f"{self.base}/preview/", {"spec": {"format": "ig_portrait", "style": "number_list",
                                                              "content": {"number": "7", "title": "7 اشتباه رایج در تمرین پا"}}}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
@@ -700,7 +807,9 @@ class NoSubjectApiTests(TestCase):
 
 
 class AiFieldLimitTests(SimpleTestCase):
+    """گروهِ آزمون‌های «سقفِ فیلدِ هوش مصنوعی» — 1 آزمون."""
     def test_long_ai_text_is_cut_on_a_word_boundary(self):
+        """آزمون: long ai text is cut on a word boundary."""
         from . import ideation
 
         sub = "این یک زیرعنوانِ بسیار بسیار بلند است که باید روی مرزِ واژه بریده شود و نباید وسطِ کلمه تمام شود"

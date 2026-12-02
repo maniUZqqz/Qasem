@@ -6,6 +6,11 @@
 * ``path(key, weight)`` ⇐ نزدیک‌ترین وزنِ موجود (همان قاعده‌ای که مرورگر برای وزن‌های فایل‌دارِ همین فهرست به کار می‌برد).
 * فونتی که فایلش روی سرور نیست در ``available()`` نمی‌آید.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: available، known، weights، path، info
+# توسط: design_studio.fonts، photoedit.brand، photoedit.designer.build، photoedit.designer.toolspec، photoedit.layers،
+# photoedit.services، photoedit.textlayer و 1 مورد دیگر
+# آزمون‌ها: photoedit.tests_designer
 from __future__ import annotations
 
 from pathlib import Path
@@ -50,6 +55,9 @@ TEXT_FONTS = ("vazirmatn", "estedad", "shabnam", "samim", "sahel")
 
 
 def _files(key: str) -> dict[int, Path]:
+    """فایل‌ها. (داخلی)
+    ورودی: key: str؛ خروجی: dict[int, Path].
+    """
     spec = FONTS.get(key)
     if not spec:
         return {}
@@ -67,10 +75,18 @@ def available() -> list[str]:
 
 
 def known(key) -> bool:
+    """شناخته‌شده.
+    ورودی: key؛ خروجی: bool.
+    برمی‌گرداند: isinstance (key, str) and (key == DEFAULT or key in available ())
+    """
     return isinstance(key, str) and (key == DEFAULT or key in available())
 
 
 def weights(key: str) -> list[int]:
+    """وزن‌ها.
+    ورودی: key: str؛ خروجی: list[int].
+    برمی‌گرداند: sorted (_files (key))
+    """
     return sorted(_files(key))
 
 
@@ -84,6 +100,9 @@ def path(key: str, weight: int) -> str | None:
 
 
 def info(key: str) -> dict:
+    """اطلاعات.
+    ورودی: key: str؛ خروجی: dict.
+    """
     spec = FONTS[key]
     return {"key": key, "title": spec["title"], "family": spec["family"], "weights": weights(key), "rtl": True,
             "role": spec["role"], "note": spec["note"], "license": spec["license"]}

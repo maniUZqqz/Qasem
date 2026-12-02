@@ -1,4 +1,8 @@
 """ابزارِ «motion» ِ کارگردانِ ویدیو: ساختِ صحنه از متنِ ویرایش، رندر، نشستن روی تایم‌لاین به‌صورتِ کلیپ؛ و پلِ استودیوی موشن (رندرِ ساختگی)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: Tool، Bridge، MakeClip
+# وابسته به: content.tasks_director، motion.director_bridge، motion.models، motion.services، motion.specs،
+# stores.models، services.editing.director و 5 مورد دیگر
 import json
 
 from django.test import SimpleTestCase, TestCase
@@ -18,9 +22,16 @@ MOTION_ASSETS = {
 
 
 def motion_ctx(**over):
+    """زمینهٔ موشن.
+    ورودی: **over؛ خروجی: مقدارِ ctx.
+    فراخوانی‌ها: fake_ctx.
+    """
     calls = []
 
     def make_motion(req):
+        """ساختِ موشن. (تودرتو)
+        ورودی: req؛ خروجی: dict با کلیدهای ref/duration.
+        """
         calls.append(req)
         return {"ref": "video:90", "duration": 4.0}
 
@@ -32,7 +43,9 @@ def motion_ctx(**over):
 
 
 class Tool(SimpleTestCase):
+    """گروهِ آزمون‌های «ابزار» — 7 آزمون."""
     def test_the_tool_is_in_the_catalogue_with_a_model_friendly_entry(self):
+        """آزمون: the tool is in the catalogue with a model friendly entry."""
         t = TOOLS["motion"]
         self.assertEqual(t.group, "text")
         entry = t.for_model()
@@ -41,6 +54,7 @@ class Tool(SimpleTestCase):
         self.assertIn("Use only the texts", t.does)
 
     def test_a_title_card_is_rendered_and_put_at_the_end_of_the_timeline(self):
+        """آزمون: a title card is rendered and put at the end of the timeline."""
         p = with_clip("video:1")
         ctx = motion_ctx()
         new, res = run_tool(p, "motion", {"kind": "title_card", "text": "با چغر، چغر تر شو", "duration": 4}, ctx)
@@ -54,6 +68,7 @@ class Tool(SimpleTestCase):
         self.assertIn("موشن", res["message"])
 
     def test_lower_third_goes_on_the_overlay_track_with_the_screen_blend(self):
+        """آزمون: lower third goes on the overlay track with the screen blend."""
         p = with_clip("video:1")
         new, res = run_tool(p, "motion", {"kind": "lower_third", "text": "مربی نمونه", "text2": "مربی", "track": "overlay", "at": 1.0}, motion_ctx())
         self.assertTrue(res["ok"], res)
@@ -64,6 +79,7 @@ class Tool(SimpleTestCase):
         self.assertEqual(len(main_ids(new)), 1)
 
     def test_aspect_follows_the_project_frame(self):
+        """آزمون: aspect follows the project frame."""
         p = ops.new_project("wide")
         p, r = run_tool(p, "add_clip", {"ref": "video:1", "track": "main", "id": "a"})
         ctx = motion_ctx()
@@ -71,6 +87,7 @@ class Tool(SimpleTestCase):
         self.assertEqual(ctx._calls[0]["aspect"], "16:9")
 
     def test_without_a_motion_studio_the_step_fails_in_persian_not_the_plan(self):
+        """آزمون: without a motion studio the step fails in persian not the plan."""
         p = with_clip("video:1")
         new, res = run_tool(p, "motion", {"kind": "title_card", "text": "سلام"}, fake_ctx())
         self.assertFalse(res["ok"])
@@ -78,9 +95,13 @@ class Tool(SimpleTestCase):
         self.assertEqual(len(main_ids(new)), 1)
 
     def test_a_step_that_waits_for_the_node_says_so_so_the_director_fills_it_later(self):
+        """آزمون: a step that waits for the node says so so the director fills it later."""
         from services.editing.director.spec import StepError
 
         def waiting(req):
+            """منتظر. (تودرتو)
+            ورودی: req.
+            """
             raise StepError(bridge.WAITING)
 
         p = with_clip("video:1")
@@ -92,6 +113,7 @@ class Tool(SimpleTestCase):
         self.assertIn("motion", NODE_STEPS)
 
     def test_the_plan_may_mix_motion_with_other_tools(self):
+        """آزمون: the plan may mix motion with other tools."""
         p = with_clip("video:1")
         new, results = apply_steps(p, [{"tool": "motion", "params": {"kind": "stat", "value": "50", "label": "توکن"}},
                                        {"tool": "add_title", "params": {"text": "سلام"}}], motion_ctx(), platform="reels")
@@ -99,7 +121,9 @@ class Tool(SimpleTestCase):
 
 
 class Bridge(SimpleTestCase):
+    """گروهِ آزمون‌های «bridge» — 4 آزمون."""
     def test_every_kind_builds_a_valid_plan_with_the_given_texts(self):
+        """آزمون: every kind builds a valid plan with the given texts."""
         cases = [
             ({"kind": "title_card", "text": "با چغر، چغر تر شو"}, "kinetic_title", "با چغر، چغر تر شو"),
             ({"kind": "title_card", "text": "یک عنوانِ بلندتر که هفت کلمه را رد می‌کند و ادامه دارد", "text2": "زیرعنوان"}, "title", "زیرعنوان"),
@@ -117,11 +141,13 @@ class Bridge(SimpleTestCase):
                 self.assertEqual(spec["aspect"], aspect)
 
     def test_nothing_is_invented_and_empty_requests_are_refused(self):
+        """آزمون: nothing is invented and empty requests are refused."""
         for bad in ({"kind": "title_card"}, {"kind": "stat"}, {"kind": "list", "text": "x"}, {"kind": "cta"}, {"kind": "lower_third"}, {"kind": "captions"}, {"kind": "evil", "text": "x"}):
             with self.assertRaises(bridge.MotionBridgeError):
                 bridge.build_spec(bad, {})
 
     def test_overlay_clips_are_bare_black_and_white_text(self):
+        """آزمون: overlay clips are bare black and white text."""
         spec = bridge.build_spec({"kind": "lower_third", "text": "نام", "track": "overlay"}, {"logo": "store-logo", "colors": []})
         self.assertTrue(spec["bare"])
         self.assertFalse(spec["brand"]["show_logo"])
@@ -130,6 +156,7 @@ class Bridge(SimpleTestCase):
         self.assertNotIn("bare", plain)
 
     def test_aspect_of_a_frame(self):
+        """آزمون: aspect of a frame."""
         self.assertEqual(bridge.aspect_of(1080, 1920), "9:16")
         self.assertEqual(bridge.aspect_of(1920, 1080), "16:9")
         self.assertEqual(bridge.aspect_of(1080, 1080), "1:1")
@@ -140,6 +167,7 @@ class MakeClip(TestCase):
     """make_clip با رندرِ ساختگی: ردیفِ ویدیو در رسانهٔ فروشگاه ساخته و برگردانده می‌شود."""
 
     def test_a_site_render_stand_in_produces_a_video_ref(self):
+        """آزمون: a site render stand in produces a video ref."""
         import shutil
         import subprocess
         import tempfile
@@ -161,6 +189,9 @@ class MakeClip(TestCase):
             store = Store.objects.create(owner=owner, name="چغر", colors={"primary": "#126F85", "secondary": "#163F75"})
 
             def fake_render(render):
+                """رندرِ ساختگی. (تودرتو)
+                ورودی: render.
+                """
                 mp4 = Path(media) / "fake.mp4"
                 subprocess.run([ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x126F85:s=540x960:d=4:r=30", "-pix_fmt", "yuv420p", str(mp4)], check=True)
                 services.finalize(render, mp4)

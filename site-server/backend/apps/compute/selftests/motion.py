@@ -6,6 +6,8 @@
 روی کارت رسم کرده است (کدگذاریِ H.264 در Remotion روی ویندوز CPU است و عمداً رد حساب نمی‌شود).
 
 قراردادِ هم‌ارزِ بدونِ کد: docs/selftests/motion.md (اگر این ماژول بار نشود docs_loader همان را ثبت می‌کند)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: motion، motion.selftest
 from . import SelfTest, Spec, Verdict, register
 
 KIND = "motion.render"
@@ -13,6 +15,9 @@ KEY = "motion_studio"
 
 
 def _available(node):
+    """در دسترس. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    """
     caps = node.capabilities or {}
     kinds = caps.get("kinds")
     if not isinstance(kinds, list) or KIND not in kinds:
@@ -23,12 +28,19 @@ def _available(node):
 
 
 def build(ctx):
+    """ساخت.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     from apps.motion import selftest
 
     return Spec(KIND, dict(selftest.PAYLOAD), timeout_s=1200)
 
 
 def check(ctx, job):
+    """بررسی.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.meta، selftest.check، Verdict.passed، Verdict.failed.
+    """
     from apps.motion import selftest
 
     meta = ctx.meta(job)

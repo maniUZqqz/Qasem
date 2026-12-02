@@ -2,6 +2,12 @@
 
 هیچ هوشِ مصنوعی‌ای این‌جا نیست؛ همه قطعی و آزمون‌پذیر است. رنگ‌ها همه ``#rrggbb`` اند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: is_hex، hex_to_rgb، rgb_to_hex، luminance، luminance_array، contrast، contrast_pixels، region_contrast و 9
+# مورد دیگر
+# توسط: photoedit.brand، photoedit.designer.ai، photoedit.designer.analyze، photoedit.designer.build،
+# photoedit.designer.engine، photoedit.designer.qa، photoedit.designer.recipes و 4 مورد دیگر
+# آزمون‌ها: looks.tests_integration، photoedit.tests_designer
 from __future__ import annotations
 
 import colorsys
@@ -16,20 +22,33 @@ WCAG_LARGE = 3.0        # متنِ درشت (≥ ۱۸٫۶۷px پررنگ یا �
 
 
 def is_hex(v) -> bool:
+    """آیا «هگز» برقرار است؟
+    ورودی: v؛ خروجی: bool.
+    برمی‌گرداند: isinstance (v, str) and bool (_HEX.match (v))
+    """
     return isinstance(v, str) and bool(_HEX.match(v))
 
 
 def hex_to_rgb(h: str) -> tuple[int, int, int]:
+    """هگز به RGB.
+    ورودی: h: str؛ خروجی: tuple[int, int, int].
+    """
     h = h.lstrip("#")
     return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
 
 def rgb_to_hex(rgb) -> str:
+    """RGB به هگز.
+    ورودی: rgb؛ خروجی: str.
+    """
     r, g, b = (max(0, min(255, int(round(float(v))))) for v in rgb)
     return f"#{r:02x}{g:02x}{b:02x}"
 
 
 def _lin(c):
+    """تابعِ «lin». (داخلی)
+    ورودی: c؛ خروجی: نتیجهٔ where.
+    """
     c = np.asarray(c, dtype=np.float64) / 255.0
     return np.where(c <= 0.03928, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 
@@ -73,22 +92,34 @@ def region_contrast(text_rgb, pixels, pct: float = 10.0) -> float:
 
 
 def mix(a: str, b: str, t: float) -> str:
+    """میکس.
+    ورودی: a: str، b: str، t: float؛ خروجی: str.
+    """
     ra, rb = hex_to_rgb(a), hex_to_rgb(b)
     return rgb_to_hex([ra[i] + (rb[i] - ra[i]) * t for i in range(3)])
 
 
 def to_hsl(h: str) -> tuple[float, float, float]:
+    """به HSL.
+    ورودی: h: str؛ خروجی: tuple[float, float, float].
+    """
     r, g, b = (v / 255.0 for v in hex_to_rgb(h))
     hh, ll, ss = colorsys.rgb_to_hls(r, g, b)
     return hh * 360.0, ss, ll
 
 
 def from_hsl(h: float, s: float, l: float) -> str:
+    """از HSL.
+    ورودی: h: float، s: float، l: float؛ خروجی: str.
+    """
     r, g, b = colorsys.hls_to_rgb((h % 360.0) / 360.0, max(0.0, min(1.0, l)), max(0.0, min(1.0, s)))
     return rgb_to_hex([r * 255, g * 255, b * 255])
 
 
 def with_lightness(h: str, l: float, s: float | None = None) -> str:
+    """با lightness.
+    ورودی: h: str، l: float، s: float | None = None؛ خروجی: str.
+    """
     hh, ss, _ = to_hsl(h)
     return from_hsl(hh, ss if s is None else s, l)
 
@@ -110,6 +141,10 @@ _NAMES = [  # (فام، نام) — برای توضیحِ پالت به فارس
 
 
 def name_fa(h: str) -> str:
+    """نام (فارسی).
+    ورودی: h: str؛ خروجی: str.
+    فراخوانی‌ها: to_hsl.
+    """
     hh, ss, ll = to_hsl(h)
     if ll < 0.12:
         return "مشکی"

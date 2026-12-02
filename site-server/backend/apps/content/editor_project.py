@@ -15,6 +15,14 @@ Refs:
     matte:<key>         a background-removal matte video (grey)             (never on the timeline itself: a clip's `matte`)
     seq:<id>            a nested sequence of this project                    (resolved by timeline.from_project)
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: RefError، parse_ref، proxy_path، locate، describe، public، bin_items، sources، check و 2 مورد دیگر
+# وابسته به: ai.models، content.models، photoedit.models، products.models، services.audio، services.audio.studio،
+# services.editing و 8 مورد دیگر
+# توسط: content.tasks_director، content.tasks_editing، content.views_autoedit، content.views_director،
+# content.views_editor_pro، content.views_editor_pro2، content.views_timeline و 3 مورد دیگر
+# آزمون‌ها: content.tests_director_api، content.tests_node_render، content.tests_render_replace، motion.tests_api و 2
+# مورد دیگر
 from __future__ import annotations
 
 import contextlib
@@ -45,6 +53,10 @@ class RefError(tl.TimelineError):
 
 
 def parse_ref(ref: str) -> tuple[str, int]:
+    """تجزیهٔ مرجع.
+    ورودی: ref: str؛ خروجی: tuple[str, int].
+    خطا: RefError؛ فراخوانی‌ها: RefError.
+    """
     kind, _, raw = str(ref or "").partition(":")
     try:
         return kind, int(raw)
@@ -85,6 +97,9 @@ def _probe(path: Path) -> dict:
 
 
 def _field_path(field) -> Path | None:
+    """مسیرِ فیلد. (داخلی)
+    ورودی: field؛ خروجی: Path | None.
+    """
     try:
         if field and field.name:
             p = Path(field.path)
@@ -95,6 +110,10 @@ def _field_path(field) -> Path | None:
 
 
 def proxy_path(kind: str, pk: int) -> Path:
+    """مسیرِ پراکسی.
+    ورودی: kind: str، pk: int؛ خروجی: Path.
+    خطا: RefError؛ فراخوانی‌ها: RefError.
+    """
     folder = {"video": f"upload_{pk}", "edited": f"upload_{pk}", "script": f"script_{pk}"}.get(kind)
     if folder is None:
         raise RefError("برای این نوع منبع پیش‌نمایشِ سبک ساخته نمی‌شود.")
@@ -103,6 +122,10 @@ def proxy_path(kind: str, pk: int) -> Path:
 
 
 def _rel_url(path: Path) -> str:
+    """نشانیِ نسبی. (داخلی)
+    ورودی: path: Path؛ خروجی: str.
+    برمی‌گرداند: settings.MEDIA_URL.rstrip ('/') + '/' + media.media_rel (path)
+    """
     return settings.MEDIA_URL.rstrip("/") + "/" + media.media_rel(path)
 
 
@@ -217,6 +240,10 @@ def describe(store, ref: str) -> dict:
 
 
 def public(item: dict) -> dict:
+    """عمومی.
+    ورودی: item: dict؛ خروجی: dict.
+    برمی‌گرداند: {k: v for (k, v) in item.items () if k != 'path'}
+    """
     return {k: v for k, v in item.items() if k != "path"}
 
 
@@ -229,6 +256,10 @@ def bin_items(store, limit: int = 40) -> dict:
     from .models import UploadedVideo, VideoScript
 
     def safe(ref):
+        """امن. (تودرتو)
+        ورودی: ref؛ خروجی: نتیجهٔ public | None.
+        فراخوانی‌ها: public، describe.
+        """
         try:
             return public(describe(store, ref))
         except tl.TimelineError:
@@ -262,6 +293,10 @@ def sources(store):
     cache: dict[str, dict] = {}
 
     def resolve(ref: str) -> dict:
+        """تعیین. (تودرتو)
+        ورودی: ref: str؛ خروجی: dict.
+        فراخوانی‌ها: locate، stack.enter_context، _probe، media.reading.
+        """
         if ref in cache:
             return cache[ref]
         found = locate(store, ref)
@@ -290,6 +325,10 @@ def sources(store):
 def check(store, data: dict) -> dict:
     """Would this project render? Same rules as the renderer, without touching a frame."""
     def resolve(ref):
+        """تعیین. (تودرتو)
+        ورودی: ref؛ خروجی: dict با کلیدهای path/kind/has_audio/duration/width/height.
+        فراخوانی‌ها: describe.
+        """
         item = describe(store, ref)
         return {"path": str(item["path"]), "kind": item["kind"], "has_audio": item["has_audio"],
                 "duration": item["duration"], "width": item.get("width", 0), "height": item.get("height", 0),
@@ -311,6 +350,10 @@ _SRT_TIME = re.compile(r"(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.
 
 
 def parse_srt(text: str) -> list[dict]:
+    """تجزیهٔ زیرنویس SRT.
+    ورودی: text: str؛ خروجی: list[dict].
+    فراخوانی‌ها: m.groups، strip_bidi.
+    """
     lines = []
     for block in re.split(r"\n\s*\n", text.replace("\r\n", "\n").strip()):
         rows = [r for r in block.split("\n") if r.strip()]

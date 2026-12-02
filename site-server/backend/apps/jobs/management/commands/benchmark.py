@@ -16,6 +16,9 @@ the business without anyone retyping a decimal point.
 It reports what has been measured. On a machine with no GPU that is nothing,
 and it says so rather than printing zeros that look like findings.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Command
+# وابسته به: jobs.metrics، services، services.hardware
 import json
 
 from django.core.management.base import BaseCommand
@@ -25,9 +28,15 @@ from services import hardware
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py benchmark — گزارش زمان واقعی رندر از روی اندازه‌گیری‌های
+    ثبت‌شده (فاز ۰.۵)
+    """
     help = "گزارش زمان واقعی رندر از روی اندازه‌گیری‌های ثبت‌شده (فاز ۰.۵)"
 
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        """
         parser.add_argument("--kind", default=None, help="فقط یک نوع: VIDEO_SEGMENT، IMAGE، …")
         parser.add_argument("--hardware", default=None, help="فقط یک ماشین")
         parser.add_argument(
@@ -36,6 +45,10 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        فراخوانی‌ها: summarise، self._report، hardware.profile، style.WARNING،
+        self._data_json_block، hardware.fingerprint.
+        """
         rows = summarise(kind=options["kind"], hardware=options["hardware"])
 
         if not rows:
@@ -62,6 +75,10 @@ class Command(BaseCommand):
     # ------------------------------------------------------------------
 
     def _report(self, rows):
+        """گزارش. (داخلی)
+        ورودی: rows.
+        فراخوانی‌ها: hardware.profile، style.MIGRATE_HEADING، style.SUCCESS، style.WARNING.
+        """
         profile = hardware.profile()
         self.stdout.write(self.style.MIGRATE_HEADING("سخت‌افزار"))
         self.stdout.write(f"  {profile['fingerprint']}")

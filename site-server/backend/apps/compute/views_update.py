@@ -8,6 +8,10 @@
     GET  /api/v1/compute/downloads/?name=...  اندازه و sha256 ِ فایلِ بزرگِ سایت (توکنِ گره یا کارمند) برای سنجشِ دانلود
     POST /api/v1/compute/nodes/<pk>/update/   (کارمند) کارِ node.update برای همان گره
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: ranged_file، manifest، package، update_bat، bootstrap، downloads، node_update
+# وابسته به: compute.api، compute.models، compute.services، compute.updates
+# توسط: compute.urls
 import re
 
 from django.http import HttpResponse, StreamingHttpResponse
@@ -23,6 +27,10 @@ from .models import ComputeNode
 
 
 def _node_or_staff(request):
+    """گره یا کارکنان. (داخلی)
+    ورودی: request.
+    خطا: exceptions.NotAuthenticated؛ فراخوانی‌ها: exceptions.NotAuthenticated.
+    """
     if isinstance(request.auth, ComputeNode):
         return
     user = getattr(request, "user", None)
@@ -31,6 +39,9 @@ def _node_or_staff(request):
 
 
 def _both(fn):
+    """هر دو. (داخلی)
+    ورودی: fn؛ خروجی: نتیجهٔ ?.
+    """
     return api_view(["GET"])(authentication_classes([NodeAuth] + list(api_settings.DEFAULT_AUTHENTICATION_CLASSES))(
         permission_classes([permissions.AllowAny])(throttle_classes([])(fn))))
 
@@ -41,6 +52,10 @@ def _public(fn):
 
 
 def _iter_file(path, start, end, chunk=256 * 1024):
+    """پیمایشِ فایل. (داخلی)
+    ورودی: path، start، end، chunk = …؛ خروجی: generator.
+    فراخوانی‌ها: fh.seek.
+    """
     with open(path, "rb") as fh:
         fh.seek(start)
         left = end - start + 1
@@ -82,6 +97,10 @@ def ranged_file(request, path, content_type, filename):
 
 @_both
 def manifest(request):
+    """مانیفست.
+    ورودی: request؛ خروجی: Response.
+    فراخوانی‌ها: _node_or_staff، Response، U.current_manifest.
+    """
     _node_or_staff(request)
     try:
         m = U.current_manifest()
@@ -92,6 +111,10 @@ def manifest(request):
 
 @_both
 def package(request):
+    """بسته.
+    ورودی: request؛ خروجی: Response | نتیجهٔ ranged_file.
+    فراخوانی‌ها: _node_or_staff، ranged_file، U.package_path، U.current_manifest، Response.
+    """
     _node_or_staff(request)
     try:
         path = U.package_path((request.query_params.get("zip") or "").strip().lower() or None)
@@ -119,6 +142,10 @@ def update_bat(request):
 
 @_public
 def bootstrap(request):
+    """راه‌اندازی اولیه.
+    ورودی: request؛ خروجی: Response | مقدارِ resp.
+    فراخوانی‌ها: ranged_file، U.bootstrap، Response.
+    """
     try:
         info = U.bootstrap()
     except FileNotFoundError as exc:

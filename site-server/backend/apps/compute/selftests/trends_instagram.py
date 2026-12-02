@@ -9,12 +9,17 @@
                آماده است (وارد شده و خط باز است)؛ وگرنه «ردشده» (نه رد). ایستادنِ اینستاگرام (صبر کن / تأییدِ انسان / سقف) هم «ردشده» است:
                خودِ ایستادن درست کار کرده. اختیاری است تا حالِ اینستاگرام نتیجهٔ کلیِ آزمونِ گره را قرمز نکند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: igtrends، igtrends.selftest
 from apps.igtrends import selftest as T
 
 from . import SelfTest, Spec, Verdict, register
 
 
 def _capable(node):
+    """توانا. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    """
     caps = node.capabilities or {}
     if not caps.get("instagram"):
         return False, "این گره هنوز با نسخه‌ای که آباگرام دارد به‌روز نشده (به‌روزرسانی/START.bat)"
@@ -22,6 +27,10 @@ def _capable(node):
 
 
 def _ready(node):
+    """آماده. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: _capable.
+    """
     ok, why = _capable(node)
     if not ok:
         return ok, why
@@ -32,10 +41,17 @@ def _ready(node):
 
 
 def _build_health(ctx):
+    """ساختِ health. (داخلی)
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     return Spec(T.HEALTH["kind"], dict(T.HEALTH["payload"]), timeout_s=T.HEALTH["timeout_s"])
 
 
 def _check_health(ctx, job):
+    """بررسیِ health. (داخلی)
+    ورودی: ctx، job؛ خروجی: نتیجهٔ passed | نتیجهٔ waiting | نتیجهٔ failed.
+    فراخوانی‌ها: T.evaluate، Verdict.failed، ctx.meta، Verdict.passed، Verdict.waiting.
+    """
     v = T.evaluate("health", ctx.meta(job))
     if v["status"] == "pass":
         return Verdict.passed(v["message"])
@@ -46,10 +62,17 @@ def _check_health(ctx, job):
 
 
 def _build_scrape(ctx):
+    """ساختِ scrape. (داخلی)
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     return Spec(T.SCRAPE["kind"], dict(T.SCRAPE["payload"]), timeout_s=T.SCRAPE["timeout_s"])
 
 
 def _check_scrape(ctx, job):
+    """بررسیِ scrape. (داخلی)
+    ورودی: ctx، job؛ خروجی: نتیجهٔ passed | نتیجهٔ skipped | نتیجهٔ failed.
+    فراخوانی‌ها: T.evaluate، Verdict.failed، ctx.meta، Verdict.passed، Verdict.skipped.
+    """
     v = T.evaluate("scrape", ctx.meta(job))
     if v["status"] == "pass":
         return Verdict.passed(v["message"])

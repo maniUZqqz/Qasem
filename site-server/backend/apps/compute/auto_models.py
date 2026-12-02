@@ -10,6 +10,11 @@
   بازهٔ شبانه؛ ادامه‌پذیر و با sha256؛
 * تنظیمات در یک فایلِ کوچکِ JSON کنارِ داده‌ها (`<NM_DATA_DIR>/model-auto.json`) نگه داشته می‌شود — جدولِ تازه و migration لازم نیست.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: AutoError، defaults، load، save، wanted، control_block، view
+# وابسته به: compute.model_packages، compute.services
+# توسط: compute.api، compute.model_packages، compute.views_models
+# آزمون‌ها: compute.selftests.model_catalog، compute.tests_model_catalog، compute.tests_platform
 from __future__ import annotations
 
 import json
@@ -33,10 +38,17 @@ class AutoError(ValueError):
 
 
 def _path() -> Path:
+    """مسیر. (داخلی)
+    خروجی: Path.
+    برمی‌گرداند: data_root () / FILE
+    """
     return data_root() / FILE
 
 
 def defaults() -> dict:
+    """پیش‌فرض‌ها.
+    خروجی: dict.
+    """
     return {"enabled": True, "reserve_gb": DEFAULT_RESERVE_GB,
             "features": {k: bool(v[2]) for k, v in MP.FEATURES.items() if v[1]}}
 

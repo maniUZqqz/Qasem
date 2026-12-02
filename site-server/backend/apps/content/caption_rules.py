@@ -24,6 +24,12 @@ owner. This module acts earlier, on the model's answer, in two ways:
 Pure functions, no model and no database, so every rule is testable with the
 real strings above and works when the AI is off.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: count_emoji، limit_emoji، limit_emoji_budget، clean_hashtags، instruction_leaks، amounts_in،
+# allowed_amounts، own_words و 4 مورد دیگر
+# وابسته به: common.fatext، content.hashtags
+# توسط: services.ai.prompts.captions
+# آزمون‌ها: content.tests_caption_rules
 from __future__ import annotations
 
 import re
@@ -54,6 +60,10 @@ _CLUSTER = re.compile(
 
 
 def count_emoji(text: str) -> int:
+    """شمارشِ ایموجی.
+    ورودی: text: str؛ خروجی: int.
+    برمی‌گرداند: len (_CLUSTER.findall (text or ''))
+    """
     return len(_CLUSTER.findall(text or ""))
 
 
@@ -167,6 +177,10 @@ _UNIT = {None: 1, "": 1, "هزار": 1_000, "میلیون": 1_000_000, "میلی
 
 
 def _number(raw: str) -> float | None:
+    """عدد. (داخلی)
+    ورودی: raw: str؛ خروجی: float | None.
+    فراخوانی‌ها: re.fullmatch.
+    """
     digits = re.sub(r"[,٬،]", "", raw)
     if digits.count(".") > 1 or re.fullmatch(r"\d{1,3}(?:\.\d{3})+", digits):
         digits = digits.replace(".", "")  # «1.500.000»: dots are thousands separators
@@ -275,6 +289,10 @@ SIMILARITY_LIMIT = 0.7
 
 
 def similarity(a: str, b: str) -> float:
+    """شباهت.
+    ورودی: a: str، b: str؛ خروجی: float.
+    فراخوانی‌ها: ratio، normalize، SequenceMatcher.
+    """
     ta = _TOKEN.findall(normalize(_CLUSTER.sub(" ", a or "")))
     tb = _TOKEN.findall(normalize(_CLUSTER.sub(" ", b or "")))
     if not ta or not tb:

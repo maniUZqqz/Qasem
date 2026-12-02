@@ -11,6 +11,11 @@
 
 هیچ نوعِ کارِ تازه‌ای در عاملِ گره لازم نیست؛ همان ``comfy.graph`` است که «پرکردنِ هوشمند» هم دارد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: spec، check، enqueue، latest، status، auto_step
+# وابسته به: compute، compute.models، compute.services، photoedit، photoedit.services، thumbs.aibg
+# توسط: thumbs.aibg، thumbs.management.commands.thumbs_selftest، thumbs.tasks
+# آزمون‌ها: compute.selftests.thumbnails، thumbs.tests_aibg
 from __future__ import annotations
 
 import numpy as np
@@ -31,6 +36,10 @@ TIMEOUT_S = 900
 
 
 def spec(caps=None) -> dict:
+    """مشخصات.
+    ورودی: caps = None؛ خروجی: dict.
+    فراخوانی‌ها: aibg.txt2img_choice، aibg.build_graph، aibg.node_caps.
+    """
     choice = aibg.txt2img_choice(caps if caps is not None else aibg.node_caps())
     graph = aibg.build_graph(choice, PROMPT, SEED, SIZE, steps=STEPS, prefix="nm/selftest-thumbbg")
     return {

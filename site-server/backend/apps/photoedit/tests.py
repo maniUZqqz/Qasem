@@ -1,5 +1,9 @@
 """ادیتورِ عکس: کارهای سرورِ سایت روی عکسِ واقعی، API، صفِ سرورِ پردازش (بی گره ⇐ «منتظر»، با گره ⇐ آماده)،
 ذخیره در محصول/محتوا/کتابخانه، zip، دسترسی."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: ServerOpsTests، ApiTestBase، ApiTests، NodeQueueTests
+# وابسته به: compute، compute.models، compute.services، content.models، photoedit.catalog، photoedit.models،
+# photoedit.ops و 3 مورد دیگر
 import io
 import json
 import shutil
@@ -55,6 +59,10 @@ def photo(w=1200, h=900, *, dark=False, cast=0, alpha=False, plain=False, seed=1
 
 
 def jpeg_file(img: Image.Image, name="p.jpg", fmt="JPEG") -> io.BytesIO:
+    """فایلِ JPEG.
+    ورودی: img: Image.Image، name = «p.jpg»، fmt = «JPEG»؛ خروجی: io.BytesIO.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: io.BytesIO، img.save، buf.seek.
+    """
     buf = io.BytesIO()
     img.save(buf, fmt, quality=92)
     buf.seek(0)
@@ -80,9 +88,13 @@ class ServerOpsTests(TestCase):
     """کارهای سبک روی عکس (بی پایگاه‌داده)."""
 
     def ctx(self, **kw):
+        """زمینه.
+        ورودی: **kw.
+        """
         return {"notes": [], "store_name": "فروشگاهِ نمونه", "logo_path": lambda p: None} | kw
 
     def test_auto_tone_brightens_dark_and_removes_cast(self):
+        """آزمون: auto tone brightens dark and removes cast."""
         dark = photo(dark=True)
         before = ops.measure(dark)
         out = ops.op_auto_tone(dark, {"strength": 100}, self.ctx())
@@ -99,6 +111,7 @@ class ServerOpsTests(TestCase):
         self.assertLess(abs(after["cast_rb"]), abs(before["cast_rb"]) * 0.6)
 
     def test_crop_formats_have_exact_sizes(self):
+        """آزمون: crop formats have exact sizes."""
         img = photo(1600, 900)
         ctx = self.ctx()
         for fmt, (w, h, _l) in catalog.SOCIAL_FORMATS.items():
@@ -113,6 +126,7 @@ class ServerOpsTests(TestCase):
         self.assertLess(np.asarray(out.convert("L")).min(), 40, "سوژه بیرون از برش ماند")
 
     def test_contain_keeps_whole_photo_on_blur(self):
+        """آزمون: contain keeps whole photo on blur."""
         img = photo(1200, 1200)
         out = ops.op_crop_format(img, catalog.normalize_params("crop_format", {"format": "story", "fit": "contain"}),
                                  self.ctx())
@@ -121,6 +135,7 @@ class ServerOpsTests(TestCase):
         self.assertTrue((np.abs(mid.astype(int) - np.asarray(img.resize((1080, 1080)))[540, 540]) < 40).all())
 
     def test_text_logo_watermark_draw_something(self):
+        """آزمون: text logo watermark draw something."""
         img = photo(1080, 1080)
         out = ops.op_text(img, catalog.normalize_params("text", {"text": "تخفیفِ ویژهٔ پاییز", "subtext": "۲۵۰٬۰۰۰ تومان"}),
                           self.ctx())
@@ -145,6 +160,7 @@ class ServerOpsTests(TestCase):
         shutil.rmtree(logo.parent, ignore_errors=True)
 
     def test_rotate_straighten_and_export_size_cap(self):
+        """آزمون: rotate straighten and export size cap."""
         img = photo(1000, 600)
         out = ops.op_rotate(img, catalog.normalize_params("rotate", {"turn": "90"}), self.ctx())
         self.assertEqual(out.size, (600, 1000))
@@ -160,6 +176,7 @@ class ServerOpsTests(TestCase):
         self.assertEqual(Image.open(io.BytesIO(data)).mode, "RGBA")
 
     def test_every_recipe_normalizes_and_kit_payload_matches_the_kit(self):
+        """آزمون: every recipe normalizes and kit payload matches the kit."""
         for r in catalog.recipe_list():
             for o in r["operations"]:
                 self.assertIn(o["tool"], catalog.tools())
@@ -192,11 +209,13 @@ class ServerOpsTests(TestCase):
         self.assertEqual(clamp["adjust"], {"exposure": 4.0})
 
     def test_kit_catalog_is_the_kits_own(self):
+        """آزمون: kit catalog is the kits own."""
         keys = {p["key"] for p in catalog.kit()["params"]}
         self.assertTrue({"exposure", "dehaze", "noiseLuma", "sharpenMasking", "distortion", "blueSat"} <= keys)
         self.assertEqual(len(catalog.kit()["presets"]), 14)
 
     def test_real_photo_from_this_server(self):
+        """آزمون: real photo from this server."""
         p = real_photo()
         if p is None:
             self.skipTest("no real product photo on this machine")
@@ -213,7 +232,9 @@ class ServerOpsTests(TestCase):
 
 
 class ApiTestBase(TestCase):
+    """گروهِ آزمونِ «پایهٔ API»."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.media = Path(tempfile.mkdtemp(prefix="nmphoto-media-"))
         self.data = Path(tempfile.mkdtemp(prefix="nmphoto-data-"))
         self.override = override_settings(MEDIA_ROOT=str(self.media), NM_DATA_DIR=self.data)
@@ -226,22 +247,32 @@ class ApiTestBase(TestCase):
         self.base = f"/api/v1/stores/{self.store.pk}/photo-editor"
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         self.override.disable()
         shutil.rmtree(self.media, ignore_errors=True)
         shutil.rmtree(self.data, ignore_errors=True)
 
     def upload(self, *imgs):
+        """آپلود.
+        ورودی: *imgs؛ خروجی: list.
+        فراخوانی‌ها: api.post، jpeg_file، r.json.
+        """
         files = [jpeg_file(img, f"p{i}.jpg") for i, img in enumerate(imgs)]
         r = self.api.post(f"{self.base}/assets/", {"files": files}, format="multipart")
         self.assertEqual(r.status_code, 201, r.content)
         return [a["id"] for a in r.json()["assets"]]
 
     def node(self, **caps):
+        """گره.
+        ورودی: **caps؛ خروجی: نتیجهٔ create.
+        """
         return ComputeNode.objects.create(name="gpu-photo", last_seen=timezone.now(), capabilities={"photo": True} | caps)
 
 
 class ApiTests(ApiTestBase):
+    """گروهِ آزمون‌های «API» — 4 آزمون."""
     def test_overview_upload_import_plan(self):
+        """آزمون: overview upload import plan."""
         r = self.api.get(f"{self.base}/")
         self.assertEqual(r.status_code, 200)
         body = r.json()
@@ -275,6 +306,7 @@ class ApiTests(ApiTestBase):
         self.assertTrue(on["auto_tone"], "گره خاموش است ⇐ جایگزینِ سبک باید تیک بخورد")
 
     def test_server_only_batch_is_ready_at_once_and_can_be_saved_everywhere(self):
+        """آزمون: server only batch is ready at once and can be saved everywhere."""
         ids = self.upload(photo(dark=True), photo(seed=4))
         ops_ = [{"tool": "auto_tone", "params": {"strength": 80}},
                 {"tool": "crop_format", "params": {"format": "portrait", "fit": "cover"}},
@@ -323,6 +355,7 @@ class ApiTests(ApiTestBase):
         self.assertFalse((self.media / f"photoedit/s{self.store.pk}/a{ids[1]}").exists())
 
     def test_logo_from_store_and_validation_errors(self):
+        """آزمون: logo from store and validation errors."""
         ids = self.upload(photo())
         r = self.api.post(f"{self.base}/edits/", {"assets": ids, "operations": [{"tool": "logo", "params": {}}]},
                           format="json")
@@ -345,6 +378,7 @@ class ApiTests(ApiTestBase):
         self.assertIn("یک عکس", bad.json()["error"]["message"])
 
     def test_other_users_cannot_see_the_library(self):
+        """آزمون: other users cannot see the library."""
         ids = self.upload(photo())
         stranger = User.objects.create_user("stranger", password="x")
         api = APIClient()
@@ -358,6 +392,11 @@ class NodeQueueTests(ApiTestBase):
     """کارهای کیت ⇐ photo.edit در صف؛ گره خاموش ⇐ «منتظر»؛ گره کار را تمام کند ⇐ مرحلهٔ سرورِ سایت ⇐ آماده."""
 
     def _finish_on_node(self, job: ComputeJob, node: ComputeNode, *, transparent=False, fail=""):
+        """پایان روی گره. (داخلی)
+        ورودی: job: ComputeJob، node: ComputeNode، transparent = False، fail = «».
+        اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: job.refresh_from_db،
+        compute.claim، convert، Image.eval، out.save، write_text.
+        """
         job.refresh_from_db()
         got = compute.claim(node)
         self.assertEqual(got.pk, job.pk)
@@ -378,6 +417,7 @@ class NodeQueueTests(ApiTestBase):
         compute.finish(job, node, True, meta={"primary": name, "engine": "photo"})
 
     def test_waits_without_node_then_finishes_when_node_answers(self):
+        """آزمون: waits without node then finishes when node answers."""
         ids = self.upload(photo(seed=5))
         ops_ = [{"tool": "kit_auto"}, {"tool": "kit_upscale", "params": {"factor": "2"}},
                 {"tool": "crop_format", "params": {"format": "square"}}]
@@ -410,6 +450,7 @@ class NodeQueueTests(ApiTestBase):
         self.assertTrue((self.media / e.files["node"]).is_file())
 
     def test_node_only_edit_keeps_the_kit_file_and_transparency(self):
+        """آزمون: node only edit keeps the kit file and transparency."""
         ids = self.upload(photo(seed=6))
         self.node()
         r = self.api.post(f"{self.base}/edits/", {"assets": ids, "recipe": "product_transparent", "operations": [
@@ -427,6 +468,7 @@ class NodeQueueTests(ApiTestBase):
             self.assertEqual(im.mode, "RGBA")
 
     def test_node_failure_and_cancel(self):
+        """آزمون: node failure and cancel."""
         ids = self.upload(photo(seed=8))
         node = self.node()
         r = self.api.post(f"{self.base}/edits/", {"assets": ids, "operations": [{"tool": "kit_auto"}]}, format="json")
@@ -444,6 +486,7 @@ class NodeQueueTests(ApiTestBase):
         self.assertEqual(ComputeJob.objects.get(uid=e2.compute_job).state, "CANCELLED")
 
     def test_kit_analysis_round_trip(self):
+        """آزمون: kit analysis round trip."""
         ids = self.upload(photo(seed=9))
         r = self.api.post(f"{self.base}/assets/{ids[0]}/analyze/", {}, format="json")
         self.assertEqual(r.json()["asset"]["kit_analysis"]["message"], "در صف — منتظرِ سرورِ پردازش")

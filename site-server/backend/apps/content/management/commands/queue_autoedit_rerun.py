@@ -9,6 +9,9 @@ The job is the director's «polish» run with `require_words`: if the processing
 (`use_ai: false`): the whole run is deterministic code plus the owner's own GPU server.  The result is an ordinary draft in the editor's drafts list.
 Running it twice does not queue a video twice (a finished or waiting run of the same upload is skipped unless --force).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Command
+# وابسته به: content.models، content.tasks_director، content.views_autoedit، jobs.models، jobs.services
 from datetime import timedelta
 
 from django.core.management.base import BaseCommand
@@ -22,9 +25,15 @@ from apps.jobs.services import dispatch_job
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py queue_autoedit_rerun — Queue the polish run of the
+    automatic edit for recently uploaded talking videos.
+    """
     help = "Queue the polish run of the automatic edit for recently uploaded talking videos."
 
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        """
         parser.add_argument("--upload", type=int, action="append", default=[], help="an upload id (repeatable); default: every recent one")
         parser.add_argument("--days", type=int, default=6)
         parser.add_argument("--min-seconds", type=float, default=20.0)
@@ -32,6 +41,10 @@ class Command(BaseCommand):
         parser.add_argument("--dry-run", action="store_true")
 
     def handle(self, *args, **opts):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job، UploadedVideo؛ فراخوانی‌ها: objects.create،
+        dispatch_job، autoedit_payload.
+        """
         rows = UploadedVideo.objects.select_related("store").filter(has_audio=True, duration__gte=opts["min_seconds"])
         rows = rows.filter(pk__in=opts["upload"]) if opts["upload"] else rows.filter(created_at__gte=timezone.now() - timedelta(days=opts["days"]))
         rows = rows.filter(state__in=[UploadedVideo.State.READY, UploadedVideo.State.EDITED]).order_by("id")

@@ -8,6 +8,13 @@
     POST   stores/<id>/photo-editor/designer/designs/<pk>/rerender/   {variant, plan} ⇐ ساختِ دوبارهٔ یک پیشنهاد با مرحله‌های ویرایش‌شده (بی هوش مصنوعی)
     POST   stores/<id>/photo-editor/designer/designs/<pk>/apply/      {variant} ⇐ پروژهٔ قابل‌ویرایش + نسخهٔ ساخته‌شده
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: DesignerInfoView، DesignerAnalyzeView، DesignListView، DesignView، DesignRerenderView، DesignApplyView،
+# SettingsView، BatchListView، ai_status و 2 مورد دیگر
+# وابسته به: photoedit.batch، photoedit.brand، photoedit.designer، photoedit.designer.analyze،
+# photoedit.designer.colorx، photoedit.designer.engine، photoedit.designer.grid و 11 مورد دیگر
+# توسط: photoedit.urls
+# آزمون‌ها: photoedit.tests_designer
 from __future__ import annotations
 
 import logging
@@ -46,6 +53,10 @@ def ai_status(store) -> dict:
 
 
 def _nudge(d: PhotoDesign) -> None:
+    """هل‌دادن. (داخلی)
+    ورودی: d: PhotoDesign.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: d.save، _dispatch، logger.exception.
+    """
     try:
         now = timezone.now()
         if d.state == PhotoDesign.State.QUEUED and d.updated_at < now - STALE_QUEUED:
@@ -61,9 +72,17 @@ def _nudge(d: PhotoDesign) -> None:
 
 
 class DesignerInfoView(APIView):
+    """نمای API «اطلاعاتِ طراح»؛ مسیر: /api/v1/stores/<int:store_id>/photo-editor/designer/؛ متدها:
+    GET؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/photo-editor/designer/.
+        خروجی: Response.
+        فراخوانی‌ها: access.get_store، Response، recipes.ui_list، toolspec.ui_catalog،
+        services.fonts_list، ai_status.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         return Response({
             "recipes": recipes.ui_list(),
@@ -82,9 +101,17 @@ class DesignerInfoView(APIView):
 
 
 class DesignerAnalyzeView(APIView):
+    """نمای API «تحلیلِ طراح»؛ مسیر: /api/v1/stores/<int:store_id>/photo-editor/designer/analyze/؛
+    متدها: POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/designer/analyze/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        مدل‌ها: PhotoAsset؛ فراخوانی‌ها: access.get_store، analyze.public، analyze.describe_fa،
+        Response، _not_found، analyze.analyze.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         a = PhotoAsset.objects.filter(pk=request.data.get("asset") or 0, store=store).select_related("store").first()
         if a is None:
@@ -100,9 +127,18 @@ class DesignerAnalyzeView(APIView):
 
 
 class DesignListView(APIView):
+    """نمای API «طراحی (فهرست)»؛ مسیر:
+    /api/v1/stores/<int:store_id>/photo-editor/designer/designs/؛ متدها: GET، POST؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/photo-editor/designer/designs/.
+        خروجی: Response.
+        مدل‌ها: PhotoDesign؛ فراخوانی‌ها: access.get_store، Response، _nudge،
+        engine.design_dict.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         qs = PhotoDesign.objects.filter(store=store, batch__isnull=True).select_related("asset")
         aid = request.query_params.get("asset")
@@ -115,6 +151,11 @@ class DesignListView(APIView):
         return Response({"designs": out})
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/designer/designs/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        مدل‌ها: PhotoAsset؛ فراخوانی‌ها: access.get_store، _dispatch، d.refresh_from_db،
+        Response، _not_found، engine.create.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         a = PhotoAsset.objects.filter(pk=request.data.get("asset") or 0, store=store).select_related("store").first()
         if a is None:
@@ -129,13 +170,26 @@ class DesignListView(APIView):
 
 
 class DesignView(APIView):
+    """نمای API «طراحی»؛ مسیر:
+    /api/v1/stores/<int:store_id>/photo-editor/designer/designs/<int:pk>/؛ متدها: GET، DELETE؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def _get(self, request, store_id, pk, write=False):
+        """گرفتن. (داخلی)
+        ورودی: request، store_id، pk، write = False؛ خروجی: نتیجهٔ first.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=write)
         return PhotoDesign.objects.filter(pk=pk, store=store).select_related("asset", "asset__store", "store").first()
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET —
+        /api/v1/stores/<int:store_id>/photo-editor/designer/designs/<int:pk>/.
+        خروجی: نتیجهٔ _not_found | Response.
+        فراخوانی‌ها: self._get، _nudge، d.refresh_from_db، Response، _not_found،
+        engine.design_dict.
+        """
         d = self._get(request, store_id, pk)
         if d is None:
             return _not_found()
@@ -144,6 +198,12 @@ class DesignView(APIView):
         return Response({"design": engine.design_dict(d)})
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE —
+        /api/v1/stores/<int:store_id>/photo-editor/designer/designs/<int:pk>/.
+        خروجی: نتیجهٔ _not_found | Response.
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: self._get، shutil.rmtree، d.delete، Response،
+        _not_found، services.abs_path.
+        """
         d = self._get(request, store_id, pk, write=True)
         if d is None:
             return _not_found()
@@ -153,9 +213,19 @@ class DesignView(APIView):
 
 
 class DesignRerenderView(APIView):
+    """نمای API «رندر دوبارهٔ طراحی»؛ مسیر:
+    /api/v1/stores/<int:store_id>/photo-editor/designer/designs/<int:pk>/rerender/؛ متدها: POST؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST —
+        /api/v1/stores/<int:store_id>/photo-editor/designer/designs/<int:pk>/rerender/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        مدل‌ها: PhotoDesign؛ فراخوانی‌ها: access.get_store، Response، _not_found، _err،
+        engine.rerender، engine.variant_dict.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         d = PhotoDesign.objects.filter(pk=pk, store=store).select_related("asset", "asset__store", "store").first()
         if d is None:
@@ -176,9 +246,19 @@ class DesignRerenderView(APIView):
 
 
 class DesignApplyView(APIView):
+    """نمای API «اعمالِ طراحی»؛ مسیر:
+    /api/v1/stores/<int:store_id>/photo-editor/designer/designs/<int:pk>/apply/؛ متدها: POST؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST —
+        /api/v1/stores/<int:store_id>/photo-editor/designer/designs/<int:pk>/apply/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        مدل‌ها: PhotoDesign؛ فراخوانی‌ها: access.get_store، _dispatch، edit.refresh_from_db،
+        Response، _not_found، engine.apply.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         d = PhotoDesign.objects.filter(pk=pk, store=store).select_related("asset", "asset__store", "store").first()
         if d is None:
@@ -204,10 +284,17 @@ class SettingsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/photo-editor/settings/.
+        خروجی: Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         return Response(brand_mod.public(store))
 
     def put(self, request, store_id):
+        """پاسخ به درخواستِ PUT — /api/v1/stores/<int:store_id>/photo-editor/settings/.
+        خروجی: نتیجهٔ _err | Response.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: access.get_store، Response، _err، brand_mod.save.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         data = request.data if hasattr(request.data, "get") else {}
         if "ai_assist" in data and not isinstance(data.get("ai_assist"), bool):
@@ -222,6 +309,9 @@ class SettingsView(APIView):
 # ───────────────────────────── طراحیِ گروهی — نوبت ۴
 
 def _batch(request, store_id, pk, write=False):
+    """دسته. (داخلی)
+    ورودی: request، store_id، pk، write = False؛ خروجی: نتیجهٔ first.
+    """
     store = access.get_store(request.user, store_id, access.CONTENT, write=write)
     return PhotoDesignBatch.objects.filter(pk=pk, store=store).select_related("store").first()
 
@@ -231,12 +321,21 @@ class BatchListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/photo-editor/designer/batches/.
+        خروجی: Response.
+        مدل‌ها: PhotoDesignBatch؛ فراخوانی‌ها: access.get_store، Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         rows = PhotoDesignBatch.objects.filter(store=store)[:10]
         return Response({"batches": [{"id": b.pk, "title": b.title, "state": b.state, "progress": b.progress, "done": b.done, "total": len(b.assets),
                                       "message": b.message, "created": b.created_at.isoformat()} for b in rows]})
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/designer/batches/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، _dispatch، b.refresh_from_db، Response، batch_mod.create،
+        _err.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         try:
             b = batch_mod.create(store, request.user, request.data if hasattr(request.data, "get") else {})
@@ -252,6 +351,12 @@ class BatchView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET —
+        /api/v1/stores/<int:store_id>/photo-editor/designer/batches/<int:pk>/.
+        خروجی: نتیجهٔ _not_found | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: PhotoDesignBatch؛ فراخوانی‌ها: _batch، b.refresh_from_db،
+        Response، _not_found، _dispatch، batch_mod.public.
+        """
         b = _batch(request, store_id, pk)
         if b is None:
             return _not_found()
@@ -265,6 +370,11 @@ class BatchView(APIView):
         return Response({"batch": batch_mod.public(b)})
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST —
+        /api/v1/stores/<int:store_id>/photo-editor/designer/batches/<int:pk>/.
+        خروجی: نتیجهٔ _not_found | Response | نتیجهٔ _err.
+        فراخوانی‌ها: _batch، _err، _not_found، batch_mod.cancel، b.refresh_from_db، Response.
+        """
         b = _batch(request, store_id, pk, write=True)
         if b is None:
             return _not_found()
@@ -275,6 +385,12 @@ class BatchView(APIView):
         return _err("کارِ ناشناخته.")
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE —
+        /api/v1/stores/<int:store_id>/photo-editor/designer/batches/<int:pk>/.
+        خروجی: نتیجهٔ _not_found | Response.
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: _batch، b.delete، Response، _not_found،
+        shutil.rmtree، services.abs_path.
+        """
         b = _batch(request, store_id, pk, write=True)
         if b is None:
             return _not_found()
@@ -289,6 +405,11 @@ class BatchZipView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET —
+        /api/v1/stores/<int:store_id>/photo-editor/batches/<str:batch>/zip/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | مقدارِ resp.
+        فراخوانی‌ها: _batch، HttpResponse، _not_found، _err، batch_mod.zip_bytes.
+        """
         b = _batch(request, store_id, pk)
         if b is None:
             return _not_found()

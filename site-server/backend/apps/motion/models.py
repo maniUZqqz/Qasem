@@ -3,6 +3,12 @@
 ویدیوی تمام‌شده به‌صورتِ یک «ویدیوی فروشگاه» (apps.content.UploadedVideo) ثبت می‌شود تا در سطلِ رسانهٔ ادیتورِ ویدیو دیده شود؛
 اینجا فقط شناسه‌اش (video_id) نگه‌داشته می‌شود تا وابستگیِ مهاجرتی به اپِ محتوا نباشد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: MotionAsset، MotionRender، MotionPlan، MotionPlanRev، MotionCustomStyle، MotionStyleCheck
+# وابسته به: common.models، motion.custom
+# توسط: mktplan.producers، mktplan.refs، mktplan.runner، motion.admin، motion.assets، motion.critique، motion.custom و 9
+# مورد دیگر
+# آزمون‌ها: compute.tests_deferred_e، mktplan.tests_fixes، motion.tests_api، motion.tests_critique و 7 مورد دیگر
 from django.conf import settings
 from django.db import models
 
@@ -22,19 +28,29 @@ class MotionAsset(TimeStampedModel):
     sha1 = models.CharField(max_length=40, blank=True, db_index=True)
 
     class Meta:
+        """تنظیماتِ Django برای «MotionAsset»: ordering."""
         ordering = ["-created_at"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return self.title or f"motion asset {self.pk}"
 
 
 class MotionRender(TimeStampedModel):
+    """مدلِ دیتابیس «رندرِ موشن» — جدولِ motion_motionrender. فیلدها: store→Store،
+    user→AUTH_USER_MODEL، mode، title، style، aspect، spec، code، options، target، state،
+    progress، message، error و 14 فیلدِ دیگر.
+    """
     class Mode(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «حالت»: TEMPLATE، AI، CODE."""
         TEMPLATE = "template", "قالبی"
         AI = "ai", "با هوش مصنوعی"
         CODE = "code", "کد (Remotion)"
 
     class State(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «وضعیت»: QUEUED، PREPARING، WAITING_NODE، RENDERING، READY،
+        FAILED، CANCELLED.
+        """
         QUEUED = "QUEUED", "در صف"
         PREPARING = "PREPARING", "آماده‌سازی (صدا و کنترلِ کیفیت)"
         WAITING_NODE = "WAITING_NODE", "منتظرِ سرورِ پردازش"
@@ -44,6 +60,7 @@ class MotionRender(TimeStampedModel):
         CANCELLED = "CANCELLED", "لغو شد"
 
     class Target(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «هدف»: NODE، SITE."""
         NODE = "node", "سرورِ پردازش (GPU)"
         SITE = "site", "سایت (محدود)"
 
@@ -89,10 +106,12 @@ class MotionRender(TimeStampedModel):
     audio_dir = models.CharField(max_length=200, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «MotionRender»: ordering، indexes."""
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["store", "-created_at"])]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"{self.title or self.style} #{self.pk} [{self.state}]"
 
 
@@ -111,10 +130,12 @@ class MotionPlan(TimeStampedModel):
     critique = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «MotionPlan»: ordering، indexes."""
         ordering = ["-updated_at"]
         indexes = [models.Index(fields=["store", "-updated_at"])]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"{self.title or 'طرح'} #{self.pk}"
 
 
@@ -131,6 +152,7 @@ class MotionPlanRev(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ Django برای «MotionPlanRev»: ordering، constraints."""
         ordering = ["n"]
         constraints = [models.UniqueConstraint(fields=["plan", "n"], name="motion_planrev_unique_n")]
 
@@ -154,17 +176,27 @@ class MotionCustomStyle(TimeStampedModel):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
+        """تنظیماتِ Django برای «MotionCustomStyle»: ordering، indexes."""
         ordering = ["-updated_at"]
         indexes = [models.Index(fields=["store", "-updated_at"])]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"{self.name_fa} ({self.style_id})"
 
     @property
     def scope(self) -> str:
+        """ویژگیِ محاسبه‌شده (property): دامنه.
+        خروجی: str.
+        برمی‌گرداند: 'global' if self.store_id is None else 'store'
+        """
         return "global" if self.store_id is None else "store"
 
     def as_styledef(self) -> dict:
+        """به‌عنوان تعریفِ سبک.
+        خروجی: dict.
+        فراخوانی‌ها: custom.to_styledef.
+        """
         from . import custom
 
         d = custom.to_styledef(self.style_id, self.data, scope=self.scope)
@@ -185,6 +217,7 @@ class MotionStyleCheck(TimeStampedModel):
     """کنترلِ کیفیتِ یک سبکِ پیش‌نویس (پیش از ذخیره): رندرِ واقعیِ فریم‌ها با متنِ فروشگاه + نگهبانِ کنتراست. ذخیره فقط با یک check ِ «قبول» با همان امضا ممکن است."""
 
     class State(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «وضعیت»: RUNNING، PASS، FAIL، ERROR."""
         RUNNING = "running", "در حال اجرا"
         PASS = "pass", "قبول"
         FAIL = "fail", "رد"
@@ -199,5 +232,6 @@ class MotionStyleCheck(TimeStampedModel):
     thumb = models.CharField(max_length=400, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «MotionStyleCheck»: ordering، indexes."""
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["store", "-created_at"])]

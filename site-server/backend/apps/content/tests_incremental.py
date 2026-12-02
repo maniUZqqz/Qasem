@@ -8,6 +8,9 @@ this file asserts: after the first segment, the render client must not have
 been called again. Everything else — the approval loop, the billing, the
 continuity state — follows from the job being able to stop.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: IncrementalGenerationTests
+# وابسته به: billing، billing.models، billing.services، content.models، content.tasks، content.tests، jobs و 4 مورد دیگر
 import shutil
 import tempfile
 from datetime import timedelta
@@ -38,12 +41,15 @@ SCENES = [
 
 @override_settings(MEDIA_ROOT=TEMP_MEDIA)
 class IncrementalGenerationTests(TestCase):
+    """گروهِ آزمون‌های «تولیدِ incremental» — 12 آزمون."""
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ گروهِ آزمون."""
         shutil.rmtree(TEMP_MEDIA, ignore_errors=True)
         super().tearDownClass()
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("inc-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه تدریجی")
         plan = Plan.objects.create(
@@ -75,18 +81,33 @@ class IncrementalGenerationTests(TestCase):
     # ---- fakes -----------------------------------------------------------
 
     def _wire(self, mock_client_cls, mock_extract, mock_concat):
+        """متدِ «wire». (داخلی)
+        ورودی: mock_client_cls، mock_extract، mock_concat؛ خروجی: مقدارِ client.
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: patch، anchor.start، self.addCleanup، mkdir،
+        path.write_bytes، parent.mkdir.
+        """
         def fake_generate(workflow, dest, filename=None, timeout=None):
+            """تولیدِ ساختگی. (تودرتو)
+            ورودی: workflow، dest، filename = None، timeout = None؛ خروجی: مقدارِ path.
+            اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: mkdir، path.write_bytes.
+            """
             Path(dest).mkdir(parents=True, exist_ok=True)
             path = Path(dest) / filename
             path.write_bytes(b"fakemp4")
             return path
 
         def fake_extract(video, out):
+            """استخراجِ ساختگی. (تودرتو)
+            ورودی: video، out؛ خروجی: نتیجهٔ Path.
+            """
             Path(out).parent.mkdir(parents=True, exist_ok=True)
             Path(out).write_bytes(b"fakepng")
             return Path(out)
 
         def fake_concat(paths, out):
+            """concat ساختگی. (تودرتو)
+            ورودی: paths، out؛ خروجی: نتیجهٔ Path.
+            """
             Path(out).write_bytes(b"finalmp4")
             return Path(out)
 
@@ -101,12 +122,19 @@ class IncrementalGenerationTests(TestCase):
         return client
 
     def _job(self, mode=Job.Mode.SAFE):
+        """کار. (داخلی)
+        ورودی: mode = Job.Mode.SAFE؛ خروجی: نتیجهٔ create.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: objects.create.
+        """
         return Job.objects.create(
             store=self.store, type=Job.Type.VIDEO_GENERATION, mode=mode,
             context={"script_id": self.script.pk},
         )
 
     def _run(self, job):
+        """اجرا. (داخلی)
+        ورودی: job؛ خروجی: مقدارِ job.
+        """
         generate_video_task.apply(args=(job.id, self.script.id))
         job.refresh_from_db()
         return job
@@ -134,6 +162,7 @@ class IncrementalGenerationTests(TestCase):
     def test_the_preview_says_what_to_look_at(
         self, mock_client_cls, mock_extract, mock_concat
     ):
+        """آزمون: the preview says what to look at."""
         self._wire(mock_client_cls, mock_extract, mock_concat)
         job = self._run(self._job())
 
@@ -161,6 +190,7 @@ class IncrementalGenerationTests(TestCase):
     def test_approving_continues_and_bills_the_next_segment_only(
         self, mock_client_cls, mock_extract, mock_concat
     ):
+        """آزمون: approving continues and bills the next segment only."""
         client = self._wire(mock_client_cls, mock_extract, mock_concat)
         job = self._run(self._job())
 
@@ -182,6 +212,7 @@ class IncrementalGenerationTests(TestCase):
     def test_approving_to_the_end_finishes_the_video(
         self, mock_client_cls, mock_extract, mock_concat
     ):
+        """آزمون: approving to the end finishes the video."""
         client = self._wire(mock_client_cls, mock_extract, mock_concat)
         job = self._run(self._job())
         self.client.force_login(self.owner)
@@ -232,6 +263,10 @@ class IncrementalGenerationTests(TestCase):
         original = VideoSegment.save
 
         def save_with_score(self_seg, *args, **kwargs):
+            """ذخیره با امتیاز. (تودرتو)
+            ورودی: self_seg، *args، **kwargs؛ خروجی: نتیجهٔ original.
+            فراخوانی‌ها: original.
+            """
             if self_seg.status == VideoSegment.Status.DONE:
                 # A judged, otherwise-good report: only the score may pause it.
                 judged = {"axes": [{"name": "نوردهی", "score": 90.0, "note": ""}],
@@ -252,6 +287,7 @@ class IncrementalGenerationTests(TestCase):
     def test_rejecting_a_preview_refunds_and_stops(
         self, mock_client_cls, mock_extract, mock_concat
     ):
+        """آزمون: rejecting a preview refunds and stops."""
         client = self._wire(mock_client_cls, mock_extract, mock_concat)
         job = self._run(self._job())
 
@@ -313,6 +349,7 @@ class IncrementalGenerationTests(TestCase):
     def test_approving_something_that_is_not_waiting_is_refused(
         self, mock_client_cls, mock_extract, mock_concat
     ):
+        """آزمون: approving something that is not waiting is refused."""
         self._wire(mock_client_cls, mock_extract, mock_concat)
         job = self._run(self._job(Job.Mode.AUTO))
         self.client.force_login(self.owner)

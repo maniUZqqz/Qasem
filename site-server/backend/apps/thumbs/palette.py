@@ -3,6 +3,12 @@
 قطعی و بدونِ هوش مصنوعی. اگر فروشگاه رنگِ برند دارد، همهٔ رنگ‌ها از همان‌ها ساخته می‌شوند (تیره‌تر، روشن‌تر، مکمل)؛ وگرنه
 رنگ‌های پیش‌فرضِ هر حالِ‌وهوا. متنِ اصلی همیشه با پس‌زمینه کنتراستِ کافی دارد (``ensure_contrast``).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Palette، theme_key، theme_known، is_mood، mood_title، themes_public، clean_colors، brand_colors_of،
+# ensure_contrast و 3 مورد دیگر
+# وابسته به: looks، looks.library، photoedit.designer، photoedit.designer.colorx
+# توسط: thumbs.ideation، thumbs.references، thumbs.render، thumbs.services، thumbs.styles، thumbs.views
+# آزمون‌ها: looks.tests_integration، thumbs.tests_fixes، thumbs.tests_render
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
@@ -18,17 +24,26 @@ THEME_PREFIX = "theme:"
 
 
 def theme_key(mood) -> str:
+    """کلیدِ تم.
+    ورودی: mood؛ خروجی: str.
+    """
     m = str(mood or "")
     return m[len(THEME_PREFIX):] if m.startswith(THEME_PREFIX) else ""
 
 
 def _themes() -> dict:
+    """تم‌ها. (داخلی)
+    خروجی: dict.
+    """
     from apps.looks import library
 
     return library.THEMES
 
 
 def theme_known(mood) -> bool:
+    """تم شناخته‌شده.
+    ورودی: mood؛ خروجی: bool.
+    """
     k = theme_key(mood)
     return bool(k) and k in _themes()
 
@@ -39,6 +54,10 @@ def is_mood(mood) -> bool:
 
 
 def mood_title(mood) -> str:
+    """عنوانِ حال‌وهوا.
+    ورودی: mood؛ خروجی: str.
+    فراخوانی‌ها: theme_known، _themes، theme_key.
+    """
     if mood in MOOD_FA:
         return MOOD_FA[mood]
     if theme_known(mood):
@@ -65,6 +84,9 @@ DEFAULTS = {
 
 @dataclass
 class Palette:
+    """ساختارِ داده (dataclass) «پالت رنگ»؛ فیلدها: bg1، bg2، accent، accent2، text، ink، paper،
+    dark، primary.
+    """
     bg1: str            # زمینهٔ اصلی (تیره‌تر)
     bg2: str            # زمینهٔ دوم (روشن‌تر یا مکمل)
     accent: str         # رنگِ تأکید (کلمهٔ مهم، دکمه، نشان)
@@ -76,19 +98,34 @@ class Palette:
     primary: str        # رنگِ اصلیِ برند (یا پیش‌فرض)
 
     def public(self) -> dict:
+        """عمومی.
+        خروجی: dict.
+        برمی‌گرداند: asdict (self)
+        """
         return asdict(self)
 
 
 def _hsl(hex_color: str):
+    """تابعِ «hsl». (داخلی)
+    ورودی: hex_color: str؛ خروجی: نتیجهٔ to_hsl.
+    برمی‌گرداند: colorx.to_hsl (hex_color)
+    """
     return colorx.to_hsl(hex_color)
 
 
 def _norm(c) -> str | None:
+    """نرمال‌سازی. (داخلی)
+    ورودی: c؛ خروجی: str | None.
+    """
     c = str(c or "").strip().lower()
     return c if colorx.is_hex(c) else None
 
 
 def clean_colors(values) -> list[str]:
+    """پاک‌سازیِ رنگ‌ها.
+    ورودی: values؛ خروجی: list[str].
+    فراخوانی‌ها: _norm.
+    """
     out: list[str] = []
     for v in values or []:
         n = _norm(v)
@@ -121,6 +158,9 @@ def ensure_contrast(fg: str, bg: str, minimum: float = 3.0, *, light: str = "#ff
 
 
 def _rot(color: str, deg: float, s: float | None = None, l: float | None = None) -> str:
+    """چرخش. (داخلی)
+    ورودی: color: str، deg: float، s: float | None = None، l: float | None = None؛ خروجی: str.
+    """
     h, ss, ll = _hsl(color)
     return colorx.from_hsl(h + deg, ss if s is None else s, ll if l is None else l)
 

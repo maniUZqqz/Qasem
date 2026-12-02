@@ -1,5 +1,9 @@
 """The automatic edit's API: the pause review (ask / remember), every network's size, the polish run and the command that queues the owner's re-run.
 Real ffmpeg on tiny clips; no node, no model."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: AutoEditApiTests
+# وابسته به: content.models، content.tasks_director، jobs.models، stores.models، services.editing،
+# services.editing.agent، services.editing.captions و 8 مورد دیگر
 import atexit
 import json
 import shutil
@@ -28,6 +32,9 @@ atexit.register(shutil.rmtree, TEMP_DATA, ignore_errors=True)
 
 
 def run_inline(job, task, *args, **kwargs):
+    """اجرای درون‌خطی.
+    ورودی: job، task، *args، **kwargs.
+    """
     task(*args, **kwargs)
     return None
 
@@ -41,8 +48,10 @@ def talk_audio():
 
 @override_settings(MEDIA_ROOT=TEMP_MEDIA, NM_DATA_DIR=Path(TEMP_DATA))
 class AutoEditApiTests(TestCase):
+    """گروهِ آزمون‌های «API ویرایشِ خودکارِ» — 22 آزمون."""
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ گروهِ آزمون."""
         super().setUpClass()
         if not (shutil.which(FFMPEG) or shutil.which("ffmpeg")):
             return
@@ -54,11 +63,13 @@ class AutoEditApiTests(TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ گروهِ آزمون."""
         shutil.rmtree(TEMP_MEDIA, ignore_errors=True)
         shutil.rmtree(TEMP_DATA, ignore_errors=True)
         super().tearDownClass()
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         if not hasattr(self, "talk"):
             self.skipTest("ffmpeg نیست")
         shutil.rmtree(Path(TEMP_MEDIA) / "generated", ignore_errors=True)
@@ -71,11 +82,15 @@ class AutoEditApiTests(TestCase):
         self.ref = f"video:{self.up.pk}"
 
     def call(self, method, url, body=None):
+        """تماس.
+        ورودی: method، url، body = None.
+        """
         fn = getattr(self.client, method)
         return fn(self.base + url) if body is None else fn(self.base + url, json.dumps(body), content_type="application/json")
 
     # ------------------------------------------------------------ the pause review
     def test_the_review_decides_what_is_certain_and_asks_what_is_not(self):
+        """آزمون: the review decides what is certain and asks what is not."""
         r = self.call("get", f"/autoedit/silences/?ref={self.ref}")
         self.assertEqual(r.status_code, 200, r.content)
         d = r.json()
@@ -90,6 +105,7 @@ class AutoEditApiTests(TestCase):
         self.assertGreater(d["removed_seconds"], 4.0)
 
     def test_an_answer_is_remembered_and_changes_the_cuts(self):
+        """آزمون: an answer is remembered and changes the cuts."""
         first = self.call("get", f"/autoedit/silences/?ref={self.ref}").json()
         q = first["questions"][0]
         r = self.call("post", "/autoedit/silences/", {"ref": self.ref, "answers": [{"start": q["start"], "end": q["end"], "action": "keep"}]})
@@ -102,6 +118,7 @@ class AutoEditApiTests(TestCase):
         self.assertLess(again["removed_seconds"], first["removed_seconds"] + 0.01)
 
     def test_the_answers_are_per_store_and_a_foreign_ref_is_refused(self):
+        """آزمون: the answers are per store and a foreign ref is refused."""
         other = Store.objects.create(owner=User.objects.create_user("ae-other", password="x"), name="دیگری")
         self.client.force_login(other.owner)
         r = self.client.get(f"/api/v1/stores/{other.pk}/autoedit/silences/?ref={self.ref}")
@@ -110,6 +127,7 @@ class AutoEditApiTests(TestCase):
         self.assertEqual(r.status_code, 400)
 
     def test_bad_requests_are_clear(self):
+        """آزمون: bad requests are clear."""
         self.assertEqual(self.call("get", "/autoedit/silences/").status_code, 400)
         self.assertEqual(self.call("post", "/autoedit/silences/", {"ref": self.ref}).status_code, 400)
         self.assertEqual(self.call("get", "/autoedit/silences/?ref=video:99999").status_code, 400)
@@ -132,6 +150,11 @@ class AutoEditApiTests(TestCase):
 
     # ------------------------------------------------------------ the light before/after
     def dark_upload(self):
+        """آپلودِ dark.
+        خروجی: نتیجهٔ create.
+        اثر: نوشتن در دیتابیس؛ اجرای برنامهٔ بیرونی؛ مدل‌ها: UploadedVideo؛ فراخوانی‌ها:
+        objects.create، subprocess.run.
+        """
         root = Path(TEMP_MEDIA) / "uploads/videos"
         out = root / "ae_dark.mp4"
         if not out.exists():
@@ -142,11 +165,15 @@ class AutoEditApiTests(TestCase):
         return UploadedVideo.objects.create(store=self.store, title="تاریک", video="uploads/videos/ae_dark.mp4", state="READY", duration=4.0, has_audio=False)
 
     def test_the_light_preview_brightens_a_dark_shot_and_leaves_a_good_one(self):
+        """آزمون: the light preview brightens a dark shot and leaves a good one."""
         import base64
 
         import cv2
 
         def mean_luma(data_url):
+            """روشناییِ میانگین. (تودرتو)
+            ورودی: data_url؛ خروجی: نتیجهٔ float.
+            """
             raw = base64.b64decode(data_url.split(",", 1)[1])
             img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_GRAYSCALE)
             return float(img.mean())
@@ -181,11 +208,15 @@ class AutoEditApiTests(TestCase):
 
     # ------------------------------------------------------------ sizes
     def test_the_size_catalogue(self):
+        """آزمون: the size catalogue."""
         d = self.call("get", "/autoedit/sizes/").json()
         self.assertIn("ig_reel", {s["key"] for s in d["sizes"]})
         self.assertTrue(set(d["default"]) <= {s["key"] for s in d["sizes"]})
 
     def project(self):
+        """پروژه.
+        خروجی: dict با کلیدهای format/tracks/global_ops/markers/inout.
+        """
         return {"format": {"width": 1920, "height": 1080, "fps": 12, "preset": "wide"}, "tracks": [
             {"id": "t1", "kind": "video", "name": "تصویر ۱", "muted": False, "locked": False, "clips": [
                 {"id": "c1", "type": "media", "ref": self.ref, "label": "main", "kind": "video", "at": 0, "start": 0, "end": 10, "src": self.seconds, "opacity": 1, "x": 0, "y": 0,
@@ -195,6 +226,7 @@ class AutoEditApiTests(TestCase):
             "global_ops": [], "markers": [], "inout": None}
 
     def test_one_project_becomes_one_project_and_one_export_per_network(self):
+        """آزمون: one project becomes one project and one export per network."""
         project = VideoProject.objects.create(store=self.store, title="گفت‌وگو", data=self.project())
         sent = []
         with patch("apps.content.views_autoedit.dispatch_job", side_effect=lambda job, task, *a, **k: sent.append((job, a)) or None):
@@ -214,6 +246,7 @@ class AutoEditApiTests(TestCase):
         self.assertEqual(project.data["format"]["preset"], "wide", "the source project is untouched")
 
     def test_no_sizes_is_a_clear_error(self):
+        """آزمون: no sizes is a clear error."""
         project = VideoProject.objects.create(store=self.store, title="x", data=self.project())
         self.assertEqual(self.call("post", f"/editor/projects/{project.pk}/sizes/", {"sizes": ["nope"]}).status_code, 400)
 
@@ -223,6 +256,9 @@ class AutoEditApiTests(TestCase):
         self.sent = []
 
         def record(job, task, *a, **k):
+            """ثبت. (تودرتو)
+            ورودی: job، task، *a، **k.
+            """
             self.sent.append((job, getattr(task, "__name__", str(task)), a))
             return None
 
@@ -236,6 +272,7 @@ class AutoEditApiTests(TestCase):
             return self.call("post", f"/videos/{self.up.pk}/autoedit/", body)
 
     def test_the_polish_run_makes_an_editable_draft_with_the_polish_plan(self):
+        """آزمون: the polish run makes an editable draft with the polish plan."""
         r = self.run_polish()
         self.assertEqual(r.status_code, 202, r.content)
         job = Job.objects.get(pk=r.json()["job_id"])
@@ -251,6 +288,7 @@ class AutoEditApiTests(TestCase):
         self.assertIn("مکثِ مبهم", cuts["message"], "the doubtful pause is left for the owner")
 
     def test_the_command_queues_the_recent_upload_once_and_parks_when_the_node_is_off(self):
+        """آزمون: the command queues the recent upload once and parks when the node is off."""
         out = StringIO()
         call_command("queue_autoedit_rerun", "--dry-run", "--min-seconds", "5", stdout=out)
         self.assertIn(f"upload {self.up.pk}", out.getvalue())
@@ -272,6 +310,9 @@ class AutoEditApiTests(TestCase):
         from services.editing import captions
 
         def waiting(ref, a, b):
+            """منتظر. (تودرتو)
+            ورودی: ref، a، b.
+            """
             raise captions.waiting_error()
 
         from services.editing.director import loop
@@ -287,6 +328,7 @@ class AutoEditApiTests(TestCase):
 
     # ------------------------------------------------------------ the OUTPUT: the run ends in a render, not in a draft only
     def test_the_polish_run_hands_its_result_to_the_final_render(self):
+        """آزمون: the polish run hands its result to the final render."""
         r = self.run_polish()
         job = Job.objects.get(pk=r.json()["job_id"])
         self.assertEqual(job.state, "COMPLETED", job.error)
@@ -304,6 +346,7 @@ class AutoEditApiTests(TestCase):
                          "the draft became the project (and is not rendered twice)")
 
     def test_deliver_off_leaves_only_the_draft(self):
+        """آزمون: deliver off leaves only the draft."""
         r = self.run_polish(deliver=False)
         job = Job.objects.get(pk=r.json()["job_id"])
         self.assertEqual(job.state, "COMPLETED", job.error)
@@ -312,6 +355,7 @@ class AutoEditApiTests(TestCase):
         self.assertEqual(self.sent, [])
 
     def test_the_run_can_deliver_every_network_at_once(self):
+        """آزمون: the run can deliver every network at once."""
         r = self.run_polish(sizes=["ig_reel", "yt_wide", "ig_post"])
         job = Job.objects.get(pk=r.json()["job_id"])
         self.assertEqual(job.state, "COMPLETED", job.error)
@@ -323,6 +367,7 @@ class AutoEditApiTests(TestCase):
         self.assertEqual(len([s for s in self.sent if s[1] == "render_project_task"]), 3)
 
     def test_the_caption_mode_of_the_polish_run_reaches_the_project_of_every_network(self):
+        """آزمون: the caption mode of the polish run reaches the project of every network."""
         r = self.run_polish(sizes=["ig_reel", "yt_wide"], captions="soft")
         job = Job.objects.get(pk=r.json()["job_id"])
         self.assertEqual(job.state, "COMPLETED", job.error)
@@ -330,12 +375,14 @@ class AutoEditApiTests(TestCase):
             self.assertEqual(VideoProject.objects.get(pk=x["project_id"]).data["export"]["captions"], "soft", x["size"])
 
     def test_without_a_caption_mode_the_projects_say_nothing_so_captions_stay_in_the_picture(self):
+        """آزمون: without a caption mode the projects say nothing so captions stay in the picture."""
         r = self.run_polish(sizes=["ig_reel"])
         job = Job.objects.get(pk=r.json()["job_id"])
         project = VideoProject.objects.get(pk=job.result["delivered"]["renders"][0]["project_id"])
         self.assertNotIn("captions", project.data.get("export") or {})
 
     def test_a_single_project_can_be_exported_for_a_network_with_separate_subtitles(self):
+        """آزمون: a single project can be exported for a network with separate subtitles."""
         project = VideoProject.objects.create(store=self.store, title="گفت‌وگو", data=self.project())
         with patch("apps.content.views_autoedit.dispatch_job", side_effect=lambda job, task, *a, **k: None):
             r = self.call("post", f"/editor/projects/{project.pk}/sizes/", {"sizes": ["ig_reel"], "captions": "soft"})
@@ -344,6 +391,7 @@ class AutoEditApiTests(TestCase):
         self.assertEqual(made.data["export"]["captions"], "soft")
 
     def test_the_queued_run_of_the_command_delivers_too(self):
+        """آزمون: the queued run of the command delivers too."""
         with patch("apps.content.management.commands.queue_autoedit_rerun.dispatch_job", side_effect=lambda job, task, *a, **k: None) as fake:
             call_command("queue_autoedit_rerun", "--min-seconds", "5", stdout=StringIO())
         self.assertTrue(fake.call_args[0][3]["options"]["deliver"])
@@ -365,6 +413,7 @@ class AutoEditApiTests(TestCase):
         self.assertEqual(len(sent), 1)
 
     def test_a_draft_the_owner_already_opened_is_never_rendered_behind_their_back(self):
+        """آزمون: a draft the owner already opened is never rendered behind their back."""
         from services.editing.director import drafts as drafts_mod
 
         from .tasks_director import deliver_draft

@@ -6,6 +6,8 @@
 
 واقعیت‌ها فقط از docs/chagher/brand-facts-fa.md آمده‌اند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: compute.selftests.ollama
 from . import SelfTest, Spec, Verdict, register
 from .ollama import _configured, _text_available, persian_letters, pick_text
 
@@ -26,6 +28,10 @@ DIGITS = set("0123456789۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩")
 
 
 def build(ctx):
+    """ساخت.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    فراخوانی‌ها: pick_text، Spec، ctx.installed_ollama، _configured.
+    """
     model = pick_text(ctx.installed_ollama(), _configured("text"))
     return Spec(
         "ollama.generate",
@@ -35,6 +41,10 @@ def build(ctx):
 
 
 def check(ctx, job):
+    """بررسی.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.read_json، ctx.meta، Verdict.passed، Verdict.failed، persian_letters.
+    """
     data = ctx.read_json(job, "ollama.json")
     if not isinstance(data, dict):
         return Verdict.failed("جوابِ ollama.json نرسید.")

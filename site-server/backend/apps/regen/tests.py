@@ -4,6 +4,10 @@
 می‌گیرد، PNG ِ خروجی‌ها را با نام‌هایی که SaveImage ِ ComfyUI می‌سازد («c0_00001_.png») در پوشهٔ خروجیِ کار
 می‌گذارد و compute.finish می‌زند — فقط به‌جای مدل، فریم‌های همان لحظه از منبع را با سوگیریِ رنگ و نرمی می‌دهد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: PlanTests، GraphTests، FlowTests
+# وابسته به: compute، compute.models، compute.services، content.models، regen.models، regen.services، stores.models و 5
+# مورد دیگر
 import json
 import shutil
 import tempfile
@@ -31,14 +35,21 @@ CLIP = TMP / "clip.mp4"
 
 
 def setUpModule():
+    """آماده‌سازیِ یک‌بارهٔ ماژولِ آزمون."""
     make_clip(CLIP, fps="16", seconds=4, size="320x192")
 
 
 def tearDownModule():
+    """پاک‌سازیِ یک‌بارهٔ ماژولِ آزمون (پس از همهٔ آزمون‌ها)."""
     shutil.rmtree(TMP, ignore_errors=True)
 
 
 def _info(n=300, fps=30.0, w=1280, h=720):
+    """اطلاعات. (داخلی)
+    ورودی: n = 300، fps = 30.0، w = 1280، h = 720؛ خروجی: dict با کلیدهای
+    n_frames/fps/fps_num/fps_den/width/height.
+    فراخوانی‌ها: limit_denominator، Fraction.
+    """
     from fractions import Fraction
 
     f = Fraction(fps).limit_denominator(1001)
@@ -48,7 +59,9 @@ def _info(n=300, fps=30.0, w=1280, h=720):
 
 
 class PlanTests(TestCase):
+    """گروهِ آزمون‌های «برنامه» — 5 آزمون."""
     def test_short_range_is_one_flf_chunk_landing_on_both_neighbours(self):
+        """آزمون: short range is one flf chunk landing on both neighbours."""
         p = planmod.make_plan(_info(), 100, 159)            # ۲ ثانیه در ۳۰fps
         self.assertEqual(p["before"], 99)
         self.assertEqual(p["after"], 160)
@@ -62,6 +75,7 @@ class PlanTests(TestCase):
         self.assertLess(abs(p["speed"] - 1), 0.1)
 
     def test_long_range_is_chained_and_every_chunk_fits_the_model(self):
+        """آزمون: long range is chained and every chunk fits the model."""
         p = planmod.make_plan(_info(n=900), 100, 699, context=5)   # ۲۰ ثانیه
         self.assertGreater(len(p["chunks"]), 1)
         for c in p["chunks"]:
@@ -73,12 +87,14 @@ class PlanTests(TestCase):
         self.assertEqual(len(p["start_ctx"]), 5)
 
     def test_fps_choice(self):
+        """آزمون: fps choice."""
         self.assertEqual(planmod.model_fps(30), 15)
         self.assertEqual(planmod.model_fps(60), 15)
         self.assertEqual(planmod.model_fps(32), 16)
         self.assertEqual(planmod.model_fps(25), 16)        # ۱۲٫۵ خیلی دور است ⇐ ۱۶ و درون‌یابی
 
     def test_edges_and_limits(self):
+        """آزمون: edges and limits."""
         p = planmod.make_plan(_info(), 0, 40)              # از اولِ ویدیو: فقط فریمِ انتها
         self.assertFalse(p["has_start"])
         self.assertTrue(p["has_end"])
@@ -88,6 +104,7 @@ class PlanTests(TestCase):
             planmod.make_plan(_info(n=2000), 10, 1500)     # بیش از ۲۰ ثانیه
 
     def test_padding_round_trip_is_exact_geometry(self):
+        """آزمون: padding round trip is exact geometry."""
         p = planmod.make_plan(_info(w=1920, h=1080), 100, 130)
         frame = (np.random.default_rng(1).random((1080, 1920, 3)) * 255).astype(np.uint8)
         back = stitch.from_model(stitch.to_model(frame, p), p, 1920, 1080)
@@ -98,13 +115,18 @@ class PlanTests(TestCase):
 
 
 class GraphTests(TestCase):
+    """گروهِ آزمون‌های «گراف» — 2 آزمون."""
     def _check_links(self, graph):
+        """بررسیِ links. (داخلی)
+        ورودی: graph.
+        """
         for nid, node in graph.items():
             for value in node["inputs"].values():
                 if isinstance(value, list) and len(value) == 2 and isinstance(value[0], str):
                     self.assertIn(value[0], graph, f"node {nid} points to missing {value[0]}")
 
     def test_wan22_graph_chains_chunks_and_saves_each(self):
+        """آزمون: wan22 graph chains chunks and saves each."""
         p = planmod.make_plan(_info(n=900), 100, 450)
         g = planmod.build_graph(p, prompt="a cat turns its head", seed=5, start_names=["s0.png"], end_names=["e0.png"],
                                 prefix="nmregen/t", models={"loras": ["wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
@@ -124,6 +146,7 @@ class GraphTests(TestCase):
         self.assertEqual(prefixes, [f"nmregen/t/c{i}" for i in range(len(p["chunks"]))])
 
     def test_fallback_lora_and_fun_inp_graph(self):
+        """آزمون: fallback lora and fun inp graph."""
         p = planmod.make_plan(_info(), 100, 140, engine="wan22_flf")
         g = planmod.build_graph(p, prompt="x", start_names=["s.png"], end_names=["e.png"],
                                 models={"loras": ["wan/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors"]})
@@ -146,6 +169,7 @@ class FlowTests(TestCase):
     """کلِ مسیر از API، با ویدیوی واقعی (ffmpeg) و گرهٔ شبیه‌سازی‌شده."""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.media = Path(tempfile.mkdtemp(prefix="nmregen-media-"))
         self.data = Path(tempfile.mkdtemp(prefix="nmregen-data-"))
         self.override = override_settings(MEDIA_ROOT=str(self.media), NM_DATA_DIR=self.data)
@@ -164,11 +188,15 @@ class FlowTests(TestCase):
         self.base = f"/api/v1/stores/{self.store.pk}/regen"
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         self.override.disable()
         shutil.rmtree(self.media, ignore_errors=True)
         shutil.rmtree(self.data, ignore_errors=True)
 
     def _open(self):
+        """باز کردن. (داخلی)
+        فراخوانی‌ها: client.post، r.json.
+        """
         r = self.client.post(f"{self.base}/sessions/", {"source": f"upload:{self.upload.pk}"},
                              content_type="application/json")
         self.assertEqual(r.status_code, 201, r.content)
@@ -199,6 +227,7 @@ class FlowTests(TestCase):
         shutil.rmtree(tmp, ignore_errors=True)
 
     def test_full_flow_from_api(self):
+        """آزمون: full flow from api."""
         overview = self.client.get(f"{self.base}/").json()
         self.assertIn(f"upload:{self.upload.pk}", [s["ref"] for s in overview["sources"]])
         self.assertTrue(any(e["ready"] for e in overview["engines"]))
@@ -273,6 +302,7 @@ class FlowTests(TestCase):
         self.assertFalse(result.exists())
 
     def test_node_failure_marks_version_failed(self):
+        """آزمون: node failure marks version failed."""
         s = self._open()
         v = self.client.post(f"{self.base}/sessions/{s['id']}/versions/", {"start": 10, "end": 20},
                              content_type="application/json").json()["version"]
@@ -285,6 +315,7 @@ class FlowTests(TestCase):
         self.assertIn("out of memory", v["error"])
 
     def test_persian_prompt_falls_back_when_no_text_model(self):
+        """آزمون: persian prompt falls back when no text model."""
         with patch("services.ai.gateway.text_provider", side_effect=RuntimeError("no ollama")):
             prompt, source = services.model_prompt(self.store, "توپ آرام بالا می‌رود")
         self.assertEqual(source, "fallback")
@@ -292,6 +323,7 @@ class FlowTests(TestCase):
         self.assertIn("smooth natural continuous motion", prompt)
 
     def test_other_shops_cannot_see_or_use_it(self):
+        """آزمون: other shops cannot see or use it."""
         s = self._open()
         other = User.objects.create_user("intruder", password="x")
         Store.objects.create(owner=other, name="دیگری")
@@ -302,6 +334,7 @@ class FlowTests(TestCase):
         self.assertIn(r.status_code, (403, 404))
 
     def test_bad_ranges_are_refused(self):
+        """آزمون: bad ranges are refused."""
         s = self._open()
         for body in ({"start": 0, "end": 63}, {"start": 30, "end": 20}, {"start": 5}):
             r = self.client.post(f"{self.base}/sessions/{s['id']}/versions/", body, content_type="application/json")

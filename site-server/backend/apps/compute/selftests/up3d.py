@@ -27,6 +27,9 @@ BRAND = {"product_name": "چغر", "brand": "چغر", "tagline": "با چغر چ
 
 
 def _available(node):
+    """در دسترس. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    """
     kinds = (node.capabilities or {}).get("kinds")
     if isinstance(kinds, list) and KIND in kinds:
         return True, ""
@@ -51,6 +54,10 @@ def stage_doc(reg):
 
 
 def phone_doc(reg):
+    """سندِ phone.
+    ورودی: reg؛ خروجی: مقدارِ doc.
+    فراخوانی‌ها: templates.build.
+    """
     from up3d import templates
 
     doc = templates.build("app_showcase", dict(BRAND), reg)
@@ -84,12 +91,18 @@ def _package(doc_fn, profile_overrides):
 
 
 def build_stage(ctx):
+    """ساختِ مرحله.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     pkg = _package(stage_doc, {"resolution": 480, "samples": 24})
     return Spec(KIND, {"package": "package.zip", "mode": "contact", "extra": ["--count", "2"], "require_gpu": True},
                 {"package.zip": pkg}, timeout_s=2400)
 
 
 def build_phone(ctx):
+    """ساختِ phone.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     pkg = _package(phone_doc, {"resolution": 540, "samples": 24, "frame_step": 3})
     return Spec(KIND, {"package": "package.zip", "mode": "render", "require_gpu": True}, {"package.zip": pkg}, timeout_s=3600)
 
@@ -117,6 +130,11 @@ def _image_ok(raw):
 
 
 def check_stage(ctx, job):
+    """بررسیِ مرحله.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: _device_check، Verdict.passed، Verdict.failed، ctx.read_output، _image_ok،
+    job.outputs.
+    """
     outs = [o for o in job.outputs() if str(o.get("name", "")).startswith("contact_") and str(o["name"]).endswith(".png")]
     if len(outs) < 2:
         return Verdict.failed("دو تصویرِ آزمون ساخته نشد (%d)" % len(outs))
@@ -137,6 +155,11 @@ def check_stage(ctx, job):
 
 
 def check_phone(ctx, job):
+    """بررسیِ phone.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: _device_check، Verdict.passed، Verdict.failed، ctx.read_output، job.outputs،
+    ctx.meta.
+    """
     outs = {o.get("name"): o for o in job.outputs()}
     mp4 = outs.get("render.mp4")
     if not mp4 or (mp4.get("size") or 0) < 8000:

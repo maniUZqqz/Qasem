@@ -5,6 +5,11 @@
 خروجی همیشه از «دروازهٔ کیفیت» رد می‌شود و اگر مشکوک بود ``ok=False`` می‌دهیم تا طراح روی عکسِ کامل کار کند. جداسازیِ دقیق = «حذفِ پس‌زمینه»
 در سرورِ پردازش (BiRefNet).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: model_path، available، alpha، quality
+# توسط: photoedit.designer.build، photoedit.designer.engine، photoedit.designer.matte، photoedit.matting_nodes،
+# thumbs.cutout
+# آزمون‌ها: photoedit.tests_r4، photoedit.tests_r8_matting
 from __future__ import annotations
 
 import logging
@@ -27,6 +32,10 @@ _sess_path: str | None = None
 
 
 def model_path() -> Path | None:
+    """مسیرِ مدل.
+    خروجی: Path | None.
+    فراخوانی‌ها: stat.
+    """
     cands = [os.environ.get("NM_PHOTO_MATTE_MODEL", ""),
              str(Path(settings.BASE_DIR).parent / "data" / "up3d" / "downloads" / "rvm_mobilenetv3_fp32.onnx")]
     for c in cands:
@@ -36,6 +45,10 @@ def model_path() -> Path | None:
 
 
 def available() -> bool:
+    """در دسترس.
+    خروجی: bool.
+    فراخوانی‌ها: model_path.
+    """
     if model_path() is None:
         return False
     try:
@@ -46,6 +59,10 @@ def available() -> bool:
 
 
 def _session():
+    """نشست. (داخلی)
+    خروجی: None | مقدارِ _sess.
+    فراخوانی‌ها: model_path، ort.SessionOptions، ort.InferenceSession.
+    """
     global _sess, _sess_path
     p = model_path()
     if p is None:

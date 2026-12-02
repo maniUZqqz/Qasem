@@ -3,6 +3,13 @@
 سبک‌های برداری از ``figure`` می‌آیند و سبکِ آدمک‌چوبی از موتورِ ماسکوت؛ هر دو از همان ``compose`` (پس‌زمینه، حباب، کپشن، اندازه‌ها) می‌گذرند.
 همه‌چیز خالص است: دیتابیس، GPU و هوش مصنوعی نمی‌خواهد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: actor_spec، actor، scene، still، logo_for، sticker، qa_shot، check_one و 5 مورد دیگر
+# وابسته به: brandchar.engine.doc، brandchar.engine.figure، brandchar.engine.vector، mascot.engine،
+# mascot.engine.compose، mascot.engine.poses، mascot.engine.qa و 2 مورد دیگر
+# توسط: brandchar.engine.sheet، brandchar.management.commands.brandchar_chagher، brandchar.selftest، brandchar.services،
+# brandchar.views
+# آزمون‌ها: brandchar.tests_api، brandchar.tests_engine، brandchar.tests_fixes، brandchar.tests_fixes2
 from __future__ import annotations
 
 import time
@@ -27,6 +34,12 @@ def actor_spec(doc: dict) -> dict:
 
 
 def actor(doc: dict, *, pose: str = "stand", expression: str = "happy", flip: bool = False, prop: str | None = None, **kw) -> dict:
+    """بازیگر.
+    ورودی: doc: dict، pose: str = «stand»، expression: str = «happy»، flip: bool = False، prop:
+    str | None = None، **kw؛ خروجی: dict.
+    برمی‌گرداند: {'spec': actor_spec (doc), 'pose': pose, 'expression': expression, 'flip':
+    flip, 'prop': prop, **kw}
+    """
     return {"spec": actor_spec(doc), "pose": pose, "expression": expression, "flip": flip, "prop": prop, **kw}
 
 
@@ -46,29 +59,56 @@ def scene(doc: dict, opts: dict, brand: list[str], *, scale: float = 1.0) -> dic
 
 
 def still(doc: dict, opts: dict, brand: list[str], logo: Image.Image | None, *, scale: float = 1.0) -> tuple[Image.Image, dict]:
+    """ثابت.
+    ورودی: doc: dict، opts: dict، brand: list[str]، logo: Image.Image | None، scale: float =
+    1.0؛ خروجی: tuple[Image.Image, dict].
+    برمی‌گرداند: compose.compose_still (scene (doc, opts, brand, scale=scale), logo=logo)
+    """
     return compose.compose_still(scene(doc, opts, brand, scale=scale), logo=logo)
 
 
 def logo_for(doc: dict, logo: Image.Image | None) -> Image.Image | None:
+    """لوگو برای.
+    ورودی: doc: dict، logo: Image.Image | None؛ خروجی: Image.Image | None.
+    برمی‌گرداند: logo if D.normalize (doc)['logo'] == 'chest' else None
+    """
     return logo if D.normalize(doc)["logo"] == "chest" else None
 
 
 def sticker(doc: dict, *, pose: str = "thumbs_up", expression: str = "happy", prop: str | None = None, flip: bool = False, logo: Image.Image | None = None,
             crop: str = "full", height_px: int = 1500) -> tuple[Image.Image, dict]:
+    """استیکر.
+    ورودی: doc: dict، pose: str = «thumbs_up»، expression: str = «happy»، prop: str | None =
+    None، flip: bool = False، logo: Image.Image | None = None، crop: str = «full»، …؛ خروجی:
+    tuple[Image.Image, dict].
+    """
     return compose.sticker(actor_spec(doc), pose=pose, expression=expression, prop=prop, flip=flip, logo=logo_for(doc, logo), crop=crop, height_px=height_px)
 
 
 def qa_shot(doc: dict, *, pose: str = "stand", expression: str = "happy", prop: str | None = None, flip: bool = False, logo: Image.Image | None = None):
+    """نمای کنترل کیفیت.
+    ورودی: doc: dict، pose: str = «stand»، expression: str = «happy»، prop: str | None = None،
+    flip: bool = False، logo: Image.Image | None = None؛ خروجی: نتیجهٔ qa_layer.
+    برمی‌گرداند: compose.qa_layer (actor (doc, pose=pose, expression=expression, flip=flip,
+    prop=prop), logo=logo_for (doc, logo))
+    """
     return compose.qa_layer(actor(doc, pose=pose, expression=expression, flip=flip, prop=prop), logo=logo_for(doc, logo))
 
 
 def check_one(doc: dict, *, pose: str = "stand", expression: str = "happy", logo: Image.Image | None = None, flip: bool = False) -> dict:
+    """بررسیِ یک.
+    ورودی: doc: dict، pose: str = «stand»، expression: str = «happy»، logo: Image.Image | None =
+    None، flip: bool = False؛ خروجی: dict.
+    """
     d = D.normalize(doc)
     shot = qa_shot(d, pose=pose, expression=expression, logo=logo, flip=flip)
     return qa.check_figure(shot.layer, D.palette(d))
 
 
 def qa_public(res: dict) -> dict:
+    """کنترل کیفیت عمومی.
+    ورودی: res: dict؛ خروجی: dict.
+    """
     return {"ok": res["ok"], "score": res["palette_score"], "colours": [{**{k: c.get(k) for k in ("role", "hex", "name", "found", "share")}, "name_fa": MS.fa_word(c.get("name") or "")} for c in res["colours"]],
             "notes": [qa.note_fa(n) for n in res["notes"]], "scope": res.get("scope", "figure")}
 
@@ -77,6 +117,10 @@ MIN_PX = 0.5
 
 
 def canvas_for(size: str, min_px: float = MIN_PX) -> tuple[int, int]:
+    """بوم برای.
+    ورودی: size: str، min_px: float = MIN_PX؛ خروجی: tuple[int, int].
+    فراخوانی‌ها: compose.size_of.
+    """
     w0, h0 = compose.size_of(size)
     frac = compose.SIZES[size]["figure"]["height"]
     h = min(h0, max(160, round(min_px * 900 / frac)))

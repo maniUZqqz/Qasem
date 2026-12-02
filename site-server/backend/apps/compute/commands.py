@@ -7,6 +7,12 @@
 
 ذخیره: <NM_DATA_DIR>/node-commands/<name>.json  = {"pending": {...} | null, "last": {...}}
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: CommandError، supported، state، request، pending_for، report
+# وابسته به: compute.models، compute.services
+# توسط: compute.api، compute.autopilot، compute.tonight، compute.views_commands، compute.views_platform
+# آزمون‌ها: compute.selftests.update_flow، compute.tests_catalog، compute.tests_commands، compute.tests_morning و 2 مورد
+# دیگر
 from __future__ import annotations
 
 import json
@@ -40,20 +46,32 @@ RUNNING_STALE_DEFAULT_S = 40 * 60
 
 
 class CommandError(Exception):
+    """خطای اختصاصی «فرمان»؛ از Exception."""
     pass
 
 
 def _safe(name: str) -> str:
+    """امن. (داخلی)
+    ورودی: name: str؛ خروجی: str.
+    برمی‌گرداند: re.sub ('[^A-Za-z0-9._-]', '_', name or '')[:60] or 'node'
+    """
     return re.sub(r"[^A-Za-z0-9._-]", "_", name or "")[:60] or "node"
 
 
 def _path(node: ComputeNode):
+    """مسیر. (داخلی)
+    ورودی: node: ComputeNode.
+    """
     d = SV.data_root() / "node-commands"
     d.mkdir(parents=True, exist_ok=True)
     return d / ("%s.json" % _safe(node.name))
 
 
 def _read(node: ComputeNode) -> dict:
+    """خواندن. (داخلی)
+    ورودی: node: ComputeNode؛ خروجی: dict.
+    فراخوانی‌ها: read_text، _path.
+    """
     try:
         return json.loads(_path(node).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -61,6 +79,10 @@ def _read(node: ComputeNode) -> dict:
 
 
 def _write(node: ComputeNode, data: dict) -> None:
+    """نوشتن. (داخلی)
+    ورودی: node: ComputeNode، data: dict.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: _path، tempfile.mkstemp، os.fdopen، json.dump.
+    """
     p = _path(node)
     fd, tmp = tempfile.mkstemp(dir=str(p.parent), prefix=".tmp-")
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
@@ -69,11 +91,17 @@ def _write(node: ComputeNode, data: dict) -> None:
 
 
 def _age(iso) -> float:
+    """سن. (داخلی)
+    ورودی: iso؛ خروجی: float.
+    """
     t = parse_datetime(iso) if iso else None
     return (timezone.now() - t).total_seconds() if t else 1e9
 
 
 def _agent_tuple(node: ComputeNode) -> tuple:
+    """عامل (چندتایی). (داخلی)
+    ورودی: node: ComputeNode؛ خروجی: tuple.
+    """
     try:
         return tuple(int(x) for x in str((node.capabilities or {}).get("agent") or "0").split(".")[:2])
     except ValueError:
@@ -81,6 +109,9 @@ def _agent_tuple(node: ComputeNode) -> tuple:
 
 
 def supported(node: ComputeNode) -> bool:
+    """پشتیبانی‌شده.
+    ورودی: node: ComputeNode؛ خروجی: bool.
+    """
     caps = node.capabilities or {}
     return _agent_tuple(node) >= MIN_AGENT and isinstance(caps.get("commands"), list)
 
@@ -107,6 +138,10 @@ def _settle(node: ComputeNode, data: dict) -> dict:
 
 
 def state(node: ComputeNode) -> dict:
+    """وضعیت.
+    ورودی: node: ComputeNode؛ خروجی: dict.
+    فراخوانی‌ها: _settle، _read، supported.
+    """
     data = _settle(node, _read(node))
     last = data.get("last") or {}
     return {
@@ -118,6 +153,10 @@ def state(node: ComputeNode) -> dict:
 
 
 def request(node: ComputeNode, action: str, by: str = "") -> dict:
+    """درخواست.
+    ورودی: node: ComputeNode، action: str، by: str = «»؛ خروجی: dict.
+    خطا: CommandError؛ فراخوانی‌ها: _settle، _write، CommandError، supported، _read، uuid.uuid4.
+    """
     if action not in ACTIONS:
         raise CommandError("دستورِ ناشناخته: %s" % action)
     if not node.online:
@@ -151,6 +190,10 @@ def pending_for(node: ComputeNode) -> dict | None:
 
 
 def report(node: ComputeNode, cid: str, st: str, ok=None, output: str = "") -> bool:
+    """گزارش.
+    ورودی: node: ComputeNode، cid: str، st: str، ok = None، output: str = «»؛ خروجی: bool.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNodeLog؛ فراخوانی‌ها: _read، _write، objects.create.
+    """
     data = _read(node)
     last = data.get("last") or {}
     if not cid or last.get("id") != cid:

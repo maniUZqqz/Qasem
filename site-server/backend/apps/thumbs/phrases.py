@@ -9,6 +9,11 @@
 * موضوعِ «جمله‌ای» (چطور…، چرا…، آیا…، یا فعل‌دار) از موضوعِ «اسمی» جدا تشخیص داده می‌شود، چون قالب‌هایی مثلِ
   «{موضوع} را از اول بشناسید» فقط برای عبارتِ اسمی معنا دارند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Topic، is_verb، norm، is_func، dangling، split_paren، clip، tail_phrase، first_clause و 3 مورد دیگر
+# وابسته به: thumbs.typo
+# توسط: motion.ai، thumbs.hooks، thumbs.ideation
+# آزمون‌ها: thumbs.tests_fixes، thumbs.tests_pass2
 from __future__ import annotations
 
 import re
@@ -37,6 +42,10 @@ VERB_WORDS = frozenset("""کنیم کنید کنم کنند کند بکنیم ب
 
 
 def is_verb(word: str) -> bool:
+    """آیا «verb» برقرار است؟
+    ورودی: word: str؛ خروجی: bool.
+    فراخوانی‌ها: norm.
+    """
     w = norm(word)
     if w in VERB_WORDS:
         return True
@@ -60,6 +69,10 @@ def norm(word: str) -> str:
 
 
 def is_func(word: str) -> bool:
+    """آیا «func» برقرار است؟
+    ورودی: word: str؛ خروجی: bool.
+    برمی‌گرداند: norm (word) in FUNC
+    """
     return norm(word) in FUNC
 
 
@@ -71,6 +84,9 @@ def dangling(word: str) -> bool:
 
 
 def _clean(text) -> str:
+    """پاک‌سازی. (داخلی)
+    ورودی: text؛ خروجی: str.
+    """
     t = _QUOTES.sub("", typo.clean(text))
     t = re.sub(r"[*|]", " ", t)
     return re.sub(r"\s+", " ", t).strip()
@@ -86,6 +102,9 @@ def split_paren(text, clause: bool = True) -> tuple[str, str]:
     inner: list[str] = []
 
     def take(m):
+        """برداشتن. (تودرتو)
+        ورودی: m؛ خروجی: str.
+        """
         inner.append((m.group(1) or m.group(2) or "").strip())
         return " "
 
@@ -105,6 +124,10 @@ def split_paren(text, clause: bool = True) -> tuple[str, str]:
 
 
 def _chars(ws: list[str]) -> int:
+    """نویسه‌ها. (داخلی)
+    ورودی: ws: list[str]؛ خروجی: int.
+    برمی‌گرداند: len (' '.join (ws))
+    """
     return len(" ".join(ws))
 
 
@@ -124,6 +147,9 @@ def clip(text: str, max_words: int, max_chars: int = 0) -> tuple[str, str]:
         return " ".join(ws), ""
 
     def ok(k: int) -> bool:
+        """موفق. (تودرتو)
+        ورودی: k: int؛ خروجی: bool.
+        """
         if 1 <= k < len(ws) and (norm(ws[k - 1]), norm(ws[k])) in COMPOUNDS:
             return False                                       # «هوش | مصنوعی»، «تناسب | اندام»: یک مفهومِ دووازه‌ای را نشکن
         return 1 <= k <= len(ws) and not dangling(ws[k - 1])
@@ -190,6 +216,9 @@ def first_clause(text, max_words: int = 10, max_chars: int = 64) -> str:
 
 @dataclass
 class Topic:
+    """ساختارِ داده (dataclass) «موضوع»؛ فیلدها: full، main، inner، kind، lead_n، lead_noun،
+    lead_prep، question.
+    """
     full: str                 # متنِ پاک‌شده (بدونِ پرانتز و نشانه‌ها)
     main: str                 # عبارتِ اصلی (همان full، یا بعد از برداشتنِ عددِ ابتدایی)
     inner: str                # محتوای پرانتز
@@ -201,6 +230,10 @@ class Topic:
 
 
 def kind_of(text: str) -> tuple[str, bool]:
+    """نوع.
+    ورودی: text: str؛ خروجی: tuple[str, bool].
+    فراخوانی‌ها: is_verb، _clean، norm.
+    """
     ws = _clean(text).split()
     if not ws:
         return "noun", False
@@ -210,6 +243,10 @@ def kind_of(text: str) -> tuple[str, bool]:
 
 
 def parse_topic(topic: str) -> Topic:
+    """تجزیهٔ موضوع.
+    ورودی: topic: str؛ خروجی: Topic.
+    فراخوانی‌ها: split_paren، kind_of، Topic، norm، typo.to_fa_digits.
+    """
     main, inner = split_paren(topic)
     full = main
     kind, q = kind_of(main)

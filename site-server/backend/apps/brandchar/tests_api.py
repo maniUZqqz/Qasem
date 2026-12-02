@@ -1,5 +1,10 @@
 """API ِ شخصیتِ برند: نمای کلی، شخصیتِ گفتار، شخصیتِ دیداری (ساخت، ویرایش، لایه‌ها، قفل و نسخه)، پیش‌نمایش، رندرِ کَش‌دار (۴ اندازه × ۳ سبک)، استیکر، برگه (PNG/PDF)، SVG،
 بسته‌یِ خروجی، بررسیِ ثبات، خلقِ هوشمند، قالب‌های پست/استوری، کاربردها (موشن، تامنیل، سایت، کارگردان، صندوق پیام)، تصویرِ هوش مصنوعی (صفِ ماندگار)، دسترسی."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: Base، OverviewTests، PersonaApiTests، CharacterCrudTests، RenderTests، ConceptTests،
+# TemplateAndUsageTests، AIRenderTests و 1 مورد دیگر
+# وابسته به: brandchar.ai_render، brandchar.concepts، brandchar.engine، brandchar.engine.doc، brandchar.engine.render،
+# brandchar.models، brandchar.persona و 26 مورد دیگر
 import io
 import shutil
 import tempfile
@@ -26,7 +31,9 @@ User = get_user_model()
 
 
 class Base(TestCase):
+    """گروهِ آزمونِ «پایه»."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.media = Path(tempfile.mkdtemp(prefix="nmbc-media-"))
         self.data = Path(tempfile.mkdtemp(prefix="nmbc-data-"))
         self.override = override_settings(MEDIA_ROOT=str(self.media), NM_DATA_DIR=self.data)
@@ -38,23 +45,32 @@ class Base(TestCase):
         self.base = f"/api/v1/stores/{self.store.pk}/brand-character"
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         self.override.disable()
         shutil.rmtree(self.media, ignore_errors=True)
         shutil.rmtree(self.data, ignore_errors=True)
 
     def make(self, **kw):
+        """ساخت.
+        ورودی: **kw؛ خروجی: نتیجهٔ json.
+        """
         r = self.api.post(f"{self.base}/characters/", {"role": "coach", "use_logo": False, **kw}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         return r.json()
 
     def put_persona(self, data=None):
+        """قرار دادنِ شخصیتِ برند.
+        ورودی: data = None؛ خروجی: نتیجهٔ json.
+        """
         r = self.api.put(f"{self.base}/persona/", {"data": data or P.CHAGHER, "source": "facts"}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
         return r.json()
 
 
 class OverviewTests(Base):
+    """گروهِ آزمون‌های «نمای کلی» — 2 آزمون."""
     def test_overview_has_everything_the_pages_need(self):
+        """آزمون: overview has everything the pages need."""
         r = self.api.get(f"{self.base}/")
         self.assertEqual(r.status_code, 200, r.content)
         b = r.json()
@@ -73,6 +89,7 @@ class OverviewTests(Base):
         self.assertEqual(len(b["usage"]["injection"]), 7)
 
     def test_roles_and_access(self):
+        """آزمون: roles and access."""
         c = self.make()
         viewer = User.objects.create_user("bc-v", password="x")
         Membership.objects.create(store=self.store, user=viewer, role="VIEWER")
@@ -98,7 +115,9 @@ class OverviewTests(Base):
 
 
 class PersonaApiTests(Base):
+    """گروهِ آزمون‌های «API شخصیتِ برند» — 4 آزمون."""
     def test_get_empty_then_put_lock_versions_restore(self):
+        """آزمون: get empty then put lock versions restore."""
         r = self.api.get(f"{self.base}/persona/").json()
         self.assertFalse(r["exists"])
         self.assertEqual(len(r["archetypes"]), 12)
@@ -121,6 +140,7 @@ class PersonaApiTests(Base):
         self.assertEqual(self.api.post(f"{self.base}/persona/restore/", {"version": "x"}, format="json").status_code, 400)
 
     def test_voice_choices_come_from_the_audio_studio_and_a_voice_can_be_saved(self):
+        """آزمون: voice choices come from the audio studio and a voice can be saved."""
         r = self.api.get(f"{self.base}/persona/").json()
         ids = {v["id"] for v in r["voices"]}
         self.assertIn("fa-IR-FaridNeural", ids)
@@ -131,6 +151,7 @@ class PersonaApiTests(Base):
         self.assertEqual(pub["data"]["voice"], {"voice_id": "fa-IR-DilaraNeural", "speed": 1.2, "gender": "female"})
 
     def test_draft_wizard_returns_sources_and_works_without_ai(self):
+        """آزمون: draft wizard returns sources and works without ai."""
         r = self.api.post(f"{self.base}/persona/draft/", {"use_ai": True}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
         b = r.json()
@@ -143,6 +164,7 @@ class PersonaApiTests(Base):
         self.assertIsNone(BrandPersona_row(self.store))                 # پیش‌نویس ذخیره نمی‌شود
 
     def test_prompt_preview_and_switch(self):
+        """آزمون: prompt preview and switch."""
         self.put_persona()
         r = self.api.get(f"{self.base}/persona/prompt/?kind=sales").json()
         self.assertIn("BRAND PERSONA", r["text"])
@@ -153,13 +175,18 @@ class PersonaApiTests(Base):
 
 
 def BrandPersona_row(store):
+    """ردیفِ brandpersona.
+    ورودی: store؛ خروجی: نتیجهٔ first.
+    """
     from .models import BrandPersona
 
     return BrandPersona.objects.filter(store=store).first()
 
 
 class CharacterCrudTests(Base):
+    """گروهِ آزمون‌های «crud شخصیت» — 6 آزمون."""
     def test_create_each_role_and_style_with_brand_colours(self):
+        """آزمون: create each role and style with brand colours."""
         c = self.make(role="coach", style="chibi", name="مربی")
         self.assertEqual(c["style"], "chibi")
         self.assertEqual(c["doc"]["top"], "#126f85")
@@ -171,6 +198,7 @@ class CharacterCrudTests(Base):
             self.assertFalse(d["is_primary"])
 
     def test_limit_of_characters(self):
+        """آزمون: limit of characters."""
         for _ in range(8):
             self.make()
         r = self.api.post(f"{self.base}/characters/", {"role": "coach", "use_logo": False}, format="json")
@@ -178,6 +206,7 @@ class CharacterCrudTests(Base):
         self.assertIn("حداکثر", r.json()["error"]["message"])
 
     def test_patch_doc_merges_and_layers_are_cleaned(self):
+        """آزمون: patch doc merges and layers are cleaned."""
         c = self.make()
         layer = {"id": "a", "shape": "ellipse", "anchor": "head", "box": {"cx": 0, "cy": -40, "w": 30, "h": 30}, "fill": "#ff00ff", "link": "b"}
         r = self.api.patch(f"{self.base}/characters/{c['id']}/", {"doc": {"hair": "curly", "outfit": "hoodie", "layers": [layer, {"shape": "zzz"}], "top": "#112233"}}, format="json")
@@ -189,6 +218,7 @@ class CharacterCrudTests(Base):
         self.assertEqual(d["skin"], c["doc"]["skin"])                    # ادغام، نه جایگزینی
 
     def test_lock_blocks_edits_versions_restore_and_primary(self):
+        """آزمون: lock blocks edits versions restore and primary."""
         a = self.make(name="الف")
         b = self.make(name="ب")
         self.api.patch(f"{self.base}/characters/{a['id']}/", {"doc": {"hair": "long"}}, format="json")
@@ -211,6 +241,7 @@ class CharacterCrudTests(Base):
         self.assertTrue(self.api.get(f"{self.base}/characters/{a['id']}/").json()["is_primary"])
 
     def test_role_change_rebuilds_the_look_and_from_mascot_imports(self):
+        """آزمون: role change rebuilds the look and from mascot imports."""
         c = self.make(role="coach")
         r = self.api.patch(f"{self.base}/characters/{c['id']}/", {"role": "cook"}, format="json").json()
         self.assertEqual(r["doc"]["extra"], "apron")
@@ -224,6 +255,7 @@ class CharacterCrudTests(Base):
         self.assertEqual(r.json()["mascot"], m.pk)
 
     def test_publish_to_the_old_mascot_page(self):
+        """آزمون: publish to the old mascot page."""
         c = self.make()
         mid = self.api.post(f"{self.base}/characters/{c['id']}/publish-mascot/", {}, format="json").json()["mascot"]
         from apps.mascot.models import Mascot
@@ -233,7 +265,9 @@ class CharacterCrudTests(Base):
 
 
 class RenderTests(Base):
+    """گروهِ آزمون‌های «رندر» — 8 آزمون."""
     def test_preview_with_unsaved_doc_has_qa_and_claims(self):
+        """آزمون: preview with unsaved doc has qa and claims."""
         c = self.make(style="flat")
         r = self.api.post(f"{self.base}/characters/{c['id']}/preview/", {"pose": "wave", "doc": {"hair": "bun", "outfit": "hoodie"}, "bubble": {"text": "فقط ۹۹ هزار تومان", "kind": "say"}}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
@@ -244,6 +278,7 @@ class RenderTests(Base):
         self.assertEqual(self.api.get(f"{self.base}/characters/{c['id']}/").json()["doc"]["hair"], c["doc"]["hair"])    # ذخیره نشد
 
     def test_render_every_size_for_every_style_is_cached_and_registered(self):
+        """آزمون: render every size for every style is cached and registered."""
         for style in ("flat", "chibi", "sticker", "stick"):
             c = self.make(style=style)
             for size, (w, h) in {"ig_portrait": (1080, 1350), "ig_square": (1080, 1080), "story": (1080, 1920), "wide": (1920, 1080)}.items():
@@ -258,6 +293,7 @@ class RenderTests(Base):
         self.assertEqual(PhotoAsset.objects.filter(store=self.store, source_ref__startswith="brandchar:").count(), 16)
 
     def test_claims_block_the_render_unless_confirmed(self):
+        """آزمون: claims block the render unless confirmed."""
         c = self.make()
         body = {"pose": "stand", "caption": {"text": "۵۰٪ تخفیف", "position": "top"}}
         r = self.api.post(f"{self.base}/characters/{c['id']}/render/", body, format="json")
@@ -268,6 +304,7 @@ class RenderTests(Base):
         self.assertTrue(ok.json()["params"]["claims_confirmed"])
 
     def test_sticker_is_transparent_in_full_and_bust(self):
+        """آزمون: sticker is transparent in full and bust."""
         c = self.make(style="chibi")
         for crop in ("full", "bust"):
             r = self.api.post(f"{self.base}/characters/{c['id']}/sticker/", {"pose": "wave", "crop": crop}, format="json")
@@ -277,6 +314,7 @@ class RenderTests(Base):
         self.assertEqual(self.api.post(f"{self.base}/characters/{c['id']}/sticker/", {"pose": "nope"}, format="json").status_code, 400)
 
     def test_sheet_pdf_svg_and_downloads(self):
+        """آزمون: sheet pdf svg and downloads."""
         self.put_persona()
         c = self.make(style="flat")
         r = self.api.post(f"{self.base}/characters/{c['id']}/sheet/", {}, format="json")
@@ -303,6 +341,7 @@ class RenderTests(Base):
         self.assertEqual(len(items), 1)
 
     def test_export_zip_has_every_deliverable(self):
+        """آزمون: export zip has every deliverable."""
         self.put_persona()
         c = self.make(style="sticker")
         r = self.api.post(f"{self.base}/characters/{c['id']}/export/", {}, format="json")
@@ -318,6 +357,7 @@ class RenderTests(Base):
         self.assertIn("export", {e.surface for e in UsageEvent.objects.filter(store=self.store)})
 
     def test_check_runs_all_poses_and_sizes(self):
+        """آزمون: check runs all poses and sizes."""
         c = self.make(style="chibi")
         r = self.api.post(f"{self.base}/characters/{c['id']}/check/", {}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
@@ -327,10 +367,14 @@ class RenderTests(Base):
         self.assertEqual(self.api.get(f"{self.base}/characters/{c['id']}/").json()["check"]["ok"], True)
 
     def test_works_with_no_network_no_node_no_ai(self):
+        """آزمون: works with no network no node no ai."""
         import socket
         from unittest import mock
 
         def deny(*a, **k):
+            """متدِ «deny». (تودرتو)
+            ورودی: *a، **k.
+            """
             raise AssertionError("network used")
 
         c = self.make()
@@ -341,7 +385,9 @@ class RenderTests(Base):
 
 
 class ConceptTests(Base):
+    """گروهِ آزمون‌های «مفهوم» — 5 آزمون."""
     def test_persian_description_becomes_four_concepts_with_previews(self):
+        """آزمون: persian description becomes four concepts with previews."""
         r = self.api.post(f"{self.base}/concepts/", {"description": "مربیِ خندانِ موبلند با هدبندِ فیروزه‌ای و دمبل، لباس قرمز"}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         b = r.json()
@@ -358,10 +404,12 @@ class ConceptTests(Base):
         self.assertGreaterEqual(len({o["doc"]["style"] for o in b["options"]}), 3)
 
     def test_too_short_description_is_refused_in_persian(self):
+        """آزمون: too short description is refused in persian."""
         r = self.api.post(f"{self.base}/concepts/", {"description": "ab"}, format="json")
         self.assertEqual(r.status_code, 400)
 
     def test_choose_makes_a_character_and_its_model_sheet(self):
+        """آزمون: choose makes a character and its model sheet."""
         cid = self.api.post(f"{self.base}/concepts/", {"description": "فروشندهٔ عینکی با کلاه"}, format="json").json()["id"]
         r = self.api.post(f"{self.base}/concepts/{cid}/choose/", {"index": 1, "name": "فروشندهٔ ما"}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
@@ -374,9 +422,13 @@ class ConceptTests(Base):
         self.assertEqual(self.api.get(f"{self.base}/concepts/").json()["items"][0]["chosen"], 1)
 
     def test_ai_answer_is_clamped_to_the_library(self):
+        """آزمون: ai answer is clamped to the library."""
         from . import concepts
 
         def ask(store, prompt):
+            """پرسیدن. (تودرتو)
+            ورودی: store، prompt؛ خروجی: dict با کلیدهای concepts.
+            """
             self.assertIn("Persian description", prompt)
             return {"concepts": [{"title": "الف", "why": "چون", "traits": {"hair": "dragon", "outfit": "suit", "style": "chibi", "top": "#abcdef", "skin": "nonsense", "layers": [1]}}] * 2}
 
@@ -390,9 +442,13 @@ class ConceptTests(Base):
         self.assertEqual(d["layers"], [])
 
     def test_ai_402_falls_back_with_a_reason(self):
+        """آزمون: ai 402 falls back with a reason."""
         from . import concepts
 
         def boom(store, prompt):
+            """متدِ «boom». (تودرتو)
+            ورودی: store، prompt.
+            """
             raise RuntimeError("HTTP 402")
 
         out = concepts.generate(self.store, "مربی", ask=boom)
@@ -402,9 +458,11 @@ class ConceptTests(Base):
 
 
 class TemplateAndUsageTests(Base):
+    """گروهِ آزمون‌های «قالب و مصرف» — 13 آزمون."""
     databases = {"default", "studio"}
 
     def test_ten_templates_each_render_with_persona_text(self):
+        """آزمون: ten templates each render with persona text."""
         self.put_persona()
         c = self.make(style="flat")
         lst = self.api.get(f"{self.base}/templates/").json()
@@ -424,6 +482,7 @@ class TemplateAndUsageTests(Base):
         self.assertEqual(c["id"], lst["character"])
 
     def test_template_without_a_persona_uses_clean_generic_lines_and_hides_the_slogan(self):
+        """آزمون: template without a persona uses clean generic lines and hides the slogan."""
         self.make()
         lst = self.api.get(f"{self.base}/templates/").json()["items"]
         self.assertEqual(len(lst), 8)
@@ -434,11 +493,13 @@ class TemplateAndUsageTests(Base):
             self.assertEqual(copy_guard.check_text(t["bubble"] + " " + t["caption"]), [])
 
     def test_user_text_with_a_claim_is_refused_in_a_template(self):
+        """آزمون: user text with a claim is refused in a template."""
         self.make()
         r = self.api.post(f"{self.base}/templates/tip/render/", {"bubble_text": "فقط ۱۰۰ هزار تومان"}, format="json")
         self.assertEqual(r.status_code, 422)
 
     def test_motion_scene_has_poses_text_and_valid_refs(self):
+        """آزمون: motion scene has poses text and valid refs."""
         self.put_persona()
         c = self.make()
         r = self.api.post(f"{self.base}/use/motion/", {"action": "point", "text": "این را ببین", "enter": "left", "side": "right"}, format="json")
@@ -453,6 +514,7 @@ class TemplateAndUsageTests(Base):
         self.assertEqual(c["id"], BrandCharacter.objects.get(store=self.store).pk)
 
     def test_motion_component_is_registered_and_its_sample_validates(self):
+        """آزمون: motion component is registered and its sample validates."""
         from apps.motion import components, specs
 
         comp = components.COMPONENTS["brand_character"]
@@ -461,6 +523,7 @@ class TemplateAndUsageTests(Base):
         self.assertEqual(spec["scenes"][0]["type"], "brand_character")
 
     def test_thumbnail_subject_is_a_transparent_bust_and_links_the_maker(self):
+        """آزمون: thumbnail subject is a transparent bust and links the maker."""
         self.put_persona()
         self.make()
         r = self.api.post(f"{self.base}/use/thumbnail/", {"pose": "thumbs_up"}, format="json").json()
@@ -469,6 +532,7 @@ class TemplateAndUsageTests(Base):
         self.assertEqual(r["title"], "با چغر چغر تر شو")
 
     def test_site_hero_binds_the_project_and_returns_block_props(self):
+        """آزمون: site hero binds the project and returns block props."""
         self.put_persona()
         self.make()
         r = self.api.post(f"{self.base}/use/site-hero/", {"project_slug": "chagher-site"}, format="json").json()
@@ -484,6 +548,7 @@ class TemplateAndUsageTests(Base):
         self.assertEqual(SiteBinding.objects.get(project_slug="chagher-site").store, self.store)
 
     def test_site_hero_imports_the_picture_into_the_project_media_and_the_block_renders_it(self):
+        """آزمون: site hero imports the picture into the project media and the block renders it."""
         from apps.projects.models import Project
 
         self.put_persona()
@@ -501,6 +566,7 @@ class TemplateAndUsageTests(Base):
         self.assertIn("brand_hero", BC.BLOCKS)
 
     def test_site_builder_brand_hero_block_exists_and_renders_the_character(self):
+        """آزمون: site builder brand hero block exists and renders the character."""
         from apps.projects.builder import catalog
 
         self.assertIn("brand_hero", catalog.BLOCKS)
@@ -517,6 +583,7 @@ class TemplateAndUsageTests(Base):
         self.assertIn("تیترِ آزمون", html)
 
     def test_director_overlay_has_five_transparent_stickers(self):
+        """آزمون: director overlay has five transparent stickers."""
         self.make()
         r = self.api.post(f"{self.base}/use/director/", {}, format="json").json()
         self.assertEqual([i["key"] for i in r["items"]], ["intro", "point", "explain", "ok", "outro"])
@@ -524,6 +591,7 @@ class TemplateAndUsageTests(Base):
             self.assertTrue(PhotoAsset.objects.get(pk=i["asset"]).has_alpha)
 
     def test_inbox_card_has_avatar_and_the_persona_greeting(self):
+        """آزمون: inbox card has avatar and the persona greeting."""
         self.assertFalse(self.api.get(f"{self.base}/use/inbox/").json()["enabled"])
         self.put_persona()
         self.make()
@@ -534,6 +602,7 @@ class TemplateAndUsageTests(Base):
         self.assertTrue(r["avatar"])
 
     def test_every_usage_surface_is_counted_and_listed(self):
+        """آزمون: every usage surface is counted and listed."""
         self.put_persona()
         self.make()
         self.api.post(f"{self.base}/use/motion/", {}, format="json")
@@ -548,19 +617,26 @@ class TemplateAndUsageTests(Base):
         self.assertTrue(all(i["active"] for i in u["injection"]))
 
     def test_use_without_a_character_is_a_clear_persian_error(self):
+        """آزمون: use without a character is a clear persian error."""
         r = self.api.post(f"{self.base}/use/motion/", {}, format="json")
         self.assertEqual(r.status_code, 400)
         self.assertIn("شخصیتِ دیداری", r.json()["error"]["message"])
 
 
 class AIRenderTests(Base):
+    """گروهِ آزمون‌های «رندرِ هوش مصنوعی» — 9 آزمون."""
     def _node(self, online=False, ready=True):
+        """گره. (داخلی)
+        ورودی: online = False، ready = True؛ خروجی: مقدارِ n.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNode؛ فراخوانی‌ها: objects.create.
+        """
         caps = {"comfyui": True, "kinds": ["brandchar.render", "comfy.profile"], "agent": "2.27", "comfy_profiles": ["flux-edit-balanced", "flux-product-balanced"],
                 "comfy_nodes": ["KSampler", "ApplyPulidFlux"], "brandchar": {"ready": ready}}
         n = ComputeNode.objects.create(name="gpu-bc", capabilities=caps, last_seen=timezone.now() if online else None)
         return n
 
     def test_no_registered_node_is_a_clear_persian_error_and_nothing_is_queued(self):
+        """آزمون: no registered node is a clear persian error and nothing is queued."""
         c = self.make()
         r = self.api.post(f"{self.base}/characters/{c['id']}/ai-render/", {"mode": "illustrated"}, format="json")
         self.assertEqual(r.status_code, 400)
@@ -568,6 +644,7 @@ class AIRenderTests(Base):
         self.assertEqual(ComputeJob.objects.count(), 0)
 
     def test_node_off_job_waits_in_the_durable_queue_with_a_persian_status(self):
+        """آزمون: node off job waits in the durable queue with a persian status."""
         self._node(online=False)
         c = self.make()
         r = self.api.post(f"{self.base}/characters/{c['id']}/ai-render/", {"mode": "3d", "pose": "wave", "extra": "پس‌زمینهٔ ساده"}, format="json")
@@ -590,6 +667,7 @@ class AIRenderTests(Base):
         self.assertEqual(jobs["node"]["profiles"], ["flux-edit-balanced", "flux-product-balanced"])
 
     def test_the_kind_is_routed_only_to_nodes_that_advertise_it_and_waits_when_not_ready(self):
+        """آزمون: the kind is routed only to nodes that advertise it and waits when not ready."""
         old = ComputeNode.objects.create(name="old", capabilities={"comfyui": True, "kinds": ["comfy.profile"], "agent": "2.26"}, last_seen=timezone.now())
         job = ComputeJob(kind="brandchar.render", payload={})
         self.assertTrue(C.kind_unsupported(old, job))
@@ -601,6 +679,7 @@ class AIRenderTests(Base):
         self.assertEqual(C.capability_for("brandchar.render"), "comfyui")
 
     def test_finished_job_becomes_an_asset_a_sticker_and_a_consistency_check(self):
+        """آزمون: finished job becomes an asset a sticker and a consistency check."""
         self._node(online=True)
         c = self.make(style="flat")
         row = self.api.post(f"{self.base}/characters/{c['id']}/ai-render/", {"mode": "illustrated"}, format="json").json()
@@ -632,6 +711,7 @@ class AIRenderTests(Base):
         self.assertEqual(PhotoAsset.objects.filter(source_ref__startswith="brandchar:").count(), 2)
 
     def test_a_drifting_ai_image_is_flagged(self):
+        """آزمون: a drifting ai image is flagged."""
         from . import selftest
 
         doc = selftest.chagher_doc("flat")
@@ -644,6 +724,7 @@ class AIRenderTests(Base):
         self.assertTrue(res["notes"])
 
     def test_failed_job_shows_the_error(self):
+        """آزمون: failed job shows the error."""
         self._node(online=True)
         c = self.make()
         row = self.api.post(f"{self.base}/characters/{c['id']}/ai-render/", {"mode": "illustrated"}, format="json").json()
@@ -653,6 +734,7 @@ class AIRenderTests(Base):
         self.assertIn("out of memory", jobs[0]["error"])
 
     def test_look_mode_uses_the_looks_library_and_refuses_unknown_looks(self):
+        """آزمون: look mode uses the looks library and refuses unknown looks."""
         self._node(online=False)
         c = self.make()
         from apps.looks import library
@@ -666,6 +748,7 @@ class AIRenderTests(Base):
         self.assertEqual(self.api.post(f"{self.base}/characters/{c['id']}/ai-render/", {"mode": "look"}, format="json").status_code, 400)
 
     def test_the_prompt_carries_the_identity_of_the_locked_character_only(self):
+        """آزمون: the prompt carries the identity of the locked character only."""
         c = self.make()
         p = ai_render.build_prompt(c["doc"], "illustrated")
         self.assertIn("cartoon", p["positive"])
@@ -673,6 +756,7 @@ class AIRenderTests(Base):
         self.assertIn("real person", p["negative"])
 
     def test_key_background_makes_the_plain_background_transparent_but_keeps_the_body(self):
+        """آزمون: key background makes the plain background transparent but keeps the body."""
         from PIL import ImageDraw
 
         im = Image.new("RGB", (200, 200), (236, 238, 242))
@@ -687,15 +771,23 @@ class DirectorToolTests(Base):
     """ابزارِ «شخصیتِ برند» در کارگردانِ ویدیو: ثبت شده، با شخصیتِ اصلی کار می‌کند، بدونِ شخصیت پیامِ فارسیِ روشن می‌دهد."""
 
     def _ctx(self):
+        """زمینه. (داخلی)
+        خروجی: نتیجهٔ Ctx.
+        مدل‌ها: PhotoAsset؛ فراخوانی‌ها: Ctx.
+        """
         from services.editing.director.spec import Ctx
 
         def describe(ref):
+            """توصیف. (تودرتو)
+            ورودی: ref؛ خروجی: dict با کلیدهای ref/title/kind/width/height/has_audio.
+            """
             a = PhotoAsset.objects.filter(pk=int(ref.split(":")[1]), store=self.store).first()
             return {"ref": ref, "title": a.title, "kind": "image", "width": a.width, "height": a.height, "has_audio": False, "duration": 0.0, "source": "photo"}
 
         return Ctx(describe=describe, store=self.store)
 
     def test_tool_is_registered_with_persian_title_and_params(self):
+        """آزمون: tool is registered with persian title and params."""
         from services.editing.director import tools
 
         t = tools.TOOLS["brand_character"]
@@ -704,6 +796,7 @@ class DirectorToolTests(Base):
         self.assertIn("brand_character", {x["tool"] for x in tools.catalogue_for_ui()})
 
     def test_the_tool_pins_a_transparent_sticker_of_the_primary_character(self):
+        """آزمون: the tool pins a transparent sticker of the primary character."""
         from services.editing.director import projectops as ops
         from services.editing.director.runner import apply_steps
 
@@ -719,6 +812,7 @@ class DirectorToolTests(Base):
         self.assertEqual(UsageEvent.objects.filter(store=self.store, surface="director").count(), 1)
 
     def test_without_a_character_the_step_fails_with_a_clear_message(self):
+        """آزمون: without a character the step fails with a clear message."""
         from services.editing.director import projectops as ops
         from services.editing.director.runner import apply_steps
 

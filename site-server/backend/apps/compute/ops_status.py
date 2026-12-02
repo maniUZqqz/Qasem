@@ -5,6 +5,12 @@
 
 هیچ‌چیزِ این‌جا چیزی را نمی‌نویسد یا اجرا نمی‌کند؛ فایلِ نبود/خراب ⇒ «هنوز نیست»، نه خطا.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: backup_dir، test_report_path، backup_status، current_version، outdated، test_status، maybe_rerun_red،
+# ops_status
+# وابسته به: common، common.versioning
+# توسط: compute.tasks، compute.views_ops
+# آزمون‌ها: compute.tests_deferred_e، compute.tests_ops_status
 from __future__ import annotations
 
 import json
@@ -27,15 +33,26 @@ RUNNING_STALE_HOURS = 8  # نشانهٔ «در حالِ اجرا» که قدیم
 
 
 def backup_dir() -> Path:
+    """پشتیبان‌گیریِ پوشه.
+    خروجی: Path.
+    برمی‌گرداند: Path (os.getenv ('NM_BACKUP_DIR', '/root/backups/nm-daily'))
+    """
     return Path(os.getenv("NM_BACKUP_DIR", "/root/backups/nm-daily"))
 
 
 def test_report_path() -> Path:
+    """آزمونِ مسیرِ گزارش.
+    خروجی: Path.
+    """
     base = getattr(settings, "NM_DATA_DIR", None) or Path(settings.MEDIA_ROOT).parent
     return Path(base) / "test-report.json"
 
 
 def _read_json(path: Path):
+    """خواندنِ JSON. (داخلی)
+    ورودی: path: Path.
+    فراخوانی‌ها: path.read_text.
+    """
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -44,6 +61,10 @@ def _read_json(path: Path):
 
 
 def _age_hours(iso: str | None) -> float | None:
+    """ساعت‌های سن. (داخلی)
+    ورودی: iso: str | None؛ خروجی: float | None.
+    فراخوانی‌ها: datetime.fromisoformat.
+    """
     if not iso:
         return None
     try:
@@ -56,6 +77,10 @@ def _age_hours(iso: str | None) -> float | None:
 
 
 def backup_status() -> dict:
+    """پشتیبان‌گیریِ وضعیت.
+    خروجی: dict.
+    فراخوانی‌ها: _read_json، _age_hours، backup_dir.
+    """
     data = _read_json(backup_dir() / "status.json")
     if not data:
         return {"present": False, "state": "missing"}
@@ -70,6 +95,10 @@ def backup_status() -> dict:
 
 
 def _running() -> dict | None:
+    """در حال اجرا. (داخلی)
+    خروجی: dict | None.
+    فراخوانی‌ها: with_name، _read_json، test_report_path، path.stat.
+    """
     path = test_report_path().with_name("test-report.json.running")
     try:
         if time.time() - path.stat().st_mtime > RUNNING_STALE_HOURS * 3600:
@@ -81,6 +110,10 @@ def _running() -> dict | None:
 
 
 def current_version() -> str:
+    """نسخهٔ جاری.
+    خروجی: str.
+    فراخوانی‌ها: versioning.read_version.
+    """
     try:
         from apps.common import versioning
 
@@ -90,6 +123,9 @@ def current_version() -> str:
 
 
 def _red_apps(data: dict) -> list[dict]:
+    """اپ‌های قرمز. (داخلی)
+    ورودی: data: dict؛ خروجی: list[dict].
+    """
     apps = [a for a in (data.get("apps") or []) if isinstance(a, dict) and not a.get("ok", True)]
     ver = str(data.get("version") or "")
     for a in apps:
@@ -110,6 +146,10 @@ def outdated(data: dict, cur: str | None = None) -> bool:
 
 
 def test_status() -> dict:
+    """آزمونِ وضعیت.
+    خروجی: dict.
+    فراخوانی‌ها: _running، _read_json، _age_hours، current_version، test_report_path، outdated.
+    """
     running = _running()
     data = _read_json(test_report_path())
     if not data:
@@ -134,6 +174,10 @@ def test_status() -> dict:
 # ───────────────────────────── اجرای دوبارهٔ خودکارِ اپ‌های قرمزِ «نسخهٔ قدیمی»
 
 def _rerun_path() -> Path:
+    """اجرای دوباره‌یِ مسیر. (داخلی)
+    خروجی: Path.
+    برمی‌گرداند: test_report_path ().with_name ('test-rerun.json')
+    """
     return test_report_path().with_name("test-rerun.json")
 
 
@@ -189,4 +233,8 @@ def maybe_rerun_red(now: float | None = None) -> dict:
 
 
 def ops_status() -> dict:
+    """وضعیتِ عملیات.
+    خروجی: dict.
+    برمی‌گرداند: {'backup': backup_status (), 'tests': test_status ()}
+    """
     return {"backup": backup_status(), "tests": test_status()}

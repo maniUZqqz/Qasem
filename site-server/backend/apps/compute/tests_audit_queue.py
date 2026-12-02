@@ -1,6 +1,11 @@
 # -*- coding: utf-8 -*-
 """ممیزیِ کیفیتِ صفِ پردازش (۱۴۰۵/۰۸/۲۴): آزمونِ خودکار هرگز جلوتر از کارِ مالک نیست، کارِ بی‌صاحبِ فراموش‌شده می‌میرد و شمارش‌ها را باد نمی‌کند،
 تاریخِ نامعتبر ۴۰۰ است نه ۵۰۰، و خطای ساختنِ پاسخِ heartbeat بی‌صدا قورت داده نمی‌شود."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: SystemPriorityTests، UnownedTtlTests، HeaderCountTests، BackgroundJobsCountTests، RunnerScopeTests،
+# HeavyHoldTests، ParseDateTests، HeartbeatErrorTests
+# وابسته به: compute.api، compute.autopilot، compute.models، compute.park، compute.queue، compute.sched،
+# compute.selftests و 5 مورد دیگر
 from datetime import timedelta
 from unittest import mock
 
@@ -26,7 +31,9 @@ def age(job, **delta):
 
 
 class SystemPriorityTests(_Base):
+    """گروهِ آزمون‌های «priority سیستم» — 9 آزمون."""
     def test_selftest_jobs_always_get_the_system_priority_whatever_the_spec_says(self):
+        """آزمون: selftest jobs always get the system priority whatever the spec says."""
         for origin, asked in (("selftest", 15), ("selftest-thumbbg", 40), ("selftest", 5)):
             j = self.job("ollama.generate", origin=origin, priority=asked, payload={"o": origin, "p": asked})
             self.assertEqual(j.priority, SV.SYSTEM_PRIORITY, (origin, asked))
@@ -35,9 +42,11 @@ class SystemPriorityTests(_Base):
         self.assertGreater(SV.SYSTEM_PRIORITY, 100, "above every user number (60-100)")
 
     def test_the_spec_default_is_already_behind_the_user(self):
+        """آزمون: the spec default is already behind the user."""
         self.assertEqual(Spec("echo").priority, SV.SYSTEM_PRIORITY)
 
     def test_every_self_test_origin_counts_as_system(self):
+        """آزمون: every self test origin counts as system."""
         for origin in ("selftest", "selftest-thumbbg", "selftest-thumbbg-central", "multiangle-selftest"):
             self.assertTrue(SV.is_system_origin(origin), origin)
         for origin in ("panel", "photoedit", "thumbbg", "multiangle", "", None, "downloads"):
@@ -47,6 +56,7 @@ class SystemPriorityTests(_Base):
         self.assertEqual(ComputeJob.objects.filter(SV.system_origin_q()).count(), 1)
 
     def test_a_user_job_beats_ready_tests_even_when_the_tests_were_queued_first(self):
+        """آزمون: a user job beats ready tests even when the tests were queued first."""
         tests = [self.job("ollama.generate", origin="selftest", priority=15, payload={"t": i}) for i in range(4)]
         for t in tests:
             age(t, minutes=5)
@@ -54,11 +64,13 @@ class SystemPriorityTests(_Base):
         self.assertEqual(SV.claim(self.node).pk, user.pk)
 
     def test_with_no_user_job_a_test_runs(self):
+        """آزمون: with no user job a test runs."""
         t = self.job("ollama.generate", origin="selftest", priority=15)
         age(t, minutes=5)
         self.assertEqual(SV.claim(self.node).pk, t.pk)
 
     def test_a_test_waits_a_quiet_minute_after_a_user_job_finished(self):
+        """آزمون: a test waits a quiet minute after a user job finished."""
         t = self.job("ollama.generate", origin="selftest", priority=15, payload={"t": 1})
         age(t, minutes=5)
         done = self.job("ollama.generate", payload={"u": 1})
@@ -68,6 +80,7 @@ class SystemPriorityTests(_Base):
         self.assertEqual(SV.claim(self.node).pk, t.pk)
 
     def test_an_aged_test_is_released_once_per_window_even_with_user_jobs_waiting(self):
+        """آزمون: an aged test is released once per window even with user jobs waiting."""
         t1 = age(self.job("ollama.generate", origin="selftest", priority=15, payload={"t": 1}), seconds=SV.SYSTEM_AGING_S + 60)
         t2 = age(self.job("ollama.generate", origin="selftest", priority=15, payload={"t": 2}), seconds=SV.SYSTEM_AGING_S + 120)
         users = [self.job("ollama.generate", priority=100, payload={"u": i}) for i in range(3)]
@@ -79,10 +92,14 @@ class SystemPriorityTests(_Base):
         self.assertNotEqual(second.pk, t1.pk)
 
     def test_the_light_lane_still_gets_the_cheap_tests(self):
+        """آزمون: the light lane still gets the cheap tests."""
         echo = self.job("echo", origin="selftest", priority=15, payload={"e": 1})
         self.assertEqual(SV.claim(self.node, lane="light").pk, echo.pk)
 
     def test_system_and_user_jobs_are_read_separately_so_200_user_jobs_do_not_hide_an_aged_test(self):
+        """آزمون: system and user jobs are read separately so 200 user jobs do not hide an aged
+        test.
+        """
         t = age(self.job("ollama.generate", origin="selftest", priority=15, payload={"t": 1}), seconds=SV.SYSTEM_AGING_S + 60)
         for i in range(210):
             SV.enqueue("ollama.generate", {"u": i}, dedupe=False, require_online=False, priority=100)
@@ -90,7 +107,9 @@ class SystemPriorityTests(_Base):
 
 
 class UnownedTtlTests(_Base):
+    """گروهِ آزمون‌های «عمر مفیدِ بی‌صاحب» — 6 آزمون."""
     def test_a_forgotten_panel_test_dies_after_a_day_with_a_persian_note(self):
+        """آزمون: a forgotten panel test dies after a day with a persian note."""
         old = age(self.job("echo", origin="panel", payload={"o": 1}), hours=25)
         fresh = age(self.job("echo", origin="panel", payload={"o": 2}), hours=3)
         self.assertEqual(SV.expire_overdue(force=True), 1)
@@ -102,6 +121,7 @@ class UnownedTtlTests(_Base):
         self.assertEqual(fresh.state, "QUEUED")
 
     def test_other_store_less_jobs_live_seven_days(self):
+        """آزمون: other store less jobs live seven days."""
         a = age(self.job("ollama.pull", origin="ai_models", payload={"tag": "x"}), days=6)
         b = age(self.job("ollama.pull", origin="ai_models", payload={"tag": "y"}), days=8)
         SV.expire_overdue(force=True)
@@ -111,12 +131,14 @@ class UnownedTtlTests(_Base):
         self.assertIn("۷ روز", b.error)
 
     def test_an_old_selftest_leftover_dies_after_a_day(self):
+        """آزمون: an old selftest leftover dies after a day."""
         j = age(self.job("comfy.graph", origin="selftest-thumbbg", priority=40, payload={"g": 1}), hours=30)
         SV.expire_overdue(force=True)
         j.refresh_from_db()
         self.assertEqual(j.state, "CANCELLED")
 
     def test_a_job_somebody_waits_for_never_expires(self):
+        """آزمون: a job somebody waits for never expires."""
         from apps.stores.models import Store
 
         user = get_user_model().objects.create_user("owner-ttl", password="x")
@@ -132,6 +154,7 @@ class UnownedTtlTests(_Base):
         self.assertEqual((j.state, k.state), ("QUEUED", "QUEUED"), "a store job or a job with an owner stays in the durable queue")
 
     def test_a_scheduled_download_waits_for_its_own_time(self):
+        """آزمون: a scheduled download waits for its own time."""
         later = timezone.now() + timedelta(days=2)
         j = self.job("node.models", origin="downloads", payload={"p": 1}, not_before=later)
         ComputeJob.objects.filter(pk=j.pk).update(created_at=timezone.now() - timedelta(days=9), queued_at=timezone.now() - timedelta(days=9))
@@ -140,6 +163,7 @@ class UnownedTtlTests(_Base):
         self.assertEqual(j.state, "QUEUED")
 
     def test_parked_placeholders_are_not_touched(self):
+        """آزمون: parked placeholders are not touched."""
         ph = ComputeJob.objects.create(kind=park.PARK_KIND, payload={"capability": "ollama"}, origin="park", state="QUEUED", queued_at=timezone.now() - timedelta(days=30))
         SV.expire_overdue(force=True)
         ph.refresh_from_db()
@@ -147,7 +171,9 @@ class UnownedTtlTests(_Base):
 
 
 class HeaderCountTests(_Base):
+    """گروهِ آزمون‌های «تعدادِ هدر» — 5 آزمون."""
     def test_the_header_counts_only_real_demand(self):
+        """آزمون: the header counts only real demand."""
         real = self.job("photo.edit", payload={"r": 1})
         stale = age(self.job("photo.edit", origin="panel", payload={"s": 1}), days=5)
         test = self.job("ollama.generate", origin="selftest", priority=15, payload={"t": 1})
@@ -162,17 +188,20 @@ class HeaderCountTests(_Base):
             self.assertEqual(j.state, "QUEUED")
 
     def test_a_store_less_job_is_real_demand_until_it_is_three_days_old(self):
+        """آزمون: a store less job is real demand until it is three days old."""
         self.job("photo.edit", origin="panel", payload={"r": 1})
         age(self.job("photo.edit", origin="panel", payload={"r": 2}), days=2)
         self.assertEqual(QV.summary()["waiting"], 2)
 
     def test_a_job_somebody_owns_stays_counted_however_old(self):
+        """آزمون: a job somebody owns stays counted however old."""
         j = self.job("photo.edit", payload={"o": 1})
         ComputeJob.objects.filter(pk=j.pk).update(job_ref=77)
         age(j, days=10)
         self.assertEqual(QV.summary()["waiting"], 1)
 
     def test_old_waiting_rows_carry_the_stale_flag_for_the_badge(self):
+        """آزمون: old waiting rows carry the stale flag for the badge."""
         j = age(self.job("photo.edit", origin="panel", payload={"r": 1}), days=4)
         k = self.job("ollama.generate", origin="selftest", priority=15, payload={"t": 1})
         rows = {r["uid"]: r for r in QV.listing(state="waiting")["jobs"]}
@@ -182,6 +211,7 @@ class HeaderCountTests(_Base):
         self.assertFalse(rows[str(j.uid)]["system"])
 
     def test_free_slots_ignore_tests_and_old_leftovers_but_count_a_running_test(self):
+        """آزمون: free slots ignore tests and old leftovers but count a running test."""
         for i in range(2):
             self.job("ollama.generate", origin="selftest", priority=15, payload={"t": i})
         age(self.job("ollama.generate", origin="panel", payload={"old": 1}), days=6)
@@ -199,9 +229,13 @@ class BackgroundJobsCountTests(_Base):
     (origin «looksample»، بی‌فروشگاه) هم شمرده می‌شد؛ و صفحهٔ صف «منتظر ۲۳» می‌نوشت. حالا یک تعریف برای هر دو."""
 
     def sample(self, n=3, kind="comfy.graph"):
+        """نمونه.
+        ورودی: n = 3، kind = «comfy.graph»؛ خروجی: list.
+        """
         return [self.job(kind, origin="looksample", payload={"look": i}) for i in range(n)]
 
     def test_look_samples_are_background_not_demand(self):
+        """آزمون: look samples are background not demand."""
         self.assertTrue(SV.is_background_origin("looksample"))
         self.assertFalse(SV.is_background_origin("looksample", store_id=5), "a sample somebody's store owns is real demand")
         for origin in ("panel", "photoedit", "thumbbg", "", None, "selftest"):
@@ -212,6 +246,7 @@ class BackgroundJobsCountTests(_Base):
         self.assertEqual(ComputeJob.objects.filter(SV.demand_excluded_q()).count(), 2)
 
     def test_header_and_queue_page_use_the_same_definition(self):
+        """آزمون: header and queue page use the same definition."""
         real = [self.job("photo.edit", payload={"r": i}) for i in range(2)]
         self.sample(3)
         self.job("ollama.generate", origin="selftest", priority=15, payload={"t": 1})
@@ -234,6 +269,7 @@ class BackgroundJobsCountTests(_Base):
         self.assertEqual(SV.summary()["queued"], 2, "the compute page card agrees too")
 
     def test_rows_carry_the_background_flag(self):
+        """آزمون: rows carry the background flag."""
         samples = self.sample(1)
         real = self.job("photo.edit", payload={"r": 1})
         rows = {r["uid"]: r for r in QV.listing(state="waiting")["jobs"]}
@@ -242,6 +278,7 @@ class BackgroundJobsCountTests(_Base):
         self.assertFalse(rows[str(real.uid)]["background"])
 
     def test_only_samples_waiting_means_nothing_real_is_waiting(self):
+        """آزمون: only samples waiting means nothing real is waiting."""
         self.sample(4)
         s = QV.summary()
         self.assertEqual((s["waiting"], s["background"]), (0, 4))
@@ -249,10 +286,12 @@ class BackgroundJobsCountTests(_Base):
         self.assertEqual(QV.counts()["waiting"], 0)
 
     def test_samples_do_not_eat_the_free_slots(self):
+        """آزمون: samples do not eat the free slots."""
         self.sample(3, kind="ollama.generate")
         self.assertEqual(park._free_slots("ollama", {}), 1, "one slot, background samples are no demand")
 
     def test_the_api_exposes_the_split(self):
+        """آزمون: the api exposes the split."""
         staff = get_user_model().objects.create_user("q-staff", "q@x.io", "pw", is_staff=True)
         c = APIClient()
         c.force_authenticate(staff)
@@ -270,6 +309,7 @@ class RunnerScopeTests(_Base):
     FILES_A = {"ollama_jobs.py": "aa", "edit_jobs.py": "e1", "edit_render.py": "e2", "photo_matting.py": "pm", "agent.py": "ag1"}
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         super().setUp()
         self.files = dict(self.FILES_A)
         p = mock.patch.object(scope, "manifest_files", side_effect=lambda: dict(self.files))
@@ -277,14 +317,21 @@ class RunnerScopeTests(_Base):
         self.addCleanup(p.stop)
 
     def keys(self, run):
+        """کلیدها.
+        ورودی: run؛ خروجی: set.
+        """
         return {r.key for r in run.results.all()}
 
     def finish_all_passed(self, run):
+        """پایانِ passed all.
+        ورودی: run.
+        """
         run.results.update(state="PASSED")
         run.state = "FINISHED"
         run.save()
 
     def test_the_first_run_after_a_version_is_full_and_the_next_in_a_day_is_quick(self):
+        """آزمون: the first run after a version is full and the next in a day is quick."""
         first = runner.start_run(self.node, "version")
         self.assertEqual(first.trigger, "version")
         self.assertGreater(len(self.keys(first)), 15)
@@ -300,6 +347,7 @@ class RunnerScopeTests(_Base):
         self.assertLess(len(keys), len(self.keys(first)) / 2)
 
     def test_a_quick_run_adds_the_features_whose_own_files_changed(self):
+        """آزمون: a quick run adds the features whose own files changed."""
         first = runner.start_run(self.node, "version")
         self.finish_all_passed(first)
         for r in first.results.filter(key__in=["edit_render", "ollama_text", "matting"]):
@@ -313,6 +361,7 @@ class RunnerScopeTests(_Base):
         self.assertNotIn("ollama_text", keys)
 
     def test_a_feature_that_never_passed_is_included_in_a_quick_run(self):
+        """آزمون: a feature that never passed is included in a quick run."""
         first = runner.start_run(self.node, "version")
         first.results.update(state="PASSED")
         first.results.filter(key="matting").update(state="FAILED")
@@ -322,6 +371,9 @@ class RunnerScopeTests(_Base):
         self.assertIn("matting", self.keys(quick))
 
     def test_a_test_that_failed_last_time_is_retested_in_the_quick_run_even_without_a_file_of_its_own(self):
+        """آزمون: a test that failed last time is retested in the quick run even without a file of
+        its own.
+        """
         first = runner.start_run(self.node, "version")
         first.results.update(state="PASSED")
         first.results.filter(key="comfy_flux").update(state="FAILED")
@@ -334,12 +386,14 @@ class RunnerScopeTests(_Base):
         self.assertIn("رد شده بود", quick.note)
 
     def test_an_aborted_run_does_not_count_as_the_daily_full_run(self):
+        """آزمون: an aborted run does not count as the daily full run."""
         first = runner.start_run(self.node, "version")
         first.state = "ABORTED"
         first.save()
         self.assertEqual(scope.version_scope(self.node), "full")
 
     def test_the_manual_button_always_runs_everything(self):
+        """آزمون: the manual button always runs everything."""
         first = runner.start_run(self.node, "version")
         self.finish_all_passed(first)
         manual = runner.start_run(self.node, "manual", "owner")
@@ -347,6 +401,7 @@ class RunnerScopeTests(_Base):
         self.assertEqual(self.keys(manual), self.keys(first))
 
     def test_three_packages_in_a_few_hours_run_the_full_suite_once(self):
+        """آزمون: three packages in a few hours run the full suite once."""
         runs = []
         for code in ("a", "b", "c"):
             self.node.capabilities = {**self.node.capabilities, "code": {"version": "2.11", "id": code * 20}}
@@ -357,6 +412,9 @@ class RunnerScopeTests(_Base):
         self.assertEqual([r.trigger for r in runs], ["version", "quick", "quick"])
 
     def test_coming_back_online_is_full_the_first_time_and_quick_when_a_full_run_just_happened(self):
+        """آزمون: coming back online is full the first time and quick when a full run just
+        happened.
+        """
         # «سرور بعد از قطعی دوباره روشن شد» (autopilot.note_presence) همان سقفِ «یک اجرای کامل در روز» را دارد
         from .models import SelfTestRun
 
@@ -374,6 +432,7 @@ class RunnerScopeTests(_Base):
         self.assertEqual(third.trigger, "online", "a day later the node is tested in full again")
 
     def test_the_nightly_run_is_skipped_when_a_full_run_just_happened_and_runs_otherwise(self):
+        """آزمون: the nightly run is skipped when a full run just happened and runs otherwise."""
         from . import autopilot
         from .models import ComputeSettings
 
@@ -397,7 +456,9 @@ class RunnerScopeTests(_Base):
 
 
 class HeavyHoldTests(_Base):
+    """گروهِ آزمون‌های «hold heavy» — 7 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         super().setUp()
         # a node that has everything the tests need (the same report SelfTestRunTests builds), so no test is skipped for a missing model
         self.node.capabilities.update({
@@ -410,6 +471,7 @@ class HeavyHoldTests(_Base):
         self.node.save()
 
     def test_which_tests_are_heavy(self):
+        """آزمون: which tests are heavy."""
         from .selftests import REGISTRY, load_all
 
         load_all()
@@ -419,9 +481,13 @@ class HeavyHoldTests(_Base):
             self.assertFalse(scope.is_heavy(REGISTRY[key]), key)
 
     def make_run(self, only):
+        """ساختِ اجرا.
+        ورودی: only؛ خروجی: نتیجهٔ start_run.
+        """
         return runner.start_run(self.node, "manual", only=only)
 
     def test_a_heavy_test_waits_while_a_user_job_is_on_the_node_then_goes(self):
+        """آزمون: a heavy test waits while a user job is on the node then goes."""
         user = self.job("ollama.generate", payload={"u": 1})
         run = self.make_run(["ollama_vision"])
         r = run.results.get(key="ollama_vision")
@@ -435,6 +501,7 @@ class HeavyHoldTests(_Base):
         self.assertTrue(ComputeJob.objects.filter(origin="selftest", kind="ollama.generate").exists())
 
     def test_a_heavy_test_does_not_wait_forever(self):
+        """آزمون: a heavy test does not wait forever."""
         self.job("ollama.generate", payload={"u": 1})
         run = self.make_run(["ollama_vision"])
         r = run.results.get(key="ollama_vision")
@@ -447,6 +514,7 @@ class HeavyHoldTests(_Base):
         self.assertEqual(ComputeJob.objects.get(origin="selftest", kind="ollama.generate").priority, SV.SYSTEM_PRIORITY)
 
     def test_a_job_scheduled_for_later_or_a_download_is_not_demand_now(self):
+        """آزمون: a job scheduled for later or a download is not demand now."""
         self.job("ollama.generate", payload={"later": 1}, not_before=timezone.now() + timedelta(hours=5))
         self.job("ollama.pull", payload={"tag": "x"})
         self.assertEqual(scope.user_work_reason(self.node), "")
@@ -454,12 +522,14 @@ class HeavyHoldTests(_Base):
         self.assertIn("۱ کار", scope.user_work_reason(self.node))
 
     def test_the_cheap_tests_never_wait_for_the_owner(self):
+        """آزمون: the cheap tests never wait for the owner."""
         self.job("ollama.generate", payload={"u": 1})
         run = self.make_run(["echo"])
         r = run.results.get(key="echo")
         self.assertIn(r.state, ("QUEUED", "RUNNING"), r.detail)
 
     def test_a_test_queued_behind_the_owners_job_is_not_failed_as_stuck(self):
+        """آزمون: a test queued behind the owners job is not failed as stuck."""
         run = self.make_run(["echo"])
         r = run.results.get(key="echo")
         job = ComputeJob.objects.get(uid=r.job_uid)
@@ -474,6 +544,7 @@ class HeavyHoldTests(_Base):
         self.assertEqual(job.state, "QUEUED")
 
     def test_a_test_that_queued_long_ago_but_ran_briefly_is_not_cancelled_for_the_wait(self):
+        """آزمون: a test that queued long ago but ran briefly is not cancelled for the wait."""
         run = self.make_run(["echo"])
         r = run.results.get(key="echo")
         job = ComputeJob.objects.get(uid=r.job_uid)
@@ -485,13 +556,16 @@ class HeavyHoldTests(_Base):
 
 
 class ParseDateTests(_Base):
+    """گروهِ آزمون‌های «date تجزیه» — 3 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         super().setUp()
         self.staff = get_user_model().objects.create_user("staff-q", password="x", is_staff=True)
         self.c = APIClient()
         self.c.force_authenticate(self.staff)
 
     def test_a_well_formed_but_impossible_date_is_a_400_with_a_persian_message(self):
+        """آزمون: a well formed but impossible date is a 400 with a persian message."""
         for bad in ("2026-13-45", "2026-11-14T99:00", "2026-02-30"):
             for field in ("since", "until"):
                 r = self.c.get("/api/v1/compute/queue/", {field: bad})
@@ -499,11 +573,13 @@ class ParseDateTests(_Base):
                 self.assertIn("تاریخ نامعتبر", str(r.json()[field]))
 
     def test_garbage_is_ignored_and_a_good_date_still_filters(self):
+        """آزمون: garbage is ignored and a good date still filters."""
         self.assertEqual(self.c.get("/api/v1/compute/queue/", {"since": "garbage"}).status_code, 200)
         self.assertEqual(self.c.get("/api/v1/compute/queue/", {"since": "2026-11-01", "until": "2026-11-30T10:00"}).status_code, 200)
         self.assertEqual(self.c.get("/api/v1/compute/queue/").status_code, 200)
 
     def test_the_report_endpoint_keeps_its_own_400(self):
+        """آزمون: the report endpoint keeps its own 400."""
         self.assertEqual(self.c.get("/api/v1/compute/report/", {"from": "2026-13-45"}).status_code, 400)
 
 
@@ -511,6 +587,7 @@ class HeartbeatErrorTests(_Base):
     """هر بخشِ پاسخِ heartbeat که خطا بدهد: پاسخ ۲۰۰ می‌ماند، خطا در لاگ می‌آید، در پاسخ و روی کارتِ گره دیده می‌شود."""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         super().setUp()
         self.node = ComputeNode.objects.get(pk=self.node.pk)
         self.c = APIClient()
@@ -526,6 +603,7 @@ class HeartbeatErrorTests(_Base):
     ]
 
     def test_each_block_that_raises_still_answers_200_with_the_error(self):
+        """آزمون: each block that raises still answers 200 with the error."""
         for target, title in self.BLOCKS:
             compute_api._CTL_LOGGED.clear()
             with mock.patch(target, side_effect=RuntimeError("boom-" + title)):
@@ -544,6 +622,7 @@ class HeartbeatErrorTests(_Base):
             self.assertIn(title, compute_api.node_json(self.node)["site_errors"][0])
 
     def test_the_other_parts_of_the_answer_survive_one_failing_block(self):
+        """آزمون: the other parts of the answer survive one failing block."""
         with mock.patch("apps.compute.auto_models.control_block", side_effect=RuntimeError("x")):
             body = self.hb().json()
         self.assertIn("desired", body)
@@ -551,6 +630,7 @@ class HeartbeatErrorTests(_Base):
         self.assertNotIn("models_auto", body)
 
     def test_a_healthy_heartbeat_has_no_error_and_clears_the_card(self):
+        """آزمون: a healthy heartbeat has no error and clears the card."""
         with mock.patch("apps.compute.schedule.control_block", side_effect=RuntimeError("x")):
             self.hb()
         self.node.refresh_from_db()
@@ -562,6 +642,7 @@ class HeartbeatErrorTests(_Base):
         self.assertEqual(compute_api.node_json(self.node)["site_errors"], [])
 
     def test_the_error_is_logged_once_not_every_heartbeat(self):
+        """آزمون: the error is logged once not every heartbeat."""
         with mock.patch("apps.compute.commands.pending_for", side_effect=RuntimeError("same")):
             with self.assertLogs("apps.compute.api", level="WARNING") as logs:
                 for _ in range(5):
@@ -569,6 +650,7 @@ class HeartbeatErrorTests(_Base):
         self.assertEqual(len([line for line in logs.output if "heartbeat answer" in line]), 1)
 
     def test_the_site_error_survives_the_next_heartbeat_without_extra_writes(self):
+        """آزمون: the site error survives the next heartbeat without extra writes."""
         with mock.patch("apps.compute.schedule.control_block", side_effect=RuntimeError("x")):
             self.hb()
             self.node.refresh_from_db()
@@ -578,6 +660,7 @@ class HeartbeatErrorTests(_Base):
         self.assertEqual(self.node.capabilities["site_errors"], first)
 
     def test_the_claim_answer_also_survives_a_failing_block(self):
+        """آزمون: the claim answer also survives a failing block."""
         with mock.patch("apps.compute.auto_models.control_block", side_effect=RuntimeError("x")):
             r = self.c.post("/api/v1/compute/claim/", {}, format="json", HTTP_AUTHORIZATION="Node " + self.node.token)
         self.assertEqual(r.status_code, 200)
@@ -585,6 +668,7 @@ class HeartbeatErrorTests(_Base):
         self.assertIn("control_error", r.json())
 
     def test_a_failing_pull_completion_hook_is_logged_not_swallowed(self):
+        """آزمون: a failing pull completion hook is logged not swallowed."""
         job = SV.enqueue("ollama.pull", {"tag": "qwen3:8b"}, dedupe=False, require_online=False, node=self.node.name, origin="ai_models")
         ComputeJob.objects.filter(pk=job.pk).update(state=ComputeJob.State.RUNNING, node=self.node, claimed_at=timezone.now())
         with mock.patch("services.ai.model_pull.pull_completed", side_effect=RuntimeError("hook")):

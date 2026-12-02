@@ -3,6 +3,14 @@
 رندر (``render.py``) خالص است؛ این‌جا همه‌چیزِ وابسته به Django و فایل است: خواندنِ عکس‌ها (کتابخانهٔ ادیتورِ عکس)، رنگ و لوگوی برند،
 برشِ سوژه (``cutout``)، پس‌زمینهٔ هوش مصنوعی (``aibg``) و فایل‌های خروجی زیرِ ``MEDIA_ROOT/thumbs/``.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: ThumbError، brand_kit، prepare_inputs، render_spec، clean، preview، variation_plan، default_title،
+# render_thumbnail و 18 مورد دیگر
+# وابسته به: photoedit، photoedit.brand، photoedit.models، photoedit.ops، photoedit.psd، photoedit.services،
+# products.models و 13 مورد دیگر
+# توسط: mascot.management.commands.mascot_demo، mascot.services، mktplan.producers، mktplan.runner، thumbs.ideation،
+# thumbs.management.commands.thumbs_demo، thumbs.tasks و 1 مورد دیگر
+# آزمون‌ها: mascot.tests_integration، thumbs.tests_aibg، thumbs.tests_api، thumbs.tests_fixes و 1 مورد دیگر
 from __future__ import annotations
 
 import base64
@@ -52,6 +60,10 @@ class ThumbError(Exception):
 # ───────────────────────────── برند و ورودی‌ها
 
 def brand_kit(store) -> dict:
+    """کیتِ برند.
+    ورودی: store؛ خروجی: dict.
+    فراخوانی‌ها: palette.brand_colors_of، photo_brand.effective، _logo_path.
+    """
     kit = photo_brand.effective(store, None) or {}
     colors = palette.brand_colors_of(store.colors, kit.get("colors"))
     return {"colors": colors, "heading_font": kit.get("heading_font") or "", "tone": kit.get("tone") or "", "kit": kit,
@@ -59,6 +71,10 @@ def brand_kit(store) -> dict:
 
 
 def _logo_path(store, kit=None) -> Path | None:
+    """مسیرِ لوگو. (داخلی)
+    ورودی: store، kit = None؛ خروجی: Path | None.
+    فراخوانی‌ها: photo_brand.logo_asset، photo._store_logo، photo.abs_path.
+    """
     logo = photo_brand.logo_asset(store, kit)
     if logo is not None:
         p = photo.abs_path(logo.original)
@@ -70,6 +86,9 @@ def _logo_path(store, kit=None) -> Path | None:
 
 
 def _asset(store, asset_id) -> PhotoAsset | None:
+    """دارایی. (داخلی)
+    ورودی: store، asset_id؛ خروجی: PhotoAsset | None.
+    """
     if not asset_id:
         return None
     return PhotoAsset.objects.filter(store=store, pk=asset_id).first()
@@ -128,6 +147,11 @@ def prepare_inputs(store, spec: dict, *, allow_matting: bool = True) -> tuple[R.
 
 def render_spec(store, spec: dict, *, scale: float = 1.0, keep_layers: bool = False, allow_matting: bool = True, guides: bool | None = None
                 ) -> tuple[R.RenderResult, list[str]]:
+    """رندرِ مشخصات.
+    ورودی: store، spec: dict، scale: float = 1.0، keep_layers: bool = False، allow_matting: bool
+    = True، guides: bool | None = None؛ خروجی: tuple[R.RenderResult, list[str]].
+    فراخوانی‌ها: prepare_inputs، R.render، copy.deepcopy.
+    """
     inp, notes = prepare_inputs(store, spec, allow_matting=allow_matting)
     eff = spec
     if spec["background"]["kind"] in ("photo", "ai") and inp.background is None:
@@ -138,6 +162,10 @@ def render_spec(store, spec: dict, *, scale: float = 1.0, keep_layers: bool = Fa
 
 
 def clean(raw) -> dict:
+    """پاک‌سازی.
+    ورودی: raw؛ خروجی: dict.
+    خطا: ThumbError؛ فراخوانی‌ها: R.clean_spec، ThumbError.
+    """
     try:
         return R.clean_spec(raw, STYLES)
     except R.SpecError as exc:
@@ -147,6 +175,11 @@ def clean(raw) -> dict:
 # ───────────────────────────── پیش‌نمایش
 
 def preview(store, raw_spec) -> dict:
+    """پیش‌نمایش.
+    ورودی: store، raw_spec؛ خروجی: dict.
+    خطا: ThumbError؛ فراخوانی‌ها: clean، R.to_jpeg_bytes، _render_slots.acquire، ThumbError،
+    render_spec، _render_slots.release.
+    """
     spec = clean(raw_spec)
     fmt = F.get(spec["format"])
     scale = min(1.0, PREVIEW_WIDTH / fmt.w)
@@ -175,6 +208,10 @@ MOOD_ALTS = {
 
 
 def _font_fa(key: str) -> str:
+    """فونت (فارسی). (داخلی)
+    ورودی: key: str؛ خروجی: str.
+    برمی‌گرداند: typo.FONT_CHOICES[key][0].split (' — ')[0]
+    """
     return typo.FONT_CHOICES[key][0].split(" — ")[0]
 
 
@@ -190,6 +227,10 @@ def variation_plan(spec: dict, n: int) -> list[tuple[dict, str]]:
     plans: list[tuple[dict, str]] = [(copy.deepcopy(spec), "نسخهٔ اصلی")]
 
     def derive(**changes):
+        """استخراج. (تودرتو)
+        ورودی: **changes؛ خروجی: مقدارِ sp.
+        فراخوانی‌ها: copy.deepcopy.
+        """
         sp = copy.deepcopy(spec)
         for path, val in changes.items():
             node = sp
@@ -206,6 +247,9 @@ def variation_plan(spec: dict, n: int) -> list[tuple[dict, str]]:
     cur = spec["font"] if spec["font"] != typo.AUTO_FONT else STYLES[spec["style"]].font
 
     def font_after(k: int) -> str:
+        """فونت پس از. (تودرتو)
+        ورودی: k: int؛ خروجی: str.
+        """
         i = FONT_ROTATION.index(cur) if cur in FONT_ROTATION else -1
         return FONT_ROTATION[(i + k) % len(FONT_ROTATION)]
 
@@ -231,11 +275,19 @@ def variation_plan(spec: dict, n: int) -> list[tuple[dict, str]]:
 # ───────────────────────────── ساخت و ذخیره
 
 def default_title(spec: dict) -> str:
+    """عنوانِ پیش‌فرض.
+    ورودی: spec: dict؛ خروجی: str.
+    """
     t = typo.plain(spec["content"].get("title", ""))
     return (t or STYLES[spec["style"]].title)[:80]
 
 
 def _write_files(t: Thumbnail, img: Image.Image) -> None:
+    """نوشتنِ فایل‌ها. (داخلی)
+    ورودی: t: Thumbnail، img: Image.Image.
+    اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: photo.abs_path، d.mkdir،
+    io.BytesIO، img.save، R.to_jpeg_bytes، th.thumbnail.
+    """
     fmt = F.get(t.format)
     d = photo.abs_path(t.dir_rel)
     d.mkdir(parents=True, exist_ok=True)
@@ -258,6 +310,10 @@ def _write_files(t: Thumbnail, img: Image.Image) -> None:
 
 
 def _apply_result(t: Thumbnail, res: R.RenderResult, warnings: list[str], *, extra_notes: dict | None = None) -> None:
+    """اعمالِ نتیجه. (داخلی)
+    ورودی: t: Thumbnail، res: R.RenderResult، warnings: list[str]، extra_notes: dict | None =
+    None.
+    """
     notes = dict(t.notes or {})
     notes.update({"warnings": warnings, "layers": res.layers, "texts": res.texts, "palette": res.palette})
     notes.update(extra_notes or {})
@@ -353,6 +409,11 @@ def rerender(t: Thumbnail, patch: dict | None = None, user=None) -> Thumbnail:
 
 
 def delete(t: Thumbnail) -> None:
+    """حذف.
+    ورودی: t: Thumbnail.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: shutil.rmtree، t.delete، photo.abs_path،
+    aibg.cancel، logger.warning.
+    """
     if t.state == Thumbnail.State.WAITING_BG and t.bg_job:
         try:                                          # کارِ FLUX ِ منتظر نباید بعد از حذف در صف بماند و GPU را بسوزاند (بازبینیِ ۱۱/۱۳)
             aibg.cancel(t.store, t.bg_job)
@@ -368,6 +429,11 @@ POLL_ONLINE, POLL_OFFLINE, POLL_HOURS = 8, 40, 24
 
 
 def kick_poll(t: Thumbnail, countdown: int | None = None, started: str | None = None) -> None:
+    """پایشِ کیک.
+    ورودی: t: Thumbnail، countdown: int | None = None، started: str | None = None.
+    اثر: صف‌کردنِ تسکِ Celery: tasks.poll_thumb_task؛ فراخوانی‌ها: aibg.availability،
+    apply_async، logger.warning.
+    """
     from django.conf import settings
 
     if getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False):
@@ -413,6 +479,10 @@ def refresh(t: Thumbnail) -> bool:
 
 
 def _bg_failed(t: Thumbnail, reason: str) -> bool:
+    """پس‌زمینه ناموفق. (داخلی)
+    ورودی: t: Thumbnail، reason: str؛ خروجی: bool.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: copy.deepcopy، t.save.
+    """
     spec = copy.deepcopy(t.spec)
     spec["background"].update(kind="auto", job="")
     notes = dict(t.notes or {})
@@ -435,6 +505,10 @@ def nudge_waiting(store) -> None:
 # ───────────────────────────── خروجی‌ها
 
 def thumb_dict(t: Thumbnail, *, full: bool = False) -> dict:
+    """بندانگشتی (دیکشنری).
+    ورودی: t: Thumbnail، full: bool = False؛ خروجی: dict.
+    فراخوانی‌ها: photo.media_url.
+    """
     fmt = F.FORMATS.get(t.format)
     files = t.files or {}
     out = {
@@ -455,6 +529,10 @@ def thumb_dict(t: Thumbnail, *, full: bool = False) -> dict:
 
 
 def history(store, limit: int = 40, before: int | None = None) -> list[Thumbnail]:
+    """تاریخچه.
+    ورودی: store، limit: int = 40، before: int | None = None؛ خروجی: list[Thumbnail].
+    مدل‌ها: Thumbnail.
+    """
     qs = Thumbnail.objects.filter(store=store)
     if before:
         qs = qs.filter(pk__lt=before)
@@ -505,6 +583,10 @@ def layered_file(t: Thumbnail) -> tuple[bytes, list[str]]:
 
 
 def zip_batch(store, batch: str) -> bytes | None:
+    """فشرده‌سازیِ دسته.
+    ورودی: store، batch: str؛ خروجی: bytes | None.
+    مدل‌ها: Thumbnail؛ فراخوانی‌ها: io.BytesIO، buf.getvalue، zipfile.ZipFile، photo.abs_path.
+    """
     items = [t for t in Thumbnail.objects.filter(store=store, batch=batch).order_by("variant") if t.files.get("png")]
     if not items:
         return None
@@ -520,6 +602,9 @@ def zip_batch(store, batch: str) -> bytes | None:
 
 
 def safe_name(title: str, ext: str) -> str:
+    """نامِ امن.
+    ورودی: title: str، ext: str؛ خروجی: str.
+    """
     base = re.sub(r"[^\w؀-ۿ\-]+", "-", title or "thumbnail", flags=re.UNICODE).strip("-")[:60] or "thumbnail"
     return f"{base}.{ext}"
 
@@ -527,11 +612,18 @@ def safe_name(title: str, ext: str) -> str:
 # ───────────────────────────── کتابخانهٔ عکس‌ها (همان ادیتورِ عکس)
 
 def library_row(a: PhotoAsset) -> dict:
+    """ردیفِ کتابخانه.
+    ورودی: a: PhotoAsset؛ خروجی: dict.
+    """
     return {"id": a.pk, "title": a.title, "thumb": photo.media_url(a.thumb), "url": photo.media_url(a.original), "width": a.width,
             "height": a.height, "has_alpha": a.has_alpha, "source_kind": a.source_kind, "product": a.product_id}
 
 
 def library(store, limit: int = 80, include_id: int | None = None) -> list[dict]:
+    """کتابخانه.
+    ورودی: store، limit: int = 80، include_id: int | None = None؛ خروجی: list[dict].
+    مدل‌ها: PhotoAsset؛ فراخوانی‌ها: library_row.
+    """
     rows = [library_row(a) for a in PhotoAsset.objects.filter(store=store).order_by("-pk")[:limit]]
     if include_id and all(r["id"] != include_id for r in rows):          # مثلاً استیکرِ ماسکوت که از صفحهٔ ماسکوت باز شده
         extra = PhotoAsset.objects.filter(store=store, pk=include_id).first()
@@ -541,6 +633,10 @@ def library(store, limit: int = 80, include_id: int | None = None) -> list[dict]
 
 
 def products_for_picker(store, limit: int = 60) -> list[dict]:
+    """محصولات برای picker.
+    ورودی: store، limit: int = 60؛ خروجی: list[dict].
+    مدل‌ها: Product؛ فراخوانی‌ها: photo._field_path، _price.
+    """
     from apps.products.models import Product
 
     out = []
@@ -553,6 +649,9 @@ def products_for_picker(store, limit: int = 60) -> list[dict]:
 
 
 def _price(p) -> str:
+    """قیمت. (داخلی)
+    ورودی: p؛ خروجی: str.
+    """
     from . import ideation
 
     return ideation.price_text(p)
@@ -561,6 +660,10 @@ def _price(p) -> str:
 # ───────────────────────────── ایده‌ها (تاریخچه)
 
 def save_idea_set(store, user, product, result: dict) -> IdeaSet:
+    """ذخیرهٔ ایده (تنظیم).
+    ورودی: store، user، product، result: dict؛ خروجی: IdeaSet.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: IdeaSet؛ فراخوانی‌ها: objects.create، delete.
+    """
     row = IdeaSet.objects.create(store=store, created_by=user, product=product, topic=result["topic"][:300], format=result["format"], via=result["via"], result=result)
     old = list(IdeaSet.objects.filter(store=store).order_by("-pk").values_list("pk", flat=True)[KEEP_IDEA_SETS:])
     if old:
@@ -590,6 +693,10 @@ SAMPLE_CONTENT = {
 
 
 def sample_inputs(style: str, brand_colors: list[str] | None = None) -> R.Inputs:
+    """ورودی‌های نمونه.
+    ورودی: style: str، brand_colors: list[str] | None = None؛ خروجی: R.Inputs.
+    فراخوانی‌ها: R.Inputs، fixtures.product، fixtures.person، fixtures.scene.
+    """
     from . import fixtures
 
     inp = R.Inputs(brand_colors=list(brand_colors or []), store_name="نمونه")
@@ -606,6 +713,11 @@ def sample_inputs(style: str, brand_colors: list[str] | None = None) -> R.Inputs
 
 
 def sample_image(style: str, fmt: str, brand_colors: list[str] | None = None, width: int = 560) -> bytes:
+    """تصویرِ نمونه.
+    ورودی: style: str، fmt: str، brand_colors: list[str] | None = None، width: int = 560؛ خروجی:
+    bytes.
+    فراخوانی‌ها: R.clean_spec، R.render، R.to_jpeg_bytes، sample_inputs.
+    """
     spec = R.clean_spec({"format": fmt, "style": style, "content": SAMPLE_CONTENT.get(style, {"title": "عنوانِ نمونه"}),
                          "colors": {"use_brand": bool(brand_colors)}}, STYLES)
     fm = F.get(fmt)

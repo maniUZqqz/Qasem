@@ -18,6 +18,13 @@ SAMPLE             تصویرِ نمونهٔ سبک (یک بطریِ ساده): 
 در همهٔ نوع‌ها: واژه‌هایی که مدل را به نوشتنِ حروف می‌کشاند (typography، lettering، charts …) حذف می‌شود، چون متنِ فارسی را همیشه
 خودِ برنامه با Pillow می‌کشد. نامِ هیچ استودیو یا هنرمندی هرگز وارد دستور نمی‌شود (در داده‌ها نیست؛ ``aliases`` فقط برای جست‌وجوست).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: LookError، safe_names، refusal_text، compose، brand_colors، check، look_block، ensure_in_prompt،
+# merge_negative و 1 مورد دیگر
+# وابسته به: looks.fit، looks.library، looks.schema
+# توسط: brandchar.ai_render، content.tasks، content.views، looks.samples، looks.selftest، looks.views، thumbs.aibg و 1
+# مورد دیگر
+# آزمون‌ها: looks.tests_api، looks.tests_compose، looks.tests_integration، looks.tests_library و 1 مورد دیگر
 from __future__ import annotations
 
 import re
@@ -47,6 +54,9 @@ class LookError(ValueError):
     """خطایی که متنش برای کاربر است (فارسی). ``code`` برای API."""
 
     def __init__(self, code: str, message_fa: str):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: code: str، message_fa: str.
+        ویژگی‌ها: code، message_fa.
+        """
         super().__init__(message_fa)
         self.code = code
         self.message_fa = message_fa
@@ -57,12 +67,19 @@ SAFE_FIRST = ("cinematic_realistic", "documentary_real", "photoreal_cgi", "noir_
 
 
 def safe_names(limit: int = 4) -> list[str]:
+    """نام‌های امن.
+    ورودی: limit: int = 4؛ خروجی: list[str].
+    """
     safe = [k for k, s in library.STYLES.items() if s["product_safe"]]
     ordered = [k for k in SAFE_FIRST if k in safe] + [k for k in safe if k not in SAFE_FIRST]
     return [library.STYLES[k]["name_fa"] for k in ordered][:limit]
 
 
 def refusal_text(look_name: str) -> str:
+    """امتناع (متن).
+    ورودی: look_name: str؛ خروجی: str.
+    فراخوانی‌ها: safe_names.
+    """
     ok = "، ".join(f"«{n}»" for n in safe_names(3))
     return (f"سبکِ «{look_name}» شکلِ خودِ محصول را عوض می‌کند (مثلاً خط‌دور، نقاشی یا عروسکی‌اش می‌کند)، برای همین روی «عکسِ محصول» و «بهبودِ عکس» "
             f"که باید محصولِ واقعی عیناً بماند مجاز نیست. این سبک را برای «پوستر تبلیغاتی» به کار ببرید، یا برای عکسِ محصول یکی از سبک‌های نور و صحنه "
@@ -70,6 +87,10 @@ def refusal_text(look_name: str) -> str:
 
 
 def _drop(fragments: list[str], *patterns: re.Pattern) -> list[str]:
+    """حذف. (داخلی)
+    ورودی: fragments: list[str]، *patterns؛ خروجی: list[str].
+    برمی‌گرداند: [f for f in fragments if not any ((p.search (f) for p in patterns))]
+    """
     return [f for f in fragments if not any(p.search(f) for p in patterns)]
 
 
@@ -123,6 +144,10 @@ def _theme_words(th: dict | None) -> str:
 
 
 def brand_colors(store) -> list[str]:
+    """رنگ‌های برند.
+    ورودی: store؛ خروجی: list[str].
+    فراخوانی‌ها: re.fullmatch.
+    """
     if store is None:
         return []
     colors = getattr(store, "colors", None)
@@ -167,6 +192,10 @@ def ensure_in_prompt(prompt_en: str, c: dict) -> str:
 
 
 def merge_negative(negative_en: str, c: dict) -> str:
+    """ادغامِ negative.
+    ورودی: negative_en: str، c: dict؛ خروجی: str.
+    برمی‌گرداند: library.join (negative_en, c['negative'])
+    """
     return library.join(negative_en, c["negative"])
 
 

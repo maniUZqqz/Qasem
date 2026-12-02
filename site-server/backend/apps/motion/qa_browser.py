@@ -4,6 +4,11 @@ measure = make_measure(store, workdir, media_dir) ⇒ تابعی که طرح ر�
   هر shot = {scene, kind(enter|late), frame, W, H, scale, safe, boxes[], _image (PIL)، image_rel (برای نمایش در پنل)}.
 دو فریم برای هر صحنه (qa.key_frames)؛ تصویرها نصفِ اندازه (۵۴۰×۹۶۰) تا سبک بمانند. فقط وقتی ابزارِ رندرِ سایت آماده باشد کار می‌کند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: available، media_dir_for، rel_of، make_measure
+# وابسته به: motion.qa، motion.runner، motion.services، motion.timeline
+# توسط: motion.critique، motion.pipeline، motion.styleaudit، motion.stylecheck
+# آزمون‌ها: motion.tests_audit، motion.tests_e2e2، motion.tests_fix، motion.tests_looks_e2e
 from __future__ import annotations
 
 import json
@@ -21,6 +26,10 @@ QA_SCALE = 0.5
 
 
 def available() -> tuple[bool, str]:
+    """در دسترس.
+    خروجی: tuple[bool, str].
+    فراخوانی‌ها: runner.site_status، runner.tools_dir.
+    """
     st = runner.site_status()
     if not st["ready"]:
         return False, "؛ ".join(st["reasons"])
@@ -30,10 +39,18 @@ def available() -> tuple[bool, str]:
 
 
 def media_dir_for(store_pk: int, tag: str) -> Path:
+    """پوشهٔ رسانه برای.
+    ورودی: store_pk: int، tag: str؛ خروجی: Path.
+    برمی‌گرداند: Path (settings.MEDIA_ROOT) / 'generated' / 'motion' / str (store_pk) / 'qa' /
+    tag
+    """
     return Path(settings.MEDIA_ROOT) / "generated" / "motion" / str(store_pk) / "qa" / tag
 
 
 def rel_of(path: Path) -> str:
+    """نسبی.
+    ورودی: path: Path؛ خروجی: str.
+    """
     try:
         return str(Path(path).resolve().relative_to(Path(settings.MEDIA_ROOT).resolve())).replace("\\", "/")
     except ValueError:
@@ -52,6 +69,11 @@ def make_measure(store, *, workdir: Path, media_dir: Path | None = None, prefix:
     cache: dict = {}
 
     def measure(spec: dict) -> list:
+        """اندازه‌گیری. (تودرتو)
+        ورودی: spec: dict؛ خروجی: list.
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ خطا: runner.RenderError؛ فراخوانی‌ها: available،
+        timeline.compute، runner.RenderError، qa.frame_signature، shutil.rmtree، mkdir.
+        """
         ok, why = available()
         if not ok:
             raise runner.RenderError("کنترلِ هندسیِ کادر ممکن نیست: " + why, "setup")

@@ -8,6 +8,9 @@ VIDEO_PROFILES = ("wan22-480p-short", "wan22-480p-long")
 
 
 def _has_profile(node, names):
+    """آیا «پروفایل» وجود دارد؟ (داخلی)
+    ورودی: node، names؛ خروجی: نتیجهٔ next.
+    """
     prof = (node.capabilities or {}).get("comfy_profiles")
     if isinstance(prof, list) and prof:
         return next((n for n in names if n in prof), "")
@@ -15,7 +18,15 @@ def _has_profile(node, names):
 
 
 def _available(names):
+    """در دسترس. (داخلی)
+    ورودی: names؛ خروجی: مقدارِ fn.
+    فراخوانی‌ها: caps_ok، _has_profile.
+    """
     def fn(node):
+        """تابع. (تودرتو)
+        ورودی: node؛ خروجی: tuple (2 مقدار).
+        فراخوانی‌ها: caps_ok، _has_profile.
+        """
         ok, why = caps_ok(node, "comfyui", why="ComfyUI روی این سرور نیست و عامل هم نمی‌تواند روشنش کند")
         if not ok:
             return ok, why
@@ -26,6 +37,10 @@ def _available(names):
 
 
 def build_image(ctx):
+    """ساختِ تصویر.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    فراخوانی‌ها: _has_profile، Spec.
+    """
     profile = _has_profile(ctx.node, IMAGE_PROFILES)
     return Spec("comfy.profile", {"profile": profile, "prompt": "a clean modern gym interior, a pair of dumbbells and a yoga mat on the floor, soft morning light, photo, no text",
                                   "negative_prompt": "", "controls": {"width": 512, "height": 512, "steps": 4, "seed": 7}},
@@ -33,6 +48,11 @@ def build_image(ctx):
 
 
 def check_image(ctx, job):
+    """بررسیِ تصویر.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.read_output، Verdict.passed، Verdict.failed، convert، job.outputs،
+    ImageStat.Stat.
+    """
     outs = [o for o in job.outputs() if str(o.get("media")) == "image" or str(o.get("name", "")).lower().endswith((".png", ".jpg", ".jpeg", ".webp"))]
     if not outs:
         return Verdict.failed("ComfyUI تصویری برنگرداند (خروجی‌ها: %s)" % ", ".join(o.get("name", "?") for o in job.outputs()))
@@ -52,6 +72,10 @@ def check_image(ctx, job):
 
 
 def build_video(ctx):
+    """ساختِ ویدیو.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    فراخوانی‌ها: _has_profile، Spec، png.
+    """
     profile = _has_profile(ctx.node, VIDEO_PROFILES)
     return Spec("comfy.profile", {"profile": profile, "prompt": "slow gentle zoom in", "image": "selftest.png",
                                   "controls": {"length": 17, "steps": 4, "width": 480, "height": 480, "seed": 3}},
@@ -59,6 +83,10 @@ def build_video(ctx):
 
 
 def check_video(ctx, job):
+    """بررسیِ ویدیو.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: Verdict.passed، Verdict.failed، job.outputs.
+    """
     outs = [o for o in job.outputs() if str(o.get("name", "")).lower().endswith((".mp4", ".webm", ".mov", ".gif"))]
     if not outs or (outs[0].get("size") or 0) < 20000:
         return Verdict.failed("ویدیویی (یا ویدیوی کافی) ساخته نشد")

@@ -9,6 +9,14 @@ opening the editor should not wait for that before seeing anything. So the
 measurements are taken once on upload and cached on the row, and every later
 screen reads them instantly.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: _Cancelled، analyze_upload_task، edit_video_task، repurpose_upload_task، append_real_photo_task،
+# build_subtitles_task، add_music_task، transcribe_upload_task، make_proxy_task و 11 مورد دیگر
+# وابسته به: compute، compute.park، compute.services، content.editor_project، content.media_cleanup، content.models،
+# jobs.models و 28 مورد دیگر
+# توسط: content.tasks_director، content.views_autoedit، content.views_editing، content.views_editor_pro،
+# content.views_editor_pro2، content.views_timeline، content.views_upload و 3 مورد دیگر
+# آزمون‌ها: content.tests_editor_pro_api، content.tests_media_cleanup، content.tests_node_wait
 import contextlib
 import json
 import logging
@@ -30,12 +38,19 @@ logger = logging.getLogger(__name__)
 
 
 def _work_dir(upload: UploadedVideo) -> Path:
+    """پوشهٔ کار. (داخلی)
+    ورودی: upload: UploadedVideo؛ خروجی: Path.
+    """
     path = Path(settings.MEDIA_ROOT) / "generated" / "editing" / f"upload_{upload.pk}"
     path.mkdir(parents=True, exist_ok=True)
     return path
 
 
 def _media_rel(path: Path) -> str:
+    """نسبیِ رسانه. (داخلی)
+    ورودی: path: Path؛ خروجی: str.
+    برمی‌گرداند: media.media_rel (path)
+    """
     return media.media_rel(path)
 
 
@@ -50,6 +65,10 @@ COMPARABLE = (
 
 
 def _comparable(facts: dict) -> dict:
+    """قابل‌مقایسه. (داخلی)
+    ورودی: facts: dict؛ خروجی: dict.
+    برمی‌گرداند: {k: facts[k] for k in COMPARABLE if facts and facts.get (k) is not None}
+    """
     return {k: facts[k] for k in COMPARABLE if facts and facts.get(k) is not None}
 
 
@@ -339,10 +358,17 @@ def build_subtitles_task(self, job_id, script_id):
         }
 
         def clip_for(scene):
+            """کلیپ برای. (تودرتو)
+            ورودی: scene.
+            """
             clip = audio_dir / f"scene_{scene.index}.m4a"
             return clip if clip.exists() else None
 
         def duration_for(scene):
+            """مدت برای. (تودرتو)
+            ورودی: scene؛ خروجی: نتیجهٔ probe_duration.
+            فراخوانی‌ها: media.reading، probe_duration.
+            """
             segment = done.get(scene.index)
             if segment is None or not segment.video:
                 return scene.duration
@@ -532,16 +558,24 @@ KEEP_PREVIEWS = 3
 
 
 class _Cancelled(Exception):
+    """خطای اختصاصی «لغوشده»؛ از Exception."""
     pass
 
 
 def _editing_root() -> Path:
+    """ریشهٔ ویرایش. (داخلی)
+    خروجی: Path.
+    """
     path = Path(settings.MEDIA_ROOT) / "generated" / "editing"
     path.mkdir(parents=True, exist_ok=True)
     return path
 
 
 def _cancelled(job_id) -> bool:
+    """لغوشده. (داخلی)
+    ورودی: job_id؛ خروجی: bool.
+    برمی‌گرداند: Job.objects.filter (pk=job_id, state=Job.State.CANCELLED).exists ()
+    """
     return Job.objects.filter(pk=job_id, state=Job.State.CANCELLED).exists()
 
 
@@ -580,6 +614,10 @@ def _percent(job: Job, lo: int, hi: int, label: str):
     state = {"t": 0.0, "p": -1}
 
     def report(fraction: float) -> None:
+        """گزارش. (تودرتو)
+        ورودی: fraction: float.
+        فراخوانی‌ها: job.mark_progress.
+        """
         now = time.monotonic()
         p = int(lo + (hi - lo) * max(0.0, min(1.0, fraction)))
         if p != state["p"] and now - state["t"] > 0.7:
@@ -596,6 +634,10 @@ def _percent_labelled(job: Job, lo: int, hi: int):
     state = {"t": 0.0, "p": -1, "label": ""}
 
     def report(fraction: float, label: str) -> None:
+        """گزارش. (تودرتو)
+        ورودی: fraction: float، label: str.
+        فراخوانی‌ها: job.mark_progress.
+        """
         now = time.monotonic()
         p = int(lo + (hi - lo) * max(0.0, min(1.0, fraction)))
         if (p != state["p"] or label != state["label"]) and now - state["t"] > 0.7:
@@ -629,6 +671,9 @@ def _final_node_error(exc: Exception) -> Exception:
 
 
 def _set_where(job: Job, where: str) -> None:
+    """تنظیمِ کجا. (داخلی)
+    ورودی: job: Job، where: str.
+    """
     job.context = {**(job.context or {}), "where": where}
     job.save(update_fields=["context", "updated_at"])
 
@@ -643,6 +688,10 @@ def _note_placement(job: Job, decision) -> None:
 
 
 def _snapshot_data(project: VideoProject, snapshot: str) -> dict:
+    """عکس‌برداری از وضعیتِ داده. (داخلی)
+    ورودی: project: VideoProject، snapshot: str؛ خروجی: dict.
+    فراخوانی‌ها: snap.read_text.
+    """
     import json
 
     if snapshot:
@@ -1123,6 +1172,9 @@ def _wait_node(job: Job, cjob, lo: int, hi: int, label: str, timeout_s: int):
     from apps.compute import services as compute
 
     def tick(j):
+        """یک نوبتِ. (تودرتو)
+        ورودی: j.
+        """
         if _cancelled(job.id):
             compute.cancel(j, "کارِ ویرایشگر لغو شد.")
         job.mark_progress(int(lo + (hi - lo) * max(0.0, min(1.0, j.progress))), f"{label} — {int(j.progress * 100)}٪")
@@ -1212,6 +1264,10 @@ def matte_engine(node) -> str:
 
 
 def matte_status() -> dict:
+    """وضعیتِ ماسکِ مات.
+    خروجی: dict.
+    فراخوانی‌ها: _node_with، matte_engine، compute.online_nodes.
+    """
     node = _node_with("matte")
     if node is not None:
         engine = matte_engine(node)

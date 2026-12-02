@@ -3,6 +3,11 @@
 آینهٔ دقیقِ `motion/remotion/src/timeline.ts` (computeTimeline) است؛ آزمونِ tests_lib.py هر دو را روی چند طرح اجرا و مقایسه می‌کند.
 رندر، QA، همگام‌سازیِ صدا و برشِ روی بیت همه از همین‌جا زمانِ هر صحنه را می‌گیرند تا هیچ‌جا حسابِ جداگانه نباشد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: style_trans، compute، seconds، total_seconds
+# وابسته به: motion.catalog
+# توسط: motion.qa، motion.qa_browser، motion.sound، motion.specs، motion.stylecheck
+# آزمون‌ها: motion.tests_fix، motion.tests_lib، motion.tests_qa، motion.tests_sound
 from __future__ import annotations
 
 import math
@@ -11,10 +16,17 @@ from . import catalog
 
 
 def _round(x: float) -> int:
+    """گرد کردن. (داخلی)
+    ورودی: x: float؛ خروجی: int.
+    برمی‌گرداند: int (math.floor (x + 0.5))
+    """
     return int(math.floor(x + 0.5))        # Math.round ِ جاوااسکریپت (نه گردکردنِ بانکیِ پایتون)
 
 
 def style_trans(style_id: str) -> tuple[str, int]:
+    """ترجمهٔ سبک.
+    ورودی: style_id: str؛ خروجی: tuple[str, int].
+    """
     st = catalog.get(style_id) or {}
     t = st.get("trans") or {"kind": "fade", "frames": 12}
     return str(t.get("kind") or "fade"), int(t.get("frames") or 12)
@@ -54,4 +66,8 @@ def seconds(spec: dict) -> dict:
 
 
 def total_seconds(spec: dict) -> float:
+    """ثانیهٔ مجموع.
+    ورودی: spec: dict؛ خروجی: float.
+    برمی‌گرداند: seconds (spec)['total'] if spec.get ('scenes') else 0.0
+    """
     return seconds(spec)["total"] if spec.get("scenes") else 0.0

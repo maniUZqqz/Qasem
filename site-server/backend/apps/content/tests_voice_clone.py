@@ -3,6 +3,10 @@
 The processing node is faked in-process (claim → write outputs → finish), exactly the way the
 compute tests drive the queue — the real node (agent.py) is tested separately in processing/tests.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: VoiceCloneTests، MossCloneTests
+# وابسته به: ai.models، compute، compute.models، compute.services، stores.models، services.audio، services.audio.tts و 2
+# مورد دیگر
 import io
 import json
 import shutil
@@ -28,6 +32,11 @@ TMP = tempfile.mkdtemp(prefix="nm-voice-clone-test-")
 
 
 def wav_bytes(a, sr=44100) -> bytes:
+    """WAV (بایت).
+    ورودی: a، sr = 44100؛ خروجی: bytes.
+    فراخوانی‌ها: io.BytesIO، buf.getvalue، w.setnchannels، w.setsampwidth، w.setframerate،
+    w.writeframes.
+    """
     pcm = (np.clip(a, -1, 1) * 32767).astype("<i2").tobytes()
     buf = io.BytesIO()
     with wave.open(buf, "wb") as w:
@@ -49,7 +58,9 @@ def speechlike(seconds=3.0, amp=0.3, noise=0.0008, sr=44100, seed=1):
 
 @override_settings(NM_DATA_DIR=Path(TMP), MEDIA_ROOT=TMP, IS_TEST=True)
 class VoiceCloneTests(TestCase):
+    """گروهِ آزمون‌های «کلون‌کردنِ صدا» — 15 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("clone-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه صدا")
         self.client.force_login(self.owner)
@@ -59,22 +70,35 @@ class VoiceCloneTests(TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ گروهِ آزمون."""
         super().tearDownClass()
         shutil.rmtree(TMP, ignore_errors=True)
 
     # ------------------------------------------------------------------ helpers
     def create(self, **extra):
+        """ایجاد.
+        ورودی: **extra؛ خروجی: نتیجهٔ post.
+        """
         body = {"name": "صدای علی", "person": "علی رضایی", "purpose": "ویدیوهای محصول", "consent": True,
                 "engine": "pocket", **extra}
         return self.client.post(self.base, body, content_type="application/json")
 
     def upload(self, voice_id, index, audio_bytes, name="take.wav", text=""):
+        """آپلود.
+        ورودی: voice_id، index، audio_bytes، name = «take.wav»، text = «»؛ خروجی: نتیجهٔ post.
+        فراخوانی‌ها: client.post، SimpleUploadedFile.
+        """
         return self.client.post(f"{self.base}{voice_id}/clips/", {
             "index": index, "text": text, "source": "record",
             "file": SimpleUploadedFile(name, audio_bytes, content_type="audio/wav"),
         })
 
     def ready_voice(self, clips=3):
+        """صدای آماده.
+        ورودی: clips = 3؛ خروجی: مقدارِ voice.
+        مدل‌ها: ComputeJob، ClonedVoice؛ فراخوانی‌ها: client.post، self.fake_node، vc.sync،
+        json، wav_bytes، self.create.
+        """
         voice_id = self.create().json()["id"]
         for i in range(1, clips + 1):
             self.assertEqual(self.upload(voice_id, i, wav_bytes(speechlike(seed=i))).status_code, 201)
@@ -96,6 +120,11 @@ class VoiceCloneTests(TestCase):
         return Store.objects.get(pk=self.store.pk)
 
     def fake_node(self, job, outputs, *, ok=True, error="", meta=None):
+        """گرهٔ ساختگی.
+        ورودی: job، outputs، ok = True، error = «»، meta = None؛ خروجی: نتیجهٔ finish.
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: SV.claim، SV.finish، write_bytes،
+        SV.output_path.
+        """
         claimed = SV.claim(self.node)
         self.assertIsNotNone(claimed, "the fake node could not claim the job")
         self.assertEqual(claimed.pk, job.pk)
@@ -105,6 +134,7 @@ class VoiceCloneTests(TestCase):
 
     # ------------------------------------------------------------------ consent
     def test_consent_is_required_and_recorded(self):
+        """آزمون: consent is required and recorded."""
         r = self.create(consent=False)
         self.assertEqual(r.status_code, 400)
         self.assertEqual(r.json()["error"]["code"], "consent_required")
@@ -122,6 +152,7 @@ class VoiceCloneTests(TestCase):
         self.assertEqual(voice.engine_license, "CC-BY-NC-4.0")
 
     def test_build_asks_for_consent_again(self):
+        """آزمون: build asks for consent again."""
         voice_id = self.create().json()["id"]
         for i in range(1, 4):
             self.upload(voice_id, i, wav_bytes(speechlike(seed=i)))
@@ -132,6 +163,7 @@ class VoiceCloneTests(TestCase):
 
     # ------------------------------------------------------------------ clips
     def test_clip_checks(self):
+        """آزمون: clip checks."""
         voice_id = self.create().json()["id"]
         good = self.upload(voice_id, 1, wav_bytes(speechlike()), text="هر متنی")
         self.assertEqual(good.status_code, 201, good.content)
@@ -169,6 +201,7 @@ class VoiceCloneTests(TestCase):
         self.assertEqual(self.client.get(f"{self.base}{voice_id}/clips/1/audio/").status_code, 404)
 
     def test_mp3_upload_is_converted(self):
+        """آزمون: mp3 upload is converted."""
         import subprocess
         from services.video.ffmpeg import FFMPEG
 
@@ -186,6 +219,7 @@ class VoiceCloneTests(TestCase):
 
     # ------------------------------------------------------------------ build
     def test_build_needs_three_good_clips_and_an_online_node(self):
+        """آزمون: build needs three good clips and an online node."""
         voice_id = self.create().json()["id"]
         self.upload(voice_id, 1, wav_bytes(speechlike(seed=1)))
         self.upload(voice_id, 2, wav_bytes(speechlike(seed=2)))
@@ -226,6 +260,7 @@ class VoiceCloneTests(TestCase):
         self.assertEqual(self.upload(voice_id, 5, wav_bytes(speechlike())).status_code, 409)
 
     def test_finished_build_makes_the_voice_ready(self):
+        """آزمون: finished build makes the voice ready."""
         voice = self.ready_voice()
         detail = self.client.get(f"{self.base}{voice.pk}/").json()
         self.assertEqual(detail["status"], "READY", detail)
@@ -241,6 +276,7 @@ class VoiceCloneTests(TestCase):
         self.assertTrue(self.client.get(f"{self.base}{voice.pk}/").json()["needs_rebuild"])
 
     def test_build_where_the_node_rejects_every_clip(self):
+        """آزمون: build where the node rejects every clip."""
         voice_id = self.create().json()["id"]
         for i in range(1, 4):
             self.upload(voice_id, i, wav_bytes(speechlike(seed=i)))
@@ -254,6 +290,7 @@ class VoiceCloneTests(TestCase):
         self.assertFalse(detail["usable"])
 
     def test_failed_build_job_shows_the_nodes_message(self):
+        """آزمون: failed build job shows the nodes message."""
         voice_id = self.create().json()["id"]
         for i in range(1, 4):
             self.upload(voice_id, i, wav_bytes(speechlike(seed=i)))
@@ -268,6 +305,7 @@ class VoiceCloneTests(TestCase):
 
     # ------------------------------------------------------------------ narration
     def test_narration_routes_to_the_cloned_voice(self):
+        """آزمون: narration routes to the cloned voice."""
         voice = self.ready_voice()
         # not usable yet ⇒ cannot be chosen
         draft = ClonedVoice.objects.create(store=self.store, name="پیش‌نویس", person="x", consent_text="x",
@@ -294,6 +332,7 @@ class VoiceCloneTests(TestCase):
         self.assertEqual(len(page["speakers"]["fa"]["speakers"]), 1, "a cloned voice has no fallback voices")
 
     def test_no_node_means_a_clear_error_not_another_voice(self):
+        """آزمون: no node means a clear error not another voice."""
         voice = self.ready_voice()
         vc.set_in_use(voice, True)
         provider = tts.get_tts_provider("fa", self.fresh_store())
@@ -310,17 +349,24 @@ class VoiceCloneTests(TestCase):
         calls = []
 
         def fake_wait(job, timeout_s=None, **kw):
+            """انتظارِ ساختگی. (تودرتو)
+            ورودی: job، timeout_s = None، **kw؛ خروجی: نتیجهٔ real_wait.
+            """
             calls.append(job)
             plan[len(calls) - 1](job)
             return real_wait(job, 5, poll=0.01)
         return patch("apps.compute.services.wait", side_effect=fake_wait), calls
 
     def test_speech_job_payload_and_output(self):
+        """آزمون: speech job payload and output."""
         voice = self.ready_voice()
         vc.set_in_use(voice, True)
         provider = tts.get_tts_provider("fa", self.fresh_store())
 
         def speak(job):
+            """متدِ «speak». (تودرتو)
+            ورودی: job.
+            """
             self.fake_node(job, {"speech.wav": wav_bytes(speechlike(2))}, meta={"engine": "voice:pocket", "check": 0.05})
         waiter, calls = self._wait_with_fake_node([speak, speak])
         with waiter:
@@ -341,15 +387,23 @@ class VoiceCloneTests(TestCase):
         self.assertNotEqual(calls[0].pk, calls[1].pk)
 
     def test_a_node_that_lost_the_voice_rebuilds_it_from_the_clips(self):
+        """آزمون: a node that lost the voice rebuilds it from the clips."""
         voice = self.ready_voice()
         vc.set_in_use(voice, True)
         provider = tts.get_tts_provider("fa", self.fresh_store())
 
         def lost(job):
+            """متدِ «lost». (تودرتو)
+            ورودی: job.
+            """
             self.fake_node(job, {}, ok=False, error="VoiceMissing: VOICE_MISSING: voice 'nm' is not on this node",
                            meta={"retryable": False})
 
         def restored(job):
+            """متدِ «restored». (تودرتو)
+            ورودی: job.
+            فراخوانی‌ها: self.fake_node، wav_bytes، speechlike.
+            """
             self.assertIn("restore", job.payload)
             self.assertTrue(job.payload["restore"]["consent"]["given"])
             self.assertTrue(job.inputs, "the restore job must carry the clips")
@@ -363,6 +417,7 @@ class VoiceCloneTests(TestCase):
         self.assertEqual(voice.node_voice_id, "nm-restored")
 
     def test_test_box_is_async(self):
+        """آزمون: test box is async."""
         voice = self.ready_voice()
         r = self.client.post(f"{self.base}{voice.pk}/test/", {"text": "سفارش 1250 آماده است"},
                              content_type="application/json")
@@ -379,6 +434,7 @@ class VoiceCloneTests(TestCase):
         self.assertEqual(self.client.get(status_url + "audio/").status_code, 200)
 
     def test_delete_removes_everything_and_the_choice(self):
+        """آزمون: delete removes everything and the choice."""
         voice = self.ready_voice()
         vc.set_in_use(voice, True)
         folder = vc.voice_dir(voice)
@@ -396,6 +452,7 @@ class VoiceCloneTests(TestCase):
         self.assertNotIsInstance(tts.get_tts_provider("fa", self.fresh_store()), vc.ClonedVoiceProvider)
 
     def test_list_payload(self):
+        """آزمون: list payload."""
         self.ready_voice()
         data = self.client.get(self.base).json()
         self.assertGreaterEqual(len(data["script"]), 5)
@@ -414,6 +471,7 @@ class MossCloneTests(TestCase):
     """The commercially usable engine: the reference is made on the site and travels with every job."""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("moss-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه موس")
         self.client.force_login(self.owner)
@@ -422,6 +480,11 @@ class MossCloneTests(TestCase):
             "voice": True, "agent": "1.7", "audio": {"moss": True, "sfx": False, "music": False}})
 
     def voice_with_clips(self, n=4):
+        """صدا با کلیپ‌ها.
+        ورودی: n = 4؛ خروجی: نتیجهٔ get.
+        مدل‌ها: ClonedVoice؛ فراخوانی‌ها: client.post، r.json، SimpleUploadedFile، wav_bytes،
+        speechlike.
+        """
         r = self.client.post(self.base, {"name": "صدای مینا", "person": "مینا", "consent": True},
                              content_type="application/json")
         self.assertEqual(r.json()["engine"], "moss-fa")
@@ -433,6 +496,7 @@ class MossCloneTests(TestCase):
         return ClonedVoice.objects.get(pk=vid)
 
     def test_build_sends_a_reference_and_consent(self):
+        """آزمون: build sends a reference and consent."""
         voice = self.voice_with_clips()
         r = self.client.post(f"{self.base}{voice.pk}/build/", {"consent": True}, content_type="application/json")
         self.assertEqual(r.status_code, 202, r.content)
@@ -458,6 +522,7 @@ class MossCloneTests(TestCase):
         self.assertEqual(detail["license"], "Apache-2.0")
 
     def test_speech_in_the_cloned_voice_carries_the_reference(self):
+        """آزمون: speech in the cloned voice carries the reference."""
         voice = self.voice_with_clips()
         voice.status, voice.revision, voice.node_voice_id = "READY", 1, "nm-x"
         voice.save()
@@ -468,6 +533,7 @@ class MossCloneTests(TestCase):
         self.assertEqual(job.node_wanted, "GPU-MOSS")
 
     def test_missing_models_and_old_agents_are_explained(self):
+        """آزمون: missing models and old agents are explained."""
         voice = self.voice_with_clips()
         self.node.capabilities = {"voice": True, "agent": "1.7", "audio": {"moss": False}}
         self.node.save()
@@ -481,6 +547,7 @@ class MossCloneTests(TestCase):
         self.assertFalse(ComputeJob.objects.filter(kind="voice.clone").exists())
 
     def test_engine_can_be_switched(self):
+        """آزمون: engine can be switched."""
         voice = self.voice_with_clips()
         r = self.client.patch(f"{self.base}{voice.pk}/", {"engine": "pocket"}, content_type="application/json")
         self.assertEqual(r.json()["license"], "CC-BY-NC-4.0")

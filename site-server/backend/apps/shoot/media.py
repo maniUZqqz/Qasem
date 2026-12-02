@@ -3,6 +3,11 @@
 سرورِ سایت کوچک است (۲ هسته، ۳ گیگ): هر ffmpeg با `nice -n 10` و حداکثر ۲ نخ اجرا می‌شود تا سایت کند نشود،
 و پیش از پذیرفتنِ ویدیو جای خالیِ دیسک وارسی می‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: media_root، abs_path، url، dir_size، disk_free، run_ff، has_filter، capabilities
+# وابسته به: services.video.ffmpeg
+# توسط: shoot.poster، shoot.render، shoot.services، shoot.views، shoot.voice
+# آزمون‌ها: shoot.tests
 from __future__ import annotations
 
 import functools
@@ -23,20 +28,35 @@ FF_TIMEOUT = 900
 
 
 def media_root() -> Path:
+    """ریشهٔ رسانه.
+    خروجی: Path.
+    برمی‌گرداند: Path (settings.MEDIA_ROOT)
+    """
     return Path(settings.MEDIA_ROOT)
 
 
 def abs_path(rel: str) -> Path:
+    """مسیرِ مطلق.
+    ورودی: rel: str؛ خروجی: Path.
+    برمی‌گرداند: media_root () / rel
+    """
     return media_root() / rel
 
 
 def url(rel: str | None) -> str | None:
+    """نشانی.
+    ورودی: rel: str | None؛ خروجی: str | None.
+    """
     if not rel:
         return None
     return settings.MEDIA_URL.rstrip("/") + "/" + rel.lstrip("/")
 
 
 def dir_size(path: Path) -> int:
+    """اندازهٔ پوشه.
+    ورودی: path: Path؛ خروجی: int.
+    فراخوانی‌ها: path.rglob، p.stat.
+    """
     total = 0
     if path.is_dir():
         for p in path.rglob("*"):
@@ -49,6 +69,10 @@ def dir_size(path: Path) -> int:
 
 
 def disk_free() -> int:
+    """دیسک آزاد.
+    خروجی: int.
+    فراخوانی‌ها: shutil.disk_usage، media_root.
+    """
     try:
         return shutil.disk_usage(media_root()).free
     except OSError:
@@ -56,6 +80,10 @@ def disk_free() -> int:
 
 
 def _nice() -> list[str]:
+    """تابعِ «nice». (داخلی)
+    خروجی: list[str].
+    برمی‌گرداند: ['nice', '-n', '10'] if shutil.which ('nice') else []
+    """
     return ["nice", "-n", "10"] if shutil.which("nice") else []
 
 
@@ -79,6 +107,10 @@ def run_ff(args: list, *, timeout: float = FF_TIMEOUT, probe: bool = False) -> s
 
 @functools.lru_cache(maxsize=None)
 def has_filter(name: str) -> bool:
+    """آیا «فیلتر» وجود دارد؟ (نتیجه کَش می‌شود)
+    ورودی: name: str؛ خروجی: bool.
+    اثر: اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: functools.lru_cache، subprocess.run.
+    """
     from services.video.ffmpeg import FFMPEG
 
     try:
@@ -90,6 +122,10 @@ def has_filter(name: str) -> bool:
 
 
 def capabilities() -> dict:
+    """توانایی‌ها.
+    خروجی: dict.
+    فراخوانی‌ها: has_filter.
+    """
     return {
         "stabilize": has_filter("vidstabdetect") and has_filter("vidstabtransform"),
         "xfade": has_filter("xfade"),

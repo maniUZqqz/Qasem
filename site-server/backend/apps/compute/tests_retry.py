@@ -1,4 +1,8 @@
 """«پردازشِ دوباره» در صفِ پردازش + «مدل‌های سرورِ پردازش» (همهٔ بسته‌های دانلودی)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: QueueRetryTests، ModelPackagesTests
+# وابسته به: ai.models، compute.model_packages، compute.models، compute.queue، jobs، jobs.models، jobs.retry و 1 مورد
+# دیگر
 import json
 import tempfile
 from datetime import timedelta
@@ -21,6 +25,10 @@ TMP = tempfile.mkdtemp(prefix="nm-compute-retry-test-")
 
 
 def _node(name="gpu-1", online=True, **caps):
+    """گره. (داخلی)
+    ورودی: name = «gpu-1»، online = True، **caps؛ خروجی: نتیجهٔ create.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNode؛ فراخوانی‌ها: objects.create.
+    """
     c = {"comfyui": True, "ollama": True, "voice": True, "agent": "2.7"}
     c.update(caps)
     return ComputeNode.objects.create(name=name, capabilities=c,
@@ -28,18 +36,27 @@ def _node(name="gpu-1", online=True, **caps):
 
 
 def _cj(kind, state="FAILED", **kw):
+    """تابعِ «cj». (داخلی)
+    ورودی: kind، state = «FAILED»، **kw؛ خروجی: نتیجهٔ create.
+    """
     return ComputeJob.objects.create(kind=kind, state=state, error="boom" if state == "FAILED" else "",
                                      finished_at=timezone.now(), **kw)
 
 
 @override_settings(NM_DATA_DIR=Path(TMP), IS_TEST=True)
 class QueueRetryTests(TestCase):
+    """گروهِ آزمون‌های «تلاشِ دوبارهٔ صف» — 7 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         User = get_user_model()
         self.owner = User.objects.create_user("q-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="چغر")
 
     def _owner_job(self, state="FAILED"):
+        """کارِ مالک. (داخلی)
+        ورودی: state = «FAILED»؛ خروجی: مقدارِ job.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: objects.create، job.refresh_from_db.
+        """
         job = Job.objects.create(store=self.store, type=Job.Type.CAPTION_GENERATION, state=state,
                                  context={"product_id": 5})
         ctx = dict(job.context)
@@ -50,6 +67,7 @@ class QueueRetryTests(TestCase):
         return job
 
     def test_new_compute_job_inside_a_task_gets_job_ref(self):
+        """آزمون: new compute job inside a task gets job ref."""
         JR._local.job_id = 42
         try:
             j = ComputeJob.objects.create(kind="ollama.generate")
@@ -59,6 +77,7 @@ class QueueRetryTests(TestCase):
         self.assertIsNone(ComputeJob.objects.create(kind="ollama.generate").job_ref)
 
     def test_modes(self):
+        """آزمون: modes."""
         owner = self._owner_job()
         self.assertEqual(QV.retry_mode(_cj("node.models")), "requeue")
         self.assertEqual(QV.retry_mode(_cj("voice.tts", origin="audio_studio")), "consumer")
@@ -69,6 +88,7 @@ class QueueRetryTests(TestCase):
         self.assertEqual(QV.retry_mode(_cj("comfy.graph", job_ref=busy.pk)), "")
 
     def test_owner_retry_resends_the_store_job(self):
+        """آزمون: owner retry resends the store job."""
         owner = self._owner_job()
         cj = _cj("ollama.generate", origin="ollama", job_ref=owner.pk)
         row = QV.listing("failed")["jobs"][0]
@@ -83,6 +103,7 @@ class QueueRetryTests(TestCase):
         self.assertEqual(job.state, "FAILED")                       # خودِ این ردیف در تاریخچه می‌ماند
 
     def test_consumer_retry_puts_the_page_row_back_in_waiting(self):
+        """آزمون: consumer retry puts the page row back in waiting."""
         from apps.ai.models import AudioAsset
 
         cj = _cj("voice.tts", origin="audio_studio", store=self.store)
@@ -98,12 +119,14 @@ class QueueRetryTests(TestCase):
         self.assertEqual(notice, QV.RETRY_NOTICE)
 
     def test_not_retryable_says_why(self):
+        """آزمون: not retryable says why."""
         cj = _cj("ollama.generate", origin="ollama")
         with self.assertRaises(ValueError) as cm:
             QV.retry_ex(cj)
         self.assertIn("دوباره بزنید", str(cm.exception))
 
     def test_retry_many_sends_each_owner_once(self):
+        """آزمون: retry many sends each owner once."""
         owner = self._owner_job()
         _cj("ollama.generate", origin="ollama", job_ref=owner.pk)
         _cj("ollama.generate", origin="ollama", job_ref=owner.pk)
@@ -116,6 +139,7 @@ class QueueRetryTests(TestCase):
         self.assertEqual(out["skipped"], 2)
 
     def test_api(self):
+        """آزمون: api."""
         staff = get_user_model().objects.create_user("boss", "b@x.io", "pw", is_staff=True)
         c = APIClient()
         c.force_authenticate(staff)
@@ -162,10 +186,13 @@ PKG_DIR = Path(tempfile.mkdtemp(prefix="nm-model-pkgs-"))
 
 @override_settings(NM_PROCESSING_DIR=str(PKG_DIR), NM_DATA_DIR=Path(TMP), IS_TEST=True)
 class ModelPackagesTests(TestCase):
+    """گروهِ آزمون‌های «بسته‌های مدل» — 4 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         MP._cache.update(key=None, data=None)
 
     def test_catalog_reads_every_json_package(self):
+        """آزمون: catalog reads every json package."""
         cat = MP.catalog()
         self.assertEqual(set(cat), {"matting-isnet", "matting-runtime", "photo-background", "fun-inp"})
         self.assertEqual(cat["matting-isnet"]["size_mb"], 170)
@@ -173,6 +200,7 @@ class ModelPackagesTests(TestCase):
         self.assertFalse(cat["photo-background"]["optional"])
 
     def test_node_status_merges_caps_queue_and_progress(self):
+        """آزمون: node status merges caps queue and progress."""
         n = _node(models={"running": True, "progress": {"packages": ["fun-inp"]}, "packages": {
             "matting-isnet": {"installed": False, "optional": True, "total_mb": 170, "missing_mb": 170},
             "photo-background": {"installed": True, "total_mb": 213, "missing_mb": 0},
@@ -194,6 +222,7 @@ class ModelPackagesTests(TestCase):
         self.assertTrue(data["reported"])
 
     def test_old_node_without_report(self):
+        """آزمون: old node without report."""
         n = _node(online=False)
         data = MP.for_node(n)
         self.assertFalse(data["reported"])
@@ -201,6 +230,7 @@ class ModelPackagesTests(TestCase):
         self.assertEqual(states, {"unknown"})
 
     def test_api_staff_only(self):
+        """آزمون: api staff only."""
         _node()
         staff = get_user_model().objects.create_user("boss2", "b2@x.io", "pw", is_staff=True)
         c = APIClient()

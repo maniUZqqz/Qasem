@@ -7,6 +7,15 @@
     سرورِ پردازش بعد از یک قطعیِ واقعی (≥ ۱۰ دقیقه) دوباره روشن شد** (`note_presence`) ⇒ هر ویژگیِ وابسته به گره بی‌دست‌زدنِ ما سنجیده می‌شود.
   * `tick()` هر دقیقه از `tasks.maintenance` صدا زده می‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: code_key، node_idle، update_wanted، send_update، should_withhold، on_heartbeat، note_presence، nightly_due
+# و 2 مورد دیگر
+# وابسته به: compute.commands، compute.models، compute.selftests، compute.selftests.runner، compute.selftests.scope،
+# compute.services، compute.updates
+# توسط: compute.api، compute.readiness، compute.services، compute.tasks، compute.tonight، compute.views_platform،
+# multiangle.services
+# آزمون‌ها: compute.selftests.runner، compute.tests_audit_queue، compute.tests_e2e_node، compute.tests_gaps_goal و 4
+# مورد دیگر
 from __future__ import annotations
 
 import json
@@ -32,6 +41,9 @@ BACKGROUND_KINDS = ("ollama.pull", "node.models")
 
 
 def code_key(caps: dict) -> str:
+    """کلیدِ کد.
+    ورودی: caps: dict؛ خروجی: str.
+    """
     code = caps.get("code") if isinstance(caps.get("code"), dict) else {}
     return "%s|%s" % (caps.get("agent") or "", str(code.get("id") or "")[:16])
 
@@ -137,6 +149,10 @@ ONLINE_GAP = 600                  # ثانیه: قطعیِ کوتاه‌تر «�
 
 
 def _presence_path() -> Path:
+    """مسیرِ حضور. (داخلی)
+    خروجی: Path.
+    برمی‌گرداند: Path (settings.NM_DATA_DIR) / 'node-online-state.json'
+    """
     return Path(settings.NM_DATA_DIR) / "node-online-state.json"
 
 

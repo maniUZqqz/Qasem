@@ -6,6 +6,12 @@
 هم‌پوشانیِ متن با متن یا با محصول، سلسله‌مراتبِ اندازه، و تعادلِ بصری. اصلاحِ خودکار: رنگِ متن ⇐ کادرِ پشتِ متن ⇐
 جابه‌جایی به داخلِ حاشیهٔ امن ⇐ دورکردنِ متن‌ها از هم و از محصول.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: text_rect، contrast_of، check، fix_contrast، sync_strikes، restack، autofix
+# وابسته به: photoedit.designer.colorx، photoedit.designer.grid، photoedit.designer.render، photoedit.designer.typo،
+# photoedit.textlayer
+# توسط: photoedit.designer.engine
+# آزمون‌ها: photoedit.tests_designer، photoedit.tests_r4
 from __future__ import annotations
 
 import json
@@ -34,10 +40,19 @@ def text_rect(layer: dict, W: int, H: int) -> list[float]:
 
 
 def _is_large(layer: dict) -> bool:
+    """آیا «large» برقرار است؟ (داخلی)
+    ورودی: layer: dict؛ خروجی: bool.
+    برمی‌گرداند: layer['size'] >= LARGE_SIZE or (layer['weight'] >= 700 and layer['size'] >=
+    LARGE_BOLD)
+    """
     return layer["size"] >= LARGE_SIZE or (layer["weight"] >= 700 and layer["size"] >= LARGE_BOLD)
 
 
 def _threshold(layer: dict) -> float:
+    """تابعِ «threshold». (داخلی)
+    ورودی: layer: dict؛ خروجی: float.
+    برمی‌گرداند: colorx.WCAG_LARGE if _is_large (layer) else colorx.WCAG_NORMAL
+    """
     return colorx.WCAG_LARGE if _is_large(layer) else colorx.WCAG_NORMAL
 
 
@@ -72,6 +87,9 @@ def _bg_render(asset, build, exclude_ids=None):
 
 
 def _pixels(bg: np.ndarray, rect) -> np.ndarray:
+    """پیکسل‌ها. (داخلی)
+    ورودی: bg: np.ndarray، rect؛ خروجی: np.ndarray.
+    """
     h, w = bg.shape[:2]
     x0, y0 = int(max(0, rect[0] * w)), int(max(0, rect[1] * h))
     x1, y1 = int(min(w, max(x0 + 1, rect[2] * w))), int(min(h, max(y0 + 1, rect[3] * h)))
@@ -91,12 +109,20 @@ def _effective_pixels(layer: dict, px: np.ndarray) -> np.ndarray:
 
 
 def contrast_of(layer: dict, bg: np.ndarray, W: int, H: int) -> float:
+    """کنتراست.
+    ورودی: layer: dict، bg: np.ndarray، W: int، H: int؛ خروجی: float.
+    """
     rect = text_rect(layer, W, H)
     px = _effective_pixels(layer, _pixels(bg, rect))
     return colorx.region_contrast(colorx.hex_to_rgb(layer["color"]), px)
 
 
 def _plate_color_for(text_hex: str) -> str:
+    """رنگِ پلاک برای. (داخلی)
+    ورودی: text_hex: str؛ خروجی: str.
+    برمی‌گرداند: '#0b0f1a' if colorx.luminance (colorx.hex_to_rgb (text_hex)) > 0.45 else
+    '#ffffff'
+    """
     return "#0b0f1a" if colorx.luminance(colorx.hex_to_rgb(text_hex)) > 0.45 else "#ffffff"
 
 
@@ -170,6 +196,9 @@ def check(asset, build: dict, bg: np.ndarray | None = None) -> dict:
 # ───────────────────────────── اصلاح
 
 def _set_plate(l: dict, text_color: str) -> None:
+    """تنظیمِ پلاک. (داخلی)
+    ورودی: l: dict، text_color: str.
+    """
     l["box"] = {"color": _plate_color_for(text_color), "opacity": 0.86, "pad": 0.34, "radius": 0.22}
 
 
@@ -195,6 +224,10 @@ def _apply_plate(build: dict, layer: dict, text_color: str) -> None:
 
 
 def fix_contrast(asset, build: dict, layer: dict, bg: np.ndarray) -> str | None:
+    """اصلاحِ کنتراست.
+    ورودی: asset، build: dict، layer: dict، bg: np.ndarray؛ خروجی: str | None.
+    فراخوانی‌ها: _threshold، _set_plate، contrast_of، _apply_plate، _bg_render.
+    """
     W, H = build["canvas"]
     meta = build["meta"][layer["id"]]
     thr = _threshold(layer)
@@ -237,6 +270,9 @@ def fix_contrast(asset, build: dict, layer: dict, bg: np.ndarray) -> str | None:
 
 
 def _move_into(rect, safe) -> tuple[float, float]:
+    """جابه‌جاییِ به. (داخلی)
+    ورودی: rect، safe؛ خروجی: tuple[float, float].
+    """
     dx = dy = 0.0
     if rect[0] < safe[0]:
         dx = safe[0] - rect[0]

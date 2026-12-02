@@ -1,3 +1,11 @@
+"""مسیرهای HTTP اپِ «motion» (پیشوند: /api/v1/): 33 مسیر؛ هر مسیر به یک نما در views.py وصل است.
+نمونه: motion/styles/، motion/styles/<str:style_id>/thumb/، motion/player/،
+motion/player/player.js، motion/player/fonts/<str:name>، motion/library/.
+
+نقشهٔ فایل (خودکار):
+وابسته به: motion.views، motion.views_custom، motion.views_v2
+"""
+
 from django.urls import path
 
 from . import views, views_custom, views_v2

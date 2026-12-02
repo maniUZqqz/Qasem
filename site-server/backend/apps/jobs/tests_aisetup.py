@@ -4,6 +4,9 @@ The point of splitting text/image/video: choosing an API for video alone must
 not stop Ollama, and choosing one for text alone must not stop ComfyUI. The old
 all-or-nothing switch got that wrong in both directions.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: PerCapabilityModeTests، EnvWritingTests، LauncherOutputTests
+# وابسته به: jobs.management.commands، jobs.management.commands.aisetup، services.ai، services.ai.providers
 import tempfile
 from io import StringIO
 from pathlib import Path
@@ -25,7 +28,9 @@ def ai(**overrides):
 
 
 class PerCapabilityModeTests(TestCase):
+    """گروهِ آزمون‌های «برای هر حالتِ توانایی» — 10 آزمون."""
     def test_everything_local_by_default(self):
+        """آزمون: everything local by default."""
         with override_settings(UPMARKET_AI=ai(
             AI_MODE_TEXT="", AI_MODE_IMAGE="", AI_MODE_VIDEO="", AI_API_BASE_URL="",
         )):
@@ -41,6 +46,7 @@ class PerCapabilityModeTests(TestCase):
             self.assertEqual(providers.local_services_needed(), {"comfyui"})
 
     def test_image_and_video_on_api_still_need_ollama(self):
+        """آزمون: image and video on api still need ollama."""
         with override_settings(UPMARKET_AI=ai(
             AI_MODE_TEXT="local", AI_API_BASE_URL="",
             AI_MODE_IMAGE="api", AI_MODE_VIDEO="api", MEDIA_API_TOKEN="r8-x",
@@ -56,6 +62,7 @@ class PerCapabilityModeTests(TestCase):
             self.assertEqual(providers.local_services_needed(), {"ollama", "comfyui"})
 
     def test_all_three_on_api_needs_no_gpu_at_all(self):
+        """آزمون: all three on api needs no gpu at all."""
         with override_settings(UPMARKET_AI=ai(
             AI_MODE_TEXT="api", AI_API_BASE_URL="https://x/v1",
             AI_MODE_IMAGE="api", AI_MODE_VIDEO="api", MEDIA_API_TOKEN="r8-x",
@@ -105,7 +112,9 @@ class PerCapabilityModeTests(TestCase):
 
 
 class EnvWritingTests(TestCase):
+    """گروهِ آزمون‌های «writing محیط» — 3 آزمون."""
     def test_existing_keys_are_replaced_not_duplicated(self):
+        """آزمون: existing keys are replaced not duplicated."""
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / ".env"
             path.write_text(
@@ -134,6 +143,7 @@ class EnvWritingTests(TestCase):
         self.assertIn("ZARINPAL_MERCHANT_ID=abc", text)
 
     def test_a_missing_env_file_is_created(self):
+        """آزمون: a missing env file is created."""
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "nested" / ".env"
             with patch.object(aisetup, "ENV_PATH", path):
@@ -145,6 +155,7 @@ class LauncherOutputTests(TestCase):
     """What start.bat parses. A change in shape here silently breaks startup."""
 
     def test_needs_prints_a_space_separated_list(self):
+        """آزمون: needs prints a space separated list."""
         out = StringIO()
         with override_settings(UPMARKET_AI=ai(
             AI_MODE_TEXT="local", AI_MODE_IMAGE="local", AI_MODE_VIDEO="local",
@@ -154,6 +165,7 @@ class LauncherOutputTests(TestCase):
         self.assertEqual(out.getvalue(), "comfyui ollama")
 
     def test_needs_prints_none_when_nothing_is_local(self):
+        """آزمون: needs prints none when nothing is local."""
         out = StringIO()
         with override_settings(UPMARKET_AI=ai(
             AI_MODE_TEXT="api", AI_API_BASE_URL="https://x/v1",

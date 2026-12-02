@@ -7,6 +7,12 @@
   POST /api/v1/compute/jobs/<uid>/upload/        فایل‌های خروجی (multipart)
   POST /api/v1/compute/jobs/<uid>/finish/        پایان {ok, error, meta, outputs}
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: NodeAuth، node_api، job_json، node_json، heartbeat، claim، package، progress، upload و 18 مورد دیگر
+# وابسته به: compute.auto_models، compute.autopilot، compute.commands، compute.dbretry، compute.models، compute.queue،
+# compute.report و 9 مورد دیگر
+# توسط: compute.transfer، compute.urls، compute.views_commands، compute.views_ollama، compute.views_update، egress.views
+# آزمون‌ها: compute.tests_audit_queue، compute.tests_model_catalog
 import functools
 import logging
 import os
@@ -35,9 +41,17 @@ SERVICE_KEYS = ("ollama", "comfyui", "voice", "photo", "video", "worker3d")
 
 
 class NodeAuth(authentication.BaseAuthentication):
+    """کلاسِ «احراز هویتِ گره» (زیرکلاسِ authentication.BaseAuthentication)؛ ویژگی‌ها: keyword؛
+    متدهای عمومی: authenticate، authenticate_header.
+    """
     keyword = "Node"
 
     def authenticate(self, request):
+        """احراز هویت.
+        ورودی: request؛ خروجی: None | tuple (2 مقدار).
+        مدل‌ها: ComputeNode؛ فراخوانی‌ها: AuthenticationFailed، AnonymousUser، call_with_retry،
+        logger.warning، is_lock_error.
+        """
         header = request.META.get("HTTP_AUTHORIZATION", "")
         if not header.startswith("Node "):
             return None
@@ -56,19 +70,40 @@ class NodeAuth(authentication.BaseAuthentication):
         return (AnonymousUser(), node)
 
     def authenticate_header(self, request):
+        """احراز هویتِ هدر.
+        ورودی: request؛ خروجی: str.
+        برمی‌گرداند: 'Node'
+        """
         return "Node"  # تا توکنِ غلط 401 بگیرد، نه 403
 
 
 def _node(request) -> ComputeNode:
+    """گره. (داخلی)
+    ورودی: request؛ خروجی: ComputeNode.
+    """
     if not isinstance(request.auth, ComputeNode):
         raise exceptions.NotAuthenticated("فقط سرورِ پردازش")
     return request.auth
 
 
 def node_api(*methods):
+    """API گره.
+    ورودی: *methods؛ خروجی: مقدارِ deco.
+    فراخوانی‌ها: functools.wraps، api_view، fn، authentication_classes، logger.warning،
+    Response.
+    """
     def deco(fn):
+        """تزئین. (تودرتو)
+        ورودی: fn؛ خروجی: نتیجهٔ ?.
+        فراخوانی‌ها: functools.wraps، api_view، fn، authentication_classes، logger.warning،
+        Response.
+        """
         @functools.wraps(fn)
         def guarded(request, *a, **kw):
+            """محافظت‌شده. (تودرتو)
+            ورودی: request، *a، **kw؛ خروجی: نتیجهٔ fn | Response.
+            فراخوانی‌ها: functools.wraps، fn، logger.warning، Response، is_lock_error.
+            """
             try:
                 return fn(request, *a, **kw)
             except Exception as exc:  # noqa: BLE001
@@ -84,6 +119,10 @@ def node_api(*methods):
 
 
 def job_json(j: ComputeJob, with_payload=False) -> dict:
+    """کار (JSON).
+    ورودی: j: ComputeJob، with_payload = False؛ خروجی: dict.
+    فراخوانی‌ها: j.get_state_display، SV.output_url، j.outputs.
+    """
     d = {"uid": str(j.uid), "kind": j.kind, "state": j.state, "state_label": j.get_state_display(),
          "progress": round(j.progress, 3), "message": j.message, "error": j.error[-600:] if j.error else "",
          "node": j.node.name if j.node else None, "origin": j.origin, "attempts": j.attempts,
@@ -102,6 +141,10 @@ def job_json(j: ComputeJob, with_payload=False) -> dict:
 
 
 def node_json(n: ComputeNode, with_token=False) -> dict:
+    """گره (JSON).
+    ورودی: n: ComputeNode، with_token = False؛ خروجی: dict.
+    مدل‌ها: ComputeNodeLog؛ فراخوانی‌ها: update_state.
+    """
     caps = n.capabilities or {}
     d = {"id": n.pk, "name": n.name, "enabled": n.enabled, "online": n.online, "last_seen": n.last_seen,
          "capabilities": caps, "stats": n.stats or {}, "jobs_done": n.jobs_done, "notes": n.notes,
@@ -215,6 +258,11 @@ def _store_caps(node, incoming: dict) -> None:
 
 @node_api("POST")
 def heartbeat(request):
+    """ضربان.
+    ورودی: request؛ خروجی: Response.
+    فراخوانی‌ها: node_api، _node، report_stats.record_heartbeat، _control،
+    _remember_site_errors، Response.
+    """
     node = _node(request)
     if isinstance(request.data, dict) and request.data:
         _store_caps(node, request.data)
@@ -251,6 +299,10 @@ def _remember_site_errors(node, errors: list) -> None:
 
 @node_api("POST")
 def claim(request):
+    """برداشتن.
+    ورودی: request؛ خروجی: Response.
+    فراخوانی‌ها: node_api، _node، report_stats.record_heartbeat، SV.claim، _control، Response.
+    """
     node = _node(request)
     if isinstance(request.data, dict) and request.data.get("capabilities"):
         _store_caps(node, request.data["capabilities"])
@@ -267,6 +319,11 @@ def claim(request):
 
 
 def _job_of(request, uid, adopt=True) -> tuple[ComputeNode, ComputeJob]:
+    """کار. (داخلی)
+    ورودی: request، uid، adopt = True؛ خروجی: tuple[ComputeNode, ComputeJob].
+    خطا: exceptions.PermissionDenied؛ فراخوانی‌ها: _node، get_object_or_404، SV.adopt_orphan،
+    job.refresh_from_db، exceptions.PermissionDenied.
+    """
     node = _node(request)
     job = get_object_or_404(ComputeJob, uid=uid)
     if job.node_id != node.pk:
@@ -291,6 +348,10 @@ def _byte_range(header: str):
 
 @node_api("GET")
 def package(request, uid):
+    """بسته.
+    ورودی: request، uid؛ خروجی: Response | مقدارِ resp.
+    فراخوانی‌ها: node_api، _job_of، SV.package، _byte_range، StreamingHttpResponse، path.stat.
+    """
     node, job = _job_of(request, uid, adopt=False)
     path = SV.package(job)
     size = path.stat().st_size
@@ -303,6 +364,10 @@ def package(request, uid):
         return resp
 
     def body():
+        """بدن. (تودرتو)
+        خروجی: generator.
+        فراخوانی‌ها: fh.seek.
+        """
         with open(path, "rb") as fh:
             fh.seek(start)
             while True:
@@ -321,12 +386,19 @@ def package(request, uid):
 
 @node_api("POST")
 def progress(request, uid):
+    """پیشرفت.
+    ورودی: request، uid؛ خروجی: Response.
+    """
     node, job = _job_of(request, uid)
     return Response(SV.progress(job, request.data if isinstance(request.data, dict) else {}))
 
 
 @node_api("POST")
 def upload(request, uid):
+    """آپلود.
+    ورودی: request، uid؛ خروجی: Response.
+    فراخوانی‌ها: node_api، _job_of، call_with_retry، Response، SV.save_output.
+    """
     node, job = _job_of(request, uid)
     saved = [SV.save_output(job, f.name, f) for f in request.FILES.values()]
     job.heartbeat_at = timezone.now()
@@ -336,6 +408,11 @@ def upload(request, uid):
 
 @node_api("POST")
 def finish(request, uid):
+    """پایان.
+    ورودی: request، uid؛ خروجی: Response.
+    فراخوانی‌ها: node_api، _job_of، SV.finish، Response، model_pull.pull_completed،
+    ig_dispatch.on_job_finished.
+    """
     node, job = _job_of(request, uid)
     data = request.data if isinstance(request.data, dict) else {}
     job = SV.finish(job, node, bool(data.get("ok")), str(data.get("error") or ""), data.get("meta") or {},
@@ -360,6 +437,12 @@ def finish(request, uid):
 @api_view(["GET", "POST"])
 @permission_classes([permissions.IsAdminUser])
 def nodes(request):
+    """نمای API (تابعی) — متدها: GET,POST: گره‌ها. مسیر: /api/v1/compute/nodes/.
+    ورودی: request؛ خروجی: Response.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNode؛ خطا: exceptions.ValidationError؛ فراخوانی‌ها:
+    api_view، permission_classes، Response، get_or_create، exceptions.ValidationError،
+    node_json.
+    """
     if request.method == "POST":
         name = (request.data.get("name") or "").strip()[:60]
         if not name:
@@ -372,6 +455,11 @@ def nodes(request):
 @api_view(["POST"])
 @permission_classes([permissions.IsAdminUser])
 def node_action(request, pk):
+    """نمای API (تابعی) — متدها: POST: کنشِ گره. مسیر: /api/v1/compute/nodes/<int:pk>/.
+    ورودی: request، pk؛ خروجی: Response.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: api_view، permission_classes، get_object_or_404،
+    node.save، Response، node_json.
+    """
     node = get_object_or_404(ComputeNode, pk=pk)
     action = request.data.get("action")
     if action == "toggle":
@@ -388,6 +476,11 @@ def node_action(request, pk):
 @api_view(["GET"])
 @permission_classes([permissions.IsAdminUser])
 def jobs(request):
+    """نمای API (تابعی) — متدها: GET: کار‌ها. مسیر: /api/v1/compute/jobs/.
+    ورودی: request؛ خروجی: Response.
+    مدل‌ها: ComputeJob؛ فراخوانی‌ها: api_view، permission_classes، Response، SV.summary،
+    job_json.
+    """
     qs = ComputeJob.objects.select_related("node")
     if request.query_params.get("active"):
         qs = qs.exclude(state__in=ComputeJob.FINAL)
@@ -401,6 +494,10 @@ def jobs(request):
 @api_view(["GET", "DELETE"])
 @permission_classes([permissions.IsAdminUser])
 def job_detail(request, uid):
+    """نمای API (تابعی) — متدها: GET,DELETE: جزئیاتِ کار. مسیر: /api/v1/compute/jobs/<uuid:uid>/.
+    ورودی: request، uid؛ خروجی: Response.
+    فراخوانی‌ها: api_view، permission_classes، get_object_or_404، Response، SV.cancel، job_json.
+    """
     job = get_object_or_404(ComputeJob, uid=uid)
     if request.method == "DELETE":
         SV.cancel(job, "کاربر از پنل لغو کرد (%s)." % (getattr(request.user, "username", "") or "?"))
@@ -515,6 +612,12 @@ def node_log(request):
 @api_view(["GET", "DELETE"])
 @permission_classes([permissions.IsAdminUser])
 def node_logs(request, pk):
+    """نمای API (تابعی) — متدها: GET,DELETE: لاگ‌های گره. مسیر:
+    /api/v1/compute/nodes/<int:pk>/logs/.
+    ورودی: request، pk؛ خروجی: Response.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNodeLog؛ فراخوانی‌ها: api_view، permission_classes،
+    get_object_or_404، Response، delete.
+    """
     node = get_object_or_404(ComputeNode, pk=pk)
     if request.method == "DELETE":
         ComputeNodeLog.objects.filter(node=node).delete()
@@ -550,6 +653,9 @@ def enroll(request):
 
 
 def _queue_settings_json(cfg) -> dict:
+    """تنظیماتِ صف (JSON). (داخلی)
+    ورودی: cfg؛ خروجی: dict.
+    """
     return {"max_wait_hours": cfg.max_wait_hours, "download_mode": cfg.download_mode,
             "download_window": cfg.download_window, "retention_days": cfg.retention_days,
             "auto_update": cfg.auto_update, "auto_selftest": cfg.auto_selftest, "nightly_selftest": cfg.nightly_selftest,
@@ -654,6 +760,9 @@ def node_desired(request, pk):
 # ───────────────────────────── صفِ پردازش (پنل، فقط کارکنان)
 
 def _int(value, default, lo, hi):
+    """عدد صحیح. (داخلی)
+    ورودی: value، default، lo، hi؛ خروجی: نتیجهٔ max | مقدارِ default.
+    """
     try:
         return max(lo, min(hi, int(value)))
     except (TypeError, ValueError):
@@ -683,6 +792,10 @@ def _parse_dt(value, field: str = "date"):
 @api_view(["GET"])
 @permission_classes([permissions.IsAdminUser])
 def queue_list(request):
+    """نمای API (تابعی) — متدها: GET: صف (فهرست). مسیر: /api/v1/compute/queue/.
+    ورودی: request؛ خروجی: Response.
+    فراخوانی‌ها: api_view، permission_classes، Response، QV.listing، _int، _parse_dt.
+    """
     qp = request.query_params
     state = qp.get("state") or "all"
     return Response(QV.listing(
@@ -695,12 +808,21 @@ def queue_list(request):
 @api_view(["GET"])
 @permission_classes([permissions.IsAdminUser])
 def queue_summary(request):
+    """نمای API (تابعی) — متدها: GET: خلاصهٔ صف. مسیر: /api/v1/compute/queue/summary/.
+    ورودی: request؛ خروجی: Response.
+    برمی‌گرداند: Response (QV.summary ())
+    """
     return Response(QV.summary())
 
 
 @api_view(["POST"])
 @permission_classes([permissions.IsAdminUser])
 def queue_cancel(request, uid):
+    """نمای API (تابعی) — متدها: POST: لغوی صف. مسیر: /api/v1/compute/queue/<uuid:uid>/cancel/.
+    ورودی: request، uid؛ خروجی: Response.
+    فراخوانی‌ها: api_view، permission_classes، get_object_or_404، SV.cancel،
+    job.refresh_from_db، Response.
+    """
     job = get_object_or_404(ComputeJob, uid=uid)
     SV.cancel(job, "کاربر از «صفِ پردازش» لغو کرد (%s)." % (getattr(request.user, "username", "") or "?"))
     job.refresh_from_db()
@@ -710,6 +832,11 @@ def queue_cancel(request, uid):
 @api_view(["POST"])
 @permission_classes([permissions.IsAdminUser])
 def queue_retry(request, uid):
+    """نمای API (تابعی) — متدها: POST: تلاشِ دوبارهٔ صف. مسیر:
+    /api/v1/compute/queue/<uuid:uid>/retry/.
+    ورودی: request، uid؛ خروجی: Response.
+    فراخوانی‌ها: api_view، permission_classes، get_object_or_404، Response، QV.retry_ex، QV.one.
+    """
     job = get_object_or_404(ComputeJob, uid=uid)
     try:
         job, notice = QV.retry_ex(job)

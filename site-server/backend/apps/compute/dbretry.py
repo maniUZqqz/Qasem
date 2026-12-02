@@ -12,6 +12,10 @@
 
 داخلِ `transaction.atomic()` نمی‌شود تکرار کرد (تراکنش شکسته است)؛ آن‌جا خطا به بیرونی‌ترین لایه می‌رسد که خودش تکرار می‌کند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: is_lock_error، call_with_retry، retry_on_lock
+# توسط: compute.api، compute.deferred، compute.park، compute.services، jobs.models، jobs.retry
+# آزمون‌ها: compute.tests_dbretry
 from __future__ import annotations
 
 import functools
@@ -62,8 +66,16 @@ def call_with_retry(fn, *args, _tries: int | None = None, _what: str = "", **kwa
 def retry_on_lock(fn=None, *, tries: int | None = None):
     """دکوراتور: همان call_with_retry برای یک تابعِ کوتاه و idempotent (فقط یک نوشتن یا چند نوشتنِ بی‌اثرِ تکراری)."""
     def deco(f):
+        """تزئین. (تودرتو)
+        ورودی: f؛ خروجی: مقدارِ wrapper.
+        فراخوانی‌ها: functools.wraps، call_with_retry.
+        """
         @functools.wraps(f)
         def wrapper(*args, **kwargs):
+            """پوشش. (تودرتو)
+            ورودی: *args، **kwargs؛ خروجی: نتیجهٔ call_with_retry.
+            برمی‌گرداند: call_with_retry (f, *args, _tries=tries, _what=f.__name__, **kwargs)
+            """
             return call_with_retry(f, *args, _tries=tries, _what=f.__name__, **kwargs)
         return wrapper
     return deco(fn) if fn else deco

@@ -6,6 +6,10 @@
     GET  /api/v1/compute/deferred/<uid>/           وضعیت/نتیجهٔ یک درخواستِ صف‌دار (صاحبِ فروشگاه یا کارمند)
     POST /api/v1/compute/deferred/<uid>/cancel/    لغو
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: tonight_report، tonight_retry، deferred_status، deferred_cancel
+# وابسته به: compute.deferred، compute.tonight، stores، stores.access
+# توسط: compute.urls
 from __future__ import annotations
 
 from rest_framework import permissions, status
@@ -18,6 +22,9 @@ from . import deferred, tonight
 @api_view(["GET"])
 @permission_classes([permissions.IsAdminUser])
 def tonight_report(request):
+    """نمای API (تابعی) — متدها: GET: گزارشِ امشب. مسیر: /api/v1/compute/tonight/.
+    ورودی: request؛ خروجی: Response.
+    """
     pk = request.query_params.get("node")
     return Response(tonight.build(int(pk) if pk and pk.isdigit() else None))
 
@@ -25,6 +32,10 @@ def tonight_report(request):
 @api_view(["POST"])
 @permission_classes([permissions.IsAdminUser])
 def tonight_retry(request):
+    """نمای API (تابعی) — متدها: POST: تلاشِ دوبارهٔ امشب. مسیر: /api/v1/compute/tonight/retry/.
+    ورودی: request؛ خروجی: Response.
+    فراخوانی‌ها: api_view، permission_classes، tonight.retry، Response.
+    """
     d = request.data if isinstance(request.data, dict) else {}
     pk = d.get("node")
     what = str(d.get("what") or "")
@@ -35,6 +46,10 @@ def tonight_retry(request):
 
 
 def _allowed(request, uid) -> bool:
+    """مجاز. (داخلی)
+    ورودی: request، uid؛ خروجی: bool.
+    فراخوانی‌ها: deferred.owner_of، access.get_store.
+    """
     found, sid = deferred.owner_of(uid)
     if not found:
         return False
@@ -54,6 +69,11 @@ def _allowed(request, uid) -> bool:
 @api_view(["GET"])
 @permission_classes([permissions.IsAuthenticated])
 def deferred_status(request, uid):
+    """نمای API (تابعی) — متدها: GET: وضعیتِ به‌تعویق‌افتاده. مسیر:
+    /api/v1/compute/deferred/<uuid:uid>/.
+    ورودی: request، uid؛ خروجی: Response.
+    فراخوانی‌ها: api_view، permission_classes، deferred.status، Response، _allowed.
+    """
     if not _allowed(request, uid):
         return Response({"error": {"code": "not_found", "message": "پیدا نشد."}}, status=status.HTTP_404_NOT_FOUND)
     doc = deferred.status(uid)
@@ -65,6 +85,10 @@ def deferred_status(request, uid):
 @api_view(["POST"])
 @permission_classes([permissions.IsAuthenticated])
 def deferred_cancel(request, uid):
+    """نمای API (تابعی) — متدها: POST: لغوی به‌تعویق‌افتاده. مسیر:
+    /api/v1/compute/deferred/<uuid:uid>/cancel/.
+    ورودی: request، uid؛ خروجی: Response.
+    """
     if not _allowed(request, uid):
         return Response({"error": {"code": "not_found", "message": "پیدا نشد."}}, status=status.HTTP_404_NOT_FOUND)
     return Response({"cancelled": deferred.cancel(uid)})

@@ -3,6 +3,11 @@
 اندازه‌ها همه «کسری از پهنای بوم» اند (مثلِ لایه‌های ادیتور). متن با ``textlayer.layout`` اندازه‌گیری می‌شود؛ یعنی
 همان Pillow + raqm ای که خروجی را می‌کشد؛ پس «جا شد» یعنی در خروجی هم جا می‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: role_size، fa_digits، en_digits، group3، parse_price، format_price، shorten، measure و 2 مورد دیگر
+# وابسته به: photoedit.textlayer
+# توسط: photoedit.designer.build، photoedit.designer.qa، photoedit.designer.recipes
+# آزمون‌ها: photoedit.tests_designer
 from __future__ import annotations
 
 import math
@@ -30,10 +35,18 @@ def role_size(role: str, scale: float = 1.0) -> float:
 
 
 def fa_digits(s: str) -> str:
+    """رقم‌های فارسی.
+    ورودی: s: str؛ خروجی: str.
+    برمی‌گرداند: str (s).translate (_TO_FA)
+    """
     return str(s).translate(_TO_FA)
 
 
 def en_digits(s: str) -> str:
+    """رقم‌های انگلیسی.
+    ورودی: s: str؛ خروجی: str.
+    برمی‌گرداند: str (s).translate (_TO_EN)
+    """
     return str(s).translate(_TO_EN)
 
 
@@ -77,6 +90,10 @@ def shorten(text: str, max_chars: int) -> tuple[str, bool]:
 
 
 def measure(layer: dict, canvas_w: int) -> dict:
+    """اندازه‌گیری.
+    ورودی: layer: dict، canvas_w: int؛ خروجی: dict.
+    برمی‌گرداند: textlayer.layout (layer, canvas_w)
+    """
     return textlayer.layout(layer, canvas_w)
 
 

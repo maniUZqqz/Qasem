@@ -1,3 +1,13 @@
+"""نماهای HTTP/API اپِ «jobs» (DRF): JobDetailView، JobListView، JobCancelView، JobRetryView.
+مسیرها در urls.py به این نماها وصل می‌شوند.
+
+نقشهٔ فایل (خودکار):
+اجزای اصلی: JobDetailView، JobListView، JobCancelView، JobRetryView
+وابسته به: jobs.cancellation، jobs.models، jobs.retry، jobs.serializers، jobs.staleness، stores،
+stores.access
+توسط: jobs.urls
+"""
+
 from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -14,15 +24,22 @@ class JobDetailView(generics.RetrieveAPIView):
     serializer_class = JobSerializer
 
     def get_queryset(self):
+        """پرس‌وجوی پایهٔ این نما (چه ردیف‌هایی دیده شوند).
+        مدل‌ها: Job؛ فراخوانی‌ها: staleness.reap، access.stores_for.
+        """
         qs = Job.objects.filter(store__in=access.stores_for(self.request.user))
         staleness.reap(qs)
         return qs
 
 
 class JobListView(generics.ListAPIView):
+    """نمای API «کار (فهرست)»؛ مسیر: /api/v1/jobs/."""
     serializer_class = JobSerializer
 
     def get_queryset(self):
+        """پرس‌وجوی پایهٔ این نما (چه ردیف‌هایی دیده شوند).
+        مدل‌ها: Job؛ فراخوانی‌ها: staleness.reap، access.stores_for، qs.none.
+        """
         qs = Job.objects.filter(store__in=access.stores_for(self.request.user))
         # every listing reaps first: a panel that re-attaches on mount must
         # never latch onto a job that can no longer finish (beter.md v2 #1/#2)
@@ -59,6 +76,11 @@ class JobCancelView(APIView):
     """
 
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST — /api/v1/jobs/<int:pk>/cancel/.
+        خروجی: Response.
+        مدل‌ها: Job؛ فراخوانی‌ها: cancellation.cancel، job.refresh_from_db، Response،
+        JobSerializer، access.stores_for.
+        """
         job = Job.objects.filter(store__in=access.stores_for(request.user), pk=pk).first()
         if job is None:
             return Response(
@@ -77,6 +99,10 @@ class JobRetryView(APIView):
     """
 
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST — /api/v1/jobs/<int:pk>/retry/.
+        خروجی: Response.
+        مدل‌ها: Job؛ فراخوانی‌ها: Response، retry.retry، JobSerializer، access.stores_for.
+        """
         from . import retry
 
         job = Job.objects.filter(store__in=access.stores_for(request.user), pk=pk).first()

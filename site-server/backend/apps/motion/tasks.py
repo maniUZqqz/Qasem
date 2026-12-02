@@ -4,6 +4,13 @@
   · poll_render_task  ⇒ وضعیتِ کارِ گره را دنبال می‌کند و وقتی تمام شد ویدیو را در رسانهٔ فروشگاه می‌گذارد.
     نخِ Celery گرو نمی‌ماند: خودش را دوباره در صف می‌گذارد (۶ ثانیه وقتی گره آنلاین است، ۳۰ ثانیه وقتی نیست، تا ۴۸ ساعت).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: schedule_poll، poll_render_task، site_render_task، prepare_render_task، critique_task، qa_running،
+# qa_start_state، qa_task و 4 مورد دیگر
+# وابسته به: compute، compute.services، motion.critique، motion.models، motion.pipeline، motion.plans، motion.services و
+# 2 مورد دیگر
+# توسط: motion.views، motion.views_custom، motion.views_v2
+# آزمون‌ها: compute.tests_deferred_e، motion.tests_critique، motion.tests_fix
 from __future__ import annotations
 
 import logging
@@ -24,10 +31,19 @@ POLL_HOURS = 48
 
 
 def _eager() -> bool:
+    """فوری. (داخلی)
+    خروجی: bool.
+    برمی‌گرداند: bool (getattr (settings, 'CELERY_TASK_ALWAYS_EAGER', False))
+    """
     return bool(getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False))
 
 
 def schedule_poll(render_id: int) -> None:
+    """پایشِ زمان‌بندی.
+    ورودی: render_id: int.
+    اثر: صف‌کردنِ تسکِ Celery: poll_render_task؛ فراخوانی‌ها: _eager،
+    poll_render_task.apply_async، CS.online_nodes.
+    """
     if _eager():
         return
     from apps.compute import services as CS
@@ -38,6 +54,10 @@ def schedule_poll(render_id: int) -> None:
 
 @shared_task(ignore_result=True, name="apps.motion.tasks.poll_render_task")
 def poll_render_task(render_id: int) -> None:
+    """تسکِ Celery: پایشِ تسکِ رندر.
+    ورودی: render_id: int.
+    مدل‌ها: MotionRender؛ فراخوانی‌ها: shared_task، services.refresh، schedule_poll.
+    """
     r = MotionRender.objects.filter(pk=render_id).select_related("store").first()
     if r is None or r.state not in MotionRender.ACTIVE or r.target != MotionRender.Target.NODE:
         return
@@ -50,6 +70,10 @@ def poll_render_task(render_id: int) -> None:
 
 @shared_task(ignore_result=True, name="apps.motion.tasks.site_render_task", time_limit=services.runner.SITE_TIMEOUT_S + 600)
 def site_render_task(render_id: int) -> None:
+    """تسکِ Celery: تسکِ رندرِ سایت.
+    ورودی: render_id: int.
+    مدل‌ها: MotionRender؛ فراخوانی‌ها: shared_task، services.render_on_site.
+    """
     r = MotionRender.objects.filter(pk=render_id).select_related("store").first()
     if r is None:
         return
@@ -128,6 +152,9 @@ def qa_running(qa: dict | None) -> bool:
 
 
 def qa_start_state() -> dict:
+    """وضعیتِ شروعِ کنترل کیفیت.
+    خروجی: dict.
+    """
     now = timezone.now().isoformat()
     return {"state": "running", "summary": "کنترلِ کیفیت در حال اجراست…", "rounds": [], "started_at": now, "beat": now,
             "progress": {"n": 1, "rounds": 3, "phase": "start", "message": "آماده‌سازی…"}}
@@ -148,15 +175,24 @@ def qa_task(plan_id: int, apply_fixes: bool = True, geometry: bool = True) -> No
     live = (plan.qa if (plan.qa or {}).get("state") == "running" else None) or qa_start_state()
 
     def push() -> None:
+        """فرستادن. (تودرتو)
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: MotionPlan.
+        """
         live["beat"] = timezone.now().isoformat()
         MotionPlan.objects.filter(pk=plan_id, qa__state="running").update(qa=live)       # an edit in the meantime (qa reset) stops the updates
 
     def on_progress(ev: dict) -> None:
+        """روی پیشرفت. (تودرتو)
+        ورودی: ev: dict.
+        """
         live["progress"] = {k: ev.get(k) for k in ("n", "rounds", "phase", "message")}
         live["summary"] = str(ev.get("message") or live.get("summary") or "")[:200]
         push()
 
     def on_round(rec: dict) -> None:
+        """روی دور. (تودرتو)
+        ورودی: rec: dict.
+        """
         live["rounds"] = [*live.get("rounds", []), json.loads(json.dumps(rec, default=str))]
         push()
 
@@ -189,10 +225,18 @@ def style_check_task(check_id: int) -> None:
 
 
 def dispatch_style_check(check_id: int) -> None:
+    """توزیعِ بررسیِ سبک.
+    ورودی: check_id: int.
+    کار: _run (style_check_task, check_id)
+    """
     _run(style_check_task, check_id)
 
 
 def schedule_critique(plan) -> dict:
+    """نقدِ زمان‌بندی.
+    ورودی: plan؛ خروجی: dict.
+    فراخوانی‌ها: critique.request، _run.
+    """
     from . import critique
 
     state = critique.request(plan)
@@ -217,6 +261,10 @@ def dispatch(render: MotionRender) -> None:
 
 
 def _run(task, *args) -> None:
+    """اجرا. (داخلی)
+    ورودی: task، *args.
+    اثر: صف‌کردنِ تسکِ Celery: task؛ فراخوانی‌ها: task.delay، logger.warning، task.
+    """
     try:
         task.delay(*args)
     except Exception:  # noqa: BLE001 — بی‌بروکر: همین‌جا

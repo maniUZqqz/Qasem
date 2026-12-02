@@ -3,6 +3,11 @@
 همه زیرِ /api/v1/up3d/ (api_urls.py)، فقط برای کارکنان (is_staff)، با همان احراز هویتِ پیش‌فرضِ DRF.
 فایل‌هایی که مرورگر مستقیم بار می‌کند (ویدئو، پوستر، GLB، تصویرِ دارایی) هم‌چنان زیرِ /3d/ می‌مانند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: worker_json، ai_json، dashboard، status، templates_list، catalog، asset_thumbnails، asset_packs و 9 مورد
+# دیگر
+# وابسته به: up3d.api، up3d.models، up3d.services
+# توسط: up3d.api_urls
 import os
 import uuid
 
@@ -26,12 +31,18 @@ FINAL_STATES = ('COMPLETED', 'FAILED', 'CANCELLED')
 # ───────────────────────── کمک‌ها
 
 def worker_json(w):
+    """ورکر (JSON).
+    ورودی: w؛ خروجی: dict با کلیدهای id/name/enabled/online/has_gpu/profiles.
+    """
     return {'id': w.pk, 'name': w.name, 'enabled': w.enabled, 'online': w.online, 'has_gpu': w.has_gpu,
             'profiles': w.profiles or [], 'capabilities': w.capabilities or {}, 'stats': w.stats or {},
             'last_seen': w.last_seen, 'jobs_done': w.jobs_done, 'created': w.created, 'token': w.token}
 
 
 def ai_json():
+    """هوش مصنوعی (JSON).
+    خروجی: dict با کلیدهای ready/enabled/model/tts_model/tts_enabled/base_url.
+    """
     ai = AiSettings.get()
     return {'ready': ai.can_plan(), 'enabled': ai.enabled, 'model': ai.model,
             'tts_model': ai.tts_model, 'tts_enabled': ai.tts_enabled, 'base_url': ai.base_url or 'api.openai.com'}
@@ -48,6 +59,9 @@ def _worker_server(request):
 
 
 def _counts():
+    """تعداد‌ها. (داخلی)
+    خروجی: tuple (2 مقدار).
+    """
     active = Job.objects.exclude(state__in=FINAL_STATES).exclude(project__title='__thumbnails__').count()
     online = sum(1 for w in Worker.objects.filter(enabled=True) if w.online)
     return active, online
@@ -57,6 +71,11 @@ def _counts():
 
 @panel_view(['GET'])
 def dashboard(request):
+    """تابعِ «dashboard».
+    ورودی: request؛ خروجی: Response.
+    مدل‌ها: Project، Job، Worker؛ فراخوانی‌ها: panel_view، _counts، Response، ai_json، counts،
+    _origin.
+    """
     projects = Project.objects.exclude(title='__thumbnails__').select_related('current')[:24]
     jobs = Job.objects.exclude(project__title='__thumbnails__').select_related('project', 'worker', 'version')[:12]
     active, online = _counts()
@@ -84,6 +103,10 @@ def status(request):
 
 @panel_view(['GET'])
 def templates_list(request):
+    """قالب‌ها (فهرست).
+    ورودی: request؛ خروجی: Response.
+    برمی‌گرداند: Response ([{'id': k, **v} for (k, v) in T.TEMPLATES.items ()])
+    """
     return Response([{'id': k, **v} for k, v in T.TEMPLATES.items()])
 
 
@@ -115,6 +138,10 @@ def asset_thumbnails(request):
 # ───────────────────────── بسته‌های دارایی (محیط، شخص، حرکت، محصول، نور، دوربین)
 
 def _truthy(v):
+    """تابعِ «truthy». (داخلی)
+    ورودی: v؛ خروجی: bool.
+    برمی‌گرداند: str (v).strip ().lower () in ('1', 'true', 'yes', 'on')
+    """
     return str(v).strip().lower() in ('1', 'true', 'yes', 'on')
 
 
@@ -157,6 +184,11 @@ def asset_packs(request):
 
 @panel_view(['POST'])
 def asset_pack_toggle(request, pack_id):
+    """تغییرِ بستهٔ دارایی.
+    ورودی: request، pack_id؛ خروجی: Response.
+    خطا: PK.PackError؛ فراخوانی‌ها: panel_view، Response، PK.set_enabled، path.isdir،
+    PK.read_info، PK.PackError.
+    """
     try:
         cur = PK.read_info(os.path.join(PK.packs_dir(), pack_id)) if os.path.isdir(os.path.join(PK.packs_dir(), pack_id)) else None
         if cur is None:
@@ -170,6 +202,10 @@ def asset_pack_toggle(request, pack_id):
 
 @panel_view(['DELETE'])
 def asset_pack_delete(request, pack_id):
+    """حذفِ بستهٔ دارایی.
+    ورودی: request، pack_id؛ خروجی: Response.
+    فراخوانی‌ها: panel_view، Response، PK.delete.
+    """
     try:
         PK.delete(pack_id)
     except PK.PackError as e:
@@ -200,6 +236,11 @@ def asset_pack_example(request):
 
 @panel_view(['GET', 'POST'])
 def workers(request):
+    """ورکرها.
+    ورودی: request؛ خروجی: Response.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: Worker؛ فراخوانی‌ها: panel_view، objects.get_or_create،
+    w.save، Response، worker_json، _worker_server.
+    """
     if request.method == 'GET':
         return Response({'workers': [worker_json(w) for w in Worker.objects.all()],
                          'server': _worker_server(request), 'gpu_nodes': SV.gpu_nodes(),
@@ -219,6 +260,11 @@ def workers(request):
 
 @panel_view(['POST'])
 def worker_toggle(request, pk):
+    """تغییرِ ورکر.
+    ورودی: request، pk؛ خروجی: Response.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: panel_view، get_object_or_404، w.save، Response،
+    worker_json.
+    """
     w = get_object_or_404(Worker, pk=pk)
     w.enabled = not w.enabled
     w.save(update_fields=['enabled'])

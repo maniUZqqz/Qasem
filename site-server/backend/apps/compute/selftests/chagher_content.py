@@ -3,6 +3,8 @@
 فروشگاهِ «چغر» (شناسهٔ ۳۴) سیاستِ «فقط لوکال» دارد؛ کارهایش تا روشن شدنِ سرورِ پردازش در صفِ «منتظرِ گره» (wait.node) می‌مانند.
 وقتی سرور روشن شد باید خودشان رها شوند و بی‌هیچ کلیکی اجرا شوند. این آزمون (بی کارِ تازه) می‌سنجد: تا ۲۰ دقیقه پس از شروعِ اجرا
 هیچ کارِ منتظرِ چغر نباید در صف بماند، خطای «dtype» ِ گویندگیِ MOSS نباید برگشته باشد، و هر محصولِ چغر یا تحلیل دارد یا تحلیلش در صف است."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: ai.models، compute.models، compute.park، jobs.models، products.models
 from __future__ import annotations
 
 from datetime import timedelta
@@ -35,6 +37,11 @@ def products_without_analysis(store_id=STORE_ID):
 
 
 def virtual(ctx):
+    """مجازی.
+    ورودی: ctx؛ خروجی: نتیجهٔ failed | نتیجهٔ passed | نتیجهٔ waiting.
+    مدل‌ها: ComputeJob؛ فراخوانی‌ها: products_without_analysis، Verdict.failed، Verdict.passed،
+    Verdict.waiting.
+    """
     from ..models import ComputeJob
     from ..park import PARK_KIND
 

@@ -6,6 +6,10 @@
 
 هیچ‌چیزِ هوش مصنوعی یا سرورِ پردازش در کار نیست؛ همه روی همین سرور و با کتابخانه‌های نصب‌شده.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: EffectsCatalogView، _Base، EffectPreviewView، EffectApplyView
+# وابسته به: photoedit.effects، photoedit.services، photoedit.views، stores، stores.access
+# توسط: photoedit.urls
 from __future__ import annotations
 
 import io
@@ -34,6 +38,10 @@ _slots = threading.BoundedSemaphore(2)          # هر پردازه حداکثر
 
 
 def _read_image(f) -> Image.Image:
+    """خواندنِ تصویر. (داخلی)
+    ورودی: f؛ خروجی: Image.Image.
+    خطا: effects.EffectError؛ فراخوانی‌ها: im.convert، effects.EffectError، im.load، io.BytesIO.
+    """
     if f is None:
         raise effects.EffectError("تصویر فرستاده نشد.")
     if getattr(f, "size", 0) > MAX_UPLOAD:
@@ -47,6 +55,10 @@ def _read_image(f) -> Image.Image:
 
 
 def _params(request) -> dict:
+    """پارامترها. (داخلی)
+    ورودی: request؛ خروجی: dict.
+    خطا: effects.EffectError؛ فراخوانی‌ها: effects.EffectError.
+    """
     raw = request.data.get("params") or "{}"
     try:
         v = json.loads(raw) if isinstance(raw, str) else raw
@@ -56,18 +68,30 @@ def _params(request) -> dict:
 
 
 class EffectsCatalogView(APIView):
+    """نمای API «فهرستِ افکت‌ها»؛ مسیر: /api/v1/stores/<int:store_id>/photo-editor/effects/؛ متدها:
+    GET؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/photo-editor/effects/.
+        خروجی: Response.
+        """
         access.get_store(request.user, store_id, access.CONTENT, write=False)
         return Response({"effects": effects.catalog(), "max_side": effects.MAX_SIDE})
 
 
 class _Base(APIView):
+    """نمای API «پایه»؛ دسترسی: IsAuthenticated."""
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def run(self, request, preview: bool):
+        """اجرا.
+        ورودی: request، preview: bool؛ خروجی: نتیجهٔ run.
+        خطا: effects.EffectError؛ فراخوانی‌ها: _read_image، _params، convert، img.resize،
+        _slots.acquire، effects.EffectError.
+        """
         eid = str(request.data.get("effect") or "")
         img = _read_image(request.FILES.get("image"))
         mask = None
@@ -86,7 +110,13 @@ class _Base(APIView):
 
 
 class EffectPreviewView(_Base):
+    """کلاسِ «نمای پیش‌نمایشِ افکت» (زیرکلاسِ _Base)؛ متدهای عمومی: post."""
     def post(self, request, store_id):
+        """پست.
+        ورودی: request، store_id؛ خروجی: نتیجهٔ _err | مقدارِ resp.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: access.get_store، io.BytesIO، out.save،
+        HttpResponse، self.run، out.resize.
+        """
         access.get_store(request.user, store_id, access.CONTENT, write=False)
         try:
             out, e = self.run(request, True)
@@ -104,7 +134,13 @@ class EffectPreviewView(_Base):
 
 
 class EffectApplyView(_Base):
+    """کلاسِ «نمای اعمالِ افکت» (زیرکلاسِ _Base)؛ متدهای عمومی: post."""
     def post(self, request, store_id):
+        """پست.
+        ورودی: request، store_id؛ خروجی: نتیجهٔ _err | Response.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: access.get_store، io.BytesIO، out.save، Response،
+        self.run، services._asset_from_bytes.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         try:
             out, e = self.run(request, False)

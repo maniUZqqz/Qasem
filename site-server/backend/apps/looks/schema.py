@@ -13,6 +13,11 @@ SOURCE: ported from InstAI:instai/styles/schema.py @ 2f8aa90, adapted for store 
 قاعدهٔ مجوز: در نام، توضیح، برچسب و دستورِ هیچ سبکی نامِ استودیو، فرانچایز، برند، هنرمند یا سازندهٔ محتوا نیست (آزمونِ tests_library).
 سبک‌ها با ویژگی‌های بصریِ عمومی توصیف شده‌اند تا خروجی با کارِ صاحبِ حقِ مشخصی اشتباه گرفته نشود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: slug، normalize_style، normalize_gen، normalize_theme
+# توسط: looks.builtin_styles، looks.builtin_themes، looks.compose، looks.fit، looks.library، looks.style_base،
+# looks.style_meta و 1 مورد دیگر
+# آزمون‌ها: looks.tests_api، looks.tests_library
 from __future__ import annotations
 
 import re
@@ -117,21 +122,34 @@ _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
 def slug(text: str, fallback: str = "preset") -> str:
+    """شناسهٔ متنی.
+    ورودی: text: str، fallback: str = «preset»؛ خروجی: str.
+    """
     s = _KEY.sub("_", (text or "").lower().strip()).strip("_")
     return (s or fallback)[:60]
 
 
 def _str(v: Any, default: str = "") -> str:
+    """رشته. (داخلی)
+    ورودی: v: Any، default: str = «»؛ خروجی: str.
+    برمی‌گرداند: default if v is None else str (v).strip ()
+    """
     return default if v is None else str(v).strip()
 
 
 def _str_list(v: Any, limit: int = 40) -> list[str]:
+    """رشته (فهرست). (داخلی)
+    ورودی: v: Any، limit: int = 40؛ خروجی: list[str].
+    """
     if isinstance(v, str):
         v = re.split(r"[,\n،]", v)
     return [str(x).strip() for x in (v or []) if str(x).strip()][:limit]
 
 
 def _palette(v: Any) -> list[str]:
+    """پالت رنگ. (داخلی)
+    ورودی: v: Any؛ خروجی: list[str].
+    """
     out = []
     for c in v or []:
         c = str(c).strip()
@@ -177,6 +195,9 @@ def normalize_style(data: dict | None) -> dict:
 
 
 def _model(v: Any) -> str:
+    """مدل. (داخلی)
+    ورودی: v: Any؛ خروجی: str.
+    """
     v = MODEL_ALIASES.get(str(v or ""), str(v or ""))
     return v if v in BASE_MODELS else ""
 
@@ -202,6 +223,10 @@ def normalize_gen(v: Any) -> dict:
 
 
 def normalize_theme(data: dict | None) -> dict:
+    """نرمال‌سازیِ تم.
+    ورودی: data: dict | None؛ خروجی: dict.
+    فراخوانی‌ها: _palette، _str_list، _str.
+    """
     d = data or {}
     out: dict[str, Any] = {}
     for k, default in THEME_FIELDS.items():

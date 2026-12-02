@@ -5,6 +5,11 @@
 نسخه‌دارند: ویدیوی تبلیغاتی (ffmpeg روی سرورِ سایت) و پوستر (Pillow؛ حذفِ پس‌زمینه با سرورِ پردازش اگر روشن باشد).
 فایل‌ها زیرِ MEDIA_ROOT/shoot/s<id>/ هستند و با حذفِ جلسه پاک می‌شوند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: ShootSession، ShootTake، ShootOutput
+# وابسته به: common.models
+# توسط: shoot.admin، shoot.render، shoot.services، shoot.tasks، shoot.views
+# آزمون‌ها: shoot.tests
 from django.conf import settings
 from django.db import models
 
@@ -12,11 +17,17 @@ from apps.common.models import TimeStampedModel
 
 
 class ShootSession(TimeStampedModel):
+    """مدلِ دیتابیس «نشستِ فیلم‌برداری» — جدولِ shoot_shootsession. فیلدها: store→Store،
+    product→Product، created_by→AUTH_USER_MODEL، purpose، state، plan، plan_source، message،
+    error، voice. متدها: dir_rel.
+    """
     class Purpose(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «purpose»: PHOTOS، AD."""
         PHOTOS = "photos", "عکس‌های محصول"
         AD = "ad", "محتوای تبلیغاتی (عکس + ویدیو)"
 
     class State(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «وضعیت»: READY، ANALYZING."""
         READY = "READY", "برنامه آماده"
         ANALYZING = "ANALYZING", "در حالِ تحلیلِ محصول"
 
@@ -36,20 +47,31 @@ class ShootSession(TimeStampedModel):
     voice = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «ShootSession»: verbose_name، verbose_name_plural، ordering."""
         verbose_name = "جلسهٔ فیلم‌برداریِ هدایت‌شده"
         verbose_name_plural = "جلسه‌های فیلم‌برداریِ هدایت‌شده"
         ordering = ["-created_at"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"#{self.pk} {self.product_id} {self.purpose}"
 
     @property
     def dir_rel(self) -> str:
+        """ویژگیِ محاسبه‌شده (property): نسبیِ پوشه.
+        خروجی: str.
+        برمی‌گرداند: f'shoot/s{self.pk}'
+        """
         return f"shoot/s{self.pk}"
 
 
 class ShootTake(TimeStampedModel):
+    """مدلِ دیتابیس «برداشتنِ فیلم‌برداری» — جدولِ shoot_shoottake. فیلدها: session→ShootSession،
+    shot، kind، file، thumb، preview، mime، size، width، height، duration، mode، checks، ok و 3
+    فیلدِ دیگر.
+    """
     class Kind(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «نوع»: PHOTO، VIDEO."""
         PHOTO = "photo", "عکس"
         VIDEO = "video", "ویدیو"
 
@@ -78,17 +100,24 @@ class ShootTake(TimeStampedModel):
     saved_image_id = models.IntegerField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «ShootTake»: verbose_name، verbose_name_plural، ordering."""
         verbose_name = "برداشت"
         verbose_name_plural = "برداشت‌ها"
         ordering = ["created_at", "id"]
 
 
 class ShootOutput(TimeStampedModel):
+    """مدلِ دیتابیس «خروجیِ فیلم‌برداری» — جدولِ shoot_shootoutput. فیلدها: session→ShootSession،
+    kind، aspect، version، template، options، state، progress، message، error، file، thumb،
+    stats، saved.
+    """
     class Kind(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «نوع»: VIDEO، POSTER."""
         VIDEO = "video", "ویدیوی تبلیغاتی"
         POSTER = "poster", "پوسترِ تبلیغاتی"
 
     class State(models.TextChoices):
+        """فهرستِ گزینه‌ها (enum) «وضعیت»: QUEUED، RUNNING، READY، FAILED."""
         QUEUED = "QUEUED", "در صف"
         RUNNING = "RUNNING", "در حالِ ساخت"
         READY = "READY", "آماده"
@@ -113,6 +142,7 @@ class ShootOutput(TimeStampedModel):
     saved = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ Django برای «ShootOutput»: verbose_name، verbose_name_plural، ordering."""
         verbose_name = "خروجیِ فیلم‌برداری"
         verbose_name_plural = "خروجی‌های فیلم‌برداری"
         ordering = ["-created_at", "-id"]

@@ -10,6 +10,13 @@
 
 طرح‌های نسخهٔ ۱ (بدونِ این کلیدها) بی‌تغییر معتبرند و با upgrade به ۲ می‌روند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: SpecError، normalize_overlay، normalize_scene، normalize_brand، normalize_audio، total_seconds،
+# normalize_spec، upgrade، ref_slots و 4 مورد دیگر
+# وابسته به: motion.catalog، motion.components، motion.motionlib، motion.timeline
+# توسط: motion.ai، motion.critique، motion.director_bridge، motion.patch، motion.pipeline، motion.plans،
+# motion.promptkit و 10 مورد دیگر
+# آزمون‌ها: brandchar.tests_api، compute.tests_deferred_e، motion.tests_api، motion.tests_critique و 15 مورد دیگر
 from __future__ import annotations
 
 import re
@@ -68,11 +75,18 @@ class SpecError(ValueError):
 
 
 def _note(notes, msg: str) -> None:
+    """یادداشت. (داخلی)
+    ورودی: notes، msg: str.
+    """
     if notes is not None and msg not in notes:
         notes.append(msg)
 
 
 def _s(v, n: int, field: str = "") -> str:
+    """تابعِ «s». (داخلی)
+    ورودی: v، n: int، field: str = «»؛ خروجی: str.
+    خطا: SpecError؛ فراخوانی‌ها: SpecError.
+    """
     if v is None:
         return ""
     if not isinstance(v, (str, int, float)) or isinstance(v, bool):
@@ -83,6 +97,10 @@ def _s(v, n: int, field: str = "") -> str:
 
 
 def _ref(v, field: str) -> str:
+    """مرجع. (داخلی)
+    ورودی: v، field: str؛ خروجی: str.
+    خطا: SpecError؛ فراخوانی‌ها: _s، SpecError.
+    """
     s = _s(v, 4_000_000, field)
     if not s:
         return ""
@@ -92,6 +110,11 @@ def _ref(v, field: str) -> str:
 
 
 def _num(v, lo: float, hi: float, default=None, notes=None, field: str = ""):
+    """عدد. (داخلی)
+    ورودی: v، lo: float، hi: float، default = None، notes = None، field: str = «»؛ خروجی: مقدارِ
+    default | مقدارِ c.
+    فراخوانی‌ها: _note.
+    """
     try:
         x = float(v)
     except (TypeError, ValueError):
@@ -105,6 +128,9 @@ def _num(v, lo: float, hi: float, default=None, notes=None, field: str = ""):
 
 
 def _hex(v) -> str | None:
+    """هگز. (داخلی)
+    ورودی: v؛ خروجی: str | None.
+    """
     if isinstance(v, str) and HEX_RE.match(v.strip()):
         t = v.strip()
         return (t if t.startswith("#") else "#" + t).lower()
@@ -164,6 +190,10 @@ def _field(spec: dict, v, name: str, notes=None):
 
 
 def _fields(comp: dict, sc: dict, notes=None) -> dict:
+    """فیلدها. (داخلی)
+    ورودی: comp: dict، sc: dict، notes = None؛ خروجی: dict.
+    فراخوانی‌ها: _field.
+    """
     out = {}
     for key, spec in comp["fields"].items():
         if key not in sc:
@@ -180,11 +210,18 @@ def _fields(comp: dict, sc: dict, notes=None) -> dict:
 
 
 def _has(out: dict, key: str) -> bool:
+    """تابعِ «has». (داخلی)
+    ورودی: out: dict، key: str؛ خروجی: bool.
+    """
     v = out.get(key)
     return bool(v) or v == 0 and isinstance(v, (int, float)) and not isinstance(v, bool) and key in ("value", "score", "from")
 
 
 def _check_need(comp: dict, out: dict, where: str) -> None:
+    """بررسیِ نیاز. (داخلی)
+    ورودی: comp: dict، out: dict، where: str.
+    خطا: SpecError؛ فراخوانی‌ها: SpecError، _has.
+    """
     need = comp["need"]
     if not need:
         return
@@ -195,6 +232,10 @@ def _check_need(comp: dict, out: dict, where: str) -> None:
 # ───────────────────────────────────────────── یک صحنه
 
 def _tokens(t, notes) -> dict:
+    """توکن‌ها. (داخلی)
+    ورودی: t، notes؛ خروجی: dict.
+    فراخوانی‌ها: _num، _hex، _note.
+    """
     out: dict = {}
     if not isinstance(t, dict):
         return out
@@ -217,6 +258,10 @@ def _tokens(t, notes) -> dict:
 
 
 def _cues(raw, dur: float) -> list:
+    """نشانه‌ها. (داخلی)
+    ورودی: raw، dur: float؛ خروجی: list.
+    فراخوانی‌ها: _s، _num.
+    """
     out = []
     if not isinstance(raw, (list, tuple)):
         return out
@@ -231,6 +276,10 @@ def _cues(raw, dur: float) -> list:
 
 
 def normalize_overlay(ov, idx: int, dur: float, notes=None) -> dict:
+    """نرمال‌سازیِ رویه.
+    ورودی: ov، idx: int، dur: float، notes = None؛ خروجی: dict.
+    خطا: SpecError؛ فراخوانی‌ها: _s، _num، _check_need، SpecError، _fields.
+    """
     if not isinstance(ov, dict):
         raise SpecError(f"رویهٔ {idx + 1} معتبر نیست.")
     typ = _s(ov.get("type"), 24)
@@ -258,6 +307,10 @@ def normalize_overlay(ov, idx: int, dur: float, notes=None) -> dict:
 
 
 def normalize_scene(sc: dict, idx: int = 0, notes=None) -> dict:
+    """نرمال‌سازیِ صحنه.
+    ورودی: sc: dict، idx: int = 0، notes = None؛ خروجی: dict.
+    خطا: SpecError؛ فراخوانی‌ها: _check_need، _tokens، _cues، SpecError، _s، _note.
+    """
     if not isinstance(sc, dict):
         raise SpecError(f"صحنهٔ {idx + 1} معتبر نیست.")
     typ = _s(sc.get("type"), 24) or "title"
@@ -324,6 +377,10 @@ def normalize_scene(sc: dict, idx: int = 0, notes=None) -> dict:
 # ───────────────────────────────────────────── برند / صدا / پلتفرم
 
 def normalize_brand(b) -> dict:
+    """نرمال‌سازیِ برند.
+    ورودی: b؛ خروجی: dict.
+    فراخوانی‌ها: _s، re.fullmatch، _ref.
+    """
     out = {"use_brand_colors": True, "show_logo": True, "name": "", "colors": []}       # همیشه همین کلیدها: نرمال‌سازی ایدمپوتنت است
     if not isinstance(b, dict):
         return out
@@ -369,6 +426,10 @@ def normalize_audio(a, notes=None) -> dict:
 
 
 def total_seconds(spec: dict) -> float:
+    """ثانیهٔ مجموع.
+    ورودی: spec: dict؛ خروجی: float.
+    برمی‌گرداند: timeline.total_seconds (spec) if spec.get ('scenes') else 0.0
+    """
     return timeline.total_seconds(spec) if spec.get("scenes") else 0.0
 
 
@@ -456,6 +517,10 @@ def ref_slots(spec: dict) -> list:
         slots.append((b, "logo"))
 
     def walk(holder: dict, fields: dict) -> None:
+        """پیمایش. (تودرتو)
+        ورودی: holder: dict، fields: dict.
+        فراخوانی‌ها: walk.
+        """
         for key, fs in fields.items():
             if fs["kind"] == "ref" and holder.get(key):
                 slots.append((holder, key))
@@ -488,6 +553,10 @@ def map_refs(spec: dict, fn) -> dict:
 
 
 def sample_spec(style: str = "flat-vector", template: str = "explainer", aspect: str = "9:16") -> dict:
+    """مشخصاتِ نمونه.
+    ورودی: style: str = «flat-vector»، template: str = «explainer»، aspect: str = «9:16»؛ خروجی:
+    dict.
+    """
     tpl = next((t for t in TEMPLATES if t["id"] == template), TEMPLATES[0])
     return {"version": SCHEMA_VERSION, "style": style, "aspect": aspect, "fps": 30, "lang": "fa", "digits": "auto",
             "brand": {"use_brand_colors": True, "show_logo": True, "colors": []},
@@ -495,4 +564,7 @@ def sample_spec(style: str = "flat-vector", template: str = "explainer", aspect:
 
 
 def word_count(text: str) -> int:
+    """تعدادِ کلمه.
+    ورودی: text: str؛ خروجی: int.
+    """
     return len([w for w in re.split(r"\s+", text or "") if re.search(r"\w", w)])

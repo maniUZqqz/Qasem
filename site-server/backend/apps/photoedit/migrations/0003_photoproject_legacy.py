@@ -1,3 +1,5 @@
+"""مایگریشنِ Django «0003_photoproject_legacy» از اپِ photoedit: افزودنِ فیلدِ photoproject.legacy."""
+
 from django.db import migrations, models
 
 

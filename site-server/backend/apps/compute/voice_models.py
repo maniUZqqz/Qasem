@@ -11,6 +11,13 @@ The switches live in ComputeNode.desired["audio"] (the node gets them with every
 stops at once and is never started; the site never sends it such a job - compute.audio_blocked / node_audio).
 «تست» is a `node.bench` job; «دانلود» a `node.models` job - both wait in the queue while the node is off.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: VoiceModelsError، settings_of، set_settings، verdict، start_test، sync_test، test_json، start_download،
+# waiting_download و 1 مورد دیگر
+# وابسته به: compute.bench_models، compute.model_packages، compute.models، compute.schedule، compute.services،
+# services.audio، services.audio.node_audio
+# توسط: compute.matting، compute.views_voice، multiangle.services
+# آزمون‌ها: compute.tests_model_catalog، compute.tests_schedule، compute.tests_voice_models
 from __future__ import annotations
 
 from datetime import timedelta
@@ -33,12 +40,19 @@ MIN_AGENT = (1, 8)
 
 
 class VoiceModelsError(Exception):
+    """خطای اختصاصی «مدل‌های صدا»؛ از Exception."""
     def __init__(self, message, status=400):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: message، status = 400.
+        ویژگی‌ها: status.
+        """
         super().__init__(message)
         self.status = status
 
 
 def _agent_ok(node: ComputeNode) -> bool:
+    """موفقِ عامل. (داخلی)
+    ورودی: node: ComputeNode؛ خروجی: bool.
+    """
     try:
         return tuple(int(x) for x in str((node.capabilities or {}).get("agent") or "0").split(".")[:2]) >= MIN_AGENT
     except ValueError:
@@ -48,10 +62,19 @@ def _agent_ok(node: ComputeNode) -> bool:
 # ───────────────────────────── switches
 
 def settings_of(node: ComputeNode) -> dict:
+    """تنظیمات.
+    ورودی: node: ComputeNode؛ خروجی: dict.
+    برمی‌گرداند: node_audio.node_settings (node.desired)
+    """
     return node_audio.node_settings(node.desired)
 
 
 def set_settings(node: ComputeNode, data: dict) -> dict:
+    """تنظیمِ تنظیمات.
+    ورودی: node: ComputeNode، data: dict؛ خروجی: dict.
+    اثر: نوشتن در دیتابیس؛ خطا: VoiceModelsError؛ فراخوانی‌ها: node.save، settings_of،
+    VoiceModelsError.
+    """
     desired = dict(node.desired or {})
     audio = dict(desired.get("audio") or {})
     for row in ROWS:
@@ -71,6 +94,10 @@ def set_settings(node: ComputeNode, data: dict) -> dict:
 # ───────────────────────────── benchmark
 
 def _fa(n) -> str:
+    """فارسی. (داخلی)
+    ورودی: n؛ خروجی: str.
+    برمی‌گرداند: str (n).translate (str.maketrans ('0123456789', '۰۱۲۳۴۵۶۷۸۹'))
+    """
     return str(n).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
 
 
@@ -100,6 +127,12 @@ VERDICT_LABEL = {"light": "سبک", "medium": "متوسط", "heavy": "سنگین
 
 
 def start_test(node: ComputeNode, model: str, user=None) -> AudioBenchmark:
+    """شروعِ آزمون.
+    ورودی: node: ComputeNode، model: str، user = None؛ خروجی: AudioBenchmark.
+    اثر: نوشتن در دیتابیس؛ افزودن به صفِ پردازش (compute)؛ مدل‌ها: AudioBenchmark؛ خطا:
+    VoiceModelsError؛ فراخوانی‌ها: compute.enqueue، objects.create، VoiceModelsError،
+    settings_of، _agent_ok.
+    """
     from . import services as compute
 
     if model not in {r["key"] for r in ROWS}:
@@ -114,6 +147,11 @@ def start_test(node: ComputeNode, model: str, user=None) -> AudioBenchmark:
 
 
 def sync_test(b: AudioBenchmark) -> AudioBenchmark:
+    """همگام‌سازیِ آزمون.
+    ورودی: b: AudioBenchmark؛ خروجی: AudioBenchmark.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeJob؛ فراخوانی‌ها: b.save، verdict،
+    node_audio.friendly.
+    """
     if b.status in (b.Status.DONE, b.Status.FAILED) or not b.job_uid:
         return b
     job = ComputeJob.objects.filter(uid=b.job_uid).first()
@@ -133,6 +171,11 @@ def sync_test(b: AudioBenchmark) -> AudioBenchmark:
 
 
 def test_json(b: AudioBenchmark, node: ComputeNode) -> dict:
+    """آزمونِ JSON.
+    ورودی: b: AudioBenchmark، node: ComputeNode؛ خروجی: dict.
+    مدل‌ها: ComputeJob؛ فراخوانی‌ها: verdict، b.get_model_display، b.get_status_display،
+    job.outputs.
+    """
     job = ComputeJob.objects.filter(uid=b.job_uid).first() if b.job_uid else None
     level, meaning = verdict(b.result) if b.result else ("", "")
     waiting = ""
@@ -204,6 +247,11 @@ def waiting_download(waiting) -> dict | None:
 
 
 def card(node: ComputeNode) -> dict:
+    """کارت.
+    ورودی: node: ComputeNode؛ خروجی: dict.
+    مدل‌ها: ComputeJob؛ فراخوانی‌ها: settings_of، waiting_download، schedule.schedule_text،
+    test_json، _agent_ok، sync_test.
+    """
     caps = node.capabilities or {}
     audio = caps.get("audio") if isinstance(caps.get("audio"), dict) else {}
     models = caps.get("models") or {}

@@ -1,5 +1,9 @@
 """Resumable video upload: pieces in order, a repeated piece, a gap, resume by key (also after a "reload"), size/type/ownership checks,
 a corrupt file, cancel, the stale sweep — all through the real endpoints with real ffmpeg on a tiny clip."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: ChunkedUploadTests
+# وابسته به: content.models، content.tests_editor_modes، content.views_upload، jobs.models، stores.models،
+# services.video.ffmpeg
 import json
 import shutil
 import tempfile
@@ -22,14 +26,19 @@ TEMP_MEDIA = tempfile.mkdtemp(prefix="nm-upload-chunked-")
 
 
 def run_inline(job, task, *args, **kwargs):
+    """اجرای درون‌خطی.
+    ورودی: job، task، *args، **kwargs.
+    """
     task(*args, **kwargs)
     return None
 
 
 @override_settings(MEDIA_ROOT=TEMP_MEDIA)
 class ChunkedUploadTests(TestCase):
+    """گروهِ آزمون‌های «آپلودِ chunked» — 11 آزمون."""
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ گروهِ آزمون."""
         super().setUpClass()
         if not (shutil.which(FFMPEG) or shutil.which("ffmpeg")):
             return
@@ -39,10 +48,12 @@ class ChunkedUploadTests(TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ گروهِ آزمون."""
         shutil.rmtree(TEMP_MEDIA, ignore_errors=True)
         super().tearDownClass()
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         if not hasattr(self, "data"):
             self.skipTest("ffmpeg نیست")
         self.owner = User.objects.create_user("up-chunk", password="x")
@@ -52,17 +63,27 @@ class ChunkedUploadTests(TestCase):
         shutil.rmtree(Path(TEMP_MEDIA) / "uploads", ignore_errors=True)
 
     def start(self, **over):
+        """شروع.
+        ورودی: **over؛ خروجی: نتیجهٔ post.
+        """
         body = {"name": "clip.mp4", "size": len(self.data), "key": "clip.mp4:1:2", **over}
         return self.client.post(self.base, json.dumps(body), content_type="application/json")
 
     def put(self, uid, offset, chunk):
+        """قرار دادن.
+        ورودی: uid، offset، chunk؛ خروجی: نتیجهٔ put.
+        """
         return self.client.put(f"{self.base}{uid}/?offset={offset}", data=chunk, content_type="application/octet-stream")
 
     def finish(self, uid):
+        """پایان.
+        ورودی: uid؛ خروجی: نتیجهٔ post.
+        """
         with patch("apps.content.views_upload.dispatch_job", side_effect=run_inline):
             return self.client.post(f"{self.base}{uid}/finish/", "{}", content_type="application/json")
 
     def test_a_file_in_pieces_becomes_an_analysed_upload(self):
+        """آزمون: a file in pieces becomes an analysed upload."""
         r = self.start()
         self.assertEqual(r.status_code, 201, r.content)
         uid = r.json()["upload_id"]
@@ -88,6 +109,7 @@ class ChunkedUploadTests(TestCase):
         self.assertFalse(list((Path(TEMP_MEDIA) / "uploads" / "tmp" / f"s{self.store.pk}").glob("*")), "no leftovers of the session")
 
     def test_a_repeated_piece_is_accepted_and_a_gap_is_refused_with_the_right_offset(self):
+        """آزمون: a repeated piece is accepted and a gap is refused with the right offset."""
         uid = self.start().json()["upload_id"]
         half = len(self.data) // 2
         self.assertEqual(self.put(uid, 0, self.data[:half]).json()["received"], half)
@@ -101,17 +123,20 @@ class ChunkedUploadTests(TestCase):
         self.assertEqual(self.finish(uid).status_code, 201)
 
     def test_gap_in_the_middle(self):
+        """آزمون: gap in the middle."""
         uid = self.start().json()["upload_id"]
         r = self.put(uid, 1000, self.data[1000:2000])
         self.assertEqual((r.status_code, r.json()["error"]["code"], r.json()["error"]["received"]), (409, "gap", 0))
 
     def test_finishing_early_is_refused_and_says_how_far_it_got(self):
+        """آزمون: finishing early is refused and says how far it got."""
         uid = self.start().json()["upload_id"]
         self.put(uid, 0, self.data[:1000])
         r = self.finish(uid)
         self.assertEqual((r.status_code, r.json()["error"]["code"], r.json()["error"]["received"]), (409, "incomplete", 1000))
 
     def test_the_same_file_picked_again_resumes_where_it_stopped_even_after_a_reload(self):
+        """آزمون: the same file picked again resumes where it stopped even after a reload."""
         first = self.start().json()
         self.put(first["upload_id"], 0, self.data[:5000])
         again = self.start().json()                                                # a fresh page, same name+size+date key
@@ -121,6 +146,7 @@ class ChunkedUploadTests(TestCase):
         self.assertEqual(other["received"], 0)
 
     def test_validation_messages_are_persian(self):
+        """آزمون: validation messages are persian."""
         bad = self.start(name="notes.txt")
         self.assertEqual((bad.status_code, bad.json()["error"]["code"]), (400, "wrong_type"))
         self.assertIn("فرمت", bad.json()["error"]["message"])
@@ -138,6 +164,7 @@ class ChunkedUploadTests(TestCase):
         self.assertEqual((over.status_code, over.json()["error"]["code"]), (409, "overflow"))
 
     def test_a_file_that_is_not_a_video_is_refused_at_the_end_with_a_clear_sentence(self):
+        """آزمون: a file that is not a video is refused at the end with a clear sentence."""
         junk = b"this is not a movie " * 50
         uid = self.start(name="fake.mp4", size=len(junk), key="fake").json()["upload_id"]
         self.put(uid, 0, junk)
@@ -148,6 +175,7 @@ class ChunkedUploadTests(TestCase):
         self.assertEqual(self.client.get(f"{self.base}{uid}/").status_code, 404)    # the broken session is gone
 
     def test_other_people_cannot_touch_a_session_and_cancel_removes_it(self):
+        """آزمون: other people cannot touch a session and cancel removes it."""
         uid = self.start().json()["upload_id"]
         self.put(uid, 0, self.data[:100])
         other = User.objects.create_user("up-chunk-2", password="x")
@@ -162,6 +190,7 @@ class ChunkedUploadTests(TestCase):
         self.assertEqual(self.client.get(f"{self.base}../../x/").status_code, 404)
 
     def test_abandoned_sessions_are_swept_after_two_days_and_the_open_count_is_capped(self):
+        """آزمون: abandoned sessions are swept after two days and the open count is capped."""
         old = self.start(key="old").json()["upload_id"]
         meta = views_upload._meta_path(self.store.pk, old)
         data = json.loads(meta.read_text(encoding="utf-8"))
@@ -175,7 +204,9 @@ class ChunkedUploadTests(TestCase):
         self.assertLessEqual(len(open_now), views_upload.MAX_OPEN_PER_STORE)
 
     def test_a_full_disk_is_said_plainly(self):
+        """آزمون: a full disk is said plainly."""
         class Usage:
+            """کلاسِ «مصرف»؛ ویژگی‌ها: free."""
             free = 10 * 1024 * 1024
         with patch("apps.content.views_upload.shutil.disk_usage", return_value=Usage()):
             r = self.start()
@@ -183,6 +214,7 @@ class ChunkedUploadTests(TestCase):
         self.assertIn("فضای سرور", r.json()["error"]["message"])
 
     def test_the_old_single_post_still_works(self):
+        """آزمون: the old single post still works."""
         with patch("apps.content.views_editing.dispatch_job", side_effect=run_inline), open(self.clip, "rb") as fh:
             r = self.client.post(f"/api/v1/stores/{self.store.pk}/videos/", {"video": fh, "title": "قدیمی"})
         self.assertEqual(r.status_code, 201, r.content)

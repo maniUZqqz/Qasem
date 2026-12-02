@@ -1,4 +1,7 @@
 """دورِ ۸: کارهای چندعکسی (شیتِ تماس، HDR، پانوراما، پردازشگر، اکشن)، LUT، تطبیقِ رنگ، انتخابِ آسمان و ناحیهٔ تمرکز. بی شبکه، بی هوش مصنوعی."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: ApplyOpsTests، CubeTests، MatchColorTests، AutoMaskTests، MultiApiTests
+# وابسته به: photoedit.colortools، photoedit.models، photoedit.multi، photoedit.tests، stores.models
 import io
 import zipfile
 
@@ -33,13 +36,18 @@ def scene(w=1300, h=520, seed=3):
 
 
 def png(img: Image.Image) -> SimpleUploadedFile:
+    """تابعِ «png».
+    ورودی: img: Image.Image؛ خروجی: SimpleUploadedFile.
+    """
     b = io.BytesIO()
     img.save(b, "PNG")
     return SimpleUploadedFile("x.png", b.getvalue(), content_type="image/png")
 
 
 class ApplyOpsTests(SimpleTestCase):
+    """گروهِ آزمون‌های «عملیاتِ اعمال» — 3 آزمون."""
     def test_set_add_patch_remove_with_refs(self):
+        """آزمون: set add patch remove with refs."""
         st = {"layers": [{"id": "base", "type": "base", "opacity": 1}], "adjust": {}}
         added: dict = {}
         st = multi.apply_ops(st, [{"op": "set", "key": "adjust", "value": {"exposure": 0.3}},
@@ -57,6 +65,7 @@ class ApplyOpsTests(SimpleTestCase):
         self.assertEqual([l["id"] for l in st["layers"]], ["base"])
 
     def test_reserved_keys_and_non_portable_layers_are_ignored(self):
+        """آزمون: reserved keys and non portable layers are ignored."""
         st = {"layers": [{"id": "base", "type": "base"}]}
         st2 = multi.apply_ops(st, [{"op": "set", "key": "layers", "value": []}, {"op": "set", "key": "fv", "value": 9},
                                    {"op": "add", "layer": {"id": "i", "type": "image", "src": {"kind": "asset", "asset": 5}}}], {})
@@ -67,6 +76,7 @@ class ApplyOpsTests(SimpleTestCase):
         self.assertEqual(len(st3["layers"]), 2)
 
     def test_action_state_starts_from_default(self):
+        """آزمون: action state starts from default."""
         s = multi.action_state({"steps": [{"label": "x", "ops": [{"op": "set", "key": "turn", "value": 90}]}]})
         self.assertEqual(s["turn"], 90)
         self.assertEqual(s["layers"][0]["id"], "base")
@@ -74,7 +84,12 @@ class ApplyOpsTests(SimpleTestCase):
 
 
 class CubeTests(SimpleTestCase):
+    """گروهِ آزمون‌های «cube» — 5 آزمون."""
     def cube(self, f, n=2, header=""):
+        """متدِ «cube».
+        ورودی: f، n = 2، header = «»؛ خروجی: نتیجهٔ encode.
+        فراخوانی‌ها: f.
+        """
         rows = []
         for b in range(n):
             for g in range(n):
@@ -83,6 +98,7 @@ class CubeTests(SimpleTestCase):
         return (f"TITLE \"t\"\n# c\nLUT_3D_SIZE {n}\n{header}\n" + "\n".join(rows) + "\n").encode()
 
     def test_identity_lut_keeps_pixels(self):
+        """آزمون: identity lut keeps pixels."""
         lut = colortools.parse_cube(self.cube(lambda r, g, b: (r, g, b), 5))
         src = photo(64, 48, seed=1)
         out = colortools.apply_lut(src, lut)
@@ -90,6 +106,7 @@ class CubeTests(SimpleTestCase):
         self.assertLessEqual(int(d.max()), 2)
 
     def test_invert_lut_and_strength(self):
+        """آزمون: invert lut and strength."""
         lut = colortools.parse_cube(self.cube(lambda r, g, b: (1 - r, 1 - g, 1 - b), 2))
         src = Image.new("RGB", (8, 8), (200, 50, 100))
         inv = colortools.apply_lut(src, lut).getpixel((2, 2))
@@ -101,6 +118,7 @@ class CubeTests(SimpleTestCase):
         self.assertEqual(colortools.apply_lut(src, lut, 0).getpixel((2, 2)), (200, 50, 100))
 
     def test_channel_order_red_changes_fastest(self):
+        """آزمون: channel order red changes fastest."""
         # فقط کانالِ قرمزِ خروجی = ورودیِ قرمز؛ سبز و آبی ثابت ⇒ سبز و آبیِ تصویر باید ثابت (۰) شوند
         lut = colortools.parse_cube(self.cube(lambda r, g, b: (r, 0.0, 0.0), 3))
         px = colortools.apply_lut(Image.new("RGB", (4, 4), (100, 200, 50)), lut).getpixel((1, 1))
@@ -108,6 +126,7 @@ class CubeTests(SimpleTestCase):
         self.assertEqual((px[1], px[2]), (0, 0))
 
     def test_1d_lut_and_alpha_is_kept(self):
+        """آزمون: 1d lut and alpha is kept."""
         body = "LUT_1D_SIZE 3\n0 0 0\n0.9 0.9 0.9\n1 1 1\n"
         lut = colortools.parse_cube(body.encode())
         rgba = Image.new("RGBA", (6, 6), (128, 128, 128, 77))
@@ -117,6 +136,7 @@ class CubeTests(SimpleTestCase):
         self.assertGreater(out.getpixel((1, 1))[0], 200)
 
     def test_bad_cubes(self):
+        """آزمون: bad cubes."""
         for bad in (b"hello", b"LUT_3D_SIZE 2\n0 0 0\n", b"LUT_3D_SIZE 1\n0 0 0\n", b"LUT_3D_SIZE 999\n", b"LUT_3D_SIZE 2\n" + b"a b c\n" * 8):
             with self.assertRaises(colortools.ColorToolError, msg=bad[:20]):
                 colortools.parse_cube(bad)
@@ -125,7 +145,9 @@ class CubeTests(SimpleTestCase):
 
 
 class MatchColorTests(SimpleTestCase):
+    """گروهِ آزمون‌های «رنگِ تطبیق» — 2 آزمون."""
     def test_moves_the_mean_toward_the_reference(self):
+        """آزمون: moves the mean toward the reference."""
         rng = np.random.default_rng(1)
         a = np.clip(rng.normal(100, 25, (60, 80, 3)) + np.array([60, 0, -40]), 0, 255).astype(np.uint8)    # گرم
         r = np.clip(rng.normal(120, 25, (60, 80, 3)) + np.array([-50, 10, 60]), 0, 255).astype(np.uint8)   # سرد
@@ -139,12 +161,18 @@ class MatchColorTests(SimpleTestCase):
         self.assertGreater(np.abs(mid - mr).sum(), np.abs(mo - mr).sum())
 
     def test_keeps_alpha(self):
+        """آزمون: keeps alpha."""
         out = colortools.match_color(Image.new("RGBA", (10, 10), (200, 20, 20, 90)), Image.new("RGB", (10, 10), (20, 20, 200)))
         self.assertEqual((out.mode, out.getpixel((2, 2))[3]), ("RGBA", 90))
 
 
 class AutoMaskTests(SimpleTestCase):
+    """گروهِ آزمون‌های «ماسکِ خودکارِ» — 6 آزمون."""
     def sky_scene(self):
+        """صحنهٔ آسمان.
+        خروجی: نتیجهٔ fromarray.
+        فراخوانی‌ها: np.zeros، random.default_rng، rng.integers، np.clip، Image.fromarray.
+        """
         a = np.zeros((300, 400, 3), np.uint8)
         for y in range(120):
             a[y, :] = (60 + y // 3, 130 + y // 3, 235)          # آسمانِ آبی با گرادیان
@@ -155,6 +183,7 @@ class AutoMaskTests(SimpleTestCase):
         return Image.fromarray(a, "RGB")
 
     def test_sky_mask_top_yes_bottom_no(self):
+        """آزمون: sky mask top yes bottom no."""
         m = colortools.sky_mask(self.sky_scene())
         h = m.shape[0]
         self.assertGreater(m[: int(h * 0.3)].mean(), 0.85)
@@ -162,6 +191,7 @@ class AutoMaskTests(SimpleTestCase):
         self.assertEqual(m.dtype, np.float32)
 
     def test_cloudy_sky_is_found_too(self):
+        """آزمون: cloudy sky is found too."""
         a = np.full((300, 400, 3), 200, np.uint8)
         a[:130] = (215, 218, 224)
         rng = np.random.default_rng(3)
@@ -171,12 +201,14 @@ class AutoMaskTests(SimpleTestCase):
         self.assertLess(m[-60:].mean(), 0.1)
 
     def test_no_sky_is_a_clear_error(self):
+        """آزمون: no sky is a clear error."""
         rng = np.random.default_rng(4)
         with self.assertRaises(colortools.ColorToolError) as cm:
             colortools.sky_mask(Image.fromarray(rng.integers(10, 100, (200, 200, 3), dtype=np.uint8), "RGB"))
         self.assertIn("آسمان", str(cm.exception))
 
     def test_focus_mask_sharp_left_blurry_right(self):
+        """آزمون: focus mask sharp left blurry right."""
         rng = np.random.default_rng(5)
         a = rng.integers(0, 255, (300, 400, 3), dtype=np.uint8)
         a[:, 200:] = cv2.GaussianBlur(a[:, 200:], (0, 0), 14)
@@ -185,22 +217,29 @@ class AutoMaskTests(SimpleTestCase):
         self.assertLess(m[:, 260:].mean(), 0.15)
 
     def test_focus_uniform_image_errors(self):
+        """آزمون: focus uniform image errors."""
         with self.assertRaises(colortools.ColorToolError):
             colortools.focus_mask(Image.new("RGB", (200, 200), (120, 120, 120)))
         with self.assertRaises(colortools.ColorToolError):
             colortools.mask_bytes("nope", Image.new("RGB", (10, 10)))
 
     def test_mask_bytes_is_a_gray_png(self):
+        """آزمون: mask bytes is a gray png."""
         data = colortools.mask_bytes("sky", self.sky_scene())
         im = Image.open(io.BytesIO(data))
         self.assertEqual(im.mode, "L")
 
 
 class MultiApiTests(ApiTestBase):
+    """گروهِ آزمون‌های «API چند» — 10 آزمون."""
     def ids(self, n, **kw):
+        """شناسه‌ها.
+        ورودی: n، **kw؛ خروجی: list.
+        """
         return [self.upload(photo(160 + 8 * i, 120, seed=10 + i))[0] for i in range(n)]
 
     def test_contact_sheet(self):
+        """آزمون: contact sheet."""
         ids = self.ids(5)
         n0 = PhotoAsset.objects.count()
         r = self.api.post(f"{self.base}/multi/contact-sheet/", {"assets": ids, "cols": 3, "cell": 150, "labels": True}, format="json")
@@ -215,6 +254,7 @@ class MultiApiTests(ApiTestBase):
         self.assertEqual(r2.json()["asset"]["width"], 4 + 2 * (120 + 4), "ستون‌ها به تعدادِ عکس‌ها بریده می‌شود")
 
     def test_contact_sheet_errors(self):
+        """آزمون: contact sheet errors."""
         ids = self.ids(1)
         self.assertEqual(self.api.post(f"{self.base}/multi/contact-sheet/", {"assets": []}, format="json").status_code, 400)
         self.assertEqual(self.api.post(f"{self.base}/multi/contact-sheet/", {"assets": [ids[0], 999999]}, format="json").status_code, 400)
@@ -222,6 +262,7 @@ class MultiApiTests(ApiTestBase):
         self.assertEqual(self.api.post(f"{self.base}/multi/contact-sheet/", {"assets": ["x"]}, format="json").status_code, 400)
 
     def test_hdr_merge(self):
+        """آزمون: hdr merge."""
         base = photo(200, 150, seed=7)
         ids = []
         for k in (0.5, 1.0, 1.6):
@@ -236,6 +277,7 @@ class MultiApiTests(ApiTestBase):
         self.assertEqual(self.api.post(f"{self.base}/multi/merge/", {"assets": ids, "kind": "zzz"}, format="json").status_code, 400)
 
     def test_panorama_stitches_overlapping_shots_and_refuses_unrelated(self):
+        """آزمون: panorama stitches overlapping shots and refuses unrelated."""
         full = scene()
         a = self.upload(full.crop((0, 0, 700, 520)))[0]
         b = self.upload(full.crop((420, 0, 1120, 520)))[0]
@@ -250,6 +292,7 @@ class MultiApiTests(ApiTestBase):
         self.assertTrue(r2.json()["error"]["message"])
 
     def test_processor_zip(self):
+        """آزمون: processor zip."""
         ids = self.ids(2)
         r = self.api.post(f"{self.base}/multi/processor/", {"assets": ids, "sizes": [{"w": 100, "h": 100}, {"w": 60, "h": 0}], "fmt": "png", "fit": "contain"}, format="json")
         self.assertEqual(r.status_code, 200, r.content[:200])
@@ -268,6 +311,7 @@ class MultiApiTests(ApiTestBase):
         self.assertEqual(im.size, (80, 80))
 
     def test_processor_errors(self):
+        """آزمون: processor errors."""
         ids = self.ids(1)
         for body in ({"assets": ids, "sizes": []}, {"assets": ids, "sizes": [{"w": 5, "h": 5}]}, {"assets": ids, "sizes": [{"w": 100, "h": 0}], "fmt": "tga"},
                      {"assets": ids, "sizes": [{"w": 100, "h": 0}], "fit": "cover"}, {"assets": ids, "sizes": [{"w": 100 + i, "h": 0} for i in range(9)]},
@@ -275,6 +319,7 @@ class MultiApiTests(ApiTestBase):
             self.assertEqual(self.api.post(f"{self.base}/multi/processor/", body, format="json").status_code, 400, body)
 
     def test_action_runs_on_one_photo_and_creates_a_new_one(self):
+        """آزمون: action runs on one photo and creates a new one."""
         action = {"steps": [{"label": "روشن", "ops": [{"op": "set", "key": "adjust", "value": {"exposure": 0.4}}]},
                             {"label": "متن", "ops": [{"op": "add", "layer": {"id": "t1", "type": "text", "name": "واترمارک", "text": "SALE", "size": 0.1, "color": "#ffffff", "cx": 0.5, "cy": 0.5}}]}]}
         pr = self.api.post(f"{self.base}/presets/", {"name": "اکشنِ آزمون", "kind": "action", "data": action}, format="json").json()["preset"]["id"]
@@ -293,6 +338,7 @@ class MultiApiTests(ApiTestBase):
         self.assertEqual(self.api.post(f"{self.base}/multi/action/", {"preset": pr, "asset": 99999}, format="json").status_code, 404)
 
     def test_select_auto_returns_a_mask(self):
+        """آزمون: select auto returns a mask."""
         a = np.zeros((200, 300, 3), np.uint8)
         a[:90] = (80, 150, 240)
         a[90:] = np.random.default_rng(1).integers(10, 120, (110, 300, 3), dtype=np.uint8)
@@ -307,6 +353,7 @@ class MultiApiTests(ApiTestBase):
         self.assertEqual(self.api.post(f"{self.base}/select/auto/", {"asset": aid, "kind": "x"}, format="json").status_code, 400)
 
     def test_lut_and_match_color_api(self):
+        """آزمون: lut and match color api."""
         (aid,) = self.upload(Image.new("RGB", (60, 40), (200, 50, 100)))
         (ref,) = self.upload(Image.new("RGB", (60, 40), (20, 60, 220)))
         rows = [f"{1 - r:.4f} {1 - g:.4f} {1 - b:.4f}" for b in (0, 1) for g in (0, 1) for r in (0, 1)]
@@ -323,6 +370,7 @@ class MultiApiTests(ApiTestBase):
         self.assertEqual(self.api.post(f"{self.base}/color/match/", {"asset": aid, "reference": 99999}, format="json").status_code, 404)
 
     def test_other_users_store_is_isolated(self):
+        """آزمون: other users store is isolated."""
         ids = self.ids(2)
         other = get_user_model().objects.create_user("intruder-r8m", password="x")
         Store.objects.create(owner=other, name="دیگری")

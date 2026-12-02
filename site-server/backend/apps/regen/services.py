@@ -13,6 +13,13 @@
 کارهای Celery هیچ‌جا منتظرِ گره نمی‌مانند: کار در صفِ apps.compute می‌نشیند و `refresh` (هر چند ثانیه از
 Celery، و هر بار که پنل وضعیت را می‌خواهد) وضعیتش را می‌خواند؛ پایانِ کار ⇐ یک بار (با UPDATE ِ شرطی) چسباندن.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: RegenError، media_root، abs_path، media_url، max_seconds، list_sources، resolve_source، create_session،
+# prepare_session و 24 مورد دیگر
+# وابسته به: ai.audio_library_models، billing، billing.models، billing.services، compute، compute.models،
+# compute.services و 18 مورد دیگر
+# توسط: regen.tasks، regen.views
+# آزمون‌ها: regen.tests، regen.tests_audio، regen.tests_prompt
 from __future__ import annotations
 
 import logging
@@ -50,20 +57,36 @@ class RegenError(Exception):
 
 
 def media_root() -> Path:
+    """ریشهٔ رسانه.
+    خروجی: Path.
+    برمی‌گرداند: Path (settings.MEDIA_ROOT)
+    """
     return Path(settings.MEDIA_ROOT)
 
 
 def abs_path(rel: str) -> Path:
+    """مسیرِ مطلق.
+    ورودی: rel: str؛ خروجی: Path.
+    برمی‌گرداند: media_root () / rel
+    """
     return media_root() / rel
 
 
 def media_url(rel: str | None) -> str | None:
+    """نشانیِ رسانه.
+    ورودی: rel: str | None؛ خروجی: str | None.
+    """
     if not rel:
         return None
     return settings.MEDIA_URL.rstrip("/") + "/" + rel.lstrip("/")
 
 
 def max_seconds() -> float:
+    """ثانیهٔ بیشینه.
+    خروجی: float.
+    برمی‌گرداند: float (getattr (settings, 'NM_REGEN_MAX_SECONDS', os.environ.get
+    ('NM_REGEN_MAX_SECONDS', 20)))
+    """
     return float(getattr(settings, "NM_REGEN_MAX_SECONDS", os.environ.get("NM_REGEN_MAX_SECONDS", 20)))
 
 
@@ -81,6 +104,9 @@ KIND_LABELS = {
 
 
 def _field_path(field) -> Path | None:
+    """مسیرِ فیلد. (داخلی)
+    ورودی: field؛ خروجی: Path | None.
+    """
     try:
         if field and field.name:
             p = Path(field.path)
@@ -91,6 +117,10 @@ def _field_path(field) -> Path | None:
 
 
 def _script_best(script):
+    """بهترینِ اسکریپت. (داخلی)
+    ورودی: script؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: _field_path.
+    """
     for name in ("final_video_music", "final_video_voiced", "final_video_real", "final_video"):
         f = getattr(script, name, None)
         if _field_path(f):
@@ -99,6 +129,11 @@ def _script_best(script):
 
 
 def list_sources(store, user, limit: int = 40) -> list[dict]:
+    """فهرستِ منابع.
+    ورودی: store، user، limit: int = 40؛ خروجی: list[dict].
+    مدل‌ها: UploadedVideo، VideoScript، VideoCut، RegenVersion؛ فراخوانی‌ها: _up3d_sources،
+    _script_best، _field_path، abs_path، media_url.
+    """
     from apps.content.models import UploadedVideo, VideoCut, VideoScript
 
     out = []
@@ -132,6 +167,10 @@ def list_sources(store, user, limit: int = 40) -> list[dict]:
 
 
 def _up3d_sources(user, limit: int = 12) -> list[dict]:
+    """منابعِ ویدیوی سه‌بعدی. (داخلی)
+    ورودی: user، limit: int = 12؛ خروجی: list[dict].
+    مدل‌ها: Up3dJob.
+    """
     try:
         from apps.up3d.models import Job as Up3dJob
     except Exception:  # noqa: BLE001 — بخشِ سه‌بعدی نصب نیست
@@ -202,6 +241,10 @@ def resolve_source(store, user, ref: str) -> tuple[str, str, Path]:
 # ───────────────────────────── جلسه
 
 def _link_or_copy(src: Path, dst: Path) -> None:
+    """link یا کپی. (داخلی)
+    ورودی: src: Path، dst: Path.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: parent.mkdir، dst.unlink، os.link، shutil.copy2.
+    """
     dst.parent.mkdir(parents=True, exist_ok=True)
     if dst.exists():
         dst.unlink()
@@ -212,6 +255,12 @@ def _link_or_copy(src: Path, dst: Path) -> None:
 
 
 def create_session(store, user, *, ref: str = "", upload=None, title: str = "") -> RegenSession:
+    """ایجادِ نشست.
+    ورودی: store، user، ref: str = «»، upload = None، title: str = «»؛ خروجی: RegenSession.
+    اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: RegenSession؛ خطا: RegenError؛
+    فراخوانی‌ها: session.save، objects.create، parent.mkdir، resolve_source، _link_or_copy،
+    RegenError.
+    """
     if upload is not None:
         name = str(getattr(upload, "name", "video.mp4"))
         if not name.lower().endswith(ALLOWED_SUFFIXES):
@@ -242,6 +291,11 @@ def create_session(store, user, *, ref: str = "", upload=None, title: str = "") 
 
 
 def prepare_session(session: RegenSession) -> RegenSession:
+    """آماده‌سازیِ نشست.
+    ورودی: session: RegenSession؛ خروجی: RegenSession.
+    اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ خطا: RegenError؛ فراخوانی‌ها: session.save،
+    abs_path، media.probe، media.save_index، media.filmstrip، strip.write_bytes.
+    """
     try:
         path = abs_path(session.original)
         info = media.probe(path)
@@ -273,6 +327,10 @@ def base_of(session: RegenSession, version: RegenVersion | None = None) -> tuple
 
 
 def current_base(session: RegenSession) -> tuple[RegenVersion | None, Path, dict]:
+    """پایهٔ جاری.
+    ورودی: session: RegenSession؛ خروجی: tuple[RegenVersion | None, Path, dict].
+    فراخوانی‌ها: base_of، abs_path، media.load_index.
+    """
     cur = session.current
     if cur and cur.files.get("result") and abs_path(cur.files["result"]).is_file():
         return cur, abs_path(cur.files["result"]), media.load_index(cur.stats["result_info"],
@@ -284,6 +342,9 @@ def current_base(session: RegenSession) -> tuple[RegenVersion | None, Path, dict
 # ───────────────────────────── موتورها و تخمینِ زمان
 
 def _node_models(node) -> dict:
+    """مدل‌های گره. (داخلی)
+    ورودی: node؛ خروجی: dict.
+    """
     caps = node.capabilities or {}
     m = caps.get("comfy_models") or {}
     return {"unet": m.get("unet"), "loras": m.get("loras"), "nodes": caps.get("comfy_nodes")}
@@ -339,6 +400,10 @@ def learned_rate(engine: str, quality: str | None = None) -> dict:
 
 
 def estimate(plan: dict, info: dict) -> dict:
+    """تخمین.
+    ورودی: plan: dict، info: dict؛ خروجی: dict.
+    فراخوانی‌ها: learned_rate، asm.smart_possible.
+    """
     spec = planmod.ENGINES[plan["engine"]]
     rate = learned_rate(plan["engine"], plan["quality"])[plan["quality"]]
     gen = rate * plan["frames_total"] + spec["overhead"] * len(plan["chunks"])
@@ -350,6 +415,9 @@ def estimate(plan: dict, info: dict) -> dict:
 
 
 def plan_summary(plan: dict) -> dict:
+    """خلاصهٔ برنامه.
+    ورودی: plan: dict؛ خروجی: dict.
+    """
     keys = ("start", "end", "count", "before", "after", "has_start", "has_end", "span", "fps", "model_fps",
             "effective_fps", "speed", "G", "context", "gen_size", "blend", "frames_total", "engine", "quality")
     out = {k: plan[k] for k in keys if k in plan}
@@ -421,6 +489,10 @@ MAX_AUDIO_MB = 100
 
 
 def _num(data: dict, key: str, default: float, lo: float, hi: float) -> float:
+    """عدد. (داخلی)
+    ورودی: data: dict، key: str، default: float، lo: float، hi: float؛ خروجی: float.
+    خطا: RegenError؛ فراخوانی‌ها: math.isfinite، RegenError.
+    """
     try:
         v = float(data.get(key, default))
     except (TypeError, ValueError):
@@ -471,6 +543,11 @@ def audio_source_path(session: RegenSession, src: str) -> Path:
 
 
 def save_audio_upload(session: RegenSession, upload) -> dict:
+    """ذخیرهٔ آپلودِ صدا.
+    ورودی: session: RegenSession، upload؛ خروجی: dict.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ خطا: RegenError؛ فراخوانی‌ها: d.mkdir، audiomod.probe_clip،
+    RegenError، abs_path، upload.chunks، path.unlink.
+    """
     from services.video.regen import audio as audiomod
 
     name = str(getattr(upload, "name", "audio.wav"))
@@ -496,6 +573,10 @@ def save_audio_upload(session: RegenSession, upload) -> dict:
 
 
 def _check_range(info: dict, start: int, end: int, mode: str) -> None:
+    """بررسیِ بازه. (داخلی)
+    ورودی: info: dict، start: int، end: int، mode: str.
+    خطا: RegenError؛ فراخوانی‌ها: RegenError.
+    """
     n = info["n_frames"]
     if not (0 <= start <= end < n):
         raise RegenError("بازه باید داخلِ ویدیو باشد (فریمِ ۰ تا %d)." % (n - 1))
@@ -564,12 +645,19 @@ def create_version(session: RegenSession, user, data: dict) -> RegenVersion:
 
 
 def _set(version: RegenVersion, **fields) -> None:
+    """تنظیم. (داخلی)
+    ورودی: version: RegenVersion، **fields.
+    """
     for k, v in fields.items():
         setattr(version, k, v)
     version.save(update_fields=list(fields) + ["updated_at"])
 
 
 def _release(version: RegenVersion, reason: str) -> None:
+    """آزادسازی. (داخلی)
+    ورودی: version: RegenVersion، reason: str.
+    مدل‌ها: Usage؛ فراخوانی‌ها: billing.release.
+    """
     if not version.usage_id:
         return
     from apps.billing import services as billing
@@ -579,6 +667,10 @@ def _release(version: RegenVersion, reason: str) -> None:
 
 
 def _commit(version: RegenVersion) -> None:
+    """کامیت. (داخلی)
+    ورودی: version: RegenVersion.
+    مدل‌ها: Usage؛ فراخوانی‌ها: billing.commit.
+    """
     if not version.usage_id:
         return
     from apps.billing import services as billing
@@ -588,6 +680,9 @@ def _commit(version: RegenVersion) -> None:
 
 
 def fail(version: RegenVersion, message: str) -> None:
+    """شکست‌دادن.
+    ورودی: version: RegenVersion، message: str.
+    """
     _set(version, state=RegenVersion.State.FAILED, error=message[:4000], message="ناموفق")
     _release(version, "failed")
 
@@ -681,8 +776,20 @@ def refresh(version: RegenVersion) -> bool:
 
 
 def _ticker(version: RegenVersion):
+    """تابعِ «ticker». (داخلی)
+    ورودی: version: RegenVersion؛ خروجی: مقدارِ tick.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: RegenVersion.
+    """
     def tick(lo, hi, msg):
+        """یک نوبتِ. (تودرتو)
+        ورودی: lo، hi، msg؛ خروجی: مقدارِ f.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: RegenVersion.
+        """
         def f(x):
+            """تابعِ «f». (تودرتو)
+            ورودی: x.
+            اثر: نوشتن در دیتابیس؛ مدل‌ها: RegenVersion.
+            """
             p = lo + (hi - lo) * x
             if p - version.progress >= 0.01 or x >= 1:
                 RegenVersion.objects.filter(pk=version.pk).update(progress=round(p, 3), message=msg)
@@ -728,6 +835,10 @@ def _audio_checks(base: Path, info: dict, result: Path, out_info: dict, *, remov
 
 
 def stitch_version(version: RegenVersion, on_progress=None) -> RegenVersion:
+    """دوختنِ نسخه.
+    ورودی: version: RegenVersion، on_progress = None؛ خروجی: RegenVersion.
+    فراخوانی‌ها: _stitch_picture، _process_edit.
+    """
     if version.state != RegenVersion.State.STITCHING:
         return version
     if version.mode in ("audio", "cut"):
@@ -736,6 +847,11 @@ def stitch_version(version: RegenVersion, on_progress=None) -> RegenVersion:
 
 
 def _previews(version: RegenVersion, base_path: Path, info: dict, result: Path, out_info: dict, *, cut: bool) -> tuple:
+    """پیش‌نمایش‌ها. (داخلی)
+    ورودی: version: RegenVersion، base_path: Path، info: dict، result: Path، out_info: dict،
+    cut: bool؛ خروجی: tuple.
+    فراخوانی‌ها: abs_path، media.encode_window.
+    """
     vdir = abs_path(version.dir_rel)
     pad = int(round(PREVIEW_PAD_SECONDS * info["fps"]))
     start, end = version.start_frame, version.end_frame
@@ -905,6 +1021,9 @@ def waveform(session: RegenSession, t_from: float | None = None, t_to: float | N
 
 
 def warnings_for(info: dict, res: dict, sm: dict) -> list[str]:
+    """هشدارها برای.
+    ورودی: info: dict، res: dict، sm: dict؛ خروجی: list[str].
+    """
     out = []
     if info.get("vfr"):
         out.append("نرخِ فریمِ منبع متغیر بود؛ خروجی با نرخِ ثابت ساخته شد (ممکن است صدا چند میلی‌ثانیه جابه‌جا شود).")
@@ -927,6 +1046,10 @@ def _drop_model_frames(job) -> None:
 
 
 def prune_results(session: RegenSession) -> None:
+    """هرسِ نتیجه‌ها.
+    ورودی: session: RegenSession.
+    اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: abs_path، p.unlink، v.save.
+    """
     ready = [v for v in session.versions.filter(state=RegenVersion.State.READY).order_by("-number")
              if v.files.get("result") and not v.accepted_at and v.pk != session.current_id]
     for v in ready[KEEP_RESULTS:]:
@@ -940,6 +1063,11 @@ def prune_results(session: RegenSession) -> None:
 
 
 def accept(version: RegenVersion) -> RegenVersion:
+    """تابعِ «accept».
+    ورودی: version: RegenVersion؛ خروجی: RegenVersion.
+    اثر: نوشتن در دیتابیس؛ خطا: RegenError؛ فراخوانی‌ها: version.save، session.save،
+    refresh_strip، RegenError.
+    """
     if version.state != RegenVersion.State.READY or not version.files.get("result"):
         raise RegenError("فقط نسخهٔ آماده (با ویدیوی کامل) قبول می‌شود.")
     version.accepted_at = timezone.now()
@@ -967,6 +1095,11 @@ def refresh_strip(session: RegenSession) -> None:
 
 
 def discard(version: RegenVersion) -> RegenVersion:
+    """تابعِ «discard».
+    ورودی: version: RegenVersion؛ خروجی: RegenVersion.
+    اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: version.save، cancel،
+    session.save، refresh_strip، unlink، abs_path.
+    """
     if version.active:
         cancel(version)
     session = version.session
@@ -989,6 +1122,10 @@ def discard(version: RegenVersion) -> RegenVersion:
 
 
 def cancel(version: RegenVersion) -> RegenVersion:
+    """لغو.
+    ورودی: version: RegenVersion؛ خروجی: RegenVersion.
+    مدل‌ها: ComputeJob؛ فراخوانی‌ها: _set، _release، compute.cancel.
+    """
     from apps.compute import services as compute
     from apps.compute.models import ComputeJob
 

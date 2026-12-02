@@ -11,6 +11,12 @@
 و `window` (فقط داخلِ بازه گرفته می‌شود) — services.claim هر دو را رعایت می‌کند. عاملِ سرورِ پردازش (۲٫۶ به بعد) همان
 `window` را در بدنهٔ کار هم می‌بیند تا دانلودی که خودش در پس‌زمینه شروع می‌کند هم از بازه بیرون نزند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: ScheduleError، fa، schedule_from_when، clock_text، start_moment، schedule_text، payload_fields،
+# control_block
+# وابسته به: compute.models، compute.services
+# توسط: compute.api، compute.voice_models، services.ai.model_pull
+# آزمون‌ها: compute.tests_schedule
 from __future__ import annotations
 
 from datetime import timezone as dt_timezone
@@ -33,19 +39,33 @@ class ScheduleError(ValidationError):
     """ورودیِ نامعتبرِ زمان؛ `.message` متنِ فارسیِ آماده برای نمایش به کاربر است."""
 
     def __init__(self, message: str):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: message: str. ویژگی‌ها:
+        message.
+        """
         super().__init__(message)
         self.message = message
 
 
 def fa(value) -> str:
+    """فارسی.
+    ورودی: value؛ خروجی: str.
+    برمی‌گرداند: str (value).translate (_FA)
+    """
     return str(value).translate(_FA)
 
 
 def _ascii(text) -> str:
+    """تابعِ «ascii». (داخلی)
+    ورودی: text؛ خروجی: str.
+    برمی‌گرداند: str (text or '').translate (_DIGITS).strip ()
+    """
     return str(text or "").translate(_DIGITS).strip()
 
 
 def _config(cfg):
+    """پیکربندی. (داخلی)
+    ورودی: cfg؛ خروجی: مقدارِ cfg | نتیجهٔ get.
+    """
     if cfg is not None:
         return cfg
     from .models import ComputeSettings

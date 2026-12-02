@@ -8,6 +8,13 @@
 مگابایتی روی خطِ ناپایدار هر قطع‌شدن یعنی از اول. این‌جا هر دو سو از همان‌جا که ماندند ادامه می‌دهند و آخرش sha256 سنجیده می‌شود.
 فایل‌های ورودی را سرور در `<پوشهٔ کار>/assets.json` ثبت می‌کند ({fid: {path, size, sha256, name}}) — مسیرِ سرور هرگز به گره نمی‌رود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: free_bytes، upload_refusal، assets_file، register_assets، load_assets، file_sha256، job_file،
+# output_chunks
+# وابسته به: compute.api، compute.services
+# توسط: compute.urls، services.editing.noderender
+# آزمون‌ها: compute.selftests.autoedit، compute.tests_retention، compute.tests_selftest_autoedit، compute.tests_transfer
+# و 1 مورد دیگر
 from __future__ import annotations
 
 import hashlib
@@ -44,6 +51,11 @@ def free_bytes() -> int:
 
 
 def _mb(n: int) -> str:
+    """مگابایت. (داخلی)
+    ورودی: n: int؛ خروجی: str.
+    برمی‌گرداند: ('%d' % max (0, round (n / (1 << 20)))).translate (str.maketrans ('0123456789',
+    '۰۱۲۳۴۵۶۷۸۹'))
+    """
     return ("%d" % max(0, round(n / (1 << 20)))).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
 
 
@@ -67,6 +79,10 @@ def upload_refusal(job, final: Path, part: Path, total: int):
 
 
 def assets_file(job) -> Path:
+    """فایلِ دارایی‌ها.
+    ورودی: job؛ خروجی: Path.
+    برمی‌گرداند: SV.job_root (job) / ASSETS
+    """
     return SV.job_root(job) / ASSETS
 
 
@@ -78,6 +94,10 @@ def register_assets(job, assets: dict) -> None:
 
 
 def load_assets(job) -> dict:
+    """بارگذاریِ دارایی‌ها.
+    ورودی: job؛ خروجی: dict.
+    فراخوانی‌ها: read_text، assets_file.
+    """
     try:
         return json.loads(assets_file(job).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -85,6 +105,10 @@ def load_assets(job) -> dict:
 
 
 def file_sha256(path) -> str:
+    """SHA-256 فایل.
+    ورودی: path؛ خروجی: str.
+    فراخوانی‌ها: hashlib.sha256، h.hexdigest.
+    """
     h = hashlib.sha256()
     with open(path, "rb") as fh:
         for chunk in iter(lambda: fh.read(READ_CHUNK), b""):
@@ -93,6 +117,10 @@ def file_sha256(path) -> str:
 
 
 def _iter_file(path: Path, start: int, end: int):
+    """پیمایشِ فایل. (داخلی)
+    ورودی: path: Path، start: int، end: int؛ خروجی: generator.
+    فراخوانی‌ها: fh.seek.
+    """
     remaining = end - start + 1
     with open(path, "rb") as fh:
         fh.seek(start)
@@ -106,6 +134,11 @@ def _iter_file(path: Path, start: int, end: int):
 
 @node_api("GET")
 def job_file(request, uid, fid):
+    """فایلِ کار.
+    ورودی: request، uid، fid؛ خروجی: Response | مقدارِ resp.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: node_api، _job_of، job.save، StreamingHttpResponse،
+    Response، path.stat.
+    """
     node, job = _job_of(request, uid)
     entry = load_assets(job).get(str(fid))
     path = Path(entry["path"]) if entry else None
@@ -140,12 +173,20 @@ def job_file(request, uid, fid):
 
 
 def _part(job, name) -> tuple[Path, Path]:
+    """بخش. (داخلی)
+    ورودی: job، name؛ خروجی: tuple[Path, Path].
+    """
     final = SV.output_path(job, name)
     return final, final.with_name(final.name + ".part")
 
 
 @node_api("GET", "PUT")
 def output_chunks(request, uid, name):
+    """تکه‌های خروجی.
+    ورودی: request، uid، name؛ خروجی: Response.
+    اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: node_api، _job_of، _part،
+    job.save، Response، upload_refusal.
+    """
     node, job = _job_of(request, uid)
     final, part = _part(job, name)
     have = part.stat().st_size if part.is_file() else 0

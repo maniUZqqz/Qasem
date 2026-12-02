@@ -3,6 +3,8 @@
 سایت mix را می‌سازد (هیچ نمونه یا فایلِ بیرونی نیست)، گره فقط ویدیو را رندر و صدا را با ffmpeg ِ داخلِ بستهٔ Remotion زیرش می‌نشاند.
 قبول = out.mp4 ‏۳ ثانیه با یک ردیفِ صدا و motion-render.json با audio = «muxed». کلیدِ آزمون: studio_motion_audio (توضیحِ بدونِ کد: docs/selftests/motion-audio.md).
 گرهٔ قدیمی که `features` نمی‌دهد (بدونِ audio_mux) «رد» نمی‌شود، «در دسترس نیست» حساب می‌شود؛ سایت در آن حالت صدا را خودش با ویدیو ترکیب می‌کند."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: motion، motion.sound
 import shutil
 import subprocess
 import tempfile
@@ -21,6 +23,9 @@ SPEC = {
 
 
 def _available(node):
+    """در دسترس. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    """
     caps = node.capabilities or {}
     kinds = caps.get("kinds")
     if not isinstance(kinds, list) or KIND not in kinds:
@@ -49,12 +54,20 @@ def _mix_bytes() -> bytes:
 
 
 def build(ctx):
+    """ساخت.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     payload = {"composition": "Template", "props": {"spec": SPEC}, "scale": 0.5, "crf": 23, "max_seconds": 10, "title": "motion audio selftest", "style": "flat-vector",
                "mode": "template", "selftest": True, "audio": {"file": "mix.m4a"}}
     return Spec(KIND, payload, files={"mix.m4a": _mix_bytes()}, timeout_s=1200)
 
 
 def check(ctx, job):
+    """بررسی.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.meta، ctx.output_path، Verdict.passed، Verdict.failed، sound.has_audio،
+    sound.duration_of.
+    """
     meta = ctx.meta(job)
     device = str(meta.get("device") or "")
     note = str(meta.get("audio") or "")

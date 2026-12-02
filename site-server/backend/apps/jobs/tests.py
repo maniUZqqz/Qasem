@@ -1,4 +1,8 @@
 """Tests for job listing, dead-job reaping, cancelling and queue dispatch."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: JobListFilterTests، StaleJobReapingTests، JobCancelTests، DispatchWithoutBrokerTests،
+# QueueSpecificStalenessTests
+# وابسته به: jobs.models، jobs.services، jobs.staleness، stores.models
 from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
@@ -14,7 +18,9 @@ from .models import Job
 
 
 class JobListFilterTests(APITestCase):
+    """گروهِ آزمون‌های «فیلترِ فهرستِ کار» — 3 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Alice Shop")
         self.client.force_authenticate(user=self.user)
@@ -38,6 +44,7 @@ class JobListFilterTests(APITestCase):
         )
 
     def test_active_type_and_product_filters(self):
+        """آزمون: active type and product filters."""
         resp = self.client.get(
             "/api/v1/jobs/?active=true&type=product_analysis&product_id=7"
         )
@@ -46,11 +53,13 @@ class JobListFilterTests(APITestCase):
         self.assertEqual(ids, [self.running.id])
 
     def test_bad_product_id_returns_empty_not_500(self):
+        """آزمون: bad product id returns empty not 500."""
         resp = self.client.get("/api/v1/jobs/?product_id=abc")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data["results"], [])
 
     def test_other_users_jobs_invisible(self):
+        """آزمون: other users jobs invisible."""
         bob = User.objects.create_user("bob", password="Str0ngPass!x")
         self.client.force_authenticate(user=bob)
         resp = self.client.get("/api/v1/jobs/?active=true")
@@ -61,11 +70,16 @@ class StaleJobReapingTests(APITestCase):
     """A job whose worker died must never keep a panel spinning (beter.md v2 #1/#2)."""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.user = User.objects.create_user("carol", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Carol Shop")
         self.client.force_authenticate(user=self.user)
 
     def _job(self, state, age_seconds, job_type=Job.Type.PRODUCT_ANALYSIS):
+        """کار. (داخلی)
+        ورودی: state، age_seconds، job_type = …؛ خروجی: مقدارِ job.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: objects.create، job.refresh_from_db.
+        """
         job = Job.objects.create(
             store=self.store, type=job_type, state=state, context={"product_id": 3}
         )
@@ -76,6 +90,7 @@ class StaleJobReapingTests(APITestCase):
         return job
 
     def test_abandoned_running_job_is_failed_and_not_returned_as_active(self):
+        """آزمون: abandoned running job is failed and not returned as active."""
         dead = self._job(Job.State.RUNNING, staleness.running_stale_seconds() + 60)
         resp = self.client.get("/api/v1/jobs/?active=true&type=product_analysis&product_id=3")
         self.assertEqual(resp.data["results"], [])
@@ -84,12 +99,14 @@ class StaleJobReapingTests(APITestCase):
         self.assertIn("نیمه‌کاره", dead.error)
 
     def test_queued_job_nobody_picked_up_is_failed(self):
+        """آزمون: queued job nobody picked up is failed."""
         dead = self._job(Job.State.QUEUED, staleness.queued_stale_seconds() + 60)
         self.client.get("/api/v1/jobs/?active=true")
         dead.refresh_from_db()
         self.assertEqual(dead.state, Job.State.FAILED)
 
     def test_recent_job_is_left_alone(self):
+        """آزمون: recent job is left alone."""
         alive = self._job(Job.State.RUNNING, 30)
         resp = self.client.get("/api/v1/jobs/?active=true&type=product_analysis&product_id=3")
         self.assertEqual([row["id"] for row in resp.data["results"]], [alive.id])
@@ -97,6 +114,7 @@ class StaleJobReapingTests(APITestCase):
         self.assertEqual(alive.state, Job.State.RUNNING)
 
     def test_detail_poll_of_a_dead_job_reports_failed_so_polling_stops(self):
+        """آزمون: detail poll of a dead job reports failed so polling stops."""
         dead = self._job(Job.State.RUNNING, staleness.running_stale_seconds() + 60)
         resp = self.client.get(f"/api/v1/jobs/{dead.id}/")
         self.assertEqual(resp.status_code, 200)
@@ -104,7 +122,9 @@ class StaleJobReapingTests(APITestCase):
 
 
 class JobCancelTests(APITestCase):
+    """گروهِ آزمون‌های «لغوی کار» — 3 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.user = User.objects.create_user("dave", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Dave Shop")
         self.client.force_authenticate(user=self.user)
@@ -113,6 +133,7 @@ class JobCancelTests(APITestCase):
         )
 
     def test_cancel_moves_job_to_terminal_state(self):
+        """آزمون: cancel moves job to terminal state."""
         resp = self.client.post(f"/api/v1/jobs/{self.job.id}/cancel/")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data["state"], Job.State.CANCELLED)
@@ -120,11 +141,13 @@ class JobCancelTests(APITestCase):
         self.assertEqual(self.job.state, Job.State.CANCELLED)
 
     def test_cancel_is_idempotent_on_finished_jobs(self):
+        """آزمون: cancel is idempotent on finished jobs."""
         self.job.mark_completed({"ok": True})
         resp = self.client.post(f"/api/v1/jobs/{self.job.id}/cancel/")
         self.assertEqual(resp.data["state"], Job.State.COMPLETED)
 
     def test_cannot_cancel_another_users_job(self):
+        """آزمون: cannot cancel another users job."""
         eve = User.objects.create_user("eve", password="Str0ngPass!x")
         self.client.force_authenticate(user=eve)
         resp = self.client.post(f"/api/v1/jobs/{self.job.id}/cancel/")
@@ -135,10 +158,12 @@ class DispatchWithoutBrokerTests(APITestCase):
     """Queue mode with a dead Redis must fail fast, not queue forever."""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.user = User.objects.create_user("frank", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Frank Shop")
 
     def test_dispatch_fails_the_job_instead_of_leaving_it_queued(self):
+        """آزمون: dispatch fails the job instead of leaving it queued."""
         job = Job.objects.create(store=self.store, type=Job.Type.PRODUCT_ANALYSIS)
         task = MagicMock()
         with override_settings(CELERY_TASK_ALWAYS_EAGER=False):
@@ -179,23 +204,30 @@ class QueueSpecificStalenessTests(APITestCase):
     """A render can legitimately wait behind another render; a caption cannot."""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.user = User.objects.create_user("hana", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Hana Shop")
         self.client.force_authenticate(user=self.user)
 
     def _queued(self, job_type, age_seconds):
+        """در صف. (داخلی)
+        ورودی: job_type، age_seconds؛ خروجی: مقدارِ job.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ فراخوانی‌ها: objects.create.
+        """
         job = Job.objects.create(store=self.store, type=job_type, state=Job.State.QUEUED)
         moment = timezone.now() - timedelta(seconds=age_seconds)
         Job.objects.filter(pk=job.pk).update(created_at=moment, updated_at=moment)
         return job
 
     def test_caption_queued_too_long_is_reaped(self):
+        """آزمون: caption queued too long is reaped."""
         job = self._queued(Job.Type.CAPTION_GENERATION, staleness.queued_stale_seconds() + 60)
         self.client.get("/api/v1/jobs/?active=true")
         job.refresh_from_db()
         self.assertEqual(job.state, Job.State.FAILED)
 
     def test_video_job_gets_the_longer_gpu_grace_period(self):
+        """آزمون: video job gets the longer gpu grace period."""
         waiting = self._queued(
             Job.Type.VIDEO_GENERATION, staleness.queued_stale_seconds() + 60
         )
@@ -204,6 +236,7 @@ class QueueSpecificStalenessTests(APITestCase):
         self.assertEqual(waiting.state, Job.State.QUEUED)
 
     def test_video_job_is_still_reaped_once_even_a_render_queue_makes_no_sense(self):
+        """آزمون: video job is still reaped once even a render queue makes no sense."""
         abandoned = self._queued(
             Job.Type.VIDEO_GENERATION, staleness.gpu_queued_stale_seconds() + 60
         )

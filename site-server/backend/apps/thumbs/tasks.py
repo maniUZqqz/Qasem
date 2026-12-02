@@ -3,6 +3,11 @@
 مثلِ ادیتورِ عکس: نخِ Celery گرو نمی‌ماند؛ poll خودش را دوباره در صف می‌گذارد — هر چند ثانیه وقتی گره آنلاین است، هر چند ده ثانیه وقتی
 نیست؛ بعد از ۲۴ ساعت می‌ایستد ولی کار در صف می‌ماند و هر بار که پنل باز شود دوباره وارسی می‌شود (``services.nudge_waiting``).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: selftest_when_online، poll_thumb_task
+# وابسته به: thumbs.models، thumbs.selftest، thumbs.services
+# توسط: thumbs.services
+# آزمون‌ها: thumbs.tests_aibg
 from __future__ import annotations
 
 import logging
@@ -32,6 +37,11 @@ def selftest_when_online() -> dict:
 
 @shared_task(ignore_result=True, soft_time_limit=900)
 def poll_thumb_task(thumb_id: int, started: str | None = None) -> None:
+    """تسکِ Celery: پایشِ تسکِ بندانگشتی.
+    ورودی: thumb_id: int، started: str | None = None.
+    مدل‌ها: Thumbnail؛ فراخوانی‌ها: shared_task، services.refresh، services.kick_poll،
+    logger.info، datetime.fromisoformat.
+    """
     t = Thumbnail.objects.filter(pk=thumb_id).select_related("store").first()
     if t is None or t.state != Thumbnail.State.WAITING_BG:
         return

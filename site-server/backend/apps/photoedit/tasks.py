@@ -1,6 +1,12 @@
 """کارهای Celery ِ ادیتورِ عکس. هیچ‌کدام منتظرِ سرورِ پردازش نمی‌ماند (نخِ Celery گرو نمی‌رود): poll خودش را
 دوباره در صف می‌گذارد — هر ۶ ثانیه وقتی گره آنلاین است، هر ۳۰ ثانیه وقتی نیست. بعد از ۲۴ ساعت poll می‌ایستد ولی
 کار در صف می‌ماند و هر بار که پنل باز شود دوباره وارسی می‌شود (views._nudge)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: start_edit_task، poll_edit_task، finish_edit_task، run_design_task، run_batch_task،
+# genfill_translate_job_task، genfill_preview_task
+# وابسته به: photoedit.batch، photoedit.designer، photoedit.designer.engine، photoedit.models، photoedit.services،
+# photoedit.translate، stores.models
+# توسط: photoedit.designer.engine، photoedit.services، photoedit.views، photoedit.views_designer، shoot.poster
 from __future__ import annotations
 
 import logging
@@ -21,14 +27,28 @@ POLL_HOURS = 24
 
 
 def _eager() -> bool:
+    """فوری. (داخلی)
+    خروجی: bool.
+    برمی‌گرداند: bool (getattr (settings, 'CELERY_TASK_ALWAYS_EAGER', False))
+    """
     return bool(getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False))
 
 
 def _edit(edit_id: int) -> PhotoEdit | None:
+    """ویرایش. (داخلی)
+    ورودی: edit_id: int؛ خروجی: PhotoEdit | None.
+    برمی‌گرداند: PhotoEdit.objects.filter (pk=edit_id).select_related ('asset',
+    'asset__store').first ()
+    """
     return PhotoEdit.objects.filter(pk=edit_id).select_related("asset", "asset__store").first()
 
 
 def _schedule_poll(edit_id: int, started: str | None = None) -> None:
+    """پایشِ زمان‌بندی. (داخلی)
+    ورودی: edit_id: int، started: str | None = None.
+    اثر: صف‌کردنِ تسکِ Celery: poll_edit_task؛ فراخوانی‌ها: _eager، poll_edit_task.apply_async،
+    services.node_status.
+    """
     if _eager():
         return
     online = services.node_status()["online"]
@@ -38,6 +58,11 @@ def _schedule_poll(edit_id: int, started: str | None = None) -> None:
 
 @shared_task(ignore_result=True)
 def start_edit_task(edit_id: int) -> None:
+    """تسکِ Celery: شروعِ تسکِ ویرایش.
+    ورودی: edit_id: int.
+    فراخوانی‌ها: shared_task، _edit، services.start، services.refresh، _schedule_poll،
+    edit.refresh_from_db.
+    """
     edit = _edit(edit_id)
     if edit is None:
         return
@@ -52,6 +77,11 @@ def start_edit_task(edit_id: int) -> None:
 
 @shared_task(ignore_result=True)
 def poll_edit_task(edit_id: int, started: str | None = None) -> None:
+    """تسکِ Celery: پایشِ تسکِ ویرایش.
+    ورودی: edit_id: int، started: str | None = None.
+    اثر: صف‌کردنِ تسکِ Celery: finish_edit_task؛ فراخوانی‌ها: shared_task، _edit،
+    services.refresh، edit.refresh_from_db، _schedule_poll، finish_edit_task.delay.
+    """
     edit = _edit(edit_id)
     if edit is None or edit.state != PhotoEdit.State.NODE:
         return
@@ -73,6 +103,9 @@ def poll_edit_task(edit_id: int, started: str | None = None) -> None:
 
 @shared_task(ignore_result=True, soft_time_limit=900)
 def finish_edit_task(edit_id: int) -> None:
+    """تسکِ Celery: پایانِ تسکِ ویرایش.
+    ورودی: edit_id: int.
+    """
     edit = _edit(edit_id)
     if edit is not None and edit.state == PhotoEdit.State.SERVER:
         services.run_server_stage(edit)

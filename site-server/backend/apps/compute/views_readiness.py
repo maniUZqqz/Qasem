@@ -1,4 +1,8 @@
 """GET /api/v1/compute/readiness/ — «اگر همین حالا گره را روشن کنند چه می‌شود؟» (کارکنان؛ فقط‌خواندنی). نگاه کنید به readiness.py."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: readiness_report
+# وابسته به: compute.models، compute.readiness
+# توسط: compute.urls
 from __future__ import annotations
 
 from django.shortcuts import get_object_or_404

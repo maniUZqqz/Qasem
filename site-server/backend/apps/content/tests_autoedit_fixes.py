@@ -1,5 +1,9 @@
 """Database-backed tests of the fixes after the owner's own video (1405/08/23): the starter music library, the look preview's moment, and the queue row of a
 cancelled parked job.  Real ffmpeg on tiny clips; no node, no model."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: StarterMusicTests، LookPreviewMomentTests، CancelledParkedJobTests
+# وابسته به: ai.models، compute، compute.models، compute.services، content.models، content.views_autoedit، jobs و 11
+# مورد دیگر
 import atexit
 import json
 import shutil
@@ -36,19 +40,25 @@ class StarterMusicTests(TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌باره پس از کلِ گروهِ آزمون."""
         shutil.rmtree(Path(TEMP_DATA) / "audio_library", ignore_errors=True)
         super().tearDownClass()
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         if not HAVE:
             self.skipTest("ffmpeg is not installed")
         self.owner = User.objects.create_user("music-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاهِ بی‌موسیقی")
 
     def music(self, store=None):
+        """موسیقی.
+        ورودی: store = None؛ خروجی: نتیجهٔ filter.
+        """
         return AudioAsset.objects.filter(store=store or self.store, kind=AudioAsset.Kind.MUSIC)
 
     def test_the_six_tracks_are_composed_here_and_are_music_not_noise(self):
+        """آزمون: the six tracks are composed here and are music not noise."""
         keys = [t["key"] for t in starter_music.TRACKS]
         self.assertEqual(keys, ["calm", "warm", "happy", "energetic", "inspiring", "dramatic"])
         for spec in starter_music.TRACKS:
@@ -65,6 +75,7 @@ class StarterMusicTests(TestCase):
         self.assertTrue((a == b).all(), "deterministic: the same track every time")
 
     def test_every_track_is_a_licence_free_original_that_says_so(self):
+        """آزمون: every track is a licence free original that says so."""
         for spec in starter_music.TRACKS:
             self.assertIn(spec["bpm"], range(60, 140))
             self.assertTrue(spec["title"] and spec["text"])
@@ -78,6 +89,7 @@ class StarterMusicTests(TestCase):
             self.assertTrue(row.saved, "a library track, not a draft that is swept after a day")
 
     def test_a_library_without_music_gets_the_starter_pack_once(self):
+        """آزمون: a library without music gets the starter pack once."""
         first = starter_music.ensure_for_store(self.store, upgrade_on_node=False)
         self.assertEqual((first["created"], self.music().count()), (6, 6))
         for row in self.music():
@@ -88,17 +100,20 @@ class StarterMusicTests(TestCase):
         self.assertEqual((again["created"], self.music().count()), (0, 6), "never twice")
 
     def test_a_shop_that_already_has_music_keeps_its_own(self):
+        """آزمون: a shop that already has music keeps its own."""
         mine = AudioAsset.objects.create(store=self.store, kind=AudioAsset.Kind.MUSIC, status=AudioAsset.Status.READY, title="آهنگِ خودم", file_name="x.wav")
         self.assertEqual(starter_music.ensure_for_store(self.store, upgrade_on_node=False)["created"], 0)
         self.assertEqual(list(self.music().values_list("pk", flat=True)), [mine.pk])
 
     def test_it_can_be_switched_off(self):
+        """آزمون: it can be switched off."""
         with override_settings(AUTOEDIT_STARTER_MUSIC=False):
             self.assertEqual(starter_music.ensure_for_store(self.store)["created"], 0)
         self.assertEqual(self.music().count(), 0)
         self.assertEqual(starter_music.ensure_for_store(None)["created"], 0)
 
     def test_the_directors_context_finds_a_track_by_itself(self):
+        """آزمون: the directors context finds a track by itself."""
         ctx = store_ctx(self.store, asr=False)
         ref = ctx.find_music("")
         self.assertTrue(ref and ref.startswith("audio:"), ref)
@@ -106,6 +121,7 @@ class StarterMusicTests(TestCase):
         self.assertTrue(ctx.describe(ref)["duration"] > 45, "the track is a real, probed media item")
 
     def test_the_ranking_picks_calm_for_a_talking_video_and_energetic_for_a_sale(self):
+        """آزمون: the ranking picks calm for a talking video and energetic for a sale."""
         ctx = store_ctx(self.store, asr=False)
         talk = music_match.target_for(pace="normal", speech_share=0.8, recipe="polish")
         ranked = ctx.rank_music(talk, 60.0)
@@ -116,9 +132,13 @@ class StarterMusicTests(TestCase):
         self.assertIn(top["title"].split(" — ")[0], ("پرانرژی و تند", "شاد و پرانرژی"), top["title"])
 
     def test_a_node_with_the_music_engine_is_asked_for_real_tracks_once(self):
+        """آزمون: a node with the music engine is asked for real tracks once."""
         created = []
 
         def fake_create(store, user, **kw):
+            """ایجادِ ساختگی. (تودرتو)
+            ورودی: store، user، **kw؛ خروجی: مقدارِ row.
+            """
             row = AudioAsset.objects.create(store=store, kind=AudioAsset.Kind.MUSIC, status=AudioAsset.Status.PENDING, engine="acestep", params={"style": kw["style"]})
             created.append(kw["style"])
             return row
@@ -130,9 +150,13 @@ class StarterMusicTests(TestCase):
         self.assertTrue(all(r.saved for r in self.music().filter(engine="acestep")))
 
     def test_a_library_of_starters_asks_the_node_but_a_shops_own_music_is_never_upsold(self):
+        """آزمون: a library of starters asks the node but a shops own music is never upsold."""
         calls = []
 
         def fake_create(store, user, **kw):
+            """ایجادِ ساختگی. (تودرتو)
+            ورودی: store، user، **kw؛ خروجی: نتیجهٔ create.
+            """
             calls.append(kw["style"])
             return AudioAsset.objects.create(store=store, kind=AudioAsset.Kind.MUSIC, status=AudioAsset.Status.PENDING, engine="acestep", params={"style": kw["style"]})
 
@@ -147,6 +171,7 @@ class StarterMusicTests(TestCase):
         self.assertEqual(calls, ["calm", "upbeat", "cinematic"])
 
     def test_a_refused_ask_is_remembered_so_the_next_edit_does_not_pay_for_it_again(self):
+        """آزمون: a refused ask is remembered so the next edit does not pay for it again."""
         from services.audio import studio
 
         starter_music.ensure_for_store(self.store, upgrade_on_node=False)
@@ -156,6 +181,7 @@ class StarterMusicTests(TestCase):
         self.assertEqual(fake.call_count, 1, "the second edit must not ask again within the retry window")
 
     def test_the_command_seeds_one_shop_and_says_so(self):
+        """آزمون: the command seeds one shop and says so."""
         from io import StringIO
 
         from django.core.management import call_command
@@ -177,6 +203,7 @@ class StarterMusicTests(TestCase):
             call_command("seed_starter_music")
 
     def test_no_node_or_no_allowance_is_not_an_error(self):
+        """آزمون: no node or no allowance is not an error."""
         from services.audio import studio
 
         with patch("services.audio.studio.create_music", side_effect=studio.StudioError("هیچ سرورِ پردازشی روشن نیست", 503)) as fake:
@@ -191,6 +218,7 @@ class LookPreviewMomentTests(TestCase):
 
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌باره برای کلِ گروهِ آزمون."""
         super().setUpClass()
         if not HAVE:
             return
@@ -199,6 +227,7 @@ class LookPreviewMomentTests(TestCase):
         cls.clip = mux(root / "lp_talk.mp4", write_wav(root / "lp_talk.wav", synth_speech(8, seed=3)), 8)
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         if not HAVE:
             self.skipTest("ffmpeg is not installed")
         self.owner = User.objects.create_user("look-owner", password="x")
@@ -207,10 +236,14 @@ class LookPreviewMomentTests(TestCase):
         self.up = UploadedVideo.objects.create(store=self.store, title="x.mp4", video="uploads/videos/lp_talk.mp4", state="READY", duration=8, has_audio=True)
 
     def get(self, **params):
+        """گرفتن.
+        ورودی: **params؛ خروجی: نتیجهٔ get.
+        """
         q = "&".join(f"{k}={v}" for k, v in {"ref": f"video:{self.up.pk}", **params}.items())
         return self.client.get(f"/api/v1/stores/{self.store.pk}/autoedit/look-preview/?{q}")
 
     def test_the_answer_says_how_long_the_video_is_and_whether_the_moment_was_chosen(self):
+        """آزمون: the answer says how long the video is and whether the moment was chosen."""
         r = self.get()
         self.assertEqual(r.status_code, 200, r.content)
         body = r.json()
@@ -226,6 +259,9 @@ class LookPreviewMomentTests(TestCase):
         seen = []
 
         def fake_in_image(path):
+            """ساختگی در تصویر. (تودرتو)
+            ورودی: path.
+            """
             seen.append(Path(path).name)
             return [object()] if len(seen) == 3 else []            # the third probe (30 %) has a face
 
@@ -243,10 +279,15 @@ class CancelledParkedJobTests(TestCase):
     """Cancelling a parked job left its «در صف — منتظرِ …» row QUEUED: phantom waiting rows in the owner's queue until the sweep found them."""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("park-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه صف")
 
     def parked(self):
+        """پارک‌شده.
+        خروجی: tuple (2 مقدار).
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: Job، ComputeJob؛ فراخوانی‌ها: objects.create، job.save.
+        """
         job = Job.objects.create(store=self.store, type=Job.Type.VIDEO_EDIT, state=Job.State.QUEUED, context={"what": "director"})
         ph = ComputeJob.objects.create(kind="wait.node", payload={"capability": "voice", "ref": {"model": "jobs.Job", "id": job.pk}}, origin="park", store=self.store,
                                        state=ComputeJob.State.QUEUED, message="در صف — منتظرِ روشن شدنِ سرورِ پردازش", timeout_s=0)
@@ -255,6 +296,7 @@ class CancelledParkedJobTests(TestCase):
         return job, ph
 
     def test_cancelling_the_job_takes_its_queue_row_away(self):
+        """آزمون: cancelling the job takes its queue row away."""
         job, ph = self.parked()
         other_job, other_ph = self.parked()
         out = cancellation.cancel(job)
@@ -268,6 +310,7 @@ class CancelledParkedJobTests(TestCase):
         self.assertEqual(job.state, Job.State.CANCELLED)
 
     def test_the_row_is_found_by_its_reference_even_without_the_uid_in_the_context(self):
+        """آزمون: the row is found by its reference even without the uid in the context."""
         job, ph = self.parked()
         job.context = {"what": "director"}
         job.save(update_fields=["context"])
@@ -276,6 +319,7 @@ class CancelledParkedJobTests(TestCase):
         self.assertEqual(ph.state, ComputeJob.State.CANCELLED)
 
     def test_cancelling_the_queue_row_still_cancels_the_job_without_looping(self):
+        """آزمون: cancelling the queue row still cancels the job without looping."""
         from apps.compute import services as compute
 
         job, ph = self.parked()
@@ -286,5 +330,6 @@ class CancelledParkedJobTests(TestCase):
         self.assertEqual(ph.state, ComputeJob.State.CANCELLED)
 
     def test_a_plain_job_cancel_is_unchanged(self):
+        """آزمون: a plain job cancel is unchanged."""
         job = Job.objects.create(store=self.store, type=Job.Type.VIDEO_EDIT, state=Job.State.RUNNING, context={})
         self.assertTrue(cancellation.cancel(job)["cancelled"])

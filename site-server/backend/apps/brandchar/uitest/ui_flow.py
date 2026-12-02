@@ -1,3 +1,11 @@
+"""آزمونِ رابط (Playwright) برای جریانِ «شخصیتِ برند» در پنل: ورود، ساختِ پیش‌نویس، ذخیره، ابزارهای
+لایه‌ها، برگشت/جلو و ... روی دسکتاپ و گوشی، حالتِ روشن و تیره. اسکریپتِ دستی است (جزوِ python
+manage.py test نیست).
+
+متغیرهای محیط: BC_USER و BC_PWD (الزامی)، BC_BASE (پیش‌فرض http://127.0.0.1:5184)، BC_STORE،
+BC_OUT (پوشهٔ تصویرها). خروجی: PASS/FAIL برای هر بررسی.
+"""
+
 import json, os, sys, time
 from playwright.sync_api import sync_playwright
 
@@ -10,11 +18,19 @@ report = []
 
 
 def check(name, ok, detail=""):
+    """بررسی.
+    ورودی: name، ok، detail = «».
+    """
     report.append((name, bool(ok), detail))
     print(("PASS " if ok else "FAIL ") + name + (" :: " + str(detail) if detail else ""), flush=True)
 
 
 def run(p, vw, vh, theme, tag):
+    """اجرا.
+    ورودی: p، vw، vh، theme، tag.
+    اثر: انتظار (sleep)؛ فراخوانی‌ها: chromium.launch، browser.new_context، ctx.new_page،
+    page.on، request.post، r.json.
+    """
     browser = p.chromium.launch()
     ctx = browser.new_context(viewport={"width": vw, "height": vh}, color_scheme=theme, locale="fa-IR")
     page = ctx.new_page()
@@ -28,6 +44,11 @@ def run(p, vw, vh, theme, tag):
         page.evaluate("t => { localStorage.setItem('access', t.access); localStorage.setItem('refresh', t.refresh); localStorage.setItem('upmarket-theme', '%s'); }" % theme, tok)
 
         def go(path, wait_sel, name):
+            """تابعِ «go». (تودرتو)
+            ورودی: path، wait_sel، name.
+            اثر: انتظار (sleep)؛ فراخوانی‌ها: page.goto، page.wait_for_selector،
+            page.screenshot، page.evaluate، check.
+            """
             page.goto(f"{BASE}/panel/stores/{STORE}/brand-character{path}")
             page.wait_for_selector(wait_sel, timeout=30000)
             time.sleep(0.8)
@@ -62,6 +83,11 @@ def run(p, vw, vh, theme, tag):
         rows = lambda: page.locator(".bce-layers [role=option]").count()
 
         def draw(tool, fx, fy, w, h):
+            """ترسیم. (تودرتو)
+            ورودی: tool، fx، fy، w، h.
+            اثر: انتظار (sleep)؛ فراخوانی‌ها: click، scroll_into_view_if_needed، bounding_box،
+            mouse.move، mouse.down، mouse.up.
+            """
             page.get_by_role("button", name=tool, exact=True).click()
             page.locator(".bce-canvas svg").scroll_into_view_if_needed()
             time.sleep(0.4)

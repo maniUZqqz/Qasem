@@ -1,5 +1,9 @@
 """استودیوی موشن روی «پلتفرمِ گره» (نصبِ خودکار، آزمونِ خودکار): آزمونِ `motion_studio` ثبت است، تا پایانِ نصبِ خودکارِ ابزارِ موشن «منتظرِ نصب»
 می‌ماند (نه شکست و نه ماندن در صف تا ۳۰ دقیقه)، نصبِ ناموفق با علتش «رد» می‌شود، و پس از آماده‌شدن کارِ واقعیِ آزمون روی گره اجرا و سنجیده می‌شود."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: SelfTestRegistration، SelfTestRunOnTheMotionToolchain
+# وابسته به: compute، compute.autopilot، compute.models، compute.selftests، compute.selftests.runner، compute.services،
+# motion.selftest و 1 مورد دیگر
 import shutil
 import tempfile
 from datetime import timedelta
@@ -21,6 +25,10 @@ KINDS = ["echo", "selftest.gpu", "ollama.generate", "edit.render", "motion.rende
 
 
 def mk_node(name="gpu-motion", **caps):
+    """گرهٔ mk.
+    ورودی: name = «gpu-motion»، **caps؛ خروجی: نتیجهٔ create.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNode؛ فراخوانی‌ها: objects.create.
+    """
     base = {"agent": "2.99", "kinds": list(KINDS), "motion_render": True, "motion": {"state": "ready"}, "started_at": 1000,
             "code": {"version": "2.99", "id": "bbbbbbbbbbbbbbbbbbbb"}}
     base.update(caps)
@@ -28,7 +36,9 @@ def mk_node(name="gpu-motion", **caps):
 
 
 class SelfTestRegistration(TestCase):
+    """گروهِ آزمون‌های «registration self» — 3 آزمون."""
     def test_the_code_module_registers_motion_studio_and_the_docs_block_does_not_double_it(self):
+        """آزمون: the code module registers motion studio and the docs block does not double it."""
         reg = load_all()
         self.assertIn("motion_studio", reg)
         t = reg["motion_studio"]
@@ -38,6 +48,7 @@ class SelfTestRegistration(TestCase):
         self.assertEqual([k for k in reg if k.startswith("motion")], ["motion_studio"])
 
     def test_available_only_for_an_agent_that_advertises_the_kind(self):
+        """آزمون: available only for an agent that advertises the kind."""
         t = load_all()["motion_studio"]
         old = mk_node("old-agent", kinds=["echo"])
         ok, why = t.available(old)
@@ -48,6 +59,7 @@ class SelfTestRegistration(TestCase):
         self.assertTrue(t.available(mk_node("good"))[0])
 
     def test_the_job_is_the_three_second_template_of_apps_motion(self):
+        """آزمون: the job is the three second template of apps motion."""
         spec = load_all()["motion_studio"].build(None)
         self.assertEqual(spec.kind, "motion.render")
         self.assertEqual(spec.payload, selftest.PAYLOAD)
@@ -55,7 +67,9 @@ class SelfTestRegistration(TestCase):
 
 
 class SelfTestRunOnTheMotionToolchain(TestCase):
+    """گروهِ آزمون‌های «اجرای self روی زنجیرهٔ ابزارِ موشن» — 4 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.tmp = Path(tempfile.mkdtemp(prefix="nm-motion-st-"))
         self.ctx = override_settings(NM_DATA_DIR=self.tmp, IS_TEST=True, MEDIA_ROOT=str(self.tmp / "media"))
         self.ctx.enable()
@@ -63,15 +77,20 @@ class SelfTestRunOnTheMotionToolchain(TestCase):
         self.patch_latest.start()
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         self.patch_latest.stop()
         self.ctx.disable()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def start(self, node):
+        """شروع.
+        ورودی: node؛ خروجی: tuple (2 مقدار).
+        """
         run = runner.start_run(node, "manual", only=["motion_studio"])
         return run, run.results.get(key="motion_studio")
 
     def test_it_waits_for_the_automatic_install_instead_of_failing_or_timing_out(self):
+        """آزمون: it waits for the automatic install instead of failing or timing out."""
         node = mk_node(motion={"state": "installing", "message": "دانلودِ بستهٔ رندرِ موشن", "progress": 0.4})
         run, r = self.start(node)
         r.refresh_from_db()
@@ -105,6 +124,7 @@ class SelfTestRunOnTheMotionToolchain(TestCase):
         self.assertIn("۹۰ فریم", r.detail)
 
     def test_a_render_on_the_cpu_does_not_pass_the_gpu_test(self):
+        """آزمون: a render on the cpu does not pass the gpu test."""
         node = mk_node()
         run, r = self.start(node)
         got = CS.claim(node)
@@ -116,6 +136,7 @@ class SelfTestRunOnTheMotionToolchain(TestCase):
         self.assertIn("پردازنده", r.detail)
 
     def test_a_failed_install_is_reported_with_its_reason_and_the_job_is_withdrawn(self):
+        """آزمون: a failed install is reported with its reason and the job is withdrawn."""
         node = mk_node(motion={"state": "failed", "error": "دانلودِ «nm-motion-pack-x.zip» از سایت ناموفق بود"})
         run, r = self.start(node)
         runner.advance(run)
@@ -126,6 +147,7 @@ class SelfTestRunOnTheMotionToolchain(TestCase):
         self.assertEqual(ComputeJob.objects.get(uid=r.job_uid).state, "CANCELLED")
 
     def test_an_old_agent_is_told_to_update_not_left_waiting_for_an_install(self):
+        """آزمون: an old agent is told to update not left waiting for an install."""
         node = mk_node("old-agent-2", kinds=["echo", "selftest.gpu"], motion_render=False)
         run, r = self.start(node)
         r.refresh_from_db()

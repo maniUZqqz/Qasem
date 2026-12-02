@@ -7,6 +7,14 @@
 
 رندرِ نهایی به‌طورِ پیش‌فرض روی گره می‌رود؛ رندرِ سایت یک گزینهٔ محدود است: هم‌زمانیِ ۱، حداکثر ۱۰۸۰p و ۶۰ ثانیه، یک رندر در هر لحظه.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: RenderError، SiteLock، repo_motion_dir، data_dir، bundle_dir، pack_dir، tools_dir، toolchain_dir،
+# node_bin، browser_path و 6 مورد دیگر
+# وابسته به: motion.safety، motion.specs
+# توسط: motion.buildlib، motion.critique، motion.director_bridge، motion.pipeline، motion.qa_browser، motion.services،
+# motion.styleaudit و 2 مورد دیگر
+# آزمون‌ها: compute.selftests.motion_looks، compute.selftests.motion_styles، motion.tests_api، motion.tests_audit و 10
+# مورد دیگر
 from __future__ import annotations
 
 import fcntl
@@ -35,7 +43,11 @@ SITE_MEMORY_MAX = "1700M"
 
 
 class RenderError(RuntimeError):
+    """خطای اختصاصی «رندر»؛ از RuntimeError."""
     def __init__(self, message: str, code: str = "render"):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: message: str، code: str =
+        «render». ویژگی‌ها: code.
+        """
         super().__init__(message)
         self.code = code
 
@@ -43,32 +55,60 @@ class RenderError(RuntimeError):
 # ───────────────────────────────────────────── where things are
 
 def repo_motion_dir() -> Path:
+    """پوشهٔ موشنِ مخزن.
+    خروجی: Path.
+    برمی‌گرداند: Path (getattr (settings, 'NM_MOTION_DIR', '') or Path
+    (settings.BASE_DIR).parent / 'motion')
+    """
     return Path(getattr(settings, "NM_MOTION_DIR", "") or Path(settings.BASE_DIR).parent / "motion")
 
 
 def data_dir() -> Path:
+    """پوشهٔ داده.
+    خروجی: Path.
+    """
     d = Path(getattr(settings, "NM_DATA_DIR", Path(settings.MEDIA_ROOT).parent)) / "motion"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
 
 def bundle_dir() -> Path:
+    """بسته‌بندیِ پوشه.
+    خروجی: Path.
+    برمی‌گرداند: data_dir () / 'bundle'
+    """
     return data_dir() / "bundle"
 
 
 def pack_dir() -> Path:
+    """بسته‌بندیِ پوشه.
+    خروجی: Path.
+    برمی‌گرداند: data_dir () / 'pack'
+    """
     return data_dir() / "pack"
 
 
 def tools_dir() -> Path:
+    """پوشهٔ ابزارها.
+    خروجی: Path.
+    برمی‌گرداند: repo_motion_dir () / 'tools'
+    """
     return repo_motion_dir() / "tools"
 
 
 def toolchain_dir() -> Path:
+    """پوشهٔ زنجیرهٔ ابزار.
+    خروجی: Path.
+    برمی‌گرداند: Path (getattr (settings, 'NM_MOTION_TOOLCHAIN', '') or '/opt/nm-motion')
+    """
     return Path(getattr(settings, "NM_MOTION_TOOLCHAIN", "") or "/opt/nm-motion")
 
 
 def node_bin() -> str | None:
+    """فایل اجراییِ گره.
+    خروجی: str | None.
+    فراخوانی‌ها: shutil.which.
+    """
     env = getattr(settings, "NM_MOTION_NODE", "") or os.environ.get("NM_MOTION_NODE", "")
     if env and Path(env).is_file():
         return env
@@ -94,6 +134,10 @@ def browser_path() -> str | None:
 
 
 def bundle_version() -> dict | None:
+    """بسته‌بندیِ نسخه.
+    خروجی: dict | None.
+    فراخوانی‌ها: read_text، bundle_dir.
+    """
     try:
         return json.loads((bundle_dir() / "nm-motion-version.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -184,6 +228,10 @@ def _tree_rss_mb(pid: int) -> float:
 
 
 def _kill_tree(proc: subprocess.Popen) -> None:
+    """کشتنِ درخت. (داخلی)
+    ورودی: proc: subprocess.Popen.
+    فراخوانی‌ها: os.killpg، os.getpgid، proc.kill.
+    """
     try:
         os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
     except (ProcessLookupError, PermissionError, OSError):
@@ -197,11 +245,19 @@ class SiteLock:
     """یک رندرِ سایت در هر لحظه (RAM ِ سایت کم است). منتظر می‌ماند و حالتِ انتظار را گزارش می‌دهد."""
 
     def __init__(self, wait_s: int = 1800):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: wait_s: int = 1800. ویژگی‌ها:
+        path، wait_s، fh.
+        """
         self.path = data_dir() / "site-render.lock"
         self.wait_s = wait_s
         self.fh = None
 
     def acquire(self, on_wait=None, cancelled=None) -> None:
+        """گرفتنِ قفل.
+        ورودی: on_wait = None، cancelled = None.
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ انتظار (sleep)؛ خطا: RenderError؛ فراخوانی‌ها:
+        fcntl.flock، RenderError، cancelled، on_wait.
+        """
         self.fh = open(self.path, "w")
         t0 = time.time()
         while True:
@@ -218,6 +274,9 @@ class SiteLock:
                 time.sleep(2)
 
     def release(self) -> None:
+        """آزادسازی.
+        فراخوانی‌ها: fcntl.flock.
+        """
         try:
             if self.fh:
                 fcntl.flock(self.fh, fcntl.LOCK_UN)
@@ -260,11 +319,15 @@ def run_render(job: dict, *, workdir: Path, on_progress=None, cancelled=None, ti
     lines: "queue.Queue[str | None]" = queue.Queue()
 
     def read_out():
+        """خواندنِ خروج. (تودرتو)
+        فراخوانی‌ها: lines.put.
+        """
         for ln in proc.stdout:  # type: ignore[union-attr]
             lines.put(ln)
         lines.put(None)
 
     def drain():
+        """تخلیه‌ی. (تودرتو)"""
         for ln in proc.stderr:  # type: ignore[union-attr]
             stderr_tail.append(ln)
             del stderr_tail[:-30]
@@ -323,6 +386,9 @@ def run_render(job: dict, *, workdir: Path, on_progress=None, cancelled=None, ti
 
 
 def _fa_error(msg: str) -> str:
+    """خطای فارسی. (داخلی)
+    ورودی: msg: str؛ خروجی: str.
+    """
     m = (msg or "").strip()
     low = m.lower()
     if "too_long" in low or "longer than the allowed" in low:
@@ -337,6 +403,10 @@ def _fa_error(msg: str) -> str:
 # ───────────────────────────────────────────── job descriptions
 
 def scale_for(aspect_wh: tuple[int, int], quality: str, *, site: bool = False) -> float:
+    """مقیاس‌دهیِ برای.
+    ورودی: aspect_wh: tuple[int, int]، quality: str، site: bool = False؛ خروجی: float.
+    فراخوانی‌ها: exact_scale.
+    """
     from .specs import QUALITY
 
     k = QUALITY.get(quality, QUALITY["720"])
@@ -351,6 +421,10 @@ def exact_scale(dims: tuple[int, int], k: float) -> float:
     k = 1/3 is not exact, so the float itself must be chosen so that width x scale and height x scale are exact integers in IEEE arithmetic
     (the node's JavaScript does the same multiplication): k itself when it works, else the nearest neighbouring double that does."""
     def ok(s: float) -> bool:
+        """موفق. (تودرتو)
+        ورودی: s: float؛ خروجی: bool.
+        برمی‌گرداند: all ((float (d * s).is_integer () for d in dims))
+        """
         return all(float(d * s).is_integer() for d in dims)
 
     if ok(k):

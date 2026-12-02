@@ -3,6 +3,11 @@
 هر نسخه یک تیتر دارد و زیرش چند خط ساده می‌آید. تازه‌ترین نسخه بالاست.
 این فایل را `/panel/changelog` و سایت نشان می‌دهند.
 
+## v3.76 — ۱۴۰۵/۰۹/۱۱
+
+- مستندسازیِ کدِ بک‌اندِ رسانه و پردازش (فقط توضیح؛ هیچ رفتاری عوض نشد): ۶۳۱ فایلِ پایتونِ اپ‌های compute، jobs، content، motion، photoedit، thumbs، looks، mascot، brandchar، multiangle، shoot، regen، up3d، template_editor و code_generation سربرگِ «این فایل چه می‌کند» و برای هر کلاس و تابع توضیحِ کوتاهِ فارسی (ورودی، خروجی، اثرِ جانبی) گرفتند؛ هر اپ یک README-fa.md دارد.
+- ابزارِ tools/docgen (بازتولیدِ توضیح‌ها) آمد؛ فهرستِ فایل‌ها و یادداشتِ معماریِ این اپ‌ها به docs/FILES-fa.md و docs/ARCHITECTURE-fa.md افزوده شد و «فقط کامنت بودنِ تغییر» با ast ثابت شد.
+
 ## v3.75 — ۱۴۰۵/۰۹/۱۱
 
 - مستندسازیِ کدِ بک‌اند (فقط توضیح؛ هیچ رفتاری عوض نشد): config، services و اپ‌های accounts، ai، ai_engine، common، panel، stores، billing، api_platform، analytics برای هر فایل/کلاس/تابع docstring ِ فارسی (کار، ورودی، خروجی، اثر جانبی) گرفتند و در هر پوشه README-fa.md آمد.

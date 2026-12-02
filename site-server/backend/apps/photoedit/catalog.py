@@ -10,6 +10,13 @@
 
 کلیدها، بازه‌ها و فیلترهای کیت از خودِ کدِ C# خوانده شده‌اند (kit_catalog.json ⇐ scripts/gen_photo_kit_catalog.py).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: CatalogError، kit، kit_params، kit_presets، tools، tool_list، recipe_list، normalize_curve، normalize_view
+# و 8 مورد دیگر
+# وابسته به: photoedit.layers، services.imaging.text_overlay
+# توسط: photoedit.designer.build، photoedit.designer.grid، photoedit.designer.render، photoedit.designer.toolspec،
+# photoedit.develop_np، photoedit.frames، photoedit.layers و 4 مورد دیگر
+# آزمون‌ها: photoedit.tests، photoedit.tests_designer، photoedit.tests_frames، photoedit.tests_modes و 4 مورد دیگر
 from __future__ import annotations
 
 import json
@@ -25,14 +32,27 @@ class CatalogError(ValueError):
 
 @lru_cache(maxsize=1)
 def kit() -> dict:
+    """کیت. (نتیجه کَش می‌شود)
+    خروجی: dict.
+    برمی‌گرداند: json.loads ((Path (__file__).resolve ().parent / 'kit_catalog.json').read_text
+    (encoding='utf-8'))
+    """
     return json.loads((Path(__file__).resolve().parent / "kit_catalog.json").read_text(encoding="utf-8"))
 
 
 def kit_params() -> dict:
+    """پارامترهای کیت.
+    خروجی: dict.
+    برمی‌گرداند: {p['key']: p for p in kit ()['params']}
+    """
     return {p["key"]: p for p in kit()["params"]}
 
 
 def kit_presets() -> dict:
+    """پیش‌تنظیم‌های کیت.
+    خروجی: dict.
+    برمی‌گرداند: {p['key']: p for p in kit ()['presets']}
+    """
     return {p["key"]: p for p in kit()["presets"]}
 
 
@@ -47,27 +67,56 @@ SOCIAL_FORMATS = {
 
 
 def _opt(*pairs):
+    """تابعِ «opt». (داخلی)
+    ورودی: *pairs؛ خروجی: list.
+    برمی‌گرداند: [{'value': v, 'label': l} for (v, l) in pairs]
+    """
     return [{"value": v, "label": l} for v, l in pairs]
 
 
 def _num(key, title, lo, hi, default, step=1, unit="", help_=""):
+    """عدد. (داخلی)
+    ورودی: key، title، lo، hi، default، step = 1، unit = «»، …؛ خروجی: dict با کلیدهای
+    key/title/type/min/max/default.
+    """
     return {"key": key, "title": title, "type": "number", "min": lo, "max": hi, "default": default, "step": step,
             "unit": unit, "help": help_}
 
 
 def _sel(key, title, options, default, help_=""):
+    """تابعِ «sel». (داخلی)
+    ورودی: key، title، options، default، help_ = «»؛ خروجی: dict با کلیدهای
+    key/title/type/options/default/help.
+    برمی‌گرداند: {'key': key, 'title': title, 'type': 'select', 'options': options, 'default':
+    default, 'help': help_}
+    """
     return {"key": key, "title": title, "type": "select", "options": options, "default": default, "help": help_}
 
 
 def _bool(key, title, default=False, help_=""):
+    """بولی. (داخلی)
+    ورودی: key، title، default = False، help_ = «»؛ خروجی: dict با کلیدهای
+    key/title/type/default/help.
+    برمی‌گرداند: {'key': key, 'title': title, 'type': 'bool', 'default': default, 'help': help_}
+    """
     return {"key": key, "title": title, "type": "bool", "default": default, "help": help_}
 
 
 def _text(key, title, default="", help_="", max_len=200):
+    """متن. (داخلی)
+    ورودی: key، title، default = «»، help_ = «»، max_len = 200؛ خروجی: dict با کلیدهای
+    key/title/type/default/help/max.
+    برمی‌گرداند: {'key': key, 'title': title, 'type': 'text', 'default': default, 'help': help_,
+    'max': max_len}
+    """
     return {"key": key, "title": title, "type": "text", "default": default, "help": help_, "max": max_len}
 
 
 def _color(key, title, default="#ffffff"):
+    """رنگ. (داخلی)
+    ورودی: key، title، default = «#ffffff»؛ خروجی: dict با کلیدهای key/title/type/default/help.
+    برمی‌گرداند: {'key': key, 'title': title, 'type': 'color', 'default': default, 'help': ''}
+    """
     return {"key": key, "title": title, "type": "color", "default": default, "help": ""}
 
 
@@ -76,6 +125,10 @@ POSITIONS = _opt(("br", "پایین، گوشهٔ راست"), ("bl", "پایین�
 
 
 def _tools() -> list[dict]:
+    """ابزارها. (داخلی)
+    خروجی: list[dict].
+    فراخوانی‌ها: kit، _num، _sel، _bool، _color، _text.
+    """
     presets = kit()["presets"]
     return [
         # ─────────────── سرورِ سایت (سبک)
@@ -234,16 +287,29 @@ def _tools() -> list[dict]:
 
 @lru_cache(maxsize=1)
 def tools() -> dict:
+    """ابزارها. (نتیجه کَش می‌شود)
+    خروجی: dict.
+    برمی‌گرداند: {t['key']: t for t in _tools ()}
+    """
     return {t["key"]: t for t in _tools()}
 
 
 def tool_list() -> list[dict]:
+    """ابزار (فهرست).
+    خروجی: list[dict].
+    برمی‌گرداند: list (tools ().values ())
+    """
     return list(tools().values())
 
 
 # ───────────────────────────── دستورهای خودکار
 
 def _o(tool, optional=False, on=True, **params):
+    """تابعِ «o». (داخلی)
+    ورودی: tool، optional = False، on = True، **params؛ خروجی: dict با کلیدهای
+    tool/params/optional/on.
+    برمی‌گرداند: {'tool': tool, 'params': params, 'optional': optional, 'on': on}
+    """
     return {"tool": tool, "params": params, "optional": optional, "on": on}
 
 
@@ -300,6 +366,10 @@ RECIPE_BY_KEY = {r["key"]: r for r in RECIPES}
 
 
 def recipe_list() -> list[dict]:
+    """دستورِ ساخت (فهرست).
+    خروجی: list[dict].
+    فراخوانی‌ها: normalize_params، tools.
+    """
     out = []
     for r in RECIPES:
         ops = [dict(o, params=normalize_params(o["tool"], o["params"], strict=False)) for o in r["operations"]]
@@ -316,6 +386,9 @@ _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
 def _clamp(v, lo, hi, default):
+    """محدودسازی. (داخلی)
+    ورودی: v، lo، hi، default؛ خروجی: مقدارِ default | نتیجهٔ max.
+    """
     try:
         x = float(v)
     except (TypeError, ValueError):
@@ -375,6 +448,9 @@ def normalize_view(v) -> list:
     cx = min(VIEW_CENTER[1], max(VIEW_CENTER[0], nums[1]))
     cy = min(VIEW_CENTER[1], max(VIEW_CENTER[0], nums[2]))
     def rhu(x, nd):          # نیم به بالا، مثلِ Math.round ِ مرورگر (نه نیم به زوجِ round)
+        """تابعِ «rhu». (تودرتو)
+        ورودی: x، nd.
+        """
         k = 10 ** nd
         return math.floor(x * k + 0.5) / k
 
@@ -525,11 +601,18 @@ def normalize_operations(ops, order: int = ORDER_CURRENT) -> list[dict]:
 
 
 def split(ops: list[dict]) -> tuple[list[dict], list[dict]]:
+    """تقسیم.
+    ورودی: ops: list[dict]؛ خروجی: tuple[list[dict], list[dict]].
+    """
     node = [o for o in ops if tools()[o["tool"]]["where"] == "node"]
     return node, [o for o in ops if tools()[o["tool"]]["where"] == "server"]
 
 
 def titles(ops: list[dict]) -> list[str]:
+    """عنوان‌ها.
+    ورودی: ops: list[dict]؛ خروجی: list[str].
+    برمی‌گرداند: [tools ()[o['tool']]['title'] for o in ops if o['tool'] in tools ()]
+    """
     return [tools()[o["tool"]]["title"] for o in ops if o["tool"] in tools()]
 
 
@@ -595,6 +678,9 @@ def suggest(facts: dict, findings: list[dict], *, node_online: bool) -> list[dic
     ops: list[dict] = []
 
     def add(tool, reason, optional=False, on=True, **params):
+        """افزودن. (تودرتو)
+        ورودی: tool، reason، optional = False، on = True، **params.
+        """
         ops.append({"tool": tool, "params": normalize_params(tool, params, strict=False), "reason": reason,
                     "optional": optional, "on": on})
 
@@ -622,12 +708,18 @@ def suggest(facts: dict, findings: list[dict], *, node_online: bool) -> list[dic
 # ───────────────────────────── آنچه کیت/هوشِ مصنوعی انتخاب کرد ⇐ کارهای قابل‌ویرایش
 
 def _fa(text: str) -> str:
+    """فارسی. (داخلی)
+    ورودی: text: str؛ خروجی: str.
+    """
     from services.imaging.text_overlay import to_persian_digits
 
     return to_persian_digits(str(text))
 
 
 def _num_text(v: float) -> str:
+    """عدد (متن). (داخلی)
+    ورودی: v: float؛ خروجی: str.
+    """
     v = round(float(v), 2)
     return _fa(("%+g" % v).replace("-", "−"))
 
@@ -643,6 +735,9 @@ def steps_from_kit_recipe(recipe: dict | None) -> list[dict]:
     steps: list[dict] = []
 
     def add(tool: str, params: dict, title: str | None, reason: str, group: str = ""):
+        """افزودن. (تودرتو)
+        ورودی: tool: str، params: dict، title: str | None، reason: str، group: str = «».
+        """
         p = normalize_params(tool, params, strict=False)
         steps.append({"tool": tool, "params": p, "title": title or tools()[tool]["title"], "reason": reason,
                       "where": tools()[tool]["where"], "on": True, "group": group})

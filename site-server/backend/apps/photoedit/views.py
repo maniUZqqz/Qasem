@@ -33,6 +33,13 @@
     POST   stores/<id>/photo-editor/genfill/translate/           {prompt} ⇐ ترجمهٔ پیش‌نمایشِ توضیحِ فارسی (state: none|ok|pending|unavailable|failed)
     POST   stores/<id>/photo-editor/genfill/<uid>/prompt/        {prompt_en} ⇐ انگلیسیِ نوشتهٔ کاربر برای کارِ منتظرِ ترجمه (آزادش می‌کند)
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: OverviewView، SourcesView، AssetListView، AssetView، AssetAnalyzeView، PlanView، PreviewView، EditListView
+# و 22 مورد دیگر
+# وابسته به: photoedit.blend، photoedit.brand، photoedit.catalog، photoedit.examples، photoedit.layers،
+# photoedit.liquify، photoedit.models و 5 مورد دیگر
+# توسط: photoedit.urls، photoedit.views_designer، photoedit.views_effects، photoedit.views_matting،
+# photoedit.views_multi
 from __future__ import annotations
 
 import io
@@ -59,14 +66,26 @@ logger = logging.getLogger(__name__)
 
 
 def _err(message: str, code: str = "photoedit", http=status.HTTP_400_BAD_REQUEST):
+    """خطا. (داخلی)
+    ورودی: message: str، code: str = «photoedit»، http = …؛ خروجی: Response.
+    برمی‌گرداند: Response ({'error': {'code': code, 'message': message}}, status=http)
+    """
     return Response({"error": {"code": code, "message": message}}, status=http)
 
 
 def _not_found():
+    """بدونِ یافت‌شده. (داخلی)
+    خروجی: نتیجهٔ _err.
+    برمی‌گرداند: _err ('پیدا نشد.', 'not_found', status.HTTP_404_NOT_FOUND)
+    """
     return _err("پیدا نشد.", "not_found", status.HTTP_404_NOT_FOUND)
 
 
 def _dispatch(task, *args) -> None:
+    """توزیع. (داخلی)
+    ورودی: task، *args.
+    اثر: صف‌کردنِ تسکِ Celery: task؛ فراخوانی‌ها: task.delay، logger.warning، task.
+    """
     try:
         task.delay(*args)
     except Exception:  # noqa: BLE001 — بی‌بروکر: همین‌جا
@@ -86,6 +105,10 @@ def _nudge(edit: PhotoEdit) -> None:
 
 
 def _nudge_asset(asset: PhotoAsset) -> None:
+    """هل‌دادنِ دارایی. (داخلی)
+    ورودی: asset: PhotoAsset.
+    فراخوانی‌ها: services.refresh_analysis، logger.exception.
+    """
     try:
         services.refresh_analysis(asset)
     except Exception:  # noqa: BLE001
@@ -93,9 +116,17 @@ def _nudge_asset(asset: PhotoAsset) -> None:
 
 
 class OverviewView(APIView):
+    """نمای API «نمای کلی»؛ مسیر: /api/v1/stores/<int:store_id>/photo-editor/؛ متدها: GET؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/photo-editor/.
+        خروجی: Response.
+        مدل‌ها: PhotoEdit، PhotoAsset؛ فراخوانی‌ها: access.get_store، Response، _nudge،
+        catalog.tool_list، catalog.recipe_list، services.node_status.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         for e in PhotoEdit.objects.filter(asset__store=store, state__in=PhotoEdit.ACTIVE).select_related(
                 "asset", "asset__store")[:100]:
@@ -119,18 +150,32 @@ class OverviewView(APIView):
 
 
 class SourcesView(APIView):
+    """نمای API «منابع»؛ مسیر: /api/v1/stores/<int:store_id>/photo-editor/sources/؛ متدها: GET؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/photo-editor/sources/.
+        خروجی: Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         return Response(services.list_sources(store))
 
 
 class AssetListView(APIView):
+    """نمای API «دارایی (فهرست)»؛ مسیر: /api/v1/stores/<int:store_id>/photo-editor/assets/؛ متدها:
+    POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/assets/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، Response، FILES.getlist، _err، services.add_upload،
+        services.asset_dict.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         made, errors = [], []
         files = request.FILES.getlist("files") or request.FILES.getlist("file")
@@ -156,13 +201,23 @@ class AssetListView(APIView):
 
 
 class AssetView(APIView):
+    """نمای API «دارایی»؛ مسیر: /api/v1/stores/<int:store_id>/photo-editor/assets/<int:pk>/؛ متدها:
+    GET، PATCH، DELETE؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def _get(self, request, store_id, pk, write=False):
+        """گرفتن. (داخلی)
+        ورودی: request، store_id، pk، write = False؛ خروجی: نتیجهٔ first.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=write)
         return PhotoAsset.objects.filter(pk=pk, store=store).select_related("product", "store").first()
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/photo-editor/assets/<int:pk>/.
+        خروجی: نتیجهٔ _not_found | Response.
+        فراخوانی‌ها: self._get، _nudge_asset، Response، _not_found، _nudge، services.asset_dict.
+        """
         a = self._get(request, store_id, pk)
         if a is None:
             return _not_found()
@@ -172,6 +227,11 @@ class AssetView(APIView):
         return Response({"asset": services.asset_dict(a, edits=True)})
 
     def patch(self, request, store_id, pk):
+        """پاسخ به درخواستِ PATCH — /api/v1/stores/<int:store_id>/photo-editor/assets/<int:pk>/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: self._get، a.save، Response، _not_found،
+        services.asset_dict، services._product.
+        """
         a = self._get(request, store_id, pk, write=True)
         if a is None:
             return _not_found()
@@ -187,6 +247,10 @@ class AssetView(APIView):
         return Response({"asset": services.asset_dict(a)})
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE — /api/v1/stores/<int:store_id>/photo-editor/assets/<int:pk>/.
+        خروجی: نتیجهٔ _not_found | Response.
+        فراخوانی‌ها: self._get، services.delete_asset، Response، _not_found.
+        """
         a = self._get(request, store_id, pk, write=True)
         if a is None:
             return _not_found()
@@ -195,9 +259,19 @@ class AssetView(APIView):
 
 
 class AssetAnalyzeView(APIView):
+    """نمای API «تحلیلِ دارایی»؛ مسیر:
+    /api/v1/stores/<int:store_id>/photo-editor/assets/<int:pk>/analyze/؛ متدها: POST؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST —
+        /api/v1/stores/<int:store_id>/photo-editor/assets/<int:pk>/analyze/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        مدل‌ها: PhotoAsset؛ فراخوانی‌ها: access.get_store، Response، _not_found،
+        services.request_analysis، logger.exception، _err.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         a = PhotoAsset.objects.filter(pk=pk, store=store).first()
         if a is None:
@@ -211,9 +285,17 @@ class AssetAnalyzeView(APIView):
 
 
 class PlanView(APIView):
+    """نمای API «برنامه»؛ مسیر: /api/v1/stores/<int:store_id>/photo-editor/plan/؛ متدها: POST؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/plan/.
+        خروجی: نتیجهٔ _not_found | Response | نتیجهٔ _err.
+        مدل‌ها: PhotoAsset؛ فراخوانی‌ها: access.get_store، _not_found، Response، services.plan،
+        _err.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         a = PhotoAsset.objects.filter(pk=request.data.get("asset") or 0, store=store).first()
         if a is None:
@@ -229,6 +311,11 @@ class PreviewView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/preview/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | مقدارِ resp.
+        مدل‌ها: PhotoAsset؛ فراخوانی‌ها: access.get_store، HttpResponse، quote، _not_found،
+        services.preview، _err.
+        """
         import json
         from urllib.parse import quote
 
@@ -247,9 +334,17 @@ class PreviewView(APIView):
 
 
 class EditListView(APIView):
+    """نمای API «ویرایش (فهرست)»؛ مسیر: /api/v1/stores/<int:store_id>/photo-editor/edits/؛ متدها:
+    GET، POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/photo-editor/edits/.
+        خروجی: Response.
+        مدل‌ها: PhotoEdit؛ فراخوانی‌ها: access.get_store، Response، _nudge، e.refresh_from_db،
+        services.node_status، services.edit_dict.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         qs = PhotoEdit.objects.filter(asset__store=store).select_related("asset", "asset__store")
         ids = [int(x) for x in str(request.query_params.get("ids") or "").split(",") if x.strip().isdigit()][:200]
@@ -267,6 +362,11 @@ class EditListView(APIView):
         return Response({"edits": [services.edit_dict(e) for e in edits], "node": services.node_status()})
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/edits/.
+        خروجی: Response | نتیجهٔ _err.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: access.get_store، Response، services.create_edits،
+        _dispatch، e.refresh_from_db، brand_mod.smart_offline.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         ops = request.data.get("operations")
         extra = {}
@@ -298,13 +398,25 @@ class EditListView(APIView):
 
 
 class EditView(APIView):
+    """نمای API «ویرایش»؛ مسیر: /api/v1/stores/<int:store_id>/photo-editor/edits/<int:pk>/،
+    /api/v1/stores/<int:store_id>/photo-editor/edits/<int:pk>/<str:action>/؛ متدها: GET، DELETE،
+    POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def _get(self, request, store_id, pk, write=False):
+        """گرفتن. (داخلی)
+        ورودی: request، store_id، pk، write = False؛ خروجی: نتیجهٔ first.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=write)
         return PhotoEdit.objects.filter(pk=pk, asset__store=store).select_related("asset", "asset__store").first()
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/photo-editor/edits/<int:pk>/.
+        خروجی: نتیجهٔ _not_found | Response.
+        فراخوانی‌ها: self._get، Response، _not_found، _nudge، e.refresh_from_db،
+        services.edit_dict.
+        """
         e = self._get(request, store_id, pk)
         if e is None:
             return _not_found()
@@ -314,6 +426,10 @@ class EditView(APIView):
         return Response({"edit": services.edit_dict(e)})
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE — /api/v1/stores/<int:store_id>/photo-editor/edits/<int:pk>/.
+        خروجی: نتیجهٔ _not_found | Response.
+        فراخوانی‌ها: self._get، services.delete_edit، Response، _not_found.
+        """
         e = self._get(request, store_id, pk, write=True)
         if e is None:
             return _not_found()
@@ -321,6 +437,10 @@ class EditView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     def post(self, request, store_id, pk, action):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/edits/<int:pk>/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        فراخوانی‌ها: self._get، e.refresh_from_db، Response، _not_found، services.cancel، _err.
+        """
         e = self._get(request, store_id, pk, write=True)
         if e is None:
             return _not_found()
@@ -354,9 +474,20 @@ class EditView(APIView):
 
 
 class BatchZipView(APIView):
+    """نمای API «دسته (ZIP)»؛ مسیر:
+    /api/v1/stores/<int:store_id>/photo-editor/batches/<str:batch>/zip/،
+    /api/v1/stores/<int:store_id>/photo-editor/designer/batches/<int:pk>/zip/؛ متدها: GET؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, batch):
+        """پاسخ به درخواستِ GET —
+        /api/v1/stores/<int:store_id>/photo-editor/batches/<str:batch>/zip/.
+        خروجی: نتیجهٔ _err | مقدارِ resp.
+        مدل‌ها: PhotoEdit؛ فراخوانی‌ها: access.get_store، io.BytesIO، HttpResponse،
+        zipfile.ZipFile، _err، buf.getvalue.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         edits = PhotoEdit.objects.filter(asset__store=store, batch=batch, state=PhotoEdit.State.READY).select_related("asset")
         buf = io.BytesIO()
@@ -382,10 +513,18 @@ class RawParser(BaseParser):
     media_type = "*/*"
 
     def parse(self, stream, media_type=None, parser_context=None):
+        """تجزیه.
+        ورودی: stream، media_type = None، parser_context = None.
+        برمی‌گرداند: stream.read (31 * 1024 * 1024) if stream is not None else b''
+        """
         return stream.read(31 * 1024 * 1024) if stream is not None else b""
 
 
 def _asset(store, pk):
+    """دارایی. (داخلی)
+    ورودی: store، pk؛ خروجی: نتیجهٔ first | None.
+    مدل‌ها: PhotoAsset.
+    """
     try:
         return PhotoAsset.objects.filter(pk=int(pk or 0), store=store).select_related("store").first()
     except (TypeError, ValueError):
@@ -393,9 +532,16 @@ def _asset(store, pk):
 
 
 class ProjectListView(APIView):
+    """نمای API «پروژه (فهرست)»؛ مسیر: /api/v1/stores/<int:store_id>/photo-editor/projects/؛ متدها:
+    GET، POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/photo-editor/projects/.
+        خروجی: Response.
+        مدل‌ها: PhotoProject؛ فراخوانی‌ها: access.get_store، Response، services.project_dict.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         qs = PhotoProject.objects.filter(store=store).select_related("asset")
         aid = request.query_params.get("asset")
@@ -404,6 +550,11 @@ class ProjectListView(APIView):
         return Response({"projects": [services.project_dict(p, full=False) for p in qs[:200]]})
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/projects/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، _asset، Response، _not_found، services.create_project،
+        _err.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         asset = _asset(store, request.data.get("asset"))
         if asset is None:
@@ -416,17 +567,31 @@ class ProjectListView(APIView):
 
 
 class ProjectView(APIView):
+    """نمای API «پروژه»؛ مسیر: /api/v1/stores/<int:store_id>/photo-editor/projects/<int:pk>/؛
+    متدها: GET، PUT، DELETE؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def _get(self, request, store_id, pk, write=False):
+        """گرفتن. (داخلی)
+        ورودی: request، store_id، pk، write = False؛ خروجی: نتیجهٔ first.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=write)
         return PhotoProject.objects.filter(pk=pk, store=store).select_related("asset", "store").first()
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/photo-editor/projects/<int:pk>/.
+        فراخوانی‌ها: self._get، _not_found، Response، services.project_dict.
+        """
         p = self._get(request, store_id, pk)
         return _not_found() if p is None else Response({"project": services.project_dict(p)})
 
     def put(self, request, store_id, pk):
+        """پاسخ به درخواستِ PUT — /api/v1/stores/<int:store_id>/photo-editor/projects/<int:pk>/.
+        خروجی: نتیجهٔ _not_found | Response | نتیجهٔ _err.
+        فراخوانی‌ها: self._get، Response، _not_found، services.save_project، p.refresh_from_db،
+        _err.
+        """
         p = self._get(request, store_id, pk, write=True)
         if p is None:
             return _not_found()
@@ -449,6 +614,10 @@ class ProjectView(APIView):
     patch = put
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE — /api/v1/stores/<int:store_id>/photo-editor/projects/<int:pk>/.
+        خروجی: نتیجهٔ _not_found | Response.
+        فراخوانی‌ها: self._get، services.delete_project، Response، _not_found.
+        """
         p = self._get(request, store_id, pk, write=True)
         if p is None:
             return _not_found()
@@ -457,14 +626,27 @@ class ProjectView(APIView):
 
 
 class MaskView(APIView):
+    """نمای API «ماسک»؛ مسیر:
+    /api/v1/stores/<int:store_id>/photo-editor/projects/<int:pk>/masks/<str:mid>/؛ متدها: PUT،
+    GET، DELETE؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, RawParser]
 
     def _project(self, request, store_id, pk, write):
+        """پروژه. (داخلی)
+        ورودی: request، store_id، pk، write؛ خروجی: نتیجهٔ first.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=write)
         return PhotoProject.objects.filter(pk=pk, store=store).select_related("asset", "store").first()
 
     def put(self, request, store_id, pk, mid):
+        """پاسخ به درخواستِ PUT —
+        /api/v1/stores/<int:store_id>/photo-editor/projects/<int:pk>/masks/<str:mid>/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        فراخوانی‌ها: self._project، Response، _not_found، services.save_mask، _err،
+        services.media_url.
+        """
         p = self._project(request, store_id, pk, True)
         if p is None:
             return _not_found()
@@ -478,6 +660,12 @@ class MaskView(APIView):
         return Response({"id": mid, "url": f"{services.media_url(rel)}?v={int(path.stat().st_mtime)}", "w": w, "h": h})
 
     def get(self, request, store_id, pk, mid):
+        """پاسخ به درخواستِ GET —
+        /api/v1/stores/<int:store_id>/photo-editor/projects/<int:pk>/masks/<str:mid>/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | مقدارِ resp.
+        فراخوانی‌ها: self._project، HttpResponse، _not_found، services.mask_file،
+        path.read_bytes، _err.
+        """
         p = self._project(request, store_id, pk, False)
         if p is None:
             return _not_found()
@@ -492,6 +680,12 @@ class MaskView(APIView):
         return resp
 
     def delete(self, request, store_id, pk, mid):
+        """پاسخ به درخواستِ DELETE —
+        /api/v1/stores/<int:store_id>/photo-editor/projects/<int:pk>/masks/<str:mid>/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: self._project، Response، _not_found، unlink،
+        _err، services.mask_file.
+        """
         p = self._project(request, store_id, pk, True)
         if p is None:
             return _not_found()
@@ -509,6 +703,12 @@ class ProjectExportView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET —
+        /api/v1/stores/<int:store_id>/photo-editor/projects/<int:pk>/export/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | مقدارِ resp.
+        مدل‌ها: PhotoProject؛ فراخوانی‌ها: access.get_store، HttpResponse، quote، _not_found،
+        services.export_project، _err.
+        """
         from urllib.parse import quote
 
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
@@ -541,10 +741,19 @@ class PaintView(APIView):
     parser_classes = [MultiPartParser, RawParser]
 
     def _project(self, request, store_id, pk, write):
+        """پروژه. (داخلی)
+        ورودی: request، store_id، pk، write؛ خروجی: نتیجهٔ first.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=write)
         return PhotoProject.objects.filter(pk=pk, store=store).select_related("asset", "store").first()
 
     def put(self, request, store_id, pk, mid):
+        """پاسخ به درخواستِ PUT —
+        /api/v1/stores/<int:store_id>/photo-editor/projects/<int:pk>/paints/<str:mid>/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        فراخوانی‌ها: self._project، Response، _not_found، services.save_paint، _err،
+        services.media_url.
+        """
         p = self._project(request, store_id, pk, True)
         if p is None:
             return _not_found()
@@ -558,6 +767,12 @@ class PaintView(APIView):
         return Response({"id": mid, "url": f"{services.media_url(rel)}?v={int(path.stat().st_mtime)}", "w": w, "h": h})
 
     def get(self, request, store_id, pk, mid):
+        """پاسخ به درخواستِ GET —
+        /api/v1/stores/<int:store_id>/photo-editor/projects/<int:pk>/paints/<str:mid>/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | مقدارِ resp.
+        فراخوانی‌ها: self._project، HttpResponse، _not_found، services.paint_file،
+        path.read_bytes، _err.
+        """
         p = self._project(request, store_id, pk, False)
         if p is None:
             return _not_found()
@@ -572,6 +787,12 @@ class PaintView(APIView):
         return resp
 
     def delete(self, request, store_id, pk, mid):
+        """پاسخ به درخواستِ DELETE —
+        /api/v1/stores/<int:store_id>/photo-editor/projects/<int:pk>/paints/<str:mid>/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: self._project، Response، _not_found، unlink،
+        _err، services.paint_file.
+        """
         p = self._project(request, store_id, pk, True)
         if p is None:
             return _not_found()
@@ -587,6 +808,11 @@ class ExactView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/exact/.
+        خروجی: نتیجهٔ _not_found | Response | نتیجهٔ _err.
+        فراخوانی‌ها: access.get_store، _asset، _not_found، Response، services.exact_request،
+        _err.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         asset = _asset(store, request.data.get("asset"))
         if asset is None:
@@ -599,22 +825,39 @@ class ExactView(APIView):
 
 
 class ExactStatusView(APIView):
+    """نمای API «وضعیتِ دقیق»؛ مسیر: /api/v1/stores/<int:store_id>/photo-editor/exact/<uuid:uid>/؛
+    متدها: GET، DELETE؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, uid):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/photo-editor/exact/<uuid:uid>/.
+        فراخوانی‌ها: access.get_store، services.exact_status، _not_found، Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         out = services.exact_status(store, uid)
         return _not_found() if out is None else Response(out)
 
     def delete(self, request, store_id, uid):
+        """پاسخ به درخواستِ DELETE — /api/v1/stores/<int:store_id>/photo-editor/exact/<uuid:uid>/.
+        فراخوانی‌ها: access.get_store، services.exact_cancel، Response، _not_found.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         return Response(status=status.HTTP_204_NO_CONTENT) if services.exact_cancel(store, uid) else _not_found()
 
 
 class SubjectView(APIView):
+    """نمای API «سوژه»؛ مسیر: /api/v1/stores/<int:store_id>/photo-editor/subject/؛ متدها: POST؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/subject/.
+        خروجی: نتیجهٔ _not_found | Response | نتیجهٔ _err.
+        فراخوانی‌ها: access.get_store، _asset، _not_found، Response، services.subject_request،
+        _err.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         asset = _asset(store, request.data.get("asset"))
         if asset is None:
@@ -629,23 +872,40 @@ class SubjectView(APIView):
 
 
 class SubjectStatusView(APIView):
+    """نمای API «وضعیتِ سوژه»؛ مسیر:
+    /api/v1/stores/<int:store_id>/photo-editor/subject/<uuid:uid>/؛ متدها: GET، DELETE؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, uid):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/photo-editor/subject/<uuid:uid>/.
+        فراخوانی‌ها: access.get_store، services.subject_status، _not_found، Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         out = services.subject_status(store, uid)
         return _not_found() if out is None else Response(out)
 
     def delete(self, request, store_id, uid):
+        """پاسخ به درخواستِ DELETE —
+        /api/v1/stores/<int:store_id>/photo-editor/subject/<uuid:uid>/.
+        فراخوانی‌ها: access.get_store، services.exact_cancel، Response، _not_found.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         ok = services.exact_cancel(store, uid, "photosubject")
         return Response(status=status.HTTP_204_NO_CONTENT) if ok else _not_found()
 
 
 class FontsView(APIView):
+    """نمای API «فونت‌ها»؛ مسیر: /api/v1/stores/<int:store_id>/photo-editor/fonts/؛ متدها: GET؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/photo-editor/fonts/.
+        خروجی: Response.
+        """
         access.get_store(request.user, store_id, access.CONTENT, write=False)
         return Response({"fonts": services.fonts_list()})
 
@@ -654,13 +914,24 @@ MAX_PRESETS = 200
 
 
 class PresetListView(APIView):
+    """نمای API «پیش‌تنظیم (فهرست)»؛ مسیر: /api/v1/stores/<int:store_id>/photo-editor/presets/؛
+    متدها: GET، POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/photo-editor/presets/.
+        خروجی: Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         return Response({"presets": [services.preset_dict(p) for p in PhotoPreset.objects.filter(store=store)[:MAX_PRESETS]]})
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/presets/.
+        خروجی: نتیجهٔ _err | Response.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: PhotoPreset؛ فراخوانی‌ها: access.get_store،
+        objects.create، Response، _err، services.normalize_by_kind، services.preset_dict.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         name = str(request.data.get("name") or "").strip()[:80]
         if not name:
@@ -678,13 +949,24 @@ class PresetListView(APIView):
 
 
 class PresetView(APIView):
+    """نمای API «پیش‌تنظیم»؛ مسیر: /api/v1/stores/<int:store_id>/photo-editor/presets/<int:pk>/؛
+    متدها: PATCH، DELETE؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def _get(self, request, store_id, pk, write=True):
+        """گرفتن. (داخلی)
+        ورودی: request، store_id، pk، write = True؛ خروجی: tuple (2 مقدار).
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=write)
         return store, PhotoPreset.objects.filter(pk=pk, store=store).first()
 
     def patch(self, request, store_id, pk):
+        """پاسخ به درخواستِ PATCH — /api/v1/stores/<int:store_id>/photo-editor/presets/<int:pk>/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: self._get، p.save، Response، _not_found، _err،
+        services.normalize_by_kind.
+        """
         _store, p = self._get(request, store_id, pk)
         if p is None:
             return _not_found()
@@ -704,6 +986,10 @@ class PresetView(APIView):
     put = patch
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE — /api/v1/stores/<int:store_id>/photo-editor/presets/<int:pk>/.
+        خروجی: نتیجهٔ _not_found | Response.
+        فراخوانی‌ها: self._get، p.delete، Response، _not_found.
+        """
         _store, p = self._get(request, store_id, pk)
         if p is None:
             return _not_found()
@@ -716,6 +1002,12 @@ class PresetApplyView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST —
+        /api/v1/stores/<int:store_id>/photo-editor/presets/<int:pk>/apply/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        مدل‌ها: PhotoPreset؛ فراخوانی‌ها: access.get_store، Response، _not_found، _err،
+        services.preset_operations، services.create_edits.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         p = PhotoPreset.objects.filter(pk=pk, store=store).first()
         if p is None:
@@ -747,6 +1039,11 @@ class GenFillView(APIView):
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/genfill/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، _asset، Response، _not_found، _err،
+        services.genfill_request.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         asset = _asset(store, request.data.get("asset"))
         if asset is None:
@@ -773,6 +1070,10 @@ class GenFillTranslateView(APIView):
     parser_classes = [JSONParser, FormParser, MultiPartParser]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/genfill/translate/.
+        خروجی: Response.
+        فراخوانی‌ها: access.get_store، translate.preview_request، Response، _dispatch.
+        """
         from . import tasks, translate
 
         store = access.get_store(request.user, store_id, access.CONTENT)
@@ -787,6 +1088,11 @@ class GenFillPromptView(APIView):
     parser_classes = [JSONParser, FormParser, MultiPartParser]
 
     def post(self, request, store_id, uid):
+        """پاسخ به درخواستِ POST —
+        /api/v1/stores/<int:store_id>/photo-editor/genfill/<uuid:uid>/prompt/.
+        خروجی: نتیجهٔ _err.
+        فراخوانی‌ها: access.get_store، services.genfill_set_english، _not_found، Response، _err.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         try:
             out = services.genfill_set_english(store, uid, request.data.get("prompt_en"))
@@ -800,11 +1106,18 @@ class GenFillStatusView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, uid):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/photo-editor/genfill/<uuid:uid>/.
+        فراخوانی‌ها: access.get_store، services.genfill_status، _not_found، Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         out = services.genfill_status(store, uid)
         return _not_found() if out is None else Response(out)
 
     def delete(self, request, store_id, uid):
+        """پاسخ به درخواستِ DELETE —
+        /api/v1/stores/<int:store_id>/photo-editor/genfill/<uuid:uid>/.
+        فراخوانی‌ها: access.get_store، services.genfill_cancel، Response، _not_found.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         return Response(status=status.HTTP_204_NO_CONTENT) if services.genfill_cancel(store, uid) else _not_found()
 
@@ -817,6 +1130,9 @@ class LiquifyRawParser(BaseParser):
     media_type = "*/*"
 
     def parse(self, stream, media_type=None, parser_context=None):
+        """تجزیه.
+        ورودی: stream، media_type = None، parser_context = None.
+        """
         from .liquify import MAX_BYTES
 
         return stream.read(MAX_BYTES + 1) if stream is not None else b""
@@ -831,10 +1147,18 @@ class LiquifyView(APIView):
     parser_classes = [LiquifyRawParser]
 
     def _project(self, request, store_id, pk, write):
+        """پروژه. (داخلی)
+        ورودی: request، store_id، pk، write؛ خروجی: نتیجهٔ first.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=write)
         return PhotoProject.objects.filter(pk=pk, store=store).select_related("asset", "store").first()
 
     def put(self, request, store_id, pk):
+        """پاسخ به درخواستِ PUT —
+        /api/v1/stores/<int:store_id>/photo-editor/projects/<int:pk>/liquify/.
+        خروجی: نتیجهٔ _not_found | مقدارِ too_big | نتیجهٔ _err | ….
+        فراخوانی‌ها: self._project، _err، Response، _not_found، services.save_liquify.
+        """
         from .liquify import MAX_BYTES
 
         p = self._project(request, store_id, pk, True)
@@ -857,6 +1181,12 @@ class LiquifyView(APIView):
         return Response(info)
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET —
+        /api/v1/stores/<int:store_id>/photo-editor/projects/<int:pk>/liquify/.
+        خروجی: نتیجهٔ _not_found | مقدارِ resp.
+        فراخوانی‌ها: self._project، services.liquify_file، HttpResponse، services.liquify_info،
+        _not_found، path.read_bytes.
+        """
         p = self._project(request, store_id, pk, False)
         if p is None:
             return _not_found()
@@ -871,6 +1201,11 @@ class LiquifyView(APIView):
         return resp
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE —
+        /api/v1/stores/<int:store_id>/photo-editor/projects/<int:pk>/liquify/.
+        خروجی: نتیجهٔ _not_found | Response.
+        فراخوانی‌ها: self._project، services.delete_liquify، Response، _not_found.
+        """
         p = self._project(request, store_id, pk, True)
         if p is None:
             return _not_found()

@@ -8,6 +8,11 @@
 هر ابزار دقیقاً همتای یک کارِ ادیتورِ دستی است؛ خروجی لایه‌ها و تنظیم‌های ادیتورِ دستی می‌شود (build.py).
 رنگ: ``#rrggbb`` یا نشانهٔ پالت (auto، text، text_dim، accent، accent_text، plate، bg_a، bg_b) که هنگامِ ساخت از هارمونیِ رنگِ محصول می‌آید.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: PlanError، clean_color، clean_param، clean_step، clean_plan، find، ui_catalog، prompt_catalog
+# وابسته به: photoedit.catalog، photoedit.designer.colorx، photoedit.designer.grid، photoedit.fontreg، photoedit.smart
+# توسط: photoedit.designer.ai، photoedit.designer.build، photoedit.designer.engine، photoedit.views_designer
+# آزمون‌ها: photoedit.tests_designer
 from __future__ import annotations
 
 import re
@@ -28,6 +33,10 @@ SINGLE = {"rotate", "crop", "frame", "grade", "cutout", "backdrop", "shadow", "e
 
 
 def _p(key, typ, title, default=None, *, lo=None, hi=None, options=None, help_="", max_len=None):
+    """تابعِ «p». (داخلی)
+    ورودی: key، typ، title، default = None، lo = None، hi = None، options = None، …؛ خروجی: dict
+    با کلیدهای key/type/title/default/min/max.
+    """
     return {"key": key, "type": typ, "title": title, "default": default, "min": lo, "max": hi, "options": options,
             "help": help_, "max_len": max_len}
 
@@ -121,6 +130,9 @@ class PlanError(ValueError):
 
 
 def _num(v, lo, hi, default):
+    """عدد. (داخلی)
+    ورودی: v، lo، hi، default؛ خروجی: مقدارِ default | نتیجهٔ max.
+    """
     try:
         x = float(v)
     except (TypeError, ValueError):
@@ -131,6 +143,9 @@ def _num(v, lo, hi, default):
 
 
 def clean_color(v, default) -> str:
+    """پاک‌سازیِ رنگ.
+    ورودی: v، default؛ خروجی: str.
+    """
     if isinstance(v, str):
         t = v.strip().lower()
         if _HEX.match(t):
@@ -141,6 +156,11 @@ def clean_color(v, default) -> str:
 
 
 def clean_param(spec: dict, v):
+    """پاک‌سازیِ پارامتر.
+    ورودی: spec: dict، v؛ خروجی: نتیجهٔ round | نتیجهٔ int | bool | ….
+    فراخوانی‌ها: clean_color، catalog.normalize_curve، _num، fontreg.known، smart.clean_adjust،
+    catalog.kit_presets.
+    """
     t = spec["type"]
     d = spec["default"]
     if t == "num":
@@ -231,6 +251,10 @@ def clean_plan(raw) -> tuple[dict, list[str]]:
 
 
 def find(plan: dict, tool: str) -> dict | None:
+    """یافتن.
+    ورودی: plan: dict، tool: str؛ خروجی: dict | None.
+    برمی‌گرداند: next ((s for s in plan['steps'] if s['tool'] == tool and s['on']), None)
+    """
     return next((s for s in plan["steps"] if s["tool"] == tool and s["on"]), None)
 
 

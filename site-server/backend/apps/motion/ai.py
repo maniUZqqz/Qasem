@@ -4,6 +4,13 @@
 تمام شده است (HTTP 402): این‌جا هیچ‌وقت خطا نمی‌ترکد — پیامِ روشنِ فارسی می‌دهد و برای «پارامترها» یک پیش‌نویسِ ساده از روی خودِ متنِ کاربر
 می‌سازد (بی‌هوش‌مصنوعی)، تا صفحه کار کند و وقتی هوش مصنوعی برگشت، همان مسیر خودکار فعال شود. حالتِ قالبی اصلاً به AI نیاز ندارد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: AIUnavailable، ensure_available، get_provider، tidy، explain، salvage_scenes، polish، script_from_idea،
+# patch_from_chat و 4 مورد دیگر
+# وابسته به: brandchar.inject، compute.deferred، motion.assets، motion.catalog، motion.components، motion.motionlib،
+# motion.patch و 9 مورد دیگر
+# توسط: motion.critique، motion.custom_ai، motion.views، motion.views_v2
+# آزمون‌ها: brandchar.tests_persona، compute.tests_deferred، compute.tests_deferred_e، motion.tests_api و 6 مورد دیگر
 from __future__ import annotations
 
 import json
@@ -24,11 +31,18 @@ class AIUnavailable(Exception):
     """هوش مصنوعی جواب نداد؛ ``parkable`` = با صبر درست می‌شود (گره خاموش/شلوغ، اعتبار، مهلت) ⇒ می‌شود «در صف» گذاشت (compute.deferred)."""
 
     def __init__(self, *args, parkable: bool | None = None):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: *args، parkable: bool | None =
+        None. ویژگی‌ها: parkable.
+        """
         super().__init__(*args)
         self.parkable = None if parkable is None else bool(parkable)         # None = نامعلوم (از روی متنِ خطا حدس زده می‌شود)
 
 
 def _outage(exc) -> bool:
+    """قطعی. (داخلی)
+    ورودی: exc؛ خروجی: bool.
+    فراخوانی‌ها: is_outage.
+    """
     try:
         from apps.compute.deferred import is_outage
 
@@ -55,6 +69,10 @@ def ensure_available(prov) -> None:
 
 
 def get_provider(store, kind: str | None = None):
+    """گرفتنِ ارائه‌دهنده.
+    ورودی: store، kind: str | None = None؛ خروجی: نتیجهٔ vision_provider.
+    خطا: RuntimeError؛ فراخوانی‌ها: RuntimeError، gateway.vision_provider، fn.
+    """
     from django.conf import settings
 
     from services.ai import gateway
@@ -83,6 +101,10 @@ def _then(msg: str, tail: str) -> str:
 
 
 def explain(exc: Exception) -> str:
+    """توضیح.
+    ورودی: exc: Exception؛ خروجی: str.
+    فراخوانی‌ها: hooks.reason_from_exception، sentence، priority.classify.
+    """
     text = str(exc or "").strip()
     try:                                   # یک جملهٔ کوتاه («سرورِ پردازش خاموش است؛ متیس: …») به‌جای متنِ بلندِ تکراریِ هر دو مسیر
         from apps.thumbs import hooks
@@ -103,6 +125,10 @@ def explain(exc: Exception) -> str:
 
 
 def _json_from(text: str) -> dict:
+    """JSON از. (داخلی)
+    ورودی: text: str؛ خروجی: dict.
+    خطا: ValueError؛ فراخوانی‌ها: ValueError.
+    """
     t = (text or "").strip()
     t = re.sub(r"^```(?:json)?\s*|\s*```$", "", t, flags=re.I)
     m = re.search(r"\{.*\}", t, re.S)
@@ -264,6 +290,9 @@ def _items(body: str) -> list[str]:
 
 
 def _cta_from(sentence: str, lang: str) -> tuple[str, str]:
+    """فراخوان به اقدام از. (داخلی)
+    ورودی: sentence: str، lang: str؛ خروجی: tuple[str, str].
+    """
     low = sentence.lower()
     for keys, fa_pair, en_pair in _CTA_KINDS:
         if any(k in low for k in keys):
@@ -327,6 +356,12 @@ SYSTEM_CODE = (
 
 
 def code_from_idea(store, idea: str, *, style: str = "", aspect: str = "9:16", provider=None) -> dict:
+    """کد از ایده.
+    ورودی: store، idea: str، style: str = «»، aspect: str = «9:16»، provider = None؛ خروجی:
+    dict.
+    خطا: specs.SpecError، ValueError، AIUnavailable؛ فراخوانی‌ها: specs.SpecError،
+    prov.generate، get_provider، ValueError، safety.scan، AIUnavailable.
+    """
     idea = (idea or "").strip()[:2000]
     if len(idea) < 3:
         raise specs.SpecError("توضیحِ ویدیو را بنویسید.")

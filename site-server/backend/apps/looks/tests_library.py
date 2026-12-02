@@ -2,6 +2,10 @@
 
 SOURCE: ported from InstAI:tests/test_style_library.py + tests/test_styles.py @ 2f8aa90, adapted for store advertising (NMarketing; Django TestCase instead of pytest).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: LibraryDataTests، FitTests
+# وابسته به: looks.aliases، looks.builtin_styles، looks.builtin_themes، looks.compose، looks.fit، looks.library،
+# looks.preview_svg و 1 مورد دیگر
 from __future__ import annotations
 
 import json
@@ -31,11 +35,16 @@ OWNER_LIST = ["Pixel Art", "ChalkBoard", "Glow Sketch", "PS2 style", "Comic Art"
 
 
 def rows() -> list[dict]:
+    """ردیف‌ها.
+    خروجی: list[dict].
+    """
     return library.list_entries()
 
 
 class LibraryDataTests(SimpleTestCase):
+    """گروهِ آزمون‌های «دادهٔ کتابخانه» — 13 آزمون."""
     def test_all_116_looks_and_24_themes_exist_in_every_group_and_realism_level(self):
+        """آزمون: all 116 looks and 24 themes exist in every group and realism level."""
         self.assertEqual(len(library.STYLES), 116)
         self.assertEqual(len(library.THEMES), 24)
         self.assertEqual(len(rows()), 116)
@@ -51,6 +60,7 @@ class LibraryDataTests(SimpleTestCase):
         self.assertEqual(sum(g["count"] for g in library.realism_levels()), 116)
 
     def test_every_look_is_complete_and_has_valid_generation_hints(self):
+        """آزمون: every look is complete and has valid generation hints."""
         for key, s in library.STYLES.items():
             self.assertTrue(s["name_fa"] and s["name_en"] and s["description_fa"] and s["description_en"], key)
             self.assertTrue(s["image_positive"] and s["image_negative"] and s["video_positive"] and s["video_negative"] and s["sample_prompt"], key)
@@ -79,6 +89,7 @@ class LibraryDataTests(SimpleTestCase):
             self.assertTrue(re.search(r"[؀-ۿ]", t["name_fa"]), key)
 
     def test_no_studio_brand_or_creator_name_is_in_the_data_or_any_composed_prompt(self):
+        """آزمون: no studio brand or creator name is in the data or any composed prompt."""
         blob = json.dumps([library.STYLES, library.THEMES], ensure_ascii=False).lower()
         self.assertEqual([w for w in BANNED if w in blob], [])
         # و در هیچ دستورِ ساخته‌شده‌ای، برای هیچ نوعِ تبلیغ و هیچ تمی
@@ -98,6 +109,7 @@ class LibraryDataTests(SimpleTestCase):
             self.assertEqual([w for w in BANNED if w in compose.look_block(c).lower()], [], key)
 
     def test_aliases_and_known_as_are_search_and_display_only_and_never_reach_a_prompt(self):
+        """آزمون: aliases and known as are search and display only and never reach a prompt."""
         self.assertEqual([k for k in aliases.ALIASES if k not in library.STYLES], [])
         self.assertEqual([k for k in aliases.KNOWN_AS if k not in library.STYLES], [])
         blob_data = json.dumps(library.STYLES, ensure_ascii=False).lower()
@@ -116,9 +128,11 @@ class LibraryDataTests(SimpleTestCase):
             self.assertEqual(row["search_terms"], aliases.terms_for(row["key"]))
 
     def test_reserved_url_words_are_not_look_keys(self):
+        """آزمون: reserved url words are not look keys."""
         self.assertFalse({"themes", "compose", "check", "suggest", "samples"} & set(library.STYLES))
 
     def test_the_owners_whole_list_is_searchable_by_the_names_he_uses(self):
+        """آزمون: the owners whole list is searchable by the names he uses."""
         lib = rows()
         for name in OWNER_LIST:
             self.assertTrue(library.filter_entries(lib, q=name), f"nothing found for {name!r}")
@@ -131,6 +145,7 @@ class LibraryDataTests(SimpleTestCase):
         self.assertEqual(library.filter_entries(lib, q="zzzz-not-a-style"), [])
 
     def test_a_caption_or_a_pasted_full_name_with_brackets_finds_its_style(self):
+        """آزمون: a caption or a pasted full name with brackets finds its style."""
         lib = rows()
         for key, caption in aliases.KNOWN_AS.items():
             for q in (caption, caption.lower(), caption.replace("-", " ")):
@@ -141,6 +156,7 @@ class LibraryDataTests(SimpleTestCase):
         self.assertEqual(library.filter_entries(lib, q="(zzzz not a style)"), [])
 
     def test_persian_and_arabic_variants_and_digit_alphabets_fold_together(self):
+        """آزمون: persian and arabic variants and digit alphabets fold together."""
         self.assertEqual(library.fold("كيف ۱۲٣"), library.fold("کیف 123"))
         self.assertEqual(library.fold("نیم‌فاصله-و"), "نیم فاصله و")
         lib = rows()
@@ -150,6 +166,7 @@ class LibraryDataTests(SimpleTestCase):
         self.assertEqual(a, b)
 
     def test_the_browser_side_search_ignores_the_same_punctuation_as_the_server(self):
+        """آزمون: the browser side search ignores the same punctuation as the server."""
         ts = Path(__file__).resolve().parents[3] / "frontend" / "src" / "features" / "looks" / "lookSearch.ts"
         text = ts.read_text(encoding="utf-8")
         line = next(ln for ln in text.splitlines() if ln.startswith("const PUNCTUATION"))
@@ -158,6 +175,7 @@ class LibraryDataTests(SimpleTestCase):
         self.assertIn("FILLER", text)
 
     def test_filters_by_group_realism_ad_fit_and_product_safe(self):
+        """آزمون: filters by group realism ad fit and product safe."""
         lib = rows()
         r = library.filter_entries(lib, group="craft")
         self.assertTrue(r and all(x["group"] == "craft" for x in r))
@@ -174,6 +192,7 @@ class LibraryDataTests(SimpleTestCase):
         self.assertEqual(seen, sorted(seen, key=order.index), "فهرست به ترتیبِ گروه‌هاست")
 
     def test_every_look_has_a_valid_deterministic_swatch(self):
+        """آزمون: every look has a valid deterministic swatch."""
         for key, s in library.STYLES.items():
             svg = preview_svg.render({**s, "key": key})
             root = ET.fromstring(svg)
@@ -187,6 +206,7 @@ class LibraryDataTests(SimpleTestCase):
         self.assertTrue(preview_svg.render({"key": "x"}).startswith("<svg"))
 
     def test_normalisers_clamp_and_drop_unknown_and_series_only_fields(self):
+        """آزمون: normalisers clamp and drop unknown and series only fields."""
         st = schema.normalize_style({"name_en": "x", "realism": "nonsense", "palette": ["#fff", "#112233", "red"], "fps_feel": "999", "techniques": ["wan_i2v", "bogus"], "evil": 1,
                                      "gen": {"steps": 999, "model": "sdxl_anime", "aspect": "7:3", "cfg": "x"}, "ad_fit": ["poster", "nope"], "motif": "Pixel!!"})
         self.assertEqual(st["realism"], "anime")
@@ -202,11 +222,14 @@ class LibraryDataTests(SimpleTestCase):
         self.assertEqual(th["palette"], ["#010203"])
 
     def test_join_dedupes_fragments(self):
+        """آزمون: join dedupes fragments."""
         self.assertEqual(library.join("a, b", "B, c", ""), "a, b, c")
 
 
 class FitTests(SimpleTestCase):
+    """گروهِ آزمون‌های «جاسازی» — 3 آزمون."""
     def test_business_table_only_names_real_looks_with_a_reason(self):
+        """آزمون: business table only names real looks with a reason."""
         for gkey, title, words, picks in fit.BUSINESS:
             self.assertTrue(title and words and 3 <= len(picks) <= 5, gkey)
             for look_key, why in picks:
@@ -218,6 +241,7 @@ class FitTests(SimpleTestCase):
         self.assertEqual([k for k in fit.AD_FIT_OVERRIDES if k not in library.STYLES], [])
 
     def test_product_safe_looks_are_photographic_and_have_scene_fragments(self):
+        """آزمون: product safe looks are photographic and have scene fragments."""
         safe = [k for k, v in library.STYLES.items() if v["product_safe"]]
         self.assertGreaterEqual(len(safe), 6)
         for key in safe:
@@ -231,6 +255,7 @@ class FitTests(SimpleTestCase):
             self.assertNotIn("product_photo", library.STYLES[key]["ad_fit"])
 
     def test_scene_fragments_never_contain_subject_restyling_words(self):
+        """آزمون: scene fragments never contain subject restyling words."""
         for key, s in library.STYLES.items():
             for frag in fit.scene_fragments(s):
                 self.assertIsNone(fit.DENY.search(frag.lower()), (key, frag))

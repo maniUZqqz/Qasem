@@ -10,6 +10,10 @@
     POST stores/<id>/multiangle/real/                {sources: ["video:1","video:2"], pace}   چند دوربینِ واقعی؛ هم‌گام با صدا + برشِ خودکار
     POST stores/<id>/multiangle/selftest/            (کارکنان) آزمونِ خودکارِ همهٔ سرورها
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: OverviewView، StatusView، PrepareView، RunListView، RunView، RunActionView، RealCamerasView، SelfTestView
+# وابسته به: multiangle.models، multiangle.services، stores، stores.access
+# توسط: multiangle.urls
 from __future__ import annotations
 
 import logging
@@ -29,13 +33,25 @@ logger = logging.getLogger(__name__)
 
 
 def _err(message: str, code: str = "multiangle", http=status.HTTP_400_BAD_REQUEST):
+    """خطا. (داخلی)
+    ورودی: message: str، code: str = «multiangle»، http = …؛ خروجی: Response.
+    برمی‌گرداند: Response ({'error': {'code': code, 'message': message}}, status=http)
+    """
     return Response({"error": {"code": code, "message": message}}, status=http)
 
 
 class OverviewView(APIView):
+    """نمای API «نمای کلی»؛ مسیر: /api/v1/stores/<int:store_id>/multiangle/؛ متدها: GET؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/multiangle/.
+        خروجی: Response.
+        مدل‌ها: MultiAngleRun؛ فراخوانی‌ها: access.get_store، Response، services.list_sources،
+        services.presets، services.status، services.refresh.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         for run in MultiAngleRun.objects.filter(store=store).order_by("-created_at")[:30]:
             if run.active:
@@ -49,17 +65,31 @@ class OverviewView(APIView):
 
 
 class StatusView(APIView):
+    """نمای API «وضعیت»؛ مسیر: /api/v1/stores/<int:store_id>/multiangle/status/؛ متدها: GET؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/multiangle/status/.
+        خروجی: Response.
+        """
         access.get_store(request.user, store_id, access.CONTENT, write=False)
         return Response(services.status())
 
 
 class PrepareView(APIView):
+    """نمای API «آماده‌سازی»؛ مسیر: /api/v1/stores/<int:store_id>/multiangle/prepare/؛ متدها: POST؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/multiangle/prepare/.
+        خروجی: Response.
+        فراخوانی‌ها: access.get_store، services.multiangle_nodes، Response،
+        services.prepare_node، services.status.
+        """
         access.get_store(request.user, store_id, access.CONTENT)
         notes = {}
         for node in services.multiangle_nodes():
@@ -68,9 +98,17 @@ class PrepareView(APIView):
 
 
 class RunListView(APIView):
+    """نمای API «اجرا (فهرست)»؛ مسیر: /api/v1/stores/<int:store_id>/multiangle/runs/؛ متدها: POST؛
+    دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/multiangle/runs/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، Response، services.create_virtual، _err،
+        services.run_dict، services.create_move.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         mode = str(request.data.get("mode") or "virtual")
         try:
@@ -86,9 +124,17 @@ class RunListView(APIView):
 
 
 class RunView(APIView):
+    """نمای API «اجرا»؛ مسیر: /api/v1/stores/<int:store_id>/multiangle/runs/<int:pk>/؛ متدها: GET،
+    DELETE؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET — /api/v1/stores/<int:store_id>/multiangle/runs/<int:pk>/.
+        خروجی: Response.
+        فراخوانی‌ها: access.get_store، get_object_or_404، Response، services.refresh،
+        run.refresh_from_db، services.run_dict.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         run = get_object_or_404(MultiAngleRun, pk=pk, store=store)
         if run.active:
@@ -97,6 +143,10 @@ class RunView(APIView):
         return Response({"run": services.run_dict(run)})
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE — /api/v1/stores/<int:store_id>/multiangle/runs/<int:pk>/.
+        خروجی: Response.
+        فراخوانی‌ها: access.get_store، get_object_or_404، services.delete_run، Response.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         run = get_object_or_404(MultiAngleRun, pk=pk, store=store)
         services.delete_run(run)
@@ -104,9 +154,19 @@ class RunView(APIView):
 
 
 class RunActionView(APIView):
+    """نمای API «کنشِ اجرا»؛ مسیر:
+    /api/v1/stores/<int:store_id>/multiangle/runs/<int:pk>/<str:action>/؛ متدها: POST؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk, action):
+        """پاسخ به درخواستِ POST —
+        /api/v1/stores/<int:store_id>/multiangle/runs/<int:pk>/<str:action>/.
+        خروجی: Response | نتیجهٔ _err.
+        فراخوانی‌ها: access.get_store، get_object_or_404، _err، services.cancel، Response،
+        services.build_project.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         run = get_object_or_404(MultiAngleRun, pk=pk, store=store)
         if action == "cancel":
@@ -122,9 +182,16 @@ class RunActionView(APIView):
 
 
 class RealCamerasView(APIView):
+    """نمای API «دوربین‌های واقعی»؛ مسیر: /api/v1/stores/<int:store_id>/multiangle/real/؛ متدها:
+    POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/multiangle/real/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، Response، _err، services.real_cameras.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         refs = request.data.get("sources")
         if not isinstance(refs, list):
@@ -137,9 +204,17 @@ class RealCamerasView(APIView):
 
 
 class SelfTestView(APIView):
+    """نمای API «آزمونِ self»؛ مسیر: /api/v1/stores/<int:store_id>/multiangle/selftest/؛ متدها:
+    POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/multiangle/selftest/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، Response، _err، services.request_selftest،
+        services.multiangle_nodes، services.status.
+        """
         access.get_store(request.user, store_id, access.CONTENT, write=False)
         if not request.user.is_staff:
             return _err("فقط کارکنان.", "forbidden", status.HTTP_403_FORBIDDEN)

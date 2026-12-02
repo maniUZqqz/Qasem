@@ -2,17 +2,28 @@
 تغییر: تایپوگرافیِ تم (زیرنویس/عنوانِ سریال) نرمال‌کننده دور می‌ریزد؛ فقط پالت، نور، حال‌وهوا و تکه‌دستور می‌ماند.
 
 Built-in themes: colour palette (background, primary, secondary, accent, shadow, highlight), lighting, mood and title/subtitle typography."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: looks.schema
+# توسط: looks.library
+# آزمون‌ها: looks.tests_library
 from __future__ import annotations
 
 from .schema import normalize_theme
 
 
 def _th(key, names, descs, pal, light, mood, frag, neg, typo, tags) -> tuple[str, dict]:
+    """تابعِ «th». (داخلی)
+    ورودی: key، names، descs، pal، light، mood، frag، …؛ خروجی: tuple[str, dict].
+    """
     return key, normalize_theme({"name_fa": names[0], "name_en": names[1], "description_fa": descs[0], "description_en": descs[1], "palette": pal,
                                  "lighting": light, "mood": mood, "prompt_fragment": frag, "negative_fragment": neg, "typography": typo, "tags": tags})
 
 
 def _ty(weight="bold", case="normal", anim="fade", color="#FFFFFF", outline="#000000", pos="bottom", box=0.0, size=64) -> dict:
+    """تابعِ «ty». (داخلی)
+    ورودی: weight = «bold»، case = «normal»، anim = «fade»، color = «#FFFFFF»، outline =
+    «#000000»، pos = «bottom»، box = 0.0، …؛ خروجی: dict.
+    """
     return {"title_weight": weight, "title_case": case, "title_animation": anim, "subtitle_color": color, "subtitle_outline": outline,
             "subtitle_position": pos, "subtitle_box_opacity": box, "subtitle_size": size}
 

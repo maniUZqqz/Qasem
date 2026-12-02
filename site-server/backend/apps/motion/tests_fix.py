@@ -1,5 +1,10 @@
 """رفعِ ایرادهای دورِ بازبینی: QA که همگرا نمی‌شد و متن را ریز می‌کرد، دورزدنِ سیاستِ داده در گوینده، هدفِ اشتباهِ اصلاحِ کنتراست،
 طرحِ تازه به‌ازای هر بازدید، کندیِ QA و نبودِ پیشرفت، نقطه‌گذاریِ پیام‌ها."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: VisibleExtent، Converge، FixedColourLabel، IncrementalMeasure، Punctuation، VoicePolicy، PlanApi،
+# OnColor
+# وابسته به: ai.models، motion.ai، motion.models، motion.motionlib، motion.plans، motion.qa، motion.qa_browser و 9 مورد
+# دیگر
 import json
 import shutil
 import tempfile
@@ -30,14 +35,17 @@ class VisibleExtent(SimpleTestCase):
     """the first defect: the safe-zone check judged the full-width column of a text, not its words"""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.p = plan({"type": "title", "duration": 5, "title": "سلام"}, platform="reels")
 
     def test_a_wide_column_with_centred_words_is_inside_the_safe_zone(self):
+        """آزمون: a wide column with centred words is inside the safe zone."""
         col = box(0, "عنوانِ کوتاه", 50, 700, 962, 300, size=110)         # x 50..1012: crosses the right margin (1080 - 108)
         self.assertIn("safe_zone", codes(qa.geometry_findings(self.p, [shot([col], safe=SAFE)])))              # the old reports (no word boxes) are still judged by the column
         self.assertEqual(codes(qa.geometry_findings(self.p, [shot([glyph(col, 280, 520)], safe=SAFE)])), [])  # the words sit at 280..800: fine
 
     def test_words_that_really_leave_the_safe_zone_are_found_and_may_shrink(self):
+        """آزمون: words that really leave the safe zone are found and may shrink."""
         col = glyph(box(0, "عنوانِ خیلی خیلی بلند", 20, 700, 1040, 300, size=110), 20, 1040)
         out = qa.geometry_findings(self.p, [shot([col], safe=SAFE)])
         f = next(x for x in out if x["code"] == "safe_zone")
@@ -45,16 +53,19 @@ class VisibleExtent(SimpleTestCase):
         self.assertLess(f["ops"][0]["value"], 1.0)
 
     def test_shrinking_is_not_offered_when_it_would_make_the_text_too_small(self):
+        """آزمون: shrinking is not offered when it would make the text too small."""
         col = glyph(box(0, "عنوانِ خیلی بلند", 20, 700, 1040, 60, size=36), 20, 1040)     # 36 px x 0.85 = 1.6 % of 1920: below the readable floor
         out = qa.geometry_findings(self.p, [shot([col], safe=SAFE)])
         self.assertEqual(next(x for x in out if x["code"] == "safe_zone")["ops"], [])
 
     def test_overflow_judges_the_words_too(self):
+        """آزمون: overflow judges the words too."""
         col = glyph(box(0, "کوتاه", -40, 800, 1200, 100), 300, 480)                        # a column wider than the frame, words well inside
         self.assertEqual(codes(qa.geometry_findings(self.p, [shot([col])])), [])
         self.assertIn("overflow", codes(qa.geometry_findings(self.p, [shot([glyph(box(0, "بیرون", -40, 800, 400, 100), -40, 400)])])))
 
     def test_overlap_uses_the_words_not_the_columns(self):
+        """آزمون: overlap uses the words not the columns."""
         a = glyph(box(0, "بالا", 100, 800, 900, 200), 400, 280, 800, 100)
         b = glyph(box(1, "پایین", 100, 880, 900, 200), 400, 280, 960, 100)                # the columns overlap, the words are stacked
         self.assertNotIn("overlap", codes(qa.geometry_findings(self.p, [shot([a, b])])))
@@ -62,6 +73,7 @@ class VisibleExtent(SimpleTestCase):
         self.assertIn("overlap", codes(qa.geometry_findings(self.p, [shot([a, c])])))
 
     def test_the_vis_helper_falls_back_to_the_column(self):
+        """آزمون: the vis helper falls back to the column."""
         self.assertEqual(qa.vis({"x": 1, "y": 2, "w": 3, "h": 4}), {"x": 1, "y": 2, "w": 3, "h": 4})
         self.assertEqual(qa.vis({"x": 1, "y": 2, "w": 3, "h": 4, "gx": 5, "gy": 6, "gw": 7, "gh": 8}), {"x": 5, "y": 6, "w": 7, "h": 8})
 
@@ -70,6 +82,9 @@ class Converge(SimpleTestCase):
     """the loop never repeats a fix that did nothing, never undoes its own fix, and keeps the best plan it saw"""
 
     def two(self):
+        """متدِ «two».
+        خروجی: نتیجهٔ plan.
+        """
         return plan({"type": "kinetic_title", "duration": 5, "title": "همین حالا شروع کنید"}, {"type": "title", "duration": 5, "title": "سلام دنیا"}, platform="reels", style="sport-energy")
 
     def old_defect_measure(self):
@@ -77,6 +92,10 @@ class Converge(SimpleTestCase):
         calls = []
 
         def measure(spec):
+            """اندازه‌گیری. (تودرتو)
+            ورودی: spec؛ خروجی: مقدارِ out.
+            فراخوانی‌ها: qa.key_frames، shot، box.
+            """
             calls.append(1)
             out = []
             for k in qa.key_frames(spec, 1):
@@ -89,6 +108,7 @@ class Converge(SimpleTestCase):
         return measure
 
     def test_the_failing_run_no_longer_shrinks_the_text_round_after_round(self):
+        """آزمون: the failing run no longer shrinks the text round after round."""
         m = self.old_defect_measure()
         rep = qa.run_loop(self.two(), measure=m)
         self.assertLessEqual(len(rep["rounds"]), 2)                                   # was 3 rounds + a final check, every round the same findings
@@ -101,6 +121,7 @@ class Converge(SimpleTestCase):
         self.assertLessEqual(len(m.calls), 3)
 
     def test_a_fix_that_changes_nothing_is_marked_and_not_repeated(self):
+        """آزمون: a fix that changes nothing is marked and not repeated."""
         f = {"code": "safe_zone", "label": "x", "severity": "warn", "scene": 0, "message": "m", "ops": [{"op": "set", "path": "scenes/0/tokens/font_scale", "value": 0.85}],
              "auto": True, "key": "k", "box": {"x": 50, "y": 700, "w": 962, "h": 300}}
         p = self.two()
@@ -111,6 +132,7 @@ class Converge(SimpleTestCase):
         self.assertTrue(qa._screen(p, [moved], {qa._fkey(f): qa._sig(f)}, {})[0]["ops"])
 
     def test_a_fix_in_the_opposite_direction_of_an_earlier_one_is_refused(self):
+        """آزمون: a fix in the opposite direction of an earlier one is refused."""
         p = self.two()
         bigger = {"code": "small_text", "label": "x", "severity": "error", "scene": 0, "message": "m", "auto": True, "key": "k", "box": {},
                   "ops": [{"op": "set", "path": "scenes/0/tokens/font_scale", "value": 1.15}]}
@@ -119,9 +141,14 @@ class Converge(SimpleTestCase):
         self.assertTrue(qa._screen(p, [bigger], {}, {1: -1})[0]["ops"])                  # another scene's history does not matter
 
     def test_a_round_that_makes_things_worse_is_not_kept(self):
+        """آزمون: a round that makes things worse is not kept."""
         p = plan({"type": "title", "duration": 5, "title": "سلام"}, platform="reels")
 
         def measure(spec):
+            """اندازه‌گیری. (تودرتو)
+            ورودی: spec؛ خروجی: list.
+            فراخوانی‌ها: shot، box.
+            """
             fs = float((spec["scenes"][0].get("tokens") or {}).get("font_scale") or 1.0)
             if fs >= 1.0:
                 boxes = [box(0, "عنوان", 50, 700, 962, 300, size=110)]              # one warning with a fix (the column crosses the margin)
@@ -136,9 +163,13 @@ class Converge(SimpleTestCase):
         self.assertTrue(all(f["severity"] != "error" for f in rep["remaining"]))
 
     def test_an_improving_fix_is_kept(self):
+        """آزمون: an improving fix is kept."""
         p = plan({"type": "title", "duration": 5, "title": "سلام"}, platform="reels")
 
         def measure(spec):
+            """اندازه‌گیری. (تودرتو)
+            ورودی: spec؛ خروجی: list.
+            """
             fs = float((spec["scenes"][0].get("tokens") or {}).get("font_scale") or 1.0)
             w = 1300 * fs
             return [shot([box(0, "عنوان", (W - w) / 2, 700, w, 300, size=110 * fs, overflow=w > 1080)])]
@@ -149,15 +180,20 @@ class Converge(SimpleTestCase):
         self.assertGreaterEqual(rep["fixed"], 1)
 
     def test_no_new_round_starts_after_the_deadline(self):
+        """آزمون: no new round starts after the deadline."""
         m = self.old_defect_measure()
         rep = qa.run_loop(self.two(), measure=m, deadline_s=0)
         self.assertTrue(rep["timed_out"])
         self.assertEqual(len(rep["rounds"]), 1)
 
     def test_progress_is_reported_per_phase(self):
+        """آزمون: progress is reported per phase."""
         ev = []
 
         def measure(spec):
+            """اندازه‌گیری. (تودرتو)
+            ورودی: spec؛ خروجی: list.
+            """
             fs = float((spec["scenes"][0].get("tokens") or {}).get("font_scale") or 1.0)
             w = 2600 * fs                                           # still too wide after three shrinks: the last round applies a fix, so the final check runs
             return [shot([box(0, "عنوان", (W - w) / 2, 700, w, 300, size=110 * fs, overflow=w > 1080)])]
@@ -172,7 +208,11 @@ class Converge(SimpleTestCase):
         self.assertEqual([e["n"] for e in ev if e["phase"] == "measure"], [1, 2, 3])
 
     def test_a_progress_callback_that_fails_never_breaks_the_loop(self):
+        """آزمون: a progress callback that fails never breaks the loop."""
         def boom(_):
+            """متدِ «boom». (تودرتو)
+            ورودی: _.
+            """
             raise RuntimeError("ui is gone")
 
         rep = qa.run_loop(plan({"type": "title", "duration": 4, "title": "سلام"}, platform="reels"), measure=None, on_progress=boom)
@@ -183,15 +223,20 @@ class FixedColourLabel(SimpleTestCase):
     """the third defect: the white label of the CTA button on coral — the scene text colour does not reach it, the surface behind it must move"""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.p = plan({"type": "title", "duration": 5, "title": "همین حالا شروع کنید"}, {"type": "cta", "duration": 4, "title": "شروع", "button": "ثبت‌نامِ رایگان", "tokens": {"accent": "#ff6b6b"}},
                       style="flat-vector", platform="reels")
 
     def shots(self, spec, accent):
+        """نما‌ها.
+        ورودی: spec، accent؛ خروجی: list.
+        """
         img = Image.new("RGB", (540, 960), accent)
         label = {**box(0, "ثبت‌نامِ رایگان", 200, 900, 600, 130, scene=1, size=64, color="rgb(255, 255, 255)"), "fixed": True}
         return [shot([label], scene=1, image=img)]
 
     def test_the_fix_recolours_the_button_not_the_headline(self):
+        """آزمون: the fix recolours the button not the headline."""
         f = next(x for x in qa.geometry_findings(self.p, self.shots(self.p, (255, 107, 107))) if x["code"] == "low_contrast")
         self.assertEqual(f["scene"], 1)
         self.assertEqual(f["ops"][0]["path"], "scenes/1/tokens/accent")
@@ -205,12 +250,14 @@ class FixedColourLabel(SimpleTestCase):
         self.assertEqual([x for x in again if x["code"] == "low_contrast"], [])
 
     def test_a_fixed_label_that_is_not_on_an_accent_surface_gets_no_wrong_fix(self):
+        """آزمون: a fixed label that is not on an accent surface gets no wrong fix."""
         img = Image.new("RGB", (540, 960), (250, 250, 245))
         label = {**box(0, "برچسب", 200, 900, 600, 130, scene=1, size=64, color="rgb(255, 255, 255)"), "fixed": True}
         f = next(x for x in qa.geometry_findings(self.p, [shot([label], scene=1, image=img)]) if x["code"] == "low_contrast")
         self.assertEqual(f["ops"], [])
 
     def test_a_label_the_scene_colour_controls_still_uses_the_text_token(self):
+        """آزمون: a label the scene colour controls still uses the text token."""
         img = Image.new("RGB", (540, 960), (250, 250, 245))
         plain = box(0, "متنِ عادی", 200, 900, 600, 130, scene=1, size=64, color="rgb(255, 255, 255)")
         f = next(x for x in qa.geometry_findings(self.p, [shot([plain], scene=1, image=img)]) if x["code"] == "low_contrast")
@@ -221,10 +268,17 @@ class IncrementalMeasure(SimpleTestCase):
     """the fifth defect: every round re-rendered every frame; now only the scenes that changed are rendered again"""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.tmp = Path(tempfile.mkdtemp(prefix="nm-qa-inc-"))
         self.asked: list = []
 
         def fake_render(job, workdir=None, cancelled=None, timeout=None, script=None):
+            """رندرِ ساختگی. (تودرتو)
+            ورودی: job، workdir = None، cancelled = None، timeout = None، script = None؛ خروجی:
+            dict با کلیدهای results.
+            اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: out.mkdir،
+            res.write_text، save، Image.new.
+            """
             out = Path(job["out_dir"])
             out.mkdir(parents=True, exist_ok=True)
             shots = []
@@ -243,14 +297,19 @@ class IncrementalMeasure(SimpleTestCase):
             p.start()
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         for p in self.patches:
             p.stop()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def spec3(self, d0=4):
+        """متدِ «spec3».
+        ورودی: d0 = 4؛ خروجی: نتیجهٔ plan.
+        """
         return plan({"type": "title", "duration": d0, "title": "الف"}, {"type": "title", "duration": 4, "title": "ب"}, {"type": "cta", "duration": 4, "title": "ج"}, platform="reels")
 
     def test_signature_is_stable_for_untouched_scenes_and_changes_for_edited_ones(self):
+        """آزمون: signature is stable for untouched scenes and changes for edited ones."""
         a, b = self.spec3(4), self.spec3(6)                       # scene 0 is longer: the later scenes start later but look the same
         ta, tb = timeline.compute(a), timeline.compute(b)
         ka, kb = qa.key_frames(a), qa.key_frames(b)
@@ -262,6 +321,7 @@ class IncrementalMeasure(SimpleTestCase):
         self.assertEqual(len(set(sa)), 6)
 
     def test_a_frame_inside_a_transition_depends_on_the_neighbouring_scene_too(self):
+        """آزمون: a frame inside a transition depends on the neighbouring scene too."""
         a, b = self.spec3(), self.spec3()
         b["scenes"][1]["title"] = "ب ب ب"
         ta, tb = timeline.compute(a), timeline.compute(b)
@@ -274,6 +334,7 @@ class IncrementalMeasure(SimpleTestCase):
         self.assertEqual(qa.frame_signature(a, ta, f_mid), qa.frame_signature(b, tb, f_mid))     # in the middle of scene 0 the neighbour is not on screen
 
     def test_the_second_round_renders_only_what_changed(self):
+        """آزمون: the second round renders only what changed."""
         m = qa_browser.make_measure(SimpleNamespace(pk=1), workdir=self.tmp, media_dir=None, progress=lambda d: self.__dict__.setdefault("prog", []).append(d))
         shots1 = m(self.spec3(4))
         self.assertEqual(len(self.asked), 6)
@@ -291,6 +352,7 @@ class IncrementalMeasure(SimpleTestCase):
         self.assertEqual(len(shots1), 6)
 
     def test_an_edited_scene_in_the_middle_is_rendered_again_with_the_right_scene_index(self):
+        """آزمون: an edited scene in the middle is rendered again with the right scene index."""
         m = qa_browser.make_measure(SimpleNamespace(pk=1), workdir=self.tmp, media_dir=None)
         m(self.spec3())
         self.asked.clear()
@@ -305,6 +367,7 @@ class Punctuation(SimpleTestCase):
     """the sixth defect: «است.. یک» and «است.؛ متیس»"""
 
     def test_tidy(self):
+        """آزمون: tidy."""
         self.assertEqual(ai.tidy("سرور خاموش است.؛ متیس: خاموش است"), "سرور خاموش است؛ متیس: خاموش است")
         self.assertEqual(ai.tidy("«فقط لوکال» است.. یک پیش‌نویس"), "«فقط لوکال» است. یک پیش‌نویس")
         self.assertEqual(ai.tidy("الف،، ب"), "الف، ب")
@@ -312,11 +375,16 @@ class Punctuation(SimpleTestCase):
         self.assertEqual(ai.tidy("سلام!؛ خداحافظ"), "سلام؛ خداحافظ")
 
     def test_then_joins_without_doubling(self):
+        """آزمون: then joins without doubling."""
         self.assertEqual(ai._then("فقط لوکال است.", ". یک پیش‌نویس"), "فقط لوکال است. یک پیش‌نویس")
         self.assertEqual(ai._then("خاموش است.", "؛ با قاعده‌های ساده انجام شد."), "خاموش است؛ با قاعده‌های ساده انجام شد.")
         self.assertEqual(ai._then("خاموش است", "."), "خاموش است.")
 
     def _provider(self, text):
+        """ارائه‌دهنده. (داخلی)
+        ورودی: text؛ خروجی: نتیجهٔ Prov.
+        فراخوانی‌ها: AllProvidersFailed، Prov، Failure.
+        """
         from services.ai.priority import Failure
         from services.ai.routing import AllProvidersFailed
 
@@ -324,12 +392,17 @@ class Punctuation(SimpleTestCase):
                                                  "metis": Failure("policy", "سیاستِ دادهٔ این فروشگاه «فقط لوکال» است.", provider="metis")})
 
         class Prov:
+            """کلاسِ «prov»؛ متدهای عمومی: generate."""
             def generate(self, *a, **k):
+                """تولید. (تودرتو)
+                ورودی: *a، **k.
+                """
                 raise exc
 
         return Prov()
 
     def test_unavailable_notes_have_no_double_punctuation(self):
+        """آزمون: unavailable notes have no double punctuation."""
         store = SimpleNamespace(name="چغر", description="")
         out = ai.script_from_idea(store, "یک ویدیوی کوتاه از چغر", style="flat-vector", provider=self._provider("سرورِ پردازش خاموش است.؛ متیس: «فقط لوکال» است."), brand={})
         for bad in ("..", ".؛", "؛؛", ".،"):
@@ -347,11 +420,20 @@ class VoicePolicy(SimpleTestCase):
               {"id": "piper:fa_IR-gyro", "available": True, "where": "site", "name": "Piper"}]
 
     def asset(self, tmp):
+        """دارایی.
+        ورودی: tmp؛ خروجی: tuple (2 مقدار).
+        """
         wav = Path(tmp) / "a.wav"
         wav.write_bytes(b"RIFF")
         return SimpleNamespace(pk=7, status="READY", engine="piper", error=""), wav
 
     def run_synth(self, local_only, voice_id="edge:fa-IR-FaridNeural", voices=None):
+        """اجرای ساخت.
+        ورودی: local_only، voice_id = «edge:fa-IR-FaridNeu…»، voices = None؛ خروجی: tuple (3
+        مقدار).
+        فراخوانی‌ها: tempfile.mkdtemp، self.addCleanup، self.asset، sound.default_synth،
+        SimpleNamespace.
+        """
         tmp = tempfile.mkdtemp(prefix="nm-voice-")
         self.addCleanup(shutil.rmtree, tmp, True)
         asset, wav = self.asset(tmp)
@@ -366,6 +448,7 @@ class VoicePolicy(SimpleTestCase):
         return got, edge, cs
 
     def test_edge_is_never_called_on_a_local_only_store(self):
+        """آزمون: edge is never called on a local only store."""
         got, edge, cs = self.run_synth(local_only=True)
         edge.assert_not_called()
         self.assertEqual(got["engine"], "piper")
@@ -374,6 +457,7 @@ class VoicePolicy(SimpleTestCase):
         self.assertEqual(cs.call_args.kwargs["voice_id"], "piper:fa_IR-gyro")
 
     def test_edge_still_works_where_the_policy_allows_it(self):
+        """آزمون: edge still works where the policy allows it."""
         got, edge, cs = self.run_synth(local_only=False)
         edge.assert_called_once()
         self.assertEqual(got["engine"], "edge")
@@ -381,17 +465,20 @@ class VoicePolicy(SimpleTestCase):
         cs.assert_not_called()
 
     def test_a_local_voice_is_never_blocked(self):
+        """آزمون: a local voice is never blocked."""
         got, edge, cs = self.run_synth(local_only=True, voice_id="piper:fa_IR-gyro")
         edge.assert_not_called()
         self.assertNotIn("note", got)
 
     def test_no_local_voice_available_is_an_error_not_a_leak(self):
+        """آزمون: no local voice available is an error not a leak."""
         only_edge = [{"id": "edge:fa-IR-FaridNeural", "available": True, "where": "site", "name": "فرید"}]
         with mock.patch("services.editing.captions.node_registered", return_value=False):
             with self.assertRaises(sound.SoundError):
                 self.run_synth(local_only=True, voices=only_edge)
 
     def test_the_helper(self):
+        """آزمون: the helper."""
         with mock.patch("services.audio.engines.local_only", return_value=True):
             self.assertTrue(sound._online_voice_blocked(object(), "edge:fa-IR-DilaraNeural"))
             self.assertFalse(sound._online_voice_blocked(object(), "piper:fa"))
@@ -401,6 +488,7 @@ class VoicePolicy(SimpleTestCase):
 
     @unittest.skipUnless(HAVE_FFMPEG, "ffmpeg is needed")
     def test_the_audio_report_says_which_voice_was_really_used(self):
+        """آزمون: the audio report says which voice was really used."""
         tmp = Path(tempfile.mkdtemp(prefix="nm-voice-prep-"))
         self.addCleanup(shutil.rmtree, tmp, True)
         wav = tone(tmp / "v.wav", 1.2, lead=0.2, tail=0.2)
@@ -417,6 +505,7 @@ class PlanApi(tests_api.Base):
     """the fourth defect (a plan per visit) and the live QA state"""
 
     def test_the_same_untouched_draft_is_returned_not_copied(self):
+        """آزمون: the same untouched draft is returned not copied."""
         s = tests_api.spec()
         a = self.api.post(self.base + "/plans/", {"spec": s}, format="json")
         b = self.api.post(self.base + "/plans/", {"spec": s}, format="json")
@@ -431,6 +520,7 @@ class PlanApi(tests_api.Base):
         self.assertEqual(MotionPlan.objects.filter(store=self.store).count(), 2)
 
     def test_an_edited_plan_is_not_reused_for_a_fresh_sample(self):
+        """آزمون: an edited plan is not reused for a fresh sample."""
         s = tests_api.spec()
         pid = self.api.post(self.base + "/plans/", {"spec": s}, format="json").json()["plan"]["id"]
         edited = dict(s, scenes=[{**s["scenes"][0], "title": "ویرایش شد"}])
@@ -440,6 +530,7 @@ class PlanApi(tests_api.Base):
         self.assertNotEqual(again.json()["plan"]["id"], pid)
 
     def test_the_list_has_what_the_page_needs_to_reopen_and_delete(self):
+        """آزمون: the list has what the page needs to reopen and delete."""
         pid = self.api.post(self.base + "/plans/", {"spec": tests_api.spec(), "title": "تیزر"}, format="json").json()["plan"]["id"]
         rows = self.api.get(self.base + "/plans/").json()["plans"]
         self.assertEqual(rows[0]["id"], pid)
@@ -449,6 +540,7 @@ class PlanApi(tests_api.Base):
         self.assertEqual(self.api.get(self.base + "/plans/").json()["plans"], [])
 
     def test_an_online_voice_on_a_local_only_store_is_warned_about_on_the_plan(self):
+        """آزمون: an online voice on a local only store is warned about on the plan."""
         s = tests_api.spec(audio={"voice": {"on": True, "voice_id": "edge:fa-IR-FaridNeural"}})
         with mock.patch("services.audio.engines.local_only", return_value=True):
             p = self.api.post(self.base + "/plans/", {"spec": s}, format="json").json()["plan"]
@@ -458,6 +550,7 @@ class PlanApi(tests_api.Base):
             self.assertEqual(self.api.get(f"{self.base}/plans/{pid}/").json()["plan"]["warnings"], [])
 
     def test_qa_start_state_has_progress_and_a_second_start_is_refused_until_it_goes_stale(self):
+        """آزمون: qa start state has progress and a second start is refused until it goes stale."""
         pid = self.api.post(self.base + "/plans/", {"spec": tests_api.spec()}, format="json").json()["plan"]["id"]
         with mock.patch.object(tasks, "_run") as run:
             r = self.api.post(f"{self.base}/plans/{pid}/qa/", {}, format="json")
@@ -475,11 +568,17 @@ class PlanApi(tests_api.Base):
             self.assertEqual(self.api.post(f"{self.base}/plans/{pid}/qa/", {}, format="json").status_code, 202)
 
     def test_the_qa_task_publishes_progress_and_finished_rounds_while_it_runs(self):
+        """آزمون: the qa task publishes progress and finished rounds while it runs."""
         pid = self.api.post(self.base + "/plans/", {"spec": tests_api.spec()}, format="json").json()["plan"]["id"]
         MotionPlan.objects.filter(pk=pid).update(qa=tasks.qa_start_state())
         seen = {}
 
         def fake_run_qa(store, spec, *, tag, max_total, geometry, on_progress=None, on_round=None, deadline_s=None, **kw):
+            """کنترل کیفیتِ اجرای ساختگی. (تودرتو)
+            ورودی: store، spec، tag، max_total، geometry، on_progress = None، on_round = None،
+            …؛ خروجی: dict با کلیدهای rounds/fixed/remaining/geometry/spec/ok.
+            مدل‌ها: MotionPlan؛ فراخوانی‌ها: on_progress، on_round.
+            """
             on_progress({"n": 1, "rounds": 3, "phase": "frames", "message": "دور ۱ از ۳: رندرِ ۴ فریم…"})
             seen["mid1"] = MotionPlan.objects.get(pk=pid).qa
             on_round({"n": 1, "findings": [], "applied": [], "shots": []})
@@ -499,11 +598,17 @@ class PlanApi(tests_api.Base):
         self.assertIn("مشکلی پیدا نشد", final["summary"])
 
     def test_an_edit_during_the_check_is_not_overwritten_by_the_fixes(self):
+        """آزمون: an edit during the check is not overwritten by the fixes."""
         s = tests_api.spec()
         pid = self.api.post(self.base + "/plans/", {"spec": s}, format="json").json()["plan"]["id"]
         MotionPlan.objects.filter(pk=pid).update(qa=tasks.qa_start_state())
 
         def fake_run_qa(store, spec, **kw):
+            """کنترل کیفیتِ اجرای ساختگی. (تودرتو)
+            ورودی: store، spec، **kw؛ خروجی: dict با کلیدهای
+            rounds/fixed/remaining/geometry/spec/ok.
+            فراخوانی‌ها: api.put، specs.normalize_spec.
+            """
             edited = dict(s, scenes=[{**s["scenes"][0], "title": "ویرایشِ همزمان"}])
             self.api.put(f"{self.base}/plans/{pid}/", {"spec": edited}, format="json")          # the owner types while the check runs
             fixed = specs.normalize_spec(dict(spec, scenes=[{**spec["scenes"][0], "duration": 6}]))
@@ -523,6 +628,10 @@ class OnColor(SimpleTestCase):
 
     @staticmethod
     def on_color(bg: str, light="#ffffff", dark="#111111") -> str:
+        """روی رنگ. (static)
+        ورودی: bg: str، light = «#ffffff»، dark = «#111111»؛ خروجی: str.
+        فراخوانی‌ها: qa.parse_color، qa.luminance، qa.contrast.
+        """
         c = qa.parse_color(bg)[:3]
         if qa.luminance(c) > 0.42:
             return dark
@@ -530,11 +639,13 @@ class OnColor(SimpleTestCase):
         return light if (L >= 3 or D <= L) else dark
 
     def test_every_surface_gets_a_label_that_reads(self):
+        """آزمون: every surface gets a label that reads."""
         for bg in ("#ff6b6b", "#f4a261", "#2a9d8f", "#e76f51", "#126f85", "#163f75", "#ffbe0b", "#8338ec", "#ffffff", "#000000", "#06d6a0", "#ef476f"):
             fg = self.on_color(bg)
             self.assertGreaterEqual(qa.contrast(qa.parse_color(fg), qa.parse_color(bg)), 3.0, (bg, fg))
 
     def test_the_bundle_source_has_the_same_rule(self):
+        """آزمون: the bundle source has the same rule."""
         src = (Path(__file__).resolve().parents[3] / "motion" / "remotion" / "src" / "util.ts").read_text(encoding="utf-8")
         self.assertIn("contrast(light, bg) >= 3", src)
         qa_src = (Path(__file__).resolve().parents[3] / "motion" / "remotion" / "src" / "qa.tsx").read_text(encoding="utf-8")

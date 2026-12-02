@@ -4,6 +4,12 @@
 اجرا در Celery، تک‌به‌تک (هرگز دو طراحیِ هم‌زمان از یک گروه). هوش مصنوعی فقط اگر کاربر بخواهد و فقط «برنامه‌ریز» (۱ فراخوانی برای هر عکس)؛ نقدِ
 هوش مصنوعی در گروهی نیست. سقفِ تعداد: ۲۴ عکس (با هوش مصنوعی ۱۲ عکس).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: BatchError، create، run، cancel، public، zip_bytes
+# وابسته به: photoedit.brand، photoedit.designer، photoedit.designer.engine، photoedit.designer.recipes،
+# photoedit.designer.render، photoedit.models، photoedit.services
+# توسط: photoedit.tasks، photoedit.views_designer
+# آزمون‌ها: photoedit.tests_r4
 from __future__ import annotations
 
 import io
@@ -28,6 +34,11 @@ class BatchError(Exception):
 
 
 def create(store, user, data: dict) -> PhotoDesignBatch:
+    """ایجاد.
+    ورودی: store، user، data: dict؛ خروجی: PhotoDesignBatch.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: PhotoDesignBatch، PhotoAsset؛ خطا: BatchError؛ فراخوانی‌ها:
+    engine.clean_input، create، BatchError، brand_mod.ai_default.
+    """
     inp = engine.clean_input({**data, "variants": 1})
     if not inp["prompt"] and not inp["recipe"]:
         raise BatchError("یا دستور بنویسید یا یکی از الگوها را انتخاب کنید.")
@@ -100,6 +111,10 @@ def run(batch_id: int) -> None:
 
 
 def cancel(b: PhotoDesignBatch) -> bool:
+    """لغو.
+    ورودی: b: PhotoDesignBatch؛ خروجی: bool.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: PhotoDesignBatch.
+    """
     if not b.active:
         return False
     PhotoDesignBatch.objects.filter(pk=b.pk, state__in=PhotoDesignBatch.ACTIVE).update(state=PhotoDesignBatch.State.CANCELLED, message="لغو شد",
@@ -108,6 +123,11 @@ def cancel(b: PhotoDesignBatch) -> bool:
 
 
 def _item(b: PhotoDesignBatch, a: PhotoAsset | None, d: PhotoDesign | None, aid: int) -> dict:
+    """مورد. (داخلی)
+    ورودی: b: PhotoDesignBatch، a: PhotoAsset | None، d: PhotoDesign | None، aid: int؛ خروجی:
+    dict.
+    فراخوانی‌ها: services.asset_dict، services.media_url.
+    """
     out = {"asset": {"id": aid, "title": a.title if a else "", "thumb": services.asset_dict(a)["thumb"] if a else ""}, "design": None}
     if d is not None:
         v = (d.variants or [None])[0] if d.variants else None
@@ -119,6 +139,10 @@ def _item(b: PhotoDesignBatch, a: PhotoAsset | None, d: PhotoDesign | None, aid:
 
 
 def public(b: PhotoDesignBatch) -> dict:
+    """عمومی.
+    ورودی: b: PhotoDesignBatch؛ خروجی: dict.
+    مدل‌ها: PhotoAsset؛ فراخوانی‌ها: _item.
+    """
     designs = {d.asset_id: d for d in b.designs.all().order_by("created_at")}
     assets = {a.pk: a for a in PhotoAsset.objects.filter(pk__in=b.assets)}
     return {"id": b.pk, "title": b.title, "state": b.state, "progress": b.progress, "done": b.done, "total": len(b.assets), "message": b.message,

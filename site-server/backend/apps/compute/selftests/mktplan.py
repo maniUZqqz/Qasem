@@ -10,6 +10,8 @@
 
 اگر هیچ برنامه‌ای ثبت نشده باشد قبول است (چیزی برای سنجیدن نیست).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: mktplan، mktplan.models، mktplan.runner
 from __future__ import annotations
 
 from django.utils import timezone
@@ -23,6 +25,11 @@ SLOW_WAIT_S = 8 * 3600
 
 
 def virtual(ctx):
+    """مجازی.
+    ورودی: ctx؛ خروجی: نتیجهٔ passed | نتیجهٔ failed | نتیجهٔ waiting.
+    مدل‌ها: MarketingPlan، PlanItem؛ فراخوانی‌ها: Verdict.passed، runner.tick، Verdict.failed،
+    Verdict.waiting.
+    """
     from apps.mktplan import runner
     from apps.mktplan.models import MarketingPlan, PlanItem
 

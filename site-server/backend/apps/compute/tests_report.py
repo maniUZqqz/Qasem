@@ -1,4 +1,8 @@
 """«گزارشِ سرورهای پردازش»: نوبت‌های اتصال، نمونه‌های منابع، نگه‌داری (فشرده‌سازی/پاکسازی)، آمارِ کارها، توضیحِ خطا، CSV و دسترسی."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: ReportCase، SessionTests، SampleTests، MaintenanceTests، ExplainTests، ReportApiTests، CsvTests
+# وابسته به: compute.models، compute.models_report، compute.park، compute.report، compute.services، compute.tasks،
+# compute.views_report
 import csv
 import io
 import math
@@ -26,10 +30,18 @@ PERSIAN = re.compile(r"[؀-ۿ]")
 
 
 def mknode(name="gpu-1", **caps):
+    """تابعِ «mknode».
+    ورودی: name = «gpu-1»، **caps؛ خروجی: نتیجهٔ create.
+    """
     return ComputeNode.objects.create(name=name, capabilities=caps, last_seen=timezone.now())
 
 
 def mkjob(kind="photo.edit", state=S.COMPLETED, node=None, run_s=None, waited_s=None, error="", created=None, **kw):
+    """تابعِ «mkjob».
+    ورودی: kind = «photo.edit»، state = S.COMPLETED، node = None، run_s = None، waited_s = None،
+    error = «»، created = None، …؛ خروجی: مقدارِ job.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeJob؛ فراخوانی‌ها: objects.create، job.refresh_from_db.
+    """
     now = timezone.now()
     job = ComputeJob.objects.create(kind=kind, state=state, node=node, run_s=run_s, waited_s=waited_s, error=error,
                                     finished_at=now if state in ComputeJob.FINAL else None, **kw)
@@ -40,7 +52,9 @@ def mkjob(kind="photo.edit", state=S.COMPLETED, node=None, run_s=None, waited_s=
 
 
 class ReportCase(TestCase):
+    """گروهِ آزمونِ «گزارش»."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         RP.reset_state()
         cache.delete(RP.CACHE_KEY)
         self.staff = get_user_model().objects.create_user("boss", "b@x.io", "pw", is_staff=True)
@@ -52,7 +66,9 @@ class ReportCase(TestCase):
 # ───────────────────────────────────────────────────────── نوبتِ اتصال
 
 class SessionTests(ReportCase):
+    """گروهِ آزمون‌های «نشست» — 7 آزمون."""
     def test_first_heartbeat_opens_a_session_and_the_next_ones_extend_it(self):
+        """آزمون: first heartbeat opens a session and the next ones extend it."""
         n = mknode(agent="2.6", hostname="PC1", gpu="RTX 3060")
         t0 = timezone.now()
         RP.record_heartbeat(n, now=t0)
@@ -67,6 +83,7 @@ class SessionTests(ReportCase):
         self.assertEqual(s.last_beat, t0 + timedelta(seconds=40))
 
     def test_gap_longer_than_90s_closes_the_session_at_its_last_beat_and_opens_a_new_one(self):
+        """آزمون: gap longer than 90s closes the session at its last beat and opens a new one."""
         n = mknode()
         t0 = timezone.now()
         RP.record_heartbeat(n, now=t0)
@@ -81,6 +98,7 @@ class SessionTests(ReportCase):
         self.assertEqual(new.started_at, t0 + timedelta(seconds=241))
 
     def test_touch_is_throttled_to_one_write_per_ten_seconds(self):
+        """آزمون: touch is throttled to one write per ten seconds."""
         n = mknode()
         t0 = timezone.now()
         RP.record_heartbeat(n, now=t0)
@@ -91,6 +109,7 @@ class SessionTests(ReportCase):
         self.assertEqual(ComputeNodeSession.objects.get(node=n).last_beat, t0 + timedelta(seconds=12))
 
     def test_maintenance_closes_silent_sessions_but_not_live_ones(self):
+        """آزمون: maintenance closes silent sessions but not live ones."""
         a, b = mknode("a"), mknode("b")
         now = timezone.now()
         RP.record_heartbeat(a, now=now - timedelta(minutes=10))
@@ -101,6 +120,7 @@ class SessionTests(ReportCase):
         self.assertIsNone(ComputeNodeSession.objects.get(node=b).ended_at)
 
     def test_heartbeat_and_claim_api_record_sessions_and_samples(self):
+        """آزمون: heartbeat and claim api record sessions and samples."""
         n = mknode("gpu-api")
         node_client = APIClient()
         node_client.credentials(HTTP_AUTHORIZATION="Node " + n.token)
@@ -119,6 +139,7 @@ class SessionTests(ReportCase):
         self.assertEqual(ComputeNodeSession.objects.filter(node=n).count(), 1)
 
     def test_recording_never_raises_even_when_the_tables_are_broken(self):
+        """آزمون: recording never raises even when the tables are broken."""
         n = mknode()
         with mock.patch.object(ComputeNodeSession.objects, "filter", side_effect=RuntimeError("table missing")):
             RP.record_heartbeat(n)                      # بدون خطا
@@ -128,6 +149,7 @@ class SessionTests(ReportCase):
             self.assertEqual(node_client.post("/api/v1/compute/heartbeat/", {"agent": "2.6"}, format="json").status_code, 200)
 
     def test_spans_merge_and_uptime(self):
+        """آزمون: spans merge and uptime."""
         now = timezone.now()
         h = lambda x: now - timedelta(hours=x)       # noqa: E731
         rows = [(h(10), h(8), h(8)), (h(9), h(7), h(7)), (h(3), h(2), None)]     # دو نوبتِ هم‌پوشان + یک نوبتِ بازِ ساکت
@@ -149,7 +171,9 @@ class SessionTests(ReportCase):
 # ───────────────────────────────────────────────────────── نمونه‌های منابع
 
 class SampleTests(ReportCase):
+    """گروهِ آزمون‌های «نمونه» — 7 آزمون."""
     def test_at_most_one_raw_sample_per_minute_per_node(self):
+        """آزمون: at most one raw sample per minute per node."""
         n, m = mknode("a"), mknode("b")
         t0 = timezone.now()
         for sec in (0, 20, 40, 59):
@@ -161,6 +185,7 @@ class SampleTests(ReportCase):
         self.assertEqual(ComputeNodeSample.objects.filter(node=m).count(), 1)
 
     def test_a_second_process_does_not_double_write(self):
+        """آزمون: a second process does not double write."""
         n = mknode()
         t0 = timezone.now()
         RP.record_heartbeat(n, now=t0)
@@ -169,6 +194,7 @@ class SampleTests(ReportCase):
         self.assertEqual(ComputeNodeSample.objects.filter(node=n).count(), 1)
 
     def test_junk_values_from_the_node_never_break_or_poison_a_sample(self):
+        """آزمون: junk values from the node never break or poison a sample."""
         n = mknode()
         junk = {"ram_free_mb": "abc", "ram_total_mb": True, "vram_used_mb": float("nan"), "vram_total_mb": float("inf"),
                 "disk_free_gb": -5, "disk_total_gb": [1], "gpu_util_pct": 250, "gpu_temp_c": {"x": 1}}
@@ -186,6 +212,7 @@ class SampleTests(ReportCase):
         self.assertEqual(RP.sample_values("x")["gpu_temp_c"], None)
 
     def test_old_agent_without_new_fields_still_records(self):
+        """آزمون: old agent without new fields still records."""
         n = mknode()
         RP.record_heartbeat(n, caps={"agent": "2.4", "ram_total_mb": 8000, "ram_free_mb": 2000}, now=timezone.now())
         s = ComputeNodeSample.objects.get(node=n)
@@ -194,6 +221,7 @@ class SampleTests(ReportCase):
         self.assertIsNone(s.gpu_util_pct)
 
     def test_percent_helpers_clamp_inconsistent_reports(self):
+        """آزمون: percent helpers clamp inconsistent reports."""
         self.assertEqual(RP.used_pct(15000, 12000), 100.0)
         self.assertIsNone(RP.used_pct(1, 0))
         self.assertIsNone(RP.used_pct(None, 5))
@@ -202,6 +230,7 @@ class SampleTests(ReportCase):
         self.assertIsNone(RP.ram_used_pct(None, 16000))
 
     def test_running_jobs_are_counted_on_the_sample(self):
+        """آزمون: running jobs are counted on the sample."""
         n = mknode()
         mkjob("comfy.graph", S.RUNNING, node=n)
         mkjob("photo.edit", S.CLAIMED, node=n)
@@ -210,6 +239,7 @@ class SampleTests(ReportCase):
         self.assertEqual(ComputeNodeSample.objects.get(node=n).running_jobs, 2)
 
     def test_downsample_is_bounded_and_averages(self):
+        """آزمون: downsample is bounded and averages."""
         pts = [(1000 + i, float(i % 10)) for i in range(5000)]
         out = RP.downsample(pts, 1000, 6000, buckets=100)
         self.assertLessEqual(len(out), 100)
@@ -223,6 +253,10 @@ class SampleTests(ReportCase):
 # ───────────────────────────────────────────────────────── نگه‌داری
 
 def raw(node, at, **kw):
+    """خام.
+    ورودی: node، at، **kw؛ خروجی: نتیجهٔ ComputeNodeSample.
+    فراخوانی‌ها: ComputeNodeSample.
+    """
     vals = {"ram_free_mb": 4000.0, "ram_total_mb": 16000.0, "vram_used_mb": 1000.0, "vram_total_mb": 12000.0,
             "disk_free_gb": 100.0, "disk_total_gb": 500.0, "gpu_util_pct": 10.0, "gpu_temp_c": 50.0}
     vals.update(kw)
@@ -230,11 +264,21 @@ def raw(node, at, **kw):
 
 
 def floor15(dt):
+    """تابعِ «floor15».
+    ورودی: dt؛ خروجی: نتیجهٔ _floor15.
+    """
     return RP._floor15(dt)
 
 
 class MaintenanceTests(ReportCase):
+    """گروهِ آزمون‌های «نگه‌داری» — 10 آزمون."""
     def _old_raw(self, node, hours_ago=60, minutes=45, step=1, base_gpu=10.0):
+        """قدیمی خام. (داخلی)
+        ورودی: node، hours_ago = 60، minutes = 45، step = 1، base_gpu = 10.0؛ خروجی: مقدارِ
+        start.
+        اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNodeSample؛ فراخوانی‌ها: floor15، bulk_create،
+        raw.
+        """
         start = floor15(timezone.now() - timedelta(hours=hours_ago))
         rows = [raw(node, start + timedelta(minutes=i * step), gpu_util_pct=base_gpu + i, running_jobs=i % 3)
                 for i in range(minutes // step)]
@@ -242,6 +286,7 @@ class MaintenanceTests(ReportCase):
         return start
 
     def test_rollup_turns_old_raw_into_15_minute_averages_and_is_idempotent(self):
+        """آزمون: rollup turns old raw into 15 minute averages and is idempotent."""
         a, b = mknode("a"), mknode("b")
         start = self._old_raw(a)                             # ۴۵ دقیقه = ۳ سطل
         self._old_raw(b, minutes=15)
@@ -259,6 +304,7 @@ class MaintenanceTests(ReportCase):
         self.assertEqual(ComputeNodeSample.objects.filter(kind="15m").count(), 4)
 
     def test_rollup_never_splits_a_bucket_across_batches_and_is_bounded_per_run(self):
+        """آزمون: rollup never splits a bucket across batches and is bounded per run."""
         n = mknode()
         start = self._old_raw(n, minutes=60)                  # ۴ سطلِ کامل
         # دستهٔ ۲۰ ردیفی: سطلِ دوم (ردیف‌های ۱۵..۲۹) نیمه‌کاره در دسته می‌افتد و باید به دستهٔ بعد برود
@@ -276,6 +322,7 @@ class MaintenanceTests(ReportCase):
         self.assertEqual(rows[0].at, start)
 
     def test_rollup_keeps_an_existing_15m_row_and_still_removes_the_raw(self):
+        """آزمون: rollup keeps an existing 15m row and still removes the raw."""
         n = mknode()
         start = self._old_raw(n, minutes=15)
         ComputeNodeSample.objects.create(node=n, at=start, kind="15m", gpu_util_pct=99.0)
@@ -284,12 +331,14 @@ class MaintenanceTests(ReportCase):
         self.assertEqual(ComputeNodeSample.objects.get(kind="15m", node=n).gpu_util_pct, 99.0)
 
     def test_rollup_respects_its_deadline(self):
+        """آزمون: rollup respects its deadline."""
         n = mknode()
         self._old_raw(n, minutes=45)
         import time as _t
         self.assertEqual(RP.rollup(timezone.now(), deadline=_t.monotonic() - 1), (0, 0))
 
     def test_prune_removes_samples_and_closed_sessions_older_than_retention_only(self):
+        """آزمون: prune removes samples and closed sessions older than retention only."""
         n = mknode()
         now = timezone.now()
         old, fresh, recent = now - timedelta(days=9), now - timedelta(days=2), now - timedelta(hours=1)
@@ -307,6 +356,7 @@ class MaintenanceTests(ReportCase):
         self.assertEqual(ComputeNodeSession.objects.filter(ended_at__isnull=True).count(), 1)
 
     def test_prune_is_bounded_per_run(self):
+        """آزمون: prune is bounded per run."""
         n = mknode()
         old = timezone.now() - timedelta(days=40)
         ComputeNodeSample.objects.bulk_create([raw(n, old + timedelta(seconds=i)) for i in range(50)])
@@ -314,6 +364,7 @@ class MaintenanceTests(ReportCase):
         self.assertEqual(ComputeNodeSample.objects.count(), 30)
 
     def test_maintain_uses_retention_days_setting_and_runs_at_most_every_ten_minutes(self):
+        """آزمون: maintain uses retention days setting and runs at most every ten minutes."""
         n = mknode()
         now = timezone.now()
         ComputeNodeSample.objects.bulk_create([raw(n, now - timedelta(days=5)), raw(n, now - timedelta(hours=3))])
@@ -327,11 +378,13 @@ class MaintenanceTests(ReportCase):
         self.assertNotIn("skipped", RP.maintain(now, force=True))
 
     def test_maintain_never_raises(self):
+        """آزمون: maintain never raises."""
         with mock.patch("apps.compute.report.close_stale", side_effect=RuntimeError("db gone")):
             out = RP.maintain(force=True)
         self.assertTrue(out["error"])
 
     def test_celery_maintenance_task_calls_the_report_maintenance(self):
+        """آزمون: celery maintenance task calls the report maintenance."""
         from .tasks import maintenance
         out = maintenance()
         self.assertIn("report", out)
@@ -393,7 +446,9 @@ EXPLAIN_CASES = [
 
 
 class ExplainTests(TestCase):
+    """گروهِ آزمون‌های «توضیح» — 5 آزمون."""
     def test_every_case_maps_to_the_expected_explanation(self):
+        """آزمون: every case maps to the expected explanation."""
         for text, code in EXPLAIN_CASES:
             with self.subTest(text=text):
                 got = RP.explain(text)
@@ -401,6 +456,7 @@ class ExplainTests(TestCase):
                 self.assertEqual(got["known"], code != "unknown")
 
     def test_explanations_are_persian_and_have_advice(self):
+        """آزمون: explanations are persian and have advice."""
         for text, _ in EXPLAIN_CASES:
             got = RP.explain(text)
             self.assertRegex(got["what"], PERSIAN)
@@ -409,11 +465,13 @@ class ExplainTests(TestCase):
         self.assertIn("پشتیبان", RP.explain("zzz")["advice"])
 
     def test_rule_codes_are_unique_and_unknown_never_in_rules(self):
+        """آزمون: rule codes are unique and unknown never in rules."""
         codes = [c for c, *_ in RP.EXPLAIN_RULES]
         self.assertEqual(len(codes), len(set(codes)))
         self.assertNotIn("unknown", codes)
 
     def test_huge_text_is_handled_fast(self):
+        """آزمون: huge text is handled fast."""
         import time
         t = time.monotonic()
         RP.explain("a" * 200_000)
@@ -421,6 +479,7 @@ class ExplainTests(TestCase):
         self.assertLess(time.monotonic() - t, 1.5)
 
     def test_technical_names_are_the_only_english_in_the_persian_texts(self):
+        """آزمون: technical names are the only english in the persian texts."""
         allowed = {"ComfyUI", "Ollama", "VRAM", "GPU", "RAM", "START", "bat", "Update", "ffmpeg", "Metis", "AI"}
         for code, _rx, what, advice in RP.EXPLAIN_RULES:
             for word in re.findall(r"[A-Za-z]{2,}", what + " " + advice):
@@ -430,12 +489,17 @@ class ExplainTests(TestCase):
 # ───────────────────────────────────────────────────────── API و آمار
 
 class ReportApiTests(ReportCase):
+    """گروهِ آزمون‌های «API گزارش» — 13 آزمون."""
     def get(self, **params):
+        """گرفتن.
+        ورودی: **params؛ خروجی: نتیجهٔ json.
+        """
         r = self.c.get("/api/v1/compute/report/", params)
         self.assertEqual(r.status_code, 200, getattr(r, "data", None))
         return r.json()
 
     def test_endpoints_need_a_staff_user(self):
+        """آزمون: endpoints need a staff user."""
         plain = APIClient()
         plain.force_authenticate(self.plain)
         for url in ("/api/v1/compute/report/", "/api/v1/compute/report/logs/", "/api/v1/compute/report/export.csv?section=jobs"):
@@ -444,12 +508,14 @@ class ReportApiTests(ReportCase):
             self.assertEqual(self.c.get(url).status_code, 200, url)
 
     def test_node_token_cannot_read_the_report(self):
+        """آزمون: node token cannot read the report."""
         n = mknode()
         nc = APIClient()
         nc.credentials(HTTP_AUTHORIZATION="Node " + n.token)
         self.assertIn(nc.get("/api/v1/compute/report/").status_code, (401, 403))
 
     def test_payload_has_every_section_for_a_fresh_install(self):
+        """آزمون: payload has every section for a fresh install."""
         data = self.get()
         for key in ("generated_at", "range", "agent_latest", "site_version", "nodes", "jobs", "queue_now", "errors",
                     "error_groups", "downloads", "agent_versions", "logs_note"):
@@ -461,6 +527,7 @@ class ReportApiTests(ReportCase):
         self.assertEqual(data["jobs"]["totals"]["avg_run_s"], None)
 
     def test_node_card_has_timeline_resources_models_and_versions(self):
+        """آزمون: node card has timeline resources models and versions."""
         n = mknode("gpu-1", agent="2.5", hostname="PC1", gpu="RTX 3060", comfyui=True, ollama=False, ram_total_mb=16000, ram_free_mb=4000,
                    vram_used_mb=6000, vram_total_mb=12000, ollama_models=["qwen3:8b", "llama3:8b"], audio={"speech": True, "music": False},
                    models={"packages": {"video": {"title": "ویدیو", "installed": True, "missing_mb": 0, "total_mb": 9000}},
@@ -492,6 +559,7 @@ class ReportApiTests(ReportCase):
         self.assertEqual(data["agent_versions"][0]["nodes"], ["gpu-1"])
 
     def test_stats_exclude_wait_node_placeholders_and_compute_averages(self):
+        """آزمون: stats exclude wait node placeholders and compute averages."""
         n1, n2 = mknode("n1"), mknode("n2")
         mkjob("comfy.graph", S.COMPLETED, n1, run_s=100, waited_s=10)
         mkjob("comfy.graph", S.COMPLETED, n1, run_s=300, waited_s=30)
@@ -524,6 +592,7 @@ class ReportApiTests(ReportCase):
         self.assertEqual([x["name"] for x in only["nodes"]], ["n1"])
 
     def test_date_range_filters_jobs_errors_and_logs(self):
+        """آزمون: date range filters jobs errors and logs."""
         n = mknode()
         today = timezone.now()
         mkjob("echo", S.COMPLETED, n, run_s=1)
@@ -545,6 +614,7 @@ class ReportApiTests(ReportCase):
         self.assertEqual([e["short"] for e in self.get(days=7)["errors"]], ["new"])
 
     def test_bad_ranges_are_rejected_with_a_persian_message(self):
+        """آزمون: bad ranges are rejected with a persian message."""
         today = SV.tehran_now().date()
         for params in ({"from": "2026-13-45"}, {"to": "abc"}, {"from": "۱۴۰۵/۰۸/۰۱"}, {"days": "x"}, {"days": "0"}, {"days": "91"},
                        {"from": (today - timedelta(days=120)).isoformat()}, {"from": today.isoformat(), "to": (today - timedelta(days=2)).isoformat()},
@@ -558,6 +628,7 @@ class ReportApiTests(ReportCase):
         self.assertEqual(ok["range"]["to"], today.isoformat())
 
     def test_errors_list_explains_failed_jobs_and_error_logs_but_not_info_logs(self):
+        """آزمون: errors list explains failed jobs and error logs but not info logs."""
         n = mknode()
         mkjob("comfy.graph", S.FAILED, n, error="ComfyUI execution error: CUDA out of memory")
         mkjob("voice.tts", S.FAILED, n, error="")
@@ -580,6 +651,7 @@ class ReportApiTests(ReportCase):
         self.assertEqual(data["error_groups"][0]["code"], "unknown")
 
     def test_logs_endpoint_filters_and_pages(self):
+        """آزمون: logs endpoint filters and pages."""
         a, b = mknode("a"), mknode("b")
         for i in range(7):
             ComputeNodeLog.objects.create(node=a, level="ERROR" if i % 2 == 0 else "INFO", message=f"line {i} on a")
@@ -604,6 +676,7 @@ class ReportApiTests(ReportCase):
         self.assertEqual(self.c.get("/api/v1/compute/report/logs/", {"from": "bad"}).status_code, 400)
 
     def test_downloads_in_progress_history_and_scheduled(self):
+        """آزمون: downloads in progress history and scheduled."""
         n = mknode("gpu-1", models={"running": True, "packages": {}, "progress": {
             "packages": ["video"], "bytes_done": 500, "bytes_total": 2000, "items_done": 1, "items_total": 4,
             "current": "wan2.2-14b", "current_done": 50, "current_total": 100}})
@@ -648,6 +721,7 @@ class ReportApiTests(ReportCase):
         self.assertFalse([h for h in data["history"] if h["kind"] == PARK_KIND])
 
     def test_junk_in_node_capabilities_never_breaks_the_report(self):
+        """آزمون: junk in node capabilities never breaks the report."""
         for i, caps in enumerate((
             {"ram_total_mb": "x", "ram_free_mb": [], "vram_total_mb": {"a": 1}, "ollama_models": "qwen", "audio": [1], "comfy_models": [1],
              "models": "none", "agent": {"a": 1}, "gpu": 5, "hostname": None, "code": "x"},
@@ -660,7 +734,13 @@ class ReportApiTests(ReportCase):
         self.assertEqual(self.c.get("/api/v1/compute/nodes/").status_code, 200)
 
     def test_no_n_plus_one_when_nodes_and_rows_grow(self):
+        """آزمون: no n plus one when nodes and rows grow."""
         def build(k):
+            """ساخت. (تودرتو)
+            ورودی: k.
+            اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNodeLog؛ فراخوانی‌ها: mknode،
+            RP.record_heartbeat، mkjob، objects.create.
+            """
             n = mknode(f"n{k}", ollama_models=["a"], models={"running": True, "progress": {"bytes_done": 1, "bytes_total": 2}})
             RP.record_heartbeat(n, now=timezone.now() - timedelta(minutes=5))
             mkjob("comfy.graph", S.FAILED, n, error="x")
@@ -679,6 +759,7 @@ class ReportApiTests(ReportCase):
         self.assertLess(len(big), 45)
 
     def test_retention_setting_roundtrip_through_the_existing_settings_api(self):
+        """آزمون: retention setting roundtrip through the existing settings api."""
         r = self.c.post("/api/v1/compute/settings/", {"retention_days": 45}, format="json")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(self.get()["range"]["retention_days"], 45)
@@ -689,18 +770,26 @@ class ReportApiTests(ReportCase):
 # ───────────────────────────────────────────────────────── CSV
 
 def parse_csv(response):
+    """تجزیهٔ CSV.
+    ورودی: response؛ خروجی: tuple (2 مقدار).
+    """
     raw = b"".join(response.streaming_content)
     text = raw.decode("utf-8")
     return raw, list(csv.reader(io.StringIO(text.lstrip("﻿"))))
 
 
 class CsvTests(ReportCase):
+    """گروهِ آزمون‌های «CSV» — 8 آزمون."""
     def fetch(self, **params):
+        """دریافت.
+        ورودی: **params؛ خروجی: مقدارِ r.
+        """
         r = self.c.get("/api/v1/compute/report/export.csv", params)
         self.assertEqual(r.status_code, 200, getattr(r, "content", b"")[:200])
         return r
 
     def test_csv_is_utf8_with_bom_persian_headers_and_attachment_name(self):
+        """آزمون: csv is utf8 with bom persian headers and attachment name."""
         n = mknode()
         mkjob("comfy.graph", S.FAILED, n, run_s=12.5, waited_s=2, error="CUDA out of memory")
         r = self.fetch(section="jobs", days=1)
@@ -719,6 +808,7 @@ class CsvTests(ReportCase):
         self.assertEqual(len(rows[1]), len(rows[0]))
 
     def test_every_section_downloads_and_has_a_persian_header(self):
+        """آزمون: every section downloads and has a persian header."""
         n = mknode()
         RP.record_heartbeat(n, caps={"ram_total_mb": 100, "ram_free_mb": 50}, now=timezone.now())
         mkjob("ollama.pull", S.COMPLETED, n, run_s=5, category="download", payload={"model": "m"})
@@ -733,6 +823,7 @@ class CsvTests(ReportCase):
                 self.assertEqual(len(row), len(rows[0]), section)
 
     def test_samples_and_sessions_csv_content(self):
+        """آزمون: samples and sessions csv content."""
         n = mknode("gpu-1", agent="2.5")
         RP.record_heartbeat(n, caps={"agent": "2.5", "ram_total_mb": 16000, "ram_free_mb": 4000, "gpu_util_pct": 40}, now=timezone.now())
         _, rows = parse_csv(self.fetch(section="samples", days=1))
@@ -743,6 +834,7 @@ class CsvTests(ReportCase):
         self.assertEqual((rows[1][0], rows[1][4], rows[1][5]), ("gpu-1", "بله", "2.5"))
 
     def test_formula_injection_is_neutralised(self):
+        """آزمون: formula injection is neutralised."""
         n = mknode()
         ComputeNodeLog.objects.create(node=n, level="ERROR", message="=HYPERLINK(\"http://evil\",\"x\")")
         ComputeNodeLog.objects.create(node=n, level="ERROR", message="-2+3")
@@ -752,6 +844,7 @@ class CsvTests(ReportCase):
         self.assertIn("'-2+3", msgs)
 
     def test_row_cap_adds_a_persian_truncation_note(self):
+        """آزمون: row cap adds a persian truncation note."""
         n = mknode()
         for i in range(6):
             mkjob("echo", S.COMPLETED, n, run_s=i)
@@ -765,6 +858,7 @@ class CsvTests(ReportCase):
         self.assertEqual(len(rows), 1 + 6)                       # دقیقاً سقف ⇒ یادداشت لازم نیست
 
     def test_csv_excludes_wait_node_and_respects_range_and_node(self):
+        """آزمون: csv excludes wait node and respects range and node."""
         a, b = mknode("a"), mknode("b")
         mkjob("echo", S.COMPLETED, a)
         mkjob("echo", S.COMPLETED, b)
@@ -778,12 +872,14 @@ class CsvTests(ReportCase):
         self.assertEqual(len(rows) - 1, 3)
 
     def test_bad_section_or_range_is_a_persian_400(self):
+        """آزمون: bad section or range is a persian 400."""
         for params in ({"section": "nope"}, {}, {"section": "jobs", "days": "x"}, {"section": "jobs", "from": "zzz"}):
             r = self.c.get("/api/v1/compute/report/export.csv", params)
             self.assertEqual(r.status_code, 400, params)
             self.assertRegex(str(r.json()), PERSIAN)
 
     def test_csv_log_export_honours_the_log_filters(self):
+        """آزمون: csv log export honours the log filters."""
         n = mknode()
         ComputeNodeLog.objects.create(node=n, level="ERROR", message="alpha failure")
         ComputeNodeLog.objects.create(node=n, level="INFO", message="alpha ok")

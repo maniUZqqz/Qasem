@@ -1,3 +1,11 @@
+"""مسیرهای HTTP اپِ «jobs» (پیشوند: /api/v1/): 9 مسیر؛ هر مسیر به یک نما در views.py وصل است.
+نمونه: jobs/، jobs/<int:pk>/، jobs/<int:pk>/cancel/، jobs/<int:pk>/retry/،
+jobs/<int:pk>/approve/، jobs/<int:pk>/reject/.
+
+نقشهٔ فایل (خودکار):
+وابسته به: jobs.stream، jobs.views، jobs.views_approval
+"""
+
 from django.urls import path
 
 from .views import JobCancelView, JobDetailView, JobListView, JobRetryView

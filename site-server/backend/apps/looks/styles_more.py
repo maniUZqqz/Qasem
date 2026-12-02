@@ -7,6 +7,9 @@ Every look is described by generic visual traits only. No studio, franchise, art
 (tests/test_styles.py scans for them); names people search by ("ghibli", "lego", "ps2" ...) live in `aliases.py`, which is search-only and never reaches a prompt.
 Fields: see `style_base.mk` (s = suitability letters i/v/c, g = generation hints, neg = replaces the family negative prompt).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: looks.style_base
+# توسط: looks.builtin_styles
 from __future__ import annotations
 
 from .style_base import GRAPHIC, HERO, NEG, NEG_BASE_TEXT_OK, PUPPET, STILL, gen, mk

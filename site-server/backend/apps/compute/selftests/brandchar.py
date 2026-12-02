@@ -5,6 +5,8 @@
   * ``brandchar_render`` (روی گره، کارتی): یک کارِ واقعیِ کوچکِ ``brandchar.render`` (FLUX روی ComfyUI، img2img از روی استیکرِ شخصیت). قبول = تصویرِ سالم + سنجشِ ثبات روی خروجی انجام شد
     (رنگ‌های امضا و سیلوئت؛ نتیجه «پرچم» است و در گزارش می‌آید). گرهٔ خاموش ⇒ کار در صفِ ماندگار می‌ماند و با روشن‌شدنِ گره خودکار اجرا می‌شود.
 اگر این نسخه `apps.brandchar` را ندارد، چیزی ثبت نمی‌شود و هیچ خطایی نمی‌آید."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: brandchar، brandchar.selftest
 from __future__ import annotations
 
 import io
@@ -18,6 +20,10 @@ from . import SelfTest, Spec, Verdict, caps_ok, register
 
 
 def virtual(ctx) -> Verdict:
+    """مجازی.
+    ورودی: ctx؛ خروجی: Verdict.
+    فراخوانی‌ها: _bc.run_engine، Verdict.failed، Verdict.passed.
+    """
     res = _bc.run_engine()
     if res["ok"]:
         return Verdict.passed("%d سبک × %d ژست × %d اندازه = %d تصویر روی پردازنده (%s ثانیه): شخصیت همه‌جا دیده شد و همهٔ رنگ‌های امضا بود؛ بدونِ GPU و بدونِ هوش مصنوعی"
@@ -27,6 +33,10 @@ def virtual(ctx) -> Verdict:
 
 
 def available(node):
+    """در دسترس.
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: caps_ok.
+    """
     ok, why = caps_ok(node, "comfyui", why="ComfyUI روی این سرور نیست و عامل هم نمی‌تواند روشنش کند")
     if not ok:
         return ok, why
@@ -41,11 +51,19 @@ def available(node):
 
 
 def build(ctx):
+    """ساخت.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     s = _bc.node_spec()
     return Spec("brandchar.render", s["payload"], files=s["files"], timeout_s=2400)
 
 
 def check(ctx, job):
+    """بررسی.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed.
+    فراخوانی‌ها: ctx.read_output، _bc.check_node_image، Verdict.failed، Verdict.passed،
+    job.outputs.
+    """
     outs = [o for o in job.outputs() if str(o.get("name", "")).lower().endswith((".png", ".jpg", ".jpeg", ".webp"))]
     if not outs:
         return Verdict.failed("گره تصویری برنگرداند (خروجی‌ها: %s)" % ", ".join(o.get("name", "?") for o in job.outputs()))

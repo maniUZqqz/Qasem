@@ -1,4 +1,8 @@
 """دورِ ۸: حذفِ پس‌زمینه با چند مدل — وضعیتِ مدل‌ها، اجرا و مقایسه از راهِ صفِ ماندگار، نتیجه به کتابخانه. بی شبکه، بی دانلود."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: MattingStatusTests، MattingRunTests
+# وابسته به: compute، compute.models، compute.services، photoedit.matting، photoedit.matting_nodes، photoedit.models،
+# photoedit.tests و 1 مورد دیگر
 import json
 from datetime import timedelta
 from unittest import mock
@@ -19,6 +23,10 @@ from .tests import ApiTestBase, photo
 
 
 def matting_node(online=True, models=None, **caps):
+    """گرهٔ جداسازی پس‌زمینه.
+    ورودی: online = True، models = None، **caps؛ خروجی: نتیجهٔ create.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNode؛ فراخوانی‌ها: objects.create.
+    """
     return ComputeNode.objects.create(
         name="gpu-mat", last_seen=timezone.now() if online else timezone.now() - timedelta(hours=2),
         capabilities={"photo": True, "photo_matting": True, "matting_models": models or {},
@@ -26,7 +34,9 @@ def matting_node(online=True, models=None, **caps):
 
 
 class MattingStatusTests(ApiTestBase):
+    """گروهِ آزمون‌های «وضعیتِ جداسازی پس‌زمینه» — 2 آزمون."""
     def test_no_node_means_waiting_for_download_and_rvm_ready(self):
+        """آزمون: no node means waiting for download and rvm ready."""
         with mock.patch.object(matting, "available", return_value=True):
             j = self.api.get(f"{self.base}/matting/").json()
         rows = {m["id"]: m for m in j["models"]}
@@ -39,6 +49,7 @@ class MattingStatusTests(ApiTestBase):
         self.assertEqual(j["default"], "rvm")
 
     def test_node_report_installed_downloading_failed(self):
+        """آزمون: node report installed downloading failed."""
         matting_node(models={"u2netp": {"state": "installed", "size_mb": 5}, "isnet": {"state": "downloading", "progress": 0.4},
                              "birefnet-lite": {"state": "failed", "error": "disk full"}},
                      matting_runtime={"ok": True, "providers": ["CPUExecutionProvider"], "message": ""})
@@ -54,17 +65,25 @@ class MattingStatusTests(ApiTestBase):
 
 
 class MattingRunTests(ApiTestBase):
+    """گروهِ آزمون‌های «اجرای جداسازی پس‌زمینه» — 5 آزمون."""
     def _alpha(self, img, passes=3):
+        """آلفا. (داخلی)
+        ورودی: img، passes = 3؛ خروجی: مقدارِ a.
+        """
         a = np.zeros((img.height, img.width), np.float32)
         a[img.height // 4:3 * img.height // 4, img.width // 4:3 * img.width // 4] = 1.0
         return a
 
     def run_models(self, models, aid=None):
+        """اجرای مدل‌ها.
+        ورودی: models، aid = None؛ خروجی: tuple (2 مقدار).
+        """
         aid = aid or self.upload(photo(seed=21))[0]
         r = self.api.post(f"{self.base}/matting/run/", {"asset": aid, "models": models}, format="json")
         return aid, r
 
     def test_compare_runs_site_now_and_queues_node_models_durably(self):
+        """آزمون: compare runs site now and queues node models durably."""
         matting_node(online=False, models={"u2netp": {"state": "installed"}})
         with mock.patch.object(matting, "alpha", side_effect=self._alpha), mock.patch.object(matting, "available", return_value=True):
             aid, r = self.run_models(["rvm", "u2netp", "isnet", "birefnet-lite"])
@@ -90,6 +109,7 @@ class MattingRunTests(ApiTestBase):
         self.assertFalse(got["node_online"])
 
     def test_node_finishes_one_model_then_result_is_served_and_importable(self):
+        """آزمون: node finishes one model then result is served and importable."""
         node = matting_node(models={"isnet": {"state": "installed"}})
         aid, r = self.run_models(["isnet"])
         job_row = r.json()["jobs"][0]
@@ -113,6 +133,7 @@ class MattingRunTests(ApiTestBase):
         self.assertIn("isnet", ap.json()["asset"]["title"])
 
     def test_unknown_model_and_no_registered_node_are_reported_not_fatal(self):
+        """آزمون: unknown model and no registered node are reported not fatal."""
         aid, r = self.run_models(["rvm-x", "isnet"])
         self.assertEqual(r.status_code, 201, r.content)
         j = r.json()
@@ -122,6 +143,7 @@ class MattingRunTests(ApiTestBase):
         self.assertEqual(self.api.post(f"{self.base}/matting/run/", {"asset": 999999, "models": ["rvm"]}, format="json").status_code, 404)
 
     def test_site_model_failure_message_when_model_is_missing(self):
+        """آزمون: site model failure message when model is missing."""
         with mock.patch.object(matting, "alpha", return_value=None):
             aid, r = self.run_models(["rvm"])
         row = r.json()["jobs"][0]
@@ -130,6 +152,7 @@ class MattingRunTests(ApiTestBase):
         self.assertEqual(self.api.get(f"{self.base}/matting/site/{aid}/").status_code, 404)
 
     def test_other_users_store_cannot_see_results(self):
+        """آزمون: other users store cannot see results."""
         node = matting_node(models={"isnet": {"state": "installed"}})
         aid, r = self.run_models(["isnet"])
         uid = r.json()["jobs"][0]["uid"]

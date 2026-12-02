@@ -5,6 +5,11 @@
     POST stores/<id>/photo-editor/multi/processor/      {assets, sizes:[{w,h}], fmt, quality, fit, no_upscale} ⇒ فایلِ zip
     POST stores/<id>/photo-editor/multi/action/         {preset, asset} ⇒ {asset}   (برای چند عکس: مرورگر عکس‌به‌عکس صدا می‌زند)
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: ContactSheetView، MergeView، ProcessorView، ActionRunView، SelectAutoView، LutApplyView، MatchColorView
+# وابسته به: photoedit.colortools، photoedit.models، photoedit.multi، photoedit.ops، photoedit.services،
+# photoedit.views، stores و 1 مورد دیگر
+# توسط: photoedit.urls
 from __future__ import annotations
 
 from urllib.parse import quote
@@ -24,6 +29,9 @@ from .views import _asset, _err, _not_found
 
 
 def _int(v, default: int) -> int:
+    """عدد صحیح. (داخلی)
+    ورودی: v، default: int؛ خروجی: int.
+    """
     try:
         return int(v)
     except (TypeError, ValueError):
@@ -31,9 +39,18 @@ def _int(v, default: int) -> int:
 
 
 class ContactSheetView(APIView):
+    """نمای API «برگهٔ تماس»؛ مسیر:
+    /api/v1/stores/<int:store_id>/photo-editor/multi/contact-sheet/؛ متدها: POST؛ دسترسی:
+    IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/multi/contact-sheet/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، Response، multi.contact_sheet، _int، _err،
+        services.asset_dict.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         d = request.data
         try:
@@ -46,9 +63,16 @@ class ContactSheetView(APIView):
 
 
 class MergeView(APIView):
+    """نمای API «ادغام»؛ مسیر: /api/v1/stores/<int:store_id>/photo-editor/multi/merge/؛ متدها:
+    POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/multi/merge/.
+        خروجی: نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، Response، _err، fn، services.asset_dict.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         kind = str(request.data.get("kind") or "")
         fn = {"hdr": multi.hdr_merge, "panorama": multi.panorama}.get(kind)
@@ -64,9 +88,16 @@ class MergeView(APIView):
 
 
 class ProcessorView(APIView):
+    """نمای API «پردازنده»؛ مسیر: /api/v1/stores/<int:store_id>/photo-editor/multi/processor/؛
+    متدها: POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/multi/processor/.
+        خروجی: نتیجهٔ _err | مقدارِ resp.
+        فراخوانی‌ها: access.get_store، HttpResponse، multi.processor_zip، _int، _err، quote.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         d = request.data
         try:
@@ -85,9 +116,17 @@ class ProcessorView(APIView):
 
 
 class ActionRunView(APIView):
+    """نمای API «اجرای کنش»؛ مسیر: /api/v1/stores/<int:store_id>/photo-editor/multi/action/؛ متدها:
+    POST؛ دسترسی: IsAuthenticated.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/multi/action/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        مدل‌ها: PhotoPreset؛ فراخوانی‌ها: access.get_store، _asset، Response، _not_found، _err،
+        multi.run_action.
+        """
         store = access.get_store(request.user, store_id, access.CONTENT)
         asset = _asset(store, request.data.get("asset"))
         if asset is None:
@@ -107,6 +146,9 @@ class ActionRunView(APIView):
 # ───────────────────────────── ابزارهای رنگ و انتخابِ خودکار (colortools)
 
 def _float(v, default: float) -> float:
+    """تابعِ «float». (داخلی)
+    ورودی: v، default: float؛ خروجی: float.
+    """
     try:
         return float(v)
     except (TypeError, ValueError):
@@ -118,6 +160,11 @@ class SelectAutoView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/select/auto/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | مقدارِ resp.
+        فراخوانی‌ها: access.get_store، _asset، HttpResponse، _not_found، colortools.mask_bytes،
+        services.preview_source.
+        """
         from . import colortools
 
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
@@ -134,6 +181,11 @@ class SelectAutoView(APIView):
 
 
 def _full_source(asset):
+    """منبعِ کامل. (داخلی)
+    ورودی: asset؛ خروجی: مقدارِ img.
+    خطا: services.PhotoError؛ فراخوانی‌ها: img.thumbnail، ops.load، services.abs_path،
+    services.PhotoError.
+    """
     from PIL import Image as _I
 
     from . import ops
@@ -152,6 +204,11 @@ class LutApplyView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/color/lut/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، _asset، Response، _not_found، _err،
+        colortools.parse_cube.
+        """
         from . import colortools, multi
 
         store = access.get_store(request.user, store_id, access.CONTENT)
@@ -179,6 +236,11 @@ class MatchColorView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/photo-editor/color/match/.
+        خروجی: نتیجهٔ _not_found | نتیجهٔ _err | Response.
+        فراخوانی‌ها: access.get_store، _asset، Response، _not_found، _err،
+        colortools.match_color.
+        """
         from . import colortools, multi
 
         store = access.get_store(request.user, store_id, access.CONTENT)

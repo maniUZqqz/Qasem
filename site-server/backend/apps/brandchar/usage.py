@@ -10,6 +10,13 @@
 * ``site_hero``    — بلوکِ «سربرگِ شخصیتِ برند» در سایت‌ساز.
 * ``director``     — ابزارِ «شخصیتِ برند» در کارگردانِ ویدیو (استیکرِ ورودی/اشاره/تأیید روی ویدیو).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: summary، recent، motion_sources، motion_scene، thumbnail_subject، inbox_card، site_hero، director_overlay
+# و 1 مورد دیگر
+# وابسته به: brandchar.inject، brandchar.models، brandchar.persona، brandchar.services، mascot.engine،
+# mascot.engine.poses، photoedit و 4 مورد دیگر
+# توسط: brandchar.services، brandchar.views، motion.views، services.editing.director.tools
+# آزمون‌ها: motion.tests_refs
 from __future__ import annotations
 
 from django.db.models import Count
@@ -38,6 +45,10 @@ MOTION_ACTIONS = {
 
 
 def summary(store) -> dict:
+    """خلاصه.
+    ورودی: store؛ خروجی: dict.
+    مدل‌ها: UsageEvent؛ فراخوانی‌ها: inject.persona_row.
+    """
     counts = {r["surface"]: r["n"] for r in UsageEvent.objects.filter(store=store).values("surface").annotate(n=Count("id"))}
     rows = [{"key": k, "fa": v["fa"], "about": v["about"], "page": v["page"].replace("{id}", str(store.pk)), "count": counts.get(k, 0)} for k, v in SURFACES.items()]
     persona_on = inject.persona_row(store) is not None
@@ -46,6 +57,9 @@ def summary(store) -> dict:
 
 
 def recent(store, limit: int = 30) -> list[dict]:
+    """اخیر.
+    ورودی: store، limit: int = 30؛ خروجی: list[dict].
+    """
     return [{"id": e.pk, "surface": e.surface, "surface_fa": SURFACES.get(e.surface, {}).get("fa", e.surface), "ref": e.ref, "meta": e.meta, "created_at": e.created_at,
              "character": e.character_id} for e in UsageEvent.objects.filter(store=store).order_by("-id")[:limit]]
 
@@ -69,6 +83,11 @@ def motion_sources(store, limit: int = 40) -> list[dict]:
 
 
 def _sticker(c: BrandCharacter, user, pose: str, *, crop: str = "full", expression: str = "happy", prop: str = "none"):
+    """استیکر. (داخلی)
+    ورودی: c: BrandCharacter، user، pose: str، crop: str = «full»، expression: str = «happy»،
+    prop: str = «none»؛ خروجی: مقدارِ row.
+    فراخوانی‌ها: S.render_sticker.
+    """
     from . import services as S
 
     row, _cached = S.render_sticker(c, user, {"pose": pose, "expression": expression, "crop": crop, "prop": prop})
@@ -76,6 +95,10 @@ def _sticker(c: BrandCharacter, user, pose: str, *, crop: str = "full", expressi
 
 
 def _ref(row) -> str:
+    """مرجع. (داخلی)
+    ورودی: row؛ خروجی: str.
+    برمی‌گرداند: f'photo:{row.asset_id}'
+    """
     return f"photo:{row.asset_id}"
 
 
@@ -97,6 +120,11 @@ def motion_scene(c: BrandCharacter, user, *, action: str = "wave", text: str = "
 
 
 def thumbnail_subject(c: BrandCharacter, user, pose: str = "thumbs_up", expression: str = "happy") -> dict:
+    """سوژهٔ تصویر بندانگشتی.
+    ورودی: c: BrandCharacter، user، pose: str = «thumbs_up»، expression: str = «happy»؛ خروجی:
+    dict.
+    فراخوانی‌ها: _sticker، S.log_use، S.persona_data، photo.media_url.
+    """
     from . import services as S
 
     if pose not in poses.POSES:

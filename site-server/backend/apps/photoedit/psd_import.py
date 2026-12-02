@@ -3,6 +3,10 @@
 * بوم حداکثر ۲۰۴۸ پیکسل در ضلعِ بلند (بزرگ‌تر کوچک می‌شود)؛ هر لایه روی بومِ کامل (مثلِ لایهٔ نقاشی) با نام، شفافیت، حالتِ ترکیب و پنهان‌بودن.
 * بی لایه یا لایه‌ها ناخواندنی ⇒ تصویرِ ترکیبیِ فایل به‌عنوانِ عکس (با یادداشت).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: import_psd، merged_array
+# وابسته به: photoedit.psd_read، photoedit.services
+# توسط: photoedit.views_matting
 from __future__ import annotations
 
 import io
@@ -19,6 +23,9 @@ MAX_SIDE = 2048
 
 
 def _png(img: Image.Image) -> bytes:
+    """تابعِ «png». (داخلی)
+    ورودی: img: Image.Image؛ خروجی: bytes.
+    """
     buf = io.BytesIO()
     img.save(buf, "PNG", compress_level=4)
     return buf.getvalue()
@@ -36,6 +43,11 @@ def import_psd(store, user, raw: bytes, title: str = "") -> dict:
         notes.append(f"بوم از {W}×{H} به {size[0]}×{size[1]} کوچک شد")
 
     def upload(img: Image.Image, ttl: str):
+        """آپلود. (تودرتو)
+        ورودی: img: Image.Image، ttl: str؛ خروجی: نتیجهٔ add_upload.
+        برمی‌گرداند: services.add_upload (store, user, SimpleUploadedFile ('psd.png', _png
+        (img), content_type='image/png'), ttl)
+        """
         return services.add_upload(store, user, SimpleUploadedFile("psd.png", _png(img), content_type="image/png"), ttl)
 
     if not doc.layers:
@@ -77,4 +89,8 @@ def _paste_clipped(canvas: Image.Image, im: Image.Image, x: int, y: int) -> None
 
 
 def merged_array(img: Image.Image) -> np.ndarray:
+    """آرایهٔ ادغام‌شده.
+    ورودی: img: Image.Image؛ خروجی: np.ndarray.
+    برمی‌گرداند: np.asarray (img.convert ('RGB'))
+    """
     return np.asarray(img.convert("RGB"))

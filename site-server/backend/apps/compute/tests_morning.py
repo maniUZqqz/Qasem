@@ -3,6 +3,10 @@
 با نصبِ در حالِ انجام برمی‌گردد ⇒ یک اجرای آزمونِ پذیرش برای نسخهٔ تازه ساخته می‌شود ⇒ کارهایی که ویژگی‌شان هنوز نصب می‌شود منتظر می‌مانند و بقیه
 کار می‌گیرند ⇒ با پایانِ نصب کارهای منتظر (موشن، سه‌بعدی، رونویسی، آباگرام) خودشان می‌روند ⇒ کارهای «منتظرِ روشن شدنِ گره» بیدار می‌شوند.
 (نسخهٔ سرتاسریِ همین با عاملِ واقعی: tests_e2e_node.py، اختیاری.)  و آزمون‌های پذیرشِ ویرایشگرِ عکس (selftests/photo_edit.py)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: OwnersMorningTests، PhotoSelfTestTests
+# وابسته به: compute.autopilot، compute.commands، compute.models، compute.park، compute.readiness، compute.selftests،
+# compute.selftests.bootstrap و 5 مورد دیگر
 import io
 import json
 import os
@@ -42,6 +46,7 @@ class OwnersMorningTests(_Base):
     """The beat task of every minute is autopilot.tick(); the node's side is the real HTTP API (heartbeat / claim)."""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         super().setUp()
         ComputeNode.objects.all().delete()
         self.node = ComputeNode.objects.create(name="morning", capabilities=dict(OLD_CAPS), last_seen=timezone.now())
@@ -49,6 +54,10 @@ class OwnersMorningTests(_Base):
         self.auth = {"HTTP_AUTHORIZATION": "Node " + self.node.token}
 
     def heartbeat(self, caps):
+        """ضربان.
+        ورودی: caps؛ خروجی: نتیجهٔ json.
+        فراخوانی‌ها: api.post، node.refresh_from_db، res.json.
+        """
         res = self.api.post("/api/v1/compute/heartbeat/", caps, format="json", **self.auth)
         self.assertEqual(res.status_code, 200, res.content[:300])
         self.node.refresh_from_db()
@@ -67,6 +76,9 @@ class OwnersMorningTests(_Base):
         return kinds
 
     def new_caps(self, **over):
+        """توانایی‌های جدید.
+        ورودی: **over؛ خروجی: مقدارِ caps.
+        """
         caps = {"agent": LATEST["version"], "commands": list(C.ACTIONS), "kinds": list(NEW_KINDS), "code": {"version": LATEST["version"], "id": LATEST["id"][:16]},
                 "started_at": int(timezone.now().timestamp()), "hostname": "DESKTOP-EAFBTGQ", "slots": 1, "comfyui": True, "photo": True, "ollama": True,
                 "gpu": "NVIDIA GeForce RTX 3060, 12288 MiB", "ffmpeg": True, "auto_switch": True, "startable": {"ollama": True, "comfyui": True, "photo": True},
@@ -78,12 +90,17 @@ class OwnersMorningTests(_Base):
         return caps
 
     def queue_parked_work(self):
+        """کارِ پارک‌شدهٔ صف.
+        خروجی: مقدارِ out.
+        فراخوانی‌ها: self.job.
+        """
         out = {}
         for kind in ("echo", "photo.edit", "comfy.profile", "motion.render", "up3d.render", "asr.transcribe", "ig.scrape"):
             out[kind] = self.job(kind, payload={"parked": kind})
         return out
 
     def test_the_whole_morning_at_the_site_boundary(self):
+        """آزمون: the whole morning at the site boundary."""
         jobs = self.queue_parked_work()
         self.assertTrue(self.node.online)
 
@@ -149,6 +166,7 @@ class OwnersMorningTests(_Base):
         self.assertFalse(ComputeJob.objects.filter(kind=park.PARK_KIND, state="QUEUED").exists())
 
     def test_the_download_window_is_part_of_what_the_site_tells_the_node(self):
+        """آزمون: the download window is part of what the site tells the node."""
         ComputeSettings.objects.update_or_create(pk=1, defaults={"download_mode": "window", "download_window": "02:00-07:00"})
         res = self.heartbeat(self.new_caps())
         self.assertEqual(res["downloads"]["mode"], "window")
@@ -157,6 +175,7 @@ class OwnersMorningTests(_Base):
         self.assertEqual(self.heartbeat(self.new_caps())["downloads"]["mode"], "now")
 
     def test_the_readiness_report_names_what_waits_for_what(self):
+        """آزمون: the readiness report names what waits for what."""
         self.queue_parked_work()
         rows = {r["key"]: r for r in readiness.node_rows(self.node)}
         self.assertEqual(rows["node_agent"]["state"], "info")
@@ -178,6 +197,7 @@ class PhotoSelfTestTests(_Base):
     drive = SelfTestRunTests.drive
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         super().setUp()
         self.node.capabilities.update({"photo": True, "kinds": self.node.capabilities["kinds"] + ["photo.analyze"], "bootstrap": {
             "summary": {"ready": 1}, "blocked_kinds": {}, "features": {}}})
@@ -185,18 +205,31 @@ class PhotoSelfTestTests(_Base):
 
     @staticmethod
     def picture(flat=False):
+        """تصویر. (static)
+        ورودی: flat = False؛ خروجی: نتیجهٔ getvalue.
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: io.BytesIO، save، b.getvalue، Image.new،
+        Image.frombytes، os.urandom.
+        """
         from PIL import Image
         b = io.BytesIO()
         (Image.new("RGB", (128, 128), (200, 30, 30)) if flat else Image.frombytes("RGB", (128, 128), os.urandom(128 * 128 * 3))).save(b, "PNG")
         return b.getvalue()
 
     def run_photo(self, handler):
+        """اجرای عکس.
+        ورودی: handler؛ خروجی: dict.
+        """
         run = runner.start_run(self.node, "manual", only=["photo_edit", "photo_analyze"])
         run = self.drive(run, handler)
         return {r.key: r for r in run.results.all()}
 
     def test_a_working_photo_service_passes_both(self):
+        """آزمون: a working photo service passes both."""
         def good(job):
+            """متدِ «good». (تودرتو)
+            ورودی: job؛ خروجی: tuple (2 مقدار).
+            فراخوانی‌ها: self.picture.
+            """
             if job.kind == "photo.edit":
                 self.assertEqual(job.payload["recipe"]["output"]["format"], "png")
                 return {"selftest-edited.png": self.picture()}, {}
@@ -206,7 +239,11 @@ class PhotoSelfTestTests(_Base):
         self.assertIn("128×128", rows["photo_edit"].detail)
 
     def test_an_empty_or_flat_picture_and_an_empty_analysis_fail_with_the_reason(self):
+        """آزمون: an empty or flat picture and an empty analysis fail with the reason."""
         def bad(job):
+            """بد. (تودرتو)
+            ورودی: job؛ خروجی: tuple (2 مقدار).
+            """
             if job.kind == "photo.edit":
                 return {"selftest-edited.png": self.picture(flat=True)}, {}
             return {"analyze.json": b"{}"}, {}
@@ -216,11 +253,13 @@ class PhotoSelfTestTests(_Base):
         self.assertEqual(rows["photo_analyze"].state, "FAILED")
 
     def test_no_picture_at_all_is_a_failure(self):
+        """آزمون: no picture at all is a failure."""
         rows = self.run_photo(lambda job: ({"note.txt": b"x"} if job.kind == "photo.edit" else {"analyze.json": b"{\"a\": 1}"}, {}))
         self.assertEqual(rows["photo_edit"].state, "FAILED")
         self.assertIn("هیچ تصویری", rows["photo_edit"].detail)
 
     def test_a_node_without_the_photo_service_is_skipped_not_failed(self):
+        """آزمون: a node without the photo service is skipped not failed."""
         self.node.capabilities.update({"photo": False, "startable": {}})
         self.node.save()
         run = runner.start_run(self.node, "manual", only=["photo_edit"])
@@ -230,6 +269,7 @@ class PhotoSelfTestTests(_Base):
         self.assertIn("ویرایشگرِ عکس", row.detail)
 
     def test_only_the_analysis_is_optional(self):
+        """آزمون: only the analysis is optional."""
         from .selftests import REGISTRY, load_all
         load_all()
         self.assertFalse(REGISTRY["photo_edit"].optional)

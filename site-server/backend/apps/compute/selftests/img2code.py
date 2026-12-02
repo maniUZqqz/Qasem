@@ -5,6 +5,8 @@
 یک صفحهٔ کوچک ⇒ تبدیل در پردازهٔ جدا ⇒ یک صفحهٔ دارای هیرویِ گرادیان (CSS، نه تصویر) ⇒ یک صفحهٔ فارسیِ ریز (OCR + واژه‌نامه) ⇒ نمایش و سنجش در مرورگر ⇒ سندِ سایت‌ساز. قبول = همهٔ مرحله‌ها. اگر پیش‌نیازی (mv2code، Tesseract، مرورگر) نصب نباشد دلیلِ دقیق
 در گزارش می‌آید. اگر اپِ `apps.img2code` در این نسخه نیست، چیزی ثبت نمی‌شود و هیچ خطایی نمی‌آید.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: img2code، img2code.selftest
 try:  # pragma: no cover — بسته به این‌که وصلهٔ «تصویر به کد» اعمال شده باشد
     from apps.img2code import selftest as _i2c
 except Exception:  # noqa: BLE001
@@ -14,6 +16,10 @@ from . import SelfTest, Verdict, register
 
 
 def virtual(ctx) -> Verdict:
+    """مجازی.
+    ورودی: ctx؛ خروجی: Verdict.
+    فراخوانی‌ها: _i2c.run_engine، Verdict.failed، Verdict.passed.
+    """
     res = _i2c.run_engine()
     detail = "؛ ".join("%s: %s" % (s["name"], "قبول" if s["ok"] else "رد (%s)" % s["detail"]) for s in res["steps"])
     if res["ok"]:

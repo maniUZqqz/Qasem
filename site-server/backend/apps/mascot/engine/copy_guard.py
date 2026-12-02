@@ -5,6 +5,11 @@
   * ``suggested_lines`` فقط جمله‌های بی‌ادعا می‌دهد: چند جملهٔ عمومی + (برای فروشگاه‌هایی که واقعیت‌هایشان در مستندات هست) جمله‌های تأییدشده با منبعشان.
 هیچ قیمت، آمار، نتیجه، نظرِ مشتری یا وعدهٔ پزشکی ساخته نمی‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: check_text، message_fa، suggested_lines
+# توسط: brandchar.persona، brandchar.services، brandchar.templates، mascot.management.commands.mascot_demo،
+# mascot.services
+# آزمون‌ها: brandchar.tests_api، brandchar.tests_fixes، brandchar.tests_persona، mascot.tests_api و 1 مورد دیگر
 from __future__ import annotations
 
 import re
@@ -42,6 +47,9 @@ def check_text(text: str) -> list[dict]:
 
 
 def message_fa(found: list[dict]) -> str:
+    """پیام (فارسی).
+    ورودی: found: list[dict]؛ خروجی: str.
+    """
     labels = "، ".join(f"«{f['label_fa']}»" for f in found)
     return (f"متن شاملِ {labels} است. شخصیتِ برند فقط چیزی را می‌گوید که خودتان تأیید کرده‌اید؛ قیمت، آمار، وعدهٔ نتیجه، نظرِ مشتری و ادعای پزشکی را بردارید، "
             "یا اگر منبعش را دارید «این ادعا را خودم تأیید کرده‌ام» را بزنید.")

@@ -1,3 +1,14 @@
+"""مسیرهای HTTP اپِ «brandchar» (پیشوند: /api/v1/): 43 مسیر؛ هر مسیر به یک نما در views.py وصل است.
+نمونه: stores/<int:store_id>/brand-character/، stores/<int:store_id>/brand-character/node/،
+stores/<int:store_id>/brand-character/persona/،
+stores/<int:store_id>/brand-character/persona/draft/،
+stores/<int:store_id>/brand-character/persona/lock/،
+stores/<int:store_id>/brand-character/persona/unlock/.
+
+نقشهٔ فایل (خودکار):
+وابسته به: brandchar.views
+"""
+
 from django.urls import path
 
 from . import views as v

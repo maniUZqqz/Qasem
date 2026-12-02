@@ -10,6 +10,13 @@
 
 هیچ‌چیزِ این فایل شبکه نمی‌خواهد مگر انتخابِ صدای Edge/ASR ِ گره که اختیاری‌اند؛ بی‌گره و بی‌اینترنت Piper + برآورد + موسیقیِ آغازینِ سامانه کار می‌کند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: SoundError، AudioPending، duration_of، auto_narration، narration_texts، auto_voice، default_synth،
+# regroup_cues، speech_bounds، cut_clip و 15 مورد دیگر
+# وابسته به: ai.models، motion.specs، motion.timeline، services.audio، services.audio.engines،
+# services.audio.node_audio، services.audio.pronounce و 7 مورد دیگر
+# توسط: motion.pipeline، motion.plans، motion.services
+# آزمون‌ها: compute.selftests.motion_audio، motion.tests_e2e2، motion.tests_fix، motion.tests_sound و 2 مورد دیگر
 from __future__ import annotations
 
 import json
@@ -43,6 +50,10 @@ class AudioPending(SoundError):
 
 
 def _ffmpeg() -> str:
+    """تابعِ «ffmpeg». (داخلی)
+    خروجی: str.
+    فراخوانی‌ها: shutil.which.
+    """
     try:
         from services.video.ffmpeg import FFMPEG
 
@@ -52,6 +63,11 @@ def _ffmpeg() -> str:
 
 
 def _ff(args: list, timeout: int = 300) -> subprocess.CompletedProcess:
+    """تابعِ «ff». (داخلی)
+    ورودی: args: list، timeout: int = 300؛ خروجی: subprocess.CompletedProcess.
+    اثر: اجرای برنامهٔ بیرونی؛ خطا: SoundError؛ فراخوانی‌ها: subprocess.run، SoundError،
+    _ffmpeg.
+    """
     p = subprocess.run([_ffmpeg(), "-hide_banner", "-y", *map(str, args)], capture_output=True, text=True, timeout=timeout)
     if p.returncode != 0:
         raise SoundError("ffmpeg ناموفق بود: " + (p.stderr or "")[-300:])
@@ -59,11 +75,18 @@ def _ff(args: list, timeout: int = 300) -> subprocess.CompletedProcess:
 
 
 def _ffprobe() -> str:
+    """تابعِ «ffprobe». (داخلی)
+    خروجی: str.
+    """
     sib = Path(_ffmpeg()).with_name("ffprobe")
     return str(sib) if sib.is_file() else (shutil.which("ffprobe") or "ffprobe")
 
 
 def duration_of(path) -> float:
+    """مدت.
+    ورودی: path؛ خروجی: float.
+    اثر: اجرای برنامهٔ بیرونی؛ فراخوانی‌ها: subprocess.run، _ffprobe.
+    """
     p = subprocess.run([_ffprobe(), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)], capture_output=True, text=True, timeout=60)
     try:
         return float(p.stdout.strip() or 0)
@@ -74,6 +97,9 @@ def duration_of(path) -> float:
 # ───────────────────────────────────────────── متنِ گفتار
 
 def _join_fa(parts: list) -> str:
+    """پیوستنِ فارسی. (داخلی)
+    ورودی: parts: list؛ خروجی: str.
+    """
     parts = [p.strip().rstrip(".،!؟") for p in parts if p and p.strip()]
     return "، ".join(parts)
 
@@ -117,6 +143,10 @@ def auto_narration(sc: dict) -> str:
 
 
 def narration_texts(spec: dict) -> list:
+    """متن‌های روایت.
+    ورودی: spec: dict؛ خروجی: list.
+    فراخوانی‌ها: auto_narration.
+    """
     voice = (spec.get("audio") or {}).get("voice")
     out = []
     for sc in spec["scenes"]:
@@ -218,6 +248,10 @@ def _edge_with_cues(voice: str, text: str, out: Path, store=None) -> dict | None
         text = written
 
     async def go():
+        """تابعِ «go». (تودرتو، async)
+        خروجی: tuple (2 مقدار).
+        فراخوانی‌ها: comm.stream، edge_tts.Communicate.
+        """
         comm = edge_tts.Communicate(text, voice, boundary="WordBoundary") if "boundary" in edge_tts.Communicate.__init__.__code__.co_varnames else edge_tts.Communicate(text, voice)
         words, audio = [], bytearray()
         async for ch in comm.stream():
@@ -377,6 +411,9 @@ def word_cues(text: str, clip: Path, seconds: float, *, store=None, asr=None, gi
     fn = asr
     if fn is None:
         def fn(path):  # noqa: E306
+            """تابع. (تودرتو)
+            ورودی: path.
+            """
             from services.editing import captions
 
             return captions.transcribe_wav(path, store=store, timeout_s=90)["words"]
@@ -449,12 +486,20 @@ def snap_durations(spec: dict, beats: list, minimum: list) -> list:
 # ───────────────────────────────────────────── افکتِ صوتیِ ساختهٔ خودِ سامانه (numpy؛ بدونِ هیچ نمونهٔ بیرونی)
 
 def synth_sfx(kind: str, path: Path, level_db: float = -14.0) -> Path:
+    """افکت صوتیِ ساخت.
+    ورودی: kind: str، path: Path، level_db: float = -14.0؛ خروجی: Path.
+    فراخوانی‌ها: random.default_rng، np.repeat، w.setnchannels، w.setsampwidth، w.setframerate،
+    w.writeframes.
+    """
     import numpy as np
 
     sr = SR
     rng = np.random.default_rng({"whoosh": 1, "pop": 2, "tick": 3, "hit": 4, "rise": 5}.get(kind, 0))
 
     def env(n, a, d):
+        """محیط. (تودرتو)
+        ورودی: n، a، d.
+        """
         t = np.arange(n) / sr
         return np.minimum(t / max(a, 1e-4), 1.0) * np.exp(-t / d)
 
@@ -616,6 +661,9 @@ def mux(video: Path, audio: Path, out: Path) -> Path:
 
 
 def has_audio(path) -> bool:
+    """آیا «صدا» وجود دارد؟
+    ورودی: path؛ خروجی: bool.
+    """
     p = subprocess.run([_ffprobe(), "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_name", "-of", "csv=p=0", str(path)],
                        capture_output=True, text=True, timeout=60)
     return bool(p.stdout.strip())
@@ -624,6 +672,9 @@ def has_audio(path) -> bool:
 # ───────────────────────────────────────────── همه با هم
 
 def wanted(spec: dict) -> bool:
+    """موردنظر.
+    ورودی: spec: dict؛ خروجی: bool.
+    """
     a = spec.get("audio") or {}
     return bool(a.get("voice") or a.get("music") or a.get("sfx") or any(s.get("narration") or s.get("sfx") for s in spec["scenes"]))
 

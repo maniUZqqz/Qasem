@@ -1,9 +1,14 @@
+"""مایگریشنِ Django «0003_custom_styles» از اپِ motion: ایجادِ مدلِ MotionCustomStyle؛ ایجادِ مدلِ
+MotionStyleCheck.
+"""
+
 import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
+    """کلاسِ «migration» (زیرکلاسِ migrations.Migration)؛ ویژگی‌ها: dependencies، operations."""
 
     dependencies = [
         ('motion', '0002_motion_v2'),

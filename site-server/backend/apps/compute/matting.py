@@ -12,6 +12,12 @@
 نمی‌دهد و کار در صف می‌ماند («منتظرِ دانلودِ مدل»). دانلود از `start_download` (پنلِ کارکنان یا ادیتورِ عکس) و با زمان‌بندیِ
 عادیِ دانلودها (پیش‌فرض: بازهٔ شبانه) انجام می‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: MattingError، node_models، node_runtime_ok، nodes، old_agents، status، request، start_test، result و 1
+# مورد دیگر
+# وابسته به: compute.models، compute.services، compute.voice_models
+# توسط: compute.queue، compute.views_matting، photoedit.matting_nodes
+# آزمون‌ها: compute.tests_matting
 from __future__ import annotations
 
 from . import services as SV
@@ -38,12 +44,19 @@ UPDATE_TEXT = ("نرم‌افزارِ سرورِ پردازش باید به نس
 
 
 class MattingError(Exception):
+    """خطای اختصاصی «جداسازی پس‌زمینه»؛ از Exception."""
     def __init__(self, message: str, status: int = 400):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: message: str، status: int =
+        400. ویژگی‌ها: status.
+        """
         super().__init__(message)
         self.status = status
 
 
 def _agent_tuple(node: ComputeNode) -> tuple:
+    """عامل (چندتایی). (داخلی)
+    ورودی: node: ComputeNode؛ خروجی: tuple.
+    """
     raw = str((node.capabilities or {}).get("agent") or "")
     out = []
     for part in raw.split(".")[:2]:
@@ -55,6 +68,10 @@ def _agent_tuple(node: ComputeNode) -> tuple:
 
 
 def node_models(node: ComputeNode) -> dict:
+    """مدل‌های گره.
+    ورودی: node: ComputeNode؛ خروجی: dict.
+    برمی‌گرداند: (node.capabilities or {}).get ('matting_models') or {}
+    """
     return (node.capabilities or {}).get("matting_models") or {}
 
 
@@ -69,6 +86,9 @@ def nodes() -> list[ComputeNode]:
 
 
 def old_agents() -> list[ComputeNode]:
+    """عامل‌های قدیمی.
+    خروجی: list[ComputeNode].
+    """
     return [n for n in ComputeNode.objects.filter(enabled=True)
             if (n.capabilities or {}).get("agent") and not (n.capabilities or {}).get(CAPABILITY) and _agent_tuple(n) < MIN_AGENT]
 
@@ -115,6 +135,9 @@ def status() -> dict:
 
 
 def _model(key: str) -> dict:
+    """مدل. (داخلی)
+    ورودی: key: str؛ خروجی: dict.
+    """
     if key not in MODELS:
         raise MattingError("مدلِ «%s» را نمی‌شناسم؛ یکی از %s." % (key, "، ".join(ORDER)))
     return MODELS[key]

@@ -6,6 +6,12 @@
   متیس بی‌اعتبار (۴۰۲)، گرهٔ خاموش یا زمانِ آزمون ⇒ همان قاعده‌محور و یک جملهٔ فارسیِ دلیل.
 * هیچ ایده‌ای شخصیتِ واقعی، چهرهٔ آدمِ واقعی یا شخصیتِ نام‌دارِ دیگران نیست؛ ویژگی‌ها فقط از کتابخانهٔ «اصل» می‌آیند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: parse_traits، preview_pose، rule_options، build_prompt، default_ask، deferred_generate، generate
+# وابسته به: ai.models، ai.services، brandchar.engine، brandchar.engine.doc، brandchar.models، brandchar.services،
+# brandchar.views و 10 مورد دیگر
+# توسط: brandchar.views
+# آزمون‌ها: brandchar.tests_api، brandchar.tests_fixes2، compute.tests_deferred
 from __future__ import annotations
 
 import re
@@ -91,6 +97,11 @@ def parse_traits(description: str) -> dict:
 
 
 def _doc_for(role: str, brand: list[str], name: str, traits: dict, *, logo: bool, tweak: dict) -> dict:
+    """سند برای. (داخلی)
+    ورودی: role: str، brand: list[str]، name: str، traits: dict، logo: bool، tweak: dict؛ خروجی:
+    dict.
+    فراخوانی‌ها: S.new_doc، D.normalize.
+    """
     from . import services as S
 
     base = S.new_doc(role, brand, name, style=traits.get("style", "flat"), logo=logo)
@@ -120,6 +131,10 @@ def preview_pose(doc: dict) -> str:
 
 
 def rule_options(store, description: str, brand: list[str], *, logo: bool, n: int = 4) -> list[dict]:
+    """گزینه‌های قاعده.
+    ورودی: store، description: str، brand: list[str]، logo: bool، n: int = 4؛ خروجی: list[dict].
+    فراخوانی‌ها: parse_traits، _colour_targets، _doc_for، D.normalize.
+    """
     traits = parse_traits(description)
     role = traits.get("_role") or "coach"
     colours = _colour_targets(description)
@@ -154,22 +169,36 @@ SYSTEM = ("You help a brand design a cartoon mascot from a short Persian descrip
 
 
 def _schema() -> str:
+    """ساختار. (داخلی)
+    خروجی: str.
+    """
     opts = {k: list(v) for k, v in D.CHOICES.items() if k not in ("logo",)}
     return ('{"concepts": [{"title": str, "why": str, "traits": {' + ", ".join(f'"{k}": one of {v}' for k, v in opts.items()) + ', "skin": "#rrggbb", "hair_colour": "#rrggbb", "top": "#rrggbb", "bottom": "#rrggbb", '
             '"blush": bool, "freckles": bool, "beard": bool}}]}')
 
 
 def build_prompt(store, description: str, brand: list[str]) -> str:
+    """ساختِ پرامپت.
+    ورودی: store، description: str، brand: list[str]؛ خروجی: str.
+    """
     return (f"Brand: {store.name}\nBusiness: {getattr(store, 'business_type', '')}\nBrand colours: {', '.join(brand) or 'none'}\nPersian description of the character:\n{description.strip()[:600]}\n"
             f"Return JSON of this shape: {_schema()}")
 
 
 def _valid(d) -> tuple[bool, list[str]]:
+    """معتبر. (داخلی)
+    ورودی: d؛ خروجی: tuple[bool, list[str]].
+    """
     ok = isinstance(d, dict) and isinstance(d.get("concepts"), list) and len(d["concepts"]) >= 1
     return ok, [] if ok else ["concepts خالی است"]
 
 
 def default_ask(store, prompt: str):
+    """پرسیدنِ پیش‌فرض.
+    ورودی: store، prompt: str؛ خروجی: نتیجهٔ run_bounded.
+    خطا: IA.AIUnavailable؛ فراخوانی‌ها: IA.AIUnavailable، gateway.text_provider،
+    recorded_json_call، IA.run_bounded، models_for، translate._describe.
+    """
     from apps.ideabank import ai as IA
     from django.conf import settings
 
@@ -177,6 +206,10 @@ def default_ask(store, prompt: str):
         raise IA.AIUnavailable("زیرِ آزمون هوشِ مصنوعیِ واقعی صدا زده نمی‌شود.")
 
     def go():
+        """تابعِ «go». (تودرتو)
+        خروجی: tuple (2 مقدار).
+        فراخوانی‌ها: gateway.text_provider، recorded_json_call، models_for، translate._describe.
+        """
         from apps.ai.models import AIRequest
         from apps.ai.services import recorded_json_call
         from apps.photoedit import translate

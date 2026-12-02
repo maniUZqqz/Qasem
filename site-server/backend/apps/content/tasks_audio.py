@@ -3,6 +3,12 @@
 The voiced cut is never touched: the result goes to `final_video_music`, like the music-only mix
 (`tasks_editing.add_music_task`), so «صداگذاری دوباره» and this mix can be run in any order.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: mix_sound_task، sync_waiting_audio، retry_stale_failed_audio
+# وابسته به: ai.models، content.models، jobs.models، services.audio، services.audio.music، services.audio.node_audio،
+# services.audio.studio و 2 مورد دیگر
+# توسط: content.views_audio
+# آزمون‌ها: content.tests_audio_studio
 import contextlib
 import logging
 from pathlib import Path
@@ -18,6 +24,12 @@ logger = logging.getLogger(__name__)
 
 @shared_task(bind=True)
 def mix_sound_task(self, job_id, script_id, duck=True):
+    """تسکِ Celery: تسکِ صدای میکس.
+    ورودی: job_id، script_id، duck = True؛ خروجی: مقدارِ result | dict با کلیدهای error.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: Job، VideoScript؛ خطا: RuntimeError؛ فراخوانی‌ها:
+    shared_task، job.mark_running، media.store، script.save، job.mark_progress،
+    job.mark_completed.
+    """
     from apps.content.models import VideoScript
     from services.audio import music as music_engine
 
@@ -92,6 +104,11 @@ def sync_waiting_audio(limit: int = 50) -> int:
 
 @shared_task
 def retry_stale_failed_audio(limit: int = 5) -> int:
+    """تسکِ Celery: تلاش دوباره برایِ صدای ناموفقِ کهنه. زمان‌بندی (beat): هر 5 دقیقه.
+    ورودی: limit: int = 5؛ خروجی: int.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: AudioAsset؛ فراخوانی‌ها: sync_waiting_audio، asset.save،
+    logger.info، studio.retry، node_audio.status.
+    """
     from datetime import timedelta
 
     from django.db.models import Q

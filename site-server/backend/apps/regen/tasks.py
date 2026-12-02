@@ -1,5 +1,9 @@
 """کارهای Celery ِ بازسازیِ تکه. هیچ‌کدام منتظرِ سرورِ پردازش نمی‌ماند (نخِ Celery گرو نمی‌رود):
 poll خودش را هر چند ثانیه دوباره در صف می‌گذارد تا کارِ گره تمام شود."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: prepare_session_task، start_version_task، poll_version_task، stitch_version_task
+# وابسته به: compute.models، regen.models، regen.services
+# توسط: regen.views
 from __future__ import annotations
 
 import logging
@@ -31,11 +35,18 @@ def _queued_on_site(version) -> bool:
 
 
 def _eager() -> bool:
+    """فوری. (داخلی)
+    خروجی: bool.
+    برمی‌گرداند: bool (getattr (settings, 'CELERY_TASK_ALWAYS_EAGER', False))
+    """
     return bool(getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False))
 
 
 @shared_task(ignore_result=True)
 def prepare_session_task(session_id: int) -> None:
+    """تسکِ Celery: آماده‌سازیِ تسکِ نشست.
+    ورودی: session_id: int.
+    """
     session = RegenSession.objects.filter(pk=session_id).first()
     if session and session.state == RegenSession.State.PREPARING:
         services.prepare_session(session)
@@ -43,6 +54,12 @@ def prepare_session_task(session_id: int) -> None:
 
 @shared_task(ignore_result=True)
 def start_version_task(version_id: int) -> None:
+    """تسکِ Celery: شروعِ تسکِ نسخه.
+    ورودی: version_id: int.
+    اثر: صف‌کردنِ تسکِ Celery: poll_version_task؛ مدل‌ها: RegenVersion؛ فراخوانی‌ها:
+    shared_task، services.start_version، services.stitch_version، poll_version_task.apply_async،
+    _eager.
+    """
     version = RegenVersion.objects.filter(pk=version_id).select_related("session").first()
     if version is None:
         return
@@ -56,6 +73,12 @@ def start_version_task(version_id: int) -> None:
 
 @shared_task(ignore_result=True)
 def poll_version_task(version_id: int, n: int = 0) -> None:
+    """تسکِ Celery: پایشِ تسکِ نسخه.
+    ورودی: version_id: int، n: int = 0.
+    اثر: نوشتن در دیتابیس؛ صف‌کردنِ تسکِ Celery: poll_version_task، stitch_version_task؛ مدل‌ها:
+    RegenVersion؛ فراخوانی‌ها: shared_task، services.refresh، version.refresh_from_db،
+    _queued_on_site، poll_version_task.apply_async، stitch_version_task.delay.
+    """
     version = RegenVersion.objects.filter(pk=version_id).select_related("session").first()
     if version is None or version.state != RegenVersion.State.GENERATING:
         return
@@ -78,6 +101,9 @@ def poll_version_task(version_id: int, n: int = 0) -> None:
 
 @shared_task(ignore_result=True, soft_time_limit=4 * 3600)
 def stitch_version_task(version_id: int) -> None:
+    """تسکِ Celery: دوختنِ تسکِ نسخه.
+    ورودی: version_id: int.
+    """
     version = RegenVersion.objects.filter(pk=version_id).select_related("session").first()
     if version is not None:
         services.stitch_version(version)

@@ -12,6 +12,8 @@
 
 شرح و گام‌های دستی: docs/selftests/model-catalog.md
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: compute.auto_models، compute.model_packages
 from __future__ import annotations
 
 from . import SelfTest, Spec, Verdict, register
@@ -26,16 +28,25 @@ AUTO_STATE_FA = {"pending": "آماده‌شروع", "active": "در جریان"
 
 
 def _models(node) -> dict:
+    """مدل‌ها. (داخلی)
+    ورودی: node؛ خروجی: dict.
+    """
     m = (node.capabilities or {}).get("models")
     return m if isinstance(m, dict) else {}
 
 
 def _packages(node) -> dict:
+    """بسته‌ها. (داخلی)
+    ورودی: node؛ خروجی: dict.
+    """
     p = _models(node).get("packages")
     return p if isinstance(p, dict) else {}
 
 
 def _kinds_ok(node):
+    """موفقِ نوع‌ها. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    """
     kinds = (node.capabilities or {}).get("kinds")
     if isinstance(kinds, list) and "node.models" not in kinds:
         return False, "عاملِ این سرور دانلودِ مدل را نمی‌شناسد (نسخهٔ ۱٫۸ به بالا)"
@@ -52,6 +63,10 @@ def catalog_keys() -> list[str]:
 # ───────────────────────────── ۱) عامل کاتالوگ را می‌شناسد
 
 def virtual_catalog(ctx) -> Verdict:
+    """فهرستِ مجازی.
+    ورودی: ctx؛ خروجی: Verdict.
+    فراخوانی‌ها: _models، _packages، catalog_keys، MP.catalog، Verdict.passed، Verdict.waiting.
+    """
     from .. import model_packages as MP
 
     models = _models(ctx.node)
@@ -92,10 +107,17 @@ register(SelfTest(key="model_catalog", label="دانلودِ مدل‌ها: سر
 # ───────────────────────────── ۲) یک دانلودِ واقعیِ کوچک
 
 def build_download(ctx):
+    """ساختِ دانلود.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     return Spec("node.models", {"action": "download", "packages": [DOWNLOAD_PKG], "window": ""}, timeout_s=600, priority=20)
 
 
 def check_download(ctx, job) -> Verdict:
+    """بررسیِ دانلود.
+    ورودی: ctx، job؛ خروجی: Verdict.
+    فراخوانی‌ها: ctx.read_json، Verdict.passed، Verdict.failed.
+    """
     data = ctx.read_json(job, "models.json")
     if not isinstance(data, dict):
         return Verdict.failed("models.json خوانده نشد")
@@ -116,6 +138,10 @@ register(SelfTest(key="model_catalog_download", label="دانلودِ مدل: " 
 # ───────────────────────────── ۳) نصبِ کاملِ آن بسته
 
 def virtual_installed(ctx) -> Verdict:
+    """installed مجازی.
+    ورودی: ctx؛ خروجی: Verdict.
+    فراخوانی‌ها: _models، Verdict.waiting، Verdict.failed، Verdict.passed، _packages.
+    """
     models = _models(ctx.node)
     st = _packages(ctx.node).get(DOWNLOAD_PKG)
     if not isinstance(st, dict):
@@ -144,6 +170,11 @@ register(SelfTest(key="model_catalog_installed", label="دانلودِ مدل: �
 # ───────────────────────────── ۴) دانلودِ خودکار
 
 def virtual_auto(ctx) -> Verdict:
+    """خودکارِ مجازی.
+    ورودی: ctx؛ خروجی: Verdict.
+    فراخوانی‌ها: auto_models.load، auto_models.wanted، _models، MP.catalog، _packages،
+    Verdict.passed.
+    """
     from .. import auto_models, model_packages as MP
 
     cfg = auto_models.load()

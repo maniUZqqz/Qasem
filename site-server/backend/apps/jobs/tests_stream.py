@@ -5,6 +5,9 @@ the whole product; an open stream holds one for its life. A feature that
 silently eats that pool turns "several customers watching renders" into "the
 API is down for everyone", with nothing in the logs to say why.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: StreamFrameTests، StreamBudgetTests، StreamTimingTests
+# وابسته به: jobs.models، jobs.stream، stores.models
 from datetime import timedelta
 
 from django.contrib.auth.models import User
@@ -21,16 +24,24 @@ class StreamFrameTests(TestCase):
     """The generator, driven directly — no HTTP, no sockets."""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         owner = User.objects.create_user("sse-owner", password="x")
         self.store = Store.objects.create(owner=owner, name="فروشگاه استریم")
         self.user = owner
 
     def _job(self, state=Job.State.PROCESSING):
+        """کار. (داخلی)
+        ورودی: state = Job.State.PROCESSING؛ خروجی: نتیجهٔ create.
+        """
         return Job.objects.create(
             store=self.store, type=Job.Type.VIDEO_GENERATION, state=state,
         )
 
     def _drain(self, job, limit=8):
+        """تخلیه‌ی. (داخلی)
+        ورودی: job، limit = 8؛ خروجی: مقدارِ frames.
+        فراخوانی‌ها: stream.job_events.
+        """
         frames = []
         for chunk in stream.job_events(job.pk, self.user):
             frames.append(chunk)
@@ -39,6 +50,7 @@ class StreamFrameTests(TestCase):
         return frames
 
     def test_a_finished_job_sends_progress_then_done_and_stops(self):
+        """آزمون: a finished job sends progress then done and stops."""
         job = self._job(Job.State.COMPLETED)
         frames = self._drain(job)
         self.assertIn("event: progress", frames[0])
@@ -62,6 +74,7 @@ class StreamFrameTests(TestCase):
         self.assertIn("event: gone", frames[0])
 
     def test_the_payload_carries_what_the_panel_draws(self):
+        """آزمون: the payload carries what the panel draws."""
         job = self._job(Job.State.WAITING_APPROVAL)
         job.preview = {"segment_index": 2, "segments_total": 3}
         job.save()
@@ -81,7 +94,9 @@ class StreamFrameTests(TestCase):
 
 
 class StreamBudgetTests(TestCase):
+    """گروهِ آزمون‌های «بودجهٔ جریان» — 6 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("budget-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه ظرفیت")
         self.job = Job.objects.create(
@@ -92,9 +107,11 @@ class StreamBudgetTests(TestCase):
         stream._open_streams = 0
 
     def tearDown(self):
+        """پاک‌سازی پس از هر آزمون."""
         stream._open_streams = 0
 
     def test_a_stream_opens_normally(self):
+        """آزمون: a stream opens normally."""
         response = self.client.get(f"/api/v1/jobs/{self.job.pk}/stream/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "text/event-stream")
@@ -117,29 +134,36 @@ class StreamBudgetTests(TestCase):
         self.assertEqual(response.json()["error"]["code"], "stream_unavailable")
 
     def test_a_refusal_does_not_consume_a_slot(self):
+        """آزمون: a refusal does not consume a slot."""
         merged = {**self.settings_ai(), "MAX_SSE_STREAMS": 0}
         with override_settings(UPMARKET_AI=merged):
             self.client.get(f"/api/v1/jobs/{self.job.pk}/stream/")
         self.assertEqual(stream.open_stream_count(), 0)
 
     def test_another_users_job_cannot_be_streamed(self):
+        """آزمون: another users job cannot be streamed."""
         stranger = User.objects.create_user("sse-stranger", password="x")
         self.client.force_login(stranger)
         response = self.client.get(f"/api/v1/jobs/{self.job.pk}/stream/")
         self.assertEqual(response.status_code, 404)
 
     def test_anonymous_is_rejected(self):
+        """آزمون: anonymous is rejected."""
         self.client.logout()
         response = self.client.get(f"/api/v1/jobs/{self.job.pk}/stream/")
         self.assertIn(response.status_code, (401, 403))
 
     def settings_ai(self):
+        """هوش مصنوعیِ تنظیمات.
+        خروجی: نتیجهٔ dict.
+        """
         from django.conf import settings
 
         return dict(settings.UPMARKET_AI)
 
 
 class StreamTimingTests(TestCase):
+    """گروهِ آزمون‌های «زمان‌بندیِ جریان» — 3 آزمون."""
     def test_the_cap_is_below_the_proxy_timeout(self):
         """nginx gives the stream 360s; the backend must be the one that
         decides when it ends, or the connection dies mid-render with no frame

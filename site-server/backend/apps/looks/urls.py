@@ -1,3 +1,11 @@
+"""مسیرهای HTTP اپِ «looks» (پیشوند: /api/v1/): 10 مسیر؛ هر مسیر به یک نما در views.py وصل است.
+نمونه: looks/، looks/themes/، looks/themes/<str:key>/، looks/compose/، looks/check/،
+looks/suggest/.
+
+نقشهٔ فایل (خودکار):
+وابسته به: looks.views
+"""
+
 from django.urls import path
 
 from . import views

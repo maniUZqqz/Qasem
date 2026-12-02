@@ -16,6 +16,13 @@
 ⚠ پروژهٔ واردشده (idea.md §۸): فقط اپ‌های «managed» و قالب‌های ویرایش‌شده
    نوشته می‌شوند؛ settings/urls ِ خودش فقط با یک خطِ include/اپ وصله می‌خورند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: GenerationError، ProjectGenerator، runner_files، run_readme، sha، field_code، model_code،
+# default_template_body، models_module، app_files و 2 مورد دیگر
+# وابسته به: code_generation.tpl، projects.builder، projects.builder.genhook
+# توسط: ai_engine.services، code_generation.services، project_importer.importer، projects.api، projects.builder.api،
+# projects.builder.canvas، projects.builder.chagher_draft و 3 مورد دیگر
+# آزمون‌ها: projects.tests_builder، projects.tests_data.golden_cases، projects.tests_hosting
 import hashlib
 import os
 import re
@@ -64,10 +71,15 @@ def runner_files(name, settings_module='config.settings'):
 
 
 def run_readme(name):
+    """اجرای readme.
+    ورودی: name؛ خروجی: نتیجهٔ replace.
+    برمی‌گرداند: RUN_README_TPL.replace ('__NAME__', _script_safe_name (name))
+    """
     return RUN_README_TPL.replace('__NAME__', _script_safe_name(name))
 
 
 class GenerationError(Exception):
+    """خطای اختصاصی «تولید»؛ از Exception."""
     pass
 
 
@@ -77,6 +89,10 @@ def _q(s):
 
 
 def sha(text):
+    """تابعِ «sha».
+    ورودی: text؛ خروجی: نتیجهٔ hexdigest.
+    برمی‌گرداند: hashlib.sha1 ((text or '').encode ('utf-8')).hexdigest ()
+    """
     return hashlib.sha1((text or '').encode('utf-8')).hexdigest()
 
 
@@ -145,6 +161,10 @@ def field_code(fld):
 
 
 def model_code(mdl):
+    """کدِ مدل.
+    ورودی: mdl؛ خروجی: نتیجهٔ rstrip | نتیجهٔ join.
+    فراخوانی‌ها: field_code، _q.
+    """
     if not mdl.managed and mdl.raw_code:
         return mdl.raw_code.rstrip()
     fields = list(mdl.fields.all())
@@ -178,6 +198,10 @@ def model_code(mdl):
 
 
 def _admin_code(models):
+    """کدِ ادمین. (داخلی)
+    ورودی: models؛ خروجی: نتیجهٔ join.
+    فراخوانی‌ها: _csv.
+    """
     adm = ['# -*- coding: utf-8 -*-', 'from django.contrib import admin', '']
     reg = [m for m in models if m.in_admin]
     if not reg:
@@ -210,6 +234,10 @@ def _admin_code(models):
 
 
 def _csv(text):
+    """تابعِ «csv». (داخلی)
+    ورودی: text؛ خروجی: list.
+    برمی‌گرداند: [x.strip () for x in (text or '').replace ('،', ',').split (',') if x.strip ()]
+    """
     return [x.strip() for x in (text or '').replace('،', ',').split(',') if x.strip()]
 
 
@@ -219,10 +247,18 @@ GENERIC = {'list': 'ListView', 'detail': 'DetailView', 'create': 'CreateView',
 
 
 def _route_names(app):
+    """نام‌های مسیر. (داخلی)
+    ورودی: app؛ خروجی: set.
+    برمی‌گرداند: {r.name for r in app.routes.all () if r.name}
+    """
     return {r.name for r in app.routes.all() if r.name}
 
 
 def _success_url(view, names):
+    """نشانیِ موفقیت. (داخلی)
+    ورودی: view، names؛ خروجی: str.
+    فراخوانی‌ها: _q.
+    """
     if view.success_url_name:
         return "reverse_lazy(%s)" % _q(view.success_url_name)
     if view.model_id:
@@ -233,6 +269,11 @@ def _success_url(view, names):
 
 
 def _view_code(view, names):
+    """کدِ نما. (داخلی)
+    ورودی: view، names؛ خروجی: bool | نتیجهٔ join.
+    خطا: GenerationError؛ فراخوانی‌ها: GenerationError، _q، view.get_kind_display، _success_url،
+    _csv.
+    """
     if view.kind == 'custom':
         return (view.custom_code or '').rstrip() or ('def %s(request):\n    """TODO"""\n    from django.http import HttpResponse\n    return HttpResponse("%s")' % (view.name, view.name))
     bases = []
@@ -272,6 +313,10 @@ def _view_code(view, names):
 
 
 def _views_module(app):
+    """ماژولِ نماها. (داخلی)
+    ورودی: app؛ خروجی: نتیجهٔ join.
+    فراخوانی‌ها: _route_names، _view_code.
+    """
     views = list(app.views.all())
     names = _route_names(app)
     head = ['# -*- coding: utf-8 -*-', '"""ویوهای %s — ساختهٔ استودیو."""' % app.name]
@@ -314,6 +359,10 @@ def _views_module(app):
 
 
 def _forms_module(app):
+    """ماژولِ forms. (داخلی)
+    ورودی: app؛ خروجی: نتیجهٔ join.
+    فراخوانی‌ها: _q.
+    """
     views = list(app.views.all())
     models = []
     for v in views:
@@ -336,6 +385,9 @@ def _forms_module(app):
 
 
 def _urls_module(app):
+    """ماژولِ نشانی‌ها. (داخلی)
+    ورودی: app؛ خروجی: نتیجهٔ join.
+    """
     routes = list(app.routes.all())
     out = ['# -*- coding: utf-8 -*-', '"""نشانی‌های %s — ساختهٔ استودیو."""' % app.name,
            'from django.urls import include, path', '', 'from . import views', '', 'urlpatterns = [']
@@ -446,6 +498,10 @@ def default_template_body(view):
 
 
 def models_module(app, with_product_extras=False):
+    """ماژولِ مدل‌ها.
+    ورودی: app، with_product_extras = False؛ خروجی: نتیجهٔ join.
+    فراخوانی‌ها: model_code.
+    """
     models = list(app.models.all())
     all_fields = [x for m in models for x in m.fields.all()]
     defaults = ' '.join((x.default or '') + ' ' + (x.raw_code or '') for x in all_fields)
@@ -512,6 +568,10 @@ def effective_routes(project):
 
 
 def url_names(project):
+    """نام‌های نشانی.
+    ورودی: project؛ خروجی: نتیجهٔ sorted.
+    برمی‌گرداند: sorted ({r['name'] for r in effective_routes (project) if r.get ('name')})
+    """
     return sorted({r['name'] for r in effective_routes(project) if r.get('name')})
 
 
@@ -520,6 +580,9 @@ class ProjectGenerator:
     """همهٔ فایل‌های یک پروژه را می‌نویسد."""
 
     def __init__(self, project):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: project. ویژگی‌ها: p، root،
+        written، app_names، has_catalog، has_cart، warnings.
+        """
         self.p = project
         self.root = project.path
         self.written = []
@@ -530,12 +593,20 @@ class ProjectGenerator:
 
     # ---------------------------------------------------------
     def _target(self, rel):
+        """هدف. (داخلی)
+        ورودی: rel؛ خروجی: مقدارِ target.
+        خطا: GenerationError؛ فراخوانی‌ها: path.normpath، GenerationError.
+        """
         target = os.path.normpath(os.path.join(str(self.root), rel))
         if not target.startswith(str(self.root)):
             raise GenerationError('مسیرِ خارج از پروژه: %s' % rel)
         return target
 
     def _safe_write(self, rel, body):
+        """نوشتنِ امن. (داخلی)
+        ورودی: rel، body.
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: self._target، os.makedirs، path.dirname.
+        """
         target = self._target(rel)
         os.makedirs(os.path.dirname(target), exist_ok=True)
         with open(target, 'w', encoding='utf-8', newline='\n') as fh:
@@ -556,6 +627,10 @@ class ProjectGenerator:
         self._safe_write(rel, body.rstrip('\n') + '\n\n\n' + CUSTOM_MARK + tail)
 
     def _write_if_changed(self, rel, body):
+        """نوشتن اگر changed. (داخلی)
+        ورودی: rel، body؛ خروجی: bool.
+        فراخوانی‌ها: self._target، self._safe_write.
+        """
         target = self._target(rel)
         if os.path.exists(target):
             with open(target, encoding='utf-8', errors='replace') as fh:
@@ -565,6 +640,10 @@ class ProjectGenerator:
         return True
 
     def run(self):
+        """اجرا.
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: os.makedirs، self._manage، self._config،
+        self._apps، self._templates، self._static.
+        """
         os.makedirs(str(self.root), exist_ok=True)
         if self.p.is_imported:
             self._imported_run()
@@ -585,9 +664,16 @@ class ProjectGenerator:
 
     # ---------------------------------------------------------
     def _manage(self):
+        """متدِ «manage». (داخلی)
+        فراخوانی‌ها: self._safe_write.
+        کار: self._safe_write ('manage.py', MANAGE_TPL % {'name': self.p.name})
+        """
         self._safe_write('manage.py', MANAGE_TPL % {'name': self.p.name})
 
     def settings_code(self):
+        """کدِ تنظیمات.
+        فراخوانی‌ها: extra_context_processor، genhook.settings_tail، _q.
+        """
         apps = list(self.p.apps.all())
         local = '\n'.join('    %s,' % _q(a.package) for a in apps)
         third = '\n'.join('    %s,' % _q(x) for x in self.p.extra_app_list)
@@ -604,6 +690,10 @@ class ProjectGenerator:
         } + ('\n\n# ── تنظیماتِ دستی (از استودیو) ──\n%s\n' % custom if custom else '') + genhook.settings_tail(self.p)
 
     def _config(self):
+        """پیکربندی. (داخلی)
+        فراخوانی‌ها: self._safe_write، self._write_managed، genhook.menu_code،
+        self.settings_code، self._views_code، _q.
+        """
         apps = list(self.p.apps.all())
         self._safe_write('config/__init__.py', '')
         self._safe_write('apps/__init__.py', '')
@@ -647,6 +737,10 @@ class ProjectGenerator:
         self._write_managed('config/views.py', self._views_code(pages))
 
     def _views_code(self, pages):
+        """کدِ نماها. (داخلی)
+        ورودی: pages؛ خروجی: نتیجهٔ join.
+        فراخوانی‌ها: _q.
+        """
         out = ['# -*- coding: utf-8 -*-',
                '"""ویوهای صفحه‌ها — ساختهٔ استودیو."""',
                'from django.db.models import Q',
@@ -690,6 +784,9 @@ class ProjectGenerator:
 
     # ---------------------------------------------------------
     def _apps(self):
+        """اپ‌ها. (داخلی)
+        فراخوانی‌ها: self._write_app.
+        """
         for app in self.p.apps.all():
             if app.name == 'cart' and self.has_cart:
                 continue               # جداگانه نوشته می‌شود
@@ -698,6 +795,10 @@ class ProjectGenerator:
             self._write_app(app)
 
     def _write_app(self, app):
+        """نوشتنِ اپ. (داخلی)
+        ورودی: app.
+        فراخوانی‌ها: self._safe_write، self._view_templates، self._write_managed، app_files.
+        """
         base = app.dir
         self._safe_write('%s/__init__.py' % base, '')
         self._safe_write('%s/migrations/__init__.py' % base, '')
@@ -729,12 +830,18 @@ class ProjectGenerator:
                                  v.css or '/* CSSِ %s */\n' % v.css_name)
 
     def _sample_data_command(self):
+        """فرمانِ دادهٔ نمونه. (داخلی)
+        فراخوانی‌ها: self._safe_write.
+        """
         base = 'apps/catalog/management'
         self._safe_write('%s/__init__.py' % base, '')
         self._safe_write('%s/commands/__init__.py' % base, '')
         self._safe_write('%s/commands/load_sample_data.py' % base, LOAD_SAMPLES_TPL)
 
     def _cart_app(self):
+        """اپِ cart. (داخلی)
+        فراخوانی‌ها: self._safe_write، self._write_managed.
+        """
         b = 'apps/cart'
         self._safe_write('%s/__init__.py' % b, '')
         self._safe_write('%s/migrations/__init__.py' % b, '')
@@ -748,6 +855,9 @@ class ProjectGenerator:
 
     # ---------------------------------------------------------
     def _templates(self):
+        """قالب‌ها. (داخلی)
+        اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: self._safe_write، genhook.patch_base، sha، pg.save.
+        """
         parts = {s.kind: s.content for s in self.p.shared_parts.all()}
         header = (parts.get('header') or '').strip() or DEFAULT_HEADER
         footer = (parts.get('footer') or '').strip() or DEFAULT_FOOTER
@@ -787,11 +897,17 @@ class ProjectGenerator:
             self._safe_write('templates/pages/order_done.html', ORDER_DONE_TPL)
 
     def _static(self):
+        """ایستا. (داخلی)
+        فراخوانی‌ها: self._safe_write.
+        """
         parts = {s.kind: s.content for s in self.p.shared_parts.all()}
         base_css = (parts.get('base_css') or '').strip() or (BASE_CSS % {'brand': self.p.brand_color})
         self._safe_write('static/css/base.css', base_css)
 
     def _meta(self):
+        """فراداده. (داخلی)
+        فراخوانی‌ها: self._safe_write، runner_files، os.chmod، self._target.
+        """
         reqs = ['Django>=4.2,<5.1', 'Pillow>=10.0'] + self.p.extra_requirement_list
         self._safe_write('requirements.txt', '\n'.join(reqs) + '\n')
         self._safe_write('.env.example',
@@ -845,6 +961,11 @@ class ProjectGenerator:
             pg.save(update_fields=['synced_hash'])
 
     def _patch_installed_apps(self, settings_rel, label):
+        """اپ‌های installed پچ. (داخلی)
+        ورودی: settings_rel، label؛ خروجی: bool.
+        خطا: GenerationError؛ فراخوانی‌ها: self._target، self._safe_write، GenerationError،
+        m.end، re.escape، _q.
+        """
         target = self._target(settings_rel)
         if not os.path.exists(target):
             raise GenerationError('فایلِ تنظیمات پیدا نشد: %s' % settings_rel)
@@ -868,6 +989,11 @@ class ProjectGenerator:
         return True
 
     def _patch_root_urls(self, urls_rel, prefix, package):
+        """نشانی‌های ریشهٔ پچ. (داخلی)
+        ورودی: urls_rel، prefix، package؛ خروجی: bool.
+        خطا: GenerationError؛ فراخوانی‌ها: self._target، self._safe_write، GenerationError، _q،
+        m.end.
+        """
         target = self._target(urls_rel)
         if not os.path.exists(target):
             raise GenerationError('فایلِ نشانی‌ها پیدا نشد: %s' % urls_rel)

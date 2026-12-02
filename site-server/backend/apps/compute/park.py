@@ -13,6 +13,14 @@ AllProvidersFailed وقتی لوکال خاموش است) در `Job.mark_failed`
 
 کارهای ComputeJob واقعی (ولی «wait.node» نه) از قبل ماندگارند: در صف می‌مانند و گره که وصل شد می‌گیرد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: maybe_park، on_cancelled، drop_placeholder، on_expired، wake_parked، gate، gate_comfy
+# وابسته به: compute.dbretry، compute.deferred، compute.models، compute.services، jobs، jobs.cancellation، jobs.machine
+# و 1 مورد دیگر
+# توسط: compute.deferred، compute.queue، compute.retention، compute.services، compute.tasks، compute.views_report،
+# content.tasks و 5 مورد دیگر
+# آزمون‌ها: compute.selftests.chagher_content، compute.selftests.scope، compute.tests_audit_queue، compute.tests_dbretry
+# و 8 مورد دیگر
 from __future__ import annotations
 
 import json
@@ -56,6 +64,9 @@ def _flag_of(error) -> str:
 
 
 def _current_task():
+    """تسکِ جاری. (داخلی)
+    خروجی: None | مقدارِ task.
+    """
     try:
         from celery import current_task
         task = current_task
@@ -110,6 +121,11 @@ def maybe_park(job, error) -> bool:
     from apps.jobs.models import Job
     now = timezone.now()
     def _write():
+        """نوشتن. (داخلی، تودرتو)
+        خروجی: مقدارِ ph.
+        اثر: نوشتن در دیتابیس؛ داخلِ تراکنش؛ مدل‌ها: ComputeJob؛ فراخوانی‌ها:
+        transaction.atomic، job.save، ph.save، objects.create.
+        """
         with transaction.atomic():
             old = [ph for ph in ComputeJob.objects.filter(kind=PARK_KIND, state=ComputeJob.State.QUEUED)
                    if (ph.payload or {}).get("ref") == payload["ref"]]
@@ -138,6 +154,10 @@ def maybe_park(job, error) -> bool:
 
 
 def _row(ref: dict):
+    """ردیف. (داخلی)
+    ورودی: ref: dict؛ خروجی: نتیجهٔ first | None.
+    مدل‌ها: Job.
+    """
     if (ref or {}).get("model") == "jobs.Job":
         from apps.jobs.models import Job
         return Job.objects.filter(pk=ref.get("id")).first()
@@ -195,6 +215,10 @@ def on_expired(ph: ComputeJob) -> None:
 
 
 def _dispatch(ph: ComputeJob, payload: dict) -> bool:
+    """توزیع. (داخلی)
+    ورودی: ph: ComputeJob، payload: dict؛ خروجی: bool.
+    اثر: صف‌کردنِ تسکِ Celery: current_app؛ فراخوانی‌ها: current_app.send_task، logger.warning.
+    """
     try:
         from celery import current_app
         kwargs = {"args": payload.get("args") or [], "kwargs": payload.get("kwargs") or {}}

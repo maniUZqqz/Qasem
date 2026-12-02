@@ -1,4 +1,12 @@
 """منطقِ صفِ پردازش: ثبتِ کار، انتظار برای نتیجه، گرفتنِ کار توسطِ گره، خروجی و پایان."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: ComputeError، ComputeUnavailable، ComputeTimeout، ComputeFailed، ComputeCancelled، NodeWaiting،
+# is_system_origin، system_origin_q، is_background_origin، background_origin_q، is_unowned، demand_excluded_q،
+# data_root، job_root و 34 مورد دیگر
+# وابسته به: compute.autopilot، compute.dbretry، compute.models، compute.park، compute.sched
+# توسط: brandchar.ai_render، compute.admin، compute.api، compute.auto_models، compute.autopilot، compute.commands،
+# compute.deferred و 51 مورد دیگر
+# آزمون‌ها: ai.tests_models، ai.tests_routing، ai_engine.tests_routing، brandchar.tests_api و 52 مورد دیگر
 from __future__ import annotations
 
 import hashlib
@@ -24,6 +32,7 @@ logger = logging.getLogger(__name__)
 
 
 class ComputeError(Exception):
+    """خطای اختصاصی «پردازش»؛ از Exception."""
     pass
 
 
@@ -32,14 +41,17 @@ class ComputeUnavailable(ComputeError):
 
 
 class ComputeTimeout(ComputeError):
+    """خطای اختصاصی «timeout پردازش»؛ از ComputeError."""
     pass
 
 
 class ComputeFailed(ComputeError):
+    """خطای اختصاصی «پردازش ناموفق»؛ از ComputeError."""
     pass
 
 
 class ComputeCancelled(ComputeError):
+    """خطای اختصاصی «پردازش لغوشده»؛ از ComputeError."""
     pass
 
 
@@ -50,6 +62,9 @@ class NodeWaiting(ComputeError):
     به‌جای «ناموفق» کارِ کاربر را در صف می‌گذارد (apps.compute.park) تا با روشن شدنِ گره دوباره اجرا شود."""
 
     def __init__(self, message: str = "", capability: str = ""):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: message: str = «»، capability:
+        str = «». ویژگی‌ها: node_waiting.
+        """
         super().__init__(message or NO_NODE_QUEUED_TEXT)
         self.node_waiting = capability or "any"
 
@@ -86,6 +101,11 @@ def is_system_origin(origin) -> bool:
 
 
 def system_origin_q() -> Q:
+    """q مبدأِ سیستم.
+    خروجی: Q.
+    برمی‌گرداند: Q (origin__startswith=SYSTEM_ORIGIN_PREFIX) | Q (origin__endswith='-' +
+    SYSTEM_ORIGIN_PREFIX)
+    """
     return Q(origin__startswith=SYSTEM_ORIGIN_PREFIX) | Q(origin__endswith="-" + SYSTEM_ORIGIN_PREFIX)
 
 
@@ -95,6 +115,10 @@ def is_background_origin(origin, store_id=None) -> bool:
 
 
 def background_origin_q() -> Q:
+    """q مبدأِ پس‌زمینه.
+    خروجی: Q.
+    برمی‌گرداند: Q (origin__in=BACKGROUND_ORIGINS, store__isnull=True)
+    """
     return Q(origin__in=BACKGROUND_ORIGINS, store__isnull=True)
 
 
@@ -115,10 +139,16 @@ def demand_excluded_q(now=None) -> Q:
 
 
 def data_root() -> Path:
+    """پوشهٔ ریشهٔ دادهٔ NM (`NM_DATA_DIR`؛ اگر تنظیم نشده یک پله بالاترِ MEDIA_ROOT). پوشهٔ کارهای
+    گره زیرِ این است.
+    """
     return Path(getattr(settings, "NM_DATA_DIR", Path(settings.MEDIA_ROOT).parent))
 
 
 def job_root(job: ComputeJob) -> Path:
+    """پوشهٔ فایل‌های یک کار (`<data>/<job.dir_rel>`): زیرپوشه‌های `inputs/` و `outputs/` را اگر
+    نباشند می‌سازد و مسیر را برمی‌گرداند.
+    """
     root = data_root() / job.dir_rel
     (root / "inputs").mkdir(parents=True, exist_ok=True)
     (root / "outputs").mkdir(parents=True, exist_ok=True)
@@ -126,6 +156,7 @@ def job_root(job: ComputeJob) -> Path:
 
 
 def output_path(job: ComputeJob, name: str) -> Path:
+    """مسیرِ دیسکیِ یک فایلِ خروجیِ کار (فقط نامِ فایل نگه داشته می‌شود، پس از پوشه بیرون نمی‌زند)."""
     return job_root(job) / "outputs" / os.path.basename(name)
 
 
@@ -135,6 +166,10 @@ def output_url(job: ComputeJob, name: str) -> str:
 
 
 def _file_hash(path) -> str:
+    """هشِ فایل. (داخلی)
+    ورودی: path؛ خروجی: str.
+    فراخوانی‌ها: hashlib.sha256، h.hexdigest.
+    """
     h = hashlib.sha256()
     with open(path, "rb") as fh:
         for chunk in iter(lambda: fh.read(1 << 20), b""):
@@ -153,6 +188,9 @@ def request_hash(kind: str, payload: dict, files: dict | None) -> str:
 # ───────────────────────────── ثبت و انتظار
 
 def online_nodes(capability: str | None = None) -> list[ComputeNode]:
+    """گره‌های فعالِ «آنلاین» (heartbeat تازه)؛ اگر `capability` داده شود فقط آن‌هایی که آن توانایی
+    را دارند (`any` یا خالی = همه).
+    """
     nodes = [n for n in ComputeNode.objects.filter(enabled=True) if n.online]
     if capability and capability != "any":
         nodes = [n for n in nodes if n.has(capability)]
@@ -187,6 +225,9 @@ def parse_window(window: str):
 
 
 def tehran_now(now=None):
+    """اکنونِ تهران.
+    ورودی: now = None.
+    """
     now = now or timezone.now()
     return now + TEHRAN_OFFSET        # «ساعتِ دیواری» تهران، روی یک datetime ِ aware ِ UTC (فقط برای ساعت و دقیقه)
 
@@ -237,11 +278,19 @@ def next_clock_time(hhmm: str, now=None):
 
 @retry_on_lock
 def _insert(job: ComputeJob) -> None:
+    """درج. (داخلی)
+    ورودی: job: ComputeJob.
+    کار: job.save ()
+    """
     job.save()
 
 
 @retry_on_lock
 def _save(job: ComputeJob, update_fields=None) -> None:
+    """ذخیره. (داخلی)
+    ورودی: job: ComputeJob، update_fields = None.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: job.save.
+    """
     if update_fields:
         job.save(update_fields=update_fields)
     else:
@@ -250,6 +299,9 @@ def _save(job: ComputeJob, update_fields=None) -> None:
 
 @retry_on_lock
 def _claim_row(pk, node: ComputeNode, now) -> int:
+    """برداشتنِ ردیف. (داخلی)
+    ورودی: pk، node: ComputeNode، now؛ خروجی: int.
+    """
     return ComputeJob.objects.filter(pk=pk, state=ComputeJob.State.QUEUED, node__isnull=True).update(
         state=ComputeJob.State.CLAIMED, node=node, claimed_at=now, heartbeat_at=now, attempts=F("attempts") + 1,
         message="گرفته شد توسطِ " + node.name)
@@ -257,6 +309,10 @@ def _claim_row(pk, node: ComputeNode, now) -> int:
 
 @retry_on_lock
 def _mark_waited(job: ComputeJob, now) -> None:
+    """علامت‌گذاریِ انتظارکشیده. (داخلی)
+    ورودی: job: ComputeJob، now.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeJob؛ فراخوانی‌ها: job.refresh_from_db.
+    """
     job.refresh_from_db()
     waited = round(max(0.0, (now - (job.queued_at or job.created_at)).total_seconds()), 1)
     ComputeJob.objects.filter(pk=job.pk).update(waited_s=waited)
@@ -265,6 +321,10 @@ def _mark_waited(job: ComputeJob, now) -> None:
 
 @retry_on_lock
 def _bump_jobs_done(node: ComputeNode) -> None:
+    """افزایشِ کار‌ها انجام‌شده. (داخلی)
+    ورودی: node: ComputeNode.
+    کار: ComputeNode.objects.filter (pk=node.pk).update (jobs_done=F ('jobs_done') + 1)
+    """
     ComputeNode.objects.filter(pk=node.pk).update(jobs_done=F("jobs_done") + 1)
 
 
@@ -644,6 +704,11 @@ def package(job: ComputeJob) -> Path:
 
 
 def progress(job: ComputeJob, data: dict) -> dict:
+    """پیشرفتِ کار را از گره می‌گیرد و ثبت می‌کند: heartbeat، وضعیتِ RUNNING، درصدِ بین ۰ تا ۰٫۹۹،
+    پیام، و `meta` زنده (مثلاً بایت‌های دانلود در `result['live']`).
+    خروجی: `{'cancel': bool}` — اگر True گره باید کار را متوقف کند. اگر کار پیش‌تر پایان‌یافته
+    یا لغو شده باشد چیزی ثبت نمی‌شود و فقط وضعیتِ لغو برمی‌گردد.
+    """
     if job.final:
         # لغو/پایان وقتی گره در دسترس نبود ثبت شده؛ گره باید همین‌جا بفهمد و بایستد، و ردیفِ پایان‌یافته دست نخورد
         return {"cancel": job.state == ComputeJob.State.CANCELLED or job.cancel_requested}
@@ -671,6 +736,9 @@ def progress(job: ComputeJob, data: dict) -> dict:
 
 
 def save_output(job: ComputeJob, name: str, fileobj) -> dict:
+    """یک فایلِ خروجیِ کار را (از آپلودِ گره) تکه‌تکه روی دیسک می‌نویسد. خروجی: `{name, path, size,
+    media}`؛ `media` نوعِ رسانه است (image/video/audio/text/file).
+    """
     dest = output_path(job, name)
     with open(dest, "wb") as fh:
         for chunk in fileobj.chunks() if hasattr(fileobj, "chunks") else iter(lambda: fileobj.read(1 << 20), b""):
@@ -680,6 +748,7 @@ def save_output(job: ComputeJob, name: str, fileobj) -> dict:
 
 
 def _media_kind(name: str) -> str:
+    """نوعِ رسانهٔ یک فایل از روی پسوند: image / video / audio / text / file."""
     ext = os.path.splitext(name)[1].lower()
     if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
         return "image"
@@ -694,6 +763,12 @@ def _media_kind(name: str) -> str:
 
 def finish(job: ComputeJob, node: ComputeNode, ok: bool, error: str = "", meta: dict | None = None,
            outputs: list | None = None) -> ComputeJob:
+    """پایانِ کار از سمتِ گره. اگر `ok`: فایل‌های پوشهٔ `outputs/` را فهرست می‌کند، `result` را
+    می‌نویسد، وضعیت COMPLETED و پیشرفت ۱ می‌شود و آمارِ گره به‌روز می‌شود.
+    اگر ناموفق: لغوشده ⇒ CANCELLED؛ تلاشِ باقی‌مانده و `meta.retryable` درست ⇒ دوباره QUEUED
+    (روی هر گره)؛ وگرنه FAILED با پیامِ خطا.
+    کارِ پایان‌یافته دوباره تغییر نمی‌کند. خروجی: همان کار.
+    """
     call_with_retry(job.refresh_from_db)  # شمارهٔ تلاش و وضعیت باید تازه باشد، نه نسخهٔ در حافظه
     if job.final:
         return job
@@ -926,6 +1001,9 @@ def default_ttl_s(job) -> int:
 
 
 def _ttl_text(seconds: int) -> str:
+    """عمر مفید (متن). (داخلی)
+    ورودی: seconds: int؛ خروجی: str.
+    """
     seconds = int(seconds)
     text = ("%d ساعت" % max(1, seconds // 3600)) if seconds < 2 * 86400 else ("%d روز" % (seconds // 86400))
     return text.translate(_FA_DIGITS)
@@ -957,6 +1035,9 @@ def expire_unowned(now=None) -> int:
 
 
 def summary() -> dict:
+    """شمارشِ کوتاه برای هدرِ پنل: تعدادِ گره‌ها، آنلاین‌ها، توانایی‌های روشن (فقط پرچم‌های درست)،
+    کارهای در صف (بدونِ آزمونِ خودکار و کارِ بی‌صاحبِ قدیمی) و کارهای در حالِ اجرا.
+    """
     nodes = list(ComputeNode.objects.filter(enabled=True))
     online = [n for n in nodes if n.online]
     caps = {}

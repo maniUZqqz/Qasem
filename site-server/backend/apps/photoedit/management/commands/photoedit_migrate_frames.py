@@ -5,6 +5,9 @@
 
 کوچ ایدمپوتنت است (پروژهٔ fv=2 دست نمی‌خورد) و همین کار هنگامِ بازکردنِ پروژه هم «تنبل» انجام می‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Command
+# وابسته به: photoedit.frames، photoedit.models، photoedit.services
 from django.core.management.base import BaseCommand
 
 from apps.photoedit import frames, services
@@ -12,12 +15,24 @@ from apps.photoedit.models import PhotoProject
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py photoedit_migrate_frames — کوچِ پروژه‌های ادیتورِ عکس به
+    مدلِ قاب‌اول (fv=2).
+    """
     help = "کوچِ پروژه‌های ادیتورِ عکس به مدلِ قاب‌اول (fv=2)."
 
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        کار: parser.add_argument ('--dry-run', action='store_true', help='فقط گزارش بده، چیزی
+        ننویس')
+        """
         parser.add_argument("--dry-run", action="store_true", help="فقط گزارش بده، چیزی ننویس")
 
     def handle(self, *args, **opts):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        مدل‌ها: PhotoProject؛ فراخوانی‌ها: style.SUCCESS، frames._fv، frames.migrate_v1_to_v2،
+        services.ensure_frame_v2، services.project_dir، style.WARNING.
+        """
         dry = bool(opts.get("dry_run"))
         total = already = migrated = trivial = failed = masks = layers = 0
         for p in PhotoProject.objects.select_related("asset", "store").order_by("pk"):

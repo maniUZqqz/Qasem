@@ -2,6 +2,8 @@
 
 ویژگیِ «سبک تصویر» (`apps.looks.selftest`: ``spec(caps)`` و ``check(job)``) را به آزمونِ خودکار وصل می‌کند: یک تصویرِ ۵۱۲×۵۱۲ از یک سبک با FLUX؛
 قبول = PNG بزرگ‌تر از ۱۰ کیلوبایت و یک‌رنگ نباشد. اگر آن اپ در این نسخه نیست، چیزی ثبت نمی‌شود و هیچ خطایی نمی‌آید (دو وصله مستقل‌اند)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: looks، looks.selftest
 from __future__ import annotations
 
 try:  # pragma: no cover — بسته به این‌که وصلهٔ سبک تصویر اعمال شده باشد
@@ -13,6 +15,10 @@ from . import SelfTest, Spec, Verdict, caps_ok, register
 
 
 def _available(node):
+    """در دسترس. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: caps_ok.
+    """
     ok, why = caps_ok(node, "comfyui", why="ComfyUI روی این سرور نیست")
     if not ok:
         return ok, why
@@ -23,6 +29,10 @@ def _available(node):
 
 
 def build(ctx):
+    """ساخت.
+    ورودی: ctx؛ خروجی: None | نتیجهٔ Spec.
+    فراخوانی‌ها: Spec، _looks.spec.
+    """
     try:
         s = _looks.spec(ctx.caps)
     except Exception as exc:  # noqa: BLE001 — GraphError: مدلِ FLUX dev نصب نیست
@@ -32,6 +42,9 @@ def build(ctx):
 
 
 def check(ctx, job):
+    """بررسی.
+    ورودی: ctx، job.
+    """
     ok, message = _looks.check(job)
     return Verdict.passed(message) if ok else Verdict.failed(message)
 

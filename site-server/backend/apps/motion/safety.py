@@ -9,6 +9,10 @@
 
 اسکنر عمداً سخت‌گیر است؛ وقتی کلمه‌ای رد می‌شود پیامِ فارسیِ دقیق می‌گوید کدام.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: UnsafeCode، strip_code، scan
+# توسط: motion.ai، motion.runner، motion.services، motion.views
+# آزمون‌ها: motion.tests_specs
 from __future__ import annotations
 
 import re
@@ -37,11 +41,18 @@ class UnsafeCode(Exception):
     """کد رد شد؛ str(exc) جملهٔ فارسی برای نمایش به کاربر است."""
 
     def __init__(self, message: str, line: int | None = None):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: message: str، line: int | None
+        = None. ویژگی‌ها: line.
+        """
         super().__init__(message)
         self.line = line
 
 
 def _scan(src: str, i: int, in_expr: bool) -> tuple[str, list[str], int]:
+    """پویش. (داخلی)
+    ورودی: src: str، i: int، in_expr: bool؛ خروجی: tuple[str, list[str], int].
+    فراخوانی‌ها: src.find، _scan.
+    """
     out: list[str] = []
     strings: list[str] = []
     depth = 0
@@ -118,6 +129,9 @@ _URL_RE = re.compile(r"""(?i)(?:https?:|wss?:|ftp:|file:)?//[a-z0-9._-]+\.[a-z]{
 
 
 def _line_of(src: str, needle_pos: int) -> int:
+    """خط. (داخلی)
+    ورودی: src: str، needle_pos: int؛ خروجی: int.
+    """
     return src.count("\n", 0, needle_pos) + 1
 
 

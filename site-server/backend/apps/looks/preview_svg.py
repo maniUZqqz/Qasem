@@ -7,6 +7,10 @@ It is a swatch, not a sample of the model's output: it shows the colour world an
 Real sample images made by the GPU node take its place in the picker when they exist (see `samples.py`).
 Pure function: `render(style)` -> an SVG document (str). Deterministic per style key.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: render
+# توسط: looks.views
+# آزمون‌ها: looks.tests_library
 from __future__ import annotations
 
 import hashlib
@@ -41,15 +45,26 @@ MOTIFS: dict[str, tuple[str, str]] = {
 
 
 def _c(p: list[str], i: int) -> str:
+    """تابعِ «c». (داخلی)
+    ورودی: p: list[str]، i: int؛ خروجی: str.
+    برمی‌گرداند: p[i] if i < len (p) else p[-1]
+    """
     return p[i] if i < len(p) else p[-1]
 
 
 def _lin(id_: str, a: str, b: str, vertical: bool = True) -> str:
+    """تابعِ «lin». (داخلی)
+    ورودی: id_: str، a: str، b: str، vertical: bool = True؛ خروجی: str.
+    """
     x2, y2 = ("0", "1") if vertical else ("1", "0")
     return f'<linearGradient id="{id_}" x1="0" y1="0" x2="{x2}" y2="{y2}"><stop offset="0" stop-color="{a}"/><stop offset="1" stop-color="{b}"/></linearGradient>'
 
 
 def _sky(p, r, v):
+    """آسمان. (داخلی)
+    ورودی: p، r، v؛ خروجی: نتیجهٔ join.
+    فراخوانی‌ها: _c، _lin، r.randint.
+    """
     out = [f'<defs>{_lin("g", _c(p, SHD) if v in ("synth", "vapor", "deco", "film") else _c(p, BG), _c(p, PRI) if v != "photo" else _c(p, BG))}</defs>',
            f'<rect width="{W}" height="{H}" fill="url(#g)"/>']
     sun = _c(p, ACC)
@@ -76,6 +91,10 @@ def _sky(p, r, v):
 
 
 def _blobs(p, r, v):
+    """تابعِ «blobs». (داخلی)
+    ورودی: p، r، v؛ خروجی: نتیجهٔ join.
+    فراخوانی‌ها: _c، r.randint.
+    """
     bg = _c(p, BG)
     out = [f'<rect width="{W}" height="{H}" fill="{bg}"/>']
     n = 9 if v in ("soft", "glass", "holo") else 7
@@ -103,6 +122,10 @@ def _blobs(p, r, v):
 
 
 def _dots(p, r, v):
+    """نقطه‌ها. (داخلی)
+    ورودی: p، r، v؛ خروجی: نتیجهٔ join.
+    فراخوانی‌ها: _c، math.hypot.
+    """
     out = [f'<rect width="{W}" height="{H}" fill="{_c(p, BG)}"/>']
     step = 14 if v != "grain" else 11
     for yi in range(0, H, step):
@@ -117,6 +140,10 @@ def _dots(p, r, v):
 
 
 def _strokes(p, r, v):
+    """خط دور‌ها. (داخلی)
+    ورودی: p، r، v؛ خروجی: نتیجهٔ join.
+    فراخوانی‌ها: _c، r.randint.
+    """
     dark = v in ("chalk",)
     bg = _c(p, SHD) if dark else _c(p, BG)
     out = [f'<rect width="{W}" height="{H}" fill="{bg}"/>']
@@ -143,6 +170,10 @@ def _strokes(p, r, v):
 
 
 def _blocks(p, r, v):
+    """بلوک‌ها. (داخلی)
+    ورودی: p، r، v؛ خروجی: نتیجهٔ join.
+    فراخوانی‌ها: _c، r.randint، r.random.
+    """
     out = [f'<rect width="{W}" height="{H}" fill="{_c(p, BG)}"/>']
     if v == "iso":
         for gx in range(5):
@@ -177,6 +208,10 @@ def _blocks(p, r, v):
 
 
 def _mesh(p, r, v):
+    """مش. (داخلی)
+    ورودی: p، r، v؛ خروجی: نتیجهٔ join.
+    فراخوانی‌ها: _c، r.randint.
+    """
     out = [f'<rect width="{W}" height="{H}" fill="{_c(p, BG)}"/>']
     cols, rows = 8, 5
     pts = [[(x * W / cols + r.randint(-14, 14) * (0 < x < cols), y * H / rows + r.randint(-12, 12) * (0 < y < rows)) for x in range(cols + 1)] for y in range(rows + 1)]
@@ -196,6 +231,10 @@ def _mesh(p, r, v):
 
 
 def _shapes(p, r, v):
+    """شکل‌ها. (داخلی)
+    ورودی: p، r، v؛ خروجی: نتیجهٔ join.
+    فراخوانی‌ها: _c، r.randint.
+    """
     bg = _c(p, BG)
     out = [f'<rect width="{W}" height="{H}" fill="{bg}"/>']
     ink = _c(p, SHD)
@@ -246,6 +285,10 @@ def _shapes(p, r, v):
 
 
 def _city(p, r, v):
+    """تابعِ «city». (داخلی)
+    ورودی: p، r، v؛ خروجی: نتیجهٔ join.
+    فراخوانی‌ها: r.randint، _lin، r.random، _c.
+    """
     out = [f'<defs>{_lin("g", _c(p, SHD), _c(p, PRI) if v != "noir" else _c(p, SEC))}</defs><rect width="{W}" height="{H}" fill="url(#g)"/>']
     if v == "sign":
         out.append(f'<rect width="{W}" height="{H}" fill="{_c(p, SHD)}"/>')
@@ -273,6 +316,10 @@ def _city(p, r, v):
 
 
 def _spheres(p, r, v):
+    """تابعِ «spheres». (داخلی)
+    ورودی: p، r، v؛ خروجی: نتیجهٔ join.
+    فراخوانی‌ها: _lin، _c.
+    """
     out = [f'<defs>{_lin("g", _c(p, BG), _c(p, SHD) if v == "chrome" else _c(p, BG))}'
            f'<radialGradient id="s" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="{_c(p, HIL)}"/><stop offset=".5" stop-color="{_c(p, PRI)}"/><stop offset="1" stop-color="{_c(p, SHD)}"/></radialGradient>'
            f'<radialGradient id="t" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="{_c(p, HIL)}"/><stop offset=".6" stop-color="{_c(p, SEC)}"/><stop offset="1" stop-color="{_c(p, SHD)}"/></radialGradient></defs>',
@@ -290,6 +337,10 @@ def _spheres(p, r, v):
 
 
 def _grid(p, r, v):
+    """شبکه. (داخلی)
+    ورودی: p، r، v؛ خروجی: نتیجهٔ join.
+    فراخوانی‌ها: _c، r.randint.
+    """
     bg = _c(p, BG) if v != "terminal" else _c(p, SHD)
     fg = _c(p, HIL) if v in ("blueprint", "wire") else _c(p, PRI)
     out = [f'<rect width="{W}" height="{H}" fill="{bg}"/>']
@@ -314,6 +365,10 @@ def _grid(p, r, v):
 
 
 def _bars(p, r, v):
+    """نوارها. (داخلی)
+    ورودی: p، r، v؛ خروجی: نتیجهٔ join.
+    فراخوانی‌ها: _c.
+    """
     dark = v in ("vhs",) or sum(int(_c(p, BG)[i:i + 2], 16) for i in (1, 3, 5)) < 300
     out = [f'<rect width="{W}" height="{H}" fill="{_c(p, BG)}"/>']
     fg = _c(p, SHD) if not dark else _c(p, HIL)
@@ -333,6 +388,10 @@ def _bars(p, r, v):
 
 
 def _layers(p, r, v):
+    """لایه‌ها. (داخلی)
+    ورودی: p، r، v؛ خروجی: نتیجهٔ join.
+    فراخوانی‌ها: _c، _lin، r.randint.
+    """
     out = [f'<defs>{_lin("g", _c(p, BG), _c(p, HIL))}</defs><rect width="{W}" height="{H}" fill="url(#g)"/>']
     for i in range(5):
         y = 70 + i * 26
@@ -346,6 +405,10 @@ def _layers(p, r, v):
 
 
 def _particles(p, r, v):
+    """تابعِ «particles». (داخلی)
+    ورودی: p، r، v؛ خروجی: نتیجهٔ join.
+    فراخوانی‌ها: r.random، _c، r.gauss، r.choice، r.uniform.
+    """
     out = [f'<defs><radialGradient id="g" cx=".5" cy=".5" r=".8"><stop offset="0" stop-color="{_c(p, PRI)}" stop-opacity=".35"/><stop offset="1" stop-color="{_c(p, BG)}"/></radialGradient></defs><rect width="{W}" height="{H}" fill="url(#g)"/>']
     for i in range(110):
         a = r.random() * math.tau

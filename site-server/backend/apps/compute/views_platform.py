@@ -11,6 +11,12 @@
     POST /api/v1/compute/nodes/<pk>/autostart/        {enabled}  ⇒ شروعِ خودکارِ برنامه هنگامِ روشن شدنِ کامپیوتر
     GET/POST /api/v1/compute/owner-steps/              کارهایی که فقط مالک می‌تواند بکند (وضعیتِ زنده + تیکِ تصمیم‌ها)
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: catalog، node_block، overview، run_detail، history، start، rerun، progress و 3 مورد دیگر
+# وابسته به: compute.autopilot، compute.bootstrap_fa، compute.commands، compute.models، compute.owner_steps،
+# compute.sched، compute.selftests و 1 مورد دیگر
+# توسط: compute.urls
+# آزمون‌ها: compute.tests_bootstrap_fa
 from __future__ import annotations
 
 from django.shortcuts import get_object_or_404
@@ -25,15 +31,26 @@ from .selftests import REGISTRY, load_all, runner, tests
 
 
 def _data(request) -> dict:
+    """داده. (داخلی)
+    ورودی: request؛ خروجی: dict.
+    برمی‌گرداند: request.data if isinstance (request.data, dict) else {}
+    """
     return request.data if isinstance(request.data, dict) else {}
 
 
 def catalog() -> list[dict]:
+    """فهرست.
+    خروجی: list[dict].
+    """
     return [{"key": t.key, "label": t.label, "group": t.group, "kind": t.kind, "deep": t.deep, "optional": t.optional,
              "final": t.final, "describe": t.describe, "after": list(t.after)} for t in tests(deep=True)]
 
 
 def node_block(node: ComputeNode) -> dict:
+    """بلوکِ گره.
+    ورودی: node: ComputeNode؛ خروجی: dict.
+    فراخوانی‌ها: runner.latest_run، autopilot.status_of، runner.run_json.
+    """
     run = runner.latest_run(node)
     caps = node.capabilities or {}
     boot = caps.get("bootstrap") or {}
@@ -48,6 +65,11 @@ def node_block(node: ComputeNode) -> dict:
 @api_view(["GET"])
 @permission_classes([permissions.IsAdminUser])
 def overview(request):
+    """نمای API (تابعی) — متدها: GET: نمای کلی. مسیر: /api/v1/compute/selftests/.
+    ورودی: request؛ خروجی: Response.
+    مدل‌ها: ComputeNode؛ فراخوانی‌ها: api_view، permission_classes، load_all، Response، catalog،
+    sched.progress_by_kind.
+    """
     load_all()
     cfg = ComputeSettings.get()
     return Response({
@@ -60,6 +82,9 @@ def overview(request):
 @api_view(["GET"])
 @permission_classes([permissions.IsAdminUser])
 def run_detail(request, pk):
+    """نمای API (تابعی) — متدها: GET: اجرای جزئیات. مسیر: /api/v1/compute/selftests/<int:pk>/.
+    ورودی: request، pk؛ خروجی: Response.
+    """
     run = get_object_or_404(SelfTestRun, pk=pk)
     return Response(runner.run_json(run))
 
@@ -67,6 +92,10 @@ def run_detail(request, pk):
 @api_view(["GET"])
 @permission_classes([permissions.IsAdminUser])
 def history(request):
+    """نمای API (تابعی) — متدها: GET: تاریخچه. مسیر: /api/v1/compute/selftests/history/.
+    ورودی: request؛ خروجی: Response.
+    مدل‌ها: SelfTestRun؛ فراخوانی‌ها: api_view، permission_classes، Response، runner.run_json.
+    """
     qs = SelfTestRun.objects.select_related("node").order_by("-created_at")
     node = request.query_params.get("node")
     if node and node.isdigit():
@@ -77,6 +106,11 @@ def history(request):
 @api_view(["POST"])
 @permission_classes([permissions.IsAdminUser])
 def start(request):
+    """نمای API (تابعی) — متدها: POST: شروع. مسیر: /api/v1/compute/selftests/run/.
+    ورودی: request؛ خروجی: Response.
+    فراخوانی‌ها: api_view، permission_classes، _data، get_object_or_404، runner.active_run،
+    runner.start_run.
+    """
     d = _data(request)
     node = get_object_or_404(ComputeNode, pk=d.get("node"))
     if not node.online:
@@ -90,6 +124,12 @@ def start(request):
 @api_view(["POST"])
 @permission_classes([permissions.IsAdminUser])
 def rerun(request, pk):
+    """نمای API (تابعی) — متدها: POST: اجرای دوباره‌ی. مسیر:
+    /api/v1/compute/selftests/<int:pk>/rerun/.
+    ورودی: request، pk؛ خروجی: Response.
+    خطا: exceptions.NotFound؛ فراخوانی‌ها: api_view، permission_classes، get_object_or_404،
+    run.refresh_from_db، Response، runner.rerun.
+    """
     run = get_object_or_404(SelfTestRun, pk=pk)
     key = str(_data(request).get("key") or "")
     if not run.node.online:
@@ -103,12 +143,22 @@ def rerun(request, pk):
 @api_view(["GET"])
 @permission_classes([permissions.IsAdminUser])
 def progress(request):
+    """نمای API (تابعی) — متدها: GET: پیشرفت. مسیر: /api/v1/compute/jobs/<uuid:uid>/progress/،
+    /api/v1/compute/progress/.
+    ورودی: request؛ خروجی: Response.
+    برمی‌گرداند: Response (sched.progress_by_kind ())
+    """
     return Response(sched.progress_by_kind())
 
 
 @api_view(["POST"])
 @permission_classes([permissions.IsAdminUser])
 def node_bootstrap_retry(request, pk):
+    """نمای API (تابعی) — متدها: POST: تلاشِ دوبارهٔ راه‌اندازی اولیهٔ گره. مسیر:
+    /api/v1/compute/nodes/<int:pk>/bootstrap/.
+    ورودی: request، pk؛ خروجی: Response.
+    فراخوانی‌ها: api_view، permission_classes، get_object_or_404، Response، C.request.
+    """
     node = get_object_or_404(ComputeNode, pk=pk)
     try:
         last = C.request(node, "bootstrap", getattr(request.user, "username", "") or "")
@@ -120,6 +170,12 @@ def node_bootstrap_retry(request, pk):
 @api_view(["POST"])
 @permission_classes([permissions.IsAdminUser])
 def node_autostart(request, pk):
+    """نمای API (تابعی) — متدها: POST: شروعِ خودکارِ گره. مسیر:
+    /api/v1/compute/nodes/<int:pk>/autostart/.
+    ورودی: request، pk؛ خروجی: Response.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: api_view، permission_classes، get_object_or_404،
+    node.save، Response، _data.
+    """
     node = get_object_or_404(ComputeNode, pk=pk)
     enabled = bool(_data(request).get("enabled", True))
     desired = dict(node.desired or {})

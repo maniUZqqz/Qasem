@@ -3,6 +3,8 @@
 
 جدا از generator.py تا منطقِ موتور و متنِ خروجی قاطی نشوند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# توسط: ai_engine.services، code_generation.generator
 
 MANAGE_TPL = '''#!/usr/bin/env python
 """%(name)s — خروجیِ Django Commerce Studio."""

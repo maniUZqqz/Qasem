@@ -6,6 +6,8 @@
   * درخواستی که چند بار «هنوز AI در دسترس نبود» گفت و گره روشن است گزارش شود (مثلاً مدلِ متنی روی گره نصب نیست)،
   * و مسیر درست است: گرهٔ روشنِ دارای Ollama ⇒ `ai_ready` بله.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: compute.deferred، compute.services
 from __future__ import annotations
 
 from django.utils import timezone
@@ -17,6 +19,11 @@ MAX_ATTEMPTS = 4
 
 
 def virtual(ctx):
+    """مجازی.
+    ورودی: ctx؛ خروجی: نتیجهٔ passed | نتیجهٔ waiting | نتیجهٔ failed.
+    فراخوانی‌ها: deferred.pending_rows، deferred.recent_done_count، deferred.ai_ready،
+    Verdict.failed، Verdict.passed، Verdict.waiting.
+    """
     from .. import deferred, services as SV
 
     rows = deferred.pending_rows()

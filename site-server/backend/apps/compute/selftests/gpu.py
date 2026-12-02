@@ -5,10 +5,17 @@ GPU_PROVIDERS = ("CUDAExecutionProvider", "DmlExecutionProvider")
 
 
 def build(ctx):
+    """ساخت.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     return Spec("selftest.gpu", {}, timeout_s=300)
 
 
 def check(ctx, job):
+    """بررسی.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.read_json، Verdict.passed، Verdict.failed.
+    """
     rep = ctx.read_json(job, "gpu.json")
     if not isinstance(rep, dict):
         return Verdict.failed("گزارشِ gpu.json از سرورِ پردازش نرسید.")

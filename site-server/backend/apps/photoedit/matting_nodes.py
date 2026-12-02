@@ -9,6 +9,12 @@
 
 هیچ دانلودی روی سرورِ سایت انجام نمی‌شود؛ این‌جا فقط وضعیت خوانده می‌شود و کار ثبت می‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: status، run_site، request، job_state، result_file، import_result
+# وابسته به: compute، compute.matting، compute.models، compute.services، photoedit.brand، photoedit.matting،
+# photoedit.models و 2 مورد دیگر
+# توسط: photoedit.views_matting، thumbs.cutout، thumbs.views
+# آزمون‌ها: mascot.tests_integration، photoedit.tests_r8_matting
 from __future__ import annotations
 
 import logging
@@ -40,6 +46,10 @@ STATE_FA = {"installed": "نصب است", "downloading": "در حالِ دانل
 
 
 def _nodes():
+    """گره‌ها. (داخلی)
+    خروجی: نتیجهٔ known_nodes | list.
+    فراخوانی‌ها: compute.known_nodes.
+    """
     from apps.compute import services as compute
 
     try:
@@ -49,6 +59,9 @@ def _nodes():
 
 
 def _model_report(node, model_id: str) -> dict:
+    """گزارشِ مدل. (داخلی)
+    ورودی: node، model_id: str؛ خروجی: dict.
+    """
     rep = ((node.capabilities or {}).get("matting_models") or {}).get(model_id)
     return rep if isinstance(rep, dict) else {}
 
@@ -124,6 +137,10 @@ def status(store=None) -> dict:
 # ───────────────────────────── اجرا
 
 def _site_path(asset: PhotoAsset) -> Path:
+    """مسیرِ سایت. (داخلی)
+    ورودی: asset: PhotoAsset؛ خروجی: Path.
+    برمی‌گرداند: services.abs_path (asset.dir_rel) / 'matting-rvm.png'
+    """
     return services.abs_path(asset.dir_rel) / "matting-rvm.png"
 
 
@@ -211,10 +228,18 @@ def job_state(job) -> dict:
 
 
 def _capable() -> bool:
+    """توانا. (داخلی)
+    خروجی: bool.
+    برمی‌گرداند: bool (_nodes ())
+    """
     return bool(_nodes())
 
 
 def result_file(job) -> Path | None:
+    """فایلِ نتیجه.
+    ورودی: job؛ خروجی: Path | None.
+    فراخوانی‌ها: compute.output_path.
+    """
     from apps.compute import services as compute
 
     p = compute.output_path(job, "cutout.png")

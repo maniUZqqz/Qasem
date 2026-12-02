@@ -21,6 +21,10 @@
 * حاشیهٔ تایل = ceil(max(|dx|,|dy|)·W + ۴σ + ۲) برای سایه، (size·W + ۴σ + ۲) درخشش، (w·W + ۲) خطِ دور؛ بیشینهٔ این‌ها.
 * همهٔ نقشه‌های افکت بعد از ضربِ opacity به uint8 گرد می‌شوند؛ ترکیب با float32 و خروجی uint8 (آلفای مستقیم).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: effective، active، margin، dilate_disc، maps، bake
+# توسط: photoedit.layers
+# آزمون‌ها: photoedit.tests_pro2
 from __future__ import annotations
 
 import math
@@ -34,6 +38,11 @@ STRIP_PIXELS = 2_000_000
 
 
 def _rgb(hex_color: str) -> np.ndarray:
+    """تابعِ «rgb». (داخلی)
+    ورودی: hex_color: str؛ خروجی: np.ndarray.
+    برمی‌گرداند: np.array ([int (hex_color[i:i + 2], 16) for i in (1, 3, 5)], np.float32) /
+    255.0
+    """
     return np.array([int(hex_color[i:i + 2], 16) for i in (1, 3, 5)], np.float32) / 255.0
 
 
@@ -52,6 +61,10 @@ def effective(fx) -> dict:
 
 
 def active(fx) -> bool:
+    """فعال.
+    ورودی: fx؛ خروجی: bool.
+    برمی‌گرداند: bool (effective (fx))
+    """
     return bool(effective(fx))
 
 
@@ -86,6 +99,10 @@ def dilate_disc(a: np.ndarray, r_px: float) -> np.ndarray:
 
 
 def _u8(f: np.ndarray, gain: float) -> np.ndarray:
+    """۸ بیتی. (داخلی)
+    ورودی: f: np.ndarray، gain: float؛ خروجی: np.ndarray.
+    برمی‌گرداند: np.clip (np.rint (f * gain), 0, 255).astype (np.uint8)
+    """
     return np.clip(np.rint(f * gain), 0, 255).astype(np.uint8)
 
 

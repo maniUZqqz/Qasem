@@ -27,6 +27,14 @@ group (گروهِ ایزوله)، redeye (قرمزیِ چشم).
 * ``fx`` (image|text|shape): سایه/درخشش/خطِ دور، پخته در تایلِ لایه پیش از blend/opacity/mask (``fx.py``).
 * ``redeye`` (``redeye.py``) و شکلِ ``path`` (``paths.py``).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: LayerError، _Shape، normalize_mask، normalize_layers، mask_ids، paint_ids، preset_layers، place،
+# layer_rasters، compose
+# وابسته به: photoedit.blend، photoedit.catalog، photoedit.develop_np، photoedit.fontreg، photoedit.fx،
+# photoedit.models، photoedit.ops و 3 مورد دیگر
+# توسط: photoedit.catalog، photoedit.designer.render، photoedit.exportfmt، photoedit.multi، photoedit.ops،
+# photoedit.services، photoedit.views
+# آزمون‌ها: photoedit.tests_designer، photoedit.tests_inpaint، photoedit.tests_pro، photoedit.tests_pro2 و 5 مورد دیگر
 from __future__ import annotations
 
 import math
@@ -77,6 +85,9 @@ class LayerError(catalog.CatalogError):
 # ───────────────────────────── وارسی
 
 def _num(v, lo, hi, default):
+    """عدد. (داخلی)
+    ورودی: v، lo، hi، default؛ خروجی: مقدارِ default | نتیجهٔ max.
+    """
     try:
         x = float(v)
     except (TypeError, ValueError):
@@ -87,26 +98,44 @@ def _num(v, lo, hi, default):
 
 
 def _r(x, n=5):
+    """تابعِ «r». (داخلی)
+    ورودی: x، n = 5؛ خروجی: نتیجهٔ round.
+    برمی‌گرداند: round (float (x), n)
+    """
     return round(float(x), n)
 
 
 def _color(v, default="#ffffff"):
+    """رنگ. (داخلی)
+    ورودی: v، default = «#ffffff».
+    برمی‌گرداند: v.lower () if isinstance (v, str) and _HEX.match (v) else default
+    """
     return v.lower() if isinstance(v, str) and _HEX.match(v) else default
 
 
 def _bool(v, default=False):
+    """بولی. (داخلی)
+    ورودی: v، default = False؛ خروجی: مقدارِ default | bool.
+    """
     if v is None:
         return default
     return v in (True, 1, "1", "true", "True", "on")
 
 
 def _xy(v, default=(0.5, 0.5), lo=-3.0, hi=4.0):
+    """مختصات. (داخلی)
+    ورودی: v، default = …، lo = -3.0، hi = 4.0؛ خروجی: list.
+    """
     if isinstance(v, (list, tuple)) and len(v) >= 2:
         return [_r(_num(v[0], lo, hi, default[0])), _r(_num(v[1], lo, hi, default[1]))]
     return [default[0], default[1]]
 
 
 def normalize_mask(m) -> dict | None:
+    """نرمال‌سازیِ ماسک.
+    ورودی: m؛ خروجی: dict | None.
+    خطا: LayerError؛ فراخوانی‌ها: _bool، LayerError، _xy، _r، _num.
+    """
     if not m:
         return None
     if not isinstance(m, dict):
@@ -128,6 +157,10 @@ def normalize_mask(m) -> dict | None:
 
 
 def _stroke_spec(v, max_w):
+    """مشخصاتِ خط دور. (داخلی)
+    ورودی: v، max_w؛ خروجی: None | dict با کلیدهای w/color.
+    فراخوانی‌ها: _num، _r، _color.
+    """
     if not isinstance(v, dict):
         return None
     w = _num(v.get("w"), 0, max_w, 0)
@@ -137,6 +170,10 @@ def _stroke_spec(v, max_w):
 
 
 def _norm_text(src: dict, out: dict) -> None:
+    """نرمال‌سازیِ متن. (داخلی)
+    ورودی: src: dict، out: dict.
+    فراخوانی‌ها: _r، _color، _stroke_spec، _bool، fontreg.known، _num.
+    """
     out["text"] = str(src.get("text") or "")[:500]
     lines = src.get("lines")
     out["lines"] = [str(x)[:500] for x in lines[:textlayer.MAX_LINES]] if isinstance(lines, list) and lines else None
@@ -204,6 +241,10 @@ def _norm_fx(v) -> dict | None:
 
 
 def _handle(v):
+    """پردازش. (داخلی)
+    ورودی: v.
+    فراخوانی‌ها: _r، _num.
+    """
     if isinstance(v, (list, tuple)) and len(v) >= 2:
         dx, dy = _r(_num(v[0], -3, 3, 0)), _r(_num(v[1], -3, 3, 0))
         return None if dx == 0 and dy == 0 else [dx, dy]
@@ -226,6 +267,10 @@ def _norm_path(v) -> dict:
 
 
 def _norm_redeye(src: dict, out: dict) -> None:
+    """نرمال‌سازیِ چشم‌قرمز. (داخلی)
+    ورودی: src: dict، out: dict.
+    خطا: LayerError؛ فراخوانی‌ها: _r، LayerError، _num.
+    """
     eyes_in = src.get("eyes") if isinstance(src.get("eyes"), list) else []
     if len(eyes_in) > MAX_EYES:
         raise LayerError(f"بیشتر از {MAX_EYES} چشم در یک لایه نمی‌شود.")
@@ -236,6 +281,10 @@ def _norm_redeye(src: dict, out: dict) -> None:
 
 
 def _norm_shape(src: dict, out: dict) -> None:
+    """نرمال‌سازیِ شکل. (داخلی)
+    ورودی: src: dict، out: dict.
+    فراخوانی‌ها: _r، _stroke_spec، _num، _norm_path، _color.
+    """
     out["shape"] = src.get("shape") if src.get("shape") in ("rect", "ellipse", "line", "path") else "rect"
     out["w"] = _r(_num(src.get("w"), 0.0005, 4, 0.3))
     out["h"] = _r(_num(src.get("h"), 0.0005 if out["shape"] == "path" else 0.0, 4, 0.15))
@@ -259,6 +308,10 @@ def _norm_shape(src: dict, out: dict) -> None:
 
 
 def _norm_retouch(src: dict, out: dict) -> None:
+    """نرمال‌سازیِ روتوش. (داخلی)
+    ورودی: src: dict، out: dict.
+    خطا: LayerError؛ فراخوانی‌ها: LayerError، _r، _num.
+    """
     strokes, total = [], 0
     for s in (src.get("strokes") if isinstance(src.get("strokes"), list) else [])[:MAX_STROKES]:
         if not isinstance(s, dict):
@@ -467,6 +520,9 @@ def preset_layers(layers) -> list[dict]:
 # ───────────────────────────── ماسک‌ها
 
 def _smooth(t):
+    """تابعِ «smooth». (داخلی)
+    ورودی: t.
+    """
     t = np.clip(t, 0.0, 1.0)
     return t * t * (3 - 2 * t)
 
@@ -520,6 +576,10 @@ def _mask_region(spec, ctx, state, x0, y0, x1, y1, W, H) -> np.ndarray | None:
 # ───────────────────────────── جابه‌جایی (affine) و رندرِ لایه‌ها
 
 def _tile_to_np(img: Image.Image) -> np.ndarray:
+    """کاشی به np. (داخلی)
+    ورودی: img: Image.Image؛ خروجی: np.ndarray.
+    برمی‌گرداند: np.asarray (img.convert ('RGBA'), dtype=np.uint8)
+    """
     return np.asarray(img.convert("RGBA"), dtype=np.uint8)
 
 
@@ -554,6 +614,10 @@ def place(src: Image.Image, pivot, kx, ky, cx, cy, rot, flip_h, flip_v, W, H):
 
 
 def _load_image_layer(layer, ctx, state):
+    """بارگذاریِ لایهٔ تصویر. (داخلی)
+    ورودی: layer، ctx، state.
+    فراخوانی‌ها: convert، pim.convert، ops.load.
+    """
     src = layer["src"]
     if src["kind"] == "paint":
         pkey = ("paint", src["id"])
@@ -584,6 +648,10 @@ def _load_image_layer(layer, ctx, state):
 
 
 def _render_image(layer, ctx, state, W, H):
+    """رندرِ تصویر. (داخلی)
+    ورودی: layer، ctx، state، W، H؛ خروجی: None | tuple (3 مقدار) | نتیجهٔ place.
+    فراخوانی‌ها: _load_image_layer، fxmod.active، place، fxmod.margin، img.resize، _tile_to_np.
+    """
     img = _load_image_layer(layer, ctx, state)
     if img is None:
         return None
@@ -617,6 +685,10 @@ def _render_image(layer, ctx, state, W, H):
 
 
 def _gradient_rgb(size, c0, c1, angle):
+    """RGB گرادیان. (داخلی)
+    ورودی: size، c0، c1، angle؛ خروجی: نتیجهٔ astype.
+    فراخوانی‌ها: math.radians، np.array، np.clip، np.arange.
+    """
     w, h = size
     a = math.radians(angle)
     dx, dy = math.cos(a), math.sin(a)
@@ -630,6 +702,11 @@ def _gradient_rgb(size, c0, c1, angle):
 
 
 def _render_shape(layer, ctx, W, H):
+    """رندرِ شکل. (داخلی)
+    ورودی: layer، ctx، W، H؛ خروجی: None | نتیجهٔ _render_path | نتیجهٔ _finish_tile.
+    فراخوانی‌ها: Image.new، _paint_shape، _finish_tile، _render_path، ImageDraw.Draw،
+    stroke_mask.reduce.
+    """
     wpx, hpx = layer["w"] * W, layer["h"] * W
     stroke = layer["stroke"]
     sw_px = stroke["w"] * W if stroke else 0.0
@@ -735,6 +812,11 @@ def _render_path(layer, ctx, W, H, wpx, hpx, sw_px, pad, tw, th):
 
 
 def _render_text(layer, ctx, W, H):
+    """رندرِ متن. (داخلی)
+    ورودی: layer، ctx، W، H؛ خروجی: None | tuple (3 مقدار) | نتیجهٔ place.
+    فراخوانی‌ها: textlayer.render_text، _bake_fx، place، textlayer.tile_pattern، fxmod.active،
+    pat.crop.
+    """
     r = textlayer.render_text(layer, W)
     if r is None:
         return None
@@ -754,6 +836,9 @@ def _render_text(layer, ctx, W, H):
 # ───────────────────────────── ترکیب روی بوم
 
 def _strips(y0, y1, w):
+    """نوارها. (داخلی)
+    ورودی: y0، y1، w؛ خروجی: generator.
+    """
     step = max(1, STRIP_PIXELS // max(1, w))
     for a in range(y0, y1, step):
         yield a, min(y1, a + step)
@@ -764,9 +849,14 @@ class _Shape:
     __slots__ = ("arr", "x0", "y0")
 
     def __init__(self, arr, x0, y0):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: arr، x0، y0."""
         self.arr, self.x0, self.y0 = arr, x0, y0
 
     def region(self, x0, y0, x1, y1) -> np.ndarray:
+        """ناحیه.
+        ورودی: x0، y0، x1، y1؛ خروجی: np.ndarray.
+        فراخوانی‌ها: np.zeros، np.float32.
+        """
         out = np.zeros((y1 - y0, x1 - x0), np.float32)
         ax0, ay0 = max(x0, self.x0), max(y0, self.y0)
         ax1, ay1 = min(x1, self.x0 + self.arr.shape[1]), min(y1, self.y0 + self.arr.shape[0])
@@ -777,6 +867,10 @@ class _Shape:
 
 
 def _shape_of(tile, x0, y0, mask_spec, clip, ctx, state, W, H) -> _Shape:
+    """شکل. (داخلی)
+    ورودی: tile، x0، y0، mask_spec، clip، ctx، state، …؛ خروجی: _Shape.
+    فراخوانی‌ها: np.empty، _strips، _Shape، _mask_region، np.float32، clip.region.
+    """
     th, tw = tile.shape[:2]
     arr = np.empty((th, tw), np.uint8)
     for a, b in _strips(0, th, tw):
@@ -791,6 +885,10 @@ def _shape_of(tile, x0, y0, mask_spec, clip, ctx, state, W, H) -> _Shape:
 
 
 def _composite_tile(acc, tile, x0, y0, mode, opacity, mask_spec, ctx, state, W, H, first, clip=None):
+    """ترکیبِ کاشی. (داخلی)
+    ورودی: acc، tile، x0، y0، mode، opacity، mask_spec، ….
+    فراخوانی‌ها: _strips، _mask_region، blendmod.composite، np.float32، clip.region، np.clip.
+    """
     th, tw = tile.shape[:2]
     if first and clip is None and mode == "normal" and not mask_spec and opacity >= 0.999 and (tw, th) == (W, H):
         acc[...] = tile
@@ -829,6 +927,9 @@ def _lerp_region(acc, out_f, x0, y0, opacity, mask_spec, ctx, state, W, H):
 
 
 def _radial_bbox(spec, W, H):
+    """کادر محاصرهٔ شعاعی. (داخلی)
+    ورودی: spec، W، H؛ خروجی: None | tuple (4 مقدار).
+    """
     if not spec or spec["type"] != "radial" or spec.get("invert"):
         return None
     cx, cy = spec["c"][0] * W, spec["c"][1] * H
@@ -871,6 +972,10 @@ def _apply_adjust(acc, layer, ctx, state, W, H, box=None):
 
 
 def _polyline_dist(pts, x0, y0, w, h, r):
+    """فاصلهٔ polyline. (داخلی)
+    ورودی: pts، x0، y0، w، h، r؛ خروجی: مقدارِ dist.
+    فراخوانی‌ها: np.full، np.minimum، np.hypot، np.clip، np.arange.
+    """
     dist = np.full((h, w), np.inf, np.float32)
     n = len(pts)
     segs = [(pts[i], pts[min(i + 1, n - 1)]) for i in range(max(1, n - 1))]
@@ -896,10 +1001,18 @@ def _polyline_dist(pts, x0, y0, w, h, r):
 
 
 def _shift_idx(lo, hi, shift, size):
+    """اندیسِ shift. (داخلی)
+    ورودی: lo، hi، shift، size؛ خروجی: نتیجهٔ clip.
+    برمی‌گرداند: np.clip (np.arange (lo, hi) + shift, 0, size - 1)
+    """
     return np.clip(np.arange(lo, hi) + shift, 0, size - 1)
 
 
 def _apply_retouch(acc, layer, ctx, state, W, H):
+    """اعمالِ روتوش. (داخلی)
+    ورودی: acc، layer، ctx، state، W، H.
+    فراخوانی‌ها: np.ones، _mask_region، cv2.GaussianBlur، _polyline_dist، np.float32، np.clip.
+    """
     strokes = layer.get("strokes") or []
     if not strokes:
         return
@@ -969,6 +1082,9 @@ def _apply_redeye(acc, layer, ctx, state, W, H):
 
 
 def _union(a, b):
+    """اجتماع. (داخلی)
+    ورودی: a، b؛ خروجی: مقدارِ b | tuple (4 مقدار).
+    """
     if a is None:
         return b
     return (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))

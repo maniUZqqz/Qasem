@@ -12,6 +12,11 @@
 وضعیتِ «تیکِ مالک» در ``NM_DATA_DIR/owner-steps.json`` می‌ماند (فایل؛ بدونِ مهاجرت).
 هر بررسیِ زنده با try/except می‌گذرد: خرابیِ یکی بقیه را نمی‌اندازد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: set_mark، definitions، build
+# وابسته به: compute.models، projects.builder، projects.builder.c21st، services.ai، services.ai.status
+# توسط: compute.tonight، compute.views_platform
+# آزمون‌ها: compute.tests_gaps_goal
 from __future__ import annotations
 
 import json
@@ -29,10 +34,18 @@ TERMINAL = ("ok",)
 
 
 def _path() -> Path:
+    """مسیر. (داخلی)
+    خروجی: Path.
+    برمی‌گرداند: Path (settings.NM_DATA_DIR) / 'owner-steps.json'
+    """
     return Path(settings.NM_DATA_DIR) / "owner-steps.json"
 
 
 def _marks() -> dict:
+    """تابعِ «marks». (داخلی)
+    خروجی: dict.
+    فراخوانی‌ها: read_text، _path.
+    """
     try:
         d = json.loads(_path().read_text(encoding="utf-8"))
         return d if isinstance(d, dict) else {}
@@ -41,6 +54,11 @@ def _marks() -> dict:
 
 
 def set_mark(key: str, done: bool) -> dict:
+    """تنظیمِ علامت‌گذاری.
+    ورودی: key: str، done: bool؛ خروجی: dict.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ خطا: KeyError؛ فراخوانی‌ها: _marks، _path، tmp.write_text،
+    KeyError، definitions.
+    """
     if key not in {s["key"] for s in definitions()}:
         raise KeyError(key)
     m = _marks()
@@ -58,6 +76,10 @@ def set_mark(key: str, done: bool) -> dict:
 # ───────────────────────────── بررسی‌های زنده (هرکدام ⇒ (state, detail))
 
 def _latest_selftest(key: str):
+    """خودآزمونِ آخرین. (داخلی)
+    ورودی: key: str؛ خروجی: tuple (2 مقدار).
+    مدل‌ها: ComputeNode، SelfTestResult.
+    """
     from .models import ComputeNode, SelfTestResult
 
     node = ComputeNode.objects.filter(enabled=True).order_by("-last_seen").first()
@@ -68,6 +90,10 @@ def _latest_selftest(key: str):
 
 
 def _live_node():
+    """گرهٔ زنده. (داخلی)
+    خروجی: tuple (2 مقدار).
+    مدل‌ها: ComputeNode.
+    """
     from .models import ComputeNode
 
     node = ComputeNode.objects.filter(enabled=True).order_by("-last_seen").first()
@@ -107,6 +133,10 @@ def _instai():
 
 
 def _abagram():
+    """آباگرام. (داخلی)
+    خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: _latest_selftest.
+    """
     node, r = _latest_selftest("ig_scrape")
     if r is None:
         return "unknown", "آزمونِ خوانندهٔ اینستاگرام هنوز اجرا نشده."
@@ -116,6 +146,10 @@ def _abagram():
 
 
 def _metis():
+    """متیس. (داخلی)
+    خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: ai_status.snapshot.
+    """
     try:
         from services.ai import status as ai_status
 
@@ -132,6 +166,10 @@ def _metis():
 
 
 def _c21st_key():
+    """کلیدِ 21st. (داخلی)
+    خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: c21st.key_status، c21st.load.
+    """
     try:
         from apps.projects.builder import c21st
 
@@ -145,11 +183,17 @@ def _c21st_key():
 
 
 def _chagher_facts():
+    """واقعیت‌های چغر. (داخلی)
+    خروجی: tuple (2 مقدار).
+    """
     return "wait", ("قیمتِ هر بسته و واحدش، آمارِ صفحهٔ اصلی (۹۸٪ رضایت، +۵۰۰ برنامه)، نامِ کاربریِ اینستاگرام (cheg_her یا Chagherg؟) و اسکرین‌شاتِ اپ را تأیید کنید؛ "
                     "تا آن موقع در هیچ پیش‌نویسی نمی‌آید.")
 
 
 def _remotion():
+    """تابعِ «remotion». (داخلی)
+    خروجی: tuple (2 مقدار).
+    """
     return "wait", ("«استودیوی موشن» با Remotion ساخته می‌شود؛ برای شرکت‌های بزرگ‌تر از سه نفر مجوزِ تجاریِ Remotion لازم است. اگر کسب‌وکارتان کوچک‌تر است یا مجوز دارید تیک بزنید.")
 
 
@@ -177,6 +221,10 @@ def definitions() -> list[dict]:
 
 
 def build() -> dict:
+    """ساخت.
+    خروجی: dict.
+    فراخوانی‌ها: _marks، definitions، logger.exception.
+    """
     marks = _marks()
     rows = []
     for d in definitions():

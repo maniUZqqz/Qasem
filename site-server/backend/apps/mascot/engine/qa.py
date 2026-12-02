@@ -7,6 +7,10 @@ navy limb and a teal headband do not "find" each other's pixels); the structure/
 
 یک بررسی «پرچم» است نه عمل: نتیجه در رکوردِ رندر نوشته می‌شود و صفحه نشانش می‌دهد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: signature_colours، colour_shares، check_figure، note_fa
+# توسط: brandchar.engine.qa، brandchar.engine.render، mascot.selftest، mascot.services
+# آزمون‌ها: brandchar.tests_engine، mascot.tests_engine، mascot.tests_integration
 from __future__ import annotations
 
 import numpy as np
@@ -23,6 +27,9 @@ ANALYSE_SIDE = 480            # بعد از بریدن تا کادرِ شخصی�
 
 
 def _rgb(hx: str) -> tuple[int, int, int]:
+    """تابعِ «rgb». (داخلی)
+    ورودی: hx: str؛ خروجی: tuple[int, int, int].
+    """
     h = hx.lstrip("#")
     return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 

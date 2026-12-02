@@ -6,6 +6,8 @@
   * اجراهای دیگر (شبانه/دستی): گره بی‌کار باشد ⇒ اگر بستهٔ تازه‌تر هست «به‌روزرسانی» وگرنه «راه‌اندازیِ دوباره» فرستاده می‌شود و
     باید عامل (با زمانِ شروعِ تازه) و با کدِ درست برگردد. اگر گره مشغول است تا نیم ساعت صبر می‌کنیم؛ بعد «ردشده».
 آخرین آزمون است (final): بقیه تمام شده‌اند و ریستارت کاری را نمی‌شکند."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: compute.commands، compute.models، compute.updates
 from datetime import timedelta
 
 from django.utils import timezone
@@ -21,25 +23,41 @@ IDLE_WAIT_S = 30 * 60
 
 
 def _code(caps) -> str:
+    """کد. (داخلی)
+    ورودی: caps؛ خروجی: str.
+    """
     c = caps.get("code") if isinstance(caps.get("code"), dict) else {}
     return str(c.get("id") or "")[:16]
 
 
 def _label(caps) -> str:
+    """برچسب. (داخلی)
+    ورودی: caps؛ خروجی: str.
+    """
     return "v%s (%s)" % (caps.get("agent") or "?", _code(caps) or "بی‌شناسه")
 
 
 def _idle(node) -> bool:
+    """بی‌کار. (داخلی)
+    ورودی: node؛ خروجی: bool.
+    """
     return not ComputeJob.objects.filter(node=node, state__in=[ComputeJob.State.CLAIMED, ComputeJob.State.RUNNING]).exclude(
         kind__in=("ollama.pull", "node.models")).exists()
 
 
 def _supports(node, action) -> bool:
+    """تابعِ «supports». (داخلی)
+    ورودی: node، action؛ خروجی: bool.
+    """
     caps = node.capabilities or {}
     return C.supported(node) and action in (caps.get("commands") or [])
 
 
 def virtual(ctx):
+    """مجازی.
+    ورودی: ctx؛ خروجی: نتیجهٔ failed | نتیجهٔ passed | نتیجهٔ waiting | ….
+    فراخوانی‌ها: U.latest، C.state، Verdict.waiting، parse_datetime، _supports، Verdict.failed.
+    """
     node, res = ctx.node, ctx.result
     caps = node.capabilities or {}
     extra = dict(res.extra or {})

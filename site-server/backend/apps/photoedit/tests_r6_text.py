@@ -1,4 +1,7 @@
 """نوبت ۶ ادیتور عکس: ویژگی‌های متن — زیرخط، خط‌خوردگی، حروفِ بزرگ و متنِ خمیده (warp). بی شبکه."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: TextNormalizeTests، TextRenderTests
+# وابسته به: photoedit.layers، photoedit.textlayer
 import numpy as np
 from django.test import SimpleTestCase
 
@@ -6,6 +9,9 @@ from . import layers, textlayer
 
 
 def txt(**kw):
+    """تابعِ «txt».
+    ورودی: **kw؛ خروجی: مقدارِ d.
+    """
     d = {"id": "t1", "type": "text", "text": "Hello World", "size": 0.1, "color": "#ffffff", "font": "vazirmatn", "weight": 700, "align": "center",
          "dir": "ltr", "line_height": 1.3, "letter_spacing": 0, "width": 0, "stroke": None, "shadow": None, "box": None}
     d.update(kw)
@@ -13,15 +19,23 @@ def txt(**kw):
 
 
 def norm(**kw):
+    """نرمال‌سازی.
+    ورودی: **kw.
+    """
     return layers.normalize_layers([{"id": "base", "type": "base"}, txt(**kw)])[1]
 
 
 def alpha(tile):
+    """آلفا.
+    ورودی: tile؛ خروجی: نتیجهٔ astype.
+    """
     return np.asarray(tile.getchannel("A")).astype(np.float64)
 
 
 class TextNormalizeTests(SimpleTestCase):
+    """گروهِ آزمون‌های «نرمال‌سازیِ متن» — 1 آزمون."""
     def test_defaults_and_garbage(self):
+        """آزمون: defaults and garbage."""
         n = norm()
         self.assertEqual((n["underline"], n["strike"], n["caps"], n["warp"]), (False, False, False, None))
         self.assertEqual(norm(warp={"style": "zzz", "amount": 1})["warp"], None)
@@ -32,13 +46,18 @@ class TextNormalizeTests(SimpleTestCase):
 
 
 class TextRenderTests(SimpleTestCase):
+    """گروهِ آزمون‌های «رندرِ متن» — 7 آزمون."""
     W = 1000
 
     def render(self, **kw):
+        """رندر.
+        ورودی: **kw؛ خروجی: tuple (2 مقدار).
+        """
         tile, pivot = textlayer.render_text(norm(**kw), self.W)
         return tile, pivot
 
     def test_underline_and_strike_add_pixels_below_and_through(self):
+        """آزمون: underline and strike add pixels below and through."""
         base, _ = self.render(text="ABC", size=0.12)
         ul, _ = self.render(text="ABC", size=0.12, underline=True)
         st, _ = self.render(text="ABC", size=0.12, strike=True)
@@ -54,6 +73,7 @@ class TextRenderTests(SimpleTestCase):
         self.assertGreater(rows.max(), 0.5 * a1.shape[1] * 0.4)
 
     def test_caps_matches_uppercase_text_and_ignores_persian(self):
+        """آزمون: caps matches uppercase text and ignores persian."""
         lo, _ = self.render(text="shop sale", caps=True)
         up, _ = self.render(text="SHOP SALE")
         self.assertTrue(np.array_equal(np.asarray(lo), np.asarray(up)))
@@ -66,6 +86,7 @@ class TextRenderTests(SimpleTestCase):
         self.assertEqual(given["lines"], ["ABC", "DEF"])
 
     def test_warp_adds_symmetric_margin_keeps_pivot_centered_and_never_clips(self):
+        """آزمون: warp adds symmetric margin keeps pivot centered and never clips."""
         base, p0 = self.render(text="WAVE TEXT", size=0.1)
         for style in textlayer.WARP_STYLES:
             for amount in (0.8, -0.8):
@@ -77,7 +98,11 @@ class TextRenderTests(SimpleTestCase):
                 self.assertEqual(a[0].sum() + a[-1].sum(), 0, f"{style} {amount}: متن بریده شد")
 
     def test_arc_lifts_the_middle_and_sign_flips_it(self):
+        """آزمون: arc lifts the middle and sign flips it."""
         def centroid(tile, x0, x1):
+            """متدِ «centroid». (تودرتو)
+            ورودی: tile، x0، x1؛ خروجی: نتیجهٔ float.
+            """
             a = alpha(tile)[:, x0:x1]
             ys = np.arange(a.shape[0])[:, None]
             return float((a * ys).sum() / max(1.0, a.sum()))
@@ -96,10 +121,14 @@ class TextRenderTests(SimpleTestCase):
         self.assertGreater(shift_down, 5, "قوسِ منفی: وسطِ متن پایین‌تر از کناره‌هاست")
 
     def test_bulge_makes_the_middle_taller_and_rise_slopes(self):
+        """آزمون: bulge makes the middle taller and rise slopes."""
         plain, _ = self.render(text="BULGE", size=0.15)
         b, _ = self.render(text="BULGE", size=0.15, warp={"style": "bulge", "amount": 0.9})
 
         def height_at(tile, x):
+            """ارتفاع در. (تودرتو)
+            ورودی: tile، x.
+            """
             col = alpha(tile)[:, x] > 20
             ys = np.where(col)[0]
             return int(ys.max() - ys.min()) if len(ys) else 0
@@ -114,6 +143,7 @@ class TextRenderTests(SimpleTestCase):
         self.assertGreater(left - right, 5, "شیبِ مثبت: سمتِ راست بالاتر است")
 
     def test_warp_params_formula_is_the_documented_one(self):
+        """آزمون: warp params formula is the documented one."""
         import numpy as np
 
         u = np.array([-1.0, 0.0, 1.0])
@@ -127,5 +157,6 @@ class TextRenderTests(SimpleTestCase):
         self.assertTrue(np.allclose(dy, [0, 70, 0, -70], atol=1e-9))
 
     def test_tile_watermark_with_warp_still_renders(self):
+        """آزمون: tile watermark with warp still renders."""
         tile, pivot = self.render(text="SALE", size=0.05, tile={"angle": 20, "gap": 1.5}, warp={"style": "wave", "amount": 0.5})
         self.assertGreater(alpha(tile).sum(), 0)

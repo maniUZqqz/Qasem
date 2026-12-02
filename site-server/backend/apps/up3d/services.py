@@ -1,4 +1,9 @@
 """منطقِ پنل: پروژه، نسخهٔ صحنه، کار، کارگر. وب‌ها و API فقط این‌ها را صدا می‌زنند."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: reg، data_abs، file_url، job_dir، delete_project، new_version، create_project، process_plan و 43 مورد دیگر
+# وابسته به: compute، compute.models، compute.sched، compute.services، up3d.models
+# توسط: compute.api، mktplan.producers، up3d.api، up3d.management.commands.up3d_orchestrator، up3d.panel
+# آزمون‌ها: mktplan.tests_fixes، up3d.tests، up3d.tests_camera_floor، up3d.tests_silent_fallback و 1 مورد دیگر
 import hashlib
 import json
 import os
@@ -23,18 +28,32 @@ DATA = str(settings.UP3D_DATA_DIR)
 
 
 def reg():
+    """تابعِ «reg».
+    خروجی: نتیجهٔ registry.
+    برمی‌گرداند: registry ()
+    """
     return registry()
 
 
 def data_abs(rel):
+    """مطلقِ داده.
+    ورودی: rel؛ خروجی: نتیجهٔ join.
+    برمی‌گرداند: os.path.join (DATA, rel)
+    """
     return os.path.join(DATA, rel)
 
 
 def file_url(rel):
+    """نشانیِ فایل.
+    ورودی: rel.
+    """
     return settings.UP3D_FILES_URL + rel.replace('\\', '/') if rel else ''
 
 
 def job_dir(job):
+    """پوشهٔ کار.
+    ورودی: job؛ خروجی: مقدارِ d.
+    """
     d = data_abs(job.dir_rel())
     os.makedirs(d, exist_ok=True)
     return d
@@ -52,6 +71,11 @@ def delete_project(project):
 # ───────────────────────── نسخه‌ها
 
 def new_version(project, doc, source='editor', note='', auto_repair=False):
+    """نسخهٔ جدید.
+    ورودی: project، doc، source = «editor»، note = «»، auto_repair = False؛ خروجی: مقدارِ v.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: SceneVersion؛ فراخوانی‌ها: reg، objects.create، project.save،
+    repair، S.normalize، validate.
+    """
     r = reg()
     changes = []
     if auto_repair:
@@ -74,6 +98,11 @@ def new_version(project, doc, source='editor', note='', auto_repair=False):
 # ───────────────────────── پروژه و برنامه‌ریزی
 
 def create_project(user, brief, mode='ai', template='showcase', title=None):
+    """ایجادِ پروژه.
+    ورودی: user، brief، mode = «ai»، template = «showcase»، title = None؛ خروجی: tuple (2
+    مقدار).
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: Project، Job؛ فراخوانی‌ها: objects.create، job.add_log.
+    """
     brief = dict(brief or {})
     p = Project.objects.create(title=title or brief.get('product_name') or 'پروژهٔ بی‌نام', brief=brief, owner=user)
     job = Job.objects.create(project=p, kind='plan', params={'mode': mode, 'template': template, 'brief': brief})
@@ -82,6 +111,11 @@ def create_project(user, brief, mode='ai', template='showcase', title=None):
 
 
 def process_plan(job):
+    """برنامهٔ فرایند.
+    ورودی: job؛ خروجی: مقدارِ v.
+    فراخوانی‌ها: job.set_state، new_version، ai.can_plan، ai.routed_llm، director.plan،
+    templates.build.
+    """
     job.started = timezone.now()
     job.set_state('PLANNING', 'کارگردان در حالِ نوشتنِ برنامه است')
     p = job.project
@@ -113,6 +147,11 @@ def process_plan(job):
 
 
 def ai_edit(project, instruction, user=None):
+    """ویرایشِ هوش مصنوعی.
+    ورودی: project، instruction، user = None؛ خروجی: tuple (2 مقدار).
+    خطا: director.DirectorError؛ فراخوانی‌ها: ai.routed_llm، director.edit، new_version،
+    ai.can_plan، director.DirectorError، reg.
+    """
     ai = AiSettings.get()
     if not ai.can_plan():
         raise director.DirectorError('کلیدِ هوشِ مصنوعی در تنظیمات (جنگو ادمین) وارد نشده و مسیر لوکال هم در دسترس نیست')
@@ -131,6 +170,10 @@ clean_quality = compiler.clean_quality      # تنظیمِ دستیِ کیفیت
 
 
 def frames_of(doc, profile_id, quality=None):
+    """فریم‌ها.
+    ورودی: doc، profile_id، quality = None؛ خروجی: نتیجهٔ max.
+    فراخوانی‌ها: compiler.with_overrides، reg.
+    """
     p = compiler.with_overrides(reg().get('render_profile', profile_id), quality)
     fps = doc['output']['fps']
     n = int(round(doc['output']['duration'] * fps))
@@ -172,6 +215,9 @@ UP3D_KIND = 'up3d.render'     # نوعِ کارِ صفِ پردازش (agent 2.1
 
 
 def worker_version(worker):
+    """نسخهٔ ورکر.
+    ورودی: worker؛ خروجی: نتیجهٔ tuple | tuple (1 مقدار).
+    """
     v = str((worker.capabilities or {}).get('version') or '0')
     try:
         return tuple(int(x) for x in v.split('.')[:3])
@@ -180,6 +226,10 @@ def worker_version(worker):
 
 
 def needs_mpfb(job):
+    """آیا نیاز به «mpfb» هست؟
+    ورودی: job؛ خروجی: bool.
+    فراخوانی‌ها: reg.
+    """
     doc = (job.params or {}).get('document') or (job.version.document if job.version_id else None) or {}
     r = reg()
     for a in doc.get('actors') or []:
@@ -393,6 +443,12 @@ def game_pack_doc(character_id):
 
 
 def request_job(project, kind='render', profile='preview', params=None, version=None, user=None):
+    """کارِ درخواست.
+    ورودی: project، kind = «render»، profile = «preview»، params = None، version = None، user =
+    None؛ خروجی: مقدارِ job.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: Job؛ خطا: ValueError؛ فراخوانی‌ها: estimate، objects.create،
+    job.add_log، game_pack_doc، ValueError، clean_quality.
+    """
     v = version or project.current
     params = dict(params or {})
     if kind == 'export' and params.get('format') == 'game_pack':
@@ -424,6 +480,10 @@ def request_job(project, kind='render', profile='preview', params=None, version=
 
 
 def cancel(job):
+    """لغو.
+    ورودی: job.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: job.save، job.set_state.
+    """
     if job.final:
         return
     job.cancel_requested = True
@@ -467,6 +527,9 @@ def process_prepare(job):
 
 
 def engine_mode(job):
+    """حالتِ موتور.
+    ورودی: job؛ خروجی: tuple (2 مقدار).
+    """
     if job.kind == 'render':
         return 'render', []
     if job.kind == 'export':
@@ -542,6 +605,11 @@ def package(job):
 
 
 def worker_progress(job, data, worker=None):
+    """پیشرفتِ ورکر.
+    ورودی: job، data، worker = None؛ خروجی: dict با کلیدهای cancel/release | dict با کلیدهای
+    cancel.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: job.save، release_reason، job.add_log.
+    """
     worker = worker or job.worker
     why = release_reason(job, worker) if worker is not None else None
     if why:
@@ -569,6 +637,11 @@ def worker_progress(job, data, worker=None):
 
 
 def worker_upload(job, files):
+    """آپلودِ ورکر.
+    ورودی: job، files.
+    اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: job_dir، job.save،
+    path.basename، f.chunks، job.dir_rel.
+    """
     d = job_dir(job)
     out = dict(job.files or {})
     for field, f in files.items():
@@ -612,6 +685,11 @@ def worker_finish(job, worker, ok, error='', seconds=None):
 
 
 def process_finish(job):
+    """پایانِ فرایند.
+    ورودی: job.
+    اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ خطا: RuntimeError؛ فراخوانی‌ها: job_dir،
+    job.set_state، pipeline.finish، job.dir_rel، project.save، preview_path.
+    """
     d = job_dir(job)
     if job.kind == 'render':
         job.set_state('ASSEMBLING', 'مونتاژ: صدا، نوشته‌های فارسی، موسیقی')
@@ -749,6 +827,11 @@ def dispatch_to_nodes(min_gap=8.0):
 
 
 def orchestrate_once():
+    """یک‌بارِ orchestrate.
+    خروجی: مقدارِ did.
+    مدل‌ها: Job؛ فراخوانی‌ها: requeue_stale، job.set_state، dispatch_to_nodes،
+    traceback.print_exc، process_plan، process_prepare.
+    """
     did = 0
     for job in Job.objects.filter(cancel_requested=True, owner='panel').exclude(state__in=FINAL):
         job.set_state('CANCELLED', 'لغو شد')
@@ -779,6 +862,10 @@ def orchestrate_once():
 # ───────────────────────── تصویرِ دارایی‌ها (با خودِ موتور)
 
 def thumbnail_doc(kind, asset_id):
+    """سندِ تصویر بندانگشتی.
+    ورودی: kind، asset_id؛ خروجی: مقدارِ doc.
+    فراخوانی‌ها: reg، S.new_scene، repair، r.default، SC.make_screens.
+    """
     r = reg()
     doc = S.new_scene('thumb', 3.0, '1:1' if kind != 'motion' else '9:16')
     doc['environment'] = {'id': 'studio_warm', 'params': {'decor': False}}
@@ -863,12 +950,18 @@ MODEL_EXTS = ('.glb', '.gltf', '.fbx', '.obj', '.bvh')
 
 
 def preview_key(asset):
+    """کلیدِ پیش‌نمایش.
+    ورودی: asset.
+    """
     pub = {k: v for k, v in asset.items() if not k.startswith('_') and k not in ('thumbnail', 'description', 'name')}
     raw = json.dumps(pub, sort_keys=True, ensure_ascii=False, default=str) + PREVIEW_VERSION
     return hashlib.sha1(raw.encode('utf-8')).hexdigest()[:12]
 
 
 def preview_path(kind, asset_id, key):
+    """مسیرِ پیش‌نمایش.
+    ورودی: kind، asset_id، key؛ خروجی: نتیجهٔ join.
+    """
     d = data_abs(os.path.join('cache', 'previews', kind))
     os.makedirs(d, exist_ok=True)
     return os.path.join(d, '%s-%s.glb' % (asset_id, key))
@@ -917,6 +1010,10 @@ def preview_doc(kind, asset_id):
 
 
 def _preview_job(kind, asset_id, key):
+    """کارِ پیش‌نمایش. (داخلی)
+    ورودی: kind، asset_id، key؛ خروجی: مقدارِ j | None.
+    مدل‌ها: Job.
+    """
     for j in Job.objects.filter(kind='export', project__title='__thumbnails__').order_by('-created')[:200]:
         pv = (j.params or {}).get('preview') or {}
         if pv.get('kind') == kind and pv.get('id') == asset_id and pv.get('key') == key:
@@ -956,6 +1053,11 @@ def preview_status(kind, asset_id):
 
 
 def request_preview(kind, asset_id, force=False):
+    """پیش‌نمایشِ درخواست.
+    ورودی: kind، asset_id، force = False؛ خروجی: مقدارِ st | dict با کلیدهای state/job/message.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: Project، Job؛ فراخوانی‌ها: preview_status، preview_key،
+    objects.get_or_create، objects.create، j.add_log، reg.
+    """
     st = preview_status(kind, asset_id)
     if st['state'] in ('file', 'ready', 'building', 'unsupported') or (st['state'] == 'failed' and not force):
         return st
@@ -982,6 +1084,11 @@ def preview_file(kind, asset_id):
 
 
 def request_thumbnail(kind, asset_id):
+    """تصویر بندانگشتیِ درخواست.
+    ورودی: kind، asset_id؛ خروجی: نتیجهٔ create.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: Project، Job؛ فراخوانی‌ها: thumbnail_doc،
+    objects.get_or_create، objects.create.
+    """
     doc = thumbnail_doc(kind, asset_id)
     p, _ = Project.objects.get_or_create(title='__thumbnails__', defaults={'brief': {}})
     if kind == 'motion':

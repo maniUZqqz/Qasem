@@ -3,6 +3,12 @@
 همه روی سرورِ سایت (Pillow + OpenCV) و بی وابستگیِ تازه‌اند؛ سقف‌ها طوری‌اند که هر درخواست زیرِ حدِ ۶۰ ثانیهٔ nginx تمام شود
 و حافظهٔ مشترکِ سرور (۴ گیگ) نترکد. نتیجهٔ شیت/HDR/پانوراما/اکشن یک عکسِ تازه در کتابخانه است؛ نتیجهٔ پردازشگر یک فایلِ zip.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: MultiError، contact_sheet، hdr_merge، panorama، processor_zip، apply_ops، action_state، run_action
+# وابسته به: photoedit.designer، photoedit.designer.render، photoedit.layers، photoedit.models، photoedit.ops،
+# photoedit.services، photoedit.textlayer
+# توسط: photoedit.views_multi
+# آزمون‌ها: photoedit.tests_r8_multi
 from __future__ import annotations
 
 import io
@@ -37,6 +43,10 @@ class MultiError(services.PhotoError):
 
 
 def _assets(store, ids, lo: int, hi: int, what: str) -> list[PhotoAsset]:
+    """دارایی‌ها. (داخلی)
+    ورودی: store، ids، lo: int، hi: int، what: str؛ خروجی: list[PhotoAsset].
+    مدل‌ها: PhotoAsset؛ خطا: MultiError؛ فراخوانی‌ها: MultiError.
+    """
     try:
         want = [int(i) for i in dict.fromkeys(ids or [])]
     except (TypeError, ValueError):
@@ -52,12 +62,19 @@ def _assets(store, ids, lo: int, hi: int, what: str) -> list[PhotoAsset]:
 
 
 def _small(asset: PhotoAsset, side: int) -> Image.Image:
+    """کوچک. (داخلی)
+    ورودی: asset: PhotoAsset، side: int؛ خروجی: Image.Image.
+    """
     img = services.preview_source(asset)
     img.thumbnail((side, side), Image.Resampling.LANCZOS)
     return img
 
 
 def _flat(img: Image.Image, bg=(255, 255, 255)) -> Image.Image:
+    """تخت. (داخلی)
+    ورودی: img: Image.Image، bg = …؛ خروجی: Image.Image.
+    فراخوانی‌ها: img.convert، Image.new، out.paste، img.getchannel.
+    """
     if img.mode == "RGBA":
         out = Image.new("RGB", img.size, bg)
         out.paste(img, mask=img.getchannel("A"))
@@ -66,6 +83,12 @@ def _flat(img: Image.Image, bg=(255, 255, 255)) -> Image.Image:
 
 
 def _store_image(store, user, img: Image.Image, title: str, fmt: str = "jpeg", quality: int = 92) -> PhotoAsset:
+    """تصویرِ فروشگاه. (داخلی)
+    ورودی: store، user، img: Image.Image، title: str، fmt: str = «jpeg»، quality: int = 92؛
+    خروجی: PhotoAsset.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: io.BytesIO، buf.getvalue، services.add_upload، img.save،
+    save، SimpleUploadedFile.
+    """
     buf = io.BytesIO()
     if fmt == "png":
         img.save(buf, "PNG", optimize=img.width * img.height < 6_000_000)
@@ -78,6 +101,9 @@ def _store_image(store, user, img: Image.Image, title: str, fmt: str = "jpeg", q
 
 
 def _hex(c: str, default=(255, 255, 255)) -> tuple[int, int, int]:
+    """هگز. (داخلی)
+    ورودی: c: str، default = …؛ خروجی: tuple[int, int, int].
+    """
     return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) if isinstance(c, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", c) else default
 
 
@@ -98,6 +124,12 @@ def _label_tile(text: str, cell: int, color=(55, 65, 81)) -> Image.Image | None:
 
 
 def contact_sheet(store, user, ids, cols: int = 5, cell: int = 300, labels: bool = True, bg: str = "#ffffff") -> PhotoAsset:
+    """برگهٔ تماس.
+    ورودی: store، user، ids، cols: int = 5، cell: int = 300، labels: bool = True، bg: str =
+    «#ffffff»؛ خروجی: PhotoAsset.
+    خطا: MultiError؛ فراخوانی‌ها: _assets، Image.new، _store_image، MultiError، _hex،
+    im.thumbnail.
+    """
     items = _assets(store, ids, 1, MAX_SHEET, "شیتِ تماس")
     cols = max(1, min(10, int(cols or 5)))
     cols = min(cols, len(items))
@@ -133,6 +165,10 @@ def contact_sheet(store, user, ids, cols: int = 5, cell: int = 300, labels: bool
 # ───────────────────────────── HDR (ادغامِ نوردهی) و پانوراما
 
 def _bgr(img: Image.Image) -> np.ndarray:
+    """تابعِ «bgr». (داخلی)
+    ورودی: img: Image.Image؛ خروجی: np.ndarray.
+    برمی‌گرداند: cv2.cvtColor (np.asarray (_flat (img)), cv2.COLOR_RGB2BGR)
+    """
     return cv2.cvtColor(np.asarray(_flat(img)), cv2.COLOR_RGB2BGR)
 
 
@@ -192,6 +228,11 @@ def _crop_black(a: np.ndarray) -> np.ndarray:
 
 
 def panorama(store, user, ids) -> PhotoAsset:
+    """تابعِ «panorama».
+    ورودی: store، user، ids؛ خروجی: PhotoAsset.
+    خطا: MultiError؛ فراخوانی‌ها: _assets، _crop_black، Image.fromarray، _store_image، _bgr،
+    cv2.Stitcher_create.
+    """
     items = _assets(store, ids, 2, MAX_PANO, "پانوراما")
     arr = [_bgr(_small(a, PANO_SIDE)) for a in items]
     try:
@@ -212,6 +253,10 @@ PROC_FORMATS = {"jpeg": ("jpg", "JPEG"), "png": ("png", "PNG"), "webp": ("webp",
 
 
 def _fit(img: Image.Image, w: int, h: int, how: str, no_upscale: bool) -> Image.Image:
+    """جاسازی. (داخلی)
+    ورودی: img: Image.Image، w: int، h: int، how: str، no_upscale: bool؛ خروجی: Image.Image.
+    فراخوانی‌ها: img.resize، r.crop.
+    """
     sw, sh = img.size
     if how == "cover" and w > 0 and h > 0:
         k = max(w / sw, h / sh)
@@ -292,6 +337,10 @@ _NO_PATCH = {"id", "type", "src", "parent", "path"}
 
 
 def _nid() -> str:
+    """تابعِ «nid». (داخلی)
+    خروجی: str.
+    برمی‌گرداند: 'a' + uuid.uuid4 ().hex[:9]
+    """
     return "a" + uuid.uuid4().hex[:9]
 
 
@@ -330,6 +379,10 @@ def apply_ops(state: dict, ops_: list[dict], added: dict) -> dict:
 
 
 def action_state(data: dict) -> dict:
+    """وضعیتِ کنش.
+    ورودی: data: dict؛ خروجی: dict.
+    فراخوانی‌ها: render.default_state، apply_ops.
+    """
     state = render.default_state()
     added: dict = {}
     for st in (data or {}).get("steps") or []:

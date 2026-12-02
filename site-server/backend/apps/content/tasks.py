@@ -3,6 +3,13 @@
 Caption/script tasks run on the `ai` queue; video generation runs on the `gpu`
 queue with concurrency 1 (see settings.CELERY_TASK_ROUTES).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: generate_captions_task، generate_video_script_task، generate_image_task، generate_voice_task،
+# generate_video_task، repurpose_video_task
+# وابسته به: ai.models، ai.services، billing، billing.credits، billing.models، billing.services، brandchar.inject و 43
+# مورد دیگر
+# توسط: ai.views_trends، api_platform.views، content.views، jobs.management.commands.selftest، jobs.resume
+# آزمون‌ها: content.tests، content.tests_caption_rules، content.tests_finishing، content.tests_incremental و 1 مورد دیگر
 import contextlib
 import logging
 import random
@@ -167,6 +174,13 @@ def _guard_warnings(captions, store) -> dict:
 def generate_captions_task(
     self, job_id, product_id, platforms, tone="", objective="", image_id=None, video_script_id=None
 ):
+    """تسکِ Celery: تولیدِ تسکِ زیرنویس‌ها.
+    ورودی: job_id، product_id، platforms، tone = «»، objective = «»، image_id = None،
+    video_script_id = None؛ خروجی: dict با کلیدهای caption_ids/warnings | dict با کلیدهای error.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: Job، Caption، ProductIntelligence، Product؛ فراخوانی‌ها:
+    shared_task، _caption_subject، job.mark_running، models_for، gpu.before_ollama_work،
+    text_provider.
+    """
     job = Job.objects.get(id=job_id)
     try:
         product = (
@@ -195,6 +209,10 @@ def generate_captions_task(
         budget = _caption_attempt_budget(provider, reasoning_models)
 
         def _validate(parsed):
+            """اعتبارسنجی. (داخلی، تودرتو)
+            ورودی: parsed؛ خروجی: نتیجهٔ validate_captions.
+            فراخوانی‌ها: validate_captions.
+            """
             calls["n"] += 1
             return caption_prompts.validate_captions(
                 parsed, set(requested), product=product, strict=calls["n"] < budget,
@@ -261,6 +279,13 @@ def generate_captions_task(
 
 @shared_task(bind=True)
 def generate_video_script_task(self, job_id, product_id, total_duration=30, objective="", language="fa"):
+    """تسکِ Celery: تولیدِ تسکِ اسکریپتِ ویدیو.
+    ورودی: job_id، product_id، total_duration = 30، objective = «»، language = «fa»؛ خروجی: dict
+    با کلیدهای script_id | dict با کلیدهای error.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: Job، VideoScript، VideoScene، ProductIntelligence، Product؛
+    فراخوانی‌ها: shared_task، job.mark_running، models_for، gpu.before_ollama_work،
+    text_provider، recorded_json_call.
+    """
     job = Job.objects.get(id=job_id)
     try:
         product = (

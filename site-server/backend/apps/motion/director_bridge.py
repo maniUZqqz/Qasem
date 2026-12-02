@@ -5,6 +5,12 @@
 رندر: گره (اگر آنلاین و آماده) ⇐ وگرنه سایت (محدود، یک‌به‌یک) ⇐ وگرنه `Waiting` («در صف …»: کارگردان این گام را بعداً خودش پر می‌کند).
 lower_third و captions روی زمینهٔ مشکیِ ساده (bare) رندر می‌شوند تا روی تایم‌لاین با ترکیبِ screen روی تصویر بنشینند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: MotionBridgeError، Waiting، aspect_of، build_spec، make_clip
+# وابسته به: compute، compute.services، motion.assets، motion.catalog، motion.models، motion.pipeline، motion.runner و 2
+# مورد دیگر
+# توسط: services.editing.director.ctx
+# آزمون‌ها: motion.tests_director_motion
 from __future__ import annotations
 
 import logging
@@ -21,14 +27,19 @@ DEFAULT_STYLE = "flat-vector"
 
 
 class MotionBridgeError(Exception):
+    """خطای اختصاصی «bridge موشن»؛ از Exception."""
     pass
 
 
 class Waiting(MotionBridgeError):
+    """خطای اختصاصی «منتظر»؛ از MotionBridgeError."""
     pass
 
 
 def aspect_of(width: float, height: float) -> str:
+    """نسبت تصویر.
+    ورودی: width: float، height: float؛ خروجی: str.
+    """
     r = (width or 1080) / max(1.0, height or 1920)
     return min(("9:16", "4:5", "1:1", "16:9"), key=lambda a: abs(r - (int(a.split(":")[0]) / int(a.split(":")[1]))))
 

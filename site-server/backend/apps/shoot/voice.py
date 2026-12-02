@@ -4,6 +4,10 @@
 «سه، دو، یک» در همهٔ جلسه‌ها یکی است و دوباره ساخته نمی‌شود. خروجیِ هر موتور به mp3 ِ کوچکِ تک‌کاناله تبدیل
 می‌شود تا هر مرورگری پخشش کند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: cue_texts، synthesize_to، build_cues، voiceover
+# وابسته به: shoot.media، services.audio، services.audio.tts
+# توسط: shoot.render، shoot.tasks
 from __future__ import annotations
 
 import hashlib
@@ -19,9 +23,15 @@ MAX_CUES = 80
 
 
 def cue_texts(plan: dict) -> list[str]:
+    """متن‌های cue.
+    ورودی: plan: dict؛ خروجی: list[str].
+    """
     out: list[str] = []
 
     def add(t):
+        """افزودن. (تودرتو)
+        ورودی: t.
+        """
         t = (t or "").strip()
         if t and t not in out:
             out.append(t)
@@ -38,16 +48,28 @@ def cue_texts(plan: dict) -> list[str]:
 
 
 def _provider(store):
+    """ارائه‌دهنده. (داخلی)
+    ورودی: store؛ خروجی: نتیجهٔ get_tts_provider.
+    """
     from services.audio import tts
 
     return tts.get_tts_provider("fa", store)
 
 
 def _voice_id(provider) -> str:
+    """شناسهٔ صدا. (داخلی)
+    ورودی: provider؛ خروجی: str.
+    برمی‌گرداند: f"{getattr (provider, 'name', '')}:{getattr (provider, 'voice', '')}"
+    """
     return f"{getattr(provider, 'name', '')}:{getattr(provider, 'voice', '')}"
 
 
 def synthesize_to(provider, text: str, out_mp3: Path) -> Path:
+    """synthesize به.
+    ورودی: provider، text: str، out_mp3: Path؛ خروجی: Path.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: parent.mkdir، out_mp3.with_name، media.run_ff،
+    provider.synthesize، p.unlink.
+    """
     out_mp3.parent.mkdir(parents=True, exist_ok=True)
     raw = out_mp3.with_name(out_mp3.stem + "_raw.mp3")
     made = Path(provider.synthesize(text, raw) or raw)
@@ -91,6 +113,9 @@ def build_cues(session) -> dict:
 
 
 def voiceover(store, text: str, out_mp3: Path) -> tuple[Path, str]:
+    """گویندگی.
+    ورودی: store، text: str، out_mp3: Path؛ خروجی: tuple[Path, str].
+    """
     provider = _provider(store)
     synthesize_to(provider, text, out_mp3)
     return out_mp3, (getattr(provider, "processor", "") or getattr(provider, "name", ""))

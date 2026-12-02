@@ -9,6 +9,10 @@
     shots/<اندازه>.png     پست و استوریِ کامل با حباب
 متنِ حباب را شما می‌دهید یا از جمله‌های بی‌ادعای پیشنهادی (برای چغر: شعار و جمله‌های تأییدشدهٔ docs/chagher/brand-facts-fa.md) برداشته می‌شود؛ قیمت یا آماری ساخته نمی‌شود.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Command
+# وابسته به: mascot.engine، mascot.engine.brand، mascot.engine.compose، mascot.engine.copy_guard، mascot.engine.poses،
+# mascot.selftest، mascot.services و 5 مورد دیگر
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
@@ -21,9 +25,15 @@ from apps.stores.models import Store
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py mascot_demo — نمونهٔ ماسکوتِ یک فروشگاه با رنگ و لوگوی
+    واقعیِ آن (بدونِ نوشتن در دیتابیس).
+    """
     help = "نمونهٔ ماسکوتِ یک فروشگاه با رنگ و لوگوی واقعیِ آن (بدونِ نوشتن در دیتابیس)."
 
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        """
         parser.add_argument("--store", type=int, required=True)
         parser.add_argument("--out", default="/tmp/mascot-demo")
         parser.add_argument("--role", default="coach")
@@ -31,6 +41,11 @@ class Command(BaseCommand):
         parser.add_argument("--no-logo", action="store_true")
 
     def handle(self, *args, **o):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: Store؛ خطا: CommandError؛
+        فراخوانی‌ها: services.brand_colours، B.spec_from_brand، mkdir، compose.contact_sizes،
+        sizes_img.save، compose.contact_poses.
+        """
         store = Store.objects.filter(pk=o["store"]).first()
         if store is None:
             raise CommandError("فروشگاه پیدا نشد.")

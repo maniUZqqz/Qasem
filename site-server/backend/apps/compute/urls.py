@@ -1,4 +1,7 @@
 """نشانی‌های «سرورهای پردازش» — mounted at /api/v1/compute/ (config/urls.py)."""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: compute.api، compute.transfer، compute.views_commands، compute.views_matting، compute.views_models،
+# compute.views_ollama، compute.views_ops و 7 مورد دیگر
 from django.urls import path
 
 from . import (api, transfer, views_matting, views_models, views_ollama, views_commands, views_platform, views_report,

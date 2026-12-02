@@ -5,6 +5,10 @@
   by several drafts of one product, and a typing-character NAME printed instead of the character («۳۰ نیم‌فاصله تومان»);
 * `repair_caption_copy` fixes the copy that is already stored - once, and never over an edit the owner made.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: _Cap، NewRuleTests، RepairCommandTests، EmptyHookTests، PersianDigitsInLabelsTests
+# وابسته به: content.caption_guard، content.management.commands، content.management.commands.repair_caption_copy،
+# content.models، products.models، stores.models، services.audio و 1 مورد دیگر
 from django.contrib.auth.models import User
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
@@ -19,17 +23,28 @@ from .models import Caption
 
 
 class _Cap:
+    """کلاسِ «cap»."""
     def __init__(self, short="", medium="", long="", cta="", tags=None):
+        """سازندهٔ کلاس: مقداردهیِ اولیهٔ شیء و ویژگی‌های آن. ورودی: short = «»، medium = «»، long
+        = «»، cta = «»، tags = None.
+        """
         self.short_text, self.medium_text, self.long_text = short, medium, long
         self.cta, self.hashtags = cta, tags or []
 
 
 def codes(cap, banned=None, hooks=None):
+    """کد‌ها.
+    ورودی: cap، banned = None، hooks = None؛ خروجی: list.
+    """
     return [w["code"] for w in caption_guard.check(cap, banned, hooks)]
 
 
 class NewRuleTests(SimpleTestCase):
+    """گروهِ آزمون‌های «قاعدهٔ جدید» — 8 آزمون."""
     def test_latin_digits_in_persian_text_are_flagged_but_persian_digits_and_latin_text_are_not(self):
+        """آزمون: latin digits in persian text are flagged but persian digits and latin text are
+        not.
+        """
         self.assertIn("latin_digits", codes(_Cap(short="1300 حرکت فارسی")))
         self.assertIn("latin_digits", codes(_Cap(medium="بیش از 1,300 حرکت دارد")))
         self.assertNotIn("latin_digits", codes(_Cap(short="۱٬۳۰۰ حرکت فارسی")))
@@ -37,17 +52,20 @@ class NewRuleTests(SimpleTestCase):
         self.assertNotIn("latin_digits", codes(_Cap(short="نسخهٔ MP4 و PDF")))              # a digit glued to Latin letters is a name
 
     def test_a_remark_to_the_owner_left_in_the_post_is_flagged(self):
+        """آزمون: a remark to the owner left in the post is flagged."""
         text = "چغر پیش‌نویس را آماده می‌کند. (مقایسه دربارهٔ روندِ کار است، نه وعدهٔ نتیجه.)"
         self.assertIn("internal_note", codes(_Cap(medium=text)))
         self.assertNotIn("internal_note", codes(_Cap(medium="۵۰ توکن (معادل ۶۰۰٬۰۰۰ تومان) برای یک برنامه")))
         self.assertNotIn("internal_note", codes(_Cap(medium="بسته «عادی» (۵۰ توکن)")))
 
     def test_doubled_punctuation_is_flagged_an_ellipsis_is_not(self):
+        """آزمون: doubled punctuation is flagged an ellipsis is not."""
         self.assertIn("double_punct", codes(_Cap(long="بدون نیاز به نوشتن دستی است.. 📱")))
         self.assertIn("double_punct", codes(_Cap(long="بخوان،، بنویس")))
         self.assertNotIn("double_punct", codes(_Cap(long="ببینید... و تصمیم بگیرید")))
 
     def test_claims_the_brand_facts_do_not_make_are_flagged(self):
+        """آزمون: claims the brand facts do not make are flagged."""
         for text in ("با یک کلیک برنامه آماده است", "مربی با قلم و تبلت، هرگز نمی‌تواند برنامه را سریع بنویسد", "بهترین دستیار مربی‌ها",
                      "اسکن دستگاه باشگاه هم به صورت خودکار انجام می‌شود"):
             self.assertIn("unverified_claim", codes(_Cap(medium=text)), text)
@@ -55,21 +73,25 @@ class NewRuleTests(SimpleTestCase):
         self.assertNotIn("unverified_claim", codes(_Cap(medium="دستگاه‌ها را با دوربین اسکن کنید؛ تا تأییدِ مربی چیزی ثبت نمی‌شود.")))
 
     def test_the_glued_slogan_is_flagged_the_owners_slogan_is_not(self):
+        """آزمون: the glued slogan is flagged the owners slogan is not."""
         self.assertIn("slogan_spelling", codes(_Cap(cta="با چغر، چغرتر شو")))
         self.assertIn("slogan_spelling", codes(_Cap(long="با چغر چغر‌تر شو")))                  # half-space inside is the same word
         self.assertNotIn("slogan_spelling", codes(_Cap(cta="با چغر چغر تر شو")))
 
     def test_a_spoken_and_a_written_register_in_one_text_is_flagged(self):
+        """آزمون: a spoken and a written register in one text is flagged."""
         self.assertIn("register_mix", codes(_Cap(medium="مربی، وقتت رو صرف مربیگری کن. چغر برنامه را پیش‌نویس می‌کند.")))
         self.assertNotIn("register_mix", codes(_Cap(medium="وقتت رو بذار برای مربیگری؛ چغر برنامه رو می‌نویسه.")))       # all spoken: a voice
         self.assertNotIn("register_mix", codes(_Cap(medium="وقتت را بگذار برای مربیگری؛ چغر برنامه را می‌نویسد.")))      # all written
         self.assertEqual(codes(_Cap(medium="رو می‌کند رو می‌شود")).count("register_mix"), 1)
 
     def test_a_typing_character_printed_by_name_is_flagged(self):
+        """آزمون: a typing character printed by name is flagged."""
         self.assertIn("model_artifact", codes(_Cap(long="۲۵ توکن = ۳۰ نیم‌فاصله تومان")))
         self.assertNotIn("model_artifact", codes(_Cap(long="۲۵ توکن = ۳۰۰ هزار تومان")))
 
     def test_the_same_opening_line_in_several_drafts_is_flagged(self):
+        """آزمون: the same opening line in several drafts is flagged."""
         key = caption_guard.hook_key("چرا وقتت رو صرف نوشتن برنامه بذاری؟ 🧠")
         self.assertEqual(key, caption_guard.hook_key("چرا وقتت رو صرف نوشتن برنامه بذاری؟ 🧾"))        # emoji do not make it different
         cap = _Cap(short="چرا وقتت رو صرف نوشتن برنامه بذاری؟ 🧠")
@@ -79,15 +101,21 @@ class NewRuleTests(SimpleTestCase):
 
 
 class RepairCommandTests(TestCase):
+    """گروهِ آزمون‌های «فرمانِ ترمیم» — 6 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         owner = User.objects.create_user("cap-fix-owner", password="x")
         self.store = Store.objects.create(owner=owner, name="چغر")
         self.product = Product.objects.create(store=self.store, name="سرویس", price=1)
 
     def make(self, **kw):
+        """ساخت.
+        ورودی: **kw؛ خروجی: نتیجهٔ create.
+        """
         return Caption.objects.create(store=self.store, product=self.product, platform="INSTAGRAM", **kw)
 
     def test_mechanical_rules_fix_every_caption_of_the_shop(self):
+        """آزمون: mechanical rules fix every caption of the shop."""
         c = self.make(
             medium_text="چغر پیش‌نویس را آماده می‌کند. (مقایسه دربارهٔ روندِ کار است، نه وعدهٔ نتیجه.)",
             long_text="بیش از 1300 حرکت.. با چغر، چغرتر شو.",
@@ -100,6 +128,7 @@ class RepairCommandTests(TestCase):
         self.assertEqual(c.hashtags, ["#برنامه_ورزشی", "برنامه ورزشی", "چغر_تر"])     # only a glued tag is rewritten
 
     def test_it_is_idempotent_and_check_changes_nothing(self):
+        """آزمون: it is idempotent and check changes nothing."""
         c = self.make(long_text="1300 حرکت", hashtags=["#PDFبرندشده"])
         call_command("repair_caption_copy", "--store", str(self.store.pk), "--check")
         c.refresh_from_db()
@@ -113,6 +142,7 @@ class RepairCommandTests(TestCase):
         self.assertEqual((c.long_text, c.hashtags), ("۱۳۰۰ حرکت", ["#PDF_برند_شده"]))
 
     def test_a_reviewed_text_is_replaced_but_an_edited_one_never_is(self):
+        """آزمون: a reviewed text is replaced but an edited one never is."""
         old = "چرا وقتت رو صرف نوشتن برنامه بذاری؟"
         a = self.make(short_text=old)
         b = self.make(short_text="متنی که مالک خودش نوشت")
@@ -130,6 +160,7 @@ class RepairCommandTests(TestCase):
         self.assertEqual(b.short_text, "متنی که مالک خودش نوشت")                                    # the owner's edit wins
 
     def test_another_store_is_never_touched(self):
+        """آزمون: another store is never touched."""
         other = Store.objects.create(owner=self.store.owner, name="فروشگاه دیگر")
         c = Caption.objects.create(store=other, product=Product.objects.create(store=other, name="x", price=1), platform="INSTAGRAM", long_text="1300 حرکت")
         call_command("repair_caption_copy", "--store", str(self.store.pk))
@@ -152,6 +183,7 @@ class RepairCommandTests(TestCase):
             self.assertEqual(bad, [], "caption %s: %s" % (pk, bad))
 
     def test_the_api_warns_about_a_hook_used_by_two_drafts_of_one_product(self):
+        """آزمون: the api warns about a hook used by two drafts of one product."""
         a = self.make(short_text="چرا وقتت رو صرف نوشتن برنامه بذاری؟ 🧠")
         self.make(short_text="چرا وقتت رو صرف نوشتن برنامه بذاری؟ 🧾")
         self.make(short_text="یک آغازِ دیگر")
@@ -165,14 +197,18 @@ class RepairCommandTests(TestCase):
 
 
 class EmptyHookTests(SimpleTestCase):
+    """گروهِ آزمون‌های «هوکِ خالی» — 1 آزمون."""
     def test_captions_without_an_opening_line_are_not_flagged_as_repeats(self):
+        """آزمون: captions without an opening line are not flagged as repeats."""
         key = caption_guard.hook_key("")
         self.assertEqual(key, "")
         self.assertNotIn("repeated_hook", codes(_Cap(short=""), hooks={"": 5}))
 
 
 class PersianDigitsInLabelsTests(SimpleTestCase):
+    """گروهِ آزمون‌های «رقم‌های فارسی در برچسب‌ها» — 1 آزمون."""
     def test_the_voice_pages_say_how_long_ago_with_persian_digits(self):
+        """آزمون: the voice pages say how long ago with persian digits."""
         from datetime import timedelta
 
         from django.utils import timezone

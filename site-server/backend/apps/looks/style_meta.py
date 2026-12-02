@@ -5,6 +5,10 @@ Browse group, suitability, generation hints and preview motif of the 44 first-re
 
 `apply_meta` only fills a style that has no group yet, so it can be called again safely and never overrides a style that sets its own.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: apply_meta
+# وابسته به: looks.schema، looks.style_base
+# توسط: looks.builtin_styles
 from __future__ import annotations
 
 from .schema import normalize_style
@@ -60,6 +64,10 @@ META: dict[str, tuple] = {
 
 
 def apply_meta(styles: dict[str, dict]) -> None:
+    """اعمالِ فراداده.
+    ورودی: styles: dict[str, dict].
+    فراخوانی‌ها: normalize_style، suit، gen.
+    """
     for key, st in styles.items():
         m = META.get(key)
         if not m or st.get("group"):

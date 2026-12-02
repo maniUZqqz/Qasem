@@ -16,6 +16,14 @@
 هیچ مهاجرتی لازم نیست: ردیفِ صف همان ComputeJob است و نتیجه فایلِ JSON زیرِ NM_DATA_DIR/ai-deferred (۷ روز می‌ماند).
 هر ویژگی فقط در `FEATURES` ثبت می‌شود (فهرستِ سفید: مسیرِ تابع از ورودیِ کاربر نمی‌آید).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: StillDown، in_deferred_run، is_outage، ai_ready، pending_rows، pending_count، recent_done_count، defer،
+# status و 6 مورد دیگر
+# وابسته به: ai_engine، ai_engine.parking، compute.dbretry، compute.models، compute.park، compute.services،
+# compute.tasks و 3 مورد دیگر
+# توسط: ai.competitor_research، ai.research_llm، ai.views_trends، brandchar.views، compute.park، compute.tasks،
+# compute.tonight و 20 مورد دیگر
+# آزمون‌ها: compute.selftests.deferred_ai، compute.tests_deferred، compute.tests_deferred_e
 from __future__ import annotations
 
 import contextvars
@@ -50,6 +58,10 @@ _IN_RUN = contextvars.ContextVar("nm_deferred_run", default=False)
 
 
 def in_deferred_run() -> bool:
+    """در اجرای به‌تعویق‌افتاده.
+    خروجی: bool.
+    برمی‌گرداند: bool (_IN_RUN.get ())
+    """
     return bool(_IN_RUN.get())
 
 
@@ -62,18 +74,33 @@ class StillDown(Exception):
 # ───────────────────────────── ویژگی‌ها (فهرستِ سفید)
 
 def _used_ai_flag(result) -> bool:
+    """پرچمِ هوش مصنوعیِ استفاده‌شده. (داخلی)
+    ورودی: result؛ خروجی: bool.
+    """
     return bool(isinstance(result, dict) and (result.get("ai_used") is True or (result.get("ai") or {}).get("used") is True))
 
 
 def _used_via(result) -> bool:
+    """استفاده‌شده از طریقِ. (داخلی)
+    ورودی: result؛ خروجی: bool.
+    برمی‌گرداند: bool (isinstance (result, dict) and result.get ('via') in ('ai', 'mixed'))
+    """
     return bool(isinstance(result, dict) and result.get("via") in ("ai", "mixed"))
 
 
 def _used_source_ai(result) -> bool:
+    """هوش مصنوعیِ منبعِ استفاده‌شده. (داخلی)
+    ورودی: result؛ خروجی: bool.
+    برمی‌گرداند: bool (isinstance (result, dict) and result.get ('source') == 'ai')
+    """
     return bool(isinstance(result, dict) and result.get("source") == "ai")
 
 
 def _always(_result) -> bool:
+    """همیشه. (داخلی)
+    ورودی: _result؛ خروجی: bool.
+    برمی‌گرداند: True
+    """
     return True
 
 
@@ -109,6 +136,9 @@ FEATURES: dict[str, dict] = {
 
 
 def _resolve(path: str):
+    """تعیین. (داخلی)
+    ورودی: path: str؛ خروجی: نتیجهٔ getattr.
+    """
     mod, _, name = path.partition(":")
     return getattr(importlib.import_module(mod), name)
 
@@ -116,12 +146,19 @@ def _resolve(path: str):
 # ───────────────────────────── فایلِ نتیجه
 
 def _dir() -> Path:
+    """پوشه. (داخلی)
+    خروجی: Path.
+    """
     p = Path(settings.NM_DATA_DIR) / "ai-deferred"
     p.mkdir(parents=True, exist_ok=True)
     return p
 
 
 def _file(uid) -> Path:
+    """فایل. (داخلی)
+    ورودی: uid؛ خروجی: Path.
+    خطا: ValueError؛ فراخوانی‌ها: isalnum، ValueError، _dir.
+    """
     uid = str(uid)
     if not uid.replace("-", "").isalnum():
         raise ValueError("bad uid")
@@ -129,6 +166,10 @@ def _file(uid) -> Path:
 
 
 def _write(uid, doc: dict) -> None:
+    """نوشتن. (داخلی)
+    ورودی: uid، doc: dict.
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: _file، tmp.write_text.
+    """
     p = _file(uid)
     tmp = p.with_suffix(".tmp")
     tmp.write_text(json.dumps(doc, ensure_ascii=False, default=str), encoding="utf-8")
@@ -136,6 +177,10 @@ def _write(uid, doc: dict) -> None:
 
 
 def _read(uid) -> dict | None:
+    """خواندن. (داخلی)
+    ورودی: uid؛ خروجی: dict | None.
+    فراخوانی‌ها: read_text، _file.
+    """
     try:
         return json.loads(_file(uid).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -208,6 +253,10 @@ def _worth_queueing() -> bool:
 # ───────────────────────────── صف
 
 def _key(feature, store_id, params) -> str:
+    """کلید. (داخلی)
+    ورودی: feature، store_id، params؛ خروجی: str.
+    فراخوانی‌ها: hexdigest، hashlib.sha1.
+    """
     import hashlib
 
     raw = json.dumps([feature, store_id, params], sort_keys=True, ensure_ascii=False, default=str)
@@ -215,14 +264,25 @@ def _key(feature, store_id, params) -> str:
 
 
 def pending_rows():
+    """ردیف‌های در انتظار.
+    خروجی: list.
+    """
     return [ph for ph in ComputeJob.objects.filter(kind=PARK_KIND, state=ComputeJob.State.QUEUED) if (ph.payload or {}).get("deferred")]
 
 
 def pending_count() -> int:
+    """تعدادِ در انتظار.
+    خروجی: int.
+    برمی‌گرداند: len (pending_rows ())
+    """
     return len(pending_rows())
 
 
 def recent_done_count(hours: int = 48) -> int:
+    """تعدادِ انجام‌شدهٔ اخیر.
+    ورودی: hours: int = 48؛ خروجی: int.
+    فراخوانی‌ها: glob، _dir، p.stat، _read.
+    """
     since = time.time() - hours * 3600
     n = 0
     try:
@@ -276,6 +336,9 @@ def defer(feature: str, store, params: dict, *, user=None, reason: str = "") -> 
 
 
 def _public(ph) -> dict:
+    """عمومی. (داخلی)
+    ورودی: ph؛ خروجی: dict.
+    """
     d = (ph.payload or {}).get("deferred") or {}
     spec = FEATURES.get(d.get("feature")) or {}
     return {"uid": str(ph.uid), "feature": d.get("feature"), "label": spec.get("label") or (ph.payload or {}).get("title") or "", "state": "queued",
@@ -284,6 +347,10 @@ def _public(ph) -> dict:
 
 
 def _row(uid):
+    """ردیف. (داخلی)
+    ورودی: uid؛ خروجی: نتیجهٔ first.
+    برمی‌گرداند: ComputeJob.objects.filter (uid=uid, kind=PARK_KIND).first ()
+    """
     return ComputeJob.objects.filter(uid=uid, kind=PARK_KIND).first()
 
 
@@ -353,6 +420,10 @@ def _on_end(ph, state: str, message: str = "") -> None:
 
 
 def cancel(uid) -> bool:
+    """لغو.
+    ورودی: uid؛ خروجی: bool.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: _row، ph.save، on_cancelled.
+    """
     ph = _row(uid)
     if ph is None or ph.state != ComputeJob.State.QUEUED or not (ph.payload or {}).get("deferred"):
         return False
@@ -377,6 +448,10 @@ def on_cancelled(ph) -> None:
 # ───────────────────────────── اجرا
 
 def _finish(ph, feature, state, **extra) -> None:
+    """پایان. (داخلی)
+    ورودی: ph، feature، state، **extra.
+    فراخوانی‌ها: _write، call_with_retry، _on_end.
+    """
     d = (ph.payload or {}).get("deferred") or {}
     doc = {"uid": str(ph.uid), "feature": feature, "state": state, "store_id": ph.store_id, "attempts": int(d.get("attempts") or 0),
            "created": d.get("created"), "finished_at": timezone.now().isoformat(), **extra}
@@ -387,6 +462,10 @@ def _finish(ph, feature, state, **extra) -> None:
 
 
 def _requeue(ph, why: str) -> None:
+    """بازگرداندن به صفِ. (داخلی)
+    ورودی: ph، why: str.
+    فراخوانی‌ها: call_with_retry.
+    """
     payload = dict(ph.payload or {})
     d = dict(payload.get("deferred") or {})
     d["attempts"] = int(d.get("attempts") or 0) + 1
@@ -482,6 +561,9 @@ def wake(now=None, limit: int = WAKE_PER_MINUTE) -> int:
 
 
 def _sweep_files() -> None:
+    """جاروکردنِ فایل‌ها. (داخلی)
+    اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: glob، _dir، p.unlink، p.stat.
+    """
     cutoff = time.time() - RESULT_KEEP_S
     try:
         for p in _dir().glob("*.json"):

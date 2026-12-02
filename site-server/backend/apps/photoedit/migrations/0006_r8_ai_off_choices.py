@@ -4,10 +4,15 @@ from django.db import migrations, models
 
 
 def ai_off(apps, schema_editor):
+    """off هوش مصنوعی.
+    ورودی: apps، schema_editor.
+    کار: apps.get_model ('photoedit', 'PhotoStoreSetting').objects.update (ai_assist=False)
+    """
     apps.get_model("photoedit", "PhotoStoreSetting").objects.update(ai_assist=False)
 
 
 class Migration(migrations.Migration):
+    """کلاسِ «migration» (زیرکلاسِ migrations.Migration)؛ ویژگی‌ها: dependencies، operations."""
 
     dependencies = [
         ("photoedit", "0005_r4_settings_batch"),

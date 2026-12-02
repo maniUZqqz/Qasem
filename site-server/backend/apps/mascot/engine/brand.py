@@ -3,6 +3,12 @@
 این ماژول فقط در NM هست (در InstAI نیست): شخصیتِ یک تولیدکنندهٔ کانال با شخصیتِ «چهرهٔ فروشگاه» فرق دارد. رنگِ اصلیِ برند روی دستمالِ سر/کلاه/پیش‌بند/وسیله می‌نشیند
 و رنگِ دوم روی دست و پا؛ لوگوی فروشگاه روی سینه (اختیاری). هیچ نقشی ادعا یا قیمت یا آمار ندارد؛ فقط ظاهر است.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: clean_colours، brand_palette، spec_from_brand، roles_public
+# وابسته به: mascot.engine.spec
+# توسط: brandchar.concepts، brandchar.selftest، brandchar.services، brandchar.templates،
+# mascot.management.commands.mascot_demo، mascot.selftest، mascot.services
+# آزمون‌ها: brandchar.tests_api، mascot.tests_engine، mascot.tests_integration
 from __future__ import annotations
 
 import colorsys
@@ -49,21 +55,35 @@ DEFAULT_ROLE = "coach"
 
 
 def _hsl(hx: str) -> tuple[float, float, float]:
+    """تابعِ «hsl». (داخلی)
+    ورودی: hx: str؛ خروجی: tuple[float, float, float].
+    """
     r, g, b = (int(hx[i:i + 2], 16) / 255 for i in (1, 3, 5))
     h, l, s = colorsys.rgb_to_hls(r, g, b)
     return h, s, l
 
 
 def _from_hsl(h: float, s: float, l: float) -> str:
+    """از HSL. (داخلی)
+    ورودی: h: float، s: float، l: float؛ خروجی: str.
+    """
     r, g, b = colorsys.hls_to_rgb(h % 1.0, max(0.0, min(1.0, l)), max(0.0, min(1.0, s)))
     return "#%02x%02x%02x" % (round(r * 255), round(g * 255), round(b * 255))
 
 
 def _dist(a: str, b: str) -> float:
+    """فاصله. (داخلی)
+    ورودی: a: str، b: str؛ خروجی: float.
+    برمی‌گرداند: sum (((int (a[i:i + 2], 16) - int (b[i:i + 2], 16)) ** 2 for i in (1, 3, 5)))
+    ** 0.5
+    """
     return sum((int(a[i:i + 2], 16) - int(b[i:i + 2], 16)) ** 2 for i in (1, 3, 5)) ** 0.5
 
 
 def clean_colours(colours) -> list[str]:
+    """پاک‌سازیِ رنگ‌ها.
+    ورودی: colours؛ خروجی: list[str].
+    """
     out = []
     for c in colours or []:
         if isinstance(c, str):
@@ -107,5 +127,8 @@ def spec_from_brand(role: str, colours, name: str = "", *, logo: bool = False) -
 
 
 def roles_public() -> list[dict]:
+    """نقش‌ها عمومی.
+    خروجی: list[dict].
+    """
     return [{"key": k, "fa": v["fa"], "hint": v["hint"], "background": v["background"], "expression": v["expression"], "pose": v["pose"], "tags": list(v["tags"])}
             for k, v in ROLES.items()]

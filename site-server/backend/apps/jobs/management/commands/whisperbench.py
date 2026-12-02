@@ -15,15 +15,24 @@ and the text is here because it decides whether any of them are worth doing.
     python manage.py whisperbench clip.mp3 --models small,medium
     python manage.py whisperbench clip.mp3 --expect "کفش نایکی اصل"
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Command
+# وابسته به: services.audio، services.audio.transcribe
 import time
 
 from django.core.management.base import BaseCommand, CommandError
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py whisperbench — Compare Whisper models on a real clip, on
+    this machine.
+    """
     help = "Compare Whisper models on a real clip, on this machine."
 
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        """
         parser.add_argument("audio", help="An audio or video file with Persian speech in it")
         parser.add_argument(
             "--models", default="tiny,base,small",
@@ -36,6 +45,10 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        خطا: CommandError؛ فراخوانی‌ها: transcribe.available، transcribe._device، CommandError،
+        style.WARNING، transcribe.transcribe، style.SUCCESS.
+        """
         from pathlib import Path
 
         from services.audio import transcribe

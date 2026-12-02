@@ -3,10 +3,17 @@ from . import SelfTest, Spec, Verdict, register
 
 
 def build(ctx):
+    """ساخت.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     return Spec("echo", {"sleep": 0, "selftest": True}, timeout_s=120)
 
 
 def check(ctx, job):
+    """بررسی.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.read_json، Verdict.passed، Verdict.failed.
+    """
     data = ctx.read_json(job, "echo.json")
     if not isinstance(data, dict):
         return Verdict.failed("پاسخِ echo.json نرسید.")

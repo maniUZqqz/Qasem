@@ -3,6 +3,12 @@
 منبع‌ها (ref) فقط از خودِ فروشگاه‌اند: بارگذاریِ موشن (`upload:ID`)، عکسِ محصول (`pimg:ID`)، ادیتورِ عکس (`photo:ID`)، تصویرِ ساخته‌شده
 (`gimg:ID`) و لوگوی فروشگاه (`store-logo`). هر کدام کوچک می‌شود (ضلعِ بلند ≤ ۱۴۰۰) و برای رندر به بایت/فایل برمی‌گردد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: AssetError، media_root، media_url، shrink، add_upload، asset_dict، locate، load، data_uri و 1 مورد دیگر
+# وابسته به: content.models، motion.models، photoedit.models، products.models
+# توسط: motion.ai، motion.director_bridge، motion.services، motion.styleaudit، motion.stylecheck، motion.views،
+# motion.views_custom و 1 مورد دیگر
+# آزمون‌ها: mascot.tests_integration
 from __future__ import annotations
 
 import base64
@@ -25,18 +31,31 @@ ALLOWED_EXT = (".png", ".jpg", ".jpeg", ".webp")
 
 
 class AssetError(ValueError):
+    """خطای اختصاصی «دارایی»؛ از ValueError."""
     pass
 
 
 def media_root() -> Path:
+    """ریشهٔ رسانه.
+    خروجی: Path.
+    برمی‌گرداند: Path (settings.MEDIA_ROOT)
+    """
     return Path(settings.MEDIA_ROOT)
 
 
 def media_url(rel: str) -> str:
+    """نشانیِ رسانه.
+    ورودی: rel: str؛ خروجی: str.
+    برمی‌گرداند: settings.MEDIA_URL.rstrip ('/') + '/' + str (rel).lstrip ('/')
+    """
     return settings.MEDIA_URL.rstrip("/") + "/" + str(rel).lstrip("/")
 
 
 def _open(data: bytes):
+    """باز کردن. (داخلی)
+    ورودی: data: bytes؛ خروجی: مقدارِ im.
+    خطا: AssetError؛ فراخوانی‌ها: im.load، io.BytesIO، AssetError.
+    """
     from PIL import Image
 
     try:
@@ -77,6 +96,11 @@ def shrink(data: bytes) -> tuple[bytes, str, int, int, bool]:
 
 
 def add_upload(store, file_obj, title: str = "") -> MotionAsset:
+    """افزودنِ آپلود.
+    ورودی: store، file_obj، title: str = «»؛ خروجی: MotionAsset.
+    اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ مدل‌ها: MotionAsset؛ خطا: AssetError؛
+    فراخوانی‌ها: shrink، hexdigest، parent.mkdir، path.write_bytes، objects.create، AssetError.
+    """
     name = getattr(file_obj, "name", "") or "image"
     if Path(name).suffix.lower() not in ALLOWED_EXT:
         raise AssetError("فقط تصویرِ PNG، JPG یا WebP.")
@@ -97,6 +121,9 @@ def add_upload(store, file_obj, title: str = "") -> MotionAsset:
 
 
 def asset_dict(a: MotionAsset) -> dict:
+    """دارایی (دیکشنری).
+    ورودی: a: MotionAsset؛ خروجی: dict.
+    """
     return {"id": a.pk, "ref": f"upload:{a.pk}", "title": a.title, "url": media_url(a.path), "width": a.width, "height": a.height, "alpha": a.has_alpha}
 
 
@@ -104,6 +131,10 @@ _PATH_OK = re.compile(r"^[\w./\-؀-ۿ ]+$")
 
 
 def _safe_media_path(rel: str) -> Path | None:
+    """مسیرِ رسانهٔ امن. (داخلی)
+    ورودی: rel: str؛ خروجی: Path | None.
+    فراخوانی‌ها: media_root.
+    """
     rel = str(rel or "").lstrip("/")
     if not rel or ".." in rel.split("/") or not _PATH_OK.match(rel):
         return None
@@ -116,6 +147,10 @@ def _safe_media_path(rel: str) -> Path | None:
 
 
 def _field_path(field) -> Path | None:
+    """مسیرِ فیلد. (داخلی)
+    ورودی: field؛ خروجی: Path | None.
+    فراخوانی‌ها: _safe_media_path.
+    """
     try:
         if field and getattr(field, "name", ""):
             return _safe_media_path(field.name)
@@ -173,6 +208,9 @@ def load(store, ref: str) -> tuple[bytes, str]:
 
 
 def data_uri(store, ref: str) -> str:
+    """نشانیِ داده.
+    ورودی: store، ref: str؛ خروجی: str.
+    """
     out, ext = load(store, ref)
     mime = "image/png" if ext == ".png" else "image/jpeg"
     return f"data:{mime};base64,{base64.b64encode(out).decode()}"

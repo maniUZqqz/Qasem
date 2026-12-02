@@ -13,6 +13,10 @@ credit line. It is shown in the picker, stored beside the file, and handed back
 where the video is produced — because a credit a shop cannot find at the moment
 they publish is a credit that never gets pasted.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: MusicLibraryAPITests، MusicStateTests
+# وابسته به: content.models، products.models، stores.models، services.audio، services.audio.library،
+# services.audio.music
 import pathlib
 from unittest.mock import patch
 
@@ -47,7 +51,9 @@ def _wrote(url, out):
 
 
 class MusicLibraryAPITests(TestCase):
+    """گروهِ آزمون‌های «API کتابخانهٔ موسیقی» — 11 آزمون."""
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("music-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه")
         self.product = Product.objects.create(
@@ -59,6 +65,9 @@ class MusicLibraryAPITests(TestCase):
         self.client.force_login(self.owner)
 
     def _found(self):
+        """یافت‌شده. (داخلی)
+        خروجی: نتیجهٔ object.
+        """
         return patch.object(library, "search", return_value={
             "tracks": [TRACK], "total": 1, "page": 1, "note": "…",
         })
@@ -66,6 +75,7 @@ class MusicLibraryAPITests(TestCase):
     # ------------------------------------------------------------ search
 
     def test_a_shop_can_search_the_library(self):
+        """آزمون: a shop can search the library."""
         with self._found():
             body = self.client.get(
                 f"/api/v1/stores/{self.store.pk}/music-library/?q=آرام",
@@ -73,6 +83,7 @@ class MusicLibraryAPITests(TestCase):
         self.assertEqual(len(body["tracks"]), 1)
 
     def test_the_response_says_where_the_music_comes_from(self):
+        """آزمون: the response says where the music comes from."""
         with self._found():
             body = self.client.get(
                 f"/api/v1/stores/{self.store.pk}/music-library/",
@@ -93,12 +104,14 @@ class MusicLibraryAPITests(TestCase):
         self.assertEqual(response.status_code, 503)
 
     def test_a_rubbish_page_number_is_refused(self):
+        """آزمون: a rubbish page number is refused."""
         response = self.client.get(
             f"/api/v1/stores/{self.store.pk}/music-library/?page=abc",
         )
         self.assertEqual(response.status_code, 400)
 
     def test_another_shop_cannot_search_through_this_store(self):
+        """آزمون: another shop cannot search through this store."""
         other = User.objects.create_user("outsider", password="x")
         self.client.force_login(other)
         response = self.client.get(
@@ -107,6 +120,7 @@ class MusicLibraryAPITests(TestCase):
         self.assertIn(response.status_code, (403, 404))
 
     def test_logging_out_closes_the_library(self):
+        """آزمون: logging out closes the library."""
         self.client.logout()
         response = self.client.get(
             f"/api/v1/stores/{self.store.pk}/music-library/",
@@ -116,6 +130,10 @@ class MusicLibraryAPITests(TestCase):
     # ------------------------------------------------------------- take
 
     def _take(self, **overrides):
+        """برداشتن. (داخلی)
+        ورودی: **overrides؛ خروجی: نتیجهٔ post.
+        فراخوانی‌ها: client.post.
+        """
         payload = {
             "script_id": self.script.pk,
             "url": TRACK["url"],
@@ -138,6 +156,7 @@ class MusicLibraryAPITests(TestCase):
         self.assertEqual(self.script.music_licence, "by")
 
     def test_a_track_that_will_not_download_leaves_the_video_alone(self):
+        """آزمون: a track that will not download leaves the video alone."""
         with patch.object(
             library, "fetch",
             side_effect=library.LibraryUnavailable("برداشته شده است"),
@@ -148,9 +167,11 @@ class MusicLibraryAPITests(TestCase):
         self.assertFalse(self.script.music)
 
     def test_a_url_that_is_not_a_url_is_refused(self):
+        """آزمون: a url that is not a url is refused."""
         self.assertEqual(self._take(url="javascript:alert(1)").status_code, 400)
 
     def test_a_missing_url_is_refused(self):
+        """آزمون: a missing url is refused."""
         self.assertEqual(self._take(url="").status_code, 400)
 
     def test_a_video_belonging_to_someone_else_is_not_found(self):
@@ -171,6 +192,7 @@ class MusicStateTests(TestCase):
     """What the video's own music panel reports back."""
 
     def setUp(self):
+        """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("music-state", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه")
         self.product = Product.objects.create(
@@ -183,17 +205,23 @@ class MusicStateTests(TestCase):
         self.client.force_login(self.owner)
 
     def _body(self):
+        """بدن. (داخلی)
+        خروجی: نتیجهٔ json.
+        فراخوانی‌ها: json.
+        """
         return self.client.get(
             f"/api/v1/stores/{self.store.pk}"
             f"/video-scripts/{self.script.pk}/music/",
         ).json()
 
     def test_the_credit_line_comes_back_where_the_video_is_made(self):
+        """آزمون: the credit line comes back where the video is made."""
         body = self._body()
         self.assertTrue(body["needs_credit"])
         self.assertIn("CC BY", body["attribution"])
 
     def test_a_cc0_track_needs_no_credit(self):
+        """آزمون: a cc0 track needs no credit."""
         self.script.music_licence = "cc0"
         self.script.music_attribution = ""
         self.script.save()

@@ -49,3 +49,41 @@
 - دستهٔ ۳: backend/apps — customers، inbox، growth_engine، … و `processing/`.
 - هنوز در هیچ دسته‌ای کامنت‌گذاریِ سیستماتیک نشده: `up3d-engine/`، `motion/`، `backend/tools/`، `backend/templates/`
   (برای این‌ها فقط در `docs/FILES-fa.md` توضیحِ هر فایل هست؛ مرحلهٔ بعدی).
+
+<!-- docsnm2:begin -->
+## دستهٔ ۲ — backend/apps (compute، jobs، content، motion، photoedit، thumbs، looks، mascot، brandchar، multiangle، shoot، regen، up3d، template_editor، code_generation) ✅
+
+**دامنه:** `backend/apps/{compute, jobs, content, motion, photoedit, thumbs, looks, mascot, brandchar, multiangle, shoot, regen, up3d, template_editor, code_generation}` — ۶۳۲ فایلِ پایتون (شاملِ آزمون‌ها و ۶۸ فایلِ مایگریشن)؛ ۶۳۱ فایل توضیح گرفت و `motion/catalog_looks.py` عمداً دست نخورد (فایلِ تولیدشده است).
+**وضعیت:** همهٔ پوشه‌های بالا انجام شد (کامنت‌گذاری + README).
+
+### چه چیزی نوشته شد
+
+| بخش | تعداد | روش |
+|---|---|---|
+| docstringِ سرفایل (فایل‌های بی‌توضیح) | ۱۵۵ | ۱۲ تا دستی؛ بقیه از روی نقشِ فایل (models/admin/urls/views/tasks/…) |
+| «نقشهٔ فایل» (اجزا، وابستگی، چه کسی صدایش می‌زند، آزمون‌ها) | ۴۶۲ بلوکِ کامنت زیرِ docstringهای موجود + یک بندِ «نقشهٔ فایل» داخلِ هر docstringِ تازه | خودکار از گرافِ importِ کلِ backend |
+| docstringِ کلاس | ۱٬۰۹۶ | خودکار از نوعِ کلاس (مدل: فیلدها/جدول، سریالایزر، نما: مسیرها، ادمین، فرمان، آزمون، enum، …) |
+| docstringِ تابع/متد | ≈ ۶٬۸۰۰ | خودکار (ورودی/خروجی/اثرها/فراخوانی‌ها از خودِ کد) + ۹ تابعِ مهم دستی |
+| README-fa.md | ۱۵ اپ + ۴ پوشهٔ مهم (`photoedit/designer`، `mascot/engine`، `brandchar/engine`، `compute/selftests`) | مقدمه و «اگر خواستید X را عوض کنید» دستی؛ نقشهٔ فایل/مدل/مسیر/تسک/فرمان خودکار |
+| `docs/FILES-fa.md` | همهٔ فایل‌های دامنه (مسیر — کار) | خودکار از سرفایل‌ها + ۵۷ سطرِ دستی |
+
+هیچ توضیحِ خوبِ موجودی بازنویسی نشد؛ فقط جاهای بی‌توضیح پر شد.
+
+### اثبات «صفر تغییرِ رفتار»
+
+- `tools/check_comments_only.py --git HEAD backend/apps`: برای هر فایل، `ast.dump` نسخهٔ قبل و بعد (پس از برداشتنِ docstringها) **یکی** است ⇒ ۶۳۱ از ۶۳۱ فایلِ تغییرکرده OK، صفر FAIL.
+- `python -m compileall` روی ۱۵ اپ و `manage.py check` در استیج: بدونِ خطا.
+- آزمون‌های «منبع‌گردِ» پروژه (که متنِ فایل‌ها را می‌گردند) در استیج گذشتند: `RouteAuditTests`، `RemoteToolIsNotPartOfNMTests`، `AIBoundaryTests`، `OwnershipQueryBoundaryTests`، `egress AuditTests`، `notification_links`، `brandchar WiringTests` + آزمون‌های اپ‌های looks، mascot، multiangle، shoot، regen، `compute.tests_queue` (۳۵۷ آزمون، همه OK).
+
+### محدودیت‌های صادقانه
+
+- توضیحِ «تابع چه می‌کند» برای توابعِ بی‌توضیح از روی **نامِ تابع** با یک فرهنگ‌لغتِ کوچک ساخته شده؛ برای نام‌های مبهم کلی است (حدود ۵٪ توابع — بیشترشان یک‌حرفی/ریاضیِ کوچک — فقط شکلِ «تابعِ «نام»» دارند). ورودی/خروجی/اثر/فراخوانی از خودِ کد خوانده شده‌اند و درست‌اند. توابعِ مهمِ دیگر را هر کس دست می‌زند دستی بنویسد (ابزار دست‌نوشته را بازنویسی نمی‌کند).
+- فایل‌های غیرِ پایتونیِ این اپ‌ها (قالب‌ها، JSON، فایل‌های Remotion زیرِ `motion/`، `kit_catalog.json`) طبقِ قاعده توضیح نگرفتند.
+
+- `motion/catalog_looks.py` را `backend/tools/gen_instai_looks.py` می‌سازد و آزمونِ `apps.motion.tests_looks` آن را بایت‌به‌بایت با خروجیِ مولد می‌سنجد؛ پس توضیحِ آن را باید در خودِ مولد نوشت، نه در فایل. ابزارِ `tools/docgen` فایل‌های تولیدشده را رد می‌کند.
+- آزمونِ کاملِ همهٔ ماژول‌های آزمونِ این ۱۵ اپ اجرا نشد؛ آزمون‌های منبع‌گرد + آزمون‌های اپ‌ها اجرا شدند (۱٬۶۳۷ آزمون) و فقط همین یک مورد (فایلِ تولیدشده) افتاد و برطرف شد.
+
+### بازتولید / به‌روزرسانی
+
+ابزارها در `tools/docgen/` (و README-fa آن) و `tools/check_comments_only.py` هستند. روی یک کپیِ استیج اجرا کنید، سپس اثبات را بزنید و با پروتکلِ استقرار ببرید؛ توضیحِ دستی دست‌نخورده می‌ماند.
+<!-- docsnm2:end -->

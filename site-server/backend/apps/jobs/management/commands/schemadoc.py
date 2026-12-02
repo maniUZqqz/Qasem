@@ -9,6 +9,8 @@
     python manage.py schemadoc            # چاپ
     python manage.py schemadoc --write    # نوشتن روی docs/DATABASE.md
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: Command، describe
 from __future__ import annotations
 
 from pathlib import Path
@@ -56,13 +58,26 @@ def describe(field) -> str:
 
 
 class Command(BaseCommand):
+    """فرمانِ مدیریتی: python manage.py schemadoc — نقشه‌ی دیتابیس را از مدل‌های واقعی تولید
+    می‌کند.
+    """
     help = "نقشه‌ی دیتابیس را از مدل‌های واقعی تولید می‌کند."
 
     def add_arguments(self, parser):
+        """تعریفِ آرگومان‌های خط فرمان.
+        فراخوانی‌ها: parser.add_argument.
+        کار: parser.add_argument ('--write', action='store_true', help='روی docs/DATABASE.md
+        بنویس')
+        """
         parser.add_argument("--write", action="store_true",
                             help="روی docs/DATABASE.md بنویس")
 
     def handle(self, *args, **options):
+        """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
+        اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: target.write_text،
+        django_apps.get_app_config، config.get_models، meta.get_fields،
+        django_apps.get_app_configs، style.SUCCESS.
+        """
         out = [
             "<!-- تولیدشده با `python manage.py schemadoc --write` — دستی ویرایش نکن. -->",
             "# نقشه‌ی دیتابیس",

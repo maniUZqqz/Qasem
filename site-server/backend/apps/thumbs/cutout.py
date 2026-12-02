@@ -6,6 +6,12 @@
 
 نتیجهٔ RVM برای هر عکس یک بار کَش می‌شود (``MEDIA_ROOT/thumbs/s<فروشگاه>/cut/a<عکس>.png``).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: cache_path، load_asset، ensure، run_site، node_models
+# وابسته به: photoedit، photoedit.matting، photoedit.matting_nodes، photoedit.models، photoedit.ops، photoedit.services،
+# thumbs.primitives
+# توسط: thumbs.services، thumbs.views
+# آزمون‌ها: mascot.tests_integration، thumbs.tests_fixes
 from __future__ import annotations
 
 import logging
@@ -29,6 +35,10 @@ _lock = threading.Lock()
 
 
 def cache_path(store, asset: PhotoAsset) -> Path:
+    """مسیرِ کش.
+    ورودی: store، asset: PhotoAsset؛ خروجی: Path.
+    برمی‌گرداند: photo.abs_path (f'thumbs/s{store.pk}/cut/a{asset.pk}.png')
+    """
     return photo.abs_path(f"thumbs/s{store.pk}/cut/a{asset.pk}.png")
 
 
@@ -36,6 +46,10 @@ BLANK_NOTE = ("این عکس فقط یک زمینهٔ ساده (بدونِ چه�
 
 
 def load_asset(asset: PhotoAsset) -> Image.Image | None:
+    """بارگذاریِ دارایی.
+    ورودی: asset: PhotoAsset؛ خروجی: Image.Image | None.
+    فراخوانی‌ها: photo.abs_path، ops.load، img.thumbnail، logger.warning.
+    """
     p = photo.abs_path(asset.original)
     if not p.is_file():
         return None
@@ -107,5 +121,8 @@ def run_site(store, user, asset: PhotoAsset) -> dict:
 
 
 def node_models(store) -> dict:
+    """مدل‌های گره.
+    ورودی: store؛ خروجی: dict.
+    """
     st = mn.status(store)
     return {"models": [m for m in st["models"] if m["where"] == "node"], "node_online": st["node_online"], "node_known": st["node_known"]}

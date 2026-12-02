@@ -7,6 +7,10 @@
 
 منطق: apps.compute.queue (ردیف‌های صف) و apps.jobs.retry (کارهای فروشگاه).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: queue_retry_failed، store_jobs، store_job_retry، store_jobs_retry_all
+# وابسته به: compute.queue، jobs، jobs.models، jobs.retry
+# توسط: compute.urls
 from __future__ import annotations
 
 from datetime import timedelta
@@ -21,10 +25,17 @@ from . import queue as QV
 
 
 def _data(request) -> dict:
+    """داده. (داخلی)
+    ورودی: request؛ خروجی: dict.
+    برمی‌گرداند: request.data if isinstance (request.data, dict) else {}
+    """
     return request.data if isinstance(request.data, dict) else {}
 
 
 def _int(value, default: int, lo: int, hi: int) -> int:
+    """عدد صحیح. (داخلی)
+    ورودی: value، default: int، lo: int، hi: int؛ خروجی: int.
+    """
     try:
         return max(lo, min(hi, int(value)))
     except (TypeError, ValueError):
@@ -34,6 +45,11 @@ def _int(value, default: int, lo: int, hi: int) -> int:
 @api_view(["POST"])
 @permission_classes([permissions.IsAdminUser])
 def queue_retry_failed(request):
+    """نمای API (تابعی) — متدها: POST: تلاشِ دوبارهٔ صف ناموفق. مسیر:
+    /api/v1/compute/queue/retry-failed/.
+    ورودی: request؛ خروجی: Response.
+    فراخوانی‌ها: api_view، permission_classes، _data، QV.retry_many، Response.
+    """
     d = _data(request)
     state = str(d.get("state") or "FAILED").upper()
     out = QV.retry_many(state=state, kind=str(d.get("kind") or "").strip()[:40])
@@ -43,6 +59,9 @@ def queue_retry_failed(request):
 @api_view(["GET"])
 @permission_classes([permissions.IsAdminUser])
 def store_jobs(request):
+    """نمای API (تابعی) — متدها: GET: کار‌های فروشگاه. مسیر: /api/v1/compute/store-jobs/.
+    ورودی: request؛ خروجی: Response.
+    """
     qp = request.query_params
     return Response(QV.store_jobs(state=(qp.get("state") or "bad").strip().lower(), days=_int(qp.get("days"), 7, 1, 90),
                                   limit=_int(qp.get("limit"), 50, 1, 200)))
@@ -51,6 +70,12 @@ def store_jobs(request):
 @api_view(["POST"])
 @permission_classes([permissions.IsAdminUser])
 def store_job_retry(request, pk: int):
+    """نمای API (تابعی) — متدها: POST: تلاشِ دوبارهٔ کارِ فروشگاه. مسیر:
+    /api/v1/compute/store-jobs/<int:pk>/retry/.
+    ورودی: request، pk: int؛ خروجی: Response.
+    مدل‌ها: Job؛ فراخوانی‌ها: api_view، permission_classes، get_object_or_404، Response،
+    JR.retry، QV.store_job_row.
+    """
     from apps.jobs import retry as JR
     from apps.jobs.models import Job
 
@@ -65,6 +90,12 @@ def store_job_retry(request, pk: int):
 @api_view(["POST"])
 @permission_classes([permissions.IsAdminUser])
 def store_jobs_retry_all(request):
+    """نمای API (تابعی) — متدها: POST: all تلاشِ دوبارهٔ کار‌های فروشگاه. مسیر:
+    /api/v1/compute/store-jobs/retry-all/.
+    ورودی: request؛ خروجی: Response.
+    مدل‌ها: Job؛ فراخوانی‌ها: api_view، permission_classes، _data، Response، JR.retry_many،
+    _int.
+    """
     from apps.jobs import retry as JR
     from apps.jobs.models import Job
 

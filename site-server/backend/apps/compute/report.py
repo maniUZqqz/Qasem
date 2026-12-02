@@ -15,6 +15,12 @@
   3. توابعِ خالص: بازه‌های اتصال ⇒ درصدِ آنلاین بودن، کاهشِ نقاطِ نمودار، و `explain()` که متنِ خطای خام را به زبانِ ساده
      و یک پیشنهاد تبدیل می‌کند.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: reset_state، num، sample_values، used_pct، ram_used_pct، record_heartbeat، close_stale، rollup و 9 مورد
+# دیگر
+# وابسته به: compute.models، compute.models_report
+# توسط: compute.api، compute.tasks، compute.views_report
+# آزمون‌ها: compute.tests_report
 from __future__ import annotations
 
 import logging
@@ -118,12 +124,19 @@ def used_pct(used, total):
 
 
 def ram_used_pct(free, total):
+    """درصدِ استفاده‌شدهٔ RAM.
+    ورودی: free، total.
+    برمی‌گرداند: None if free is None or not total else used_pct (total - free, total)
+    """
     return None if free is None or not total else used_pct(total - free, total)
 
 
 # ───────────────────────────── ۱) نوشتن از heartbeat
 
 def _due(table: dict, key: int, now, every_s: int) -> bool:
+    """سررسید. (داخلی)
+    ورودی: table: dict، key: int، now، every_s: int؛ خروجی: bool.
+    """
     last = table.get(key)
     return last is None or not (0 <= (now - last).total_seconds() < every_s)
 
@@ -150,6 +163,10 @@ def record_heartbeat(node, caps=None, now=None) -> None:
 
 
 def _touch_session(node, caps: dict, now) -> None:
+    """به‌روزکردنِ زمانِ نشست. (داخلی)
+    ورودی: node، caps: dict، now.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNodeSession؛ فراخوانی‌ها: create.
+    """
     fields = {"last_beat": now}
     for key, limit in (("agent", 20), ("hostname", 80), ("gpu", 200)):
         value = str(caps.get(key) or "").strip()[:limit]
@@ -167,6 +184,11 @@ def _touch_session(node, caps: dict, now) -> None:
 
 
 def _maybe_sample(node, caps: dict, now) -> None:
+    """در صورتِ امکانِ نمونه. (داخلی)
+    ورودی: node، caps: dict، now.
+    اثر: نوشتن در دیتابیس؛ مدل‌ها: ComputeNodeSample، ComputeJob؛ فراخوانی‌ها: create،
+    sample_values.
+    """
     _LAST_SAMPLE[node.pk] = now
     if ComputeNodeSample.objects.filter(node=node, kind=ComputeNodeSample.RAW,
                                         at__gt=now - timedelta(seconds=SAMPLE_EVERY_S)).exists():
@@ -180,10 +202,18 @@ def _maybe_sample(node, caps: dict, now) -> None:
 # ───────────────────────────── ۲) نگه‌داری
 
 def _floor15(dt: datetime) -> datetime:
+    """تابعِ «floor15». (داخلی)
+    ورودی: dt: datetime؛ خروجی: datetime.
+    برمی‌گرداند: datetime.fromtimestamp (int (dt.timestamp ()) // BUCKET_S * BUCKET_S,
+    tz=dt_timezone.utc)
+    """
     return datetime.fromtimestamp(int(dt.timestamp()) // BUCKET_S * BUCKET_S, tz=dt_timezone.utc)
 
 
 def _chunks(seq, n=900):
+    """تکه‌ها. (داخلی)
+    ورودی: seq، n = 900؛ خروجی: generator.
+    """
     for i in range(0, len(seq), n):
         yield seq[i:i + n]
 
@@ -199,6 +229,9 @@ _AVG_FIELDS = ("ram_free_mb", "ram_total_mb", "vram_used_mb", "vram_total_mb", "
 
 
 def _mean(values):
+    """میانگین. (داخلی)
+    ورودی: values.
+    """
     vals = [v for v in values if v is not None]
     return round(sum(vals) / len(vals), 2) if vals else None
 
@@ -327,6 +360,10 @@ def merge_spans(spans) -> list[list[float]]:
 
 
 def clip_spans(merged, lo: float, hi: float) -> list[list[float]]:
+    """بازه‌های کلیپ.
+    ورودی: merged، lo: float، hi: float؛ خروجی: list[list[float]].
+    برمی‌گرداند: [[max (s, lo), min (e, hi)] for (s, e) in merged if e >= lo and s <= hi]
+    """
     return [[max(s, lo), min(e, hi)] for s, e in merged if e >= lo and s <= hi]
 
 
@@ -374,6 +411,10 @@ def percentile(sorted_values, p: float):
 # ───────────────────────────── توضیحِ خطا به زبانِ ساده
 
 def _rule(code: str, pattern: str, what: str, advice: str):
+    """قاعده. (داخلی)
+    ورودی: code: str، pattern: str، what: str، advice: str؛ خروجی: tuple (4 مقدار).
+    برمی‌گرداند: (code, re.compile (pattern, re.I | re.S), what, advice)
+    """
     return code, re.compile(pattern, re.I | re.S), what, advice
 
 

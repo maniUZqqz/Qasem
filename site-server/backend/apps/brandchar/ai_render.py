@@ -8,6 +8,13 @@
 * نتیجه که رسید: پس‌زمینه با «حذفِ رنگِ زمینه» شفاف می‌شود (کارِ CPU روی سایت، بدونِ کارِ دومِ گره)، در کتابخانهٔ ادیتورِ عکس ثبت می‌شود و با برگهٔ قفل‌شده سنجیده می‌شود
   («سنجشِ ثبات»: رنگ‌های امضا و سیلوئت).
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: AIRenderError، normalize_mode، modes_public، anchor_en، build_prompt، reference_png، start،
+# key_background، consistency و 4 مورد دیگر
+# وابسته به: brandchar.engine، brandchar.engine.doc، brandchar.engine.qa، brandchar.models، brandchar.services، compute،
+# compute.models و 9 مورد دیگر
+# توسط: brandchar.selftest، brandchar.views، mktplan.producers، mktplan.runner
+# آزمون‌ها: brandchar.tests_api، brandchar.tests_fixes
 from __future__ import annotations
 
 import hashlib
@@ -44,6 +51,10 @@ MODE_ALIASES = {"three_d": "3d", "threed": "3d", "3-d": "3d", "3d_look": "3d", "
 
 
 def normalize_mode(mode: str) -> str:
+    """نرمال‌سازیِ حالت.
+    ورودی: mode: str؛ خروجی: str.
+    خطا: AIRenderError؛ فراخوانی‌ها: AIRenderError.
+    """
     key = str(mode or "illustrated").strip().lower().replace(" ", "_") or "illustrated"
     key = MODE_ALIASES.get(key, key)
     if key not in MODES:
@@ -52,6 +63,11 @@ def normalize_mode(mode: str) -> str:
 
 
 def modes_public() -> list[dict]:
+    """حالت‌ها عمومی.
+    خروجی: list[dict].
+    برمی‌گرداند: [{'key': k, 'fa': v['fa'], 'needs_look': k == 'look'} for (k, v) in MODES.items
+    ()]
+    """
     return [{"key": k, "fa": v["fa"], "needs_look": k == "look"} for k, v in MODES.items()]
 
 
@@ -94,6 +110,10 @@ def anchor_en(doc: dict) -> str:
 
 
 def build_prompt(doc: dict, mode: str, *, look: str = "", extra: str = "", store=None) -> dict:
+    """ساختِ پرامپت.
+    ورودی: doc: dict، mode: str، look: str = «»، extra: str = «»، store = None؛ خروجی: dict.
+    خطا: AIRenderError؛ فراخوانی‌ها: looks_compose.compose، AIRenderError، anchor_en.
+    """
     mode = mode if mode in MODES else "illustrated"
     m = MODES[mode]
     positive = m["positive"]
@@ -172,6 +192,11 @@ def start(c: BrandCharacter, user, *, mode: str = "illustrated", look: str = "",
 # ───────────────────────────── پایانِ کار
 
 def _job_of(row: CharacterAIJob) -> ComputeJob | None:
+    """کار. (داخلی)
+    ورودی: row: CharacterAIJob؛ خروجی: ComputeJob | None.
+    برمی‌گرداند: ComputeJob.objects.filter (uid=row.compute_uid).first () if row.compute_uid
+    else None
+    """
     return ComputeJob.objects.filter(uid=row.compute_uid).first() if row.compute_uid else None
 
 
@@ -257,6 +282,11 @@ def refresh(row: CharacterAIJob, user=None) -> CharacterAIJob:
 
 
 def _finalize(row: CharacterAIJob, job: ComputeJob) -> CharacterAIJob:
+    """نهایی‌سازی. (داخلی)
+    ورودی: row: CharacterAIJob، job: ComputeJob؛ خروجی: CharacterAIJob.
+    اثر: نوشتن در دیتابیس؛ خطا: AIRenderError؛ فراخوانی‌ها: C.output_path، img.load،
+    img.convert، D.normalize، R.sticker، key_background.
+    """
     from . import services as S
 
     outs = [o for o in (job.result or {}).get("outputs", []) if str(o.get("name", "")).lower().endswith((".png", ".jpg", ".jpeg", ".webp"))]
@@ -289,12 +319,18 @@ def _finalize(row: CharacterAIJob, job: ComputeJob) -> CharacterAIJob:
 
 
 def job_dict(row: CharacterAIJob) -> dict:
+    """کار (دیکشنری).
+    ورودی: row: CharacterAIJob؛ خروجی: dict.
+    """
     return {"id": row.pk, "character": row.character_id, "mode": row.mode, "mode_fa": MODES.get(row.mode, {}).get("fa", row.mode), "look": row.look, "look_fa": (row.params or {}).get("look_fa", ""),
             "pose": row.pose, "state": row.state, "state_fa": row.get_state_display(), "message": row.message, "error": row.error, "check": row.consistency, "progress": (row.params or {}).get("progress", 0),
             "asset": photo_asset(row.asset), "sticker": photo_asset(row.sticker_asset), "created_at": row.created_at, "character_version": row.character_version, "compute_uid": row.compute_uid}
 
 
 def photo_asset(a: PhotoAsset | None) -> dict | None:
+    """داراییِ عکس.
+    ورودی: a: PhotoAsset | None؛ خروجی: dict | None.
+    """
     if a is None:
         return None
     return {"id": a.pk, "title": a.title, "thumb": photo.media_url(a.thumb), "url": photo.media_url(a.original), "width": a.width, "height": a.height, "has_alpha": a.has_alpha}

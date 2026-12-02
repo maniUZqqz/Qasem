@@ -7,6 +7,9 @@ PREFERENCE = ("u2netp", "isnet", "birefnet-lite")
 
 
 def _installed_model(node) -> str:
+    """مدلِ installed. (داخلی)
+    ورودی: node؛ خروجی: str.
+    """
     models = (node.capabilities or {}).get("matting_models") or {}
     for key in PREFERENCE:
         if (models.get(key) or {}).get("state") == "installed":
@@ -15,10 +18,17 @@ def _installed_model(node) -> str:
 
 
 def _runtime_gpu(node) -> bool:
+    """GPU زمان اجرا. (داخلی)
+    ورودی: node؛ خروجی: bool.
+    """
     return bool(((node.capabilities or {}).get("matting_runtime") or {}).get("gpu"))
 
 
 def _available(node):
+    """در دسترس. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: _installed_model.
+    """
     caps = node.capabilities or {}
     if not caps.get("photo_matting"):
         return False, "جداسازیِ پس‌زمینه روی این سرور فعال نیست"
@@ -30,11 +40,19 @@ def _available(node):
 
 
 def build(ctx):
+    """ساخت.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     return Spec("photo.matting", {"image": "selftest.png", "model": _installed_model(ctx.node), "feather": 0, "keep_size": True},
                 files={"selftest.png": png("subject", 320)}, timeout_s=900)
 
 
 def check(ctx, job):
+    """بررسی.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.meta، Verdict.passed، ctx.read_output، Verdict.failed، convert،
+    mask.getpixel.
+    """
     mask_raw, cut_raw = ctx.read_output(job, "mask.png"), ctx.read_output(job, "cutout.png")
     if not mask_raw or not cut_raw:
         return Verdict.failed("mask.png یا cutout.png ساخته نشد")

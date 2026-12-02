@@ -4,6 +4,9 @@
 سقفِ منطقی کمتر است و از «پیش» بیشتر بدتر نشده. بعد از قبولی، سنجشِ کامل (همهٔ جمله‌های آزمون) خودش در صفِ ماندگار گذاشته می‌شود (apps.pronunciation.evalrun).
 دستورِ کار: docs/pronunciation/README-fa.md.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# وابسته به: pronunciation، pronunciation.evalrun، pronunciation.services، services.audio، services.audio.fa_pron،
+# services.audio.fa_pron.eval_set، services.audio.fa_pron.quality و 1 مورد دیگر
 from . import SelfTest, Spec, Verdict, caps_ok, register
 
 #: اندیسِ جمله‌های ثابتِ آزمون در fa_pron.eval_set (ع، ه، و/او، اضافه، عدد، تاریخ) — «فقط افزودنی» است، پس این اندیس‌ها همیشه همان جمله‌اند
@@ -15,6 +18,10 @@ MAX_WORSE = 0.15            # «پس» از «پیش» بیشتر از این ب
 
 
 def _kinds_ok(node):
+    """موفقِ نوع‌ها. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار) | نتیجهٔ caps_ok.
+    فراخوانی‌ها: caps_ok.
+    """
     kinds = (node.capabilities or {}).get("kinds")
     if isinstance(kinds, list) and "voice.pron_eval" not in kinds:
         return False, "عاملِ این سرور هنوز «voice.pron_eval» را نمی‌شناسد (به‌روزرسانیِ عامل لازم است)"
@@ -24,6 +31,10 @@ def _kinds_ok(node):
 
 
 def _items(engine="piper"):
+    """موارد. (داخلی)
+    ورودی: engine = «piper»؛ خروجی: tuple (2 مقدار).
+    فراخوانی‌ها: evalrun.build_items.
+    """
     from apps.pronunciation import evalrun
     from services.audio.fa_pron import eval_set
 
@@ -33,11 +44,19 @@ def _items(engine="piper"):
 
 
 def build(ctx):
+    """ساخت.
+    ورودی: ctx؛ خروجی: نتیجهٔ Spec.
+    """
     rows, items = _items()
     return Spec("voice.pron_eval", {"engine": "piper", "voice": VOICE, "language": "fa", "items": items}, timeout_s=1800)
 
 
 def check(ctx, job):
+    """بررسی.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.read_json، quality.corpus_wer، Verdict.passed، Verdict.failed،
+    evalrun.ensure_full_runs.
+    """
     from services.audio.fa_pron import eval_set, quality
 
     data = ctx.read_json(job, "result.json")
@@ -80,6 +99,9 @@ ASR_SENTENCE = SENTENCE_IDS[0]
 
 
 def _kinds_ok_asr(node):
+    """تبدیل گفتار به متنِ موفقِ نوع‌ها. (داخلی)
+    ورودی: node؛ خروجی: tuple (2 مقدار).
+    """
     kinds = (node.capabilities or {}).get("kinds")
     if not isinstance(kinds, list) or "voice.pron_asr" not in kinds:
         return False, "عاملِ این سرور هنوز «voice.pron_asr» را نمی‌شناسد (به‌روزرسانیِ عامل لازم است)"
@@ -87,6 +109,11 @@ def _kinds_ok_asr(node):
 
 
 def build_asr(ctx):
+    """ساختِ تبدیل گفتار به متن.
+    ورودی: ctx؛ خروجی: None | نتیجهٔ Spec.
+    فراخوانی‌ها: Spec، pron_svc.site_piper_voice، tempfile.TemporaryDirectory،
+    tts.PiperProvider، read_bytes، provider.synthesize.
+    """
     import pathlib
     import tempfile
 
@@ -108,6 +135,10 @@ def build_asr(ctx):
 
 
 def check_asr(ctx, job):
+    """بررسیِ تبدیل گفتار به متن.
+    ورودی: ctx، job؛ خروجی: نتیجهٔ failed | نتیجهٔ passed.
+    فراخوانی‌ها: ctx.read_json، quality.corpus_wer، Verdict.passed، Verdict.failed.
+    """
     from services.audio.fa_pron import eval_set, quality
 
     data = ctx.read_json(job, "result.json")

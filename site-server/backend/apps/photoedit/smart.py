@@ -12,6 +12,13 @@
 
 هر جا هوش مصنوعی جواب داد، ``meta`` می‌گوید چه کسی (لوکال/متیس، کدام مدل، آیا پشتیبان بود و چرا) تا پنل نشانش بدهد.
 """
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# اجزای اصلی: decide_path، path_help، build_prompt، clean_adjust، clean_ops، clean_notes، validate_reply،
+# fallback_result و 6 مورد دیگر
+# وابسته به: ai.services، photoedit.catalog، photoedit.develop_np، photoedit.ops، photoedit.services، services.ai،
+# services.ai.gateway و 2 مورد دیگر
+# توسط: photoedit.designer.ai، photoedit.designer.toolspec، photoedit.services، photoedit.views_designer
+# آزمون‌ها: photoedit.tests_designer، photoedit.tests_smart
 from __future__ import annotations
 
 import base64
@@ -45,6 +52,10 @@ NODE_LABEL = "لوکال (سرورِ پردازش)"
 # ───────────────────────────── انتخابِ مسیر
 
 def _first_for_vision() -> str:
+    """اول برای بینایی. (داخلی)
+    خروجی: str.
+    فراخوانی‌ها: first_for، priority.config.
+    """
     from services.ai import priority
 
     try:
@@ -54,6 +65,10 @@ def _first_for_vision() -> str:
 
 
 def _node_online() -> bool:
+    """گره آنلاین. (داخلی)
+    خروجی: bool.
+    فراخوانی‌ها: services.node_status.
+    """
     from . import services
 
     try:
@@ -106,6 +121,9 @@ def _vision(store):
 
 
 def _candidate_models() -> list[str]:
+    """مدل‌های نامزد. (داخلی)
+    خروجی: list[str].
+    """
     from services.ai.router import TASK_VISION, models_for
 
     return models_for(TASK_VISION)
@@ -166,6 +184,10 @@ def _why(exc: Exception) -> str:
 # ───────────────────────────── ساختِ پرسش
 
 def _fa(x) -> str:
+    """فارسی. (داخلی)
+    ورودی: x؛ خروجی: str.
+    برمی‌گرداند: str (x)
+    """
     return str(x)
 
 
@@ -205,6 +227,9 @@ _MEASURES = (("p50", "نورِ میانه"), ("p5", "تیره‌ترین"), ("p9
 
 
 def _measures_text(asset) -> str:
+    """measures (متن). (داخلی)
+    ورودی: asset؛ خروجی: str.
+    """
     facts = asset.facts or {}
     bits = []
     for key, title in _MEASURES:
@@ -220,6 +245,10 @@ def _measures_text(asset) -> str:
 
 
 def build_prompt(asset, goal: str, base: dict | None = None) -> str:
+    """ساختِ پرامپت.
+    ورودی: asset، goal: str، base: dict | None = None؛ خروجی: str.
+    فراخوانی‌ها: _measures_text، _catalogue_text.
+    """
     base = base or {}
     cur = ""
     if base.get("adjust") or base.get("curve") or base.get("ops"):
@@ -278,6 +307,9 @@ def clean_adjust(obj) -> dict:
 
 
 def _noop(tool: str, p: dict) -> bool:
+    """تابعِ «noop». (داخلی)
+    ورودی: tool: str، p: dict؛ خروجی: bool.
+    """
     if tool in ("auto_tone", "look"):
         return not p["strength"]
     if tool == "color":
@@ -314,6 +346,9 @@ def clean_ops(raw) -> list[dict]:
 
 
 def clean_notes(v) -> str:
+    """پاک‌سازیِ یادداشت‌ها.
+    ورودی: v؛ خروجی: str.
+    """
     if isinstance(v, (list, tuple)):
         v = " ".join(str(x) for x in v if isinstance(x, (str, int, float)) and not isinstance(x, bool))
     if not isinstance(v, str):
@@ -359,6 +394,11 @@ def fallback_result(asset, reason: str, goal: str = "") -> dict:
 # ───────────────────────────── اجرا
 
 def _image_b64(asset) -> str:
+    """تصویر (Base64). (داخلی)
+    ورودی: asset؛ خروجی: str.
+    اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: services.preview_source، img.thumbnail، io.BytesIO،
+    save، img.convert، base64.b64encode.
+    """
     from . import ops, services
 
     img = services.preview_source(asset)

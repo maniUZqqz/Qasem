@@ -36,6 +36,17 @@ class SettingsWiringTests(InsightCase):
         self.assertIn("nm_insight", settings.INSTALLED_APPS)
         self.assertIn("apps.insight_hooks", settings.INSTALLED_APPS)
 
+    def test_nextjs_server_side_calls_are_a_bot_not_a_visitor(self):
+        """«node» (آن‌چه Next.js هنگامِ ساختِ صفحه‌های سایتِ عمومی به API می‌فرستد) ربات حساب می‌شود؛ مرورگرِ واقعی نه."""
+        from nm_insight.ua import parse_ua
+
+        parse_ua.cache_clear()
+        try:
+            self.assertTrue(parse_ua("node")["is_bot"])
+            self.assertFalse(parse_ua(UA_DESKTOP)["is_bot"])
+        finally:
+            parse_ua.cache_clear()
+
     def test_urls_resolve_for_tracker_beacon_and_campaign_links(self):
         """آدرس‌های /insight/… و /go/… به nm_insight می‌رسند (نه به مسیرِ `api/` یا media)."""
         for path in ("/insight/t.js", "/insight/b", "/insight/e", "/insight/consent", "/insight/privacy/", "/go/camp-a/", "/insight/qr/camp-a.svg"):

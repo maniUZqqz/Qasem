@@ -1232,6 +1232,9 @@ if NM_INSIGHT_ON:
         "FLUSH_BATCH": 50,                             # دسته‌های کوچک ⇒ قفلِ نوشتنِ SQLite زیرِ نیم‌ثانیه (apps/insight_hooks/tasks.py)
         "SITE_NAME": "NMarketing",
         "API_PREFIXES": ["/api/"],
+        # سرورِ Next.js (سایتِ عمومیِ NM) هنگامِ ساختِ هر صفحه با نامِ «node» به API می‌زند؛ آن بازدیدکننده نیست ⇒ ربات حساب شود
+        # (در آمارِ پیش‌فرض و «الان آنلاین» نمی‌آید؛ فقط در صفحهٔ «ربات‌ها» دیده می‌شود)
+        "BOT_UA_EXTRA": [r"^node$"],
         # پیش‌فرض‌های بسته + سروصداهای داخلیِ NM (کارگرِ رندرِ سه‌بعدی هر چند ثانیه claim می‌زند؛ گرهٔ پردازش، اعلان، flags…)
         "EXCLUDE_PREFIXES": list(_NMI_DEFAULTS.get("EXCLUDE_PREFIXES", [])) + [
             "/readyz", "/metrics", "/3d/", "/api/v1/compute/", "/api/v1/mobile/", "/api/v1/jobs/", "/api/v1/notifications",

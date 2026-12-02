@@ -12,15 +12,31 @@
  */
 
 export const LQ_GRID = 192;
+
+/**
+ * ثابتِ عددی «LQ_MAX» = 0.25: بیشینهٔ کیفیت پایین.
+ */
 export const LQ_MAX = 0.25;
+
+/**
+ * ثابتِ عددی «LQ_MAX_GRID» = 1024: شبکهٔ بیشینهٔ کیفیت پایین.
+ */
 export const LQ_MAX_GRID = 1024;
 const MAGIC = [0x4c, 0x51, 0x46, 0x31]; // "LQF1"
 
+/**
+ * نوع «LqMode»: یکی از "push"، "bloat"، "pucker"، "reconstruct".
+ */
 export type LqMode = "push" | "bloat" | "pucker" | "reconstruct";
 
 /** گامِ هر نقطه (نسبت به شعاع) هنگامِ کشیدن */
 const SPACING = 0.18;
 
+/**
+ * کلاس «LiquifyStore»: liquify فروشگاه.
+ * متدها: init، falloff، each، clampAt، forward، bloat، reconstruct، spacing، resetAll، touch و 4
+ * مورد دیگر.
+ */
 export class LiquifyStore {
   /** اندازهٔ شبکه */
   gw = 0;
@@ -71,6 +87,11 @@ export class LiquifyStore {
 
   // ───────────────────────── قلم‌ها (مختصاتِ نرمالِ عکس؛ شعاع به «پهنای عکس»)
 
+  /**
+   * متدِ LiquifyStore.falloff: falloff.
+   * ورودی: d: number.
+   * خروجی: number.
+   */
   private falloff(d: number): number {
     const t = Math.min(1, Math.max(0, d));
     return 1 - t * t * (3 - 2 * t);
@@ -96,6 +117,11 @@ export class LiquifyStore {
     }
   }
 
+  /**
+   * متدِ LiquifyStore.clampAt: محدودسازیِ at.
+   * ورودی: k: number.
+   * خروجی: void.
+   */
   private clampAt(k: number): void {
     const f = this.field;
     if (f[k] > LQ_MAX) f[k] = LQ_MAX; else if (f[k] < -LQ_MAX) f[k] = -LQ_MAX;
@@ -137,11 +163,19 @@ export class LiquifyStore {
     return Math.max(0.0005, r * SPACING);
   }
 
+  /**
+   * متدِ LiquifyStore.resetAll: بازنشانیِ همه.
+   * خروجی: void.
+   */
   resetAll(): void {
     this.field.fill(0);
     this.touch();
   }
 
+  /**
+   * متدِ LiquifyStore.touch: touch.
+   * خروجی: void.
+   */
   touch(): void {
     this.ver++;
     this.dirty = true;
@@ -173,6 +207,10 @@ export class LiquifyStore {
 
   // ───────────────────────── فایل (LQF1)
 
+  /**
+   * متدِ LiquifyStore.encode: کدگذاری.
+   * خروجی: Uint8Array.
+   */
   encode(): Uint8Array {
     const { gw, gh } = this;
     const out = new Uint8Array(8 + gw * gh * 4);

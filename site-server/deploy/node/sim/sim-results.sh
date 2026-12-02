@@ -1,4 +1,6 @@
 #!/bin/bash
+# نتیجهٔ آخرین اجرای خودآزمونِ نودِ شبیه‌سازی (پیش‌فرض SIM-OLD-210) را از دیتابیسِ نسخهٔ آزمایشی چاپ می‌کند.
+# استفاده: bash sim-results.sh [نامِ نود]   (فقط خواندنی؛ روی /root/stage/r4ready)
 PY=/var/www/NM/upmarket/venv/bin/python
 cd /root/stage/r4ready/backend
 $PY -X utf8 manage.py shell -c "

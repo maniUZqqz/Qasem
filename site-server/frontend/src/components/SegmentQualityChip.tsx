@@ -1,3 +1,10 @@
+/**
+ * چیپِ کیفیتِ هر قطعهٔ ساخته‌شده: وضعیتِ تولید (در انتظار/در حال تولید/آماده/ناموفق) و حکمِ کیفیت.
+ * نمادهای اصلی: default SegmentQualityChip().
+ * وابسته به: types.ts، components/BeforeAfter.tsx، components/ui.tsx.
+ * استفاده می‌شود در: features/content/VideoStudioPanel.tsx.
+ */
+
 import { useState } from "react";
 
 import { SegmentQuality, VideoSegmentInfo } from "../types";
@@ -38,6 +45,13 @@ const TONE_STYLE: Record<string, { bg: string; fg: string }> = {
 /** خطایی که فقط می‌گوید «سرورِ پردازش آن لحظه آنلاین نبود» (نه خرابیِ خودِ قطعه). */
 const NODE_OFFLINE = /START\.bat|آنلاین نیست|سرورِ پردازشِ/;
 
+/**
+ * کامپوننت React «SegmentQualityChip»: چیپِ کیفیتِ قطعه.
+ * ورودی‌ها (props): segment، nodeWaiting=.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: BeforeAfter.
+ * خروجی: JSX.
+ */
 export default function SegmentQualityChip({
   segment,
   nodeWaiting = false,

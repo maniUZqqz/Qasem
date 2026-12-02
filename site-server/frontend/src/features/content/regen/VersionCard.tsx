@@ -1,3 +1,11 @@
+/**
+ * کارتِ یک نسخهٔ بازسازی‌شده و خلاصهٔ عملِ صدا.
+ * نمادهای اصلی: audioText()، default VersionCard().
+ * وابسته به: components/BeforeAfter.tsx، components/Icon.tsx، components/ui.tsx،
+ * features/content/regen/api.ts.
+ * استفاده می‌شود در: features/content/regen/PieceRegenPage.tsx.
+ */
+
 import BeforeAfter from "../../../components/BeforeAfter";
 import Icon from "../../../components/Icon";
 import { Alert, Badge, Button, Card, fa } from "../../../components/ui";
@@ -31,6 +39,12 @@ export function audioText(a: Version["audio"]): string {
   return `صدای تازه ${src}${x.offset ? ` (از ثانیهٔ ${fa(x.offset)})` : ""} — ${x.mix === "mix" ? "روی صدای اصلیِ آرام‌شده" : "به‌جای صدای اصلی"}`;
 }
 
+/**
+ * کامپوننت React «SeamRow»: seam ردیف.
+ * ورودی‌ها (props): name، s.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 function SeamRow({ name, s }: { name: string; s: SeamInfo }) {
   return (
     <tr style={{ borderTop: "1px solid var(--line)" }}>

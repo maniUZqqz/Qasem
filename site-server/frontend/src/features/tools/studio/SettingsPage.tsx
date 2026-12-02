@@ -1,3 +1,11 @@
+/**
+ * تنظیماتِ پروژه — `settings.py` ِ گرافیکی.
+ * نمادهای اصلی: default SettingsPage().
+ * وابسته به: components/ui.tsx، features/tools/studio/api.ts، features/tools/studio/common.tsx،
+ * features/tools/studio/shell.tsx، features/tools/studio/types.ts.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -21,6 +29,11 @@ type Form = Pick<
   | "custom_settings"
 >;
 
+/**
+ * تابع «pick»: انتخاب.
+ * ورودی: p: ProjectDetail.
+ * خروجی: Form.
+ */
 function pick(p: ProjectDetail): Form {
   return {
     name: p.name,
@@ -44,6 +57,12 @@ export default function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /studio/projects/{…}/settings/؛ تغییر state: setData، setForm، setError.
+   * وابسته به: [slug].
+   */
   const load = useCallback(async () => {
     try {
       const { data: d } = await api.get<SettingsResp>(`/studio/projects/${slug}/settings/`);
@@ -61,8 +80,21 @@ export default function SettingsPage() {
 
   if (!data || !form) return <Loading error={error} />;
   const p = data.project;
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: k: K، v: Form[K].
+   * خروجی: نتیجهٔ setForm().
+   * اثر جانبی: تغییر state: setForm.
+   */
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm({ ...form, [k]: v });
 
+  /**
+   * تابع «submit»: ارسال.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/settings/؛ تغییر state: setBusy، setError،
+   * setProject، setForm.
+   */
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);

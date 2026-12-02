@@ -1,4 +1,10 @@
 /**
+ * برآوردِ خودکارِ چشمِ قرمز از یک کلیک.
+ * نمادهای اصلی: type EyeEstimate، estimateEye().
+ * استفاده می‌شود در: features/content/photo/pro/Stage.tsx.
+ */
+
+/**
  * برآوردِ خودکارِ چشمِ قرمز از یک کلیک: لکهٔ قرمزِ دورِ نقطه را روی پیکسل‌های بومِ کاری (RGBA خام) پیدا می‌کند
  * (فلودفیلِ ۴-همسایه با همان معیارِ «قرمزی» ِ فرمولِ redeye.py: R/(میانگینِ G,B + 0.04) و روشنیِ R) و مرکز و شعاع را می‌دهد.
  * شعاعِ فرمول r طوری است که لکه داخلِ ۰٫۷۵·r (اثرِ کامل) بنشیند: r ≈ ۱٫۴۵ × شعاعِ لکه.
@@ -6,6 +12,11 @@
  */
 export type EyeEstimate = { x: number; y: number; r: number };
 
+/**
+ * تابع «isRed»: بررسیِ اینکه red برقرار است یا نه (boolean).
+ * ورودی: d: Uint8ClampedArray، i: number.
+ * خروجی: boolean.
+ */
 const isRed = (d: Uint8ClampedArray, i: number): boolean => {
   const R = d[i] / 255;
   const neutral = (d[i + 1] + d[i + 2]) / 510;
@@ -76,6 +87,11 @@ export function estimateEye(data: Uint8ClampedArray, w: number, h: number, px: n
   if (touchesEdge || n < 3) return null;
   const rb = Math.max(Math.sqrt(n / Math.PI), (bx1 - bx0 + 1 + by1 - by0 + 1) / 4);
   const r = Math.min(0.1 * w, Math.max(2, rb * 1.45));
+  /**
+   * تابع «r5»: r5.
+   * ورودی: v: number.
+   * خروجی: number.
+   */
   const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
   return { x: r5(((sumX / n) + 0.5) / w), y: r5(((sumY / n) + 0.5) / h), r: r5(r / w) };
 }

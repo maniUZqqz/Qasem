@@ -1,3 +1,11 @@
+/**
+ * محصولاتِ فروشگاه و افزودنِ محصول.
+ * نمادهای اصلی: default StoreProductsPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/NumberField.tsx،
+ * components/OnboardingCard.tsx، components/productErrors.ts و 3 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { FormEvent, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -37,6 +45,13 @@ export default function StoreProductsPage() {
   const [description, setDescription] = useState("");
   const [query, setQuery] = useState("");
 
+  /**
+   * تابع «create»: ساختن.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /products/؛ تغییر state: setBusy، setError، setName، setPrice و 3 مورد
+   * دیگر؛ ناوبری (navigate).
+   */
   const create = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);

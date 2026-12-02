@@ -1,3 +1,13 @@
+/**
+ * عملیاتِ سطحِ بالای ویرایشگر (ریپل، همگام‌سازی، J/L cut) روی مدل، بدونِ رابط.
+ * نمادهای اصلی: syncLinkedRetime()، autoRipple()، type JLResult، avPair()، jlCut()، beatTimes()،
+ * beatSplit()، beatFit()، ….
+ * وابسته به: features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/Monitor.tsx،
+ * features/content/video/manual/ProPanel.tsx، features/content/video/manual/VideoWorkspace.tsx،
+ * frontend/tests/video-pro2.test.ts.
+ */
+
 import {
   AnyClip, MediaClip, MulticamInfo, Project, Sequence, Track, addTrack, clipEnd, clipLength, findClip, isMedia, overlaps, projectLength, rollEdit, splitMany, uid, withLinked,
 } from "./model";
@@ -7,15 +17,43 @@ import {
  * همه توابعِ خالص‌اند (پروژهٔ تازه برمی‌گردانند) تا با تاریخچهٔ برگشت/جلو یک گام شوند.
  */
 const EPS = 0.001;
+
+/**
+ * تابع «mapTracks»: ترکِ نگاشت.
+ * ورودی: p: Project، fn: (t: Track) => Track.
+ * خروجی: Project.
+ */
 const mapTracks = (p: Project, fn: (t: Track) => Track): Project => ({ ...p, tracks: p.tracks.map(fn) });
+
+/**
+ * تابع «sortClips»: مرتب‌سازیِ کلیپ.
+ * ورودی: cs: AnyClip[].
+ * خروجی: AnyClip[].
+ */
 const sortClips = (cs: AnyClip[]): AnyClip[] => [...cs].sort((a, b) => a.at - b.at);
+
+/**
+ * تابع «allClips»: کلیپِ همه.
+ * ورودی: p: Project.
+ * خروجی: AnyClip[].
+ */
 const allClips = (p: Project): AnyClip[] => p.tracks.flatMap((t) => t.clips);
 
+/**
+ * تابع «shiftIds»: شناسهٔ جابه‌جایی.
+ * ورودی: p: Project، ids: Set<string>، d: number.
+ * خروجی: Project.
+ */
 function shiftIds(p: Project, ids: Set<string>, d: number): Project {
   return mapTracks(p, (t) => (t.clips.some((c) => ids.has(c.id)) ? { ...t, clips: sortClips(t.clips.map((c) => (ids.has(c.id) ? ({ ...c, at: Math.max(0, c.at + d) } as AnyClip) : c))) } : t));
 }
 
 // ───────────────────────────────────────────────────────── ریپلِ خودکار
+/**
+ * تابع «retimeSig»: sig تغییر زمان‌بندی.
+ * ورودی: c: MediaClip.
+ * خروجی: نتیجهٔ JSON.stringify().
+ */
 const retimeSig = (c: MediaClip) => JSON.stringify([c.speed, c.ramp ?? null, !!c.reverse]);
 
 /** سرعت/منحنی/وارونگیِ یک قطعه روی جفتِ پیوندی‌اش (همان منبع: صدایی که از آن جدا شده) هم می‌نشیند تا صدا و تصویر هم‌گام بمانند */
@@ -37,6 +75,11 @@ export function syncLinkedRetime(before: Project, after: Project): Project {
   return mapTracks(after, (t) => ({ ...t, clips: t.clips.map((c) => (patches.has(c.id) ? ({ ...c, ...patches.get(c.id) } as AnyClip) : c)) }));
 }
 
+/**
+ * تابع «pushFollowers»: افزودنِ دنبال‌کننده.
+ * ورودی: p: Project، trackId: string، from: number، delta: number، skip: Set<string>.
+ * خروجی: Project.
+ */
 function pushFollowers(p: Project, trackId: string, from: number, delta: number, skip: Set<string>): Project {
   const tr = p.tracks.find((t) => t.id === trackId);
   if (!tr) return p;
@@ -96,8 +139,17 @@ export function autoRipple(before: Project, after: Project): Project {
 }
 
 // ───────────────────────────────────────────────────────── برشِ J / L
+/**
+ * نوع داده «JLResult».
+ * فیلدها (4): ok، project، message?، movedToTrack?.
+ */
 export type JLResult = { ok: boolean; project: Project; message?: string; movedToTrack?: boolean };
 
+/**
+ * تابع «overlapLen»: overlap len.
+ * ورودی: a: AnyClip، b: AnyClip.
+ * خروجی: نتیجهٔ Math.max().
+ */
 const overlapLen = (a: AnyClip, b: AnyClip) => Math.max(0, Math.min(clipEnd(a), clipEnd(b)) - Math.max(a.at, b.at));
 
 /** جفتِ (تصویر، صدا) که با هم پیوندی‌اند و از یک منبع‌اند — بیشترین هم‌پوشانی، نه «اولین صدایی که همان پیوند را دارد» (بعد از تقسیم چند جفت یک پیوند داشتند) */
@@ -106,6 +158,11 @@ export function avPair(p: Project, id: string): { video: MediaClip; audio: Media
   if (!f || f.clip.type !== "media" || !f.clip.link) return null;
   const sel = f.clip;
   const group = allClips(p).filter((c): c is MediaClip => isMedia(c) && c.link === sel.link && c.ref === sel.ref);
+  /**
+   * تابع «best»: best.
+   * ورودی: pool: MediaClip[]، ref: MediaClip.
+   * خروجی: مقدارِ [...pool].sort((a, b) => over….
+   */
   const best = (pool: MediaClip[], ref: MediaClip) => [...pool].sort((a, b) => overlapLen(b, ref) - overlapLen(a, ref))[0];
   if (sel.kind === "audio") {
     const v = best(group.filter((c) => c.kind === "video"), sel);
@@ -118,6 +175,11 @@ export function avPair(p: Project, id: string): { video: MediaClip; audio: Media
 /** برشِ J (صدا زودتر از تصویر شروع شود) یا L (صدا بعد از تصویر ادامه یابد) به اندازهٔ `amount` ثانیه.
  *  اگر صدای درازشده به قطعهٔ دیگری روی همان ترکِ صدا بخورد (دو قطعه هم‌زمان = پروژه‌ای که سرور رندر نمی‌کند)، همان قطعه به ترکِ صدای خالی می‌رود. */
 export function jlCut(p: Project, id: string, kind: "J" | "L", amount = 0.5): JLResult {
+  /**
+   * تابع «fail»: شکست.
+   * ورودی: message: string.
+   * خروجی: JLResult.
+   */
   const fail = (message: string): JLResult => ({ ok: false, project: p, message });
   const pair = avPair(p, id);
   if (!pair) return fail("برای J/L-cut اول صدا را از تصویر جدا کنید (و قطعه را انتخاب کنید).");
@@ -159,7 +221,18 @@ export function jlCut(p: Project, id: string, kind: "J" | "L", amount = 0.5): JL
 }
 
 // ───────────────────────────────────────────────────────── قطعِ خودکار روی ضرب‌ها (مثلِ CapCut)
+/**
+ * تابع «beatTimes»: times ضرب.
+ * ورودی: p: Project.
+ * خروجی: number[].
+ */
 export const beatTimes = (p: Project): number[] => (p.markers ?? []).filter((m) => m.kind === "beat").map((m) => m.t).sort((a, b) => a - b);
+
+/**
+ * تابع «everyNth»: every nth.
+ * ورودی: beats: number[]، every: number.
+ * خروجی: number[].
+ */
 const everyNth = (beats: number[], every: number): number[] => beats.filter((_b, i) => i % Math.max(1, Math.round(every)) === 0);
 
 /** قطعه‌ها (و جفتِ پیوندی‌شان) را روی هر n‌امین ضرب می‌شکافد */
@@ -240,13 +313,35 @@ export function beatSnap(p: Project, beats: number[], tol = 0.25): { project: Pr
 }
 
 // ───────────────────────────────────────────────────────── توالیِ تودرتو (Nested sequence)
+/**
+ * تابع «seqLength»: طولِ دنباله.
+ * ورودی: seq: Sequence.
+ * خروجی: number.
+ */
 export function seqLength(seq: Sequence): number {
   return Math.max(0, ...seq.tracks.flatMap((t) => t.clips.map(clipEnd)));
 }
+
+/**
+ * تابع «seqHasAudio»: بررسیِ اینکه دنباله صدا دارد (boolean).
+ * ورودی: seq: Sequence.
+ * خروجی: boolean.
+ */
 const seqHasAudio = (seq: Sequence): boolean =>
   seq.tracks.some((t) => !t.muted && t.kind !== "text" && t.clips.some((c) => isMedia(c) && (t.kind === "audio" || (c.kind === "video" && c.has_audio && c.audio_on && !c.freeze) || (isMedia(c) && c.ref.startsWith("seq:")))));
 
+/**
+ * تابع «isSeqRef»: بررسیِ اینکه ارجاعِ دنباله برقرار است یا نه (boolean).
+ * ورودی: ref: string.
+ * خروجی: نتیجهٔ ref.startsWith().
+ */
 const isSeqRef = (ref: string) => ref.startsWith("seq:");
+
+/**
+ * تابع «seqIdOf»: شناسهٔ دنباله.
+ * ورودی: c: AnyClip | undefined | null.
+ * خروجی: string | null.
+ */
 export const seqIdOf = (c: AnyClip | undefined | null): string | null => (c && isMedia(c) && isSeqRef(c.ref) ? c.ref.slice(4) : null);
 
 /** قطعه‌های انتخاب‌شده (با جفت‌هایشان) را در یک توالیِ تازه می‌گذارد و یک قطعهٔ تودرتو جایشان می‌نشیند */
@@ -310,6 +405,11 @@ export function writeView(root: Project, path: string[], view: Project): Project
   const newLen = seqLength(seq);
   let q: Project = { ...root, export: view.export, sequences: { ...(view.sequences ?? root.sequences ?? {}), [id]: seq } };
   if (Math.abs(oldLen - newLen) > EPS) {
+    /**
+     * تابع «fixClip»: اصلاحِ کلیپ.
+     * ورودی: c: AnyClip.
+     * خروجی: AnyClip.
+     */
     const fixClip = (c: AnyClip): AnyClip => (isMedia(c) && c.ref === `seq:${id}` ? { ...c, src: newLen, end: Math.abs(c.end - oldLen) < 0.02 ? newLen : Math.min(c.end, newLen), has_audio: seqHasAudio(seq) } : c);
     q = mapTracks(q, (t) => ({ ...t, clips: t.clips.map(fixClip) }));
     const seqs: Record<string, Sequence> = {};
@@ -353,16 +453,30 @@ export function unnestClip(p: Project, clipId: string): { project: Project; mess
 }
 
 // ───────────────────────────────────────────────────────── مولتی‌کم
+/**
+ * نوع داده «AngleSource».
+ * فیلدها (4): ref، label، duration، has_audio.
+ */
 export type AngleSource = { ref: string; label: string; duration: number; has_audio: boolean };
 
 /** زاویه‌ای که در لحظهٔ t فیلم دارد و ترجیحاً `want` */
 function coveringAngle(info: MulticamInfo, t: number, want?: number): number {
+  /**
+   * تابع «covers»: covers.
+   * ورودی: i: number.
+   * خروجی: boolean.
+   */
   const covers = (i: number) => t >= info.angles[i].offset - EPS && t < info.angles[i].offset + info.angles[i].duration - EPS;
   if (want !== undefined && want >= 0 && covers(want)) return want;
   const i = info.angles.findIndex((_a, k) => covers(k));
   return i >= 0 ? i : Math.max(0, want ?? 0);
 }
 
+/**
+ * تابع «multicamLength»: طولِ چنددوربینه.
+ * ورودی: info: MulticamInfo.
+ * خروجی: number.
+ */
 export function multicamLength(info: MulticamInfo): number {
   return Math.max(0, ...info.angles.map((a) => a.offset + a.duration));
 }
@@ -462,6 +576,11 @@ export function setAngleAt(p: Project, seqId: string, t: number, angle: number):
   return { project: { ...p, sequences: { ...p.sequences, [seqId]: next } } };
 }
 
+/**
+ * تابع «removeCutAt»: حذفِ at برش.
+ * ورودی: p: Project، seqId: string، index: number.
+ * خروجی: Project.
+ */
 export function removeCutAt(p: Project, seqId: string, index: number): Project {
   const seq = p.sequences?.[seqId];
   if (!seq?.multicam || index <= 0) return p;
@@ -469,6 +588,11 @@ export function removeCutAt(p: Project, seqId: string, index: number): Project {
   return { ...p, sequences: { ...p.sequences, [seqId]: rebuildMulticam({ ...seq, multicam: { ...seq.multicam, cuts } }) } };
 }
 
+/**
+ * تابع «setMulticamAudio»: تنظیمِ صدای چنددوربینه.
+ * ورودی: p: Project، seqId: string، angle: number.
+ * خروجی: Project.
+ */
 export function setMulticamAudio(p: Project, seqId: string, angle: number): Project {
   const seq = p.sequences?.[seqId];
   if (!seq?.multicam) return p;
@@ -483,6 +607,11 @@ export function setMulticamAudio(p: Project, seqId: string, angle: number): Proj
  */
 const flatCache = new WeakMap<Project, Project>();
 
+/**
+ * تابع «flattenForMedia»: تخت‌سازیِ رسانهٔ for.
+ * ورودی: p: Project.
+ * خروجی: Project.
+ */
 export function flattenForMedia(p: Project): Project {
   const hit = flatCache.get(p);
   if (hit) return hit;
@@ -491,6 +620,11 @@ export function flattenForMedia(p: Project): Project {
     return p;
   }
   const extra: Track[] = [];
+  /**
+   * تابع «lift»: lift.
+   * ورودی: n: MediaClip، k: number، b: number، depth: number، host: string.
+   * خروجی: بدون مقدار.
+   */
   const lift = (n: MediaClip, k: number, b: number, depth: number, host: string) => {
     const seq = p.sequences?.[n.ref.slice(4)];
     if (!seq || depth > 3 || n.reverse || n.freeze || (n.ramp?.length ?? 0) >= 2) return;
@@ -525,5 +659,10 @@ export function flattenForMedia(p: Project): Project {
   return out;
 }
 
+/**
+ * تابع «hasNested»: بررسیِ اینکه nested برقرار است یا نه (boolean).
+ * ورودی: p: Project.
+ * خروجی: boolean.
+ */
 export const hasNested = (p: Project): boolean => allClips(p).some((c) => !!seqIdOf(c));
 export { projectLength };

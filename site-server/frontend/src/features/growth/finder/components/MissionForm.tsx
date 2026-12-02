@@ -1,3 +1,11 @@
+/**
+ * فرمِ ساخت/ویرایشِ مأموریت: چه کسی را، از کجا، با چه اندازهٔ خزش، هر چند وقت و چه بگوییم.
+ * نمادهای اصلی: default MissionForm().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/components/Modal.tsx، features/growth/finder/FinderLayout.tsx و 2 فایل دیگر.
+ * استفاده می‌شود در: features/growth/finder/pages/MissionsPage.tsx.
+ */
+
 import { useMemo, useState } from "react";
 
 import Icon from "../../../../components/Icon";
@@ -41,6 +49,12 @@ const SCHEDULES = [
   { v: "30", l: "هر ماه" },
 ];
 
+/**
+ * تابع «fromSpec»: مشخصاتِ from.
+ * ورودی: spec: MissionSpec | undefined، mission?: Mission | null، preset?: PresetInfo | null،
+ * defaults?: Record<string, number>.
+ * خروجی: FormState.
+ */
 function fromSpec(spec: MissionSpec | undefined, mission?: Mission | null, preset?: PresetInfo | null, defaults?: Record<string, number>): FormState {
   const b = { ...(defaults ?? {}), ...(spec?.budget ?? {}) };
   return {
@@ -77,7 +91,17 @@ function fromSpec(spec: MissionSpec | undefined, mission?: Mission | null, prese
   };
 }
 
+/**
+ * تابع «toBody»: بدنهٔ to.
+ * ورودی: f: FormState، extra: Record<string, unknown>.
+ * خروجی: شیء {name, store_id, product, schedule_days, spec, extra}.
+ */
 function toBody(f: FormState, extra: Record<string, unknown>) {
+  /**
+   * تابع «n»: n.
+   * ورودی: s: string، d: number.
+   * خروجی: نتیجهٔ Number() یا مقدارِ d.
+   */
   const n = (s: string, d: number) => (Number.isFinite(Number(s)) && s.trim() !== "" ? Number(s) : d);
   const spec: Record<string, unknown> = {
     business_types: f.types,
@@ -121,7 +145,19 @@ export default function MissionForm({ open, mission, onClose, onSaved }: { open:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: key: K، value: FormState[K].
+   * خروجی: نتیجهٔ setForm().
+   * اثر جانبی: تغییر state: setForm.
+   */
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((f) => ({ ...f, [key]: value }));
+  /**
+   * تابع «pickPreset»: انتخابِ پیش‌تنظیم.
+   * ورودی: key: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPresetKey، setForm.
+   */
   const pickPreset = (key: string) => {
     setPresetKey(key);
     const p = meta?.presets.find((x) => x.key === key);
@@ -137,6 +173,12 @@ export default function MissionForm({ open, mission, onClose, onSaved }: { open:
     return groups;
   }, [meta, typeQuery]);
 
+  /**
+   * تابع «save»: ذخیره.
+   * ورودی: start: boolean.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   const save = async (start: boolean) => {
     setBusy(true);
     setError(null);

@@ -1,3 +1,11 @@
+/**
+ * «قبل/بعد» نور و رنگِ خودکار.
+ * نمادهای اصلی: default LookCompare().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/video/autoedit/api.ts،
+ * features/content/video/autoedit/logic.ts.
+ * استفاده می‌شود در: features/content/video/VideoModes.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import { errorMessage } from "../../../../api/client";
@@ -19,6 +27,12 @@ export default function LookCompare({ storeId, refId, at }: { storeId: string; r
   const timer = useRef<number | null>(null);
   const seq = useRef(0);
 
+  /**
+   * تابع «load»: بارگذاری.
+   * ورودی: t?: number.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setData، setMoment و 1 مورد دیگر.
+   */
   async function load(t?: number) {
     const mine = ++seq.current;
     setBusy(true);

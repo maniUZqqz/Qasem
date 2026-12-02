@@ -1,3 +1,11 @@
+/**
+ * هوکِ آپلودِ ویدیو و نوارِ پیشرفت (`useVideoUpload`، `UploadProgress`).
+ * نمادهای اصلی: apiTransport()، browserEnv، type VideoUpload، useVideoUpload()، UploadProgress().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/video/upload.ts.
+ * استفاده می‌شود در: features/content/VideoEditorPage.tsx،
+ * features/content/video/manual/VideoWorkspace.tsx.
+ */
+
 import axios from "axios";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -7,6 +15,11 @@ import {
   Env, FinishReply, HttpFail, Transport, UploadCancelled, UploadFailed, UploadState, fmtBytes, fmtEta, runUpload,
 } from "./upload";
 
+/**
+ * تابع «asHttpFail»: شکستِ http as.
+ * ورودی: err: unknown.
+ * خروجی: HttpFail.
+ */
 function asHttpFail(err: unknown): HttpFail {
   if (axios.isAxiosError(err)) {
     const status = err.response?.status ?? 0;
@@ -16,8 +29,21 @@ function asHttpFail(err: unknown): HttpFail {
   return new HttpFail(0, "");
 }
 
+/**
+ * تابع «apiTransport»: transport API.
+ * ورودی: storeId: string.
+ * خروجی: Transport<V>.
+ * اثر جانبی: فراخوانی POST (نشانی پویا)، PUT {…}{…}/، GET {…}{…}/ و 2 مورد دیگر؛ خطا پرتاب می‌کند
+ * (throw).
+ */
 export function apiTransport<V>(storeId: string): Transport<V> {
   const base = `/stores/${storeId}/videos/uploads/`;
+  /**
+   * تابع «wrap»: پیچیدن.
+   * ورودی: p: Promise<{ data: T }>.
+   * خروجی: Promise ⇐ Promise<T>.
+   * اثر جانبی: خطا پرتاب می‌کند (throw).
+   */
   const wrap = async <T,>(p: Promise<{ data: T }>): Promise<T> => {
     try {
       return (await p).data;
@@ -42,26 +68,67 @@ export function apiTransport<V>(storeId: string): Transport<V> {
   };
 }
 
+/**
+ * ثابت «browserEnv»: محیطِ مرورگر.
+ * کلیدها: sleep، online، waitOnline، now.
+ */
 export const browserEnv: Env = {
+  /**
+   * متدِ شیء «browserEnv.sleep»: مکث.
+   * ورودی: ms، signal.
+   * خروجی: نمونهٔ Promise.
+   * اثر جانبی: زمان‌بندی (setTimeout)؛ ثبت شنونده (addEventListener).
+   */
   sleep: (ms, signal) =>
     new Promise((resolve, reject) => {
       const t = window.setTimeout(resolve, ms);
       signal.addEventListener("abort", () => { window.clearTimeout(t); reject(new UploadCancelled()); }, { once: true });
     }),
+  /**
+   * متدِ شیء «browserEnv.online»: online.
+   * خروجی: boolean.
+   */
   online: () => navigator.onLine !== false,
+  /**
+   * متدِ شیء «browserEnv.waitOnline»: انتظار برایِ online.
+   * ورودی: signal.
+   * خروجی: نمونهٔ Promise.
+   * اثر جانبی: زمان‌بندی (setInterval)؛ حذف شنونده؛ ثبت شنونده (addEventListener).
+   */
   waitOnline: (signal) =>
     new Promise((resolve, reject) => {
       if (navigator.onLine !== false) return resolve();
+      /**
+       * تابع «done»: done.
+       * خروجی: بدون مقدار.
+       */
       const done = () => { cleanup(); resolve(); };
+      /**
+       * تابع «stop»: توقف.
+       * خروجی: بدون مقدار.
+       */
       const stop = () => { cleanup(); reject(new UploadCancelled()); };
       const poll = window.setInterval(() => { if (navigator.onLine !== false) done(); }, 3000);
+      /**
+       * تابع «cleanup»: پاک‌سازی.
+       * خروجی: بدون مقدار.
+       * اثر جانبی: حذف شنونده.
+       */
       const cleanup = () => { window.removeEventListener("online", done); window.clearInterval(poll); signal.removeEventListener("abort", stop); };
       window.addEventListener("online", done);
       signal.addEventListener("abort", stop, { once: true });
     }),
+  /**
+   * متدِ شیء «browserEnv.now»: now.
+   * خروجی: نتیجهٔ Date.now().
+   */
   now: () => Date.now(),
 };
 
+/**
+ * نوع داده «VideoUpload».
+ * فیلدها (8): state، active، error، retryable، start، retry، cancel، dismiss.
+ */
 export type VideoUpload<V = unknown> = {
   state: UploadState | null;
   active: boolean;
@@ -85,6 +152,13 @@ export function useVideoUpload<V = unknown>(storeId: string): VideoUpload<V> {
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; ctl.current?.abort(); }, []);
 
+  /**
+   * تابعِ پایدار (useCallback) «go»: go.
+   * ورودی: file: File.
+   * خروجی: Promise ⇐ Promise<FinishReply<V> | null>.
+   * اثر جانبی: تغییر state: setError، setActive، setState.
+   * وابسته به: [storeId].
+   */
   const go = useCallback(async (file: File): Promise<FinishReply<V> | null> => {
     ctl.current?.abort();
     const c = new AbortController();
@@ -112,10 +186,26 @@ export function useVideoUpload<V = unknown>(storeId: string): VideoUpload<V> {
     }
   }, [storeId]);
 
+  /**
+   * تابعِ پایدار (useCallback) «cancel»: لغو.
+   * خروجی: بدون مقدار.
+   * وابسته به: [].
+   */
   const cancel = useCallback(() => {
     ctl.current?.abort();
   }, []);
+  /**
+   * تابعِ پایدار (useCallback) «retry»: تلاش مجدد برای.
+   * خروجی: Promise ⇐ نتیجهٔ go() یا null.
+   * وابسته به: [go].
+   */
   const retry = useCallback(async () => (lastFile.current ? go(lastFile.current) : null), [go]);
+  /**
+   * تابعِ پایدار (useCallback) «dismiss»: dismiss.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setState، setError.
+   * وابسته به: [].
+   */
   const dismiss = useCallback(() => { setState(null); setError(null); lastFile.current = null; }, []);
   return { state, active, error, retryable: !!lastFile.current && !active && !!error, start: go, retry, cancel, dismiss };
 }

@@ -1,3 +1,13 @@
+/**
+ * اشیای نمای سه‌بعدی؛ مختصاتِ Blender (Z بالا، متر).
+ * نمادهای اصلی: type Vp، VpContext، useVp()، applyTransform()، clickable()، EnvironmentView()،
+ * ActorView()، ProductView()، ….
+ * وابسته به: features/tools/up3d/api.ts، features/tools/up3d/editor/model.ts،
+ * features/tools/up3d/types.ts، features/tools/up3d/scene/anim.ts،
+ * features/tools/up3d/scene/clock.ts و 2 فایل دیگر.
+ * استفاده می‌شود در: features/tools/up3d/scene/Viewport.tsx.
+ */
+
 import { Html, Line } from "@react-three/drei";
 import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { MutableRefObject, ReactNode, createContext, useContext, useEffect, useMemo, useRef } from "react";
@@ -31,20 +41,38 @@ export type Vp = {
   sel: EdSel;
 };
 
+/**
+ * Context ِ React «VpContext»: vp زمینه.
+ */
 export const VpContext = createContext<Vp | null>(null);
 
+/**
+ * هوک React «useVp»: vp.
+ * خروجی: Vp.
+ * درونِ آن: useContext.
+ * اثر جانبی: خطا پرتاب می‌کند (throw).
+ */
 export function useVp(): Vp {
   const v = useContext(VpContext);
   if (!v) throw new Error("VpContext");
   return v;
 }
 
+/**
+ * تابع «applyTransform»: اعمالِ تبدیل.
+ * ورودی: o: THREE.Object3D، tr: Transform.
+ * خروجی: بدون مقدار.
+ */
 export function applyTransform(o: THREE.Object3D, tr: Transform) {
   o.position.set(tr.pos[0], tr.pos[1], tr.pos[2]);
   o.rotation.set(rad(tr.rot[0]), rad(tr.rot[1]), rad(tr.rot[2]), "ZYX");
   o.scale.set(tr.scale[0] || 1, tr.scale[1] || 1, tr.scale[2] || 1);
 }
 
+/**
+ * تابع «clickable»: clickable.
+ * ورودی: vp: Vp، s: EdSel.
+ */
 export function clickable(vp: Vp, s: EdSel) {
   return (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
@@ -83,6 +111,12 @@ function Animated({ objRef, children }: { objRef: ObjRef; children: ReactNode })
 
 type Fit = "none" | { height: number } | { box: Vec3 };
 
+/**
+ * کامپوننت React «ModelNode»: نودِ مدل.
+ * ورودی‌ها (props): info، fit، onLoaded.
+ * هوک‌ها: useMemo×1، useEffect×1؛ هوک‌های دیگر: useModel، useThree.
+ * خروجی: JSX.
+ */
 function ModelNode({ info, fit, onLoaded }: { info: PreviewInfo; fit: Fit; onLoaded?: (scene: THREE.Object3D, anims: THREE.AnimationClip[]) => void }) {
   const { model } = useModel(info.url, info.format);
   const node = useMemo(() => {
@@ -113,6 +147,12 @@ function ModelNode({ info, fit, onLoaded }: { info: PreviewInfo; fit: Fit; onLoa
   return node ? <primitive object={node} /> : null;
 }
 
+/**
+ * کامپوننت React «Badge»: نشان.
+ * ورودی‌ها (props): text، z.
+ * زیرکامپوننت‌ها: Html.
+ * خروجی: JSX.
+ */
 function Badge({ text, z }: { text: string; z: number }) {
   return (
     <Html position={[0, 0, z]} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
@@ -123,6 +163,11 @@ function Badge({ text, z }: { text: string; z: number }) {
 
 // ───────────────────────── محیط
 
+/**
+ * کامپوننت React «EnvPlaceholder»: جایگزینِ محیط.
+ * ورودی‌ها (props): env، doc.
+ * خروجی: JSX.
+ */
 function EnvPlaceholder({ env, doc }: { env: Environment | undefined; doc: SceneDoc }) {
   const color = String((doc.environment.params || {}).backdrop_color || (doc.environment.params || {}).wall_color || "#d8cbbd");
   const furn = env?.furniture || {};
@@ -234,6 +279,11 @@ export function EnvironmentView({ doc, cameraView }: { doc: SceneDoc; cameraView
 
 // ───────────────────────── آدم
 
+/**
+ * کامپوننت React «Mannequin»: mannequin.
+ * ورودی‌ها (props): color.
+ * خروجی: JSX.
+ */
 function Mannequin({ color }: { color: string }) {
   return (
     <group>
@@ -330,6 +380,13 @@ function ClipStick({ actor, motion, height }: { actor: Actor; motion: Motion; he
   return <group ref={holder} />;
 }
 
+/**
+ * کامپوننت React «ActorView»: نمای بازیگر.
+ * ورودی‌ها (props): actor، clipMotions.
+ * هوک‌ها: useMemo×1، useRef×2؛ هوک‌های دیگر: useVp، usePreview، useFrame.
+ * زیرکامپوننت‌ها: Animated، ModelNode، Mannequin، ClipStick، Html.
+ * خروجی: JSX.
+ */
 export function ActorView({ actor, clipMotions }: { actor: Actor; clipMotions: Motion[] }) {
   const vp = useVp();
   const ch = byId(vp.cat, "character", actor.character);
@@ -368,6 +425,12 @@ export function ActorView({ actor, clipMotions }: { actor: Actor; clipMotions: M
 
 const COLOR_KEYS = ["liquid_color", "box_color", "can_color", "body_color", "color", "glass_color"];
 
+/**
+ * کامپوننت React «BoxPlaceholder»: جایگزینِ کادر.
+ * ورودی‌ها (props): pa، params، name.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 function BoxPlaceholder({ pa, params, name }: { pa: ProductAsset | undefined; params: Record<string, unknown>; name: string }) {
   const d = (pa?.dimensions || [0.08, 0.08, 0.15]) as number[];
   const ck = COLOR_KEYS.find((k) => typeof params[k] === "string") || COLOR_KEYS.find((k) => pa?.params?.[k]?.default);
@@ -391,6 +454,13 @@ function BoxPlaceholder({ pa, params, name }: { pa: ProductAsset | undefined; pa
   );
 }
 
+/**
+ * کامپوننت React «ProductBody»: بدنهٔ محصول.
+ * ورودی‌ها (props): asset، params، name.
+ * هوک‌های دیگر: useVp، usePreview.
+ * زیرکامپوننت‌ها: ModelNode، BoxPlaceholder.
+ * خروجی: JSX.
+ */
 function ProductBody({ asset, params, name }: { asset: string; params: Record<string, unknown>; name: string }) {
   const vp = useVp();
   const pa = byId(vp.cat, "product", asset) as ProductAsset | undefined;
@@ -404,6 +474,13 @@ function ProductBody({ asset, params, name }: { asset: string; params: Record<st
   return <BoxPlaceholder pa={pa} params={params} name={name} />;
 }
 
+/**
+ * کامپوننت React «ProductView»: نمای محصول.
+ * ورودی‌ها (props): p.
+ * هوک‌ها: useMemo×1.
+ * زیرکامپوننت‌ها: Animated، ProductBody.
+ * خروجی: JSX.
+ */
 export function ProductView({ p }: { p: ProductRef }) {
   const ref = useMemo<ObjRef>(() => ({ kind: "product", id: p.id }), [p.id]);
   return (
@@ -413,6 +490,13 @@ export function ProductView({ p }: { p: ProductRef }) {
   );
 }
 
+/**
+ * کامپوننت React «PropView»: نمای ویژگی.
+ * ورودی‌ها (props): p.
+ * هوک‌ها: useMemo×1.
+ * زیرکامپوننت‌ها: Animated، ProductBody.
+ * خروجی: JSX.
+ */
 export function PropView({ p }: { p: PropRef }) {
   const ref = useMemo<ObjRef>(() => ({ kind: "prop", id: p.id }), [p.id]);
   return (
@@ -424,6 +508,13 @@ export function PropView({ p }: { p: PropRef }) {
 
 // ───────────────────────── نور
 
+/**
+ * کامپوننت React «LightView»: نمای نور.
+ * ورودی‌ها (props): l.
+ * هوک‌ها: useMemo×2، useRef×2، useEffect×1.
+ * زیرکامپوننت‌ها: Animated، Line.
+ * خروجی: JSX.
+ */
 export function LightView({ l }: { l: LightRef }) {
   const ref = useMemo<ObjRef>(() => ({ kind: "light", id: l.id }), [l.id]);
   const target = useMemo(() => {
@@ -479,6 +570,13 @@ export function LightView({ l }: { l: LightRef }) {
 
 const UP = new THREE.Vector3(0, 0, 1);
 
+/**
+ * کامپوننت React «CameraView»: نمای دوربین.
+ * ورودی‌ها (props): cam، aspect، duration، selected.
+ * هوک‌ها: useRef×2، useMemo×4، useEffect×1؛ هوک‌های دیگر: useVp، useFrame.
+ * زیرکامپوننت‌ها: Line.
+ * خروجی: JSX.
+ */
 export function CameraView({ cam, aspect, duration, selected }: { cam: FreeCamera; aspect: string; duration: number; selected: boolean }) {
   const vp = useVp();
   const body = useRef<THREE.Group>(null);

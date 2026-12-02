@@ -1,3 +1,10 @@
+/**
+ * جایگزین‌های اجزای تعاملی (آکاردئون، تب …) که همهٔ پنل‌ها را در HTML می‌گذارند تا runtime سایت
+ * بازشان کند.
+ * نمادهای اصلی: NBC_WRAP.
+ * استفاده می‌شود در: deploy/c21/convert.mjs.
+ */
+
 // Interactive primitives (round 5, 2026-11-18).
 //
 // A static render shows only the OPEN accordion item / the ACTIVE tab: the other answers were not in the HTML at all (the FAQ of Chagher showed one answer and four dead rows, and the
@@ -92,6 +99,12 @@ import { Collapsible } from '@base-ui/react/collapsible';
 import { Tabs } from '@base-ui/react/tabs';
 export { Accordion, Collapsible, Tabs };`;
 
+/**
+ * ثابت «NBC_WRAP»: nbc wrap.
+ * کلیدها: '@radix-ui/react-accordion'، '@radix-ui/react-collapsible'، '@radix-ui/react-tabs'،
+ * 'radix-ui'، '@base-ui/react/accordion'، '@base-ui/react/collapsible'، '@base-ui/react/tabs'،
+ * '@base-ui/react'.
+ */
 export const NBC_WRAP = {
   '@radix-ui/react-accordion': NBC_ACCORDION,
   '@radix-ui/react-collapsible': NBC_COLLAPSIBLE,

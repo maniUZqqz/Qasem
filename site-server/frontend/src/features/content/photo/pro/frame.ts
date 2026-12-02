@@ -1,3 +1,14 @@
+/**
+ * «قاب‌اول» (frame-first) در مرورگر: بازتولیدِ همان منطقِ سرور برای فرمت‌های شبکه‌های اجتماعی.
+ * نمادهای اصلی: SOCIAL_FORMATS، FOCUS_KEYS، FILL_KEYS، pyRound()، type CropFormat، CF_DEFAULT،
+ * VIEW_ZOOM_MAX، VIEW_CENTER، ….
+ * وابسته به: features/content/photo/api.ts، features/content/photo/manual/model.ts،
+ * features/content/photo/pro/geo.ts، features/content/photo/pro/types.ts.
+ * استفاده می‌شود در: features/content/photo/pro/FrameCard.tsx،
+ * features/content/photo/pro/ProWorkspace.tsx، features/content/photo/pro/Stage.tsx،
+ * features/content/photo/pro/gl/engine.ts و 1 فایل دیگر.
+ */
+
 import type { Params } from "../api";
 import type { Rect } from "../manual/model";
 import { innerRect } from "../manual/model";
@@ -14,7 +25,15 @@ import type { Quad } from "./types";
 export const SOCIAL_FORMATS: Record<string, [number, number]> = {
   square: [1080, 1080], portrait: [1080, 1350], story: [1080, 1920], landscape: [1200, 630], wide: [1920, 1080], store: [2000, 2000],
 };
+
+/**
+ * ثابت «FOCUS_KEYS»: تمرکز رویِ کلید — آرایه با 6 عنصر.
+ */
 export const FOCUS_KEYS = ["smart", "center", "top", "bottom", "left", "right"] as const;
+
+/**
+ * ثابت «FILL_KEYS»: کلیدِ پُرکردن — آرایه با 5 عنصر.
+ */
 export const FILL_KEYS = ["blur", "white", "black", "color", "transparent"] as const;
 
 /** round() ِ پایتون: نیمه به نزدیک‌ترین زوج */
@@ -26,17 +45,50 @@ export function pyRound(x: number): number {
   return f % 2 === 0 ? f : f + 1;
 }
 
+/**
+ * تابع «clamp»: محدودسازی.
+ * ورودی: v: number، lo: number، hi: number.
+ * خروجی: نتیجهٔ Math.max().
+ */
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/**
+ * تابع «num»: عدد.
+ * ورودی: v: unknown، d: number.
+ * خروجی: number.
+ */
 const num = (v: unknown, d: number): number => {
   const x = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
   return Number.isFinite(x) ? x : d;
 };
+
+/**
+ * تابع «r3»: r3.
+ * ورودی: x: number.
+ * خروجی: number.
+ */
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
+
+/**
+ * تابع «r5»: r5.
+ * ورودی: x: number.
+ * خروجی: number.
+ */
 const r5 = (x: number) => Math.round(x * 1e5) / 1e5;
+
+/**
+ * تابع «r6»: r6.
+ * ورودی: x: number.
+ * خروجی: number.
+ */
 const r6 = (x: number) => Math.round(x * 1e6) / 1e6;
 
 // ───────────────────────────── پارامترهای crop_format (همان catalog.normalize_params)
 
+/**
+ * نوع داده «CropFormat».
+ * فیلدها (10): format، size، fit، focus، fill، fill_color، padding، window، subject، view.
+ */
 export type CropFormat = {
   format: string;
   size: number;
@@ -53,11 +105,22 @@ export type CropFormat = {
   view: number[];
 };
 
+/**
+ * ثابت «CF_DEFAULT»: cf پیش‌فرض.
+ * کلیدها: format، size، fit، focus، fill، fill_color، padding، window، subject، view.
+ */
 export const CF_DEFAULT: CropFormat = {
   format: "square", size: 2000, fit: "cover", focus: "smart", fill: "blur", fill_color: "#f3f4f6", padding: 0, window: [], subject: "", view: [],
 };
 
+/**
+ * ثابتِ عددی «VIEW_ZOOM_MAX» = 8: بیشینهٔ بزرگ‌نماییِ نما.
+ */
 export const VIEW_ZOOM_MAX = 8;
+
+/**
+ * ثابت «VIEW_CENTER»: مرکزِ نما — آرایه با 2 عنصر.
+ */
 export const VIEW_CENTER: [number, number] = [-1, 2];
 
 /** جای دوربین ⇐ [zoom، cx، cy] (zoom ۴ رقم در [۱، ۸]؛ مرکز ۵ رقم در [−۱، ۲]) یا [] — مثلِ catalog.normalize_view */
@@ -96,9 +159,19 @@ export function normalizeWindow(v: unknown): number[] {
   return [r6(x), r6(y), r6(w), r6(h)];
 }
 
+/**
+ * تابع «normalizeCropFormat»: نرمال‌سازیِ قالبِ برش.
+ * ورودی: raw: Params | null | undefined.
+ * خروجی: CropFormat.
+ */
 export function normalizeCropFormat(raw: Params | null | undefined): CropFormat {
   const p = raw ?? {};
   const fmt = String(p.format ?? CF_DEFAULT.format);
+  /**
+   * تابع «pick»: انتخاب.
+   * ورودی: v: unknown، allowed: readonly T[]، d: T.
+   * خروجی: T.
+   */
   const pick = <T extends string>(v: unknown, allowed: readonly T[], d: T): T => (allowed.includes(String(v) as T) ? (String(v) as T) : d);
   const col = typeof p.fill_color === "string" && /^#[0-9a-fA-F]{6}$/.test(p.fill_color) ? p.fill_color : CF_DEFAULT.fill_color;
   return {
@@ -139,6 +212,11 @@ export function cropFormatOpParams(cf: CropFormat, auto?: number[] | null): Para
   return { format: cf.format, size: cf.size, fit: cf.fit, focus: cf.focus, fill: cf.fill, fill_color: cf.fill_color, padding: cf.padding, window: w, subject: cf.subject, view: v };
 }
 
+/**
+ * تابع «cropFormatTarget»: هدفِ قالبِ برش.
+ * ورودی: p: CropFormat.
+ * خروجی: [number, number].
+ */
 export function cropFormatTarget(p: CropFormat): [number, number] {
   if (p.format === "custom") {
     const side = Math.max(200, Math.min(4000, Math.trunc(p.size || 2000)));
@@ -150,6 +228,10 @@ export function cropFormatTarget(p: CropFormat): [number, number] {
 /** «کالا وسطِ قاب»: جای اعشاریِ عکس در بوم (پیکسلِ بوم؛ ممکن است از بوم بیرون بزند) و دوربینِ سازندهٔ آن */
 export type CfView = { scale: number; left: number; top: number; zoom: number; cx: number; cy: number };
 
+/**
+ * نوع «CfGeo» = | { mode: "cover"; size: [number, number]; box: [number, number, number, number];
+ * exact: ….
+ */
 export type CfGeo =
   | { mode: "cover"; size: [number, number]; box: [number, number, number, number]; exact: boolean; upscale: number; approx: boolean }
   | { mode: "contain"; size: [number, number]; fg: [number, number]; pos: [number, number]; view?: CfView; approx?: boolean };
@@ -228,6 +310,10 @@ export function cropFormatGeometry(
 
 // ───────────────────────────── مرحلهٔ هندسه: پرسپکتیو ⇐ چرخش/قرینه ⇐ برش
 
+/**
+ * نوع داده «GeomInput».
+ * فیلدها (6): turn، straighten، flipH، flipV، crop، persp.
+ */
 export type GeomInput = {
   turn: number;
   straighten: number;
@@ -240,6 +326,11 @@ export type GeomInput = {
 /** چهارضلعیِ پرسپکتیو وارسی‌شده (point: ۵ رقم، −۱..۲)؛ تمام‌مربع ⇒ null */
 function perspParams(q: Quad | null): Quad | null {
   if (!q) return null;
+  /**
+   * تابع «pt»: نقطه.
+   * ورودی: p: [number, number].
+   * خروجی: [number, number].
+   */
   const pt = (p: [number, number]): [number, number] => [r5(clamp(num(p[0], 0), -1, 2)), r5(clamp(num(p[1], 0), -1, 2))];
   const out: Quad = { tl: pt(q.tl), tr: pt(q.tr), br: pt(q.br), bl: pt(q.bl) };
   const full: Quad = { tl: [0, 0], tr: [1, 0], br: [1, 1], bl: [0, 1] };
@@ -247,6 +338,11 @@ function perspParams(q: Quad | null): Quad | null {
   return trivial ? null : out;
 }
 
+/**
+ * تابع «rotateParams»: چرخشِ پارامتر.
+ * ورودی: g: GeomInput.
+ * خروجی: { turn: number; straighten: number; flipH: boolea….
+ */
 function rotateParams(g: GeomInput): { turn: number; straighten: number; flipH: boolean; flipV: boolean } | null {
   const t = ((pyRound(num(g.turn, 0)) % 360) + 360) % 360;
   const turn = t === 0 || t === 90 || t === 180 || t === 270 ? t : 0;
@@ -262,6 +358,11 @@ function cropParams(c: Rect): { x: number; y: number; w: number; h: number } | n
   const w = num(c?.w, 1);
   const h = num(c?.h, 1);
   if (x <= 0.0005 && y <= 0.0005 && w >= 0.9995 && h >= 0.9995) return null;
+  /**
+   * تابع «r»: r.
+   * ورودی: v: number.
+   * خروجی: number.
+   */
   const r = (v: number) => Math.floor(v * 1000 + 0.5) / 10;
   return { x: r3(clamp(r(x), 0, 95)), y: r3(clamp(r(y), 0, 95)), w: r3(clamp(r(w), 5, 100)), h: r3(clamp(r(h), 5, 100)) };
 }
@@ -299,6 +400,11 @@ export function geometryStage(Wo: number, Ho: number, g: GeomInput): { H: M3; si
   if (pp) {
     const pts = [pp.tl, pp.tr, pp.br, pp.bl];
     const src = pts.map(([x, y]) => [x * w, y * h] as [number, number]);
+    /**
+     * تابع «dist»: dist.
+     * ورودی: a: [number, number]، b: [number, number].
+     * خروجی: نتیجهٔ Math.hypot().
+     */
     const dist = (a: [number, number], b: [number, number]) => Math.hypot((a[0] - b[0]) * w, (a[1] - b[1]) * h);
     let ow = (dist(pts[0], pts[1]) + dist(pts[3], pts[2])) / 2;
     let oh = (dist(pts[0], pts[3]) + dist(pts[1], pts[2])) / 2;
@@ -374,8 +480,15 @@ export function socialStage(
 
 // ───────────────────────────── مشخصاتِ کاملِ قاب (برای موتور)
 
+/**
+ * نوع «FrameInput» = GeomInput & { tools: Record<string, Params> }.
+ */
 export type FrameInput = GeomInput & { tools: Record<string, Params> };
 
+/**
+ * نوع داده «FrameSpec».
+ * فیلدها (13): key، Wo، Ho، Wf، Hf، H، geoH، gw، gh، cf، social، trivial و 1 مورد دیگر.
+ */
 export type FrameSpec = {
   /** امضای محتوا (تغییرش ⇒ بافتِ قاب و انتخاب باطل می‌شوند) */
   key: string;
@@ -398,6 +511,11 @@ export type FrameSpec = {
   smartPending: boolean;
 };
 
+/**
+ * تابع «geometrySig»: sig هندسه.
+ * ورودی: g: GeomInput.
+ * خروجی: string.
+ */
 export function geometrySig(g: GeomInput): string {
   return JSON.stringify([g.turn, g.straighten, g.flipH, g.flipV, g.crop, g.persp]);
 }
@@ -459,8 +577,18 @@ export type FrameUniforms = {
   bgInv: M3;
 };
 
+/**
+ * تابع «hex3»: hex3.
+ * ورودی: c: string.
+ * خروجی: [number, number, number].
+ */
 const hex3 = (c: string): [number, number, number] => [parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255];
 
+/**
+ * تابع «frameUniforms»: uniforms فریم.
+ * ورودی: spec: FrameSpec.
+ * خروجی: FrameUniforms.
+ */
 export function frameUniforms(spec: FrameSpec): FrameUniforms {
   const { Wo, Ho, Wf, Hf } = spec;
   const photoUv = sc(1 / Wo, 1 / Ho);

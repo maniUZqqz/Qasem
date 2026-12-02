@@ -1,3 +1,13 @@
+/**
+ * تبِ «ابزارها»: شکل و استیکر، توالیِ تودرتو، مولتی‌کم، ضرب، ردیابی و …
+ * نمادهای اصلی: type FrameRect، type SyncRow، type ProProps، default ProPanel().
+ * وابسته به: features/content/video/manual/playhead.ts، components/ui.tsx،
+ * features/content/video/api.ts، features/content/video/manual/controls.tsx،
+ * features/content/video/manual/ops.ts و 3 فایل دیگر.
+ * استفاده می‌شود در: features/content/video/manual/Inspector.tsx،
+ * features/content/video/manual/VideoWorkspace.tsx.
+ */
+
 import { useRef, useState } from "react";
 
 import { usePlayhead } from "./playhead";
@@ -20,9 +30,23 @@ type Edit = {
   apply: (label: string, fn: (p: Project) => Project) => void;
 };
 
+/**
+ * نوع داده «FrameRect».
+ * فیلدها (4): x، y، w، h.
+ */
 export type FrameRect = { x: number; y: number; w: number; h: number };
+
+/**
+ * نوع داده «SyncRow».
+ * فیلدها (5): ref، label، offset، confidence، ok.
+ */
 export type SyncRow = { ref: string; label: string; offset: number; confidence: number; ok: boolean };
 
+/**
+ * ورودی‌های (props) کامپوننت «Pro».
+ * فیلدها (44): project، root، path، selection، selected، media، bin، edit، onAddShape، onAddMedia،
+ * onNest، onOpenSeq و 32 مورد دیگر.
+ */
 export type ProProps = {
   project: Project;
   root: Project;
@@ -77,8 +101,20 @@ export type ProProps = {
   onDeleteMatte: (key: string) => void;
 };
 
+/**
+ * تابع «sel»: انتخاب.
+ * ورودی: p: ProProps.
+ * خروجی: MediaClip | null.
+ */
 const sel = (p: ProProps): MediaClip | null => (p.selected && isMedia(p.selected.clip) ? p.selected.clip : null);
 
+/**
+ * کامپوننت React «ProPanel»: پنلِ حرفه‌ای.
+ * ورودی‌ها (props): project، root، path، selection، selected، media، bin، edit، onAddShape،
+ * onAddMedia و 34 مورد دیگر.
+ * زیرکامپوننت‌ها: Alert، Graphics، Nest، Multicam، Beats، Tracking، Luts، Matte.
+ * خروجی: JSX.
+ */
 export default function ProPanel(p: ProProps) {
   const clip = sel(p);
   return (
@@ -100,6 +136,13 @@ export default function ProPanel(p: ProProps) {
 }
 
 // ─────────────────────────────────────────────── شکل و استیکر
+/**
+ * کامپوننت React «Graphics»: graphics.
+ * ورودی‌ها (props): project، root، path، selection، selected، media، bin، edit، onAddShape،
+ * onAddMedia و 34 مورد دیگر.
+ * زیرکامپوننت‌ها: Section.
+ * خروجی: JSX.
+ */
 function Graphics(p: ProProps) {
   const stickers = p.bin?.stickers ?? [];
   return (
@@ -123,6 +166,12 @@ function Graphics(p: ProProps) {
 }
 
 // ─────────────────────────────────────────────── توالیِ تودرتو
+/**
+ * کامپوننت React «Nest»: nest.
+ * ورودی‌ها (props): p (شیء).
+ * زیرکامپوننت‌ها: Section.
+ * خروجی: JSX.
+ */
 function Nest(p: ProProps & { clip: MediaClip | null }) {
   const sid = seqIdOf(p.clip);
   const seq = sid ? p.root.sequences?.[sid] : undefined;
@@ -159,6 +208,12 @@ function AnglesNow({ info, clip, onAngle }: { info: MulticamInfo; clip: MediaCli
   );
 }
 
+/**
+ * کامپوننت React «Multicam»: چنددوربینه.
+ * ورودی‌ها (props): p (شیء).
+ * زیرکامپوننت‌ها: Section، Spinner، Badge، AnglesNow، Chips.
+ * خروجی: JSX.
+ */
 function Multicam(p: ProProps & { clip: MediaClip | null }) {
   const sid = seqIdOf(p.clip);
   const seq = sid ? p.root.sequences?.[sid] : undefined;
@@ -215,6 +270,14 @@ function Multicam(p: ProProps & { clip: MediaClip | null }) {
 }
 
 // ─────────────────────────────────────────────── ضرب‌ها
+/**
+ * کامپوننت React «Beats»: ضرب.
+ * ورودی‌ها (props): project، root، path، selection، selected، media، bin، edit، onAddShape،
+ * onAddMedia و 34 مورد دیگر.
+ * هوک‌ها: useRef×2.
+ * زیرکامپوننت‌ها: Section، Badge، BeatControls.
+ * خروجی: JSX.
+ */
 function Beats(p: ProProps) {
   const beats = beatTimes(p.project);
   const every = useRef(1);
@@ -230,6 +293,13 @@ function Beats(p: ProProps) {
   );
 }
 
+/**
+ * کامپوننت React «BeatControls»: controls ضرب.
+ * ورودی‌ها (props): beats، onApply، every، mode.
+ * هوک‌ها: useState×2.
+ * زیرکامپوننت‌ها: Chips.
+ * خروجی: JSX.
+ */
 function BeatControls({ beats, onApply, every, mode }: { beats: number; onApply: (mode: "split" | "fit" | "snap", every: number) => void; every: React.MutableRefObject<number>; mode: React.MutableRefObject<"split" | "fit" | "snap"> }) {
   const [e, setE] = useState(every.current);
   const [m, setM] = useState(mode.current);
@@ -250,6 +320,13 @@ function BeatControls({ beats, onApply, every, mode }: { beats: number; onApply:
 }
 
 // ─────────────────────────────────────────────── ردیابی
+/**
+ * کامپوننت React «Tracking»: tracking.
+ * ورودی‌ها (props): p (شیء).
+ * هوک‌ها: useRef×2، useState×1.
+ * زیرکامپوننت‌ها: Section، Badge، Spinner.
+ * خروجی: JSX.
+ */
 function Tracking(p: ProProps & { clip: MediaClip | null }) {
   const trackers = p.root.trackers ?? [];
   const c = p.clip;
@@ -307,10 +384,22 @@ function Tracking(p: ProProps & { clip: MediaClip | null }) {
 }
 
 // ─────────────────────────────────────────────── LUT
+/**
+ * کامپوننت React «Luts»: LUT.
+ * ورودی‌ها (props): p (شیء).
+ * هوک‌ها: useRef×1.
+ * زیرکامپوننت‌ها: Section، Slider.
+ * خروجی: JSX.
+ */
 function Luts(p: ProProps & { clip: MediaClip | null }) {
   const file = useRef<HTMLInputElement>(null);
   const c = p.clip;
   const cur = c?.lut;
+  /**
+   * تابع «setLut»: تنظیمِ LUT.
+   * ورودی: key: string | null، amount = 1.
+   * خروجی: بدون مقدار.
+   */
   const setLut = (key: string | null, amount = 1) => {
     if (!c) return;
     p.edit.apply(key ? "LUT" : "برداشتنِ LUT", (pr) => ({ ...pr, tracks: pr.tracks.map((t) => ({ ...t, clips: t.clips.map((x) => (p.selection.includes(x.id) && isMedia(x) && x.kind !== "audio" ? { ...x, lut: key ? { key, amount } : undefined } : x)) })) }));
@@ -342,6 +431,13 @@ function Luts(p: ProProps & { clip: MediaClip | null }) {
 }
 
 // ─────────────────────────────────────────────── مات
+/**
+ * کامپوننت React «Matte»: مات.
+ * ورودی‌ها (props): p (شیء).
+ * هوک‌ها: useRef×1.
+ * زیرکامپوننت‌ها: Section، Spinner.
+ * خروجی: JSX.
+ */
 function Matte(p: ProProps & { clip: MediaClip | null }) {
   const c = p.clip;
   const fps = useRef(6);

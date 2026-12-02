@@ -1,4 +1,6 @@
 #!/bin/bash
+# وضعیتِ نودهای شبیه‌سازی (نام SIM-*): آنلاین؟، نسخهٔ agent، تعدادِ نوعِ کارها و سه اجرای آخرِ خودآزمون را چاپ می‌کند.
+# فقط خواندنی؛ روی دیتابیسِ نسخهٔ آزمایشی /root/stage/r4ready.
 PY=/var/www/NM/upmarket/venv/bin/python
 cd /root/stage/r4ready/backend
 $PY -X utf8 manage.py shell -c "

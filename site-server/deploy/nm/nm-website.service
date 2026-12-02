@@ -1,3 +1,6 @@
+# NMarketing — سایتِ عمومی (Next.js standalone) روی پورت 3001؛ متغیرها از website/.env.production.local.
+# نیازمندِ ساختِ قبلی (`npm run build` ⇒ .next/standalone). nginx مسیرِ `/` را به این سرویس می‌دهد.
+# نصب: deploy/nm/install.sh.
 [Unit]
 Description=NMarketing (UpMarket) public website — Next.js :3001
 After=network.target

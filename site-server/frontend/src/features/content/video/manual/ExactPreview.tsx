@@ -1,3 +1,11 @@
+/**
+ * پیش‌نمایشِ «دقیق» که سرور رندر می‌کند و نتیجه را (از `/jobs/{id}/`) می‌خواند.
+ * نمادهای اصلی: default ExactPreview().
+ * وابسته به: api/client.ts، components/ui.tsx، hooks/useJobRunner.ts، types.ts،
+ * features/content/video/api.ts و 2 فایل دیگر.
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, errorMessage } from "../../../../api/client";
@@ -8,6 +16,10 @@ import { videoApi } from "../api";
 import { timecode } from "./model";
 import "./text.css";
 
+/**
+ * ورودی‌های (props) کامپوننت «MAX_SECONDS».
+ * فیلدها (7): storeId، projectId، getData، t0، t1، ensureSaved، onClose.
+ */
 type Props = {
   storeId: string;
   projectId: number | null;
@@ -44,6 +56,12 @@ export default function ExactPreview({ storeId, projectId, getData, t0, t1, ensu
     };
   }, []);
 
+  /**
+   * تابعِ پایدار (useCallback) «onDone»: رویدادِ done.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /jobs/{…}/؛ تغییر state: setResult، setError.
+   * وابسته به: [t0, to].
+   */
   const onDone = useCallback(async () => {
     const id = jobId.current;
     if (id === null) return;
@@ -58,6 +76,12 @@ export default function ExactPreview({ storeId, projectId, getData, t0, t1, ensu
   }, [t0, to]);
   const runner = useJobRunner(onDone);
 
+  /**
+   * تابعِ پایدار (useCallback) «run»: اجرای.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setResult، setStarting.
+   * وابسته به: [storeId, t0, to, ensureSaved, getData].
+   */
   const run = useCallback(async () => {
     setError(null);
     setResult(null);

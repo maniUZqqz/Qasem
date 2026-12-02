@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ یک «مطالعهٔ موردی» به ترتیبِ بخش‌های §11.
+ * نمادهای اصلی: generateStaticParams()، generateMetadata()، default CaseStudyPage().
+ * وابسته به: components/JsonLd.tsx، components/SectionHead.tsx، lib/dict.ts، lib/i18n.ts،
+ * lib/proof.ts و 2 فایل دیگر.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,8 +18,16 @@ import { getCaseStudy, getProof } from "@/lib/proof";
 import { breadcrumbs } from "@/lib/seo";
 import { getSite } from "@/lib/site";
 
+/**
+ * ورودی‌های (props) کامپوننت «COPY».
+ * فیلدها (1): params.
+ */
 type Props = { params: Promise<{ locale: string; slug: string }> };
 
+/**
+ * تابع «generateStaticParams»: تولیدِ پارامترِ ایستا.
+ * خروجی: Promise ⇐ نتیجهٔ LOCALES.flatMap().
+ */
 export async function generateStaticParams() {
   const { caseStudies } = await getProof();
   return LOCALES.flatMap((locale) =>
@@ -54,6 +70,11 @@ const COPY = {
   },
 } as const;
 
+/**
+ * تابع «generateMetadata»: تولیدِ فراداده.
+ * ورودی: {params}: Props.
+ * خروجی: Promise ⇐ Promise<Metadata>.
+ */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
   if (!isLocale(locale)) return {};

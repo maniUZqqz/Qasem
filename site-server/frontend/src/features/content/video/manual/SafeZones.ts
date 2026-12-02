@@ -1,8 +1,21 @@
 /**
+ * تعریفِ ناحیه‌های امنِ هر شبکه (حاشیه‌ها).
+ * نمادهای اصلی: type SafeMargins، type SafeZone، SAFE_ZONES_FALLBACK، SAFE_OFF، SAFE_GENERAL،
+ * SAFE_STORAGE_KEY، safeZonesOf()، readSafeZone()، ….
+ * استفاده می‌شود در: features/content/video/manual/Monitor.tsx،
+ * features/content/video/manual/SafeZoneLayer.tsx.
+ */
+
+/**
  * ناحیه‌های امنِ شبکه‌های اجتماعی: حاشیه‌هایی از قاب (کسری) که رابطِ برنامه (نام، دکمه‌ها، توضیح) رویشان می‌افتد؛
  * زیرنویس و لوگو باید از آن‌ها دور بمانند. سرور همین فهرست را در `catalogue.safe_zones` می‌دهد؛ این ثابت فقط جایگزینِ ایمن است.
  */
 export type SafeMargins = { top: number; bottom: number; left: number; right: number };
+
+/**
+ * نوع داده «SafeZone».
+ * فیلدها (4): key، title، hint، margins.
+ */
 export type SafeZone = { key: string; title: string; hint: string; margins: SafeMargins };
 
 /** تنها جایگزینِ داخلیِ فهرست (وقتی کاتالوگِ سرور هنوز نیامده یا safe_zones ندارد) */
@@ -14,9 +27,16 @@ export const SAFE_ZONES_FALLBACK: SafeZone[] = [
   { key: "feed", title: "پست", hint: "حاشیهٔ کوچکِ دورِ پست", margins: { top: 0.05, bottom: 0.05, left: 0.05, right: 0.05 } },
 ];
 
+/**
+ * ثابتِ رشته‌ای «SAFE_OFF»: off ایمن.
+ */
 export const SAFE_OFF = "off";
 /** همان دو کادرِ خط‌چینِ قدیمی (۵٪ و ۱۰٪) */
 export const SAFE_GENERAL = "general";
+
+/**
+ * ثابتِ رشته‌ای «SAFE_STORAGE_KEY»: کلیدِ ذخیره‌سازیِ ایمن.
+ */
 export const SAFE_STORAGE_KEY = "nm.video.safezone";
 
 /** فهرستِ ناحیه‌ها: از کاتالوگِ سرور اگر بود، وگرنه جایگزین */
@@ -33,6 +53,11 @@ export function readSafeZone(): string {
   }
 }
 
+/**
+ * تابع «writeSafeZone»: نوشتنِ ناحیهٔ ایمن.
+ * ورودی: key: string.
+ * خروجی: void.
+ */
 export function writeSafeZone(key: string): void {
   try {
     window.localStorage.setItem(SAFE_STORAGE_KEY, key);

@@ -1,3 +1,11 @@
+/**
+ * برچسب‌های مدت و تاریخِ پروژه در فهرست.
+ * نمادهای اصلی: lengthLabel()، dateLabel()، projectOptionLabel().
+ * وابسته به: components/ui.tsx، features/content/video/api.ts.
+ * استفاده می‌شود در: features/content/video/manual/ProjectPicker.tsx،
+ * frontend/tests/video-ui-trio.test.tsx.
+ */
+
 import { fa } from "../../../../components/ui";
 import type { ProjectRow } from "../api";
 

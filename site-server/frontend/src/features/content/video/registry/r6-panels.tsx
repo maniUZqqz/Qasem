@@ -1,3 +1,12 @@
+/**
+ * پنجره‌های دورِ ۶: برچسبِ رسانه، آفلاین، گذارِ پیش‌فرض، حرکتِ متن.
+ * نمادهای اصلی: MediaMetaPanel()، OfflinePanel()، DefaultTransitionPanel()، TextMotionPanel().
+ * وابسته به: components/ui.tsx، features/content/video/api.ts،
+ * features/content/video/manual/model.ts، features/content/video/manual/r6ops.ts،
+ * features/content/video/registry/types.ts.
+ * استفاده می‌شود در: features/content/video/registry/r4-panels.tsx.
+ */
+
 import { useEffect, useMemo, useState } from "react";
 
 import { Spinner, fa } from "../../../../components/ui";
@@ -68,6 +77,11 @@ export function DefaultTransitionPanel({ api }: PanelProps) {
     return () => { live = false; };
   }, [api.storeId]);
   const trackId = onlyTrack ? api.selected?.track.id : undefined;
+  /**
+   * تابع «run»: اجرای.
+   * ورودی: replace: boolean.
+   * خروجی: بدون مقدار.
+   */
   const run = (replace: boolean) => {
     let count = 0;
     api.applyRoot(replace ? "گذارِ پیش‌فرض روی همهٔ برش‌ها" : "گذارِ پیش‌فرض روی برش‌های بی‌گذار", (p) => { const r = applyDefaultTransition(p, { kind, duration: dur, trackId, replace }); count = r.count; return r.project; });

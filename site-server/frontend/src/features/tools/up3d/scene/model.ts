@@ -1,3 +1,14 @@
+/**
+ * مدلِ ویرایشگرِ آزاد: اشیا (محیط، آدم‌ها، محصول، نور، دوربین) و انتخاب.
+ * نمادهای اصلی: type ObjKind، type ObjRef، type EdSel، KIND_FA، LIGHT_FA، refKey()، sameRef()،
+ * PERSON_H، ….
+ * وابسته به: features/tools/up3d/api.ts، features/tools/up3d/editor/model.ts،
+ * features/tools/up3d/types.ts، features/tools/up3d/scene/anim.ts.
+ * استفاده می‌شود در: features/tools/up3d/scene/Library.tsx، features/tools/up3d/scene/Outliner.tsx،
+ * features/tools/up3d/scene/SceneEditorPage.tsx، features/tools/up3d/scene/SceneInspector.tsx و 3
+ * فایل دیگر.
+ */
+
 import { label } from "../api";
 import { MOVES_FA, byId } from "../editor/model";
 import type {
@@ -29,6 +40,10 @@ import { IDENTITY, lensToFovY, rad, round3, roundVec, sampleNum, sampleVec, smoo
 export type ObjKind = "environment" | "actor" | "product" | "prop" | "light" | "camera";
 export type ObjRef = { kind: ObjKind; id: string };
 
+/**
+ * نوع «EdSel» = | { type: "obj"; ref: ObjRef } | { type: "key"; ref: ObjRef; t: number } | { type:
+ * "actio….
+ */
 export type EdSel =
   | { type: "obj"; ref: ObjRef }
   | { type: "key"; ref: ObjRef; t: number }
@@ -37,6 +52,10 @@ export type EdSel =
   | { type: "target"; id: string }
   | null;
 
+/**
+ * ثابت «KIND_FA»: فارسیِ نوع.
+ * کلیدها: environment، actor، product، prop، light، camera.
+ */
 export const KIND_FA: Record<ObjKind, string> = {
   environment: "محیط",
   actor: "آدم",
@@ -46,9 +65,24 @@ export const KIND_FA: Record<ObjKind, string> = {
   camera: "دوربین",
 };
 
+/**
+ * ثابت «LIGHT_FA»: فارسیِ نور.
+ * کلیدها: point، spot، area، sun.
+ */
 export const LIGHT_FA: Record<LightType, string> = { point: "نورِ نقطه‌ای", spot: "نورافکن", area: "نورِ سطحی (سافت‌باکس)", sun: "خورشید" };
 
+/**
+ * تابع «refKey»: کلیدِ ارجاع.
+ * ورودی: r: ObjRef.
+ * خروجی: string.
+ */
 export const refKey = (r: ObjRef) => `${r.kind}:${r.id}`;
+
+/**
+ * تابع «sameRef»: ارجاعِ یکسان.
+ * ورودی: a: ObjRef | null | undefined، b: ObjRef | null | undefined.
+ * خروجی: boolean.
+ */
 export const sameRef = (a: ObjRef | null | undefined, b: ObjRef | null | undefined) => !!a && !!b && a.kind === b.kind && a.id === b.id;
 
 /** قدِ تقریبیِ آدم (متر) — برای جانشین و نمای آماده */
@@ -56,6 +90,11 @@ export const PERSON_H = 1.72;
 
 type Rec = Actor | ProductRef | PropRef | LightRef | FreeCamera;
 
+/**
+ * تابع «record»: ضبط.
+ * ورودی: doc: SceneDoc، ref: ObjRef.
+ * خروجی: Rec | undefined.
+ */
 export function record(doc: SceneDoc, ref: ObjRef): Rec | undefined {
   switch (ref.kind) {
     case "actor":
@@ -73,6 +112,11 @@ export function record(doc: SceneDoc, ref: ObjRef): Rec | undefined {
   }
 }
 
+/**
+ * تابع «keysOf»: کلید.
+ * ورودی: doc: SceneDoc، ref: ObjRef.
+ * خروجی: KeyFrame[].
+ */
 export function keysOf(doc: SceneDoc, ref: ObjRef): KeyFrame[] {
   const r = record(doc, ref);
   return (r && "keys" in r && r.keys) || [];
@@ -90,6 +134,11 @@ export function listObjects(doc: SceneDoc): ObjRef[] {
   ];
 }
 
+/**
+ * تابع «objLabel»: برچسبِ شیء.
+ * ورودی: doc: SceneDoc، cat: Catalog، ref: ObjRef.
+ * خروجی: string.
+ */
 export function objLabel(doc: SceneDoc, cat: Catalog, ref: ObjRef): string {
   const r = record(doc, ref);
   switch (ref.kind) {
@@ -120,6 +169,11 @@ export function objLabel(doc: SceneDoc, cat: Catalog, ref: ObjRef): string {
 
 // ───────────────────────── جای اشیا
 
+/**
+ * تابع «env»: محیط.
+ * ورودی: doc: SceneDoc، cat: Catalog.
+ * خروجی: Environment | undefined.
+ */
 function env(doc: SceneDoc, cat: Catalog): Environment | undefined {
   return byId(cat, "environment", doc.environment.id);
 }
@@ -127,6 +181,11 @@ function env(doc: SceneDoc, cat: Catalog): Environment | undefined {
 type Mark = { pos?: number[]; facing?: number };
 type Surface = { pos?: number[]; yaw?: number };
 
+/**
+ * تابع «v3»: v3.
+ * ورودی: a: number[] | undefined، d?: Vec3.
+ * خروجی: Vec3.
+ */
 const v3 = (a: number[] | undefined, d: Vec3 = [0, 0, 0]): Vec3 =>
   a && a.length >= 3 ? [Number(a[0]) || 0, Number(a[1]) || 0, Number(a[2]) || 0] : d;
 
@@ -152,6 +211,11 @@ export function baseTransform(doc: SceneDoc, cat: Catalog, ref: ObjRef): Transfo
   return IDENTITY;
 }
 
+/**
+ * تابع «transformOf»: تبدیلِ .
+ * ورودی: doc: SceneDoc، cat: Catalog، ref: ObjRef، t: number.
+ * خروجی: Transform.
+ */
 export function transformOf(doc: SceneDoc, cat: Catalog, ref: ObjRef, t: number): Transform {
   return transformAt(baseTransform(doc, cat, ref), keysOf(doc, ref), t);
 }
@@ -165,14 +229,29 @@ export function constrain(ref: ObjRef, tr: Transform): Transform {
 
 const KEY_EPS = 1e-3;
 
+/**
+ * تابع «findKey»: یافتنِ کلید.
+ * ورودی: keys: KeyFrame[] | undefined، t: number.
+ * خروجی: number.
+ */
 export function findKey(keys: KeyFrame[] | undefined, t: number): number {
   return (keys || []).findIndex((k) => Math.abs(k.t - t) < KEY_EPS);
 }
 
+/**
+ * تابع «sortKeys»: مرتب‌سازیِ کلید.
+ * ورودی: keys: KeyFrame[].
+ * خروجی: بدون مقدار.
+ */
 function sortKeys(keys: KeyFrame[]) {
   keys.sort((a, b) => a.t - b.t);
 }
 
+/**
+ * تابع «cleanTr»: tr پاک‌سازی.
+ * ورودی: tr: Transform.
+ * خروجی: Transform.
+ */
 function cleanTr(tr: Transform): Transform {
   return { pos: roundVec(tr.pos), rot: roundVec(tr.rot), scale: roundVec(tr.scale) };
 }
@@ -229,6 +308,11 @@ export function addKey(doc: SceneDoc, cat: Catalog, ref: ObjRef, t: number, cam?
   }
 }
 
+/**
+ * تابع «deleteKey»: حذفِ کلید.
+ * ورودی: doc: SceneDoc، ref: ObjRef، t: number.
+ * خروجی: بدون مقدار.
+ */
 export function deleteKey(doc: SceneDoc, ref: ObjRef, t: number) {
   const r = record(doc, ref) as (Rec & { keys?: KeyFrame[]; transform?: Transform }) | undefined;
   if (!r?.keys) return;
@@ -242,6 +326,11 @@ export function deleteKey(doc: SceneDoc, ref: ObjRef, t: number) {
   }
 }
 
+/**
+ * تابع «moveKey»: جابه‌جاییِ کلید.
+ * ورودی: doc: SceneDoc، ref: ObjRef، t0: number، t1: number.
+ * خروجی: number.
+ */
 export function moveKey(doc: SceneDoc, ref: ObjRef, t0: number, t1: number): number {
   const r = record(doc, ref) as (Rec & { keys?: KeyFrame[] }) | undefined;
   if (!r?.keys) return t0;
@@ -258,6 +347,11 @@ export function moveKey(doc: SceneDoc, ref: ObjRef, t0: number, t1: number): num
 
 // ───────────────────────── افزودن / حذف
 
+/**
+ * تابع «newId»: شناسهٔ جدید.
+ * ورودی: doc: SceneDoc، prefix: string.
+ * خروجی: string.
+ */
 export function newId(doc: SceneDoc, prefix: string): string {
   const used = new Set<string>([
     ...doc.actors.map((x) => x.id),
@@ -271,8 +365,18 @@ export function newId(doc: SceneDoc, prefix: string): string {
   return `${prefix}${n}`;
 }
 
+/**
+ * تابع «at»: at.
+ * ورودی: pos: Vec3، yaw = 0.
+ * خروجی: Transform.
+ */
 const at = (pos: Vec3, yaw = 0): Transform => ({ pos: roundVec(pos), rot: [0, 0, yaw], scale: [1, 1, 1] });
 
+/**
+ * تابع «addActor»: افزودنِ بازیگر.
+ * ورودی: doc: SceneDoc، cat: Catalog، character: string، pos: Vec3.
+ * خروجی: ObjRef.
+ */
 export function addActor(doc: SceneDoc, cat: Catalog, character: string, pos: Vec3): ObjRef {
   const id = doc.actors.length === 0 && !doc.actors.some((a) => a.id === "host") ? "host" : newId(doc, "actor");
   const e = env(doc, cat);
@@ -282,6 +386,11 @@ export function addActor(doc: SceneDoc, cat: Catalog, character: string, pos: Ve
   return { kind: "actor", id };
 }
 
+/**
+ * تابع «addProduct»: افزودنِ محصول.
+ * ورودی: doc: SceneDoc، cat: Catalog، asset: string، pos: Vec3.
+ * خروجی: ObjRef.
+ */
 export function addProduct(doc: SceneDoc, cat: Catalog, asset: string, pos: Vec3): ObjRef {
   const id = newId(doc, "p");
   const e = env(doc, cat);
@@ -291,6 +400,11 @@ export function addProduct(doc: SceneDoc, cat: Catalog, asset: string, pos: Vec3
   return { kind: "product", id };
 }
 
+/**
+ * تابع «addProp»: افزودنِ ویژگی.
+ * ورودی: doc: SceneDoc، asset: string، pos: Vec3، scale = 1.
+ * خروجی: ObjRef.
+ */
 export function addProp(doc: SceneDoc, asset: string, pos: Vec3, scale = 1): ObjRef {
   const id = newId(doc, "prop");
   doc.props = doc.props || [];
@@ -305,6 +419,11 @@ const LIGHT_DEFAULT: Record<LightType, Partial<LightRef>> = {
   sun: { power: 3, size: 0.2 },
 };
 
+/**
+ * تابع «addLight»: افزودنِ نور.
+ * ورودی: doc: SceneDoc، type: LightType، pos: Vec3.
+ * خروجی: ObjRef.
+ */
 export function addLight(doc: SceneDoc, type: LightType, pos: Vec3): ObjRef {
   const id = newId(doc, "light");
   doc.lights = doc.lights || [];
@@ -314,6 +433,11 @@ export function addLight(doc: SceneDoc, type: LightType, pos: Vec3): ObjRef {
   return { kind: "light", id };
 }
 
+/**
+ * تابع «addCamera»: افزودنِ دوربین.
+ * ورودی: doc: SceneDoc.
+ * خروجی: ObjRef.
+ */
 export function addCamera(doc: SceneDoc): ObjRef {
   const id = newId(doc, "cam");
   doc.cameras = doc.cameras || [];
@@ -355,8 +479,17 @@ export function removeObject(doc: SceneDoc, ref: ObjRef) {
 
 // ───────────────────────── دوربین در هر زمان (شاتِ آزاد یا نمای آماده — همان قاب‌بندیِ camera.py)
 
+/**
+ * نوع داده «CamPose».
+ * فیلدها (4): pos، target، lens، shot?.
+ */
 export type CamPose = { pos: Vec3; target: Vec3; lens: number; shot?: Item };
 
+/**
+ * تابع «shotAt»: at نما.
+ * ورودی: doc: SceneDoc، t: number.
+ * خروجی: Item | undefined.
+ */
 export function shotAt(doc: SceneDoc, t: number): Item | undefined {
   const shots = doc.shots;
   for (let i = shots.length - 1; i >= 0; i--) if (shots[i].start <= t + 1e-6) return shots[i];
@@ -365,6 +498,11 @@ export function shotAt(doc: SceneDoc, t: number): Item | undefined {
 
 const ANCHOR_Z: Record<string, number> = { eyes: 1.6, face: 1.57, head: 1.62, chest: 1.32, waist: 1.02, full: 0.9 };
 
+/**
+ * تابع «cameraAt»: at دوربین.
+ * ورودی: doc: SceneDoc، cat: Catalog، t: number.
+ * خروجی: CamPose | null.
+ */
 export function cameraAt(doc: SceneDoc, cat: Catalog, t: number): CamPose | null {
   const sh = shotAt(doc, t);
   if (!sh) return null;
@@ -446,6 +584,11 @@ export function cameraAt(doc: SceneDoc, cat: Catalog, t: number): CamPose | null
   return { pos, target: look, lens, shot: sh };
 }
 
+/**
+ * تابع «shotLabel»: برچسبِ نما.
+ * ورودی: cat: Catalog، doc: SceneDoc، it: Item.
+ * خروجی: string.
+ */
 export function shotLabel(cat: Catalog, doc: SceneDoc, it: Item): string {
   if (it.camera) {
     const c = (doc.cameras || []).find((x) => x.id === it.camera);
@@ -460,16 +603,31 @@ export function actionAt(doc: SceneDoc, actor: string, t: number): Item | undefi
   return doc.actions.find((a) => a.actor === actor && a.start <= t && t < a.start + (a.duration || 0));
 }
 
+/**
+ * تابع «docDur»: مدتِ سند.
+ * ورودی: doc: SceneDoc.
+ * خروجی: number.
+ */
 export function docDur(doc: SceneDoc): number {
   return Number(doc.output.duration) || 10;
 }
 
+/**
+ * تابع «itemId»: شناسهٔ آیتم.
+ * ورودی: it: Item، i: number، prefix: string.
+ * خروجی: string.
+ */
 export function itemId(it: Item, i: number, prefix: string): string {
   return it.id || `${prefix}${i}`;
 }
 
 /** شناسه‌های قطعه‌ها (حرکت/شات) پیش از ذخیره ممکن است خالی باشند؛ همین‌جا یکتا می‌شوند */
 export function ensureItemIds(doc: SceneDoc) {
+  /**
+   * تابع «fix»: اصلاح.
+   * ورودی: items: Item[]، prefix: string.
+   * خروجی: بدون مقدار.
+   */
   const fix = (items: Item[], prefix: string) => {
     const used = new Set(items.map((x) => x.id).filter(Boolean) as string[]);
     items.forEach((it) => {

@@ -1,3 +1,6 @@
+# NMarketing — کارگرِ رندرِ CPU ِ سه‌بعدی روی خودِ سرور (نامِ server-cpu؛ فقط انیماتیک/پیش‌نمایش، با nice ِ ۱۵).
+# توکنِ کارگر از data/up3d-worker.env (UP3D_WORKER_TOKEN) خوانده می‌شود؛ رندرهای سنگین روی کارگرهای GPU می‌روند.
+# نصب: deploy/nm/install.sh.
 [Unit]
 Description=NMarketing 3D CPU render worker (server-cpu: animatic/preview only)
 After=network.target nm-web.service

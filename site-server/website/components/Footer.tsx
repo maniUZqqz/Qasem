@@ -1,3 +1,10 @@
+/**
+ * پاورقیِ سایت (پیوندها، نسخه).
+ * نمادهای اصلی: default Footer().
+ * وابسته به: lib/site.ts، lib/dict.ts، lib/i18n.ts، lib/proof.ts، components/VersionBadge.tsx.
+ * استفاده می‌شود در: app/[locale]/layout.tsx.
+ */
+
 import Link from "next/link";
 
 import { getSite } from "@/lib/site";
@@ -24,6 +31,12 @@ const linkStyle = {
 const colTitle = { fontSize: ".9rem", marginBottom: 12 } as const;
 const list = { listStyle: "none", padding: 0, display: "grid", gap: 0 } as const;
 
+/**
+ * کامپوننت React «Footer»: footer.
+ * ورودی‌ها (props): locale.
+ * زیرکامپوننت‌ها: Link، VersionBadge.
+ * خروجی: JSX.
+ */
 export default async function Footer({ locale }: { locale: Locale }) {
   const site = await getSite(locale);
   const t = dict(locale);

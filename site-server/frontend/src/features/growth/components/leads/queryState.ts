@@ -1,4 +1,12 @@
 /**
+ * فیلترهای فهرستِ لید در query string (قابل‌لینک، رفرش و بازگشت): `readFilters`/`toParams`.
+ * نمادهای اصلی: type LeadFilters، DEFAULT_ORDERING، PAGE_SIZES، readFilters()، toParams()،
+ * activeFilterCount()، isNarrowed().
+ * استفاده می‌شود در: features/growth/components/leads/LeadFiltersPanel.tsx،
+ * features/growth/pages/LeadsPage.tsx.
+ */
+
+/**
  * The lead list's filters, kept in the URL query string so a filtered view can be linked, reloaded and
  * reached with the back button. Names are the server's (`leads/services/queries.py`).
  */
@@ -20,11 +28,28 @@ export type LeadFilters = {
   source_job: string;
 };
 
+/**
+ * ثابتِ رشته‌ای «DEFAULT_ORDERING»: ordering پیش‌فرض.
+ */
 export const DEFAULT_ORDERING = "-created_at";
+
+/**
+ * ثابت «PAGE_SIZES»: اندازهٔ صفحه — آرایه با 3 عنصر.
+ */
 export const PAGE_SIZES = [25, 50, 100];
 
+/**
+ * تابع «csv»: CSV.
+ * ورودی: v: string | null.
+ * خروجی: نتیجهٔ v.split(",").map((s) => s.tri…() یا آرایه.
+ */
 const csv = (v: string | null) => (v ? v.split(",").map((s) => s.trim()).filter(Boolean) : []);
 
+/**
+ * تابع «readFilters»: خواندنِ فیلتر.
+ * ورودی: p: URLSearchParams.
+ * خروجی: LeadFilters.
+ */
 export function readFilters(p: URLSearchParams): LeadFilters {
   const size = Number(p.get("page_size"));
   const page = Number(p.get("page"));

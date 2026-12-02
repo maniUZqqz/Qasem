@@ -1,3 +1,11 @@
+/**
+ * جریانِ عکاسی/فیلم‌برداری با راهنما: دستور ⇐ دوربین ⇐ آپلودِ تکه‌تکه ⇐ وارسی ⇐ بعدی/دوباره.
+ * نمادهای اصلی: default CaptureFlow().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/panel/FlagsContext.tsx،
+ * features/shoot/LiveCamera.tsx و 4 فایل دیگر.
+ * استفاده می‌شود در: features/shoot/GuidedShootPage.tsx، features/shoot/ProductCameraButton.tsx.
+ */
+
 import { ChangeEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { errorMessage } from "../../api/client";
@@ -34,6 +42,13 @@ type Upload = { progress: number; blob?: Blob; name?: string; id?: string; mode?
 
 const big = { minHeight: 56, fontSize: "1.02rem" } as const;
 
+/**
+ * کامپوننت React «CaptureFlow»: flow ضبط.
+ * ورودی‌ها (props): storeId، session، onSession، kinds، footer.
+ * هوک‌ها: useMemo×2، useState×9، useEffect×2، useRef×2؛ هوک‌های دیگر: useFeature، useCueVoice.
+ * زیرکامپوننت‌ها: Alert، Button، Icon، Card، Badge، ShotDiagram، Portal، LiveCamera.
+ * خروجی: JSX.
+ */
 export default function CaptureFlow({
   storeId,
   session,
@@ -52,6 +67,11 @@ export default function CaptureFlow({
   const liveFlag = useFeature("shoot.live");
   const canLive = support.ok && liveFlag;
   const [mode, setMode] = useState<"live" | "native">(canLive ? "live" : "native");
+  /**
+   * تابع «accepted»: accepted.
+   * ورودی: key: string.
+   * خروجی: نتیجهٔ session.takes.some().
+   */
   const accepted = (key: string) => session.takes.some((t) => t.shot === key && t.accepted);
   const [idx, setIdx] = useState(() => Math.max(0, shots.findIndex((s) => !accepted(s.key))));
   const [voiceOn, setVoiceOn] = useState(true);
@@ -86,11 +106,23 @@ export default function CaptureFlow({
     return <Alert tone="warn">برنامه هیچ زاویه یا نمایی ندارد.</Alert>;
   }
 
+  /**
+   * تابع «go»: go.
+   * ورودی: i: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setIdx.
+   */
   const go = (i: number) => {
     setIdx(Math.max(0, Math.min(shots.length - 1, i)));
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  /**
+   * تابع «send»: ارسال.
+   * ورودی: raw: Blob، name: string، how: string، retry?: Upload.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setResult، setError، setUpload.
+   */
   const send = async (raw: Blob, name: string, how: string, retry?: Upload) => {
     setResult(null);
     setError(null);
@@ -127,12 +159,23 @@ export default function CaptureFlow({
     }
   };
 
+  /**
+   * رویدادگردان «onFile»: رویدادِ فایل.
+   * ورودی: e: ChangeEvent<HTMLInputElement>، how: string.
+   * خروجی: بدون مقدار.
+   */
   const onFile = (e: ChangeEvent<HTMLInputElement>, how: string) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (file) void send(file, file.name || `${shot.key}`, how);
   };
 
+  /**
+   * تابع «setAccepted»: تنظیمِ accepted.
+   * ورودی: take: Take، value: boolean.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setResult، setError.
+   */
   const setAccepted = async (take: Take, value: boolean) => {
     try {
       const t = await shootApi.setTake(storeId, session.id, take.id, value);
@@ -143,6 +186,12 @@ export default function CaptureFlow({
     }
   };
 
+  /**
+   * تابع «removeTake»: حذفِ برداشت.
+   * ورودی: take: Take.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setResult، setError.
+   */
   const removeTake = async (take: Take) => {
     try {
       await shootApi.deleteTake(storeId, session.id, take.id);
@@ -156,6 +205,12 @@ export default function CaptureFlow({
   const isVideo = shot.kind === "video";
   const accept = isVideo ? "video/*" : "image/*";
   const liveForThis = mode === "live" && canLive && (!isVideo || videoLiveOk);
+  /**
+   * تابع «cameraButton»: دکمهٔ دوربین.
+   * ورودی: label: string، variant?: "primary" | "secondary".
+   * خروجی: JSX.
+   * اثر جانبی: تغییر state: setLiveOpen.
+   */
   const cameraButton = (label: string, variant: "primary" | "secondary" = "primary") =>
     liveForThis ? (
       <Button variant={variant} className="w-full" style={big} onClick={() => setLiveOpen(true)} data-testid="open-live">

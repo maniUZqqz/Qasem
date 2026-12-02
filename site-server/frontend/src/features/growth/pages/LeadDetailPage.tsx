@@ -1,3 +1,12 @@
+/**
+ * «جزئیاتِ لید»: سربرگ + پنج زبانه + ستونِ کناری؛ زبانه در نشانی (`?tab=`).
+ * نمادهای اصلی: default LeadDetailPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/components/bits.tsx، features/growth/components/extraction/ExtractionTab.tsx و 7
+ * فایل دیگر.
+ * استفاده می‌شود در: features/growth/index.tsx.
+ */
+
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import Icon from "../../../components/Icon";
@@ -32,6 +41,12 @@ export default function LeadDetailPage() {
   const tab: TabKey = TABS.some((t) => t.key === requested) ? (requested as TabKey) : "info";
   const { data: lead, loading, error, reload, setData } = useGet<LeadDetail>(valid ? `/leads/${leadId}/` : null);
 
+  /**
+   * تابع «setTab»: تنظیمِ تب.
+   * ورودی: key: TabKey.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setParams.
+   */
   const setTab = (key: TabKey) => {
     const next = new URLSearchParams(params);
     if (key === "info") next.delete("tab");

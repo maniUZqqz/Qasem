@@ -1,3 +1,10 @@
+/**
+ * سلولِ صدای یک صحنه: صدای محیط و افکت‌ها؛ سه حالت برای هر نیمه.
+ * نمادهای اصلی: default SceneSoundCell().
+ * وابسته به: api/client.ts، components/ui.tsx، types.ts.
+ * استفاده می‌شود در: features/content/VideoStudioPanel.tsx.
+ */
+
 import { useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -41,6 +48,12 @@ export default function SceneSoundCell({
   const plan = scene.sound_plan;
   const sample = catalogue.find((s) => s.key === ambience)?.sample_url;
 
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /video-scripts/{…}/scenes/{…}/sound/؛ تغییر state: setBusy، setError،
+   * setEditing.
+   */
   const save = async () => {
     setBusy(true);
     setError(null);
@@ -61,6 +74,11 @@ export default function SceneSoundCell({
     }
   };
 
+  /**
+   * تابع «label»: برچسب.
+   * ورودی: option: SoundOption.
+   * خروجی: مقدارِ option.label یا string.
+   */
   const label = (option: SoundOption) =>
     option.available
       ? option.recordings > 0
@@ -124,6 +142,12 @@ export default function SceneSoundCell({
         <div className="flex flex-col gap-1">
           {[0, 1].map((slot) => {
             const row = slots[slot];
+            /**
+             * تابع «update»: به‌روزرسانی.
+             * ورودی: next: EffectRow.
+             * خروجی: نتیجهٔ setSlots().
+             * اثر جانبی: تغییر state: setSlots.
+             */
             const update = (next: EffectRow) =>
               setSlots(slots.map((current, i) => (i === slot ? next : current)));
             return (

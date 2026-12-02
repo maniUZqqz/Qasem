@@ -1,3 +1,10 @@
+/**
+ * دکمهٔ تغییرِ پوستهٔ روشن/تیره.
+ * نمادهای اصلی: default ThemeToggle().
+ * وابسته به: components/Icon.tsx.
+ * استفاده می‌شود در: components/Layout.tsx.
+ */
+
 import { useEffect, useState } from "react";
 
 import Icon from "./Icon";

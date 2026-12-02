@@ -1,10 +1,22 @@
 /**
+ * آپلودِ تکه‌تکه و ادامه‌پذیر برای اینترنتِ کند (`HttpFail`، وضعیت‌های آپلود).
+ * نمادهای اصلی: type UploadPhase، type UploadState، type StartReply، type FinishReply، class
+ * HttpFail، type Transport، type Env، MAX_ATTEMPTS، ….
+ * استفاده می‌شود در: features/content/video/useVideoUpload.tsx،
+ * frontend/tests/video-r5-upload.test.ts.
+ */
+
+/**
  * آپلودِ تکه‌تکه و ادامه‌پذیر (برای اینترنتِ کند یا قطع‌وصل): فایل به تکه‌های کوچک بریده و فرستاده می‌شود؛ هر تکه که نرسید دوباره می‌رود، اینترنت که قطع شد
  * منتظر می‌ماند و وقتی وصل شد خودکار ادامه می‌دهد، و اگر صفحه بسته شود همان فایل را دوباره انتخاب کنید از همان‌جا ادامه می‌دهد.
  * سمتِ سرور: backend/apps/content/views_upload.py.  منطقِ این فایل بدونِ React و با «ترابری»ِ جایگزین‌پذیر است تا بی‌مرورگر آزموده شود.
  */
 export type UploadPhase = "starting" | "uploading" | "retrying" | "offline" | "finishing" | "done" | "error" | "cancelled";
 
+/**
+ * نوع داده «UploadState».
+ * فیلدها (10): phase، sent، total، speed، etaSec، attempt، maxAttempts، message، resumedFrom، fatal.
+ */
 export type UploadState = {
   phase: UploadPhase;
   sent: number;
@@ -23,15 +35,31 @@ export type UploadState = {
   fatal: boolean;
 };
 
+/**
+ * نوع داده «StartReply».
+ * فیلدها (5): upload_id، received، chunk، chunk_max، resumed?.
+ */
 export type StartReply = { upload_id: string; received: number; chunk: number; chunk_max: number; resumed?: boolean };
 export type FinishReply<V = unknown> = { video: V; job_id: number | null };
 
+/**
+ * کلاس «HttpFail» (Error): http شکست.
+ */
 export class HttpFail extends Error {
+  /**
+   * متدِ HttpFail.constructor: constructor.
+   * ورودی: status: number، message: string، code = ""، received?: number.
+   * خروجی: بدون مقدار.
+   */
   constructor(public status: number, message: string, public code = "", public received?: number) {
     super(message);
   }
 }
 
+/**
+ * نوع داده «Transport».
+ * فیلدها (5): start، chunk، status، finish، cancel.
+ */
 export type Transport<V = unknown> = {
   start: (body: { name: string; size: number; key: string; title: string }) => Promise<StartReply>;
   chunk: (uid: string, offset: number, blob: Blob, signal: AbortSignal, onBytes: (n: number) => void) => Promise<{ received: number }>;
@@ -40,6 +68,10 @@ export type Transport<V = unknown> = {
   cancel: (uid: string) => Promise<void>;
 };
 
+/**
+ * نوع داده «Env».
+ * فیلدها (4): sleep، online، waitOnline، now.
+ */
 export type Env = {
   sleep: (ms: number, signal: AbortSignal) => Promise<void>;
   online: () => boolean;
@@ -48,21 +80,49 @@ export type Env = {
   now: () => number;
 };
 
+/**
+ * ثابتِ عددی «MAX_ATTEMPTS» = 10: attempts بیشینه.
+ */
 export const MAX_ATTEMPTS = 10;
+
+/**
+ * ثابت «MIN_CHUNK»: chunk کمینه.
+ */
 export const MIN_CHUNK = 256 * 1024;
 const BACKOFF_MS = [1000, 2000, 4000, 8000, 15000];
 
+/**
+ * کلاس «UploadCancelled» (Error): آپلودِ cancelled.
+ */
 export class UploadCancelled extends Error {
+  /**
+   * متدِ UploadCancelled.constructor: constructor.
+   * خروجی: بدون مقدار.
+   */
   constructor() {
     super("آپلود لغو شد.");
   }
 }
+
+/**
+ * کلاس «UploadFailed» (Error): آپلودِ failed.
+ */
 export class UploadFailed extends Error {
+  /**
+   * متدِ UploadFailed.constructor: constructor.
+   * ورودی: message: string، code: string، fatal = true.
+   * خروجی: بدون مقدار.
+   */
   constructor(message: string, public code: string, public fatal = true) {
     super(message);
   }
 }
 
+/**
+ * تابع «fileKey»: کلیدِ فایل.
+ * ورودی: f: { name: string; size: number; las….
+ * خروجی: string.
+ */
 export const fileKey = (f: { name: string; size: number; lastModified?: number }) => `${f.name}:${f.size}:${f.lastModified ?? 0}`;
 
 /** جملهٔ فارسی برای یک خطای HTTP یا شبکه */
@@ -79,7 +139,19 @@ export function describeFailure(err: unknown): { retry: boolean; message: string
 
 /** رقم‌های فارسی (و «٫» برای اعشار) — بدونِ وابستگی به React تا در آزمون هم کار کند */
 export const faDigits = (x: string | number) => String(x).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]).replace(/\./g, "٫");
+
+/**
+ * تابع «fmtBytes»: بایتِ قالب‌بندی.
+ * ورودی: n: number.
+ * خروجی: string.
+ */
 export const fmtBytes = (n: number) => (n >= 1048576 ? `${faDigits((n / 1048576).toFixed(n >= 104857600 ? 0 : 1))} مگابایت` : `${faDigits(Math.max(1, Math.round(n / 1024)))} کیلوبایت`);
+
+/**
+ * تابع «fmtEta»: eta قالب‌بندی.
+ * ورودی: sec: number | null.
+ * خروجی: string.
+ */
 export function fmtEta(sec: number | null): string {
   if (sec === null || !isFinite(sec)) return "";
   if (sec < 5) return "چند ثانیه";
@@ -88,6 +160,10 @@ export function fmtEta(sec: number | null): string {
   return `${faDigits((sec / 3600).toFixed(1))} ساعت`;
 }
 
+/**
+ * نوع داده «RunOptions».
+ * فیلدها (5): transport، env، signal، onState، title?.
+ */
 export type RunOptions<V> = {
   transport: Transport<V>;
   env: Env;
@@ -101,16 +177,31 @@ export async function runUpload<V>(file: Blob & { name: string; lastModified?: n
   const { transport, env, signal } = opt;
   const total = file.size;
   const st: UploadState = { phase: "starting", sent: 0, total, speed: 0, etaSec: null, attempt: 1, maxAttempts: MAX_ATTEMPTS, message: "در حالِ آماده‌سازی…", resumedFrom: null, fatal: false };
+  /**
+   * تابع «emit»: انتشار.
+   * ورودی: patch: Partial<UploadState>.
+   * خروجی: بدون مقدار.
+   */
   const emit = (patch: Partial<UploadState>) => {
     Object.assign(st, patch);
     st.etaSec = st.speed > 1 && st.phase !== "done" ? Math.max(0, (total - st.sent) / st.speed) : null;
     opt.onState({ ...st });
   };
+  /**
+   * تابع «check»: بررسی.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: خطا پرتاب می‌کند (throw).
+   */
   const check = () => {
     if (signal.aborted) throw new UploadCancelled();
   };
 
   let session: StartReply | null = null;
+  /**
+   * تابع «startSession»: شروعِ نشست.
+   * خروجی: Promise ⇐ نتیجهٔ transport.start().
+   * اثر جانبی: خطا پرتاب می‌کند (throw).
+   */
   const startSession = async () => {
     for (let i = 0; ; i++) {
       check();

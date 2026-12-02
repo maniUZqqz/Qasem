@@ -5,6 +5,10 @@
 
 export type Tone = "neutral" | "brand" | "ok" | "warn" | "bad" | "info";
 
+/**
+ * نوع داده «Cert».
+ * فیلدها (6): not_after، days_left، issuer، names، staging، self_signed.
+ */
 export type Cert = {
   not_after: string;
   days_left: number;
@@ -14,6 +18,11 @@ export type Cert = {
   self_signed: boolean;
 };
 
+/**
+ * نوع داده «DomainInfo».
+ * فیلدها (10): domain، aliases، canonical، ca، staging، applied_at، vhost، version?، hsts?،
+ * strict_hosts?.
+ */
 export type DomainInfo = {
   domain: string;
   aliases: string[];
@@ -27,6 +36,11 @@ export type DomainInfo = {
   strict_hosts?: boolean;
 };
 
+/**
+ * نوع داده «DomainStatus».
+ * فیلدها (14): configured، mode، server_ip، public_base_url، ip_url، script، warnings، domain، cert،
+ * cert_served?، dns?، node_note? و 2 مورد دیگر.
+ */
 export type DomainStatus = {
   configured: boolean;
   mode: "ip_only" | "domain" | "attention";
@@ -44,6 +58,10 @@ export type DomainStatus = {
   status_command?: string;
 };
 
+/**
+ * نوع داده «DnsReport».
+ * فیلدها (6): name، status، message، found، a، aaaa?.
+ */
 export type DnsReport = {
   name: string;
   status: string;
@@ -53,8 +71,16 @@ export type DnsReport = {
   aaaa?: string[];
 };
 
+/**
+ * نوع داده «DnsRecord».
+ * فیلدها (4): type، name، value، ttl.
+ */
 export type DnsRecord = { type: string; name: string; value: string; ttl: string };
 
+/**
+ * نوع داده «CheckResult».
+ * فیلدها (8): domain، names، server_ip، ok، reports، records، command، dry_command.
+ */
 export type CheckResult = {
   domain: string;
   names: string[];
@@ -67,14 +93,29 @@ export type CheckResult = {
 };
 
 const DIGITS = "۰۱۲۳۴۵۶۷۸۹";
+
+/**
+ * تابع «toFa»: فارسیِ to.
+ * ورودی: value: number | string.
+ * خروجی: string.
+ */
 export const toFa = (value: number | string): string => String(value).replace(/[0-9]/g, (d) => DIGITS[Number(d)]);
 
+/**
+ * ثابت «MODE_TEXT»: متنِ حالت.
+ * کلیدها: ip_only، domain، attention.
+ */
 export const MODE_TEXT: Record<DomainStatus["mode"], string> = {
   ip_only: "فقط با نشانیِ IP (بدونِ https)",
   domain: "روی دامنه، با https",
   attention: "روی دامنه است، ولی نیاز به بررسی دارد",
 };
 
+/**
+ * تابع «modeTone»: لحنِ حالت.
+ * ورودی: mode: DomainStatus["mode"].
+ * خروجی: Tone.
+ */
 export function modeTone(mode: DomainStatus["mode"]): Tone {
   return mode === "domain" ? "ok" : mode === "attention" ? "warn" : "neutral";
 }
@@ -86,6 +127,11 @@ export function daysTone(days: number): Tone {
   return "ok";
 }
 
+/**
+ * تابع «daysText»: متنِ روز.
+ * ورودی: days: number.
+ * خروجی: string.
+ */
 export function daysText(days: number): string {
   if (days < 0) return "منقضی شده";
   if (days === 0) return "امروز منقضی می‌شود";
@@ -100,12 +146,21 @@ export function issuerName(issuer: string): string {
   return cn || org || issuer || "—";
 }
 
+/**
+ * تابع «certKind»: cert نوع.
+ * ورودی: cert: Cert.
+ * خروجی: string.
+ */
 export function certKind(cert: Cert): string {
   if (cert.staging) return "آزمایشی (مرورگرها نمی‌پذیرند)";
   if (cert.self_signed) return "خودامضا (فقط پشتِ CDN)";
   return "Let's Encrypt";
 }
 
+/**
+ * ثابت «DNS_LABEL»: برچسبِ DNS.
+ * کلیدها: ok، missing، wrong، partial، aaaa، timeout.
+ */
 export const DNS_LABEL: Record<string, string> = {
   ok: "درست",
   missing: "رکوردِ A ندارد",
@@ -115,21 +170,41 @@ export const DNS_LABEL: Record<string, string> = {
   timeout: "جواب نداد",
 };
 
+/**
+ * تابع «dnsTone»: لحنِ DNS.
+ * ورودی: status: string.
+ * خروجی: Tone.
+ */
 export function dnsTone(status: string): Tone {
   if (status === "ok") return "ok";
   if (status === "partial" || status === "timeout") return "warn";
   return "bad";
 }
 
+/**
+ * تابع «dnsLabel»: برچسبِ DNS.
+ * ورودی: status: string.
+ * خروجی: string.
+ */
 export function dnsLabel(status: string): string {
   return DNS_LABEL[status] ?? status;
 }
 
+/**
+ * تابع «commandFor»: for دستور.
+ * ورودی: domain: string، www: boolean، script = "/root/nm-domain.sh".
+ * خروجی: string.
+ */
 export function commandFor(domain: string, www: boolean, script = "/root/nm-domain.sh"): string {
   const name = domain.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
   return `${script} ${name || "example.ir"}${www ? " --www" : ""}`;
 }
 
+/**
+ * تابع «fmtDate»: تاریخِ قالب‌بندی.
+ * ورودی: iso?: string | null.
+ * خروجی: string.
+ */
 export function fmtDate(iso?: string | null): string {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -137,6 +212,11 @@ export function fmtDate(iso?: string | null): string {
   return d.toLocaleDateString("fa-IR", { dateStyle: "long" });
 }
 
+/**
+ * تابع «fmtDateTime»: زمانِ تاریخِ قالب‌بندی.
+ * ورودی: iso?: string | null.
+ * خروجی: string.
+ */
 export function fmtDateTime(iso?: string | null): string {
   if (!iso) return "—";
   const d = new Date(iso);

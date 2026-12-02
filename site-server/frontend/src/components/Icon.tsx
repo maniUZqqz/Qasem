@@ -110,6 +110,11 @@ const paths = {
  *  محور زمان در نمودارهای این پنل از راست شروع می‌شود. */
 const MIRROR = new Set<IconName>(["logout", "trending"]);
 
+/**
+ * کامپوننت React «Icon»: آیکون.
+ * ورودی‌ها (props): name، size=، strokeWidth=، className=، title.
+ * خروجی: JSX.
+ */
 export default function Icon({
   name,
   size = 18,

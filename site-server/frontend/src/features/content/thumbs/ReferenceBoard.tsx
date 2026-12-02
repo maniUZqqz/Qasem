@@ -1,3 +1,10 @@
+/**
+ * «مرجع»: پین/پوستر/عکس ⇒ رنگ و حال‌وهوا.
+ * نمادهای اصلی: default ReferenceBoard().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/thumbs/api.ts.
+ * استفاده می‌شود در: features/content/thumbs/IdeasPanel.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { errorMessage } from "../../../api/client";
@@ -45,11 +52,24 @@ export default function ReferenceBoard({
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setRefs، setNote، setError.
+   * وابسته به: [storeId].
+   */
   const load = useCallback(() => {
     thumbsApi.references(storeId).then((r) => { setRefs(r.references); setNote(r.pinterest_note); }).catch((e) => setError(errorMessage(e)));
   }, [storeId]);
   useEffect(load, [load]);
 
+  /**
+   * تابع «add»: افزودن.
+   * ورودی: fn: () => Promise<RefRow>، key: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی fetch (نشانی پویا)؛ تغییر state: setBusy، setError، setRefs؛ خطا پرتاب می‌کند
+   * (throw).
+   */
   async function add(fn: () => Promise<RefRow>, key: string) {
     setBusy(key);
     setError(null);
@@ -79,6 +99,11 @@ export default function ReferenceBoard({
     }
   }
 
+  /**
+   * تابع «search»: جست‌وجوی.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setBusy، setResults، setResNote.
+   */
   async function search() {
     if (q.trim().length < 2) {
       setError("چیزی بنویسید؛ مثلاً «film noir» یا «sport poster».");
@@ -97,6 +122,12 @@ export default function ReferenceBoard({
     }
   }
 
+  /**
+   * تابع «remove»: حذف.
+   * ورودی: id: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setRefs، setError.
+   */
   async function remove(id: string) {
     try {
       await thumbsApi.refRemove(storeId, id);

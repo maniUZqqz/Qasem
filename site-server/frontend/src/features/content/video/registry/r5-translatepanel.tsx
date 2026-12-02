@@ -1,3 +1,11 @@
+/**
+ * پنجرهٔ ترجمهٔ زیرنویس تایم‌لاین.
+ * نمادهای اصلی: TranslatePanel().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/video/api.ts،
+ * features/content/video/manual/r5translate.ts، features/content/video/registry/types.ts.
+ * استفاده می‌شود در: features/content/video/registry/r4-panels.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import { api, errorMessage } from "../../../../api/client";
@@ -19,6 +27,12 @@ export function TranslatePanel({ api: ws }: PanelProps) {
   const stop = useRef(false);
   useEffect(() => () => { stop.current = true; }, []);
 
+  /**
+   * تابع «run»: اجرای.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /jobs/{…}/؛ تغییر state: setBusy، setError، setLabel؛ زمان‌بندی
+   * (setTimeout).
+   */
   const run = async () => {
     const batch = lines.slice(0, MAX_LINES);
     if (!batch.length) return;

@@ -1,7 +1,21 @@
+/**
+ * فرمِ سبکِ برند (رنگ، قلم، لوگو) برای طراحِ خودکار.
+ * نمادهای اصلی: default BrandForm().
+ * وابسته به: features/content/photo/api.ts، features/content/photo/designer/brandApi.ts،
+ * ./designer.css.
+ * استفاده می‌شود در: features/content/photo/designer/BatchPanel.tsx،
+ * features/content/photo/designer/DesignerPanel.tsx،
+ * features/content/photo/designer/EditorSettings.tsx.
+ */
+
 import type { Asset, FontInfo } from "../api";
 import { Brand, POSITION_FA } from "./brandApi";
 import "./designer.css";
 
+/**
+ * ورودی‌های (props) کامپوننت «HEX».
+ * فیلدها (7): value، onChange، fonts، assets، hasStoreLogo، positions، tid?.
+ */
 type Props = {
   value: Brand;
   onChange: (b: Brand) => void;
@@ -17,7 +31,17 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 
 /** فرمِ «سبکِ برند»: رنگ‌ها، فونت‌ها، لوگو (جا و اندازه) و جملهٔ لحن. هم در تنظیمات و هم برای تغییرِ یک طراحی. */
 export default function BrandForm({ value, onChange, fonts, assets, hasStoreLogo, positions, tid = "brand" }: Props) {
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: p: Partial<Brand>.
+   * خروجی: نتیجهٔ onChange().
+   */
   const set = (p: Partial<Brand>) => onChange({ ...value, ...p });
+  /**
+   * تابع «setLogo»: تنظیمِ logo.
+   * ورودی: p: Partial<Brand["logo"]>.
+   * خروجی: نتیجهٔ onChange().
+   */
   const setLogo = (p: Partial<Brand["logo"]>) => onChange({ ...value, logo: { ...value.logo, ...p } });
   const sizeAuto = !value.logo.size;
   return (

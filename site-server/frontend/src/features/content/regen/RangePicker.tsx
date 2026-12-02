@@ -1,3 +1,10 @@
+/**
+ * انتخابِ بازه روی نوارِ کوچک‌نمایی و شکلِ موج.
+ * نمادهای اصلی: default RangePicker().
+ * وابسته به: features/content/regen/api.ts، features/content/regen/Waveform.tsx.
+ * استفاده می‌شود در: features/content/regen/PieceRegenPage.tsx.
+ */
+
 import { useRef } from "react";
 
 import type { Waveform as Wave } from "./api";
@@ -40,8 +47,18 @@ export default function RangePicker({
   const bar = useRef<HTMLDivElement>(null);
   const drag = useRef<{ mode: "start" | "end" | "move"; grab: number; s: number; e: number } | null>(null);
   const last = frames - 1;
+  /**
+   * تابع «pct»: درصد.
+   * ورودی: f: number.
+   * خروجی: string.
+   */
   const pct = (f: number) => `${(f / frames) * 100}%`;
 
+  /**
+   * تابع «frameAt»: at فریم.
+   * ورودی: clientX: number.
+   * خروجی: number.
+   */
   function frameAt(clientX: number): number {
     const r = bar.current?.getBoundingClientRect();
     if (!r || r.width <= 0) return 0;
@@ -49,6 +66,11 @@ export default function RangePicker({
     return Math.max(0, Math.min(last, Math.round(x * frames - 0.5)));
   }
 
+  /**
+   * تابع «clampRange»: محدودسازیِ بازه.
+   * ورودی: s: number، e: number، moving: "start" | "end" | "move".
+   * خروجی: [number, number].
+   */
   function clampRange(s: number, e: number, moving: "start" | "end" | "move"): [number, number] {
     s = Math.max(0, Math.min(last, s));
     e = Math.max(0, Math.min(last, e));
@@ -66,6 +88,11 @@ export default function RangePicker({
     return [s, e];
   }
 
+  /**
+   * تابع «down»: down.
+   * ورودی: mode: "start" | "end" | "move"، ev: React.PointerEvent.
+   * خروجی: بدون مقدار.
+   */
   function down(mode: "start" | "end" | "move", ev: React.PointerEvent) {
     ev.stopPropagation();
     (ev.target as HTMLElement).setPointerCapture(ev.pointerId);
@@ -73,6 +100,11 @@ export default function RangePicker({
     drag.current = { mode, grab: frameAt(ev.clientX), s: start, e: end };
   }
 
+  /**
+   * تابع «move»: جابه‌جایی.
+   * ورودی: ev: React.PointerEvent.
+   * خروجی: بدون مقدار.
+   */
   function move(ev: React.PointerEvent) {
     const d = drag.current;
     if (!d) return;
@@ -93,10 +125,19 @@ export default function RangePicker({
     }
   }
 
+  /**
+   * تابع «up»: up.
+   * خروجی: بدون مقدار.
+   */
   function up() {
     drag.current = null;
   }
 
+  /**
+   * تابع «handle»: مدیریت.
+   * ورودی: which: "start" | "end".
+   * خروجی: JSX.
+   */
   const handle = (which: "start" | "end") => {
     const on = active === which;
     return (

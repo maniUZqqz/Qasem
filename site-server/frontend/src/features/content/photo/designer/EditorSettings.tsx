@@ -1,3 +1,12 @@
+/**
+ * «تنظیماتِ ادیتور عکس»: پیش‌فرضِ کمکِ هوش مصنوعی و سبکِ برند.
+ * نمادهای اصلی: default EditorSettings().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/photo/api.ts،
+ * features/content/photo/designer/api.ts، features/content/photo/designer/BrandForm.tsx و 2 فایل
+ * دیگر.
+ * استفاده می‌شود در: features/content/photo/PhotoEditorPage.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import { errorMessage } from "../../../../api/client";
@@ -42,6 +51,11 @@ export default function EditorSettings({ storeId, assets, initialTab = "ai", onC
 
   useEffect(() => {
     root.current?.focus();
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -52,6 +66,11 @@ export default function EditorSettings({ storeId, assets, initialTab = "ai", onC
     return () => window.removeEventListener("keydown", onKey, true);
   }, [onClose]);
 
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PUT (نشانی پویا)؛ تغییر state: setBusy، setErr، setSaved، setSt.
+   */
   async function save() {
     setBusy(true);
     setErr(null);

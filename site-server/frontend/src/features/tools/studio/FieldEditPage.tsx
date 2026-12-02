@@ -1,3 +1,11 @@
+/**
+ * ویرایشِ یک فیلدِ مدل.
+ * نمادهای اصلی: default FieldEditPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/studio/api.ts،
+ * features/tools/studio/common.tsx، features/tools/studio/FieldForm.tsx و 2 فایل دیگر.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -39,6 +47,13 @@ export default function FieldEditPage() {
   if (f.related_ref || f.related_model) readOnlyRows.push(["مقصد", <Mono key="t">{f.target_label}</Mono>]);
   readOnlyRows.push(["کدِ اصلی", <Mono key="c">{f.raw_code}</Mono>]);
 
+  /**
+   * تابع «save»: ذخیره.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PUT /studio/projects/{…}/fields/{…}/؛ تغییر state: setBusy، setError،
+   * setErrors؛ ناوبری (navigate).
+   */
   async function save(e: FormEvent) {
     e.preventDefault();
     setBusy(true);

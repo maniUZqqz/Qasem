@@ -1,3 +1,12 @@
+/**
+ * قابِ اصلیِ پنل: نوارِ کناری، منوی ابزارها، انتخابِ فروشگاه، عنوانِ تب و `Outlet` ِ صفحه‌ها.
+ * نمادهای اصلی: openTool()، default Layout().
+ * وابسته به: api/client.ts، features/auth/AuthContext.tsx، features/panel/FlagsContext.tsx،
+ * features/panel/PageTitle.tsx، features/panel/tabTitle.ts و 7 فایل دیگر.
+ * استفاده می‌شود در: App.tsx، features/panel/NotFoundPage.tsx،
+ * features/tools/studio/AiSettingsPage.tsx، features/tools/up3d/DashboardPage.tsx و 3 فایل دیگر.
+ */
+
 import { ReactNode, useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation, useParams } from "react-router-dom";
 
@@ -119,6 +128,12 @@ export default function Layout({ children }: { children?: ReactNode } = {}) {
     }
   });
 
+  /**
+   * تابع «toggleGroup»: تغییر وضعیتِ گروه.
+   * ورودی: group: string، next: boolean.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setGroupChoice؛ localStorage.نوشتن[nav-groups].
+   */
   const toggleGroup = (group: string, next: boolean) => {
     setGroupChoice((prev) => {
       const updated = { ...prev, [group]: next };
@@ -135,6 +150,12 @@ export default function Layout({ children }: { children?: ReactNode } = {}) {
   // کشیدن انگشت روی منو، صفحه‌ی پشتش را جابه‌جا می‌کرد.
   useEffect(() => {
     if (!open) return;
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: نتیجهٔ setOpen().
+     * اثر جانبی: تغییر state: setOpen.
+     */
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -176,6 +197,11 @@ export default function Layout({ children }: { children?: ReactNode } = {}) {
     }))
     .filter(({ items }) => items.length > 0);
 
+  /**
+   * تابع «isCurrent»: بررسیِ اینکه current برقرار است یا نه (boolean).
+   * ورودی: page: PanelPage.
+   * خروجی: boolean یا نتیجهٔ location.pathname.startsWith().
+   */
   const isCurrent = (page: PanelPage) => {
     if (page.external) return false;
     const path = pageHref(page, activeStore);
@@ -185,12 +211,23 @@ export default function Layout({ children }: { children?: ReactNode } = {}) {
   };
   const activeGroup = groups.find(({ items }) => items.some(isCurrent))?.section.title;
 
+  /**
+   * تابع «isGroupOpen»: بررسیِ اینکه بازکردنِ گروه برقرار است یا نه (boolean).
+   * ورودی: group: string، inDrawer: boolean.
+   * خروجی: boolean یا مقدارِ groupChoice[group].
+   */
   const isGroupOpen = (group: string, inDrawer: boolean) => {
     if (group === activeGroup) return true;
     if (group in groupChoice) return groupChoice[group];
     return !inDrawer;
   };
 
+  /**
+   * تابع «renderSidebar»: رندرِ sidebar.
+   * ورودی: inDrawer: boolean.
+   * خروجی: JSX.
+   * اثر جانبی: تغییر state: setActiveStore؛ localStorage.نوشتن[last-store]؛ تغییر window.location.
+   */
   const renderSidebar = (inDrawer: boolean) => (
     <aside
       className="u-glass flex h-full w-64 shrink-0 flex-col gap-0.5 overflow-y-auto overscroll-contain p-3.5"

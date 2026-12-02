@@ -7,6 +7,10 @@
 
 export type SilenceAction = "keep" | "shorten" | "cut";
 
+/**
+ * نوع داده «SilenceRow».
+ * فیلدها (11): id، start، end، len، kind، suggest، reason، before، after، action?، answered?.
+ */
 export type SilenceRow = {
   id: string;
   start: number;
@@ -21,12 +25,20 @@ export type SilenceRow = {
   answered?: boolean;
 };
 
+/**
+ * ثابت «ACTION_LABEL»: برچسبِ اقدام.
+ * کلیدها: keep، shorten، cut.
+ */
 export const ACTION_LABEL: Record<SilenceAction, string> = {
   keep: "نگه‌دار",
   shorten: "کوتاهش کن",
   cut: "ببُر",
 };
 
+/**
+ * ثابت «ACTION_HINT»: راهنماییِ اقدام.
+ * کلیدها: keep، shorten، cut.
+ */
 export const ACTION_HINT: Record<SilenceAction, string> = {
   keep: "مکثِ عمدی است؛ همان‌طور بماند",
   shorten: "کمی کوتاه شود ولی هنوز مکث حس شود",
@@ -95,6 +107,11 @@ export function momentLabel(seconds: number): string {
 /** لحظه‌های پیشنهادی برای نگاه کردن به نورِ ویدیو: اول، یک‌چهارم، وسط، سه‌چهارم و آخر؛ دور از لبه‌ها (تصویرِ سیاهِ ابتدا و انتها نیاید) و روی نیم‌ثانیه */
 export function quickMoments(duration: number): { label: string; t: number }[] {
   if (!(duration > 1)) return [];
+  /**
+   * تابع «at»: at.
+   * ورودی: f: number.
+   * خروجی: number.
+   */
   const at = (f: number) => Math.round(Math.max(0.2, Math.min(duration - 0.4, duration * f)) * 2) / 2;
   return [
     { label: "اول", t: at(0.03) },

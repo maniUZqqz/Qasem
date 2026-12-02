@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ «تصویر به کد»: اسکرین‌شات ⇒ HTML/CSSِ قابل‌ویرایش و پیش‌نویسِ صفحه در سایت‌ساز.
+ * نمادهای اصلی: default ImageToCodePage().
+ * وابسته به: api/client.ts، components/ui.tsx، features/tools/img2code/api.ts،
+ * features/tools/img2code/NewForm.tsx، features/tools/img2code/ResultView.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: App.tsx، frontend/tests/browser/img2code/entry.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 
@@ -10,6 +18,11 @@ import "./img2code.css";
 
 const POLL_MS = 2000;
 
+/**
+ * تابع «when»: when.
+ * ورودی: iso: string | null.
+ * خروجی: string.
+ */
 function when(iso: string | null): string {
   if (!iso) return "";
   try {
@@ -19,6 +32,12 @@ function when(iso: string | null): string {
   }
 }
 
+/**
+ * کامپوننت React «ActiveCard»: کارتِ فعال.
+ * ورودی‌ها (props): item، steps، onCancel.
+ * زیرکامپوننت‌ها: Card، Button.
+ * خروجی: JSX.
+ */
 function ActiveCard({ item, steps, onCancel }: { item: Item; steps: Overview["steps"]; onCancel: () => void }) {
   const shown = item.source_kind === "url" ? steps : steps.filter((s) => s.key !== "shot");
   const idx = Math.max(0, shown.findIndex((s) => s.key === item.step));
@@ -78,6 +97,13 @@ export default function ImageToCodePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * ورودی: sid: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setData، setError، setItems، setOpenId.
+   * وابسته به: [].
+   */
   const load = useCallback(
     (sid: string) => {
       setData(null);
@@ -116,6 +142,12 @@ export default function ImageToCodePage() {
     return () => window.clearInterval(timer);
   }, [activeIds, storeId]);
 
+  /**
+   * تابع «changeStore»: فروشگاهٔ تغییر.
+   * ورودی: id: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setStoreId، setParams؛ localStorage.نوشتن[last-store].
+   */
   function changeStore(id: string) {
     setStoreId(id);
     const next = new URLSearchParams(params);
@@ -129,6 +161,12 @@ export default function ImageToCodePage() {
     }
   }
 
+  /**
+   * تابع «upsert»: upsert.
+   * ورودی: item: Item.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setItems.
+   */
   function upsert(item: Item) {
     setItems((cur) => [item, ...cur.filter((x) => x.id !== item.id)]);
   }

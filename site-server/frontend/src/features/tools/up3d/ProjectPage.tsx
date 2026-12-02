@@ -1,3 +1,12 @@
+/**
+ * ویرایشگرِ پروژهٔ سه‌بعدی: جریانِ راهنمای پنج‌گامه.
+ * نمادهای اصلی: default ProjectPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/up3d/api.ts،
+ * features/tools/up3d/editor/BottomPanels.tsx، features/tools/up3d/editor/Inspector.tsx و 10 فایل
+ * دیگر.
+ * استفاده می‌شود در: features/tools/up3d/index.tsx.
+ */
+
 import { MutableRefObject, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -35,6 +44,13 @@ type TabAdv = "code" | "versions";
 function useStateRef<T>(init: T): [T, (v: T) => void, MutableRefObject<T>] {
   const [v, setV] = useState(init);
   const ref = useRef(init);
+  /**
+   * تابعِ پایدار (useCallback) «set»: تنظیم.
+   * ورودی: x: T.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setV.
+   * وابسته به: [].
+   */
   const set = useCallback((x: T) => {
     ref.current = x;
     setV(x);
@@ -42,6 +58,16 @@ function useStateRef<T>(init: T): [T, (v: T) => void, MutableRefObject<T>] {
   return [v, set, ref];
 }
 
+/**
+ * کامپوننت React «ProjectPage»: صفحهٔ پروژه.
+ * بدونِ props.
+ * هوک‌ها: useState×13، useRef×5، useCallback×2، useEffect×3؛ هوک‌های دیگر: useParams، useToast،
+ * useCatalog، useStatus، useStateRef و 1 مورد دیگر.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Badge، Link، Button، JobSteps، Muted، Section و 22 مورد دیگر.
+ * اثر جانبی: زمان‌بندی (setTimeout)؛ دسترسی به DOM؛ ثبت شنونده (addEventListener)؛ حذف شنونده؛ خطا
+ * پرتاب می‌کند (throw).
+ * خروجی: JSX.
+ */
 export default function ProjectPage() {
   const { id } = useParams<{ id: string }>();
   const pid = Number(id);
@@ -74,6 +100,13 @@ export default function ProjectPage() {
   const [est, setEst] = useState<Record<string, Estimate>>({});
 
   // ───────── وارسیِ زنده
+  /**
+   * تابعِ پایدار (useCallback) «scheduleValidate»: زمان‌بندیِ validate.
+   * ورودی: next: SceneDoc.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setIssues؛ زمان‌بندی (setTimeout).
+   * وابسته به: [].
+   */
   const scheduleValidate = useCallback((next: SceneDoc) => {
     window.clearTimeout(vTimer.current);
     vTimer.current = window.setTimeout(async () => {
@@ -88,6 +121,13 @@ export default function ProjectPage() {
   useEffect(() => () => window.clearTimeout(vTimer.current), []);
 
   // ───────── بار کردن
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * ورودی: force: boolean.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setProj، setError، setDoc، setLoadedVersion و 4 مورد دیگر.
+   * وابسته به: [pid, setProj, setDoc, setLoadedVersion, setDirty, dirtyRef….
+   */
   const load = useCallback(
     async (force: boolean) => {
       try {
@@ -123,16 +163,33 @@ export default function ProjectPage() {
   }, [cat, proj, profile]);
 
   // ───────── تغییرِ سند (با تاریخچه)
+  /**
+   * تابع «pushHistory»: افزودنِ تاریخچه.
+   * ورودی: cur: SceneDoc.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setHistLen.
+   */
   const pushHistory = (cur: SceneDoc) => {
     historyRef.current.push(JSON.stringify(cur));
     if (historyRef.current.length > 60) historyRef.current.shift();
     setHistLen(historyRef.current.length);
   };
+  /**
+   * تابع «replaceDoc»: جایگزینیِ سند.
+   * ورودی: next: SceneDoc.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDoc، setDirty.
+   */
   const replaceDoc = (next: SceneDoc) => {
     setDoc(next);
     setDirty(true);
     scheduleValidate(next);
   };
+  /**
+   * تابع «change»: تغییر.
+   * ورودی: fn: (d: SceneDoc) => void.
+   * خروجی: بدون مقدار.
+   */
   const change = (fn: (d: SceneDoc) => void) => {
     const cur = docRef.current;
     if (!cur) return;
@@ -141,6 +198,12 @@ export default function ProjectPage() {
     fn(next);
     replaceDoc(next);
   };
+  /**
+   * تابع «changeItem»: آیتمِ تغییر.
+   * ورودی: track: Track، idx: number، fn: (it: Item, d: SceneDoc) => void.
+   * خروجی: نتیجهٔ change().
+   * اثر جانبی: تغییر state: setSel.
+   */
   const changeItem = (track: Track, idx: number, fn: (it: Item, d: SceneDoc) => void) =>
     change((d) => {
       const it = d[track][idx];
@@ -149,6 +212,11 @@ export default function ProjectPage() {
       sortTrack(d[track]);
       setSel({ track, idx: d[track].indexOf(it) });
     });
+  /**
+   * تابع «undo»: بازگردانی.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setHistLen.
+   */
   const undo = () => {
     const h = historyRef.current;
     if (!h.length) return;
@@ -161,6 +229,12 @@ export default function ProjectPage() {
     setSel(s);
     window.setTimeout(() => document.getElementById("u3d-inspector")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
   };
+  /**
+   * تابع «addItem»: افزودنِ آیتم.
+   * ورودی: track: Track، goTo = false.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSel.
+   */
   const addItem = (track: Track, goTo = false) => {
     if (!cat || !docRef.current) return;
     const t = Math.round(playhead * 20) / 20;
@@ -173,6 +247,11 @@ export default function ProjectPage() {
       else setSel(s);
     });
   };
+  /**
+   * تابع «deleteSel»: حذفِ انتخاب.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSel.
+   */
   const deleteSel = () => {
     if (!sel) return;
     change((d) => void d[sel.track].splice(sel.idx, 1));
@@ -180,6 +259,12 @@ export default function ProjectPage() {
   };
 
   // ───────── ذخیره / ترمیم
+  /**
+   * تابع «save»: ذخیره.
+   * ورودی: repair: boolean.
+   * خروجی: Promise ⇐ Promise<boolean>.
+   * اثر جانبی: تغییر state: setDoc، setLoadedVersion، setIssues، setDirty.
+   */
   const save = async (repair: boolean): Promise<boolean> => {
     const cur = docRef.current;
     if (!cur) return false;
@@ -206,6 +291,11 @@ export default function ProjectPage() {
   deleteRef.current = deleteSel;
 
   // ───────── کارها (همان اکشن‌های preview/render/export/contact ِ API)
+  /**
+   * تابع «startJob»: شروعِ کار.
+   * ورودی: kind: JobKind، body: Record<string, unknown>، estimate?: Estimate.
+   * خروجی: Promise.
+   */
   const startJob = async (kind: JobKind, body: Record<string, unknown>, estimate?: Estimate) => {
     if (dirtyRef.current && !(await save(false))) return;
     if (!projRef.current?.valid) {
@@ -220,6 +310,11 @@ export default function ProjectPage() {
       toast(errMsg(e), true);
     }
   };
+  /**
+   * تابع «render»: رندر.
+   * ورودی: prof: string، allowCpu: boolean، q: QualityOverride | null.
+   * خروجی: بدون مقدار.
+   */
   const render = (prof: string, allowCpu: boolean, q: QualityOverride | null) =>
     void startJob("render", { profile: prof, ...(allowCpu ? { allow_cpu: true } : {}), ...(hasQuality(q) ? { quality: q } : {}) }, allowCpu ? undefined : est[prof]);
   // کارگرِ آماده ⇒ همان لحظه؛ وگرنه کار در صفِ ماندگار می‌ماند و با روشن‌شدنِ سرورِ پردازش خودش اجرا می‌شود
@@ -229,6 +324,11 @@ export default function ProjectPage() {
     if (!e) return;
     render(profile, false, quality);
   };
+  /**
+   * تابع «cancelJob»: لغوی کار.
+   * ورودی: jid: number.
+   * خروجی: Promise.
+   */
   const cancelJob = async (jid: number) => {
     try {
       await up3d.cancelJob(jid);
@@ -237,6 +337,11 @@ export default function ProjectPage() {
       toast(errMsg(e), true);
     }
   };
+  /**
+   * تابع «allowCpu»: بررسیِ اینکه cpu برقرار است یا نه (boolean).
+   * ورودی: jid: number.
+   * خروجی: Promise.
+   */
   const allowCpu = async (jid: number) => {
     try {
       const j = await up3d.allowCpu(jid);
@@ -248,6 +353,12 @@ export default function ProjectPage() {
   };
 
   // ───────── هوشِ مصنوعی
+  /**
+   * تابع «aiEdit»: ویرایشِ هوش مصنوعی.
+   * ورودی: ins: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setAiBusy، setAiOut.
+   */
   const aiEdit = async (ins: string) => {
     if (dirtyRef.current && !(await save(false))) return;
     setAiBusy(true);
@@ -262,6 +373,10 @@ export default function ProjectPage() {
       setAiBusy(false);
     }
   };
+  /**
+   * تابع «replan»: replan.
+   * خروجی: Promise.
+   */
   const replan = async () => {
     if (!window.confirm("برنامه از اول با هوشِ مصنوعی نوشته شود؟ (نسخهٔ فعلی در «نسخه‌ها» می‌ماند)")) return;
     try {
@@ -274,6 +389,11 @@ export default function ProjectPage() {
   };
 
   // ───────── نسخه‌ها و JSON
+  /**
+   * تابع «restore»: بازیابی.
+   * ورودی: n: number.
+   * خروجی: Promise.
+   */
   const restore = async (n: number) => {
     try {
       const r = await up3d.scene(pid, n);
@@ -285,6 +405,12 @@ export default function ProjectPage() {
       toast(errMsg(e), true);
     }
   };
+  /**
+   * تابع «applyJson»: اعمالِ JSON.
+   * ورودی: text: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: خطا پرتاب می‌کند (throw).
+   */
   const applyJson = (text: string) => {
     try {
       const d = JSON.parse(text) as SceneDoc;
@@ -295,6 +421,11 @@ export default function ProjectPage() {
       toast(`JSON نامعتبر: ${e instanceof Error ? e.message : String(e)}`, true);
     }
   };
+  /**
+   * تابع «upload»: آپلود.
+   * ورودی: file: File.
+   * خروجی: Promise ⇐ Promise<UploadResult | null>.
+   */
   const upload = async (file: File): Promise<UploadResult | null> => {
     try {
       const r = await up3d.upload(file);
@@ -308,6 +439,11 @@ export default function ProjectPage() {
 
   // ───────── میان‌برها و هشدارِ خروج
   useEffect(() => {
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const onKey = (e: KeyboardEvent) => {
       const tag = (document.activeElement?.tagName || "").toUpperCase();
       if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
@@ -324,6 +460,11 @@ export default function ProjectPage() {
         e.preventDefault();
       }
     };
+    /**
+     * رویدادگردان «onUnload»: رویدادِ unload.
+     * ورودی: e: BeforeUnloadEvent.
+     * خروجی: بدون مقدار.
+     */
     const onUnload = (e: BeforeUnloadEvent) => {
       if (dirtyRef.current) {
         e.preventDefault();

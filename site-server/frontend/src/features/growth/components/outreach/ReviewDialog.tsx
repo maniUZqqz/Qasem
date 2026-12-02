@@ -1,3 +1,11 @@
+/**
+ * پنجرهٔ بازبینیِ یک قلم: پیامِ دقیق + اجرای آزمایشی.
+ * نمادهای اصلی: default ReviewDialog().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/format.ts، features/growth/outreach/api.ts و 7 فایل دیگر.
+ * استفاده می‌شود در: features/growth/components/outreach/ItemsPanel.tsx.
+ */
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -73,6 +81,11 @@ export default function ReviewDialog({
   const dirty = !!item && (text !== item.rendered_text || subject !== item.subject);
   const wasApproved = item?.status === "approved";
 
+  /**
+   * تابع «saveText»: ذخیرهٔ متن.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setFlash.
+   */
   const saveText = async () => {
     if (!item) return;
     const updated = await save.run(() => g.patch<OutreachItem>(`/outreach/campaigns/${campaignId}/items/${item.id}/`, { rendered_text: text, subject }));
@@ -87,6 +100,11 @@ export default function ReviewDialog({
     }
   };
 
+  /**
+   * تابع «doRerender»: do rerender.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setAskRerender، setFlash.
+   */
   const doRerender = async () => {
     if (!item) return;
     const updated = await rerender.run(() => g.post<OutreachItem>(`/outreach/campaigns/${campaignId}/items/${item.id}/rerender/`));
@@ -98,6 +116,11 @@ export default function ReviewDialog({
     }
   };
 
+  /**
+   * تابع «doApprove»: do approve.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setFlash.
+   */
   const doApprove = async () => {
     if (!item) return;
     const result = await approve.run(() => g.post<ApproveResult>(`/outreach/campaigns/${campaignId}/approve/`, { item_ids: [item.id] }));
@@ -111,6 +134,11 @@ export default function ReviewDialog({
     );
   };
 
+  /**
+   * تابع «doRevoke»: do revoke.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setFlash.
+   */
   const doRevoke = async () => {
     if (!item) return;
     const result = await approve.run(() => g.post(`/outreach/campaigns/${campaignId}/revoke/`, { item_ids: [item.id] }));

@@ -1,3 +1,12 @@
+/**
+ * تنظیماتِ صحنه (محیط و نور، بازیگران، محصول‌ها، صدا) تکه‌تکه.
+ * نمادهای اصلی: SceneBasics()، EnvironmentLighting()، ActorsEditor()، ProductsEditor()،
+ * AudioSettings()، default SceneSettings().
+ * وابسته به: components/ui.tsx، features/tools/up3d/api.ts، features/tools/up3d/types.ts،
+ * features/tools/up3d/editor/fields.tsx، features/tools/up3d/editor/ParamInputs.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: features/tools/up3d/ProjectPage.tsx.
+ */
+
 import { Field, Select } from "../../../../components/ui";
 import { label } from "../api";
 import type { Catalog, SceneDoc, UploadResult } from "../types";
@@ -18,6 +27,12 @@ import { byId } from "./model";
 type Base = { cat: Catalog; doc: SceneDoc; change: (fn: (d: SceneDoc) => void) => void };
 type WithUpload = Base & { upload: (file: File) => Promise<UploadResult | null> };
 
+/**
+ * کامپوننت React «SceneBasics»: basics صحنه.
+ * ورودی‌ها (props): doc، change.
+ * زیرکامپوننت‌ها: Field، DraftNumber، Select، DraftInput.
+ * خروجی: JSX.
+ */
 export function SceneBasics({ doc, change }: Base) {
   return (
     <div className="space-y-2">
@@ -56,6 +71,12 @@ export function SceneBasics({ doc, change }: Base) {
   );
 }
 
+/**
+ * کامپوننت React «EnvironmentLighting»: lighting محیط.
+ * ورودی‌ها (props): cat، doc، change.
+ * زیرکامپوننت‌ها: Field، Select، Details، ParamInputs.
+ * خروجی: JSX.
+ */
 export function EnvironmentLighting({ cat, doc, change }: Base) {
   const env = byId(cat, "environment", doc.environment.id);
   const light = byId(cat, "lighting", doc.lighting.id);
@@ -122,6 +143,12 @@ export function EnvironmentLighting({ cat, doc, change }: Base) {
   );
 }
 
+/**
+ * کامپوننت React «ActorsEditor»: ویرایشگرِ actors.
+ * ورودی‌ها (props): cat، doc، change.
+ * زیرکامپوننت‌ها: SubCard، Field، Select، Details، ParamInputs.
+ * خروجی: JSX.
+ */
 export function ActorsEditor({ cat, doc, change }: Base) {
   const env = byId(cat, "environment", doc.environment.id);
   const marks = Object.keys(env?.marks || {});
@@ -181,6 +208,12 @@ export function ActorsEditor({ cat, doc, change }: Base) {
   );
 }
 
+/**
+ * کامپوننت React «ProductsEditor»: ویرایشگرِ products.
+ * ورودی‌ها (props): cat، doc، change، upload.
+ * زیرکامپوننت‌ها: SubCard، Field، DraftInput، Select، Details، ParamInputs.
+ * خروجی: JSX.
+ */
 export function ProductsEditor({ cat, doc, change, upload }: WithUpload) {
   const env = byId(cat, "environment", doc.environment.id);
   const surfaces = Object.keys(env?.surfaces || {});
@@ -241,6 +274,12 @@ export function ProductsEditor({ cat, doc, change, upload }: WithUpload) {
   );
 }
 
+/**
+ * کامپوننت React «AudioSettings»: تنظیماتِ صدا.
+ * ورودی‌ها (props): doc، change، upload.
+ * زیرکامپوننت‌ها: Field، DraftRange.
+ * خروجی: JSX.
+ */
 export function AudioSettings({ doc, change, upload }: Omit<WithUpload, "cat">) {
   return (
     <div className="space-y-2">

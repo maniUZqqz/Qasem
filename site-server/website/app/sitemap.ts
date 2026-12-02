@@ -1,3 +1,11 @@
+/**
+ * نقشهٔ سایت با اولویتِ صفحه‌ها (فارسی/انگلیسی).
+ * نمادهای اصلی: default sitemap().
+ * وابسته به: lib/blog.ts، lib/content.ts، lib/i18n.ts، lib/tools/meta.ts، lib/legal.ts و 3 فایل
+ * دیگر.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import type { MetadataRoute } from "next";
 
 import { getCategories, getPosts, getTags } from "@/lib/blog";
@@ -49,6 +57,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     resources.some((r) => r.kind === k),
   );
 
+  /**
+   * تابع «entry»: ورودی.
+   * ورودی: locale: Locale، path: string، priority: number، changeFrequency?: "weekly" | "monthly" |
+   * "yearly".
+   * خروجی: شیء {url, lastModified, changeFrequency, priority}.
+   */
   const entry = (
     locale: Locale,
     path: string,

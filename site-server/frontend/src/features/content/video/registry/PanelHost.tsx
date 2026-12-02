@@ -1,8 +1,19 @@
+/**
+ * میزبانِ پنجره‌های شناورِ ناقفل (تاریخچه، ویرایشگرِ میان‌برها، …).
+ * نمادهای اصلی: default PanelHost().
+ * وابسته به: features/content/video/registry/types.ts، ./registry.css.
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import { PanelDef, WorkspaceApi } from "./types";
 import "./registry.css";
 
+/**
+ * ورودی‌های (props) کامپوننت «PanelHost».
+ * فیلدها (4): panels، active، api، onClose.
+ */
 type Props = {
   panels: PanelDef[];
   active: { id: string; props?: Record<string, unknown> } | null;

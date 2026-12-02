@@ -1,3 +1,11 @@
+/**
+ * پنجرهٔ فهرستِ نشانگرها (نام، رنگ، نوع، زمان).
+ * نمادهای اصلی: default MarkersPanel().
+ * وابسته به: components/ui.tsx، features/content/video/manual/model.ts،
+ * features/content/video/manual/r4ops.ts، features/content/video/registry/types.ts.
+ * استفاده می‌شود در: features/content/video/registry/r4-panels.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import { fa } from "../../../../components/ui";
@@ -8,6 +16,12 @@ import type { PanelProps } from "./types";
 const COLORS = ["#facc15", "#f87171", "#fb923c", "#34d399", "#38bdf8", "#a78bfa"];
 const KIND_FA: Record<Marker["kind"], string> = { marker: "نشانگر", chapter: "فصل", beat: "ضرب" };
 
+/**
+ * کامپوننت React «Row»: ردیف.
+ * ورودی‌ها (props): m، onSeek، onChange، onDelete.
+ * هوک‌ها: useState×2، useEffect×1.
+ * خروجی: JSX.
+ */
 function Row({ m, onSeek, onChange, onDelete }: { m: Marker; onSeek: () => void; onChange: (patch: Partial<Marker>) => void; onDelete: () => void }) {
   const [label, setLabel] = useState(m.label);
   const [time, setTime] = useState<string | null>(null);
@@ -37,6 +51,11 @@ function Row({ m, onSeek, onChange, onDelete }: { m: Marker; onSeek: () => void;
 /** فهرستِ نشانگرها: نام، رنگ، نوع و زمانِ هر کدام را ویرایش کنید؛ روی زمان بزنید تا سرِ پخش بپرد. */
 export default function MarkersPanel({ api }: PanelProps) {
   const ms = [...(api.project.markers ?? [])].sort((a, b) => a.t - b.t);
+  /**
+   * تابع «patch»: اصلاح.
+   * ورودی: id: string، p: Partial<Marker>.
+   * خروجی: نتیجهٔ api.apply().
+   */
   const patch = (id: string, p: Partial<Marker>) => api.apply("ویرایشِ نشانگر", (pr) => ({ ...pr, markers: (pr.markers ?? []).map((m) => (m.id === id ? { ...m, ...p, t: Math.max(0, p.t ?? m.t) } : m)).sort((a, b) => a.t - b.t) }));
   const box = useRef<HTMLUListElement>(null);
   return (

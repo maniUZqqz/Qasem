@@ -1,3 +1,11 @@
+/**
+ * «داشبوردِ جذب مشتری»: همهٔ عددها شمارشِ دیتابیس‌اند (`GET /growth/dashboard/`).
+ * نمادهای اصلی: default DashboardPage().
+ * وابسته به: components/Icon.tsx، components/charts.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/components/dashboard/Bars.tsx و 4 فایل دیگر.
+ * استفاده می‌شود در: features/growth/index.tsx.
+ */
+
 import { Link } from "react-router-dom";
 
 import Icon from "../../../components/Icon";
@@ -10,6 +18,11 @@ import { JobBadge, LoadState } from "../components/bits";
 import { faAgo, faDateTime, num } from "../format";
 import type { Dashboard } from "../types";
 
+/**
+ * تابع «pct»: درصد.
+ * ورودی: part: number، total: number.
+ * خروجی: string یا مقدارِ undefined.
+ */
 const pct = (part: number, total: number) => (total > 0 ? `${fa(Math.round((part * 100) / total))}٪ از لیدها` : undefined);
 
 /** «داشبورد جذب مشتری»: every number is a count from the database (GET /growth/dashboard/). */
@@ -50,6 +63,13 @@ export default function DashboardPage() {
   );
 }
 
+/**
+ * کامپوننت React «Body»: بدنه.
+ * ورودی‌ها (props): data.
+ * زیرکامپوننت‌ها: Card، EmptyState، Link، Button، StatRow، StatTile، ExtraBlocks، DailyBarChart و 5
+ * مورد دیگر.
+ * خروجی: JSX.
+ */
 function Body({ data }: { data: Dashboard }) {
   const t = data.totals;
   const nothingYet = t.leads === 0 && t.archived === 0;

@@ -1,3 +1,6 @@
+# NMarketing — هماهنگ‌کنندهٔ ویدیوی سه‌بعدی (`manage.py up3d_orchestrator`): برنامه‌ریزی، پیش‌پردازش، کنترلِ کیفیت و مونتاژِ کارها.
+# رندرِ واقعی را کارگرها انجام می‌دهند (nm-up3d-worker و کارگرهای GPU).
+# نصب: deploy/nm/install.sh.
 [Unit]
 Description=NMarketing 3D orchestrator (planning, prep, QC, assembly)
 After=network.target nm-web.service

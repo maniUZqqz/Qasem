@@ -1,4 +1,10 @@
 /**
+ * متنِ صفحهٔ قیمت‌گذاری.
+ * نمادهای اصلی: COPY.
+ * استفاده می‌شود در: app/[locale]/pricing/page.tsx.
+ */
+
+/**
  * Pricing page wording.
  *
  * Kept beside the page rather than in the global dictionary because none of it

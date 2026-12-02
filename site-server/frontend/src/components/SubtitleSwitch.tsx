@@ -1,3 +1,10 @@
+/**
+ * کلیدِ سه‌حالتهٔ زیرنویس (طبقِ تصمیمِ فروشگاه / روشن / خاموش) با نمایشِ پاسخِ مؤثر کنارِ کنترل.
+ * نمادهای اصلی: default SubtitleSwitch().
+ * وابسته به: components/ui.tsx.
+ * استفاده می‌شود در: features/content/SubtitleMusicPanel.tsx، features/content/VideoEditorPage.tsx.
+ */
+
 import { Badge, Select } from "./ui";
 
 /**

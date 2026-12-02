@@ -1,3 +1,11 @@
+/**
+ * ویرایشگرِ شخصیتِ برند: بدنِ پارامتری که سرور به SVG می‌کشد + لایه‌های برداریِ دستی روی آن.
+ * نمادهای اصلی: pathD()، default CharacterEditor().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/photo/pro/shapesLib.ts،
+ * features/brandchar/api.ts، features/brandchar/common.tsx.
+ * استفاده می‌شود در: features/brandchar/StudioPage.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as RPointerEvent } from "react";
 import { useNavigate } from "react-router-dom";
@@ -16,21 +24,55 @@ import { Chips, ColourField, Section, useNotice } from "./common";
 
 type Mat = [number, number, number, number, number, number];
 const IDENT: Mat = [1, 0, 0, 1, 0, 0];
+
+/**
+ * تابع «mapply»: mapply.
+ * ورودی: m: Mat، x: number، y: number.
+ * خروجی: [number, number].
+ */
 const mapply = (m: Mat, x: number, y: number): [number, number] => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+
+/**
+ * تابع «minv»: minv.
+ * ورودی: m: Mat.
+ * خروجی: Mat.
+ */
 function minv(m: Mat): Mat {
   const det = m[0] * m[3] - m[1] * m[2];
   if (Math.abs(det) < 1e-9) return IDENT;
   const a = m[3] / det, b = -m[1] / det, c = -m[2] / det, d = m[0] / det;
   return [a, b, c, d, -(a * m[4] + c * m[5]), -(b * m[4] + d * m[5])];
 }
+
+/**
+ * تابع «r2»: r2.
+ * ورودی: v: number.
+ * خروجی: number.
+ */
 const r2 = (v: number) => Math.round(v * 100) / 100;
+
+/**
+ * تابع «uid»: شناسهٔ یکتا.
+ * خروجی: string.
+ */
 const uid = () => "l" + Math.random().toString(36).slice(2, 8);
+
+/**
+ * تابع «clamp»: محدودسازی.
+ * ورودی: v: number، a: number، b: number.
+ * خروجی: نتیجهٔ Math.max().
+ */
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** مسیرِ واحد ⇒ d ِ SVG؛ همان قراردادِ backend/engine/vector.from_unit_path (جعبهٔ واحد، دستگیره = کسری از جعبه). */
 export function pathD(p: UnitPath, w: number, h: number): string {
   const pts = p.pts;
   if (pts.length < 2) return "";
+  /**
+   * تابع «P»: p.
+   * ورودی: x: number، y: number.
+   * خروجی: string.
+   */
   const P = (x: number, y: number) => `${r2((x - 0.5) * w)} ${r2((y - 0.5) * h)}`;
   let d = `M${P(pts[0].x, pts[0].y)}`;
   const closed = p.closed && pts.length > 2;
@@ -47,6 +89,11 @@ export function pathD(p: UnitPath, w: number, h: number): string {
   return closed ? d + " Z" : d;
 }
 
+/**
+ * تابع «layerShape»: شکلِ لایه.
+ * ورودی: l: Layer.
+ * خروجی: JSX.Element | null.
+ */
 function layerShape(l: Layer): JSX.Element | null {
   const { w, h } = l.box;
   const common = { fill: l.shape === "line" ? "none" : l.fill ?? "none", stroke: l.stroke ?? (l.shape === "line" ? l.fill ?? "#000" : "none"), strokeWidth: l.sw || (l.shape === "line" ? 6 : 0), opacity: l.opacity, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -57,10 +104,20 @@ function layerShape(l: Layer): JSX.Element | null {
   return null;
 }
 
+/**
+ * تابع «layerTransform»: تبدیلِ لایه.
+ * ورودی: l: Layer.
+ * خروجی: string.
+ */
 function layerTransform(l: Layer): string {
   return `translate(${l.box.cx} ${l.box.cy}) rotate(${l.box.rot})${l.flip_x ? " scale(-1 1)" : ""}`;
 }
 
+/**
+ * تابع «matStr»: mat رشته.
+ * ورودی: m: Mat.
+ * خروجی: string.
+ */
 const matStr = (m: Mat) => `matrix(${m.join(" ")})`;
 
 type Tool = "select" | "rect" | "ellipse" | "line" | "pen" | `shape:${string}`;
@@ -72,6 +129,16 @@ const THRESH = 6;
 
 type Pen = { pts: PathPt[]; anchor: Anchor; dragging: boolean } | null;
 
+/**
+ * کامپوننت React «CharacterEditor»: ویرایشگرِ شخصیت.
+ * ورودی‌ها (props): id، ch، ov، onSaved، onReload.
+ * هوک‌ها: useState×19، useRef×4، useMemo×5، useEffect×4، useCallback×3؛ هوک‌های دیگر: useNavigate،
+ * useNotice.
+ * زیرکامپوننت‌ها: Select، Spinner، Badge، ErrorBox، Alert، Button، Section، Chips و 3 مورد دیگر.
+ * اثر جانبی: فراخوانی PATCH (نشانی پویا)؛ زمان‌بندی (setTimeout)؛ ثبت شنونده (addEventListener)؛ حذف
+ * شنونده؛ ناوبری (navigate).
+ * خروجی: JSX.
+ */
 export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id: string; ch: Character; ov: Overview; onSaved: (c: Character) => void; onReload: () => Promise<void> }) {
   const nav = useNavigate();
   const [doc, setDoc] = useState<CharDoc>(ch.doc);
@@ -123,6 +190,13 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
   const sel = doc.layers.find((l) => l.id === selId) ?? null;
 
   // ───────────── تاریخچه
+  /**
+   * تابعِ پایدار (useCallback) «commit»: ثبت.
+   * ورودی: next: CharDoc، from?: CharDoc.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDoc.
+   * وابسته به: [].
+   */
   const commit = useCallback((next: CharDoc, from?: CharDoc) => {
     const prev = from ?? docRef.current;
     if (JSON.stringify(prev) === JSON.stringify(next)) return;
@@ -131,6 +205,12 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
     setDoc(next);
     bump((n) => n + 1);
   }, []);
+  /**
+   * تابعِ پایدار (useCallback) «undo»: بازگردانی.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDoc.
+   * وابسته به: [].
+   */
   const undo = useCallback(() => {
     const h = hist.current;
     if (!h.past.length) return;
@@ -140,6 +220,12 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
     setDoc(prev);
     bump((n) => n + 1);
   }, []);
+  /**
+   * تابعِ پایدار (useCallback) «redo»: تکرار.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDoc.
+   * وابسته به: [].
+   */
   const redo = useCallback(() => {
     const h = hist.current;
     if (!h.future.length) return;
@@ -195,12 +281,22 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
   }, [base]);
   const anchors = useMemo(() => {
     const a = base?.anchors;
+    /**
+     * تابع «get»: دریافت.
+     * ورودی: k: Anchor.
+     * خروجی: Mat.
+     */
     const get = (k: Anchor): Mat => (a && a[k] && a[k].length === 6 ? (a[k] as Mat) : IDENT);
     return { world: get("world"), head: get("head"), body: get("body"), hand: get("hand") } as Record<Anchor, Mat>;
   }, [base]);
   const vb = base && base.view && base.view.length === 4 ? base.view : [0, 0, 600, 900];
 
   // ───────────── نقطه‌ها
+  /**
+   * تابع «toLocal»: local to.
+   * ورودی: e: { clientX: number; clientY: numbe…، a: Anchor.
+   * خروجی: [number, number].
+   */
   const toLocal = (e: { clientX: number; clientY: number }, a: Anchor): [number, number] => {
     const svg = svgRef.current;
     if (!svg) return [0, 0];
@@ -210,6 +306,11 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
     return mapply(minv(anchors[a]), p.x, p.y);
   };
 
+  /**
+   * تابع «snapPt»: چسباندنِ نقطه.
+   * ورودی: x: number، y: number، a: Anchor، skip?: string، box?: { w: number; h: number }.
+   * خروجی: { x: number; y: number; gs: { x?: number; y?: num….
+   */
   const snapPt = (x: number, y: number, a: Anchor, skip?: string, box?: { w: number; h: number }): { x: number; y: number; gs: { x?: number; y?: number }[] } => {
     if (!snap) return { x, y, gs: [] };
     const gs: { x?: number; y?: number }[] = [];
@@ -236,7 +337,17 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
   };
 
   // ───────────── لایه‌ها: ساخت، ویرایش، قرینه
+  /**
+   * تابع «mirrorOf»: mirror .
+   * ورودی: l: Layer.
+   * خروجی: Layer.
+   */
   const mirrorOf = (l: Layer): Layer => ({ ...l, id: l.link || uid(), box: { ...l.box, cx: 2 * AXIS[l.anchor] - l.box.cx, rot: -l.box.rot }, flip_x: !l.flip_x, link: l.id, name: l.name ? `${l.name} ◂▸` : "" });
+  /**
+   * تابع «withTwin»: twin with.
+   * ورودی: d: CharDoc، l: Layer.
+   * خروجی: CharDoc.
+   */
   const withTwin = (d: CharDoc, l: Layer): CharDoc => {
     if (!sym) return d;
     const twinId = l.link && d.layers.find((x) => x.id === l.link) ? l.link : null;
@@ -248,6 +359,13 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
     else layers.push(tw);
     return { ...d, layers };
   };
+  /**
+   * تابع «upd»: upd.
+   * ورودی: lid: string، patch: Partial<Layer> | ((l: Layer) => P…، opts?: { live?: boolean; from?:
+   * CharDoc }.
+   * خروجی: CharDoc.
+   * اثر جانبی: تغییر state: setDoc.
+   */
   const upd = (lid: string, patch: Partial<Layer> | ((l: Layer) => Partial<Layer>), opts?: { live?: boolean; from?: CharDoc }): CharDoc => {
     const cur = docRef.current;
     const layers = cur.layers.map((l) => (l.id === lid ? { ...l, ...(typeof patch === "function" ? patch(l) : patch) } : l));
@@ -261,6 +379,12 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
     else commit(next, opts?.from);
     return next;
   };
+  /**
+   * تابع «addLayer»: افزودنِ لایه.
+   * ورودی: l: Layer.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSelId.
+   */
   const addLayer = (l: Layer) => {
     if (docRef.current.layers.length >= ov.options.limits.max_layers) {
       n.fail(new Error(`حداکثر ${fa(ov.options.limits.max_layers)} لایه`));
@@ -271,16 +395,32 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
     commit(next);
     setSelId(l.id);
   };
+  /**
+   * تابع «newLayer»: لایهٔ جدید.
+   * ورودی: shape: LayerShape، cx: number، cy: number، w: number، h: number، extra?: Partial<Layer>.
+   * خروجی: Layer.
+   */
   const newLayer = (shape: LayerShape, cx: number, cy: number, w: number, h: number, extra?: Partial<Layer>): Layer => ({
     id: uid(), name: "", shape, anchor, box: { cx: r2(cx), cy: r2(cy), w: Math.max(2, r2(w)), h: Math.max(2, r2(h)), rot: 0 }, fill: shape === "line" ? null : doc.top, stroke: shape === "line" ? doc.outline : null,
     sw: shape === "line" ? 6 : 0, opacity: 1, above: true, hidden: false, locked: false, radius: 0, flip_x: false, link: "", shape_id: "", ...extra,
   });
+  /**
+   * تابع «removeLayer»: حذفِ لایه.
+   * ورودی: lid: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSelId.
+   */
   const removeLayer = (lid: string) => {
     const l = docRef.current.layers.find((x) => x.id === lid);
     if (!l) return;
     commit({ ...docRef.current, layers: docRef.current.layers.filter((x) => x.id !== lid && x.id !== l.link && x.link !== lid) });
     setSelId(null);
   };
+  /**
+   * تابع «moveZ»: جابه‌جاییِ z.
+   * ورودی: lid: string، dir: -1 | 1.
+   * خروجی: بدون مقدار.
+   */
   const moveZ = (lid: string, dir: -1 | 1) => {
     const arr = [...docRef.current.layers];
     const i = arr.findIndex((x) => x.id === lid);
@@ -289,6 +429,11 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
     [arr[i], arr[j]] = [arr[j], arr[i]];
     commit({ ...docRef.current, layers: arr });
   };
+  /**
+   * تابع «changeAnchor»: لنگرِ تغییر.
+   * ورودی: l: Layer، to: Anchor.
+   * خروجی: بدون مقدار.
+   */
   const changeAnchor = (l: Layer, to: Anchor) => {
     const [wx, wy] = mapply(anchors[l.anchor], l.box.cx, l.box.cy);
     const [lx, ly] = mapply(minv(anchors[to]), wx, wy);
@@ -296,6 +441,12 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
   };
 
   // ───────────── اشاره‌گر
+  /**
+   * رویدادگردان «onDown»: رویدادِ down.
+   * ورودی: e: RPointerEvent<SVGSVGElement>.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPen، setSelId، setGuides، setDoc.
+   */
   const onDown = (e: RPointerEvent<SVGSVGElement>) => {
     if (locked || !vector || e.button > 0) return;
     const target = (e.target as Element).closest("[data-lid]") as HTMLElement | null;
@@ -347,6 +498,11 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
     }
   };
 
+  /**
+   * تابع «shapeLayer»: لایهٔ شکل.
+   * ورودی: sid: string، cx: number، cy: number، w: number.
+   * خروجی: Layer | null.
+   */
   const shapeLayer = (sid: string, cx: number, cy: number, w: number): Layer | null => {
     const b = buildShape(sid);
     if (!b) return null;
@@ -354,6 +510,12 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
     return newLayer("path", cx, cy, w, w * b.aspect, { path: { closed: true, pts }, shape_id: sid, name: SHAPES.find((s) => s.id === sid)?.title ?? "" });
   };
 
+  /**
+   * رویدادگردان «onMove»: رویدادِ جابه‌جایی.
+   * ورودی: e: RPointerEvent<SVGSVGElement>.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPen، setGuides.
+   */
   const onMove = (e: RPointerEvent<SVGSVGElement>) => {
     if (pen && pen.dragging && pen.pts.length) {
       const [x, y] = toLocal(e, pen.anchor);
@@ -410,6 +572,11 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
     }
   };
 
+  /**
+   * رویدادگردان «onUp»: رویدادِ up.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPen، setGuides، setTool.
+   */
   const onUp = () => {
     if (pen) {
       setPen({ ...pen, dragging: false });
@@ -437,6 +604,12 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
     }
   };
 
+  /**
+   * تابع «finishPen»: finish قلم.
+   * ورودی: closed: boolean.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPen، setTool.
+   */
   const finishPen = (closed: boolean) => {
     if (!pen || pen.pts.length < 2) {
       setPen(null);
@@ -464,6 +637,12 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
 
   // ───────────── صفحه‌کلید
   useEffect(() => {
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setPen، setTool.
+     */
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
@@ -485,7 +664,18 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ───────────── اقدام‌ها
+  /**
+   * تابع «setD»: تنظیمِ d.
+   * ورودی: k: K، v: CharDoc[K].
+   * خروجی: نتیجهٔ commit().
+   */
   const setD = <K extends keyof CharDoc>(k: K, v: CharDoc[K]) => commit({ ...docRef.current, [k]: v });
+  /**
+   * تابع «run»: اجرای.
+   * ورودی: label: string، fn: () => Promise<void>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy.
+   */
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
     try {
@@ -496,11 +686,21 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
       setBusy(null);
     }
   };
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: نتیجهٔ run().
+   * اثر جانبی: فراخوانی PATCH (نشانی پویا).
+   */
   const save = () => run("save", async () => {
     const c = await bcApi.patch(id, ch.id, { doc });
     onSaved(c);
     n.ok("ذخیره شد.");
   });
+  /**
+   * تابع «lockIt»: قفلِ it.
+   * خروجی: نتیجهٔ run().
+   * اثر جانبی: فراخوانی PATCH (نشانی پویا).
+   */
   const lockIt = () => run("lock", async () => {
     if (dirty) await bcApi.patch(id, ch.id, { doc });
     const c = await bcApi.lock(id, ch.id);
@@ -508,16 +708,30 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
     await onReload();
     n.ok(`ظاهر تأیید شد (نسخهٔ ${fa(c.version)}). از این به بعد همهٔ خروجی‌ها از همین نسخه‌اند.`);
   });
+  /**
+   * تابع «unlockIt»: بازکردن قفلِ it.
+   * خروجی: نتیجهٔ run().
+   */
   const unlockIt = () => run("unlock", async () => {
     onSaved(await bcApi.unlock(id, ch.id));
     n.ok("قفل باز شد.");
   });
+  /**
+   * تابع «checkIt»: بررسیِ it.
+   * خروجی: نتیجهٔ run().
+   * اثر جانبی: فراخوانی PATCH (نشانی پویا).
+   */
   const checkIt = () => run("check", async () => {
     if (dirty) await bcApi.patch(id, ch.id, { doc });
     const r = await bcApi.check(id, ch.id);
     await onReload();
     n.ok(r.ok ? `بررسیِ ثبات: همهٔ ${fa(r.total ?? 0)} تصویر قبول (ژست‌ها × اندازه‌ها).` : `بررسیِ ثبات: ${fa((r.failed ?? []).length)} مورد رد شد.`);
   });
+  /**
+   * تابع «toPhotoEditor»: ویرایشگرِ عکسِ to.
+   * خروجی: نتیجهٔ run().
+   * اثر جانبی: فراخوانی PATCH (نشانی پویا)؛ ناوبری (navigate).
+   */
   const toPhotoEditor = () => run("photo", async () => {
     if (dirty) await bcApi.patch(id, ch.id, { doc });
     const r = await bcApi.sticker(id, ch.id, { pose, expression, flip, crop: "full" });
@@ -530,6 +744,11 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
   const below = doc.layers.filter((l) => !l.above);
   const above = doc.layers.filter((l) => l.above);
 
+  /**
+   * تابع «renderLayer»: رندرِ لایه.
+   * ورودی: l: Layer.
+   * خروجی: null یا JSX.
+   */
   const renderLayer = (l: Layer) => {
     if (l.hidden) return null;
     return (
@@ -563,6 +782,12 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
     return d;
   }, [pen]);
 
+  /**
+   * تابع «toolBtn»: دکمهٔ ابزار.
+   * ورودی: t: Tool، label: string.
+   * خروجی: JSX.
+   * اثر جانبی: تغییر state: setTool، setPen.
+   */
   const toolBtn = (t: Tool, label: string) => (
     <button key={t} type="button" className="bce-tool" aria-pressed={tool === t} disabled={locked || !vector} onClick={() => { setTool(t); setPen(null); }} title={label}>
       {label}
@@ -835,6 +1060,11 @@ export default function CharacterEditor({ id, ch, ov, onSaved, onReload }: { id:
   );
 }
 
+/**
+ * کامپوننت React «LayerRow»: ردیفِ لایه.
+ * ورودی‌ها (props): l، sel، locked، onSel، onUp، onDown، onHide، onLock، onDel.
+ * خروجی: JSX.
+ */
 function LayerRow({ l, sel, locked, onSel, onUp, onDown, onHide, onLock, onDel }: { l: Layer; sel: boolean; locked: boolean; onSel: () => void; onUp: () => void; onDown: () => void; onHide: () => void; onLock: () => void; onDel: () => void }) {
   const icon = l.shape === "rect" ? "▭" : l.shape === "ellipse" ? "◯" : l.shape === "line" ? "／" : "✎";
   return (

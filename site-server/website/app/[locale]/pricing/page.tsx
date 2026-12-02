@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ قیمت‌گذاری: قیمت‌ها از بک‌اندِ زنده (`/api/v1/plans/`) و revalidate ِ ۵ دقیقه.
+ * نمادهای اصلی: generateStaticParams()، generateMetadata()، revalidate، default Pricing().
+ * وابسته به: components/JsonLd.tsx، components/SectionHead.tsx، lib/seo.ts، lib/faq.ts،
+ * lib/content.ts و 4 فایل دیگر.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import type { Metadata } from "next";
 
 import JsonLd from "@/components/JsonLd";
@@ -12,12 +20,25 @@ import { alternatesFor, isLocale, LOCALES, type Locale } from "@/lib/i18n";
 import { getPlans, money, num } from "@/lib/plans";
 import { COPY } from "./copy";
 
+/**
+ * ورودی‌های (props) کامپوننت «Pricing».
+ * فیلدها (1): params.
+ */
 type Props = { params: Promise<{ locale: string }> };
 
+/**
+ * تابع «generateStaticParams»: تولیدِ پارامترِ ایستا.
+ * خروجی: نتیجهٔ LOCALES.map().
+ */
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
 }
 
+/**
+ * تابع «generateMetadata»: تولیدِ فراداده.
+ * ورودی: {params}: Props.
+ * خروجی: Promise ⇐ Promise<Metadata>.
+ */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
@@ -32,6 +53,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // a marketing page and keeps the site up if the API blips
 export const revalidate = 300;
 
+/**
+ * کامپوننت React «Pricing»: pricing.
+ * ورودی‌ها (props): params.
+ * زیرکامپوننت‌ها: JsonLd، SectionHead، Item، Th، Row.
+ * خروجی: JSX.
+ */
 export default async function Pricing({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
@@ -45,7 +72,17 @@ export default async function Pricing({ params }: Props) {
   const faq =
     groups.find((g) => g.key === "PRICING")?.items ?? fallbackFaq.slice(6, 9);
   const site = await getSite(l);
+  /**
+   * تابع «fa»: فارسی.
+   * ورودی: v: number | string.
+   * خروجی: نتیجهٔ num().
+   */
   const fa = (v: number | string) => num(v, l);
+  /**
+   * تابع «toman»: toman.
+   * ورودی: v: number.
+   * خروجی: نتیجهٔ money().
+   */
   const toman = (v: number) => money(v, l);
 
   const { plans, live } = await getPlans();
@@ -280,14 +317,29 @@ export default async function Pricing({ params }: Props) {
   );
 }
 
+/**
+ * کامپوننت React «Item»: آیتم.
+ * ورودی‌ها (props): children.
+ * خروجی: JSX.
+ */
 function Item({ children }: { children: React.ReactNode }) {
   return <li>{children}</li>;
 }
 
+/**
+ * کامپوننت React «Th»: th.
+ * ورودی‌ها (props): children، highlight.
+ * خروجی: JSX.
+ */
 function Th({ children, highlight }: { children: React.ReactNode; highlight?: boolean }) {
   return <th className={highlight ? "win" : ""}>{children}</th>;
 }
 
+/**
+ * کامپوننت React «Row»: ردیف.
+ * ورودی‌ها (props): label، a، b، c.
+ * خروجی: JSX.
+ */
 function Row({ label, a, b, c }: { label: string; a: string; b: string; c: string }) {
   return (
     <tr>

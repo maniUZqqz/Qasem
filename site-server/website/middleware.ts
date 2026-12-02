@@ -1,3 +1,12 @@
+/**
+ * میان‌افزارِ Next: فارسی از ریشه سرو می‌شود (`/pricing` به `/fa/pricing` بازنویسی می‌شود بی‌آنکه
+ * نشانی عوض شود)، `/en/…` دست‌نخورده می‌ماند و `/fa/…` مستقیم به نشانیِ بدونِ پیشوند ریدایرکت (۳۰۸)
+ * می‌شود تا صفحه یک نشانی داشته باشد.
+ * نمادهای اصلی: middleware()، config.
+ * وابسته به: lib/i18n.ts.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import { NextResponse, type NextRequest } from "next/server";
 
 import { DEFAULT_LOCALE, LOCALES } from "@/lib/i18n";
@@ -16,6 +25,12 @@ import { DEFAULT_LOCALE, LOCALES } from "@/lib/i18n";
  */
 const PREFIXED = LOCALES.filter((l) => l !== DEFAULT_LOCALE);
 
+/**
+ * تابع «middleware»: middleware.
+ * ورودی: request: NextRequest.
+ * خروجی: نتیجهٔ NextResponse.next() یا نتیجهٔ NextResponse.redirect() یا نتیجهٔ
+ * NextResponse.rewrite().
+ */
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
@@ -39,6 +54,10 @@ export function middleware(request: NextRequest) {
   return NextResponse.rewrite(url);
 }
 
+/**
+ * ثابت «config»: پیکربندی.
+ * کلیدها: matcher.
+ */
 export const config = {
   /**
    * Skip anything that is not a page: Next internals, and the metadata routes

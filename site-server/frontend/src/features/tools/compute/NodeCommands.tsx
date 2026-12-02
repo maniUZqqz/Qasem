@@ -1,3 +1,11 @@
+/**
+ * «دستورها»ی یک سرورِ پردازش: به‌روزرسانی، راه‌اندازیِ دوباره، ساختِ ویرایشگرها، وضعیت و لاگ
+ * (`/compute/nodes/{id}/commands/`).
+ * نمادهای اصلی: default NodeCommands().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx.
+ * استفاده می‌شود در: features/tools/compute/index.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, errorMessage } from "../../../api/client";
@@ -41,6 +49,11 @@ const CONFIRM: Record<string, string> = {
 
 const ORDER = ["update", "restart", "status", "logs", "build", "bootstrap"];
 
+/**
+ * تابع «when»: when.
+ * ورودی: iso?: string.
+ * خروجی: string.
+ */
 function when(iso?: string): string {
   if (!iso) return "";
   const d = new Date(iso);
@@ -48,6 +61,15 @@ function when(iso?: string): string {
   return d.toLocaleString("fa-IR", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
+/**
+ * کامپوننت React «NodeCommands»: دستورِ نود.
+ * ورودی‌ها (props): nodeId، nodeName، onClose.
+ * هوک‌ها: useState×3، useRef×1، useEffect×3، useCallback×1.
+ * زیرکامپوننت‌ها: Badge، Button، Icon، ErrorBox، Spinner.
+ * اثر جانبی: فراخوانی GET /compute/nodes/{…}/commands/، POST /compute/nodes/{…}/commands/؛ زمان‌بندی
+ * (setInterval).
+ * خروجی: JSX.
+ */
 export default function NodeCommands({ nodeId, nodeName, onClose }: { nodeId: number; nodeName: string; onClose: () => void }) {
   const [st, setSt] = useState<CommandsState | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -61,6 +83,12 @@ export default function NodeCommands({ nodeId, nodeName, onClose }: { nodeId: nu
     };
   }, []);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /compute/nodes/{…}/commands/؛ تغییر state: setSt، setErr.
+   * وابسته به: [nodeId].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get<CommandsState>(`/compute/nodes/${nodeId}/commands/`);
@@ -82,6 +110,12 @@ export default function NodeCommands({ nodeId, nodeName, onClose }: { nodeId: nu
     return () => window.clearInterval(t);
   }, [load, busy]);
 
+  /**
+   * تابع «send»: ارسال.
+   * ورودی: action: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/nodes/{…}/commands/؛ تغییر state: setSending، setErr.
+   */
   const send = async (action: string) => {
     if (CONFIRM[action] && !window.confirm(`«${nodeName}»: ${CONFIRM[action]}`)) return;
     setSending(action);

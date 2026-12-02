@@ -1,4 +1,11 @@
 /**
+ * کنترل‌کنندهٔ بوم (iframe): محتوا همان خروجیِ رندرکنندهٔ سرور است؛ کلاسِ `CanvasCtl`.
+ * نمادهای اصلی: type CanvasPayload، type BarAction، type CanvasCallbacks، class CanvasCtl.
+ * وابسته به: features/tools/studio/builder/doc.ts، features/tools/studio/builder/editSession.ts.
+ * استفاده می‌شود در: features/tools/studio/builder/Builder.tsx.
+ */
+
+/**
  * کنترل‌کنندهٔ بوم (iframe).
  *
  * محتوای بوم همان خروجیِ رندرکنندهٔ سرور است؛ این فایل فقط انتخاب، ویرایشِ متن و جای‌گذاریِ کشیدن را روی آن
@@ -8,6 +15,10 @@
 import type { DropTarget } from "./doc";
 import { EditSession, browserTimers } from "./editSession";
 
+/**
+ * نوع داده «CanvasPayload».
+ * فیلدها (8): base_css، page_css، parts، header، footer، warnings، sample_models، title.
+ */
 export type CanvasPayload = {
   base_css: string;
   page_css: string;
@@ -19,8 +30,16 @@ export type CanvasPayload = {
   title: string;
 };
 
+/**
+ * نوع «BarAction»: یکی از "up"، "down"، "duplicate"، "delete"، "parent"، "save".
+ */
 export type BarAction = "up" | "down" | "duplicate" | "delete" | "parent" | "save";
 
+/**
+ * نوع داده «CanvasCallbacks».
+ * فیلدها (9): onSelect، onText، onTyping?، onSettled?، onAction، onStartMove، onChrome، onKey،
+ * labelOf.
+ */
 export type CanvasCallbacks = {
   onSelect: (id: string | null) => void;
   /** continued: همین نوشتن (جلسهٔ ویرایش) پیش‌تر هم به سند رسیده است؛ پس در تاریخچهٔ «برگشت» ردیفِ تازه نمی‌خواهد. */
@@ -46,6 +65,11 @@ const BAR_ICONS: Record<string, string> = {
   delete: '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
 };
 
+/**
+ * تابع «barBtn»: دکمهٔ نوار.
+ * ورودی: act: string، title: string.
+ * خروجی: string.
+ */
 function barBtn(act: string, title: string): string {
   return `<button type="button" data-act="${act}" title="${title}" aria-label="${title}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${BAR_ICONS[act]}</svg></button>`;
 }
@@ -93,6 +117,11 @@ const SKELETON =
   '<div id="nb-rich"><button data-cmd="bold" title="پررنگ"><b>B</b></button><button data-cmd="italic" title="کج"><i>I</i></button><button data-cmd="insertUnorderedList" title="فهرست">•</button><button data-cmd="link" title="پیوند">🔗</button></div>' +
   "</div></body></html>";
 
+/**
+ * کلاس «CanvasCtl»: ctl بوم.
+ * متدها: $، destroy، update، editingIn، patchBlocks، setPreview، blockEl، select، rect، boxOf و 16
+ * مورد دیگر.
+ */
 export class CanvasCtl {
   iframe: HTMLIFrameElement;
   cb: CanvasCallbacks;
@@ -112,10 +141,21 @@ export class CanvasCtl {
   private footerHtml = "";
   private resizeObs: ResizeObserver | null = null;
 
+  /**
+   * متدِ CanvasCtl.constructor: constructor.
+   * ورودی: iframe: HTMLIFrameElement، cb: CanvasCallbacks.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: حذف شنونده؛ ثبت شنونده (addEventListener).
+   */
   constructor(iframe: HTMLIFrameElement, cb: CanvasCallbacks) {
     this.iframe = iframe;
     this.cb = cb;
     this.ready = new Promise((resolve) => {
+      /**
+       * تابع «onload»: onload.
+       * خروجی: بدون مقدار.
+       * اثر جانبی: حذف شنونده.
+       */
       const onload = () => {
         iframe.removeEventListener("load", onload);
         this.doc = iframe.contentDocument;
@@ -127,16 +167,30 @@ export class CanvasCtl {
     });
   }
 
+  /**
+   * متدِ CanvasCtl.$: $.
+   * ورودی: id: string.
+   * خروجی: HTMLElement.
+   */
   private $(id: string): HTMLElement {
     return (this.doc as Document).getElementById(id) as HTMLElement;
   }
 
+  /**
+   * متدِ CanvasCtl.destroy: destroy.
+   * خروجی: void.
+   */
   destroy(): void {
     this.resizeObs?.disconnect();
     cancelAnimationFrame(this.raf);
   }
 
   /* ─────────── محتوا ─────────── */
+  /**
+   * متدِ CanvasCtl.update: به‌روزرسانی.
+   * ورودی: p: CanvasPayload.
+   * خروجی: void.
+   */
   update(p: CanvasPayload): void {
     if (!this.doc) return;
     const base = this.$("s-base");
@@ -162,10 +216,20 @@ export class CanvasCtl {
     this.reposition();
   }
 
+  /**
+   * متدِ CanvasCtl.editingIn: in editing.
+   * ورودی: id: string.
+   * خروجی: boolean.
+   */
   private editingIn(id: string): boolean {
     return !!this.editing && this.$(id).contains(this.editing);
   }
 
+  /**
+   * متدِ CanvasCtl.patchBlocks: blocks اصلاح.
+   * ورودی: parts: CanvasPayload["parts"].
+   * خروجی: void.
+   */
   private patchBlocks(parts: CanvasPayload["parts"]): void {
     const main = this.$("page-body");
     const doc = this.doc as Document;
@@ -203,29 +267,54 @@ export class CanvasCtl {
     }
   }
 
+  /**
+   * متدِ CanvasCtl.setPreview: تنظیمِ پیش‌نمایش.
+   * ورودی: on: boolean.
+   * خروجی: void.
+   */
   setPreview(on: boolean): void {
     this.preview = on;
     this.commitEdit();
     this.doc?.body.classList.toggle("nb-preview", on);
   }
 
+  /**
+   * متدِ CanvasCtl.blockEl: el بلوک.
+   * ورودی: id: string.
+   * خروجی: HTMLElement | null.
+   */
   blockEl(id: string): HTMLElement | null {
     return this.doc?.querySelector(`[data-bid="${id}"]`) ?? null;
   }
 
   /* ─────────── انتخاب ─────────── */
+  /**
+   * متدِ CanvasCtl.select: انتخاب.
+   * ورودی: id: string | null، scroll = false.
+   * خروجی: void.
+   */
   select(id: string | null, scroll = false): void {
     this.selected = id;
     this.reposition();
     if (id && scroll) this.blockEl(id)?.scrollIntoView({ block: "center" });
   }
 
+  /**
+   * متدِ CanvasCtl.rect: مستطیل.
+   * ورودی: el: Element.
+   * خروجی: { x: number; y: number; w: number; h: number }.
+   */
   private rect(el: Element): { x: number; y: number; w: number; h: number } {
     const win = this.doc?.defaultView as Window;
     const box = (el as HTMLElement).dataset?.bid ? this.boxOf(el) : el.getBoundingClientRect();
     return { x: box.left + win.scrollX, y: box.top + win.scrollY, w: box.width, h: box.height };
   }
 
+  /**
+   * متدِ CanvasCtl.boxOf: کادر.
+   * ورودی: el: Element.
+   * خروجی: DOMRect.
+   */
   private boxOf(el: Element): DOMRect {
     const r = el.getBoundingClientRect();
     if (r.width || r.height) return r;
@@ -234,11 +323,20 @@ export class CanvasCtl {
     return first ? first.getBoundingClientRect() : r;
   }
 
+  /**
+   * متدِ CanvasCtl.reposition: reposition.
+   * خروجی: void.
+   * اثر جانبی: زمان‌بندی (requestAnimationFrame).
+   */
   reposition(): void {
     cancelAnimationFrame(this.raf);
     this.raf = requestAnimationFrame(() => this.positionNow());
   }
 
+  /**
+   * متدِ CanvasCtl.positionNow: position now.
+   * خروجی: void.
+   */
   private positionNow(): void {
     if (!this.doc) return;
     const sel = this.$("nb-sel");
@@ -267,6 +365,11 @@ export class CanvasCtl {
     else this.$("nb-rich").style.display = "none";
   }
 
+  /**
+   * متدِ CanvasCtl.showHover: نمایشِ hover.
+   * ورودی: el: Element | null.
+   * خروجی: void.
+   */
   private showHover(el: Element | null): void {
     const h = this.$("nb-hover");
     if (!el || this.dragging || this.preview || (el as HTMLElement).dataset.bid === this.selected) {
@@ -278,6 +381,11 @@ export class CanvasCtl {
   }
 
   /* ─────────── رویدادها ─────────── */
+  /**
+   * متدِ CanvasCtl.wire: wire.
+   * خروجی: void.
+   * اثر جانبی: ثبت شنونده (addEventListener)؛ ساختن ResizeObserver.
+   */
   private wire(): void {
     const doc = this.doc as Document;
     const win = doc.defaultView as Window;
@@ -351,6 +459,11 @@ export class CanvasCtl {
     doc.addEventListener("load", () => this.reposition(), true);
   }
 
+  /**
+   * متدِ CanvasCtl.onClick: رویدادِ click.
+   * ورودی: e: MouseEvent.
+   * خروجی: void.
+   */
   private onClick(e: MouseEvent): void {
     if (this.preview) {
       const el = e.target as Element;
@@ -384,6 +497,12 @@ export class CanvasCtl {
   }
 
   /* ─────────── ویرایشِ متن ─────────── */
+  /**
+   * متدِ CanvasCtl.startEditing: شروعِ editing.
+   * ورودی: el: HTMLElement، x: number، y: number.
+   * خروجی: void.
+   * اثر جانبی: ثبت شنونده (addEventListener).
+   */
   private startEditing(el: HTMLElement, x: number, y: number): void {
     const doc = this.doc as Document;
     this.editing = el;
@@ -411,6 +530,11 @@ export class CanvasCtl {
     this.cb.onTyping?.();
   };
 
+  /**
+   * متدِ CanvasCtl.valueOf: مقدار.
+   * ورودی: el: HTMLElement.
+   * خروجی: string.
+   */
   private valueOf(el: HTMLElement): string {
     if (el.dataset.nbMode === "rich") return el.innerHTML;
     return (el.innerText || "").replace(new RegExp(String.fromCharCode(10) + "+$"), "");
@@ -438,6 +562,10 @@ export class CanvasCtl {
     this.commitEdit();
   };
 
+  /**
+   * متدِ CanvasCtl.showRich: نمایشِ rich.
+   * خروجی: void.
+   */
   private showRich(): void {
     const el = this.editing as HTMLElement;
     const rich = this.$("nb-rich");
@@ -447,6 +575,11 @@ export class CanvasCtl {
     rich.style.top = `${r.y + r.h + 6}px`;
   }
 
+  /**
+   * متدِ CanvasCtl.stopEditing: توقفِ editing.
+   * خروجی: void.
+   * اثر جانبی: حذف شنونده.
+   */
   private stopEditing(): void {
     const el = this.editing;
     if (!el) return;
@@ -459,6 +592,10 @@ export class CanvasCtl {
     this.$("nb-rich").style.display = "none";
   }
 
+  /**
+   * متدِ CanvasCtl.commitEdit: ثبتِ ویرایش.
+   * خروجی: void.
+   */
   commitEdit(): void {
     const el = this.editing;
     if (!el) return;
@@ -476,11 +613,20 @@ export class CanvasCtl {
     }
   }
 
+  /**
+   * متدِ CanvasCtl.isEditing: بررسیِ اینکه editing برقرار است یا نه (boolean).
+   * خروجی: boolean.
+   */
   get isEditing(): boolean {
     return this.editing !== null;
   }
 
   /* ─────────── کشیدن ─────────── */
+  /**
+   * متدِ CanvasCtl.setDragging: تنظیمِ dragging.
+   * ورودی: on: boolean.
+   * خروجی: void.
+   */
   setDragging(on: boolean): void {
     this.dragging = on;
     this.showHover(null);
@@ -493,7 +639,16 @@ export class CanvasCtl {
     if (!this.doc) return null;
     const doc = this.doc;
     const main = this.$("page-body");
+    /**
+     * تابع «roots»: roots.
+     * خروجی: نتیجهٔ Array.from(main.children).fil…().
+     */
     const roots = () => Array.from(main.children).filter((c) => (c as HTMLElement).dataset.bid) as HTMLElement[];
+    /**
+     * تابع «rootTarget»: root هدف.
+     * ورودی: wrap: boolean.
+     * خروجی: DropTarget.
+     */
     const rootTarget = (wrap: boolean): DropTarget => {
       const list = roots().filter((r) => r.dataset.bid !== movingId);
       let idx = 0;
@@ -526,10 +681,20 @@ export class CanvasCtl {
       const mv = this.blockEl(movingId);
       if (node && mv && (node === mv || mv.contains(node))) node = (mv.parentElement?.closest("[data-bid]") as HTMLElement) ?? null;
     }
+    /**
+     * تابع «kidsOf»: kids.
+     * ورودی: c: HTMLElement.
+     * خروجی: نتیجهٔ Array.from(c.querySelectorAll…().
+     */
     const kidsOf = (c: HTMLElement) =>
       Array.from(c.querySelectorAll("[data-bid]")).filter(
         (k) => k.parentElement?.closest("[data-bid]") === c && (k as HTMLElement).dataset.bid !== movingId,
       ) as HTMLElement[];
+    /**
+     * تابع «realIndexIn»: real in اندیس.
+     * ورودی: c: HTMLElement، visibleIdx: number.
+     * خروجی: مقدارِ visibleIdx.
+     */
     const realIndexIn = (c: HTMLElement, visibleIdx: number) => {
       if (!movingId) return visibleIdx;
       const all = Array.from(c.querySelectorAll("[data-bid]")).filter((k) => k.parentElement?.closest("[data-bid]") === c) as HTMLElement[];
@@ -562,11 +727,20 @@ export class CanvasCtl {
     return rootTarget(true);
   }
 
+  /**
+   * متدِ CanvasCtl.showLine: نمایشِ خط.
+   * ورودی: left: number، top: number، width: number.
+   * خروجی: void.
+   */
   private showLine(left: number, top: number, width: number): void {
     const win = this.doc?.defaultView as Window;
     this.$("nb-line").style.cssText = `display:block;left:${left + win.scrollX}px;top:${top + win.scrollY - 2}px;width:${width}px`;
   }
 
+  /**
+   * متدِ CanvasCtl.hideLine: پنهان‌کردنِ خط.
+   * خروجی: void.
+   */
   hideLine(): void {
     if (this.doc) this.$("nb-line").style.display = "none";
   }

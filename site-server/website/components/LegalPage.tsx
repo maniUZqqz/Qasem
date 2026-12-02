@@ -1,3 +1,12 @@
+/**
+ * رندرِ مشترکِ پنج صفحهٔ حقوقی.
+ * نمادهای اصلی: default LegalPage().
+ * وابسته به: components/JsonLd.tsx، components/SectionHead.tsx، lib/dict.ts، lib/i18n.ts،
+ * lib/legal.ts و 1 فایل دیگر.
+ * استفاده می‌شود در: app/[locale]/acceptable-use/page.tsx، app/[locale]/cookie-policy/page.tsx،
+ * app/[locale]/privacy-policy/page.tsx، app/[locale]/refund-policy/page.tsx و 1 فایل دیگر.
+ */
+
 import Link from "next/link";
 import { notFound } from "next/navigation";
 

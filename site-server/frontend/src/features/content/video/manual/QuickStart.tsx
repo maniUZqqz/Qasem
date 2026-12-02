@@ -1,3 +1,10 @@
+/**
+ * راهنمای شروعِ سریع برای پروژهٔ خالی.
+ * نمادهای اصلی: default QuickStart().
+ * وابسته به: features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx.
+ */
+
 import { FORMATS } from "./model";
 
 /** وقتی پروژه خالی است: چند کارِ روشن به‌جای یک صفحهٔ خالی. */

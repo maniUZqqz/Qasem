@@ -1,3 +1,11 @@
+/**
+ * «کارگردان»: ساختِ مرحله‌به‌مرحلهٔ تدوین با ابزارها و پارامترها.
+ * نمادهای اصلی: default VideoDirector().
+ * وابسته به: api/client.ts، components/ui.tsx، hooks/useJobRunner.ts، features/content/video/api.ts،
+ * features/content/video/director/api.ts و 5 فایل دیگر.
+ * استفاده می‌شود در: features/content/VideoEditorPage.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { errorMessage } from "../../../../api/client";
@@ -26,6 +34,13 @@ const KIND_ICON: Record<string, string> = { video: "🎞", image: "🖼", audio:
 
 type Choice = { recipe: string; platform: string; duration: number; pace: string; music: "auto" | "none" | string; background: "" | "keep" | "blur" | "color" | "image"; backgroundRef: string };
 
+/**
+ * هوک React «useCatalogue»: کاتالوگ.
+ * ورودی: storeId: string.
+ * خروجی: آرایه.
+ * درونِ آن: useState، useEffect.
+ * اثر جانبی: تغییر state: setCat.
+ */
 function useCatalogue(storeId: string) {
   const [cat, setCat] = useState<DirectorCatalogue | null>(null);
   useEffect(() => {
@@ -42,6 +57,11 @@ function useCatalogue(storeId: string) {
 function StepRow({ step, spec, onChange }: { step: PlanStep; spec: ToolSpec | undefined; onChange: (s: PlanStep) => void }) {
   const [open, setOpen] = useState(false);
   const on = step.on !== false;
+  /**
+   * تابع «setParam»: تنظیمِ پارامتر.
+   * ورودی: name: string، value: unknown.
+   * خروجی: نتیجهٔ onChange().
+   */
   const setParam = (name: string, value: unknown) => onChange({ ...step, params: { ...step.params, [name]: value } });
   const tone = step.skipped ? "neutral" : step.ok === false ? "warn" : "ok";
   return (
@@ -83,6 +103,11 @@ function StepRow({ step, spec, onChange }: { step: PlanStep; spec: ToolSpec | un
   );
 }
 
+/**
+ * کامپوننت React «ParamField»: فیلدِ پارامتر.
+ * ورودی‌ها (props): spec، value، onChange.
+ * خروجی: JSX.
+ */
 function ParamField({ spec, value, onChange }: { spec: ParamSpec; value: unknown; onChange: (v: unknown) => void }) {
   const label = `${spec.title}${spec.unit ? ` (${spec.unit})` : ""}`;
   if (spec.kind === "bool")
@@ -121,6 +146,12 @@ function ParamField({ spec, value, onChange }: { spec: ParamSpec; value: unknown
   );
 }
 
+/**
+ * کامپوننت React «Critique»: نقد.
+ * ورودی‌ها (props): v.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 function Critique({ v }: { v: DirectorVariant }) {
   const c = v.critique;
   return (
@@ -148,6 +179,15 @@ function Critique({ v }: { v: DirectorVariant }) {
   );
 }
 
+/**
+ * کامپوننت React «VideoDirector»: کارگردانِ ویدیو.
+ * ورودی‌ها (props): storeId، onOpenProject.
+ * هوک‌ها: useState×18، useRef×3، useEffect×2، useCallback×3، useMemo×1؛ هوک‌های دیگر: useCatalogue،
+ * useJobRunner.
+ * زیرکامپوننت‌ها: Card، Badge، Spinner، TextArea، EditorSettingsCard، Button، Alert، SilenceReview و
+ * 4 مورد دیگر.
+ * خروجی: JSX.
+ */
 export default function VideoDirector({ storeId, onOpenProject }: { storeId: string; onOpenProject: (projectId: number) => void }) {
   const [cat, setCat] = useCatalogue(storeId);
   const [bin, setBin] = useState<Bin | null>(null);
@@ -177,8 +217,21 @@ export default function VideoDirector({ storeId, onOpenProject }: { storeId: str
   useEffect(() => {
     if (cat?.settings && !aiTouched.current) setUseAi(cat.settings.ai_default);
   }, [cat?.settings]);
+  /**
+   * تابعِ پایدار (useCallback) «onSettings»: رویدادِ تنظیمات.
+   * ورودی: st: EditorSettings.
+   * خروجی: نتیجهٔ setCat().
+   * اثر جانبی: تغییر state: setCat.
+   * وابسته به: [setCat].
+   */
   const onSettings = useCallback((st: EditorSettings) => setCat((c) => (c ? { ...c, settings: st } : c)), [setCat]);
 
+  /**
+   * تابعِ پایدار (useCallback) «loadBin»: بارگذاریِ سطل رسانه.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBin، setError.
+   * وابسته به: [storeId].
+   */
   const loadBin = useCallback(async () => {
     try {
       setBin(await videoApi.bin(storeId));
@@ -190,8 +243,19 @@ export default function VideoDirector({ storeId, onOpenProject }: { storeId: str
     void loadBin();
   }, [loadBin]);
 
+  /**
+   * تابع «toPlans»: plans to.
+   * ورودی: variants: DirectorVariant[].
+   * خروجی: نتیجهٔ Object.fromEntries().
+   */
   const toPlans = (variants: DirectorVariant[]) => Object.fromEntries(variants.map((v) => [v.key, v.plan.map((s) => ({ ...s, on: s.on !== false }))]));
 
+  /**
+   * تابعِ پایدار (useCallback) «onDone»: رویدادِ done.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setResult، setPlans، setDirty، setOpened و 3 مورد دیگر.
+   * وابسته به: [].
+   */
   const onDone = useCallback(async () => {
     const jobId = lastJob.current.id;
     if (!jobId) return;
@@ -225,10 +289,20 @@ export default function VideoDirector({ storeId, onOpenProject }: { storeId: str
   const runner = useJobRunner(onDone);
   const running = runner.running || starting;
 
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: ref: string.
+   * خروجی: نتیجهٔ setPicked().
+   * اثر جانبی: تغییر state: setPicked.
+   */
   const toggle = (ref: string) => setPicked((cur) => (cur.includes(ref) ? cur.filter((r) => r !== ref) : [...cur, ref]));
   const items: MediaItem[] = bin ? bin[binTab] : [];
   const picks = useMemo(() => picked.map((r) => [...(bin?.videos ?? []), ...(bin?.images ?? []), ...(bin?.audio ?? [])].find((m) => m.ref === r)).filter(Boolean) as MediaItem[], [picked, bin]);
 
+  /**
+   * تابع «options»: گزینه.
+   * خروجی: شیء {use_ai, preview, music_ref, override}.
+   */
   function options() {
     const override: Record<string, unknown> = {};
     if (choice.recipe) override.recipe = choice.recipe;
@@ -241,6 +315,12 @@ export default function VideoDirector({ storeId, onOpenProject }: { storeId: str
     return { use_ai: useAi, preview, music_ref: choice.music !== "auto" && choice.music !== "none" ? choice.music : "", override };
   }
 
+  /**
+   * تابع «start»: شروع.
+   * ورودی: text: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setStarting.
+   */
   async function start(text: string) {
     setError(null);
     if (!picks.some((m) => m.kind !== "audio")) {
@@ -261,6 +341,12 @@ export default function VideoDirector({ storeId, onOpenProject }: { storeId: str
     }
   }
 
+  /**
+   * تابع «rerun»: rerun.
+   * ورودی: v: DirectorVariant.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setStarting.
+   */
   async function rerun(v: DirectorVariant) {
     if (!result) return;
     setError(null);
@@ -300,6 +386,11 @@ export default function VideoDirector({ storeId, onOpenProject }: { storeId: str
       setOpenBusy(false);
     }
   }
+  /**
+   * تابع «specOf»: مشخصات.
+   * ورودی: tool: string.
+   * خروجی: نتیجهٔ cat?.tools.find().
+   */
   const specOf = (tool: string) => cat?.tools.find((t) => t.tool === tool);
 
   /** «چند سایز»: پروژه باید واقعی باشد؛ اگر پیش‌نویس است همین‌جا (بدونِ رفتن به ادیتور) پروژه می‌شود */
@@ -548,6 +639,11 @@ export default function VideoDirector({ storeId, onOpenProject }: { storeId: str
                 title="شخصیتِ برند در ابتدای ویدیو سلام می‌کند و در پایان تأیید می‌دهد (از بخشِ «شخصیتِ برند»)"
                 onClick={() => {
                   const len = Math.max(0, Number((variant as { length?: number }).length ?? 0));
+                  /**
+                   * تابع «mk»: mk.
+                   * ورودی: action: string، at: number، title: string.
+                   * خروجی: PlanStep.
+                   */
                   const mk = (action: string, at: number, title: string): PlanStep => ({ id: `bc-${action}-${Date.now()}`, tool: "brand_character", title, text: "شخصیتِ برند را در گوشهٔ تصویر می‌گذارد", params: { action, corner: "br", size: 0.34, at, duration: "3.5" }, on: true });
                   setPlans((cur) => ({ ...cur, [variant.key]: [...(cur[variant.key] ?? variant.plan), mk("intro", 0, "شخصیتِ برند: سلام"), mk("ok", len > 5 ? Math.max(0, len - 4) : 0, "شخصیتِ برند: تأیید")] }));
                   setDirty((cur) => ({ ...cur, [variant.key]: true }));

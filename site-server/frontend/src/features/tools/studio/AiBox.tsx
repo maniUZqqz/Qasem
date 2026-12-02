@@ -1,3 +1,13 @@
+/**
+ * کادرِ «با هوشِ مصنوعی عوض کن» روی صفحه/بخشِ مشترک/قالبِ ویو (یک درخواست به پیشنهاددهنده).
+ * نمادهای اصلی: default AiBox().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/studio/api.ts،
+ * features/tools/studio/DesignPicker.tsx، features/tools/studio/types.ts.
+ * استفاده می‌شود در: features/tools/studio/PageEditPage.tsx،
+ * features/tools/studio/SharedEditPage.tsx، features/tools/studio/ViewEditPage.tsx،
+ * features/tools/studio/builder/Builder.tsx.
+ */
+
 import { FormEvent, ReactNode, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -39,6 +49,13 @@ export default function AiBox({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * تابع «submit»: ارسال.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/{…}؛ تغییر state: setBusy، setError؛ ناوبری
+   * (navigate).
+   */
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);

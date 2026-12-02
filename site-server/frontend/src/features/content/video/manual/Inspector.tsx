@@ -1,3 +1,12 @@
+/**
+ * بازرسِ تب‌دارِ ویرایشگر (ابزارها، رنگ، صدا، متن، افکت‌ها، …) برای قطعهٔ انتخاب‌شده.
+ * نمادهای اصلی: type InspectorTab، type InspectorProps.
+ * وابسته به: components/ui.tsx، hooks/perfCount.ts، features/content/ToolPicker.tsx،
+ * features/content/video/api.ts، features/content/video/manual/AudioEngine.ts و 18 فایل دیگر.
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx،
+ * features/content/video/registry/types.ts.
+ */
+
 import { memo, useState, type ComponentProps } from "react";
 
 import { Badge } from "../../../../components/ui";
@@ -27,6 +36,10 @@ import SoundQuick, { SoundWiring } from "./SoundQuick";
 import TextPanel from "./TextPanel";
 import "./inspector.css";
 
+/**
+ * نوع «InspectorTab»: یکی از "clip"، "color"، "audio"، "text"، "fx"، "mixer"، "captions"، "pro" و 1
+ * مورد دیگر.
+ */
 export type InspectorTab = "clip" | "color" | "audio" | "text" | "fx" | "mixer" | "captions" | "pro" | "out";
 
 type Edit = {
@@ -35,6 +48,11 @@ type Edit = {
   apply: (label: string, fn: (p: Project) => Project) => void;
 };
 
+/**
+ * ورودی‌های (props) کامپوننت «Inspector».
+ * فیلدها (45): storeId، project، selection، selected، tools، media، edit، cat، looks، tab، onTab،
+ * title و 33 مورد دیگر.
+ */
 export type InspectorProps = {
   storeId: string;
   project: Project;
@@ -107,10 +125,44 @@ const FULL_KEY = "nm.video.inspector.full";
 // ۱۴۰۵/۰۸/۲۳: سرِ پخش دیگر prop ِ بازرس نیست (انبارِ playhead.ts) تا کلِ بازرس با هر تیکِ پخش/جست‌وجو ساخته نشود؛
 // فقط پنل‌هایی که واقعاً مقدارِ «در سرِ پخش» نشان می‌دهند (کلیدفریم، صدا، متن) از طریقِ این پوشه‌ها مشترکِ زمان‌اند.
 const PANEL_MS = 120;
+
+/**
+ * کامپوننت React «ClipInspectorLive»: زندهٔ بازرسِ کلیپ.
+ * ورودی‌ها (props): props (شیء).
+ * هوک‌های دیگر: useThrottledPlayhead.
+ * زیرکامپوننت‌ها: ClipInspector.
+ * خروجی: JSX.
+ */
 const ClipInspectorLive = (props: Omit<ComponentProps<typeof ClipInspector>, "playhead">) => <ClipInspector {...props} playhead={useThrottledPlayhead(PANEL_MS)} />;
+
+/**
+ * کامپوننت React «AudioPanelLive»: زندهٔ پنلِ صدا.
+ * ورودی‌ها (props): props (شیء).
+ * هوک‌های دیگر: useThrottledPlayhead.
+ * زیرکامپوننت‌ها: AudioPanel.
+ * خروجی: JSX.
+ */
 const AudioPanelLive = (props: Omit<ComponentProps<typeof AudioPanel>, "playhead">) => <AudioPanel {...props} playhead={useThrottledPlayhead(PANEL_MS)} />;
+
+/**
+ * کامپوننت React «TextPanelLive»: زندهٔ پنلِ متن.
+ * ورودی‌ها (props): props (شیء).
+ * هوک‌های دیگر: useThrottledPlayhead.
+ * زیرکامپوننت‌ها: TextPanel.
+ * خروجی: JSX.
+ */
 const TextPanelLive = (props: Omit<ComponentProps<typeof TextPanel>, "playhead">) => <TextPanel {...props} playhead={useThrottledPlayhead(PANEL_MS)} />;
 
+/**
+ * کامپوننت React «InspectorBase»: پایهٔ بازرس.
+ * ورودی‌ها (props): storeId، project، selection، selected، tools، media، edit، cat، looks، tab و 35
+ * مورد دیگر.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: ClipTab، ColorTab، AudioTab، TextTab، EffectsTab، MixerTab، CaptionsPanel،
+ * ProPanel و 1 مورد دیگر.
+ * اثر جانبی: localStorage.خواندن، localStorage.نوشتن.
+ * خروجی: JSX.
+ */
 function InspectorBase(p: InspectorProps) {
   countRender("Inspector");
   const { tab, onTab, selected } = p;
@@ -118,6 +170,11 @@ function InspectorBase(p: InspectorProps) {
   const [full, setFull] = useState<boolean>(() => {
     try { return localStorage.getItem(FULL_KEY) === "1"; } catch { return false; }
   });
+  /**
+   * تابع «toggleFull»: تغییر وضعیتِ کامل.
+   * خروجی: نتیجهٔ setFull().
+   * اثر جانبی: تغییر state: setFull؛ localStorage.نوشتن.
+   */
   const toggleFull = () => setFull((v) => {
     try { localStorage.setItem(FULL_KEY, v ? "0" : "1"); } catch { /* ignore */ }
     return !v;
@@ -158,8 +215,16 @@ function InspectorBase(p: InspectorProps) {
   );
 }
 
+/**
+ * نوع «KindProps» = InspectorProps & { kind: "text" | "audio" | "media" | null }.
+ */
 type KindProps = InspectorProps & { kind: "text" | "audio" | "media" | null };
 
+/**
+ * کامپوننت React «Empty»: خالی.
+ * ورودی‌ها (props): what.
+ * خروجی: JSX.
+ */
 function Empty({ what }: { what: string }) {
   return <p className="ws-hint" data-testid="no-selection">{what}</p>;
 }
@@ -173,6 +238,12 @@ const HELP = (
   </>
 );
 
+/**
+ * کامپوننت React «ClipTab»: تبِ کلیپ.
+ * ورودی‌ها (props): p (شیء).
+ * زیرکامپوننت‌ها: ClipInspectorLive.
+ * خروجی: JSX.
+ */
 function ClipTab(p: KindProps) {
   const { selected } = p;
   if (!selected) return <p className="ws-hint" data-testid="no-selection">{HELP}</p>;
@@ -194,6 +265,12 @@ function ClipTab(p: KindProps) {
   );
 }
 
+/**
+ * کامپوننت React «ColorTab»: تبِ رنگ.
+ * ورودی‌ها (props): p (شیء).
+ * زیرکامپوننت‌ها: Empty، ColorPanel.
+ * خروجی: JSX.
+ */
 function ColorTab(p: KindProps) {
   const { selected, edit } = p;
   if (!selected || selected.clip.type !== "media" || selected.track.kind !== "video") return <Empty what="برای تنظیمِ رنگ یک قطعهٔ تصویر یا عکس را انتخاب کنید (چند قطعه = همه با هم)." />;
@@ -220,6 +297,12 @@ function SoundQuickCard(p: InspectorProps) {
   );
 }
 
+/**
+ * کامپوننت React «AudioTab»: تبِ صدا.
+ * ورودی‌ها (props): p (شیء).
+ * زیرکامپوننت‌ها: SoundQuickCard، Empty، Section، AudioPanelLive.
+ * خروجی: JSX.
+ */
 function AudioTab(p: KindProps) {
   const { selected, edit } = p;
   if (!selected || selected.clip.type !== "media") {
@@ -249,6 +332,12 @@ function AudioTab(p: KindProps) {
   );
 }
 
+/**
+ * کامپوننت React «TextTab»: تبِ متن.
+ * ورودی‌ها (props): p (شیء).
+ * زیرکامپوننت‌ها: Empty، QuickTemplates، TextPanelLive.
+ * خروجی: JSX.
+ */
 function TextTab(p: KindProps) {
   const { selected, edit } = p;
   if (!selected || selected.clip.type !== "text") {
@@ -275,6 +364,13 @@ function TextTab(p: KindProps) {
   );
 }
 
+/**
+ * کامپوننت React «MixerTab»: mixer تب.
+ * ورودی‌ها (props): storeId، project، selection، selected، tools، media، edit، cat، looks، tab و 35
+ * مورد دیگر.
+ * زیرکامپوننت‌ها: SoundQuickCard، Section، MixerPanel.
+ * خروجی: JSX.
+ */
 function MixerTab(p: InspectorProps) {
   const { edit } = p;
   return (
@@ -295,10 +391,23 @@ function MixerTab(p: InspectorProps) {
   );
 }
 
+/**
+ * کامپوننت React «OutTab»: تبِ خروج.
+ * ورودی‌ها (props): storeId، project، selection، selected، tools، media، edit، cat، looks، tab و 35
+ * مورد دیگر.
+ * هوک‌های دیگر: usePlayheadStore.
+ * زیرکامپوننت‌ها: Badge، ProjectPicker، VersionsCard، Num، ExportPanel.
+ * خروجی: JSX.
+ */
 function OutTab(p: InspectorProps) {
   const getPlayhead = usePlayheadStore().get;
   const { project, edit, title, onTitle, saving, projects, projectId, onOpenProject, onDeleteProject } = p;
   const f = project.format;
+  /**
+   * تابع «setFormat»: تنظیمِ قالب.
+   * ورودی: patch: Partial<Project["format"]>.
+   * خروجی: نتیجهٔ edit.apply().
+   */
   const setFormat = (patch: Partial<Project["format"]>) => edit.apply("قابِ خروجی", (pr) => ({ ...pr, format: { ...pr.format, ...patch } }));
   return (
     <div data-testid="export-pane">

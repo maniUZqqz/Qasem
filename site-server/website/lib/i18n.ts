@@ -12,10 +12,21 @@
  */
 
 export const LOCALES = ["fa", "en"] as const;
+
+/**
+ * نوع «Locale» = (typeof LOCALES)[number].
+ */
 export type Locale = (typeof LOCALES)[number];
 
+/**
+ * ثابتِ رشته‌ای «DEFAULT_LOCALE»: زبانِ پیش‌فرض.
+ */
 export const DEFAULT_LOCALE: Locale = "fa";
 
+/**
+ * ثابت «LOCALE_META»: فرادادهٔ زبان.
+ * کلیدها: fa، en.
+ */
 export const LOCALE_META: Record<
   Locale,
   { label: string; htmlLang: string; dir: "rtl" | "ltr"; ogLocale: string }
@@ -24,6 +35,11 @@ export const LOCALE_META: Record<
   en: { label: "English", htmlLang: "en", dir: "ltr", ogLocale: "en_US" },
 };
 
+/**
+ * تابع «isLocale»: بررسیِ اینکه زبان برقرار است یا نه (boolean).
+ * ورودی: value: string.
+ * خروجی: value is Locale.
+ */
 export function isLocale(value: string): value is Locale {
   return (LOCALES as readonly string[]).includes(value);
 }
@@ -82,6 +98,11 @@ export function alternatesFor(
 /** Pick the right half of a `{ fa, en }` pair. */
 export type Localized<T> = Record<Locale, T>;
 
+/**
+ * تابع «pick»: انتخاب.
+ * ورودی: value: Localized<T>، locale: Locale.
+ * خروجی: T.
+ */
 export function pick<T>(value: Localized<T>, locale: Locale): T {
   return value[locale];
 }

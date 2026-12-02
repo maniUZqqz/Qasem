@@ -1,3 +1,10 @@
+/**
+ * کارتِ وضعیتِ هوش مصنوعی (نودِ GPU / سرویس‌دهنده‌ها) از `/ai/status/`.
+ * نمادهای اصلی: default AIStatusCard().
+ * وابسته به: api/client.ts، components/ui.tsx.
+ * استفاده می‌شود در: features/stores/StoreDataPage.tsx.
+ */
+
 import { useEffect, useState } from "react";
 
 import { api } from "../api/client";

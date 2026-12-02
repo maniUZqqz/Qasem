@@ -1,8 +1,20 @@
+/**
+ * آواتار و سلامِ ایجنتِ فروش از «شخصیتِ برند» (هوکِ `useBrandAgent`)؛ بی‌شخصیت ⇐ چیزی نمایش نمی‌دهد.
+ * نمادهای اصلی: type AgentCard، useBrandAgent()، AgentAvatar()، AgentVoiceBanner().
+ * وابسته به: features/brandchar/api.ts.
+ * استفاده می‌شود در: features/customers/ChatPage.tsx، features/inbox/InboxLayout.tsx،
+ * features/inbox/ThreadPane.tsx، features/stores/InboxPage.tsx.
+ */
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { bcApi } from "./api";
 
+/**
+ * نوع داده «AgentCard».
+ * فیلدها (7): enabled، name?، greeting?، signoff?، avatar?، persona_active?، persona_exists?.
+ */
 export type AgentCard = { enabled: boolean; name?: string; greeting?: string; signoff?: string; avatar?: string | null; persona_active?: boolean; persona_exists?: boolean };
 
 /** آواتار و سلامِ ایجنتِ فروش از «شخصیتِ برند»؛ شخصیتی نباشد ⇒ null و صفحه مثلِ قبل است. */
@@ -22,6 +34,11 @@ export function useBrandAgent(storeId?: string): AgentCard | null {
   return card;
 }
 
+/**
+ * کامپوننت React «AgentAvatar»: avatar عامل.
+ * ورودی‌ها (props): card، size=.
+ * خروجی: JSX.
+ */
 export function AgentAvatar({ card, size = 36 }: { card: AgentCard | null; size?: number }) {
   if (!card?.avatar) return null;
   return <img src={card.avatar} alt={card.name || "ایجنت"} width={size} height={size} style={{ width: size, height: size, objectFit: "contain", borderRadius: 12, background: "var(--surface-2)", flex: "none" }} />;

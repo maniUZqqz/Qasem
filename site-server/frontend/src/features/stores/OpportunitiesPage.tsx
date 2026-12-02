@@ -1,3 +1,10 @@
+/**
+ * «چه کاری بکنم که بیشتر بفروشم؟» و اعدادِ پشتِ هر پاسخ (`/stores/{id}/opportunities/`, `/profit/`).
+ * نمادهای اصلی: default OpportunitiesPage().
+ * وابسته به: api/client.ts، components/fmt.tsx، components/ui.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -150,6 +157,13 @@ export default function OpportunitiesPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/opportunities/، GET /stores/{…}/profit/، GET
+   * /stores/{…}/opportunities/readiness/؛ تغییر state: setRows، setReport، setReadiness.
+   * وابسته به: [id].
+   */
   const load = useCallback(async () => {
     const [list, profit, ready] = await Promise.allSettled([
       api.get(`/stores/${id}/opportunities/`),
@@ -166,6 +180,12 @@ export default function OpportunitiesPage() {
     load();
   }, [load]);
 
+  /**
+   * تابع «refresh»: تازه‌سازی.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/opportunities/، GET /stores/{…}/profit/؛ تغییر state:
+   * setBusy، setError، setNotice، setRows و 2 مورد دیگر.
+   */
   async function refresh() {
     setBusy(true);
     setError(null);
@@ -187,6 +207,12 @@ export default function OpportunitiesPage() {
     }
   }
 
+  /**
+   * تابع «setState»: تنظیمِ وضعیت.
+   * ورودی: row: Opportunity، state: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /stores/{…}/opportunities/{…}/؛ تغییر state: setError، setRows.
+   */
   async function setState(row: Opportunity, state: string) {
     setError(null);
     try {
@@ -390,6 +416,12 @@ export default function OpportunitiesPage() {
   );
 }
 
+/**
+ * کامپوننت React «OpportunityCard»: opportunity کارت.
+ * ورودی‌ها (props): row، onState.
+ * زیرکامپوننت‌ها: Card، Badge، Button.
+ * خروجی: JSX.
+ */
 function OpportunityCard({
   row,
   onState,
@@ -469,6 +501,12 @@ function OpportunityCard({
   );
 }
 
+/**
+ * کامپوننت React «ChannelTable»: جدولِ کانال.
+ * ورودی‌ها (props): report.
+ * زیرکامپوننت‌ها: Card، Table.
+ * خروجی: JSX.
+ */
 function ChannelTable({ report }: { report: ChannelReport }) {
   const channelKeys = ["digikala", "basalam", "torob"];
   return (

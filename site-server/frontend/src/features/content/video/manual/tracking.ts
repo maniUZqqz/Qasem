@@ -1,3 +1,13 @@
+/**
+ * ردیابیِ حرکت سمتِ مرورگر (سرور OpenCV مسیر را می‌دهد): ساده‌سازیِ سری و نقطه‌یابی.
+ * نمادهای اصلی: type AspectOf، timeOfSource()، simplifySeries()، framePath()، pointAt()، attachTo()،
+ * detach()، hasFollowers()، ….
+ * وابسته به: features/content/video/manual/geom.ts، features/content/video/manual/keyframes.ts،
+ * features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx،
+ * frontend/tests/video-pro2.test.ts.
+ */
+
 import { boxToFrame, frameToBox, placement, sourceToFrame } from "./geom";
 import type { Key } from "./keyframes";
 import { MAX_KEYS } from "./keyframes";
@@ -40,6 +50,11 @@ export function timeOfSource(c: MediaClip, s: number): number | null {
 /** کلیدهای ساده‌شده (Ramer–Douglas–Peucker روی خطای مقدار) تا حداکثر `limit` کلید */
 export function simplifySeries(pts: { t: number; v: number }[], limit = MAX_KEYS - 6): { t: number; v: number }[] {
   if (pts.length <= 2) return pts;
+  /**
+   * تابع «run»: اجرای.
+   * ورودی: eps: number.
+   * خروجی: { t: number; v: number }[].
+   */
   const run = (eps: number): { t: number; v: number }[] => {
     const keep = new Set<number>([0, pts.length - 1]);
     const stack: [number, number][] = [[0, pts.length - 1]];
@@ -68,6 +83,11 @@ export function simplifySeries(pts: { t: number; v: number }[], limit = MAX_KEYS
   return out;
 }
 
+/**
+ * تابع «round»: دور.
+ * ورودی: x: number، d = 4.
+ * خروجی: number.
+ */
 const round = (x: number, d = 4) => Math.round(x * 10 ** d) / 10 ** d;
 
 /** نمونه‌های ردیاب که روی قطعه‌های ویدیوییِ همان منبع می‌افتند: [{T: زمانِ تایم‌لاین, X, Y: نقطه روی قاب}] */
@@ -105,7 +125,18 @@ export function pointAt(p: Project, tr: Tracker, t: number, aspectOf: AspectOf):
   return [last.X, last.Y];
 }
 
+/**
+ * تابع «centerOf»: مرکز.
+ * ورودی: c: MediaClip، t: number.
+ * خروجی: [number, number].
+ */
 const centerOf = (c: MediaClip, t: number): [number, number] => [c.x + c.width / 2 + propAt(c, "px", t), c.y + c.height / 2 + propAt(c, "py", t)];
+
+/**
+ * تابع «textAnchor»: لنگرِ متن.
+ * ورودی: c: TextClip.
+ * خروجی: [number, number].
+ */
 const textAnchor = (c: TextClip): [number, number] => [c.x ?? 0.5, c.y ?? (c.position === "top" ? 0.12 : c.position === "middle" ? 0.5 : 0.86)];
 
 /** یک چیز (قطعه/متن/ماسکِ یک قطعه) را به ردیاب وصل می‌کند؛ فاصلهٔ فعلی‌اش تا نقطهٔ ردیابی‌شده (در لحظهٔ `t`) ثابت می‌ماند */
@@ -136,6 +167,11 @@ export function attachTo(p: Project, target: { clipId: string; mask?: boolean },
     by = ay - pt[1];
   }
   const follow: Follow = { tracker: trackerId, bx: round(bx, 5), by: round(by, 5) };
+  /**
+   * تابع «patch»: اصلاح.
+   * ورودی: cl: AnyClip.
+   * خروجی: AnyClip.
+   */
   const patch = (cl: AnyClip): AnyClip => {
     if (cl.id !== target.clipId) return cl;
     if (target.mask && isMedia(cl) && cl.mask) return { ...cl, mask: { ...cl.mask, follow } };
@@ -145,7 +181,17 @@ export function attachTo(p: Project, target: { clipId: string; mask?: boolean },
   return { project: bakeFollowers(q, aspectOf) };
 }
 
+/**
+ * تابع «detach»: detach.
+ * ورودی: p: Project، clipId: string، mask = false.
+ * خروجی: Project.
+ */
 export function detach(p: Project, clipId: string, mask = false): Project {
+  /**
+   * تابع «strip»: نوار.
+   * ورودی: cl: AnyClip.
+   * خروجی: AnyClip.
+   */
   const strip = (cl: AnyClip): AnyClip => {
     if (cl.id !== clipId) return cl;
     if (isMedia(cl)) {
@@ -173,8 +219,18 @@ export function detach(p: Project, clipId: string, mask = false): Project {
   return { ...p, tracks: p.tracks.map((tk) => ({ ...tk, clips: tk.clips.map(strip) })) };
 }
 
+/**
+ * تابع «hasFollowers»: بررسیِ اینکه دنبال‌کننده برقرار است یا نه (boolean).
+ * ورودی: p: Project.
+ * خروجی: boolean.
+ */
 export const hasFollowers = (p: Project): boolean => !!p.trackers?.length && p.tracks.some((t) => t.clips.some((c) => !!(c as { follow?: Follow }).follow || (isMedia(c) && c.mask?.follow)));
 
+/**
+ * تابع «sameKeys»: کلیدِ یکسان.
+ * ورودی: a: Key[] | undefined، b: Key[] | undefined.
+ * خروجی: boolean.
+ */
 const sameKeys = (a: Key[] | undefined, b: Key[] | undefined) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /** کلیدها/مسیرِ همهٔ چیزهای وصل‌شده را از ردیاب‌ها از نو می‌پزد (با هر تغییرِ پروژه صدا زده می‌شود؛ اگر چیزی عوض نشود همان پروژه برمی‌گردد) */
@@ -182,6 +238,11 @@ export function bakeFollowers(p: Project, aspectOf: AspectOf): Project {
   if (!hasFollowers(p)) return p;
   const fa = p.format.width / p.format.height;
   const cache = new Map<string, { T: number; X: number; Y: number }[]>();
+  /**
+   * تابع «pathOf»: مسیر.
+   * ورودی: id: string.
+   * خروجی: نتیجهٔ cache.get().
+   */
   const pathOf = (id: string) => {
     if (!cache.has(id)) {
       const tr = p.trackers?.find((x) => x.id === id);
@@ -200,6 +261,11 @@ export function bakeFollowers(p: Project, aspectOf: AspectOf): Project {
         const dx = simplifySeries(path.map((q) => ({ t: q.T - c.at, v: q.X + c.follow!.bx - ax })));
         const dy = simplifySeries(path.map((q) => ({ t: q.T - c.at, v: q.Y + c.follow!.by - ay })));
         const times = [...new Set([...dx, ...dy].map((k) => round(Math.max(0, k.t), 3)))].sort((a, b) => a - b);
+        /**
+         * تابع «at»: at.
+         * ورودی: arr: { t: number; v: number }[]، t: number.
+         * خروجی: مقدارِ arr[0].v یا مقدارِ arr[arr.length - 1].v.
+         */
         const at = (arr: { t: number; v: number }[], t: number) => {
           if (t <= arr[0].t) return arr[0].v;
           for (let i = 0; i + 1 < arr.length; i++) if (t <= arr[i + 1].t) return arr[i].v + ((arr[i + 1].v - arr[i].v) * (t - arr[i].t)) / Math.max(1e-9, arr[i + 1].t - arr[i].t);

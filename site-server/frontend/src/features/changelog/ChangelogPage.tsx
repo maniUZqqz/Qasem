@@ -1,3 +1,10 @@
+/**
+ * صفحهٔ «تاریخچهٔ تغییرات» نرم‌افزار از `/api/v1/version/changelog/`.
+ * نمادهای اصلی: default ChangelogPage().
+ * وابسته به: components/ui.tsx، components/versionInfo.ts.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import axios from "axios";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -18,6 +25,14 @@ type State =
   | { phase: "error" }
   | { phase: "ready"; current: string; entries: ChangelogEntry[] };
 
+/**
+ * کامپوننت React «ChangelogPage»: صفحهٔ تاریخچهٔ تغییرات.
+ * بدونِ props.
+ * هوک‌ها: useState×1، useEffect×2.
+ * زیرکامپوننت‌ها: PageHeader، Link، Spinner، Card، EmptyState، Badge.
+ * اثر جانبی: فراخوانی GET /api/v1/version/changelog/؛ تغییر document.title.
+ * خروجی: JSX.
+ */
 export default function ChangelogPage() {
   const [state, setState] = useState<State>({ phase: "loading" });
 

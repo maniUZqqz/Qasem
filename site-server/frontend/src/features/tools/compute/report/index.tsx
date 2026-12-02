@@ -1,3 +1,11 @@
+/**
+ * «گزارشِ سرورهای پردازش» (فقط کارکنان): یک درخواست کلِ صفحه را می‌سازد (`/compute/report/`).
+ * نمادهای اصلی: default ComputeReportPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx،
+ * features/tools/compute/report/parts.tsx، features/tools/compute/report/model.ts و 2 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -76,6 +84,14 @@ import "./report.css";
 
 type Live<T> = { data: T | null; stale: boolean; error: string | null; loadedAt: number | null; refreshing: boolean; reload: () => void };
 
+/**
+ * هوک React «useLive»: زنده.
+ * ورودی: path: string | null.
+ * خروجی: Live<T>.
+ * درونِ آن: useState، useRef، useEffect.
+ * اثر جانبی: فراخوانی GET (نشانی پویا)؛ تغییر state: setRefreshing، setData، setDataPath، setError و
+ * 1 مورد دیگر؛ زمان‌بندی (setInterval)؛ ثبت شنونده (addEventListener)؛ حذف شنونده.
+ */
 function useLive<T>(path: string | null): Live<T> {
   const [data, setData] = useState<T | null>(null);
   const [dataPath, setDataPath] = useState("");
@@ -92,6 +108,12 @@ function useLive<T>(path: string | null): Live<T> {
     let alive = true;
     let inflight = false;
     let again = false;
+    /**
+     * تابع «run»: اجرای.
+     * خروجی: Promise.
+     * اثر جانبی: فراخوانی GET (نشانی پویا)؛ تغییر state: setRefreshing، setData، setDataPath، setError و
+     * 1 مورد دیگر.
+     */
     const run = async () => {
       if (inflight) {
         again = true;
@@ -124,6 +146,10 @@ function useLive<T>(path: string | null): Live<T> {
     const timer = window.setInterval(() => {
       if (shouldPoll(document.hidden, inflight)) void run();
     }, POLL_MS);
+    /**
+     * رویدادگردان «onVisible»: رویدادِ visible.
+     * خروجی: بدون مقدار.
+     */
     const onVisible = () => {
       if (shouldPoll(document.hidden, inflight)) void run();
     };
@@ -149,6 +175,12 @@ function Ago({ at }: { at: number | null }) {
   return <>{relativeTime(new Date(at).toISOString())}</>;
 }
 
+/**
+ * تابع «saveBlob»: ذخیرهٔ Blob.
+ * ورودی: blob: Blob، filename: string.
+ * خروجی: بدون مقدار.
+ * اثر جانبی: ساخت blob URL؛ دسترسی به DOM؛ زمان‌بندی (setTimeout).
+ */
 function saveBlob(blob: Blob, filename: string) {
   const href = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -160,6 +192,14 @@ function saveBlob(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(href), 4000); // فایرفاکس: آزاد کردنِ فوری دانلود را نیمه‌کاره می‌گذارد
 }
 
+/**
+ * کامپوننت React «ComputeReportPage»: محاسبهٔ صفحهٔ گزارش.
+ * بدونِ props.
+ * هوک‌ها: useState×14، useEffect×2؛ هوک‌های دیگر: useLive.
+ * زیرکامپوننت‌ها: Button، Spinner، Icon، PageHeader، Link، Card، Input، Select و 10 مورد دیگر.
+ * اثر جانبی: فراخوانی GET (نشانی پویا)؛ زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 export default function ComputeReportPage() {
   const [sel, setSel] = useState<RangeSel>(DEFAULT_RANGE);
   const [nodeId, setNodeId] = useState<number | null>(null);
@@ -194,6 +234,12 @@ export default function ComputeReportPage() {
     return () => window.clearTimeout(t);
   }, [search]);
 
+  /**
+   * تابع «pickPreset»: انتخابِ پیش‌تنظیم.
+   * ورودی: key: RangeSel["preset"].
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setOffset، setCustomOpen، setCustomError، setSel.
+   */
   const pickPreset = (key: RangeSel["preset"]) => {
     setOffset(0);
     if (key === "custom") {
@@ -205,6 +251,11 @@ export default function ComputeReportPage() {
     setSel({ preset: key });
   };
 
+  /**
+   * تابع «applyCustom»: اعمالِ سفارشی.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setCustomError، setOffset، setSel.
+   */
   const applyCustom = () => {
     const r = validateCustomRange(fromText, toText, tehranIsoDate(Date.now()));
     if (!r.ok) {
@@ -216,6 +267,12 @@ export default function ComputeReportPage() {
     setSel({ preset: "custom", from: r.from, to: r.to });
   };
 
+  /**
+   * تابع «downloadCsv»: دانلودِ CSV.
+   * ورودی: section: CsvSection، extra?: { level?: string; q?: string }.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET (نشانی پویا)؛ تغییر state: setCsvBusy، setCsvError.
+   */
   const downloadCsv = async (section: CsvSection, extra: { level?: string; q?: string } = {}) => {
     setCsvBusy(section);
     setCsvError(null);
@@ -232,6 +289,11 @@ export default function ComputeReportPage() {
     }
   };
 
+  /**
+   * تابع «csvButton»: دکمهٔ CSV.
+   * ورودی: section: CsvSection، extra?: { level?: string; q?: string }.
+   * خروجی: JSX.
+   */
   const csvButton = (section: CsvSection, extra: { level?: string; q?: string } = {}) => (
     <Button variant="secondary" size="sm" disabled={csvBusy !== null} onClick={() => void downloadCsv(section, extra)} title={`${TEXT.csv}: ${CSV_LABELS[section]}`}>
       {csvBusy === section ? <Spinner size={13} /> : <Icon name="download" size={13} />}
@@ -369,6 +431,12 @@ type CsvBtn = (section: CsvSection, extra?: { level?: string; q?: string }) => R
 
 // ───────────────────────────────────────────────────────────── سرورها
 
+/**
+ * کامپوننت React «Overview»: نمای کلی.
+ * ورودی‌ها (props): data، nodes، csv.
+ * زیرکامپوننت‌ها: Card، EmptyState، NodeCard، StorageCard.
+ * خروجی: JSX.
+ */
 function Overview({ data, nodes, csv }: { data: ReportData; nodes: ReportNode[]; csv: CsvBtn }) {
   if (nodes.length === 0) return <Card><EmptyState icon="cpu" description={TEXT.noNodes} /></Card>;
   const lo = Date.parse(data.range.start) / 1000;
@@ -399,6 +467,12 @@ function Overview({ data, nodes, csv }: { data: ReportData; nodes: ReportNode[];
   );
 }
 
+/**
+ * کامپوننت React «StorageCard»: کارتِ ذخیره‌سازی.
+ * ورودی‌ها (props): storage.
+ * زیرکامپوننت‌ها: Card.
+ * خروجی: JSX.
+ */
 function StorageCard({ storage }: { storage: ReportData["storage"] }) {
   const view = storageView(storage);
   if (!view) return null;
@@ -420,6 +494,12 @@ function StorageCard({ storage }: { storage: ReportData["storage"] }) {
   );
 }
 
+/**
+ * کامپوننت React «NodeCard»: کارتِ نود.
+ * ورودی‌ها (props): node، lo، hi، csv.
+ * زیرکامپوننت‌ها: Card، Badge، TimelineBar، LineChart، ModelsBlock، Table، StatTable.
+ * خروجی: JSX.
+ */
 function NodeCard({ node, lo, hi, csv }: { node: ReportNode; lo: number; hi: number; csv: CsvBtn }) {
   const st = nodeState(node);
   const ver = agentVersionView(node);
@@ -586,6 +666,12 @@ function NodeCard({ node, lo, hi, csv }: { node: ReportNode; lo: number; hi: num
   );
 }
 
+/**
+ * کامپوننت React «ModelsBlock»: بلوکِ مدل.
+ * ورودی‌ها (props): node.
+ * زیرکامپوننت‌ها: Alert، CopyButton.
+ * خروجی: JSX.
+ */
 function ModelsBlock({ node }: { node: ReportNode }) {
   const m = node.models;
   const audio = Object.entries(m.audio);
@@ -672,6 +758,13 @@ function ModelsBlock({ node }: { node: ReportNode }) {
 
 // ───────────────────────────────────────────────────────────── آمارِ کارها
 
+/**
+ * کامپوننت React «JobsTab»: تبِ کار.
+ * ورودی‌ها (props): data، csv.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Card، EmptyState، StatTable، DevicesCard.
+ * خروجی: JSX.
+ */
 function JobsTab({ data, csv }: { data: ReportData; csv: CsvBtn }) {
   const [by, setBy] = useState<"kind" | "node">("kind");
   const kinds: StatRow[] = data.jobs.per_kind.map((k) => ({
@@ -740,6 +833,12 @@ const DEVICE_NAME: Record<string, string> = {
   unknown: "نامشخص",
 };
 
+/**
+ * کامپوننت React «DevicesCard»: کارتِ دستگاه.
+ * ورودی‌ها (props): devices.
+ * زیرکامپوننت‌ها: Card، Table، Badge، Alert.
+ * خروجی: JSX.
+ */
 function DevicesCard({ devices }: { devices?: DevicesInfo }) {
   if (!devices) return null;
   const total = devices.counted;
@@ -821,6 +920,12 @@ function DevicesCard({ devices }: { devices?: DevicesInfo }) {
 
 // ───────────────────────────────────────────────────────────── خطاها
 
+/**
+ * کامپوننت React «ErrorCard»: کارتِ خطا.
+ * ورودی‌ها (props): e.
+ * زیرکامپوننت‌ها: Badge، CopyButton.
+ * خروجی: JSX.
+ */
 function ErrorCard({ e }: { e: ErrorItem }) {
   return (
     <div>
@@ -850,6 +955,12 @@ function ErrorCard({ e }: { e: ErrorItem }) {
   );
 }
 
+/**
+ * کامپوننت React «ErrorsTab»: تبِ خطا.
+ * ورودی‌ها (props): data، csv.
+ * زیرکامپوننت‌ها: Card، EmptyState، ErrorCard.
+ * خروجی: JSX.
+ */
 function ErrorsTab({ data, csv }: { data: ReportData; csv: CsvBtn }) {
   return (
     <Card padded={false}>
@@ -882,6 +993,13 @@ function ErrorsTab({ data, csv }: { data: ReportData; csv: CsvBtn }) {
 
 // ───────────────────────────────────────────────────────────── لاگ‌ها
 
+/**
+ * کامپوننت React «LogsTab»: تبِ لاگ.
+ * ورودی‌ها (props): live، level، onLevel، search، onSearch، offset، onOffset، csv.
+ * زیرکامپوننت‌ها: Card، Select، Input، ErrorBox، Spinner، EmptyState، Badge، CopyButton و 1 مورد
+ * دیگر.
+ * خروجی: JSX.
+ */
 function LogsTab({
   live,
   level,
@@ -976,6 +1094,12 @@ function LogsTab({
 
 // ───────────────────────────────────────────────────────────── دانلودها
 
+/**
+ * کامپوننت React «ActiveDownload»: دانلودِ فعال.
+ * ورودی‌ها (props): d.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 function ActiveDownload({ d }: { d: DownloadActive }) {
   const pct = d.percent ?? 0;
   return (
@@ -1004,6 +1128,12 @@ function ActiveDownload({ d }: { d: DownloadActive }) {
   );
 }
 
+/**
+ * کامپوننت React «DownloadsTab»: تبِ downloads.
+ * ورودی‌ها (props): data، csv.
+ * زیرکامپوننت‌ها: Card، EmptyState، ActiveDownload، Table، Badge.
+ * خروجی: JSX.
+ */
 function DownloadsTab({ data, csv }: { data: ReportData; csv: CsvBtn }) {
   const { active, waiting, history } = data.downloads;
   return (
@@ -1091,6 +1221,14 @@ function DownloadsTab({ data, csv }: { data: ReportData; csv: CsvBtn }) {
 
 // ───────────────────────────────────────────────────────────── نگه‌داریِ آمار
 
+/**
+ * کامپوننت React «RetentionCard»: retention کارت.
+ * ورودی‌ها (props): data، onSaved.
+ * هوک‌ها: useState×4، useEffect×1.
+ * زیرکامپوننت‌ها: Card، Input، Button، Spinner، Alert.
+ * اثر جانبی: فراخوانی POST /compute/settings/.
+ * خروجی: JSX.
+ */
 function RetentionCard({ data, onSaved }: { data: ReportData; onSaved: () => void }) {
   const current = data.range.retention_days;
   const [text, setText] = useState(toFa(current));
@@ -1102,6 +1240,11 @@ function RetentionCard({ data, onSaved }: { data: ReportData; onSaved: () => voi
     if (!dirty) setText(toFa(current));
   }, [current, dirty]);
 
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/settings/؛ تغییر state: setMsg، setBusy، setDirty.
+   */
   const save = async () => {
     const r = parseRetention(text);
     if (!r.ok) {

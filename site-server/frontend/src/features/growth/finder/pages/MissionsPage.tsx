@@ -1,3 +1,11 @@
+/**
+ * «مأموریت‌ها»: پیش‌تنظیم‌های یک‌کلیکی، ساختِ دستی، اجرا و پایش.
+ * نمادهای اصلی: default MissionsPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/format.ts، features/growth/components/Modal.tsx و 5 فایل دیگر.
+ * استفاده می‌شود در: features/growth/finder/index.tsx.
+ */
+
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -12,6 +20,11 @@ import { Section } from "../components/bits";
 import { useFinder } from "../FinderLayout";
 import type { FinderMeta, Mission, Paged, PresetInfo } from "../types";
 
+/**
+ * تابع «SCHEDULE_LABEL»: زمان‌بندیِ برچسب.
+ * ورودی: d: number.
+ * خروجی: string.
+ */
 const SCHEDULE_LABEL = (d: number) => (d === 0 ? "بدونِ تکرار" : d === 1 ? "هر روز" : d === 7 ? "هر هفته" : d === 14 ? "هر دو هفته" : d === 30 ? "هر ماه" : `هر ${fa(d)} روز`);
 
 /** «مأموریت‌ها»: whom to find, run it, watch it. Presets (Chagher's gyms, cafes in Isfahan ...) are one click; any mission can be made by hand. */
@@ -28,6 +41,12 @@ export default function MissionsPage() {
   const openRun = Number(params.get("run")) || null;
   const [neshanKey, setNeshanKey] = useState("");
 
+  /**
+   * تابع «showRun»: نمایشِ اجرا.
+   * ورودی: id: number | null.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setParams.
+   */
   const showRun = (id: number | null) => {
     const next = new URLSearchParams(params);
     if (id) next.set("run", String(id));
@@ -35,6 +54,12 @@ export default function MissionsPage() {
     setParams(next, { replace: true });
   };
 
+  /**
+   * تابع «fromPreset»: پیش‌تنظیمِ from.
+   * ورودی: p: PresetInfo، start: boolean.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setNotice.
+   */
   const fromPreset = async (p: PresetInfo, start: boolean) => {
     setBusy(p.key + (start ? "-run" : ""));
     setNotice(null);
@@ -50,6 +75,12 @@ export default function MissionsPage() {
     }
   };
 
+  /**
+   * تابع «startRun»: شروعِ اجرا.
+   * ورودی: m: Mission.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setNotice.
+   */
   const startRun = async (m: Mission) => {
     setBusy(`run-${m.id}`);
     setNotice(null);
@@ -64,6 +95,12 @@ export default function MissionsPage() {
     }
   };
 
+  /**
+   * تابع «toggleSchedule»: تغییر وضعیتِ زمان‌بندی.
+   * ورودی: m: Mission.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   const toggleSchedule = async (m: Mission) => {
     try {
       await g.patch(`/finder/missions/${m.id}/`, { enabled: !m.enabled });
@@ -73,6 +110,11 @@ export default function MissionsPage() {
     }
   };
 
+  /**
+   * تابع «doArchive»: do archive.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setArchive، setNotice.
+   */
   const doArchive = async () => {
     if (!archive) return;
     try {
@@ -85,6 +127,11 @@ export default function MissionsPage() {
     }
   };
 
+  /**
+   * تابع «testEngines»: engines آزمون.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setProbe، setNotice.
+   */
   const testEngines = async () => {
     setBusy("probe");
     try {
@@ -97,6 +144,12 @@ export default function MissionsPage() {
     }
   };
 
+  /**
+   * تابع «saveNeshan»: ذخیرهٔ neshan.
+   * ورودی: remove: boolean.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setNeshanKey، setNotice.
+   */
   const saveNeshan = async (remove: boolean) => {
     setBusy("neshan");
     try {

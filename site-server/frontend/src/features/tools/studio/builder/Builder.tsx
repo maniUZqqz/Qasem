@@ -1,4 +1,12 @@
 /**
+ * ویرایشگرِ دیداریِ سایت‌ساز: تمام‌صفحه و lazy؛ بوم، پنل‌ها، ذخیرهٔ خودکار و انتشار.
+ * نمادهای اصلی: default Builder().
+ * وابسته به: api/client.ts، components/QueuedAi.tsx، features/tools/studio/api.ts،
+ * features/tools/studio/AiBox.tsx، features/tools/studio/builder/canvas.ts و 10 فایل دیگر.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
+/**
  * ویرایشگرِ دیداری — تمام‌صفحه و لِیزی‌لود (بقیهٔ پنل سنگین نمی‌شود).
  *
  * بوم همان خروجیِ رندرکنندهٔ سرور است؛ هر تغییر سند را می‌فرستد و تکه‌های عوض‌شده جایگزین می‌شوند.
@@ -45,12 +53,27 @@ const I = {
   more: '<circle cx="5" cy="12" r="1.500"/><circle cx="12" cy="12" r="1.500"/><circle cx="19" cy="12" r="1.500"/>',
 };
 
+/**
+ * کامپوننت React «Builder»: سازنده.
+ * بدونِ props.
+ * هوک‌های دیگر: useParams.
+ * زیرکامپوننت‌ها: BuilderInner.
+ * خروجی: JSX.
+ */
 export default function Builder() {
   const params = useParams<{ slug: string; target: string; pk?: string }>();
   // هر صفحه یک نمونهٔ تازه: تاریخچهٔ برگشت و وضعیتِ ذخیره قاطی نمی‌شوند
   return <BuilderInner key={`${params.slug}-${params.target}-${params.pk ?? ""}`} slug={params.slug ?? ""} target={params.target ?? "page"} pk={params.pk} />;
 }
 
+/**
+ * کامپوننت React «BuilderInner»: inner سازنده.
+ * ورودی‌ها (props): slug، target، pk.
+ * هوک‌ها: useState×2، useEffect×1؛ هوک‌های دیگر: useNavigate.
+ * زیرکامپوننت‌ها: Editor.
+ * اثر جانبی: فراخوانی GET /studio/projects/{…}/builder/bootstrap/؛ ناوبری (navigate).
+ * خروجی: JSX.
+ */
 function BuilderInner({ slug, target, pk }: { slug: string; target: string; pk?: string }) {
   const navigate = useNavigate();
   const [boot, setBoot] = useState<Bootstrap | null>(null);
@@ -75,6 +98,19 @@ function BuilderInner({ slug, target, pk }: { slug: string; target: string; pk?:
   return <Editor slug={slug} boot={boot} />;
 }
 
+/**
+ * کامپوننت React «Editor»: ویرایشگر.
+ * ورودی‌ها (props): slug، boot.
+ * هوک‌ها: useState×37، useRef×30، useCallback×14، useEffect×11، useMemo×2؛ هوک‌های دیگر:
+ * useNavigate، useQueuedAi.
+ * زیرکامپوننت‌ها: Svg، LibraryPanel، OutlinePanel، ThemePanel، MenuPanel، MediaPanel، VersionsPanel،
+ * BrandHeroFill و 10 مورد دیگر.
+ * اثر جانبی: فراخوانی PUT /studio/projects/{…}/builder/design/، fetch
+ * /api/v1/studio/projects/{…}/builder/design/، PUT /studio/projects/{…}/builder/theme/ و 13 مورد
+ * دیگر؛ زمان‌بندی (setTimeout)؛ ثبت شنونده (addEventListener)؛ حذف شنونده؛ دسترسی به DOM؛ زمان‌بندی
+ * (setInterval).
+ * خروجی: JSX.
+ */
 function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
   const navigate = useNavigate();
   const { catalog, target, page } = boot;
@@ -148,9 +184,22 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
   themeRef.current = theme;
   menuRef.current = menu;
 
+  /**
+   * تابعِ پایدار (useCallback) «labelOf»: برچسب.
+   * ورودی: type: string.
+   * خروجی: مقدارِ D.specOf(catalog, type)?.label یا string.
+   * وابسته به: [catalog].
+   */
   const labelOf = useCallback((type: string) => D.specOf(catalog, type)?.label ?? "", [catalog]);
 
   /* ─────────── تاریخچه ─────────── */
+  /**
+   * تابعِ پایدار (useCallback) «commit»: ثبت.
+   * ورودی: next: Doc، continued = false.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDocState.
+   * وابسته به: [].
+   */
   const commit = useCallback((next: Doc, continued = false) => {
     if (!continued) pastRef.current = [...pastRef.current.slice(-99), docRef.current];
     futureRef.current = [];
@@ -158,6 +207,12 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
     verRef.current += 1;
     setDocState(next);
   }, []);
+  /**
+   * تابعِ پایدار (useCallback) «undo»: بازگردانی.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDocState.
+   * وابسته به: [].
+   */
   const undo = useCallback(() => {
     const prev = pastRef.current[pastRef.current.length - 1];
     if (!prev) return;
@@ -167,6 +222,12 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
     verRef.current += 1;
     setDocState(prev);
   }, []);
+  /**
+   * تابعِ پایدار (useCallback) «redo»: تکرار.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDocState.
+   * وابسته به: [].
+   */
   const redo = useCallback(() => {
     const next = futureRef.current[0];
     if (!next) return;
@@ -183,6 +244,12 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
   const saveRef = useRef<SaveState>("saved");
   saveRef.current = save;
 
+  /**
+   * تابعِ پایدار (useCallback) «scheduleRetry»: زمان‌بندیِ تلاش مجدد.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: زمان‌بندی (setTimeout).
+   * وابسته به: [].
+   */
   const scheduleRetry = useCallback(() => {
     window.clearTimeout(retryTimer.current);
     const wait = retryDelay(attemptRef.current);
@@ -190,6 +257,12 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
     retryTimer.current = window.setTimeout(() => void flushRef.current(), wait);
   }, []);
 
+  /**
+   * تابعِ پایدار (useCallback) «flushDoc»: سندِ تخلیه.
+   * خروجی: Promise ⇐ Promise<void>.
+   * اثر جانبی: فراخوانی PUT /studio/projects/{…}/builder/design/؛ تغییر state: setSave، setDirty.
+   * وابسته به: [slug, target, pageRef, scheduleRetry].
+   */
   const flushDoc = useCallback(async (): Promise<void> => {
     window.clearTimeout(saveTimer.current);
     window.clearTimeout(retryTimer.current);
@@ -336,9 +409,17 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
       ctlRef.current?.syncEdit();
       flushBeaconRef.current();
     };
+    /**
+     * تابع «vis»: vis.
+     * خروجی: بدون مقدار.
+     */
     const vis = () => {
       if (document.visibilityState === "hidden") out();
     };
+    /**
+     * تابع «online»: online.
+     * خروجی: بدون مقدار.
+     */
     const online = () => {
       if (saveRef.current === "error") void flushRef.current();
       if (themeFailedRef.current) void saveThemeRef.current();
@@ -367,6 +448,14 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
   );
 
   /* ─────────── بوم ─────────── */
+  /**
+   * تابعِ پایدار (useCallback) «applyAction»: اعمالِ اقدام.
+   * ورودی: action: BarAction، id: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/builder/sections/؛ تغییر state: setSelected،
+   * setSections، setNotice.
+   * وابسته به: [commit, labelOf, slug].
+   */
   const applyAction = useCallback(
     (action: BarAction, id: string) => {
       const d = docRef.current;
@@ -411,6 +500,11 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
       let target: DropTarget | null = null;
       let lastX = x;
       let lastY = y;
+      /**
+       * تابع «place»: place.
+       * ورودی: cx: number، cy: number.
+       * خروجی: بدون مقدار.
+       */
       const place = (cx: number, cy: number) => {
         lastX = cx;
         lastY = cy;
@@ -430,11 +524,26 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
         const r = frame.getBoundingClientRect();
         if (lastX >= r.left && lastX <= r.right && lastY >= r.top && lastY <= r.bottom && ctl.autoScroll(lastY - r.top)) place(lastX, lastY);
       }, 30);
+      /**
+       * رویدادگردان «onWin»: رویدادِ win.
+       * ورودی: e: PointerEvent.
+       * خروجی: نتیجهٔ place().
+       */
       const onWin = (e: PointerEvent) => place(e.clientX, e.clientY);
+      /**
+       * رویدادگردان «onDoc»: رویدادِ سند.
+       * ورودی: e: PointerEvent.
+       * خروجی: بدون مقدار.
+       */
       const onDoc = (e: PointerEvent) => {
         const r = frame.getBoundingClientRect();
         place(e.clientX + r.left, e.clientY + r.top);
       };
+      /**
+       * تابع «finish»: finish.
+       * خروجی: بدون مقدار.
+       * اثر جانبی: تغییر state: setSelected؛ حذف شنونده.
+       */
       const finish = () => {
         window.clearInterval(scroller);
         window.removeEventListener("pointermove", onWin);
@@ -465,6 +574,13 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
     [catalog, commit],
   );
 
+  /**
+   * تابعِ پایدار (useCallback) «keyHandler»: handler کلید.
+   * ورودی: e: KeyboardEvent.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSelected.
+   * وابسته به: [applyAction, redo, undo].
+   */
   const keyHandler = useCallback(
     (e: KeyboardEvent) => {
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName ?? "");
@@ -572,6 +688,13 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
   }, [device]);
 
   /* ─────────── افزودن ─────────── */
+  /**
+   * تابعِ پایدار (useCallback) «addBlock»: افزودنِ بلوک.
+   * ورودی: type: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSelected، setSheet؛ زمان‌بندی (setTimeout).
+   * وابسته به: [catalog, commit].
+   */
   const addBlock = useCallback(
     (type: string) => {
       const b = D.makeBlock(catalog, type);
@@ -624,6 +747,13 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
     },
     [slug, catalog, commit, qaC21.setQueued],
   );
+  /**
+   * تابعِ پایدار (useCallback) «loadSaved»: بارگذاریِ saved.
+   * ورودی: s: SectionT.
+   * خروجی: Promise ⇐ مقدارِ data.block.
+   * اثر جانبی: فراخوانی GET /studio/projects/{…}/builder/sections/{…}/.
+   * وابسته به: [slug].
+   */
   const loadSaved = useCallback(
     async (s: SectionT) => {
       const { data } = await api.get<{ block: Block }>(`/studio/projects/${slug}/builder/sections/${s.id}/`);
@@ -647,6 +777,11 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
     }),
     [catalog, pages, boot.models, boot.project.has_cart, media, theme],
   );
+  /**
+   * تابع «setProp»: تنظیمِ ویژگی.
+   * ورودی: key: string، value: unknown، extra?: Rec.
+   * خروجی: بدون مقدار.
+   */
   const setProp = (key: string, value: unknown, extra?: Rec) => {
     if (!selBlock) return;
     if (selBlock.type === "columns" && key === "count") {
@@ -688,6 +823,11 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
     }
   }
 
+  /**
+   * تابع «confirmPublish»: تأییدِ انتشار.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setCheck، setPublishing، setPubError.
+   */
   async function confirmPublish() {
     if (!check) return;
     rememberConfirmed(slug, check.all);
@@ -703,12 +843,23 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
     }
   }
 
+  /**
+   * تابع «saveOnly»: ذخیرهٔ only.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setCheck، setNotice.
+   */
   async function saveOnly() {
     setCheck(null);
     await flushDoc();
     setNotice("پیش‌نویس ذخیره شد؛ سایت منتشر نشد.");
   }
 
+  /**
+   * تابع «goToFinding»: go یافتهٔ to.
+   * ورودی: f: Finding.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setCheck، setSelected؛ ناوبری (navigate).
+   */
   function goToFinding(f: Finding) {
     setCheck(null);
     if (f.target === target && (f.target !== "page" || f.page === (pageRef ?? null))) {
@@ -720,6 +871,13 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
     void flushDoc().then(() => navigate(`${pUrl(slug, sub)}?b=${encodeURIComponent(f.id)}`));
   }
 
+  /**
+   * تابع «runLive»: اجرایِ زنده.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PUT /studio/projects/{…}/builder/theme/، POST
+   * /studio/projects/{…}/builder/publish/، POST /studio/projects/{…}/hosting/publish/؛ تغییر state:
+   * setDirty، setSave، setVersions، setPages و 3 مورد دیگر.
+   */
   async function runLive() {
     {
       await api.put(`/studio/projects/${slug}/builder/theme/`, { theme, menu });
@@ -738,6 +896,12 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
     }
   }
 
+  /**
+   * تابع «publish»: انتشار.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PUT /studio/projects/{…}/builder/theme/، POST
+   * /studio/projects/{…}/builder/publish/؛ تغییر state: setPreviewing، setPubError.
+   */
   async function publish() {
     ctlRef.current?.commitEdit();
     window.clearTimeout(saveTimer.current);
@@ -755,6 +919,12 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
       setPreviewing(false);
     }
   }
+  /**
+   * تابع «applyPublish»: اعمالِ انتشار.
+   * ورودی: data: PublishResp.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setResult، setDirty، setSave، setVersions و 2 مورد دیگر.
+   */
   function applyPublish(data: PublishResp) {
     setResult(data);
     if (data.status) {
@@ -767,6 +937,13 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
     if (data.preview) setPreviewInfo(data.preview);
   }
 
+  /**
+   * تابع «restore»: بازیابی.
+   * ورودی: v: VersionT.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/builder/versions/{…}/؛ تغییر state: setVersions،
+   * setNotice، setSelected.
+   */
   async function restore(v: VersionT) {
     const { data } = await api.post<{ doc: Doc; status: { rev: number; dirty: boolean }; versions: VersionT[]; message: string }>(`/studio/projects/${slug}/builder/versions/${v.id}/`, {});
     revRef.current = data.status.rev;
@@ -777,6 +954,13 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
     setSelected(null);
   }
 
+  /**
+   * تابع «pickStarter»: انتخابِ starter.
+   * ورودی: s: StarterT.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/builder/pages/{…}/star…؛ تغییر state:
+   * setStarterOpen.
+   */
   async function pickStarter(s: StarterT) {
     if (!pageRef) return;
     const { data } = await api.post<{ doc: Doc; status: { rev: number } }>(`/studio/projects/${slug}/builder/pages/${pageRef}/starter/`, { starter: s.key });
@@ -785,12 +969,25 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
     setStarterOpen(false);
   }
 
+  /**
+   * تابع «createPage»: ساختنِ صفحه.
+   * ورودی: s: StarterT، title: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/builder/pages/؛ ناوبری (navigate).
+   */
   async function createPage(s: StarterT, title: string) {
     await flushDoc();
     const { data } = await api.post<{ page: { id: number } }>(`/studio/projects/${slug}/builder/pages/`, { starter: s.key, title });
     navigate(pUrl(slug, `builder/page/${data.page.id}`));
   }
 
+  /**
+   * تابع «seed»: seed‌گذاری.
+   * ورودی: modelPk: number.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/builder/models/{…}/see…؛ تغییر state: setSeeding،
+   * setNotice، setDocState.
+   */
   async function seed(modelPk: number) {
     setSeeding(true);
     try {
@@ -804,6 +1001,12 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
     }
   }
 
+  /**
+   * تابع «goto»: goto.
+   * ورودی: value: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setNewPageOpen؛ ناوبری (navigate).
+   */
   function goto(value: string) {
     ctlRef.current?.commitEdit();
     void flushDoc().then(() => {
@@ -1108,6 +1311,13 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
   );
 }
 
+/**
+ * کامپوننت React «PageSettings»: تنظیماتِ صفحه.
+ * ورودی‌ها (props): slug، page، onPages.
+ * هوک‌ها: useState×1.
+ * اثر جانبی: فراخوانی POST /studio/projects/{…}/builder/pages/{…}/meta/.
+ * خروجی: JSX.
+ */
 function PageSettings({ slug, page, onPages }: { slug: string; page: NonNullable<Bootstrap["page"]>; onPages: (p: Bootstrap["pages"]) => void }) {
   const [title, setTitle] = useState(page.title);
   return (
@@ -1132,6 +1342,12 @@ function PageSettings({ slug, page, onPages }: { slug: string; page: NonNullable
 
 type HostingJob = NonNullable<React.ComponentProps<typeof HostingPanel>["autoJob"]>;
 
+/**
+ * کامپوننت React «LiveDialog»: پنجرهٔ گفت‌وگوی زنده.
+ * ورودی‌ها (props): slug، job، warnings، onClose، onSelect.
+ * زیرکامپوننت‌ها: Modal، HostingPanel.
+ * خروجی: JSX.
+ */
 function LiveDialog({ slug, job, warnings, onClose, onSelect }: { slug: string; job: HostingJob | null; warnings: PublishResp["warnings"]; onClose: () => void; onSelect: (id: string) => void }) {
   return (
     <Modal title="انتشار روی اینترنت" onClose={onClose} wide>
@@ -1148,6 +1364,13 @@ function LiveDialog({ slug, job, warnings, onClose, onSelect }: { slug: string; 
   );
 }
 
+/**
+ * کامپوننت React «PublishDialog»: انتشارِ پنجرهٔ گفت‌وگو.
+ * ورودی‌ها (props): slug، result، preview، onClose، onSelect.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Modal.
+ * خروجی: JSX.
+ */
 function PublishDialog({ slug, result, preview, onClose, onSelect }: { slug: string; result: PublishResp; preview: Bootstrap["preview"]; onClose: () => void; onSelect: (id: string) => void }) {
   const [busy, setBusy] = useState(false);
   return (

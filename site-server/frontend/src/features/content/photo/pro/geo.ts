@@ -1,17 +1,39 @@
+/**
+ * ماتریس ۳×۳ و هندسهٔ نما (پرسپکتیو، چرخش، قرینه).
+ * نمادهای اصلی: type M3، I3، mul()، inv()، apply()، tr()، sc()، IDENTITY_QUAD، ….
+ * وابسته به: features/content/photo/manual/model.ts، features/content/photo/pro/types.ts.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx،
+ * features/content/photo/pro/Stage.tsx، features/content/photo/pro/frame.ts،
+ * features/content/photo/pro/gl/engine.ts.
+ */
+
 import { Rect, innerRect } from "../manual/model";
 import type { Pt2, Quad } from "./types";
 
 /** ماتریس ۳×۳ (سطری) و هندسهٔ نما: پرسپکتیو ⇐ چرخش/صاف کردن/قرینه ⇐ برش ⇐ زوم و جابه‌جایی */
 export type M3 = number[];
 
+/**
+ * ثابت «I3»: i3 — آرایه با 9 عنصر.
+ */
 export const I3: M3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
+/**
+ * تابع «mul»: mul.
+ * ورودی: a: M3، b: M3.
+ * خروجی: M3.
+ */
 export function mul(a: M3, b: M3): M3 {
   const r = new Array<number>(9).fill(0);
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) r[i * 3 + j] += a[i * 3 + k] * b[k * 3 + j];
   return r;
 }
 
+/**
+ * تابع «inv»: inv.
+ * ورودی: m: M3.
+ * خروجی: M3.
+ */
 export function inv(m: M3): M3 {
   const [a, b, c, d, e, f, g, h, i] = m;
   const A = e * i - f * h;
@@ -22,13 +44,35 @@ export function inv(m: M3): M3 {
   return [A * k, -(b * i - c * h) * k, (b * f - c * e) * k, B * k, (a * i - c * g) * k, -(a * f - c * d) * k, C * k, -(a * h - b * g) * k, (a * e - b * d) * k];
 }
 
+/**
+ * تابع «apply»: اعمال.
+ * ورودی: m: M3، x: number، y: number.
+ * خروجی: [number, number].
+ */
 export function apply(m: M3, x: number, y: number): [number, number] {
   const w = m[6] * x + m[7] * y + m[8];
   return [(m[0] * x + m[1] * y + m[2]) / w, (m[3] * x + m[4] * y + m[5]) / w];
 }
 
+/**
+ * تابع «tr»: tr.
+ * ورودی: x: number، y: number.
+ * خروجی: M3.
+ */
 export const tr = (x: number, y: number): M3 => [1, 0, x, 0, 1, y, 0, 0, 1];
+
+/**
+ * تابع «sc»: sc.
+ * ورودی: x: number، y: number.
+ * خروجی: M3.
+ */
 export const sc = (x: number, y: number): M3 => [x, 0, 0, 0, y, 0, 0, 0, 1];
+
+/**
+ * تابع «rot»: rot.
+ * ورودی: deg: number.
+ * خروجی: M3.
+ */
 const rot = (deg: number): M3 => {
   const a = (deg * Math.PI) / 180;
   const c = Math.cos(a);
@@ -55,9 +99,23 @@ function unitToQuad(p: [Pt2, Pt2, Pt2, Pt2]): M3 {
   return [x1 - x0 + g * x1, x3 - x0 + h * x3, x0, y1 - y0 + g * y1, y3 - y0 + h * y3, y0, g, h, 1];
 }
 
+/**
+ * ثابت «IDENTITY_QUAD»: چهارضلعیِ هویت.
+ * کلیدها: tl، tr، br، bl.
+ */
 export const IDENTITY_QUAD: Quad = { tl: [0, 0], tr: [1, 0], br: [1, 1], bl: [0, 1] };
 
+/**
+ * تابع «quadOutSize»: اندازهٔ خروجِ چهارضلعی.
+ * ورودی: q: Quad، Wo: number، Ho: number.
+ * خروجی: [number, number].
+ */
 export function quadOutSize(q: Quad, Wo: number, Ho: number): [number, number] {
+  /**
+   * تابع «d»: d.
+   * ورودی: a: Pt2، b: Pt2.
+   * خروجی: نتیجهٔ Math.hypot().
+   */
   const d = (a: Pt2, b: Pt2) => Math.hypot((a[0] - b[0]) * Wo, (a[1] - b[1]) * Ho);
   let w = (d(q.tl, q.tr) + d(q.bl, q.br)) / 2;
   let h = (d(q.tl, q.bl) + d(q.tr, q.br)) / 2;
@@ -67,6 +125,10 @@ export function quadOutSize(q: Quad, Wo: number, Ho: number): [number, number] {
   return [Math.max(8, w), Math.max(8, h)];
 }
 
+/**
+ * نوع داده «GeoState».
+ * فیلدها (6): turn، straighten، flipH، flipV، persp، crop.
+ */
 export type GeoState = {
   turn: number;
   straighten: number;
@@ -107,6 +169,12 @@ export class Geo {
   private toScr: M3;
   private tScr: M3;
 
+  /**
+   * متدِ Geo.constructor: constructor.
+   * ورودی: Wo: number، Ho: number، g: GeoState، showFull: boolean، box: { w: number; h: number }،
+   * view: ViewState.
+   * خروجی: بدون مقدار.
+   */
   constructor(Wo: number, Ho: number, g: GeoState, showFull: boolean, box: { w: number; h: number }, view: ViewState) {
     this.Wo = Wo;
     this.Ho = Ho;
@@ -154,6 +222,11 @@ export class Geo {
     return apply(this.tScr, x, y);
   }
 
+  /**
+   * متدِ Geo.screenToT: screen t to.
+   * ورودی: sx: number، sy: number.
+   * خروجی: [number, number].
+   */
   screenToT(sx: number, sy: number): [number, number] {
     return apply(inv(this.tScr), sx, sy);
   }

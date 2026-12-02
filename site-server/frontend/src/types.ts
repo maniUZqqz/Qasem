@@ -1,3 +1,16 @@
+/**
+ * نوع‌های TypeScript مشترکِ پنل که شکلِ پاسخ‌های API بک‌اند را وصف می‌کنند (User، Store، Product،
+ * Job و …).
+ * نمادهای اصلی: type User، type Store، type StoreProfile، type ProductImage، type ProductAttribute،
+ * type ProductVariant، type Product، type JobState، ….
+ * استفاده می‌شود در: components/JobProgress.tsx، components/NotificationsBell.tsx،
+ * components/SegmentApproval.tsx، components/SegmentQualityChip.tsx و 29 فایل دیگر.
+ */
+
+/**
+ * نوع داده «User».
+ * فیلدها (4): id، username، email، is_staff?.
+ */
 export interface User {
   id: number;
   username: string;
@@ -7,6 +20,11 @@ export interface User {
   is_staff?: boolean;
 }
 
+/**
+ * نوع داده «Store».
+ * فیلدها (13): id، name، slug، business_type، description، target_audience، logo، is_active،
+ * product_count، my_role?، can_view_billing?، can_manage_billing? و 1 مورد دیگر.
+ */
 export interface Store {
   id: number;
   name: string;
@@ -24,6 +42,12 @@ export interface Store {
   created_at: string;
 }
 
+/**
+ * نوع داده «StoreProfile».
+ * فیلدها (12): brand_voice، tone، content_style، shipping_policy، return_policy، refund_policy،
+ * payment_info، business_rules، visual_preferences، working_hours، ai_preferences،
+ * publishing_preferences.
+ */
 export interface StoreProfile {
   brand_voice: string;
   tone: string;
@@ -39,6 +63,10 @@ export interface StoreProfile {
   publishing_preferences: Record<string, unknown>;
 }
 
+/**
+ * نوع داده «ProductImage».
+ * فیلدها (5): id، image، is_main، alt_text، order.
+ */
 export interface ProductImage {
   id: number;
   image: string;
@@ -53,6 +81,11 @@ export interface ProductAttribute {
   value: string;
 }
 
+/**
+ * نوع داده «ProductVariant».
+ * فیلدها (8): id، name، attributes، price_override، stock_quantity، reserved_quantity،
+ * available_quantity، sku.
+ */
 export interface ProductVariant {
   id: number;
   name: string;
@@ -64,6 +97,11 @@ export interface ProductVariant {
   sku: string;
 }
 
+/**
+ * نوع داده «Product».
+ * فیلدها (23): id، store، category، name، slug، sku، description، short_description، brand، price،
+ * compare_at_price، currency و 11 مورد دیگر.
+ */
 export interface Product {
   id: number;
   store: number;
@@ -94,6 +132,10 @@ export interface Product {
   created_at: string;
 }
 
+/**
+ * نوع «JobState»: یکی از "QUEUED"، "PROCESSING"، "PREVIEW"، "WAITING_APPROVAL"، "APPROVED"،
+ * "RENDERING"، "QC"، "COMPLETED" و 3 مورد دیگر.
+ */
 export type JobState =
   | "QUEUED"
   | "PROCESSING"
@@ -123,6 +165,10 @@ export interface PreviewQuality {
   original_video?: string | null;
 }
 
+/**
+ * نوع داده «JobPreview».
+ * فیلدها (6): segment_index?، segments_done?، segments_total?، video?، mode?، quality?.
+ */
 export interface JobPreview {
   segment_index?: number;
   segments_done?: number;
@@ -132,6 +178,11 @@ export interface JobPreview {
   quality?: PreviewQuality;
 }
 
+/**
+ * نوع داده «Job».
+ * فیلدها (18): id، type، state، progress_step، total_steps، current_step_label، state_label?،
+ * awaiting_human?، mode?، preview?، cancel_requested?، retry_count? و 6 مورد دیگر.
+ */
 export interface Job {
   id: number;
   type: string;
@@ -157,6 +208,11 @@ export interface Job {
   updated_at: string;
 }
 
+/**
+ * نوع داده «Intelligence».
+ * فیلدها (14): id، product، summary، target_audience، selling_points، weaknesses، objections،
+ * marketing_angles، positioning، recommended_tone، content_ideas، use_cases و 2 مورد دیگر.
+ */
 export interface Intelligence {
   id: number;
   product: number;
@@ -174,6 +230,10 @@ export interface Intelligence {
   updated_at: string;
 }
 
+/**
+ * نوع داده «CompetitorInfo».
+ * فیلدها (9): name، brand، product، price، where_sells، how_sells، strengths، weaknesses، source.
+ */
 export interface CompetitorInfo {
   name: string;
   brand: string;
@@ -186,6 +246,12 @@ export interface CompetitorInfo {
   source: string;
 }
 
+/**
+ * نوع داده «MarketConclusions».
+ * فیلدها (10): competitors?، comparison?، competitor_positioning، common_messaging،
+ * content_patterns، pricing_observations، common_customer_concerns، content_gaps،
+ * differentiation_opportunities، strategy_summary.
+ */
 export interface MarketConclusions {
   competitors?: CompetitorInfo[];
   comparison?: string[];
@@ -199,6 +265,10 @@ export interface MarketConclusions {
   strategy_summary: string;
 }
 
+/**
+ * نوع داده «WebResearchItem».
+ * فیلدها (6): source، title، price_toman، url، shops?، snippet?.
+ */
 export interface WebResearchItem {
   source: string;
   title: string;
@@ -208,6 +278,11 @@ export interface WebResearchItem {
   snippet?: string;
 }
 
+/**
+ * نوع داده «MarketResearch».
+ * فیلدها (9): id، product، research_inputs، web_results، observations، conclusions، confidence،
+ * created_at، updated_at.
+ */
 export interface MarketResearch {
   id: number;
   product: number;
@@ -224,6 +299,11 @@ export interface MarketResearch {
   updated_at: string;
 }
 
+/**
+ * نوع داده «Caption».
+ * فیلدها (16): id، product، platform، tone، objective، short_text، medium_text، long_text، hashtags،
+ * cta، about_image، about_video و 4 مورد دیگر.
+ */
 export interface Caption {
   id: number;
   product: number;
@@ -244,6 +324,11 @@ export interface Caption {
   created_at: string;
 }
 
+/**
+ * نوع داده «GeneratedImageInfo».
+ * فیلدها (12): id، product، kind، concept، prompt_en، style، instructions، source_image، image،
+ * workflow_version، metadata، created_at.
+ */
 export interface GeneratedImageInfo {
   id: number;
   product: number;
@@ -269,6 +354,11 @@ export interface GeneratedImageInfo {
   created_at: string;
 }
 
+/**
+ * نوع داده «VideoSceneInfo».
+ * فیلدها (9): index، duration، visual_prompt، motion_prompt، narration، transition، sound?،
+ * speaker_on_camera?، sound_plan?.
+ */
 export interface VideoSceneInfo {
   index: number;
   duration: number;
@@ -310,6 +400,10 @@ export interface VoiceSpeaker {
   exact: boolean;
 }
 
+/**
+ * نوع داده «VoiceProfileValues».
+ * فیلدها (6): gender، rate، pitch، volume، cloned_voice?، preset?.
+ */
 export interface VoiceProfileValues {
   gender: "male" | "female";
   rate: number;
@@ -431,6 +525,11 @@ export interface QualityAxis {
   note: string;
 }
 
+/**
+ * نوع داده «SegmentQuality».
+ * فیلدها (10): overall، verdict، problems، vision_checked، vision_reason?، repaired، plan?،
+ * original_video?، overall_before_repair?، attempts?.
+ */
 export interface SegmentQuality {
   overall: number;
   verdict: "EXCELLENT" | "GOOD" | "REVIEW" | "REGENERATE";
@@ -450,6 +549,11 @@ export interface SegmentQuality {
   attempts?: number;
 }
 
+/**
+ * نوع داده «VideoSegmentInfo».
+ * فیلدها (9): index، status، anchor_source، video، last_frame، retry_count، error، quality?،
+ * updated_at.
+ */
 export interface VideoSegmentInfo {
   index: number;
   status: "PENDING" | "GENERATING" | "DONE" | "FAILED";
@@ -462,6 +566,11 @@ export interface VideoSegmentInfo {
   updated_at: string;
 }
 
+/**
+ * نوع داده «VideoScriptInfo».
+ * فیلدها (18): id، product، concept، objective، cta، total_duration، narration_language، status،
+ * final_video، voice_audio، final_video_voiced، final_video_music? و 6 مورد دیگر.
+ */
 export interface VideoScriptInfo {
   id: number;
   product: number;
@@ -516,8 +625,15 @@ export interface VideoFinishing {
   };
 }
 
+/**
+ * نوع «ApprovalState»: یکی از "DRAFT"، "APPROVED"، "REJECTED"، "PUBLISHED"، "ARCHIVED".
+ */
 export type ApprovalState = "DRAFT" | "APPROVED" | "REJECTED" | "PUBLISHED" | "ARCHIVED";
 
+/**
+ * نوع داده «PublishJobInfo».
+ * فیلدها (8): id، platform، status، attempts، last_error، published_at، scheduled_for?، created_at.
+ */
 export interface PublishJobInfo {
   id: number;
   platform: string;
@@ -530,6 +646,11 @@ export interface PublishJobInfo {
   created_at: string;
 }
 
+/**
+ * نوع داده «CampaignInfo».
+ * فیلدها (18): id، product، name، goal، audience، notes، poster، product_image، caption،
+ * video_script، poster_detail، product_image_detail و 6 مورد دیگر.
+ */
 export interface CampaignInfo {
   id: number;
   product: number;
@@ -557,8 +678,15 @@ export interface CampaignInfo {
   updated_at: string;
 }
 
+/**
+ * نوع «ConversationState»: یکی از "AI"، "HUMAN"، "ESCALATED"، "RESOLVED".
+ */
 export type ConversationState = "AI" | "HUMAN" | "ESCALATED" | "RESOLVED";
 
+/**
+ * نوع داده «ConversationInfo».
+ * فیلدها (6): id، state، customer، last_message، created_at، updated_at.
+ */
 export interface ConversationInfo {
   id: number;
   state: ConversationState;
@@ -568,6 +696,10 @@ export interface ConversationInfo {
   updated_at: string;
 }
 
+/**
+ * نوع داده «ChatMessage».
+ * فیلدها (6): id، role، text، intent، grounding، created_at.
+ */
 export interface ChatMessage {
   id: number;
   role: "CUSTOMER" | "AI" | "HUMAN";
@@ -577,6 +709,10 @@ export interface ChatMessage {
   created_at: string;
 }
 
+/**
+ * نوع داده «ProductCard».
+ * فیلدها (6): id، name، price، currency، stock_quantity، image.
+ */
 export interface ProductCard {
   id: number;
   name: string;
@@ -586,6 +722,10 @@ export interface ProductCard {
   image: string | null;
 }
 
+/**
+ * نوع داده «OrderItemInfo».
+ * فیلدها (7): id، product، product_name، variant، variant_name، quantity، unit_price.
+ */
 export interface OrderItemInfo {
   id: number;
   product: number;
@@ -596,6 +736,10 @@ export interface OrderItemInfo {
   unit_price: string;
 }
 
+/**
+ * نوع «OrderStatus»: یکی از "DRAFT"، "AWAITING_RECEIPT"، "AWAITING_APPROVAL"، "COD"، "CONFIRMED"،
+ * "CANCELLED".
+ */
 export type OrderStatus =
   | "DRAFT"
   | "AWAITING_RECEIPT"
@@ -605,6 +749,10 @@ export type OrderStatus =
   | "CONFIRMED"
   | "CANCELLED";
 
+/**
+ * نوع داده «ReceiptInfo».
+ * فیلدها (7): id، image، note، status، review_note، reviewed_at، created_at.
+ */
 export interface ReceiptInfo {
   id: number;
   image: string;
@@ -615,6 +763,11 @@ export interface ReceiptInfo {
   created_at: string;
 }
 
+/**
+ * نوع داده «OrderInfo».
+ * فیلدها (12): id، status، total، items، customer?، conversation?، receipts?، confirmed_at?،
+ * stock_state?، reserved_until?، created_at، updated_at?.
+ */
 export interface OrderInfo {
   id: number;
   status: OrderStatus;
@@ -632,6 +785,10 @@ export interface OrderInfo {
   updated_at?: string;
 }
 
+/**
+ * نوع داده «OpenOrder».
+ * فیلدها (4): order_id، status، total، items.
+ */
 export interface OpenOrder {
   order_id: number;
   status: OrderStatus;
@@ -639,6 +796,11 @@ export interface OpenOrder {
   items: string[];
 }
 
+/**
+ * نوع داده «TicketInfo».
+ * فیلدها (10): id، subject، description، status، priority، customer?، conversation، resolution_note،
+ * resolved_at، created_at.
+ */
 export interface TicketInfo {
   id: number;
   subject: string;
@@ -652,6 +814,10 @@ export interface TicketInfo {
   created_at: string;
 }
 
+/**
+ * نوع داده «NotificationInfo».
+ * فیلدها (10): id، store، store_name، type، title، body، link، context، is_read، created_at.
+ */
 export interface NotificationInfo {
   id: number;
   store: number;
@@ -665,6 +831,11 @@ export interface NotificationInfo {
   created_at: string;
 }
 
+/**
+ * نوع داده «ChatResponse».
+ * فیلدها (11): conversation_id، state، message، note?، action?، products?، order?، order_error?،
+ * payment_request?، ticket?، open_orders?.
+ */
 export interface ChatResponse {
   conversation_id: number;
   state: ConversationState;
@@ -679,6 +850,10 @@ export interface ChatResponse {
   open_orders?: OpenOrder[];
 }
 
+/**
+ * نوع داده «SalesDayPoint».
+ * فیلدها (4): date، orders، confirmed_orders، revenue.
+ */
 export interface SalesDayPoint {
   date: string;
   orders: number;
@@ -686,6 +861,10 @@ export interface SalesDayPoint {
   revenue: string;
 }
 
+/**
+ * نوع داده «SalesData».
+ * فیلدها (8): days، orders، revenue، conversion، pending، lifetime، series، top_products.
+ */
 export interface SalesData {
   days: number;
   orders: { total: number; by_status: Record<string, number> };
@@ -698,6 +877,10 @@ export interface SalesData {
   top_products: { name: string; quantity: number; revenue: string }[];
 }
 
+/**
+ * نوع داده «Paginated».
+ * فیلدها (4): count، next، previous، results.
+ */
 export interface Paginated<T> {
   count: number;
   next: string | null;

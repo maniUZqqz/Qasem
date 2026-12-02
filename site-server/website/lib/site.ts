@@ -1,4 +1,12 @@
 /**
+ * نام، شعار، تماس و کلیدواژه‌های سایت از ادمین (`getSite`).
+ * نمادهای اصلی: type Site، getSite().
+ * وابسته به: lib/api.ts، lib/content.ts، lib/i18n.ts.
+ * استفاده می‌شود در: app/[locale]/about/page.tsx، app/[locale]/case-studies/[slug]/page.tsx،
+ * app/[locale]/case-studies/page.tsx، app/[locale]/compare/[slug]/page.tsx و 19 فایل دیگر.
+ */
+
+/**
  * The site's name, tagline, contact details and keywords — from the admin.
  *
  * These used to be a constant in `lib/content.ts`, which made "change the
@@ -19,6 +27,9 @@ import { announce, ask } from "./api";
 import { siteFor } from "./content";
 import type { Locale } from "./i18n";
 
+/**
+ * نوع «Site» = ReturnType<typeof siteFor>.
+ */
 export type Site = ReturnType<typeof siteFor>;
 
 type ApiSettings = {
@@ -43,6 +54,11 @@ function pick(remote: string | undefined, local: string): string {
   return value || local;
 }
 
+/**
+ * تابع «getSite»: دریافتِ سایت.
+ * ورودی: locale: Locale.
+ * خروجی: Promise ⇐ Promise<Site>.
+ */
 export async function getSite(locale: Locale): Promise<Site> {
   const local = siteFor(locale);
   const row = await ask<ApiSettings>("/site/settings/", 300, "settings");

@@ -1,9 +1,23 @@
 /**
+ * عملیاتِ انتخاب: گسترش، انقباض، نرم‌سازی، حاشیه.
+ * نمادهای اصلی: grow()، shrink()، smooth()، border()، type RangeOpts، colorRangeMask()، coverage().
+ * وابسته به: features/content/photo/pro/session.ts.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx،
+ * features/content/photo/pro/menu/SelDialogs.tsx.
+ */
+
+/**
  * عملیاتِ روی «انتخاب» (نوبت ۴): گسترش، انقباض، هموارسازی، حاشیه، بازهٔ رنگ/عصای جادویی. همه روی بومِ خاکستریِ Selection کار می‌کنند
  * (سفید = انتخاب‌شده) و بی‌وابستگیِ DOM جز <canvas>؛ پس هم‌اندازهٔ بومِ نهایی‌اند و مستقیم به ماسک/فیلتر می‌روند.
  */
 import type { Selection } from "./session";
 
+/**
+ * تابع «mk»: mk.
+ * ورودی: w: number، h: number.
+ * خروجی: HTMLCanvasElement.
+ * اثر جانبی: دسترسی به DOM.
+ */
 const mk = (w: number, h: number): HTMLCanvasElement => {
   const c = document.createElement("canvas");
   c.width = w;
@@ -35,9 +49,21 @@ function blurThreshold(src: HTMLCanvasElement, sigma: number, level: number): HT
 export const grow = (sel: Selection, r: number): void => {
   if (sel.canvas) sel.setCanvas(blurThreshold(sel.canvas, r / 2, 6));
 };
+
+/**
+ * تابع «shrink»: کوچک‌سازی.
+ * ورودی: sel: Selection، r: number.
+ * خروجی: void.
+ */
 export const shrink = (sel: Selection, r: number): void => {
   if (sel.canvas) sel.setCanvas(blurThreshold(sel.canvas, r / 2, 249));
 };
+
+/**
+ * تابع «smooth»: smooth.
+ * ورودی: sel: Selection، r: number.
+ * خروجی: void.
+ */
 export const smooth = (sel: Selection, r: number): void => {
   if (sel.canvas) sel.setCanvas(blurThreshold(sel.canvas, r, 127));
 };
@@ -53,6 +79,10 @@ export function border(sel: Selection, r: number): void {
   sel.setCanvas(outer);
 }
 
+/**
+ * نوع داده «RangeOpts».
+ * فیلدها (5): seed، color، tol، contiguous، feather.
+ */
 export type RangeOpts = { seed: [number, number] | null; color: [number, number, number]; tol: number; contiguous: boolean; feather: number };
 
 /** ⇒ بومِ ماسکِ هم‌اندازهٔ src. tol: ۰..۱۰۰. contiguous: فقط ناحیهٔ پیوسته به seed (عصای جادویی) */

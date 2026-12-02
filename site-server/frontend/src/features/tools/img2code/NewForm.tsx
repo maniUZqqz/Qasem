@@ -1,3 +1,10 @@
+/**
+ * فرمِ «تبدیلِ تازه»: اسکرین‌شات یا نشانیِ صفحه + حالتِ دقیق/واکنش‌گرا + زبان.
+ * نمادهای اصلی: default NewForm().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/tools/img2code/api.ts.
+ * استفاده می‌شود در: features/tools/img2code/ImageToCodePage.tsx.
+ */
+
 import { DragEvent, useEffect, useRef, useState } from "react";
 
 import { errorMessage } from "../../../api/client";
@@ -36,6 +43,12 @@ export default function NewForm({ storeId, options, engine, onCreated }: { store
     return () => URL.revokeObjectURL(u);
   }, [file]);
 
+  /**
+   * تابع «pick»: انتخاب.
+   * ورودی: f: File | undefined | null.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setError، setFile.
+   */
   function pick(f: File | undefined | null) {
     setError(null);
     if (!f) return;
@@ -50,6 +63,12 @@ export default function NewForm({ storeId, options, engine, onCreated }: { store
     setFile(f);
   }
 
+  /**
+   * رویدادگردان «onDrop»: رویدادِ رهاسازی.
+   * ورودی: e: DragEvent<HTMLDivElement>.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDrag.
+   */
   function onDrop(e: DragEvent<HTMLDivElement>) {
     e.preventDefault();
     setDrag(false);
@@ -58,6 +77,11 @@ export default function NewForm({ storeId, options, engine, onCreated }: { store
 
   const canSubmit = !busy && engine.ready && (tab === "upload" ? !!file : url.trim().length > 3) && (tab === "upload" || engine.url_ok);
 
+  /**
+   * تابع «submit»: ارسال.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setFile، setUrl و 1 مورد دیگر.
+   */
   async function submit() {
     setBusy(true);
     setError(null);

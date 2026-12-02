@@ -1,4 +1,11 @@
 /**
+ * شیدرهای GLSL موتور (`SH`).
+ * نمادهای اصلی: SH.
+ * استفاده می‌شود در: features/content/photo/pro/gl/engine.ts،
+ * features/content/photo/pro/gl/fxbake.ts.
+ */
+
+/**
  * شیدرهای موتور. فرمول‌ها از کدِ C# کیت (PersianAiKit.Photo/Engine: Tone, ColorOps, Local, Detail, Geometry/Effects) برگردانده شده‌اند؛
  * آن‌جا که کیت از OpenCV (NLM، فیلترِ هدایت‌شده روی نسخهٔ ۶۴۰ پیکسلی…) کمک می‌گیرد، همان الگوریتم با پاس‌های GPU آمده و
  * فقط نویزگیری (NLM) تقریبی است.
@@ -12,8 +19,17 @@ float sst(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0.0, 1.
 vec3 ratio(vec3 rgb, float y0, float y1){ return y0 > 1e-4 ? rgb * (y1 / y0) : rgb + (y1 - y0); }
 `;
 
+/**
+ * تابع «sh»: sh.
+ * ورودی: body: string.
+ * خروجی: بدون مقدار.
+ */
 const sh = (body: string) => PRE + body;
 
+/**
+ * ثابت «SH»: sh.
+ * کلیدها: copy، fxPad، fxAlpha، fxDilate، fxFinal، frame، frameBg، quant، wb، blur و 23 مورد دیگر.
+ */
 export const SH = {
   copy: sh(`uniform sampler2D uT; void main(){ oc = texture(uT, vUv); }`),
 

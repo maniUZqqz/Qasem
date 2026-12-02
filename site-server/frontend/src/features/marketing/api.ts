@@ -1,8 +1,29 @@
+/**
+ * کلاینتِ API ِ برنامهٔ بازاریابی و رویدادِ بازکردنِ پنجرهٔ گزارشِ ایراد.
+ * نمادهای اصلی: type PlanStatus، type Decision، type PlanRef، type PlanItem، type NodeState، type
+ * AiState، type PlanCounts، type Facts، ….
+ * وابسته به: api/client.ts.
+ * استفاده می‌شود در: features/marketing/BugReportButton.tsx،
+ * features/marketing/MarketingPlanPage.tsx، features/marketing/TestGuidePage.tsx.
+ */
+
 import { api } from "../../api/client";
 
+/**
+ * نوع «PlanStatus»: یکی از "PLANNED"، "DRAFTED"، "WAITING_NODE"، "RUNNING"، "READY"، "NEEDS_YOU"،
+ * "FAILED".
+ */
 export type PlanStatus = "PLANNED" | "DRAFTED" | "WAITING_NODE" | "RUNNING" | "READY" | "NEEDS_YOU" | "FAILED";
+
+/**
+ * نوع «Decision»: یکی از ""، "approved"، "done"، "skipped".
+ */
 export type Decision = "" | "approved" | "done" | "skipped";
 
+/**
+ * نوع داده «PlanRef».
+ * فیلدها (6): type، id، label، url، state، note.
+ */
 export type PlanRef = {
   type: string;
   id: number | string;
@@ -12,6 +33,11 @@ export type PlanRef = {
   note: string;
 };
 
+/**
+ * نوع داده «PlanItem».
+ * فیلدها (30): id، key، day، week، date، date_fa، weekday، when_fa، kind، kind_label، group، section
+ * و 18 مورد دیگر.
+ */
 export type PlanItem = {
   id: number;
   key: string;
@@ -45,9 +71,17 @@ export type PlanItem = {
   refs: PlanRef[];
 };
 
+/**
+ * نوع داده «NodeState».
+ * فیلدها (5): online، known، name، last_seen، agent.
+ */
 export type NodeState = { online: boolean; known: number; name: string; last_seen: string | null; agent: string };
 export type AiState = { ok: boolean; why: string };
 
+/**
+ * نوع داده «PlanCounts».
+ * فیلدها (7): total، by_status، decided، waiting_node، needs_you، failed، ready.
+ */
 export type PlanCounts = {
   total: number;
   by_status: Record<string, number>;
@@ -58,6 +92,10 @@ export type PlanCounts = {
   ready: number;
 };
 
+/**
+ * نوع داده «Facts».
+ * فیلدها (10): name، business، about، audience، tone، tagline، products، site، dont_words، gaps.
+ */
 export type Facts = {
   name: string;
   business: string;
@@ -71,6 +109,11 @@ export type Facts = {
   gaps: string[];
 };
 
+/**
+ * نوع داده «Plan».
+ * فیلدها (18): id، key، name، goal، start_date، start_fa، days، autorun، summary، last_run،
+ * last_run_at، running و 6 مورد دیگر.
+ */
 export type Plan = {
   id: number;
   key: string;
@@ -92,25 +135,53 @@ export type Plan = {
   status_labels: Record<string, string>;
 };
 
+/**
+ * نوع «PlanResponse» = | { plan: Plan } | { plan: null; facts: Facts; node: NodeState;
+ * default_start: string; de….
+ */
 export type PlanResponse =
   | { plan: Plan }
   | { plan: null; facts: Facts; node: NodeState; default_start: string; default_start_fa: string; groups: Record<string, string> };
 
+/**
+ * تابع «loadPlan»: بارگذاریِ برنامه.
+ * ورودی: storeId: string.
+ * خروجی: Promise ⇐ Promise<PlanResponse>.
+ * اثر جانبی: فراخوانی GET /stores/{…}/marketing-plan/.
+ */
 export async function loadPlan(storeId: string): Promise<PlanResponse> {
   const { data } = await api.get<PlanResponse>(`/stores/${storeId}/marketing-plan/`);
   return data;
 }
 
+/**
+ * تابع «planAction»: اقدامِ برنامه.
+ * ورودی: storeId: string، action: "create" | "run" | "create_run" |….
+ * خروجی: Promise ⇐ Promise<{ plan: Plan; started: string }>.
+ * اثر جانبی: فراخوانی POST /stores/{…}/marketing-plan/.
+ */
 export async function planAction(storeId: string, action: "create" | "run" | "create_run" | "restart" | "refresh"): Promise<{ plan: Plan; started: string }> {
   const { data } = await api.post<{ plan: Plan; started: string }>(`/stores/${storeId}/marketing-plan/`, { action });
   return data;
 }
 
+/**
+ * تابع «patchItem»: آیتمِ اصلاح.
+ * ورودی: storeId: string، itemId: number، body: { decision?: Decision; draft?: st….
+ * خروجی: Promise ⇐ Promise<PlanItem>.
+ * اثر جانبی: فراخوانی PATCH /stores/{…}/marketing-plan/items/{…}/.
+ */
 export async function patchItem(storeId: string, itemId: number, body: { decision?: Decision; draft?: string }): Promise<PlanItem> {
   const { data } = await api.patch<{ item: PlanItem }>(`/stores/${storeId}/marketing-plan/items/${itemId}/`, body);
   return data.item;
 }
 
+/**
+ * تابع «runItem»: اجرایِ آیتم.
+ * ورودی: storeId: string، itemId: number.
+ * خروجی: Promise ⇐ Promise<PlanItem>.
+ * اثر جانبی: فراخوانی POST /stores/{…}/marketing-plan/items/{…}/.
+ */
 export async function runItem(storeId: string, itemId: number): Promise<PlanItem> {
   const { data } = await api.post<{ item: PlanItem }>(`/stores/${storeId}/marketing-plan/items/${itemId}/`, {});
   return data.item;
@@ -118,6 +189,11 @@ export async function runItem(storeId: string, itemId: number): Promise<PlanItem
 
 // ----------------------------------------------------------------------------- راهنمای آزمون
 
+/**
+ * نوع داده «GuideSection».
+ * فیلدها (15): key، phase، phase_title، title، covers، pages، steps، expect، node، kinds، minutes،
+ * staff و 3 مورد دیگر.
+ */
 export type GuideSection = {
   key: string;
   phase: number;
@@ -136,6 +212,10 @@ export type GuideSection = {
   open_bugs: number;
 };
 
+/**
+ * نوع داده «GuideResponse».
+ * فیلدها (6): sections، phases، node، has_plan، is_staff، open_bugs.
+ */
 export type GuideResponse = {
   sections: GuideSection[];
   phases: Record<string, string>;
@@ -145,11 +225,22 @@ export type GuideResponse = {
   open_bugs: number;
 };
 
+/**
+ * تابع «loadGuide»: بارگذاریِ راهنما.
+ * ورودی: storeId: string.
+ * خروجی: Promise ⇐ Promise<GuideResponse>.
+ * اثر جانبی: فراخوانی GET /stores/{…}/test-guide/.
+ */
 export async function loadGuide(storeId: string): Promise<GuideResponse> {
   const { data } = await api.get<GuideResponse>(`/stores/${storeId}/test-guide/`);
   return data;
 }
 
+/**
+ * نوع داده «BugReport».
+ * فیلدها (13): id، store، user، section، section_title، page_url، note، screenshot، context، state،
+ * state_label، response و 1 مورد دیگر.
+ */
 export type BugReport = {
   id: number;
   store: number | null;
@@ -166,18 +257,39 @@ export type BugReport = {
   created_at: string;
 };
 
+/**
+ * تابع «loadBugs»: بارگذاریِ bugs.
+ * ورودی: storeId: string.
+ * خروجی: Promise ⇐ Promise<BugReport[]>.
+ * اثر جانبی: فراخوانی GET /stores/{…}/bug-reports/.
+ */
 export async function loadBugs(storeId: string): Promise<BugReport[]> {
   const { data } = await api.get<{ results: BugReport[] }>(`/stores/${storeId}/bug-reports/`);
   return data.results;
 }
 
+/**
+ * تابع «setBugState»: تنظیمِ وضعیتِ ایراد.
+ * ورودی: id: number، state: BugReport["state"].
+ * خروجی: Promise ⇐ Promise<BugReport>.
+ * اثر جانبی: فراخوانی PATCH /bug-reports/{…}/.
+ */
 export async function setBugState(id: number, state: BugReport["state"]): Promise<BugReport> {
   const { data } = await api.patch<{ report: BugReport }>(`/bug-reports/${id}/`, { state });
   return data.report;
 }
 
+/**
+ * نوع داده «BugSection».
+ * فیلدها (4): key، title، phase_title، covers.
+ */
 export type BugSection = { key: string; title: string; phase_title: string; covers: string[] };
 
+/**
+ * تابع «loadBugSections»: بارگذاریِ بخشِ ایراد.
+ * خروجی: Promise ⇐ Promise<BugSection[]>.
+ * اثر جانبی: فراخوانی GET /bug-reports/sections/.
+ */
 export async function loadBugSections(): Promise<BugSection[]> {
   const { data } = await api.get<{ sections: BugSection[] }>("/bug-reports/sections/");
   return data.sections;
@@ -185,6 +297,13 @@ export async function loadBugSections(): Promise<BugSection[]> {
 
 /** رویدادی که هر جای پنل می‌تواند بفرستد تا پنجرهٔ «گزارشِ ایراد» با بخشِ پیش‌پر باز شود. */
 export const BUG_EVENT = "nm-bug-open";
+
+/**
+ * تابع «openBugReport»: بازکردنِ گزارشِ ایراد.
+ * ورودی: detail: { section?: string; note?: string….
+ * خروجی: بدون مقدار.
+ * اثر جانبی: ارسال رویداد DOM.
+ */
 export function openBugReport(detail: { section?: string; note?: string }) {
   window.dispatchEvent(new CustomEvent(BUG_EVENT, { detail }));
 }

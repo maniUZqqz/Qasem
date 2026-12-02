@@ -1,6 +1,21 @@
+/**
+ * قالب‌بندیِ مدت و زمانِ فارسی («۵ دقیقه»، «۲ ساعت و ۱۰ دقیقه»، پیش).
+ * نمادهای اصلی: faNum()، duration()، minutesText()، ago()، dateText()، dateTimeText()، clock()،
+ * channelColor()، ….
+ * وابسته به: features/inbox/api.ts.
+ * استفاده می‌شود در: features/inbox/BotPage.tsx، features/inbox/BroadcastsPage.tsx،
+ * features/inbox/ChannelsPage.tsx، features/inbox/Composer.tsx و 8 فایل دیگر.
+ */
+
 import { CHANNEL_COLOR } from "./api";
 
 const FA = "۰۱۲۳۴۵۶۷۸۹";
+
+/**
+ * تابع «faNum»: عددِ فارسی.
+ * ورودی: n: number | string.
+ * خروجی: نتیجهٔ String(n).replace().
+ */
 export const faNum = (n: number | string) => String(n).replace(/\d/g, (d) => FA[Number(d)]);
 
 /** «۵ دقیقه»، «۲ ساعت و ۱۰ دقیقه» — برای مدت‌ها. */
@@ -16,6 +31,11 @@ export function duration(seconds: number | null | undefined): string {
   return `${faNum(Math.round(h / 24))} روز`;
 }
 
+/**
+ * تابع «minutesText»: متنِ minutes.
+ * ورودی: minutes: number | null | undefined.
+ * خروجی: string.
+ */
 export function minutesText(minutes: number | null | undefined): string {
   return minutes === null || minutes === undefined ? "" : duration(minutes * 60);
 }
@@ -31,26 +51,56 @@ export function ago(iso: string | null | undefined): string {
   return dateText(iso);
 }
 
+/**
+ * تابع «dateText»: متنِ تاریخ.
+ * ورودی: iso: string | null | undefined.
+ * خروجی: string.
+ */
 export function dateText(iso: string | null | undefined): string {
   if (!iso) return "—";
   return new Date(iso).toLocaleDateString("fa-IR", { year: "numeric", month: "short", day: "numeric" });
 }
 
+/**
+ * تابع «dateTimeText»: متنِ زمانِ تاریخ.
+ * ورودی: iso: string | null | undefined.
+ * خروجی: string.
+ */
 export function dateTimeText(iso: string | null | undefined): string {
   if (!iso) return "—";
   return new Date(iso).toLocaleString("fa-IR", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
+/**
+ * تابع «clock»: ساعت.
+ * ورودی: iso: string.
+ * خروجی: string.
+ */
 export function clock(iso: string): string {
   return new Date(iso).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" });
 }
 
+/**
+ * تابع «channelColor»: رنگِ کانال.
+ * ورودی: key: string.
+ * خروجی: مقدارِ CHANNEL_COLOR[key] یا string.
+ */
 export const channelColor = (key: string) => CHANNEL_COLOR[key] ?? "#8a94a8";
 
+/**
+ * تابع «money»: money.
+ * ورودی: value: number.
+ * خروجی: string.
+ */
 export function money(value: number): string {
   return `${Math.round(value).toLocaleString("fa-IR")} ریال`;
 }
 
+/**
+ * تابع «initials»: initials.
+ * ورودی: name: string.
+ * خروجی: string.
+ */
 export function initials(name: string): string {
   const clean = (name || "").trim();
   if (!clean) return "؟";
@@ -65,6 +115,11 @@ export function toInt(text: string, fallback = 0): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
+/**
+ * تابع «copy»: رونوشت.
+ * ورودی: text: string.
+ * خروجی: Promise<void>.
+ */
 export function copy(text: string): Promise<void> {
   try {
     return navigator.clipboard.writeText(text);
@@ -78,6 +133,11 @@ export function toLocalInput(iso: string | null | undefined): string {
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
+  /**
+   * تابع «p»: p.
+   * ورودی: n: number.
+   * خروجی: نتیجهٔ String(n).padStart().
+   */
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }

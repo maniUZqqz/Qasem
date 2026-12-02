@@ -1,3 +1,10 @@
+/**
+ * ثبتِ بازدید صفحه و کلیکِ CTA (یک شنوندهٔ delegated) با `lib/track.ts`.
+ * نمادهای اصلی: default Analytics().
+ * وابسته به: lib/i18n.ts، lib/track.ts.
+ * استفاده می‌شود در: app/[locale]/layout.tsx.
+ */
+
 "use client";
 
 import { usePathname } from "next/navigation";
@@ -26,6 +33,11 @@ export default function Analytics({ locale }: { locale: Locale }) {
   }, [pathname, locale]);
 
   useEffect(() => {
+    /**
+     * رویدادگردان «onClick»: رویدادِ click.
+     * ورودی: e: MouseEvent.
+     * خروجی: بدون مقدار.
+     */
     function onClick(e: MouseEvent) {
       const el = (e.target as HTMLElement | null)?.closest("a");
       if (!el) return;

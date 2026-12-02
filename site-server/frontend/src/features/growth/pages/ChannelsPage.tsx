@@ -1,3 +1,12 @@
+/**
+ * «کانال‌ها»: کدام راه‌ها روشن‌اند، ترتیبِ تلاش، سقفِ روزانه و فاصله، قالبِ پیش‌فرض.
+ * نمادهای اصلی: default ChannelsPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/components/bits.tsx، features/growth/components/outreach/ChannelBits.tsx و 4 فایل
+ * دیگر.
+ * استفاده می‌شود در: features/growth/index.tsx.
+ */
+
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -20,6 +29,11 @@ type FormState = {
   password: string;
 };
 
+/**
+ * تابع «initial»: initial.
+ * ورودی: ch: ChannelInfo.
+ * خروجی: FormState.
+ */
 function initial(ch: ChannelInfo): FormState {
   const config: Record<string, string> = {};
   for (const field of ch.config_schema) {
@@ -36,8 +50,20 @@ function initial(ch: ChannelInfo): FormState {
   };
 }
 
+/**
+ * تابع «num»: عدد.
+ * ورودی: value: string.
+ * خروجی: number | null.
+ */
 const num = (value: string): number | null => (value.trim() === "" ? null : Number(value));
 
+/**
+ * کامپوننت React «ChannelCard»: کارتِ کانال.
+ * ورودی‌ها (props): ch، index، total، templates، onMove، onChanged.
+ * هوک‌ها: useState×3، useEffect×1؛ هوک‌های دیگر: useAction.
+ * زیرکامپوننت‌ها: Badge، Card، ChannelBadge، Button، Icon، Alert، Link، Flash و 3 مورد دیگر.
+ * خروجی: JSX.
+ */
 function ChannelCard({
   ch,
   index,
@@ -69,8 +95,19 @@ function ChannelCard({
   }, [ch]);
 
   const options = templates.filter((t) => !t.channel || t.channel === "any" || t.channel === ch.key);
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: patch: Partial<FormState>.
+   * خروجی: نتیجهٔ setForm().
+   * اثر جانبی: تغییر state: setForm.
+   */
   const set = (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch }));
 
+  /**
+   * تابع «flip»: flip.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setFlash.
+   */
   const flip = async () => {
     const done = await toggle.run(() => g.patch<ChannelInfo>(`/outreach/channels/${ch.key}/`, { enabled: !ch.enabled }));
     if (done) {
@@ -79,6 +116,11 @@ function ChannelCard({
     }
   };
 
+  /**
+   * تابع «submit»: ارسال.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setFlash.
+   */
   const submit = async () => {
     const body: Record<string, unknown> = { default_template_id: num(form.template) };
     if (!manual) {
@@ -103,11 +145,21 @@ function ChannelCard({
     }
   };
 
+  /**
+   * تابع «check»: بررسی.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setFlash.
+   */
   const check = async () => {
     const result = await verify.run(() => g.post<{ ok: boolean; message: string }>("/outreach/channels/email/verify/"));
     if (result) setFlash({ tone: result.ok ? "ok" : "bad", text: result.message });
   };
 
+  /**
+   * تابع «dropPassword»: رمز عبورِ رهاسازی.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setFlash.
+   */
   const dropPassword = async () => {
     const done = await clearPassword.run(() => g.patch<ChannelInfo>(`/outreach/channels/${ch.key}/`, { clear_secrets: ["smtp_password"] }));
     if (done) {
@@ -309,6 +361,11 @@ export default function ChannelsPage() {
   const templates = useMemo(() => asList(templatesData.data).filter((t) => t.is_active), [templatesData.data]);
   const list = channels.data?.channels ?? [];
 
+  /**
+   * تابع «move»: جابه‌جایی.
+   * ورودی: index: number، delta: number.
+   * خروجی: Promise.
+   */
   const move = async (index: number, delta: number) => {
     const order = list.map((c) => c.key);
     const target = index + delta;

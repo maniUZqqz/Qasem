@@ -1,4 +1,12 @@
 /**
+ * منطقِ خالصِ تاریخچه و هشدارهای تامنیل‌ساز.
+ * نمادهای اصلی: HISTORY_PHONE_LIMIT، type SharedWarning، splitWarnings()، visibleHistory().
+ * وابسته به: features/content/thumbs/api.ts.
+ * استفاده می‌شود در: features/content/thumbs/ThumbnailMakerPage.tsx،
+ * frontend/tests/photo-audit.test.ts.
+ */
+
+/**
  * تامنیل‌ساز — تاریخچه و هشدارها (منطقِ خالص؛ آزمون: tests/photo-audit.test.ts).
  *
  * بازبینیِ ۱۴ آبان: تاریخچه ۱۲ کارت بود و روی هر کدام همان دو هشدارِ یکسان تکرار می‌شد. حالا:
@@ -7,6 +15,9 @@
  */
 import type { ThumbItem } from "./api";
 
+/**
+ * ثابتِ عددی «HISTORY_PHONE_LIMIT» = 4: محدودیتِ تلفنِ تاریخچه.
+ */
 export const HISTORY_PHONE_LIMIT = 4;
 
 export type SharedWarning = { text: string; count: number };

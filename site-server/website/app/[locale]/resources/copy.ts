@@ -1,3 +1,9 @@
+/**
+ * متنِ `/resources` و بخش‌هایش.
+ * نمادهای اصلی: COPY.
+ * استفاده می‌شود در: app/[locale]/resources/[kind]/page.tsx، app/[locale]/resources/page.tsx.
+ */
+
 /** Wording for `/resources` and its four sections.
  *
  * Beside the page rather than inside it because Next.js allows only its own

@@ -1,3 +1,10 @@
+/**
+ * منوی کاملِ ادیتور (پرونده/ویرایش/تصویر/لایه/انتخاب/فیلتر/نما …).
+ * نمادهای اصلی: default MenuBar().
+ * وابسته به: features/content/photo/pro/menu/registry.ts، ./menu.css.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MENUS, type Command, type Host, type MenuId } from "./registry";
 import "./menu.css";
@@ -17,13 +24,30 @@ export default function MenuBar({ cmds, host, run }: { cmds: Command[]; host: Ho
     return m;
   }, [cmds]);
 
+  /**
+   * تابع «groupsOf»: گروه.
+   * ورودی: id: MenuId.
+   * خروجی: مقدارِ gs.
+   */
   const groupsOf = (id: MenuId) => {
     const gs: string[] = [];
     for (const c of byMenu.get(id) ?? []) if (!gs.includes(c.group)) gs.push(c.group);
     return gs;
   };
+  /**
+   * تابع «big»: بزرگ.
+   * ورودی: id: MenuId.
+   * خروجی: boolean.
+   */
   const big = (id: MenuId) => (byMenu.get(id)?.length ?? 0) > 22 && groupsOf(id).length > 2;
 
+  /**
+   * تابعِ پایدار (useCallback) «openMenu»: بازکردنِ منو.
+   * ورودی: id: MenuId.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setOpen، setGrp.
+   * وابسته به: [byMenu].
+   */
   const openMenu = useCallback(
     (id: MenuId) => {
       setOpen(id);
@@ -48,11 +72,23 @@ export default function MenuBar({ cmds, host, run }: { cmds: Command[]; host: Ho
 
   useEffect(() => {
     if (!open) return;
+    /**
+     * تابع «down»: down.
+     * ورودی: e: MouseEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setOpen.
+     */
     const down = (e: MouseEvent) => {
       const t = e.target as Node;
       if (pop.current?.contains(t) || bar.current?.contains(t)) return;
       setOpen(null);
     };
+    /**
+     * تابع «key»: کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setOpen.
+     */
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -60,6 +96,11 @@ export default function MenuBar({ cmds, host, run }: { cmds: Command[]; host: Ho
         btns.current[open]?.focus();
       }
     };
+    /**
+     * تابع «resize»: تغییر اندازهٔ.
+     * خروجی: نتیجهٔ setOpen().
+     * اثر جانبی: تغییر state: setOpen.
+     */
     const resize = () => setOpen(null);
     document.addEventListener("mousedown", down);
     window.addEventListener("keydown", key, true);
@@ -76,6 +117,11 @@ export default function MenuBar({ cmds, host, run }: { cmds: Command[]; host: Ho
     if (open) pop.current?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus();
   }, [open, grp]);
 
+  /**
+   * رویدادگردان «onBarKey»: رویدادِ کلیدِ نوار.
+   * ورودی: e: React.KeyboardEvent.
+   * خروجی: بدون مقدار.
+   */
   const onBarKey = (e: React.KeyboardEvent) => {
     const ids = MENUS.map((m) => m.id);
     const i = open ? ids.indexOf(open) : ids.findIndex((id) => btns.current[id] === document.activeElement);
@@ -93,6 +139,11 @@ export default function MenuBar({ cmds, host, run }: { cmds: Command[]; host: Ho
     }
   };
 
+  /**
+   * رویدادگردان «onPopKey»: رویدادِ pop کلید.
+   * ورودی: e: React.KeyboardEvent.
+   * خروجی: بدون مقدار.
+   */
   const onPopKey = (e: React.KeyboardEvent) => {
     const items = Array.from(pop.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])') ?? []);
     const i = items.indexOf(document.activeElement as HTMLElement);
@@ -111,6 +162,12 @@ export default function MenuBar({ cmds, host, run }: { cmds: Command[]; host: Ho
     }
   };
 
+  /**
+   * تابع «fire»: fire.
+   * ورودی: c: Command.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setOpen.
+   */
   const fire = (c: Command) => {
     if (c.enabled?.(host)) return;
     setOpen(null);

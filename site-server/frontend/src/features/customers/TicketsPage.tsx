@@ -1,3 +1,11 @@
+/**
+ * تیکت‌های پشتیبانی مشتریان و بستنِ تیکت (`/tickets/{id}/resolve/`).
+ * نمادهای اصلی: default TicketsPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx،
+ * features/customers/SalesLayout.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -6,6 +14,11 @@ import Icon from "../../components/Icon";
 import { Badge, Button, Card, EmptyState, fa } from "../../components/ui";
 import { useSales } from "./SalesLayout";
 
+/**
+ * تابع «when»: when.
+ * ورودی: iso: string.
+ * خروجی: نتیجهٔ new Date(iso).toLocaleString().
+ */
 const when = (iso: string) =>
   new Date(iso).toLocaleString("fa-IR", {
     month: "short",
@@ -22,6 +35,11 @@ export default function TicketsPage() {
   const open = tickets
     .filter((t) => t.status !== "RESOLVED")
     .sort((a, b) => {
+      /**
+       * تابع «urgent»: urgent.
+       * ورودی: p: string.
+       * خروجی: number.
+       */
       const urgent = (p: string) => (p === "URGENT" ? 0 : 1);
       return (
         urgent(a.priority) - urgent(b.priority) ||
@@ -30,6 +48,12 @@ export default function TicketsPage() {
     });
   const resolved = tickets.filter((t) => t.status === "RESOLVED");
 
+  /**
+   * تابع «resolve»: تعیین.
+   * ورودی: ticketId: number.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /tickets/{…}/resolve/؛ تغییر state: setBusyId، setError.
+   */
   const resolve = async (ticketId: number) => {
     setBusyId(ticketId);
     setError(null);

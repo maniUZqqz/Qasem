@@ -1,12 +1,36 @@
 /**
+ * ابزارهای قطعهٔ دورِ ۵ (لایهٔ تنظیم و …).
+ * نمادهای اصلی: ADJUST_REF، isAdjust()، newAdjustment()، addAdjustment()، adjustmentSpan()،
+ * DEFAULT_LUMA، setLuma()، lensIsFlat()، ….
+ * وابسته به: features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/Compositor.ts،
+ * features/content/video/manual/VideoWorkspace.tsx، features/content/video/registry/r5-fxpanel.tsx،
+ * frontend/tests/video-r5-fx.test.ts.
+ */
+
+/**
  * ابزارهای قطعهٔ دورِ پنجم (تابع‌های خالص): لایهٔ تنظیم، کلیدِ روشنایی، اصلاحِ لنز، نقطهٔ لنگر.
  * آزمون: tests/video-r5-fx.test.ts. سرور همین فیلدها را در services/editing/timeline.py می‌خواند و می‌بُرد.
  */
 import { Anchor, Lens, Luma, MediaClip, Project, Track, TrackMatte, addTrack, clipEnd, findClip, overlaps, uid, updateClip } from "./model";
 
+/**
+ * ثابتِ رشته‌ای «ADJUST_REF»: ارجاعِ تنظیم.
+ */
 export const ADJUST_REF = "adjust";
+
+/**
+ * تابع «clamp»: محدودسازی.
+ * ورودی: v: number، lo: number، hi: number.
+ * خروجی: نتیجهٔ Math.min().
+ */
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : 0));
 
+/**
+ * تابع «isAdjust»: بررسیِ اینکه تنظیم برقرار است یا نه (boolean).
+ * ورودی: c: unknown.
+ * خروجی: boolean.
+ */
 export const isAdjust = (c: unknown): boolean => !!c && (c as MediaClip).type === "media" && (c as MediaClip).adjust === true;
 
 /** قطعهٔ «لایهٔ تنظیم»؛ مثلِ یک عکس است (بی‌منبع): start همیشه ۰ و end = مدت */
@@ -41,7 +65,17 @@ export function adjustmentSpan(p: Project, time: number): number {
 }
 
 // ───────────── کلیدِ روشنایی
+/**
+ * ثابت «DEFAULT_LUMA»: روشناییِ پیش‌فرض.
+ * کلیدها: on، mode، tolerance، softness.
+ */
 export const DEFAULT_LUMA: Luma = { on: true, mode: "dark", tolerance: 0.1, softness: 0.05 };
+
+/**
+ * تابع «setLuma»: تنظیمِ روشنایی.
+ * ورودی: p: Project، id: string، patch: Partial<Luma> | null.
+ * خروجی: Project.
+ */
 export function setLuma(p: Project, id: string, patch: Partial<Luma> | null): Project {
   const hit = findClip(p, id);
   if (!hit || hit.clip.type !== "media") return p;
@@ -55,7 +89,18 @@ export function setLuma(p: Project, id: string, patch: Partial<Luma> | null): Pr
 }
 
 // ───────────── اصلاحِ لنز
+/**
+ * تابع «lensIsFlat»: بررسیِ اینکه عدسی flat است (boolean).
+ * ورودی: l: Lens | undefined.
+ * خروجی: boolean.
+ */
 export const lensIsFlat = (l: Lens | undefined) => !l || (Math.abs(l.k1) < 0.005 && Math.abs(l.k2) < 0.005);
+
+/**
+ * تابع «setLens»: تنظیمِ عدسی.
+ * ورودی: p: Project، id: string، patch: Partial<Lens> | null.
+ * خروجی: Project.
+ */
 export function setLens(p: Project, id: string, patch: Partial<Lens> | null): Project {
   const hit = findClip(p, id);
   if (!hit || hit.clip.type !== "media") return p;
@@ -66,7 +111,18 @@ export function setLens(p: Project, id: string, patch: Partial<Lens> | null): Pr
 }
 
 // ───────────── نقطهٔ لنگر
+/**
+ * تابع «anchorIsCentre»: بررسیِ اینکه لنگر centre است (boolean).
+ * ورودی: a: Anchor | undefined.
+ * خروجی: boolean.
+ */
 export const anchorIsCentre = (a: Anchor | undefined) => !a || (Math.abs(a.x) < 0.002 && Math.abs(a.y) < 0.002);
+
+/**
+ * تابع «setAnchor»: تنظیمِ لنگر.
+ * ورودی: p: Project، id: string، a: Anchor | null.
+ * خروجی: Project.
+ */
 export function setAnchor(p: Project, id: string, a: Anchor | null): Project {
   const hit = findClip(p, id);
   if (!hit || hit.clip.type !== "media") return p;
@@ -82,6 +138,11 @@ export const ANCHOR_PRESETS: { key: string; title: string; x: number; y: number 
 ];
 
 // ───────────── Track matte
+/**
+ * تابع «usable»: usable.
+ * ورودی: c: unknown.
+ * خروجی: c is MediaClip.
+ */
 const usable = (c: unknown): c is MediaClip => !!c && (c as MediaClip).type === "media" && (c as MediaClip).kind !== "audio" && !(c as MediaClip).adjust;
 
 /** قطعه‌ای که ماتِ این قطعه است: روی ترکِ تصویرِ بعدیِ بالاتر، بیشترین هم‌پوشانیِ زمانی (بیش از ۰٫۰۵ ثانیه) */
@@ -126,7 +187,17 @@ export function planMattes(p: Project): { of: Map<string, MediaClip>; src: Set<s
   return { of, src };
 }
 
+/**
+ * ثابت «DEFAULT_MATTE»: ماتِ پیش‌فرض.
+ * کلیدها: mode، invert.
+ */
 export const DEFAULT_MATTE: TrackMatte = { mode: "luma", invert: false };
+
+/**
+ * تابع «setTrackMatte»: تنظیمِ ماتِ ترک.
+ * ورودی: p: Project، id: string، patch: Partial<TrackMatte> | null.
+ * خروجی: Project.
+ */
 export function setTrackMatte(p: Project, id: string, patch: Partial<TrackMatte> | null): Project {
   const hit = findClip(p, id);
   if (!hit || hit.clip.type !== "media") return p;

@@ -1,4 +1,10 @@
 /**
+ * نشانیِ API برای کدی که در مرورگرِ بازدیدکننده اجرا می‌شود (`NEXT_PUBLIC_*`).
+ * نمادهای اصلی: publicApiUrl().
+ * استفاده می‌شود در: components/ContactForm.tsx، lib/track.ts.
+ */
+
+/**
  * URLs for code that runs in the VISITOR'S BROWSER (the contact form,
  * analytics).
  *
@@ -19,6 +25,11 @@
  */
 const PUBLIC_BASE = (process.env.NEXT_PUBLIC_API_BASE || "").trim().replace(/\/+$/, "");
 
+/**
+ * تابع «publicApiUrl»: نشانیِ API عمومی.
+ * ورودی: path: string.
+ * خروجی: string.
+ */
 export function publicApiUrl(path: string): string {
   return `${PUBLIC_BASE}${path.startsWith("/") ? path : `/${path}`}`;
 }

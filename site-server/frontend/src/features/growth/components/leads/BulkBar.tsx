@@ -1,3 +1,11 @@
+/**
+ * نوارِ عملیاتِ گروهی روی لیدهای انتخاب‌شده (گزارشِ واقعیِ هر عمل؛ حذف ابتدا تأیید می‌گیرد).
+ * نمادهای اصلی: default BulkBar().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/MetaContext.tsx، features/growth/components/Modal.tsx.
+ * استفاده می‌شود در: features/growth/pages/LeadsPage.tsx.
+ */
+
 import { useState } from "react";
 
 import Icon from "../../../../components/Icon";
@@ -35,6 +43,12 @@ export default function BulkBar({
   const limit = meta?.limits.bulk_max_ids ?? 500;
   const tooMany = ids.length > limit;
 
+  /**
+   * تابع «run»: اجرای.
+   * ورودی: action: string، extra: Record<string, unknown>، label: string، clear = false.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setMessage، setConfirmDelete.
+   */
   const run = async (action: string, extra: Record<string, unknown>, label: string, clear = false) => {
     setBusy(true);
     setMessage(null);
@@ -55,6 +69,11 @@ export default function BulkBar({
     }
   };
 
+  /**
+   * تابع «exportSelected»: خروجی‌گرفتن ازِ selected.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setMessage.
+   */
   const exportSelected = async () => {
     setBusy(true);
     setMessage(null);

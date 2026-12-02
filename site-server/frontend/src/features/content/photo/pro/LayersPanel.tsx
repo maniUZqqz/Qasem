@@ -1,3 +1,11 @@
+/**
+ * پنلِ لایه‌ها (فهرست، گروه، ماسک، چشم/قفل، کشیدن).
+ * نمادهای اصلی: default LayersPanel().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/content/photo/pro/panelTypes.ts،
+ * features/content/photo/pro/tree.ts، features/content/photo/pro/types.ts و 1 فایل دیگر.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as RPointerEvent, ReactNode } from "react";
 
@@ -32,6 +40,11 @@ const MASK_LABEL: Record<string, string> = { paint: "نقاشی", linear: "شی�
 const TRIPLE = new Set(["image", "text", "shape"]);
 const INDENT = 16;
 
+/**
+ * تابع «mapLayer»: لایهٔ نگاشت.
+ * ورودی: id: string، fn: (l: Layer) => Layer.
+ * خروجی: بدون مقدار.
+ */
 const mapLayer = (id: string, fn: (l: Layer) => Layer) => (s: ProState): ProState => ({
   ...s,
   layers: s.layers.map((l) => (l.id === id ? fn(l) : l)),
@@ -67,11 +80,23 @@ export default function LayersPanel(props: LayersPanelProps) {
   // بستنِ منو با کلیک بیرون یا Esc
   useEffect(() => {
     if (!menu) return;
+    /**
+     * رویدادگردان «onDown»: رویدادِ down.
+     * ورودی: e: PointerEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setMenu.
+     */
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node;
       if (headRef.current?.contains(t) || footRef.current?.contains(t)) return;
       setMenu(null);
     };
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setMenu.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setMenu(null);
     };
@@ -88,17 +113,33 @@ export default function LayersPanel(props: LayersPanelProps) {
     if (confirmDel && confirmDel !== activeId) setConfirmDel(null);
   }, [activeId, confirmDel]);
 
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: l: Layer، key: "visible" | "locked".
+   * خروجی: نتیجهٔ hist.apply().
+   */
   const toggle = (l: Layer, key: "visible" | "locked") =>
     hist.apply(
       key === "visible" ? (l.visible ? `پنهان کردنِ «${l.name}»` : `نمایشِ «${l.name}»`) : l.locked ? `بازکردنِ قفلِ «${l.name}»` : `قفل کردنِ «${l.name}»`,
       mapLayer(l.id, (x) => ({ ...x, [key]: !x[key] }) as Layer),
     );
 
+  /**
+   * تابع «startRename»: شروعِ rename.
+   * ورودی: l: Layer.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setRenaming، setDraft.
+   */
   const startRename = (l: Layer) => {
     if (effectivelyLocked(layers, l)) return;
     setRenaming(l.id);
     setDraft(l.name);
   };
+  /**
+   * تابع «commitRename»: ثبتِ rename.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setRenaming.
+   */
   const commitRename = () => {
     const id = renaming;
     setRenaming(null);
@@ -108,6 +149,11 @@ export default function LayersPanel(props: LayersPanelProps) {
   };
 
   // ───────────────────────── کشیدن برای جابه‌جایی (pointer؛ با لمس هم کار می‌کند) — درونِ گروه و بیرونِ گروه
+  /**
+   * تابع «dropAt»: at رهاسازی.
+   * ورودی: y: number، dragId: string.
+   * خروجی: Drop | null.
+   */
   const dropAt = (y: number, dragId: string): Drop | null => {
     const bad = new Set([dragId, ...descendantIds(layers, dragId)]);
     let found: Drop | null = null;
@@ -148,6 +194,12 @@ export default function LayersPanel(props: LayersPanelProps) {
     const i = sibs.findIndex((l) => l.id === target.id);
     return { parent: par, index: drop.pos === "above" ? i + 1 : i };
   };
+  /**
+   * تابع «gripDown»: grip down.
+   * ورودی: e: RPointerEvent<HTMLButtonElement>، l: Layer.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setActiveId، setDrag.
+   */
   const gripDown = (e: RPointerEvent<HTMLButtonElement>, l: Layer) => {
     if (effectivelyLocked(layers, l) || l.type === "base" || e.button > 0) return;
     e.preventDefault();
@@ -157,6 +209,12 @@ export default function LayersPanel(props: LayersPanelProps) {
     dragRef.current = d;
     setDrag(d);
   };
+  /**
+   * تابع «gripMove»: grip جابه‌جایی.
+   * ورودی: e: RPointerEvent<HTMLButtonElement>.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDrag.
+   */
   const gripMove = (e: RPointerEvent<HTMLButtonElement>) => {
     const d = dragRef.current;
     if (!d) return;
@@ -168,6 +226,12 @@ export default function LayersPanel(props: LayersPanelProps) {
       setDrag(next);
     }
   };
+  /**
+   * تابع «gripUp»: grip up.
+   * ورودی: e: RPointerEvent<HTMLButtonElement>.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDrag.
+   */
   const gripUp = (e: RPointerEvent<HTMLButtonElement>) => {
     const d = dragRef.current;
     dragRef.current = null;
@@ -177,11 +241,21 @@ export default function LayersPanel(props: LayersPanelProps) {
     const r = resolveDrop(d.id, d.drop);
     if (r) actions.moveLayer(d.id, r.parent, r.index);
   };
+  /**
+   * تابع «gripCancel»: grip لغو.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDrag.
+   */
   const gripCancel = () => {
     dragRef.current = null;
     setDrag(null);
   };
 
+  /**
+   * تابع «thumbOf»: بندانگشتی.
+   * ورودی: l: Layer.
+   * خروجی: ReactNode.
+   */
   const thumbOf = (l: Layer): ReactNode => {
     if (l.type === "image") {
       const src = l.src;
@@ -192,6 +266,11 @@ export default function LayersPanel(props: LayersPanelProps) {
     return <span aria-hidden="true">{LAYER_ICON[l.type]}</span>;
   };
 
+  /**
+   * تابع «setOpacity»: تنظیمِ opacity.
+   * ورودی: v: number، commit: boolean.
+   * خروجی: بدون مقدار.
+   */
   const setOpacity = (v: number, commit: boolean) => {
     if (!active) return;
     hist.live(mapLayer(active.id, (l) => ({ ...l, opacity: v / 100 })));
@@ -208,6 +287,11 @@ export default function LayersPanel(props: LayersPanelProps) {
   const canClip = !!active && CLIP_TYPES.has(active.type);
   const clipTgt = active && canClip ? clipTarget(layers, active.id) : null;
 
+  /**
+   * تابع «doMerge»: do ادغام.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setMerging، setActiveId.
+   */
   const doMerge = async () => {
     if (!active || merging) return;
     setMerging(true);
@@ -219,6 +303,12 @@ export default function LayersPanel(props: LayersPanelProps) {
     }
   };
 
+  /**
+   * تابع «doUpload»: do آپلود.
+   * ورودی: file: File | undefined.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setUploading، setMenu.
+   */
   const doUpload = async (file: File | undefined) => {
     if (!file) return;
     setUploading(true);
@@ -231,29 +321,56 @@ export default function LayersPanel(props: LayersPanelProps) {
     }
   };
 
+  /**
+   * تابع «addItem»: افزودنِ آیتم.
+   * ورودی: testId: string، label: string، fn: () => void، disabled = false.
+   * خروجی: JSX.
+   * اثر جانبی: تغییر state: setMenu.
+   */
   const addItem = (testId: string, label: string, fn: () => void, disabled = false) => (
     <button type="button" data-testid={testId} disabled={disabled} onClick={() => { setMenu(null); fn(); }}>
       {label}
     </button>
   );
 
+  /**
+   * تابع «addMask»: افزودنِ ماسک.
+   * ورودی: kind: MaskKind.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setMenu.
+   */
   const addMask = (kind: MaskKind) => {
     if (!active) return;
     setMenu(null);
     actions.addMask(active.id, kind);
   };
 
+  /**
+   * تابع «invertMask»: invert ماسک.
+   * خروجی: بدون مقدار.
+   */
   const invertMask = () => {
     if (!active?.mask) return;
     hist.apply("معکوس کردنِ ماسک", mapLayer(active.id, (l) => (l.mask ? { ...l, mask: { ...l.mask, invert: !l.mask.invert } } : l)));
   };
 
+  /**
+   * تابع «addMaskItem»: افزودنِ آیتمِ ماسک.
+   * ورودی: testId: string، label: string، fn: () => void.
+   * خروجی: JSX.
+   */
   const addMaskItem = (testId: string, label: string, fn: () => void) => (
     <button type="button" data-testid={testId} onClick={fn}>
       {label}
     </button>
   );
 
+  /**
+   * تابع «askDelete»: ask حذف.
+   * ورودی: l: Layer.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setConfirmDel.
+   */
   const askDelete = (l: Layer) => {
     if (l.type === "group" && descendantIds(layers, l.id).length > 0) setConfirmDel(l.id);
     else actions.remove(l.id);

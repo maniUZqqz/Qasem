@@ -1,3 +1,11 @@
+/**
+ * تیمِ پاسخ‌گوی صندوق: اعضا و تقسیمِ گفتگو.
+ * نمادهای اصلی: default TeamPage().
+ * وابسته به: api/client.ts، components/ui.tsx، features/inbox/api.ts، features/inbox/format.ts،
+ * features/inbox/InboxLayout.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { errorMessage } from "../../api/client";
@@ -10,6 +18,12 @@ import { useInbox } from "./InboxLayout";
 
 const CHANNEL_KEYS = ["TELEGRAM", "BALE", "EITAA", "RUBIKA", "WEBCHAT", "SMS", "INSTAGRAM", "WHATSAPP"];
 
+/**
+ * کامپوننت React «Stat»: آمار.
+ * ورودی‌ها (props): value، label، tone.
+ * زیرکامپوننت‌ها: Card.
+ * خروجی: JSX.
+ */
 function Stat({ value, label, tone }: { value: string; label: string; tone?: "bad" | "ok" }) {
   return (
     <Card>
@@ -21,6 +35,13 @@ function Stat({ value, label, tone }: { value: string; label: string; tone?: "ba
   );
 }
 
+/**
+ * کامپوننت React «MemberEditor»: ویرایشگرِ عضو.
+ * ورودی‌ها (props): row، storeId، canEdit، onSaved.
+ * هوک‌ها: useState×6.
+ * زیرکامپوننت‌ها: Field، Input، ErrorBox، Button.
+ * خروجی: JSX.
+ */
 function MemberEditor({ row, storeId, canEdit, onSaved }: { row: TeamRow; storeId: string; canEdit: boolean; onSaved: () => void }) {
   const [channels, setChannels] = useState<string[]>(row.channels);
   const [skills, setSkills] = useState(row.skills.join("، "));
@@ -29,6 +50,11 @@ function MemberEditor({ row, storeId, canEdit, onSaved }: { row: TeamRow; storeI
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   const save = async () => {
     setBusy(true);
     setError(null);
@@ -84,6 +110,14 @@ function MemberEditor({ row, storeId, canEdit, onSaved }: { row: TeamRow; storeI
   );
 }
 
+/**
+ * کامپوننت React «TeamPage»: صفحهٔ تیم.
+ * بدونِ props.
+ * هوک‌ها: useState×7، useCallback×1، useEffect×1؛ هوک‌های دیگر: useInbox.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Select، Stat، SectionTitle، Card، Badge، Button و 3 مورد دیگر.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 export default function TeamPage() {
   const { storeId, me } = useInbox();
   const [days, setDays] = useState(30);
@@ -95,6 +129,12 @@ export default function TeamPage() {
   const [openMember, setOpenMember] = useState<string | null>(null);
   const canEdit = Boolean(me?.can_settings);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setTeam، setStats، setCfg، setError.
+   * وابسته به: [storeId, days].
+   */
   const load = useCallback(async () => {
     try {
       const [t, s, c] = await Promise.all([
@@ -115,6 +155,12 @@ export default function TeamPage() {
     void load();
   }, [load]);
 
+  /**
+   * تابع «saveCfg»: ذخیرهٔ cfg.
+   * ورودی: changes: Partial<Settings>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setCfg، setNotice، setError؛ زمان‌بندی (setTimeout).
+   */
   const saveCfg = async (changes: Partial<Settings>) => {
     try {
       const res = await patch<Settings>(storeId, "settings/", changes);

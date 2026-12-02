@@ -1,5 +1,16 @@
+/**
+ * کلاینتِ axios به `/api/v1`: افزودنِ توکن JWT، تازه‌سازیِ خودکارِ توکن روی 401، ثبتِ آخرین خطاهای
+ * API، `fetchAllPages` و `errorMessage`.
+ * نمادهای اصلی: api، accessToken()، recentApiFailures()، fetchAllPages()، errorMessage().
+ * استفاده می‌شود در: api/jobStream.ts، components/AIStatusCard.tsx،
+ * components/AgentSettingsCard.tsx، components/DataPolicyCard.tsx و 196 فایل دیگر.
+ */
+
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
 
+/**
+ * نمونهٔ axios «api»: API.
+ */
 export const api = axios.create({ baseURL: "/api/v1" });
 
 /** The current access token, for callers that cannot use the axios instance
@@ -21,9 +32,20 @@ api.interceptors.request.use((config) => {
 /** آخرین خطاهای API (برای «گزارشِ ایراد»؛ بدونِ بدنهٔ درخواست و بدونِ توکن). */
 type ApiFailure = { at: string; method: string; url: string; status: number | null; message: string };
 const failures: ApiFailure[] = [];
+
+/**
+ * تابع «recentApiFailures»: شکستِ API اخیر.
+ * خروجی: ApiFailure[].
+ */
 export function recentApiFailures(): ApiFailure[] {
   return failures.slice();
 }
+
+/**
+ * تابع «rememberFailure»: remember شکست.
+ * ورودی: error: AxiosError.
+ * خروجی: بدون مقدار.
+ */
 function rememberFailure(error: AxiosError) {
   const data = error.response?.data as { detail?: unknown } | undefined;
   failures.push({
@@ -38,6 +60,12 @@ function rememberFailure(error: AxiosError) {
 
 let refreshing: Promise<string | null> | null = null;
 
+/**
+ * تابع «refreshAccess»: تازه‌سازیِ access.
+ * خروجی: Promise ⇐ Promise<string | null>.
+ * اثر جانبی: فراخوانی POST /api/v1/auth/refresh/؛ localStorage.خواندن[refresh]،
+ * localStorage.حذف[access]، localStorage.نوشتن[access] و 1 مورد دیگر.
+ */
 async function refreshAccess(): Promise<string | null> {
   const refresh = localStorage.getItem("refresh");
   if (!refresh) {
@@ -97,6 +125,11 @@ export async function fetchAllPages<T>(url: string, maxPages = 30): Promise<T[]>
   return results;
 }
 
+/**
+ * تابع «errorMessage»: پیامِ خطا.
+ * ورودی: err: unknown.
+ * خروجی: string.
+ */
 export function errorMessage(err: unknown): string {
   if (axios.isAxiosError(err)) {
     const data = err.response?.data as Record<string, unknown> | undefined;

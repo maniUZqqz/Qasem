@@ -1,3 +1,11 @@
+/**
+ * میکسرِ صدا: بلندیِ ترک‌ها روی مقیاسِ −۶۰..۰ دسی‌بل.
+ * نمادهای اصلی: default MixerPanel().
+ * وابسته به: components/ui.tsx، hooks/perfCount.ts، features/content/video/manual/AudioEngine.ts،
+ * features/content/video/manual/controls.tsx، features/content/video/manual/model.ts و 2 فایل دیگر.
+ * استفاده می‌شود در: features/content/video/manual/Inspector.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import { fa } from "../../../../components/ui";
@@ -18,9 +26,20 @@ const ROLE_HINT: Record<TrackRole, string> = {
   sfx: "نقش: افکت (کلیک = بی‌نقش)",
 };
 
+/**
+ * تابع «clamp»: محدودسازی.
+ * ورودی: x: number، lo: number، hi: number.
+ * خروجی: نتیجهٔ Math.max().
+ */
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 /** دامنهٔ خطی ⇒ ۰..۱ روی مقیاسِ −۶۰..۰ دسی‌بل */
 const levelFrac = (x: number) => clamp((20 * Math.log10(Math.max(x, 1e-5)) + 60) / 60, 0, 1);
+
+/**
+ * تابع «fmtDb»: پایگاه‌دادهٔ قالب‌بندی.
+ * ورودی: v: number، min: number.
+ * خروجی: string.
+ */
 const fmtDb = (v: number, min: number) => (v <= min + 0.01 ? "−∞" : `${v < 0 ? "−" : v > 0 ? "+" : ""}${fa(Math.abs(Math.round(v * 10) / 10))}`);
 
 /** فیدرِ عمودیِ لمس‌پذیر (دسی‌بل). دوبار کلیک = بازنشانی، ↑/↓ = ۰٫۵ دسی‌بل (Shift = ۳). */
@@ -29,6 +48,11 @@ function Fader({
 }: { value: number; min: number; max: number; label: string; onLive: (v: number) => void; onEnd: () => void; onReset: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef(false);
+  /**
+   * تابع «pick»: انتخاب.
+   * ورودی: e: React.PointerEvent.
+   * خروجی: بدون مقدار.
+   */
   const pick = (e: React.PointerEvent) => {
     const el = box.current;
     if (!el) return;
@@ -71,6 +95,12 @@ function Meter({ id, refs }: { id: string; refs: React.MutableRefObject<Map<stri
   );
 }
 
+/**
+ * کامپوننت React «Strip»: نوار.
+ * ورودی‌ها (props): track، refs، onLive، onEnd، onApply.
+ * زیرکامپوننت‌ها: Fader، Meter.
+ * خروجی: JSX.
+ */
 function Strip({
   track, refs, onLive, onEnd, onApply,
 }: {
@@ -109,13 +139,32 @@ function Strip({
   );
 }
 
+/**
+ * کامپوننت React «DuckingCard»: کارتِ ducking.
+ * ورودی‌ها (props): project، onDucking.
+ * هوک‌ها: useState×1، useRef×1.
+ * زیرکامپوننت‌ها: Toggle، Slider.
+ * خروجی: JSX.
+ */
 function DuckingCard({ project, onDucking }: { project: Project; onDucking: (patch: Partial<Ducking>) => void }) {
   const d = project.ducking ?? DEFAULT_DUCKING;
   const [draft, setDraft] = useState<Partial<Ducking>>({});
   const ref = useRef<Partial<Ducking>>({});
   ref.current = draft;
   const v = { ...d, ...draft };
+  /**
+   * تابع «live»: زنده.
+   * ورودی: k: keyof Ducking.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDraft.
+   */
   const live = (k: keyof Ducking) => (x: number) => setDraft((cur) => ({ ...cur, [k]: x }));
+  /**
+   * تابع «end»: پایان.
+   * ورودی: k: keyof Ducking.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDraft.
+   */
   const end = (k: keyof Ducking) => () => {
     const x = ref.current[k];
     if (x === undefined) return;
@@ -174,7 +223,17 @@ export default function MixerPanel({
     let raf = 0;
     let quiet = 0;
     const SILENT = 1e-3;
+    /**
+     * تابع «set»: تنظیم.
+     * ورودی: key: string، fn: (el: HTMLElement) => void.
+     * خروجی: بدون مقدار.
+     */
     const set = (key: string, fn: (el: HTMLElement) => void) => { const el = refs.current.get(key); if (el) fn(el); };
+    /**
+     * تابع «tick»: تیک.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: زمان‌بندی (requestAnimationFrame).
+     */
     const tick = () => {
       countRender("mixerTick");
       let loud = false;
@@ -194,6 +253,11 @@ export default function MixerPanel({
       quiet = loud ? 0 : quiet + 1;
       raf = quiet > 60 ? 0 : requestAnimationFrame(tick);
     };
+    /**
+     * تابع «wake»: wake.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: زمان‌بندی (requestAnimationFrame).
+     */
     const wake = () => {
       quiet = 0;
       if (!raf) raf = requestAnimationFrame(tick);

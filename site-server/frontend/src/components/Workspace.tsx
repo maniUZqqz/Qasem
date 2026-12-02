@@ -1,3 +1,11 @@
+/**
+ * قابِ «فضای کارِ دستی» (فتوشاپ‌مانند/پریمیرمانند): نوارِ عنوان و دکمهٔ تمام‌صفحه (Esc می‌بندد).
+ * نمادهای اصلی: default Workspace().
+ * وابسته به: components/Icon.tsx، ./editors.css.
+ * استفاده می‌شود در: features/content/photo/manual/PhotoWorkspace.tsx،
+ * features/content/photo/pro/ProWorkspace.tsx، features/content/video/manual/VideoWorkspace.tsx.
+ */
+
 import { ReactNode, useEffect, useState } from "react";
 
 import Icon from "./Icon";
@@ -34,6 +42,12 @@ export default function Workspace({
 
   useEffect(() => {
     if (!full) return;
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setFull.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setFull(false);
     };

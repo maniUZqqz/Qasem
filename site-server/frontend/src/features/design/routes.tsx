@@ -1,3 +1,11 @@
+/**
+ * مسیرهای `/stores/:id/design/…` (هر صفحه پشتِ کلیدِ registry).
+ * نمادهای اصلی: default DesignRoutes().
+ * وابسته به: features/panel/FlagsContext.tsx، features/design/DocEditor.tsx،
+ * features/design/DesignPages.tsx، features/design/PresenterPage.tsx، features/design/UiEditor.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import { PageGate } from "../panel/FlagsContext";

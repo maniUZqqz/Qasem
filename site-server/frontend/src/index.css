@@ -1,3 +1,4 @@
+/* سبکِ سراسریِ پنل: tailwind، متغیرهای رنگِ روشن/تیره، RTL، فونت Vazirmatn و کلاس‌های پایه. */
 @import "tailwindcss";
 @import "@fontsource/vazirmatn/arabic-300.css";
 @import "@fontsource/vazirmatn/arabic-400.css";

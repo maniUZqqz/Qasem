@@ -1,3 +1,13 @@
+/**
+ * ریاضیِ کلیدهای ویرایشگرِ آزاد؛ عیناً مثلِ `up3d/keys.py` و موتورِ Blender.
+ * نمادهای اصلی: EASES، ease()، sampleVec()، sampleNum()، IDENTITY، transformAt()، unwrapRot()،
+ * sensorFor()، ….
+ * وابسته به: features/tools/up3d/types.ts.
+ * استفاده می‌شود در: features/tools/up3d/scene/SceneEditorPage.tsx،
+ * features/tools/up3d/scene/SceneInspector.tsx، features/tools/up3d/scene/Viewport.tsx،
+ * features/tools/up3d/scene/model.ts و 1 فایل دیگر.
+ */
+
 import type { Ease, KeyFrame, Transform, Vec3 } from "../types";
 
 /**
@@ -17,6 +27,11 @@ export const EASES: { id: Ease; fa: string }[] = [
   { id: "step", fa: "پله‌ای (پرش)" },
 ];
 
+/**
+ * تابع «ease»: نرمی حرکت.
+ * ورودی: kind: Ease | undefined، u0: number.
+ * خروجی: number.
+ */
 export function ease(kind: Ease | undefined, u0: number): number {
   const u = u0 < 0 ? 0 : u0 > 1 ? 1 : u0;
   switch (kind) {
@@ -36,6 +51,11 @@ export function ease(kind: Ease | undefined, u0: number): number {
 
 type Chan = "pos" | "rot" | "scale" | "target";
 
+/**
+ * تابع «catmull»: catmull.
+ * ورودی: a: number، b: number، c: number، d: number، u: number.
+ * خروجی: number.
+ */
 function catmull(a: number, b: number, c: number, d: number, u: number): number {
   const u2 = u * u;
   const u3 = u2 * u;
@@ -65,6 +85,11 @@ export function sampleVec(keys: KeyFrame[] | undefined, t: number, ch: Chan, def
   return [A[0] + (B[0] - A[0]) * w, A[1] + (B[1] - A[1]) * w, A[2] + (B[2] - A[2]) * w];
 }
 
+/**
+ * تابع «sampleNum»: نمونه‌برداریِ عدد.
+ * ورودی: keys: KeyFrame[] | undefined، t: number، def: number.
+ * خروجی: number.
+ */
 export function sampleNum(keys: KeyFrame[] | undefined, t: number, def: number): number {
   const ks = (keys || []).filter((k) => k.lens != null);
   if (!ks.length) return def;
@@ -84,6 +109,10 @@ export function sampleNum(keys: KeyFrame[] | undefined, t: number, def: number):
   return (a.lens as number) + ((b.lens as number) - (a.lens as number)) * ease(a.ease, u);
 }
 
+/**
+ * ثابت «IDENTITY»: هویت.
+ * کلیدها: pos، rot، scale.
+ */
 export const IDENTITY: Transform = { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] };
 
 /** جای شیء در زمانِ t: کلیدها (کانالِ بی‌کلید از base). */
@@ -110,24 +139,67 @@ export function sensorFor(aspect: string): number {
   return b >= a ? 36 : 24;
 }
 
+/**
+ * تابع «lensToFovY»: عدسی به y fov.
+ * ورودی: lens: number، aspect: string.
+ * خروجی: number.
+ */
 export function lensToFovY(lens: number, aspect: string): number {
   return (2 * Math.atan(sensorFor(aspect) / 2 / lens) * 180) / Math.PI;
 }
 
+/**
+ * تابع «fovYToLens»: fov y به عدسی.
+ * ورودی: fovDeg: number، aspect: string.
+ * خروجی: number.
+ */
 export function fovYToLens(fovDeg: number, aspect: string): number {
   return sensorFor(aspect) / 2 / Math.tan((fovDeg * Math.PI) / 360);
 }
 
+/**
+ * تابع «aspectRatio»: نسبتِ نسبت تصویر.
+ * ورودی: aspect: string.
+ * خروجی: number.
+ */
 export function aspectRatio(aspect: string): number {
   const [a, b] = aspect.split(":").map(Number);
   return a / b || 9 / 16;
 }
 
+/**
+ * تابع «round3»: round3.
+ * ورودی: v: number.
+ * خروجی: number.
+ */
 export const round3 = (v: number) => Math.round(v * 1000) / 1000;
+
+/**
+ * تابع «roundVec»: vec دور.
+ * ورودی: v: Vec3.
+ * خروجی: Vec3.
+ */
 export const roundVec = (v: Vec3): Vec3 => [round3(v[0]), round3(v[1]), round3(v[2])];
+
+/**
+ * تابع «rad»: شعاع.
+ * ورودی: d: number.
+ * خروجی: number.
+ */
 export const rad = (d: number) => (d * Math.PI) / 180;
+
+/**
+ * تابع «deg»: deg.
+ * ورودی: r: number.
+ * خروجی: number.
+ */
 export const deg = (r: number) => (r * 180) / Math.PI;
 
+/**
+ * تابع «smootherstep»: smootherstep.
+ * ورودی: u0: number.
+ * خروجی: number.
+ */
 export function smootherstep(u0: number): number {
   const u = Math.max(0, Math.min(1, u0));
   return u * u * u * (u * (u * 6 - 15) + 10);

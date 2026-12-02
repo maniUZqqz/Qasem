@@ -1,3 +1,12 @@
+/**
+ * شکل‌های برداری (مستطیل، دایره، ستاره، قلب، فلش …) برای رسم و ماسک.
+ * نمادهای اصلی: SHAPES، defaultShape()، type UnitShape، HEART_SAMPLES، unitShapes()، shapeCanvas().
+ * وابسته به: features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/ClipInspector.tsx،
+ * features/content/video/manual/Compositor.ts، features/content/video/manual/ProPanel.tsx،
+ * features/content/video/manual/VideoWorkspace.tsx و 1 فایل دیگر.
+ */
+
 import type { ShapeKind, ShapeSpec } from "./model";
 
 /**
@@ -16,12 +25,24 @@ export const SHAPES: { key: ShapeKind; title: string }[] = [
   { key: "burst", title: "انفجار (برچسب)" },
 ];
 
+/**
+ * تابع «defaultShape»: شکلِ پیش‌فرض.
+ * ورودی: shape?: ShapeKind.
+ * خروجی: ShapeSpec.
+ */
 export const defaultShape = (shape: ShapeKind = "rect"): ShapeSpec => ({
   shape, fill: "#ff3d71", fill_opacity: 1, stroke: "#ffffff", stroke_w: 0, radius: 18, points: 5, inner: shape === "burst" ? 0.78 : 0.45,
 });
 
+/**
+ * نوع «UnitShape» = { kind: "poly"; pts: [number, number][] } | { kind: "rrect"; radius: number } |
+ * { kind: "….
+ */
 export type UnitShape = { kind: "poly"; pts: [number, number][] } | { kind: "rrect"; radius: number } | { kind: "ellipse" };
 
+/**
+ * ثابتِ عددی «HEART_SAMPLES» = 72: heart نمونه.
+ */
 export const HEART_SAMPLES = 72;
 
 /** همان unit_shapes ِ سرور */

@@ -1,4 +1,11 @@
 /**
+ * یک راهِ واحدِ فراخوانیِ بک‌اند با timeout یکسان (`ask`، `announce`).
+ * نمادهای اصلی: ask()، announce().
+ * وابسته به: lib/apiBase.ts.
+ * استفاده می‌شود در: lib/blog.ts، lib/faq.ts، lib/proof.ts، lib/seoPages.ts و 2 فایل دیگر.
+ */
+
+/**
  * One way to ask the backend, so every caller times out the same way.
  *
  * `lib/blog.ts` and `lib/plans.ts` each grew their own copy of this, with
@@ -48,6 +55,12 @@ export async function ask<T>(
 /** Said once per build per subject, not once per page that asks. */
 const said = new Set<string>();
 
+/**
+ * تابع «announce»: announce.
+ * ورودی: subject: string، live: boolean، detail: string.
+ * خروجی: بدون مقدار.
+ * اثر جانبی: لاگ در کنسول.
+ */
 export function announce(subject: string, live: boolean, detail: string) {
   if (said.has(subject)) return;
   said.add(subject);

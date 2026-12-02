@@ -1,3 +1,11 @@
+/**
+ * قابِ «جذب مشتری» (فقط کارکنان): عنوان و زبانه‌ها؛ سرور هر درخواست را دوباره بررسی می‌کند.
+ * نمادهای اصلی: default GrowthLayout().
+ * وابسته به: components/Icon.tsx، features/auth/AuthContext.tsx، features/panel/FlagsContext.tsx،
+ * features/growth/MetaContext.tsx.
+ * استفاده می‌شود در: features/growth/index.tsx.
+ */
+
 import { NavLink, Navigate, Outlet } from "react-router-dom";
 
 import Icon, { type IconName } from "../../components/Icon";
@@ -23,6 +31,13 @@ const TABS: { key: string; to: string; label: string; icon: IconName; end?: bool
   { key: "growth_settings", to: "/growth/settings", label: "تنظیمات", icon: "settings" },
 ];
 
+/**
+ * کامپوننت React «GrowthLayout»: چیدمانِ رشد.
+ * بدونِ props.
+ * هوک‌های دیگر: useAuth، useFlags.
+ * زیرکامپوننت‌ها: Navigate، MetaProvider، NavLink، Icon، Outlet.
+ * خروجی: JSX.
+ */
 export default function GrowthLayout() {
   const { user } = useAuth();
   const { pageEnabled } = useFlags();

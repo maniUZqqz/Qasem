@@ -1,3 +1,10 @@
+/**
+ * کارتِ «قالب‌های پست و استوری با شخصیتِ برند» (۱۰ قالب) در استودیوی تصویر.
+ * نمادهای اصلی: default BrandTemplatesCard().
+ * وابسته به: api/client.ts، components/ui.tsx، features/brandchar/api.ts.
+ * استفاده می‌شود در: features/content/ImageStudioPanel.tsx.
+ */
+
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -32,6 +39,12 @@ export default function BrandTemplatesCard({ storeId }: { storeId: string }) {
       </div>
     );
 
+  /**
+   * تابع «make»: ساختن.
+   * ورودی: t: TemplateRow.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setOut.
+   */
   const make = async (t: TemplateRow) => {
     setBusy(t.id);
     setError(null);

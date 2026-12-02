@@ -1,3 +1,12 @@
+/**
+ * «برشِ قاب» روی مانیتورِ برنامه (`CropOverlay`، `CropPanel`).
+ * نمادهای اصلی: type CropSource، type OnReframe، sourceSize()، CropOverlay()، CropPanel().
+ * وابسته به: components/ui.tsx، hooks/perfCount.ts، features/content/video/api.ts،
+ * features/content/video/manual/AutoReframe.tsx، features/content/video/manual/controls.tsx و 3 فایل
+ * دیگر.
+ * استفاده می‌شود در: features/content/video/manual/Monitor.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { fa } from "../../../../components/ui";
@@ -39,6 +48,11 @@ const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRigh
 
 type Drag = { handle: Handle; px0: number; py0: number; r0: Rect; c0: MediaClip; rel: number; last: Reframe | undefined; moved: boolean };
 
+/**
+ * ورودی‌های (props) کامپوننت «Overlay».
+ * فیلدها (14): clip، time، playing، frameW، frameH، dims، el، version، aspect، frameAspect،
+ * onReframe، onSeekClip و 2 مورد دیگر.
+ */
 type OverlayProps = {
   clip: MediaClip;
   /** زمانِ سرِ پخش (تایم‌لاین) */
@@ -59,6 +73,15 @@ type OverlayProps = {
   subscribeFrame?: (fn: () => void) => () => void;
 };
 
+/**
+ * کامپوننت React «CropOverlay»: پوششِ برش.
+ * ورودی‌ها (props): clip، time، playing، frameW، frameH، dims، el، version، aspect، frameAspect و 4
+ * مورد دیگر.
+ * هوک‌ها: useRef×4، useState×1، useMemo×2، useCallback×1، useEffect×4.
+ * اثر جانبی: کار با canvas؛ ثبت شنونده (addEventListener)؛ حذف شنونده؛ زمان‌بندی
+ * (requestAnimationFrame).
+ * خروجی: JSX.
+ */
 export function CropOverlay({ clip, time, playing, frameW, frameH, dims, el, version, aspect, frameAspect, onReframe, onSeekClip, onClose, subscribeFrame }: OverlayProps) {
   const layer = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
@@ -78,6 +101,12 @@ export function CropOverlay({ clip, time, playing, frameW, frameH, dims, el, ver
     return { x: (frameW - dw) / 2, y: (frameH - dw / sa) / 2, w: dw, h: dw / sa };
   }, [sa, frameW, frameH]);
 
+  /**
+   * تابعِ پایدار (useCallback) «paint»: رسم.
+   * خروجی: boolean.
+   * اثر جانبی: کار با canvas.
+   * وابسته به: [el, geo, frameW, frameH].
+   */
   const paint = useCallback((): boolean => {
     const c = cv.current;
     if (!c || !geo) return false;
@@ -106,6 +135,11 @@ export function CropOverlay({ clip, time, playing, frameW, frameH, dims, el, ver
   }, [paint, version, time]);
   useEffect(() => {
     if (!el) return undefined;
+    /**
+     * تابع «again»: again.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setLoaded.
+     */
     const again = () => {
       const ok = paint();
       setLoaded((p) => (p === ok ? p : ok));
@@ -119,6 +153,11 @@ export function CropOverlay({ clip, time, playing, frameW, frameH, dims, el, ver
     // ۱۴۰۵/۰۸/۲۳: مانیتور خودش هر فریم را می‌کشد؛ همان‌جا خبر می‌گیریم (یک حلقهٔ rAF کمتر که هر فریم دوباره روی بوم می‌کشید)
     if (subscribeFrame) return subscribeFrame(() => { paint(); });
     let raf = 0;
+    /**
+     * تابع «loop»: loop.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: زمان‌بندی (requestAnimationFrame).
+     */
     const loop = () => {
       paint();
       raf = requestAnimationFrame(loop);
@@ -141,6 +180,11 @@ export function CropOverlay({ clip, time, playing, frameW, frameH, dims, el, ver
     return ts.map((t) => ({ t, x: geo.x + valueAt(rf.kx, t, rf.cx) * geo.w, y: geo.y + valueAt(rf.ky, t, rf.cy) * geo.h }));
   }, [geo, rf]);
 
+  /**
+   * تابع «toFrac»: کسرِ to.
+   * ورودی: e: { clientX: number; clientY: numbe….
+   * خروجی: [number, number] | null.
+   */
   const toFrac = (e: { clientX: number; clientY: number }): [number, number] | null => {
     const box = layer.current?.getBoundingClientRect();
     if (!box || !geo || !box.width || !box.height) return null;
@@ -149,6 +193,11 @@ export function CropOverlay({ clip, time, playing, frameW, frameH, dims, el, ver
     return [(x - geo.x) / geo.w, (y - geo.y) / geo.h];
   };
 
+  /**
+   * تابع «begin»: begin.
+   * ورودی: e: React.PointerEvent<HTMLElement>، handle: Handle.
+   * خروجی: بدون مقدار.
+   */
   const begin = (e: React.PointerEvent<HTMLElement>, handle: Handle) => {
     if (!ready) return;
     e.stopPropagation();
@@ -163,6 +212,11 @@ export function CropOverlay({ clip, time, playing, frameW, frameH, dims, el, ver
     }
     win.current?.focus({ preventScroll: true });
   };
+  /**
+   * تابع «move»: جابه‌جایی.
+   * ورودی: e: React.PointerEvent.
+   * خروجی: بدون مقدار.
+   */
   const move = (e: React.PointerEvent) => {
     const st = drag.current;
     if (!st) return;
@@ -173,6 +227,10 @@ export function CropOverlay({ clip, time, playing, frameW, frameH, dims, el, ver
     st.moved = true;
     onReframe(st.c0.id, next, false);
   };
+  /**
+   * تابع «end»: پایان.
+   * خروجی: بدون مقدار.
+   */
   const end = () => {
     const st = drag.current;
     if (!st) return;
@@ -181,6 +239,11 @@ export function CropOverlay({ clip, time, playing, frameW, frameH, dims, el, ver
   };
 
   // ───────── صفحه‌کلید: فلش = ۱ پیکسلِ منبع (Shift = ۱۰)
+  /**
+   * رویدادگردان «onKeyDown»: رویدادِ down کلید.
+   * ورودی: e: React.KeyboardEvent.
+   * خروجی: بدون مقدار.
+   */
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "Escape") {
@@ -203,6 +266,11 @@ export function CropOverlay({ clip, time, playing, frameW, frameH, dims, el, ver
     const cur = reframeWindow(clip, time, 1, 1);
     onReframe(clip.id, rectToReframe(clampRect({ ...cur, x: cur.x + (d[0] * step) / dims[0], y: cur.y + (d[1] * step) / dims[1] }), clip.reframe, time - clip.at), false);
   };
+  /**
+   * رویدادگردان «onKeyUp»: رویدادِ up کلید.
+   * ورودی: e: React.KeyboardEvent.
+   * خروجی: بدون مقدار.
+   */
   const onKeyUp = (e: React.KeyboardEvent) => {
     if (ARROWS[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.stopPropagation();
@@ -249,6 +317,10 @@ export function CropOverlay({ clip, time, playing, frameW, frameH, dims, el, ver
 }
 
 // ═════════════════════════════════════════════════════════════ پنلِ زیرِ مانیتور
+/**
+ * ورودی‌های (props) کامپوننت «Panel».
+ * فیلدها (9): storeId?، clip، time، dims، aspect، frameAspect، onAspect، onReframe، onClose.
+ */
 type PanelProps = {
   storeId?: string;
   clip: MediaClip;
@@ -268,6 +340,13 @@ const FIELDS: { k: "l" | "t" | "w" | "h"; label: string; title: string }[] = [
   { k: "h", label: "ارتفاع ٪", title: "ارتفاعِ پنجره نسبت به ارتفاعِ منبع" },
 ];
 
+/**
+ * کامپوننت React «CropPanel»: پنلِ برش.
+ * ورودی‌ها (props): storeId، clip، time، dims، aspect، frameAspect، onAspect، onReframe، onClose.
+ * هوک‌ها: useRef×1.
+ * زیرکامپوننت‌ها: Num، AutoReframe.
+ * خروجی: JSX.
+ */
 export function CropPanel({ storeId, clip, time, dims, aspect, frameAspect, onAspect, onReframe, onClose }: PanelProps) {
   const sa = dims ? dims[0] / dims[1] : 0;
   const lock = lockK(aspectRatio(aspect, frameAspect), sa);
@@ -280,6 +359,11 @@ export function CropPanel({ storeId, clip, time, dims, aspect, frameAspect, onAs
   const dirty = useRef(false);
   const inside = time >= clip.at - 0.001 && time <= clipEnd(clip) + 0.001;
 
+  /**
+   * تابع «pick»: انتخاب.
+   * ورودی: k: AspectKey.
+   * خروجی: بدون مقدار.
+   */
   const pick = (k: AspectKey) => {
     onAspect(k);
     const ratio = aspectRatio(k, frameAspect);
@@ -287,11 +371,20 @@ export function CropPanel({ storeId, clip, time, dims, aspect, frameAspect, onAs
     onReframe(clip.id, centredWindow(ratio, sa, clip.reframe), true);
   };
 
+  /**
+   * تابع «editNum»: عددِ ویرایش.
+   * ورودی: f: "l" | "t" | "w" | "h"، pct: number.
+   * خروجی: بدون مقدار.
+   */
   const editNum = (f: "l" | "t" | "w" | "h", pct: number) => {
     if (!Number.isFinite(pct)) return;
     dirty.current = true;
     onReframe(clip.id, rectToReframe(withNumeric(cur, f, pct / 100, lock), clip.reframe, rel), false);
   };
+  /**
+   * تابع «commitNum»: ثبتِ عدد.
+   * خروجی: بدون مقدار.
+   */
   const commitNum = () => {
     if (!dirty.current) return;
     dirty.current = false;

@@ -1,3 +1,11 @@
+/**
+ * خطِ زمانِ شش‌شیاره: خط‌کش، کشیدنِ قطعه و لبه.
+ * نمادهای اصلی: default Timeline().
+ * وابسته به: features/tools/up3d/api.ts، features/tools/up3d/types.ts،
+ * features/tools/up3d/editor/model.ts.
+ * استفاده می‌شود در: features/tools/up3d/ProjectPage.tsx.
+ */
+
 import { PointerEvent as ReactPointerEvent, useRef, useState } from "react";
 
 import { fa, label } from "../api";
@@ -14,6 +22,13 @@ import { type Sel, TRACKS, byId, docDuration, itemLabel } from "./model";
 type Drag = { track: Track; idx: number; start: number; duration: number };
 type DragState = Drag & { x0: number; s0: number; d0: number; resize: boolean; moved: boolean };
 
+/**
+ * کامپوننت React «Timeline»: خط زمان.
+ * ورودی‌ها (props): cat، doc، issues، sel، zoom، playhead، onSelect، onPlayhead، onAdd، onMove و 1
+ * مورد دیگر.
+ * هوک‌ها: useState×1، useRef×1.
+ * خروجی: JSX.
+ */
 export default function Timeline({
   cat,
   doc,
@@ -49,6 +64,11 @@ export default function Timeline({
   const ticks: number[] = [];
   for (let t = 0; t <= total + 0.001; t += step) ticks.push(Math.round(t * 10) / 10);
 
+  /**
+   * تابع «down»: down.
+   * ورودی: track: Track، idx: number، it: Item.
+   * خروجی: بدون مقدار.
+   */
   const down = (track: Track, idx: number, it: Item) => (e: ReactPointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     const resize = (e.target as HTMLElement).classList.contains("rs");
@@ -66,6 +86,12 @@ export default function Timeline({
     };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
+  /**
+   * تابع «move»: جابه‌جایی.
+   * ورودی: e: ReactPointerEvent<HTMLDivElement>.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDrag.
+   */
   const move = (e: ReactPointerEvent<HTMLDivElement>) => {
     const d = dragRef.current;
     if (!d) return;
@@ -77,6 +103,11 @@ export default function Timeline({
     else d.start = Math.max(0, Math.min(total - 0.2, Math.round((d.s0 + dt) * 20) / 20));
     setDrag({ track: d.track, idx: d.idx, start: d.start, duration: d.duration });
   };
+  /**
+   * تابع «up»: up.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDrag.
+   */
   const up = () => {
     const d = dragRef.current;
     dragRef.current = null;

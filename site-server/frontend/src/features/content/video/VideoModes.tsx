@@ -1,3 +1,12 @@
+/**
+ * حالت‌های ویرایشِ ویدیو: خودکار (`VideoAutoBlock`)، با دستور (`VideoPromptBlock`) و نتیجه
+ * (`EditResult`).
+ * نمادهای اصلی: EditResult()، VideoAutoBlock()، VideoPromptBlock().
+ * وابسته به: api/client.ts، components/BeforeAfter.tsx، components/ui.tsx،
+ * features/content/ToolPicker.tsx، features/content/video/api.ts و 11 فایل دیگر.
+ * استفاده می‌شود در: features/content/VideoEditorPage.tsx.
+ */
+
 import { useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../../api/client";
@@ -29,6 +38,11 @@ type Common = {
   setError: (m: string | null) => void;
 };
 
+/**
+ * تابع «toEditable»: قابل‌ویرایشِ to.
+ * ورودی: ops: Plan["operations"].
+ * خروجی: EditableOp[].
+ */
 const toEditable = (ops: Plan["operations"]): EditableOp[] => ops.map((o) => ({ ...o, on: true }));
 
 /** نتیجهٔ آخرِ تدوین: قبل/بعد، داوری، کارهایی که انجام شد (هرکدام خاموش‌شدنی) و ساختنِ دوباره از اصل. */
@@ -106,6 +120,12 @@ function denoiseAmount(video: Video): number {
 /** میان‌برهای صدا (از ادیتورِ قبلی): حذفِ نویز و یکسان‌کردنِ بلندی، با همان راهنمای «فاصلهٔ صدا از نویز». */
 function AudioQuick({ video, ops, setOps, tools }: { video: Video; ops: EditableOp[]; setOps: (o: EditableOp[]) => void; tools: ToolInfo[] }) {
   if (!video.has_audio) return null;
+  /**
+   * تابع «add»: افزودن.
+   * ورودی: tool: string، params: Record<string, number>.
+   * خروجی: نتیجهٔ setOps().
+   * اثر جانبی: تغییر state: setOps.
+   */
   const add = (tool: string, params: Record<string, number>) =>
     setOps([...ops, { tool, title: tools.find((t) => t.key === tool)?.title ?? tool, params, reason: "افزودهٔ شما", notes: [], on: true }]);
   return (
@@ -128,6 +148,16 @@ function AudioQuick({ video, ops, setOps, tools }: { video: Video; ops: Editable
 
 // ═══════════════════════════════════════════════════════════════════ خودکار
 
+/**
+ * کامپوننت React «VideoAutoBlock»: بلوکِ خودکارِ ویدیو.
+ * ورودی‌ها (props): storeId، video، tools، busy، start، setError.
+ * هوک‌ها: useState×13.
+ * زیرکامپوننت‌ها: Button، Spinner، LookCompare، CaptionModePicker، SpeechLanguagePicker،
+ * CaptionLookPicker، SizeChips، PolishStatus و 6 مورد دیگر.
+ * اثر جانبی: فراخوانی POST /stores/{…}/videos/{…}/plan/، POST /stores/{…}/videos/{…}/reject/؛
+ * localStorage.خواندن[nm.video.review]، localStorage.نوشتن[nm.video.review].
+ * خروجی: JSX.
+ */
 export function VideoAutoBlock(p: Common) {
   const [reviewFirst, setReviewFirst] = useState<boolean>(() => {
     try { return localStorage.getItem("nm.video.review") === "1"; } catch { return false; }
@@ -147,6 +177,12 @@ export function VideoAutoBlock(p: Common) {
   const [captionLook, setCaptionLook] = useState<CaptionLook>("");
   const [sizePick, setSizePick] = useState<string[]>([]);
 
+  /**
+   * تابع «toggleMulti»: تغییر وضعیتِ چندگانه.
+   * ورودی: on: boolean.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setMulti، setSizeList، setSizePick.
+   */
   async function toggleMulti(on: boolean) {
     setMulti(on);
     if (on && !sizeList) {
@@ -161,11 +197,23 @@ export function VideoAutoBlock(p: Common) {
     }
   }
 
+  /**
+   * تابع «remember»: remember.
+   * ورودی: v: boolean.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setReviewFirst؛ localStorage.نوشتن[nm.video.review].
+   */
   const remember = (v: boolean) => {
     setReviewFirst(v);
     try { localStorage.setItem("nm.video.review", v ? "1" : "0"); } catch { /* ignore */ }
   };
 
+  /**
+   * تابع «polishRun»: polish اجرا.
+   * ورودی: skipAsk = false.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setPolish، setAsking، setPolishJob.
+   */
   async function polishRun(skipAsk = false) {
     p.setError(null);
     // «این مکث را سناریو خواسته؟» — همان پرسشِ پیش از تدوین؛ پاسخ‌ها برای همین ویدیو یادآوری می‌شود
@@ -190,6 +238,13 @@ export function VideoAutoBlock(p: Common) {
     }
   }
 
+  /**
+   * تابع «go»: go.
+   * ورودی: skipAsk = false.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/videos/{…}/plan/؛ تغییر state: setLoading، setAsking،
+   * setPlan، setOps.
+   */
   async function go(skipAsk = false) {
     p.setError(null);
     if (!skipAsk && p.video.has_audio) {
@@ -218,6 +273,11 @@ export function VideoAutoBlock(p: Common) {
     }
   }
 
+  /**
+   * تابع «apply»: اعمال.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/videos/{…}/reject/؛ تغییر state: setPlan.
+   */
   async function apply() {
     const dropped = ops.filter((o) => !o.on);
     if (dropped.length) {
@@ -312,6 +372,12 @@ const EXAMPLES = [
   "ساده و آرام، بدون زوم و گذار",
 ];
 
+/**
+ * کامپوننت React «AiBanner»: بنرِ هوش مصنوعی.
+ * ورودی‌ها (props): ai.
+ * زیرکامپوننت‌ها: Alert.
+ * خروجی: JSX.
+ */
 function AiBanner({ ai }: { ai: AiInfo }) {
   if (ai.ok) {
     return (
@@ -332,6 +398,15 @@ function AiBanner({ ai }: { ai: AiInfo }) {
   );
 }
 
+/**
+ * کامپوننت React «VideoPromptBlock»: بلوکِ پرامپتِ ویدیو.
+ * ورودی‌ها (props): storeId، video، tools، busy، start، setError.
+ * هوک‌ها: useState×5.
+ * زیرکامپوننت‌ها: TextArea، Button، Spinner، AiBanner، Alert، OpList، AudioQuick، ToolPicker و 1
+ * مورد دیگر.
+ * اثر جانبی: فراخوانی POST /stores/{…}/videos/{…}/plan/، POST /stores/{…}/videos/{…}/reject/.
+ * خروجی: JSX.
+ */
 export function VideoPromptBlock(p: Common) {
   const [instruction, setInstruction] = useState("");
   const [follow, setFollow] = useState("");
@@ -339,6 +414,13 @@ export function VideoPromptBlock(p: Common) {
   const [ops, setOps] = useState<EditableOp[]>([]);
   const [asking, setAsking] = useState(false);
 
+  /**
+   * تابع «ask»: ask.
+   * ورودی: text: string، previous?: EditableOp[].
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/videos/{…}/plan/؛ تغییر state: setAsking، setPlan، setOps،
+   * setFollow.
+   */
   async function ask(text: string, previous?: EditableOp[]) {
     p.setError(null);
     setAsking(true);
@@ -356,6 +438,11 @@ export function VideoPromptBlock(p: Common) {
     }
   }
 
+  /**
+   * تابع «apply»: اعمال.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/videos/{…}/reject/؛ تغییر state: setPlan.
+   */
   async function apply() {
     const dropped = ops.filter((o) => !o.on);
     if (dropped.length) {

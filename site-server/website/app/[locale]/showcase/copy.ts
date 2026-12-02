@@ -1,3 +1,13 @@
+/**
+ * متنِ صفحهٔ «نمونه‌کارها».
+ * نمادهای اصلی: COPY.
+ * استفاده می‌شود در: app/[locale]/showcase/page.tsx.
+ */
+
+/**
+ * ثابت «COPY»: رونوشت.
+ * کلیدها: fa، en.
+ */
 export const COPY = {
   fa: {
     metaTitle: "نمونه‌کار",

@@ -2,6 +2,10 @@
 
 export type HealthState = "ok" | "partial" | "down" | "unknown";
 
+/**
+ * نوع داده «Target».
+ * فیلدها (7): label، ok، status، ms، error، service?، proxy_failure?.
+ */
 export type Target = {
   label: string;
   ok: boolean;
@@ -12,6 +16,10 @@ export type Target = {
   proxy_failure?: boolean;
 };
 
+/**
+ * نوع داده «Health».
+ * فیلدها (8): state، detail، checked_at، stale، targets، via?، proxy?، latency_ms?.
+ */
 export type Health = {
   state: HealthState;
   detail: string;
@@ -23,6 +31,11 @@ export type Health = {
   latency_ms?: number | null;
 };
 
+/**
+ * نوع داده «ServiceRow».
+ * فیلدها (14): key، title، group، summary، used_by، hosts، probes، node، proxy_id، proxy_name، mode،
+ * effective و 2 مورد دیگر.
+ */
 export type ServiceRow = {
   key: string;
   title: string;
@@ -40,6 +53,11 @@ export type ServiceRow = {
   health: Health;
 };
 
+/**
+ * نوع داده «TestResult».
+ * فیلدها (13): ok، via، proxy، checked_at، ip، country، country_code، city، org، latency_ms،
+ * targets، summary و 1 مورد دیگر.
+ */
 export type TestResult = {
   ok: boolean;
   via: "proxy" | "direct";
@@ -56,6 +74,11 @@ export type TestResult = {
   proxy_error?: string;
 };
 
+/**
+ * نوع داده «ProxyRow».
+ * فیلدها (14): id، name، scheme، host، port، username، has_password، enabled، note، address،
+ * is_local، last_test و 2 مورد دیگر.
+ */
 export type ProxyRow = {
   id: number;
   name: string;
@@ -73,6 +96,10 @@ export type ProxyRow = {
   services: string[];
 };
 
+/**
+ * نوع داده «NodeRow».
+ * فیلدها (6): name، online، proxy، has_proxy، proxy_source، signed_in.
+ */
 export type NodeRow = {
   name: string;
   online: boolean;
@@ -82,6 +109,11 @@ export type NodeRow = {
   signed_in: boolean;
 };
 
+/**
+ * نوع داده «Overview».
+ * فیلدها (9): enabled، generated_at، groups، services، proxies، nodes، any_proxy، all_direct،
+ * settings_path.
+ */
 export type Overview = {
   /** کلیدِ کلیِ پراکسی: خاموش = همهٔ سرویس‌ها مستقیم (جدولِ مسیرها نگه داشته می‌شود). */
   enabled: boolean;
@@ -95,6 +127,10 @@ export type Overview = {
   settings_path: string;
 };
 
+/**
+ * ثابت «SCHEME_FA»: scheme فارسی.
+ * کلیدها: http، https، socks5، socks5h.
+ */
 export const SCHEME_FA: Record<string, string> = {
   http: "http",
   https: "https",
@@ -102,6 +138,10 @@ export const SCHEME_FA: Record<string, string> = {
   socks5h: "socks5h (نامِ سایت را خودِ پراکسی پیدا می‌کند؛ برای ایران بهتر است)",
 };
 
+/**
+ * ثابت «SOURCE_FA»: فارسیِ منبع.
+ * کلیدها: env، file، system، abagram، site.
+ */
 export const SOURCE_FA: Record<string, string> = {
   env: "متغیرِ NM_ABAGRAM_PROXY",
   file: "فایلِ proxy.txt",
@@ -110,14 +150,29 @@ export const SOURCE_FA: Record<string, string> = {
   site: "همین صفحه (پراکسیِ اینستاگرام)",
 };
 
+/**
+ * تابع «stateTone»: لحنِ وضعیت.
+ * ورودی: s: HealthState.
+ * خروجی: "ok" | "warn" | "bad" | "neutral".
+ */
 export function stateTone(s: HealthState): "ok" | "warn" | "bad" | "neutral" {
   return s === "ok" ? "ok" : s === "partial" ? "warn" : s === "down" ? "bad" : "neutral";
 }
 
+/**
+ * تابع «stateText»: متنِ وضعیت.
+ * ورودی: s: HealthState.
+ * خروجی: string.
+ */
 export function stateText(s: HealthState): string {
   return s === "ok" ? "سالم" : s === "partial" ? "بخشی در دسترس" : s === "down" ? "در دسترس نیست" : "آزمایش نشده";
 }
 
+/**
+ * تابع «whenText»: when متن.
+ * ورودی: iso: string | null | undefined.
+ * خروجی: string.
+ */
 export function whenText(iso: string | null | undefined): string {
   if (!iso) return "";
   const d = new Date(iso);
@@ -129,6 +184,11 @@ export function whenText(iso: string | null | undefined): string {
   }
 }
 
+/**
+ * تابع «msText»: متنِ میلی‌ثانیه.
+ * ورودی: ms: number | null | undefined.
+ * خروجی: string.
+ */
 export function msText(ms: number | null | undefined): string {
   if (ms === null || ms === undefined) return "—";
   return `${ms.toLocaleString("fa-IR")} میلی‌ثانیه`;

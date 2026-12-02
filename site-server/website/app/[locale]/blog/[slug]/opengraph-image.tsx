@@ -1,3 +1,10 @@
+/**
+ * تصویرِ OpenGraph هر مقاله (تیتر به‌صورت تصویر برای اشتراک‌گذاری).
+ * نمادهای اصلی: runtime، size، contentType، generateStaticParams()، default Image().
+ * وابسته به: lib/blog.ts، lib/content.ts.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -6,13 +13,34 @@ import { ImageResponse } from "next/og";
 import { getPost, getPosts } from "@/lib/blog";
 import { siteBase as site } from "@/lib/content";
 
+/**
+ * ثابتِ رشته‌ای «runtime»: زمان اجرا.
+ */
 export const runtime = "nodejs";
+
+/**
+ * ثابت «size»: اندازه.
+ * کلیدها: width، height.
+ */
 export const size = { width: 1200, height: 630 };
+
+/**
+ * ثابتِ رشته‌ای «contentType»: نوعِ محتوا.
+ */
 export const contentType = "image/png";
 
+/**
+ * تابع «font»: قلم.
+ * ورودی: name: string.
+ * خروجی: نتیجهٔ readFileSync().
+ */
 const font = (name: string) =>
   readFileSync(join(process.cwd(), "assets", name));
 
+/**
+ * تابع «generateStaticParams»: تولیدِ پارامترِ ایستا.
+ * خروجی: Promise ⇐ نتیجهٔ (await getPosts()).map().
+ */
 export async function generateStaticParams() {
   return (await getPosts()).map((p) => ({ slug: p.slug }));
 }

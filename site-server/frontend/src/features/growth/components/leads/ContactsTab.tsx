@@ -1,3 +1,11 @@
+/**
+ * زبانهٔ «راه‌های تماس» لید: گروه‌بندی بر اساس نوع، افزودن/ویرایش/حذف.
+ * نمادهای اصلی: default ContactsTab().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/MetaContext.tsx، features/growth/types.ts و 4 فایل دیگر.
+ * استفاده می‌شود در: features/growth/pages/LeadDetailPage.tsx.
+ */
+
 import { FormEvent, useState } from "react";
 
 import Icon from "../../../../components/Icon";
@@ -13,6 +21,12 @@ import { contactSourceText } from "./provenance";
 const LINK_KINDS = ["website", "instagram", "telegram", "eitaa", "bale", "rubika", "linkedin", "contact_form"];
 const ltr = { direction: "ltr", textAlign: "left", unicodeBidi: "plaintext" } as const;
 
+/**
+ * کامپوننت React «Confidence»: اطمینان.
+ * ورودی‌ها (props): value.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 function Confidence({ value }: { value: number | null }) {
   if (value === null || value === undefined) return null;
   return (
@@ -22,6 +36,12 @@ function Confidence({ value }: { value: number | null }) {
   );
 }
 
+/**
+ * کامپوننت React «ContactRow»: ردیفِ مخاطب.
+ * ورودی‌ها (props): contact، busy، onPrimary، onEdit، onRemove.
+ * زیرکامپوننت‌ها: Badge، Confidence، Button، Icon.
+ * خروجی: JSX.
+ */
 function ContactRow({ contact, busy, onPrimary, onEdit, onRemove }: { contact: Contact; busy: boolean; onPrimary: () => void; onEdit: () => void; onRemove: () => void }) {
   const isLink = LINK_KINDS.includes(contact.kind) && /^https?:\/\//.test(contact.value);
   const source = contactSourceText(contact.source_ref);
@@ -88,6 +108,12 @@ export default function ContactsTab({ lead, onChanged }: { lead: LeadDetail; onC
   const kinds = meta?.contact_kinds ?? [];
   const grouped = kinds.map((k) => ({ ...k, items: lead.contacts.filter((c) => c.kind === k.value) })).filter((k) => k.items.length > 0);
 
+  /**
+   * تابع «call»: فراخوانی.
+   * ورودی: fn: () => Promise<unknown>، onError: (message: string) => void.
+   * خروجی: Promise ⇐ Promise<boolean>.
+   * اثر جانبی: تغییر state: setBusy، setOwners.
+   */
   const call = async (fn: () => Promise<unknown>, onError: (message: string) => void): Promise<boolean> => {
     setBusy(true);
     try {
@@ -105,6 +131,12 @@ export default function ContactsTab({ lead, onChanged }: { lead: LeadDetail; onC
     }
   };
 
+  /**
+   * تابع «add»: افزودن.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setValue، setLabel.
+   */
   const add = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -115,6 +147,11 @@ export default function ContactsTab({ lead, onChanged }: { lead: LeadDetail; onC
     }
   };
 
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setEditError، setEditing.
+   */
   const save = async () => {
     if (!editing) return;
     setEditError(null);
@@ -128,6 +165,11 @@ export default function ContactsTab({ lead, onChanged }: { lead: LeadDetail; onC
     if (await call(() => g.patch(`/leads/${lead.id}/contacts/${editing.id}/`, body), setEditError)) setEditing(null);
   };
 
+  /**
+   * تابع «remove»: حذف.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setRemoving.
+   */
   const remove = async () => {
     if (!removing) return;
     if (await call(() => g.del(`/leads/${lead.id}/contacts/${removing.id}/`), setError)) setRemoving(null);

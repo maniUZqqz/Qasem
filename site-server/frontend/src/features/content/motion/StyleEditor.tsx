@@ -1,3 +1,12 @@
+/**
+ * ویرایشگرِ «سبکِ تازه»: پالت، قلم، پس‌زمینه، بافت و …
+ * نمادهای اصلی: toDoc()، ratio()، default StyleEditor().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/content/motion/api.ts،
+ * components/QueuedAi.tsx، features/content/motion/PlayerFrame.tsx.
+ * استفاده می‌شود در: features/content/motion/MotionStudioPage.tsx،
+ * frontend/tests/motion-style-editor.test.ts.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import Icon from "../../../components/Icon";
@@ -38,6 +47,11 @@ const ASPECT_CHOICES = [
   { id: "16:9", label: "افقی ۱۶:۹" },
 ];
 
+/**
+ * تابع «clone»: کلون.
+ * ورودی: v: T.
+ * خروجی: T.
+ */
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 /** هر شیءِ سبک (کاتالوگ، ذخیره‌شده یا وارد‌شده) ⇒ سندِ قابلِ‌ویرایش؛ هرچه نبود از «سبکِ از صفر» پر می‌شود */
@@ -75,18 +89,40 @@ export function toDoc(x: unknown, blank: StyleDoc): StyleDoc {
 
 // ───────────────────────────────────────────── colours (the live part of the contrast guard; the server has the final word)
 
+/**
+ * تابع «hexRgb»: RGB هگز.
+ * ورودی: h: string.
+ * خروجی: [number, number, number] | null.
+ */
 function hexRgb(h: string): [number, number, number] | null {
   const m = /^#?([0-9a-fA-F]{6})$/.exec((h || "").trim());
   if (!m) return null;
   return [parseInt(m[1].slice(0, 2), 16), parseInt(m[1].slice(2, 4), 16), parseInt(m[1].slice(4, 6), 16)];
 }
+
+/**
+ * تابع «lum»: lum.
+ * ورودی: c: [number, number, number].
+ * خروجی: number.
+ */
 function lum(c: [number, number, number]): number {
+  /**
+   * تابع «f»: f.
+   * ورودی: v: number.
+   * خروجی: number یا نتیجهٔ Math.pow().
+   */
   const f = (v: number) => {
     const x = v / 255;
     return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
   };
   return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
 }
+
+/**
+ * تابع «ratio»: نسبت.
+ * ورودی: a: string، b: string.
+ * خروجی: number.
+ */
 export function ratio(a: string, b: string): number {
   const ra = hexRgb(a), rb = hexRgb(b);
   if (!ra || !rb) return 0;
@@ -94,8 +130,19 @@ export function ratio(a: string, b: string): number {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
+/**
+ * تابع «isRole»: بررسیِ اینکه نقش برقرار است یا نه (boolean).
+ * ورودی: v: unknown، roles: string[].
+ * خروجی: v is string.
+ */
 const isRole = (v: unknown, roles: string[]): v is string => typeof v === "string" && roles.includes(v);
 
+/**
+ * کامپوننت React «ColorPick»: انتخابِ رنگ.
+ * ورودی‌ها (props): value، onChange، schema، pal.
+ * زیرکامپوننت‌ها: Select.
+ * خروجی: JSX.
+ */
 function ColorPick({ value, onChange, schema, pal }: { value: unknown; onChange: (v: string) => void; schema: StyleSchema; pal: Record<string, string> }) {
   const role = isRole(value, schema.roles);
   const hex = typeof value === "string" && hexRgb(value) ? value : "";
@@ -121,6 +168,12 @@ function ColorPick({ value, onChange, schema, pal }: { value: unknown; onChange:
   );
 }
 
+/**
+ * کامپوننت React «ParamRow»: ردیفِ پارامتر.
+ * ورودی‌ها (props): name، spec، value، onChange، schema، pal.
+ * زیرکامپوننت‌ها: ColorPick، Button، Badge، Select.
+ * خروجی: JSX.
+ */
 function ParamRow({ name, spec, value, onChange, schema, pal }: { name: string; spec: ParamSpec; value: unknown; onChange: (v: unknown) => void; schema: StyleSchema; pal: Record<string, string> }) {
   const set = value !== undefined;
   const label = spec.label || name;
@@ -245,6 +298,12 @@ function ParamRow({ name, spec, value, onChange, schema, pal }: { name: string; 
   );
 }
 
+/**
+ * کامپوننت React «ParamForm»: فرمِ پارامتر.
+ * ورودی‌ها (props): spec، value، skip، onChange، schema، pal.
+ * زیرکامپوننت‌ها: ParamRow.
+ * خروجی: JSX.
+ */
 function ParamForm({ spec, value, skip, onChange, schema, pal }: { spec: Record<string, ParamSpec>; value: Tok; skip: string[]; onChange: (v: Tok) => void; schema: StyleSchema; pal: Record<string, string> }) {
   const keys = Object.keys(spec).filter((k) => !skip.includes(k));
   if (!keys.length) return <div className="text-xs" style={{ color: "var(--text-3)" }}>این نوع پارامترِ قابلِ‌ویرایش ندارد.</div>;
@@ -297,6 +356,12 @@ function KindPicker({ title, kinds, value, kindKey, onChange, schema, pal, allow
   );
 }
 
+/**
+ * کامپوننت React «KindList»: فهرستِ نوع.
+ * ورودی‌ها (props): title، kinds، items، max، onChange، schema، pal، addLabel.
+ * زیرکامپوننت‌ها: Button، Icon، Select، ParamForm.
+ * خروجی: JSX.
+ */
 function KindList({ title, kinds, items, max, onChange, schema, pal, addLabel }: { title: string; kinds: KindDef[]; items: Tok[]; max: number; onChange: (v: Tok[]) => void; schema: StyleSchema; pal: Record<string, string>; addLabel: string }) {
   return (
     <div className="space-y-3">
@@ -335,6 +400,11 @@ function KindList({ title, kinds, items, max, onChange, schema, pal, addLabel }:
   );
 }
 
+/**
+ * کامپوننت React «Slider»: لغزنده.
+ * ورودی‌ها (props): label، value، min، max، step، onChange، fmt.
+ * خروجی: JSX.
+ */
 function Slider({ label, value, min, max, step, onChange, fmt }: { label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void; fmt?: (v: number) => string }) {
   return (
     <div className="grid items-center gap-2 sm:grid-cols-[130px_minmax(0,1fr)_60px]">
@@ -347,6 +417,12 @@ function Slider({ label, value, min, max, step, onChange, fmt }: { label: string
   );
 }
 
+/**
+ * کامپوننت React «CheckPanel»: بررسیِ پنل.
+ * ورودی‌ها (props): check، onFix.
+ * زیرکامپوننت‌ها: Alert، Button.
+ * خروجی: JSX.
+ */
 function CheckPanel({ check, onFix }: { check: StyleCheck; onFix?: () => void }) {
   const tone = check.state === "pass" ? "ok" : check.state === "running" ? "info" : "bad";
   return (
@@ -393,6 +469,15 @@ function CheckPanel({ check, onFix }: { check: StyleCheck; onFix?: () => void })
   );
 }
 
+/**
+ * کامپوننت React «StyleEditor»: ویرایشگرِ سبک.
+ * ورودی‌ها (props): storeId، schema، catalog، customStyles، editing، startFrom، canGlobal،
+ * brandColors، onClose، onSaved.
+ * هوک‌ها: useMemo×2، useState×15، useRef×5، useEffect×3، useCallback×1؛ هوک‌های دیگر: useQueuedAi.
+ * زیرکامپوننت‌ها: Button، Icon، Alert، Card، Select، TextArea، Field، Input و 7 مورد دیگر.
+ * اثر جانبی: زمان‌بندی (setTimeout)؛ دسترسی به DOM؛ ساخت blob URL؛ خطا پرتاب می‌کند (throw).
+ * خروجی: JSX.
+ */
 export default function StyleEditor({
   storeId,
   schema,
@@ -469,6 +554,13 @@ export default function StyleEditor({
     };
   }, []);
 
+  /**
+   * تابعِ پایدار (useCallback) «patch»: اصلاح.
+   * ورودی: p: Partial<StyleDoc>.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDoc، setCheck.
+   * وابسته به: [].
+   */
   const patch = useCallback((p: Partial<StyleDoc>) => {
     setDoc((d) => ({ ...d, ...p }));
     setCheck(null);
@@ -514,6 +606,12 @@ export default function StyleEditor({
 
   const allBases = useMemo(() => [...customStyles, ...catalog.styles], [customStyles, catalog.styles]);
 
+  /**
+   * تابع «loadBase»: بارگذاریِ پایه.
+   * ورودی: id: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDoc، setBaseId، setCheck، setInfo.
+   */
   const loadBase = (id: string) => {
     const b = allBases.find((s) => s.id === id);
     if (!b) return;
@@ -528,8 +626,18 @@ export default function StyleEditor({
     setInfo({ tone: "ok", text: `از سبکِ «${b.name_fa}» شروع شد؛ هر بخش را عوض کنید.` });
   };
 
+  /**
+   * تابع «applyPalette»: اعمالِ پالت.
+   * ورودی: p: Record<string, string>.
+   * خروجی: نتیجهٔ patch().
+   */
   const applyPalette = (p: Record<string, string>) => patch({ palette: { ...pal, ...p } });
 
+  /**
+   * تابع «describe»: توصیف.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setDoc، setCheck و 2 مورد دیگر.
+   */
   const describe = async () => {
     setBusy("describe");
     setError(null);
@@ -550,6 +658,11 @@ export default function StyleEditor({
     }
   };
 
+  /**
+   * تابع «fromBrand»: برندِ from.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setInfo.
+   */
   const fromBrand = async () => {
     setBusy("palette");
     setError(null);
@@ -564,6 +677,12 @@ export default function StyleEditor({
     }
   };
 
+  /**
+   * تابع «doImport»: do درون‌ریزی.
+   * ورودی: payload: unknown.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setDoc، setCheck، setInfo و 1 مورد دیگر.
+   */
   const doImport = async (payload: unknown) => {
     setError(null);
     try {
@@ -577,6 +696,11 @@ export default function StyleEditor({
     }
   };
 
+  /**
+   * تابع «download»: دانلود.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: دسترسی به DOM؛ ساخت blob URL؛ زمان‌بندی (setTimeout).
+   */
   const download = () => {
     const blob = new Blob([JSON.stringify({ nm_motion_style: 1, style: doc }, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
@@ -587,6 +711,13 @@ export default function StyleEditor({
   };
 
   // ───── save = quality check, then save (only a passing check lets the server store the style)
+  /**
+   * تابع «saveFlow»: ذخیرهٔ flow.
+   * ورودی: onlyCheck: boolean.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setBusy، setFixed، setCheck؛ زمان‌بندی (setTimeout)؛ خطا پرتاب
+   * می‌کند (throw).
+   */
   const saveFlow = async (onlyCheck: boolean) => {
     setError(null);
     setBusy(onlyCheck ? "check" : "save");

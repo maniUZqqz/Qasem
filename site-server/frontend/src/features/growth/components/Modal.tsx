@@ -1,3 +1,13 @@
+/**
+ * پنجرهٔ گفت‌وگوی عمومی (`Modal`) و `ConfirmDialog` با Esc، قفلِ اسکرول و مدیریتِ فوکوس.
+ * نمادهای اصلی: default Modal()، ConfirmDialog().
+ * وابسته به: components/Icon.tsx، components/ui.tsx.
+ * استفاده می‌شود در: features/growth/components/discovery/DuplicateDialog.tsx،
+ * features/growth/components/discovery/JobPanel.tsx،
+ * features/growth/components/discovery/JobReport.tsx،
+ * features/growth/components/discovery/ProviderDialog.tsx و 21 فایل دیگر.
+ */
+
 import { ReactNode, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
@@ -35,6 +45,11 @@ export default function Modal({
     const previous = document.activeElement as HTMLElement | null;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !busy) {
         e.stopPropagation();

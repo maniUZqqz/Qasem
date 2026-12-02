@@ -1,3 +1,12 @@
+/**
+ * تنظیماتِ موتورِ رشد/پیام‌رسانی (سقف‌ها، آمادگی، انطباق).
+ * نمادهای اصلی: default SettingsPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/components/Modal.tsx، features/growth/components/outreach/shared.tsx و 6 فایل
+ * دیگر.
+ * استفاده می‌شود در: features/growth/index.tsx.
+ */
+
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 
 import Icon from "../../../components/Icon";
@@ -24,6 +33,11 @@ type Form = {
   spacing_max_seconds: string;
 };
 
+/**
+ * تابع «toForm»: فرمِ to.
+ * ورودی: s: GrowthSettings.
+ * خروجی: Form.
+ */
 const toForm = (s: GrowthSettings): Form => ({
   sender_name: s.sender_name,
   sender_company: s.sender_company,
@@ -36,6 +50,11 @@ const toForm = (s: GrowthSettings): Form => ({
   spacing_max_seconds: String(s.spacing_max_seconds),
 });
 
+/**
+ * کامپوننت React «ErrorText»: متنِ خطا.
+ * ورودی‌ها (props): children.
+ * خروجی: JSX.
+ */
 function ErrorText({ children }: { children?: ReactNode }) {
   if (!children) return null;
   return (
@@ -45,6 +64,14 @@ function ErrorText({ children }: { children?: ReactNode }) {
   );
 }
 
+/**
+ * کامپوننت React «SettingsPage»: صفحهٔ تنظیمات.
+ * بدونِ props.
+ * هوک‌ها: useState×3، useEffect×1؛ هوک‌های دیگر: useSettings، useGet، useAction.
+ * زیرکامپوننت‌ها: LoadState، SendingBanners، PageHeader، Card، SectionTitle، Field، Input، ErrorText
+ * و 9 مورد دیگر.
+ * خروجی: JSX.
+ */
 export default function SettingsPage() {
   const settings = useSettings();
   const audit = useGet<Paged<AuditEntry> | AuditEntry[]>("/settings/audit/");
@@ -62,11 +89,23 @@ export default function SettingsPage() {
   const current = settings.data;
   const dirty = !!(current && form && JSON.stringify(toForm(current)) !== JSON.stringify(form));
   const errors = fieldErrorsOf(save.error);
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: key: keyof Form.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSaved، setForm.
+   */
   const set = (key: keyof Form) => (e: { target: { value: string } }) => {
     setSaved(false);
     setForm((f) => (f ? { ...f, [key]: e.target.value } : f));
   };
 
+  /**
+   * تابع «submit»: ارسال.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setForm، setSaved.
+   */
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!form) return;
@@ -90,6 +129,12 @@ export default function SettingsPage() {
     }
   };
 
+  /**
+   * تابع «setSending»: تنظیمِ sending.
+   * ورودی: on: boolean.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setAskEnable.
+   */
   const setSending = async (on: boolean) => {
     const result = await toggle.run(() => g.patch<GrowthSettings>("/settings/", { sending_enabled: on }));
     if (result) {
@@ -99,6 +144,11 @@ export default function SettingsPage() {
     }
   };
 
+  /**
+   * رویدادگردان «onToggle»: رویدادِ تغییر وضعیت.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSending، setAskEnable.
+   */
   const onToggle = () => {
     if (current?.sending_enabled) {
       void setSending(false);
@@ -108,6 +158,10 @@ export default function SettingsPage() {
     }
   };
 
+  /**
+   * تابع «reloadAll»: بارگذاری مجددِ همه.
+   * خروجی: بدون مقدار.
+   */
   const reloadAll = () => {
     settings.reload();
     audit.reload();

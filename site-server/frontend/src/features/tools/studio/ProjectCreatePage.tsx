@@ -1,3 +1,11 @@
+/**
+ * ساختِ پروژه: نام و نوعِ سایت؛ بقیه را ویرایشگرِ دیداری می‌پرسد.
+ * نمادهای اصلی: default ProjectCreatePage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/studio/api.ts،
+ * features/tools/studio/common.tsx، features/tools/studio/types.ts.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -40,6 +48,12 @@ function SimpleCreate({ onAdvanced }: { onAdvanced: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * تابع «submit»: ارسال.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/؛ تغییر state: setBusy، setError؛ ناوبری (navigate).
+   */
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -104,6 +118,14 @@ export default function ProjectCreatePage() {
   return advanced ? <AdvancedCreate /> : <SimpleCreate onAdvanced={() => setAdvanced(true)} />;
 }
 
+/**
+ * کامپوننت React «AdvancedCreate»: create پیشرفته.
+ * بدونِ props.
+ * هوک‌ها: useState×9؛ هوک‌های دیگر: useNavigate.
+ * زیرکامپوننت‌ها: Card، SectionHead، ErrorBox، Field، Input، TextArea، Check، Help و 3 مورد دیگر.
+ * اثر جانبی: فراخوانی POST /studio/projects/؛ ناوبری (navigate).
+ * خروجی: JSX.
+ */
 function AdvancedCreate() {
   const navigate = useNavigate();
   const [name, setName] = useState("");
@@ -116,6 +138,13 @@ function AdvancedCreate() {
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  /**
+   * تابع «submit»: ارسال.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/؛ تغییر state: setBusy، setError، setErrors؛ ناوبری
+   * (navigate).
+   */
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);

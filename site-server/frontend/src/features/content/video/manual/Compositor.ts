@@ -1,3 +1,14 @@
+/**
+ * مونتاژگرِ پیش‌نمایشِ فوری روی Canvas: ترکیبِ لایه‌ها، گذارها و افکت‌ها.
+ * نمادهای اصلی: type Source، type RenderArgs، transitionIsApproximate()، type Pair،
+ * planTransitions()، lensSource()، lensCorrect()، matteMultiply()، ….
+ * وابسته به: features/content/video/manual/bezier.ts، features/content/video/manual/color.ts،
+ * features/content/video/manual/keyframes.ts، features/content/video/manual/lut.ts،
+ * features/content/video/manual/model.ts و 4 فایل دیگر.
+ * استفاده می‌شود در: features/content/video/manual/ClipInspector.tsx،
+ * features/content/video/manual/Monitor.tsx، frontend/tests/video-r5-fx.test.ts.
+ */
+
 import { pathOf } from "./bezier";
 import { applyColor, applyPostFx, blurPx, colorIsNeutral, postFx, type LookDef } from "./color";
 import { valueAt } from "./keyframes";
@@ -18,6 +29,10 @@ import { drawText } from "./textRender";
  */
 export type Source = HTMLVideoElement | HTMLImageElement | HTMLCanvasElement;
 
+/**
+ * نوع داده «RenderArgs».
+ * فیلدها (8): project، time، sources، looks، compare?، luts?، mattes?، depth?.
+ */
 export type RenderArgs = {
   project: Project;
   time: number;
@@ -56,8 +71,17 @@ const TRANSITION_PREVIEW: Record<string, string> = {
 /** آیا پیش‌نمایشِ این گذار تقریبی است؟ (برای برچسب در رابط) */
 export const transitionIsApproximate = (kind: string) => !["fade", "crossfade", "fadeblack", "fadewhite", "wipeleft", "wiperight", "wipeup", "wipedown", "slideleft", "slideright", "slideup", "slidedown", "circleopen", "circleclose", "horzopen", "vertopen", "horzclose", "vertclose"].includes(kind);
 
+/**
+ * نوع داده «Pair».
+ * فیلدها (5): a، b، d، kind، cut.
+ */
 export type Pair = { a: MediaClip; b: MediaClip; d: number; kind: string; cut: number };
 
+/**
+ * تابع «planTransitions»: transitions برنامه.
+ * ورودی: track: Track.
+ * خروجی: Pair[].
+ */
 export function planTransitions(track: Track): Pair[] {
   const out: Pair[] = [];
   const sorted = [...track.clips].filter((c): c is MediaClip => c.type === "media" && c.kind !== "audio").sort((x, y) => x.at - y.at);
@@ -72,6 +96,11 @@ export function planTransitions(track: Track): Pair[] {
   return out;
 }
 
+/**
+ * تابع «cssFilterOf»: فیلترِ CSS.
+ * ورودی: effects: Effect[].
+ * خروجی: string.
+ */
 const cssFilterOf = (effects: Effect[]): string => {
   const f: string[] = [];
   for (const e of effects) {
@@ -87,12 +116,22 @@ const cssFilterOf = (effects: Effect[]): string => {
   return f.join(" ");
 };
 
+/**
+ * تابع «dims»: dims.
+ * ورودی: s: Source.
+ * خروجی: [number, number].
+ */
 const dims = (s: Source): [number, number] => {
   if (s instanceof HTMLVideoElement) return [s.videoWidth, s.videoHeight];
   if (s instanceof HTMLImageElement) return [s.naturalWidth, s.naturalHeight];
   return [s.width, s.height];
 };
 
+/**
+ * تابع «ready»: آماده.
+ * ورودی: s: Source | undefined.
+ * خروجی: s is Source.
+ */
 const ready = (s: Source | undefined): s is Source => {
   if (!s) return false;
   if (s instanceof HTMLVideoElement) return s.readyState >= 2 && s.videoWidth > 0;
@@ -147,6 +186,11 @@ function drawFitted(ctx: CanvasRenderingContext2D, s: Source, x: number, y: numb
   }
 }
 
+/**
+ * تابع «hex»: هگز.
+ * ورودی: c: string.
+ * خروجی: [number, number, number].
+ */
 const hex = (c: string): [number, number, number] => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 
 /** کلیدِ رنگی مثلِ ffmpeg chromakey (فاصله در Cb/Cr) + despill */
@@ -214,6 +258,11 @@ export function lensCorrect(img: ImageData, k1: number, k2: number): void {
   }
 }
 
+/**
+ * تابع «matteMultiply»: multiply مات.
+ * ورودی: target: ImageData، matte: ImageData، mode: "luma" | "alpha"، invert: boolean.
+ * خروجی: بدون مقدار.
+ */
 export function matteMultiply(target: ImageData, matte: ImageData, mode: "luma" | "alpha", invert: boolean) {
   const d = target.data, m = matte.data;
   for (let i = 0; i < d.length; i += 4) {
@@ -223,6 +272,11 @@ export function matteMultiply(target: ImageData, matte: ImageData, mode: "luma" 
   }
 }
 
+/**
+ * تابع «lumaKey»: کلیدِ روشنایی.
+ * ورودی: img: ImageData، key: { mode: "dark" | "bright"; tolera….
+ * خروجی: بدون مقدار.
+ */
 export function lumaKey(img: ImageData, key: { mode: "dark" | "bright"; tolerance: number; softness: number }) {
   const d = img.data;
   const th = key.mode === "bright" ? 1 : 0;
@@ -235,6 +289,11 @@ export function lumaKey(img: ImageData, key: { mode: "dark" | "bright"; toleranc
   }
 }
 
+/**
+ * تابع «clipPathRect»: مستطیلِ مسیرِ کلیپ.
+ * ورودی: ctx: CanvasRenderingContext2D، x: number، y: number، w: number، h: number.
+ * خروجی: بدون مقدار.
+ */
 function clipPathRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   ctx.beginPath();
   ctx.rect(x, y, w, h);
@@ -243,6 +302,11 @@ function clipPathRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: nu
 
 type Scratch = { c: HTMLCanvasElement; x: CanvasRenderingContext2D };
 
+/**
+ * کلاس «Compositor»: compositor.
+ * متدها: setSize، widen، get، getImageData، render، visible، videoTrack، drawMatted، adjustLayer،
+ * drawTransition و 3 مورد دیگر.
+ */
 export class Compositor {
   readonly canvas: HTMLCanvasElement;
   readonly ctx: CanvasRenderingContext2D;
@@ -251,11 +315,22 @@ export class Compositor {
   w = 0;
   h = 0;
 
+  /**
+   * متدِ Compositor.constructor: constructor.
+   * ورودی: canvas?: HTMLCanvasElement.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: دسترسی به DOM؛ کار با canvas.
+   */
   constructor(canvas?: HTMLCanvasElement) {
     this.canvas = canvas ?? document.createElement("canvas");
     this.ctx = this.canvas.getContext("2d", { willReadFrequently: true })!;
   }
 
+  /**
+   * متدِ Compositor.setSize: تنظیمِ اندازه.
+   * ورودی: w: number، h: number.
+   * خروجی: بدون مقدار.
+   */
   setSize(w: number, h: number) {
     const W = Math.max(16, Math.round(w));
     const H = Math.max(16, Math.round(h));
@@ -277,6 +352,12 @@ export class Compositor {
     return S.c;
   }
 
+  /**
+   * متدِ Compositor.get: دریافت.
+   * ورودی: name: string، w: number، h: number.
+   * خروجی: Scratch.
+   * اثر جانبی: دسترسی به DOM؛ کار با canvas.
+   */
   private get(name: string, w: number, h: number): Scratch {
     let s = this.scratch.get(name);
     if (!s || s.c.width !== w || s.c.height !== h) {
@@ -310,6 +391,11 @@ export class Compositor {
 
   private mattes: { of: Map<string, MediaClip>; src: Set<string> } = { of: new Map(), src: new Set() };
 
+  /**
+   * متدِ Compositor.render: رندر.
+   * ورودی: a: RenderArgs.
+   * خروجی: void.
+   */
   render(a: RenderArgs): void {
     const { ctx, w, h } = this;
     const t = a.time;
@@ -331,6 +417,11 @@ export class Compositor {
     }
   }
 
+  /**
+   * متدِ Compositor.visible: visible.
+   * ورودی: clip: MediaClip، pairs: Pair[].
+   * خروجی: [number, number].
+   */
   private visible(clip: MediaClip, pairs: Pair[]): [number, number] {
     let vs = clip.at;
     let ve = clipEnd(clip);
@@ -341,6 +432,11 @@ export class Compositor {
     return [vs, ve];
   }
 
+  /**
+   * متدِ Compositor.videoTrack: ترکِ ویدیو.
+   * ورودی: track: Track، a: RenderArgs.
+   * خروجی: بدون مقدار.
+   */
   private videoTrack(track: Track, a: RenderArgs) {
     const t = a.time;
     const pairs = planTransitions(track);
@@ -406,6 +502,11 @@ export class Compositor {
   }
 
   // ───────────── گذار
+  /**
+   * متدِ Compositor.drawTransition: رسمِ گذار.
+   * ورودی: p: Pair، a: RenderArgs.
+   * خروجی: بدون مقدار.
+   */
   private drawTransition(p: Pair, a: RenderArgs) {
     const { w, h } = this;
     const u = Math.max(0, Math.min(1, (a.time - (p.cut - p.d / 2)) / p.d));
@@ -424,11 +525,21 @@ export class Compositor {
     const kind = TRANSITION_PREVIEW[p.kind] ?? "dissolve";
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    /**
+     * تابع «draw»: رسم.
+     * ورودی: s: Scratch، dx = 0، dy = 0، alpha = 1.
+     * خروجی: بدون مقدار.
+     */
     const draw = (s: Scratch, dx = 0, dy = 0, alpha = 1) => {
       ctx.globalAlpha = alpha;
       ctx.drawImage(s.c, dx, dy);
       ctx.globalAlpha = 1;
     };
+    /**
+     * تابع «clipTo»: to کلیپ.
+     * ورودی: fn: () => void، s: Scratch.
+     * خروجی: بدون مقدار.
+     */
     const clipTo = (fn: () => void, s: Scratch) => {
       ctx.save();
       ctx.beginPath();
@@ -509,6 +620,12 @@ export class Compositor {
     return comp.canvas;
   }
 
+  /**
+   * متدِ Compositor.drawClip: رسمِ کلیپ.
+   * ورودی: ctx: CanvasRenderingContext2D، clip: MediaClip، t: number، a: RenderArgs، W: number، H:
+   * number.
+   * خروجی: بدون مقدار.
+   */
   private drawClip(ctx: CanvasRenderingContext2D, clip: MediaClip, t: number, a: RenderArgs, W: number, H: number) {
     const bw = Math.max(2, Math.round(clip.width * W));
     const bh = Math.max(2, Math.round(clip.height * H));
@@ -639,6 +756,12 @@ export class Compositor {
     ctx.restore();
   }
 
+  /**
+   * متدِ Compositor.applyMask: اعمالِ ماسک.
+   * ورودی: lx: CanvasRenderingContext2D، bw: number، bh: number، m: NonNullable<MediaClip["mask"]>،
+   * local = 0.
+   * خروجی: بدون مقدار.
+   */
   private applyMask(lx: CanvasRenderingContext2D, bw: number, bh: number, m: NonNullable<MediaClip["mask"]>, local = 0) {
     const M = this.get("mask", bw, bh);
     const mx = M.x;

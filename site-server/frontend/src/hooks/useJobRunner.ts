@@ -1,3 +1,11 @@
+/**
+ * هوکِ اجرای کارِ پس‌زمینه: ساختنِ job، پیگیریِ پیشرفت (SSE/poll)، لغو و ازسرگیری پس از رفرش.
+ * نمادهای اصلی: type ResumeParams، useJobRunner().
+ * وابسته به: api/client.ts، api/jobStream.ts، types.ts.
+ * استفاده می‌شود در: features/ai/IntelligencePanel.tsx، features/ai/MarketPanel.tsx،
+ * features/audio/VideoSoundPanel.tsx، features/campaigns/CampaignListPage.tsx و 11 فایل دیگر.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
 
@@ -20,6 +28,11 @@ const TERMINAL: Job["state"][] = ["COMPLETED", "FAILED", "CANCELLED"];
  */
 const PARKED: Job["state"][] = ["PREVIEW", "WAITING_APPROVAL"];
 
+/**
+ * تابع «isParked»: بررسیِ اینکه parked برقرار است یا نه (boolean).
+ * ورودی: job: Job | null.
+ * خروجی: boolean.
+ */
 function isParked(job: Job | null): boolean {
   if (!job) return false;
   return job.awaiting_human ?? PARKED.includes(job.state);
@@ -54,6 +67,11 @@ export function useJobRunner(onComplete: () => void | Promise<void>) {
   // must not re-lock the panel it just freed.
   const abandonedRef = useRef(false);
 
+  /**
+   * تابعِ پایدار (useCallback) «stop»: توقف.
+   * خروجی: بدون مقدار.
+   * وابسته به: [].
+   */
   const stop = useCallback(() => {
     if (intervalRef.current) window.clearInterval(intervalRef.current);
     intervalRef.current = null;
@@ -63,6 +81,13 @@ export function useJobRunner(onComplete: () => void | Promise<void>) {
 
   useEffect(() => stop, [stop]);
 
+  /**
+   * تابعِ پایدار (useCallback) «finish»: finish.
+   * ورودی: data: Job.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setStartedAt، setError.
+   * وابسته به: [onComplete, stop].
+   */
   const finish = useCallback(
     async (data: Job) => {
       stop();
@@ -135,6 +160,13 @@ export function useJobRunner(onComplete: () => void | Promise<void>) {
   );
 
 
+  /**
+   * تابعِ پایدار (useCallback) «track»: ردیابی.
+   * ورودی: jobId: number، initial?: Job.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setBusy، setError، setStartedAt، setJob.
+   * وابسته به: [finish, park, startPolling, stop].
+   */
   const track = useCallback(
     (jobId: number, initial?: Job) => {
       if (abandonedRef.current) return; // the user cancelled this run already
@@ -184,6 +216,13 @@ export function useJobRunner(onComplete: () => void | Promise<void>) {
     [finish, park, startPolling, stop],
   );
 
+  /**
+   * تابعِ پایدار (useCallback) «fail»: شکست.
+   * ورودی: message: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setBusy، setStartedAt، setError.
+   * وابسته به: [stop].
+   */
   const fail = useCallback(
     (message: string) => {
       if (abandonedRef.current) return; // cancelled runs report nothing

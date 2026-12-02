@@ -1,3 +1,12 @@
+/**
+ * کارت‌های زیرِ خطِ زمان: ایرادها، ویرایش با AI، کد، نسخه‌ها.
+ * نمادهای اصلی: IssuesPanel()، IssueCount()، type AiOut، AiPanel()، CodePanel()، VersionsTable().
+ * وابسته به: components/Layout.tsx، components/ui.tsx، features/tools/up3d/api.ts،
+ * features/tools/up3d/shared.tsx، features/tools/up3d/types.ts و 1 فایل دیگر.
+ * استفاده می‌شود در: features/tools/up3d/ProjectPage.tsx،
+ * features/tools/up3d/scene/RenderDrawer.tsx، features/tools/up3d/scene/SceneEditorPage.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import { openTool } from "../../../../components/Layout";
@@ -22,14 +31,30 @@ export function IssuesPanel({ issues, onPick }: { issues: Issue[]; onPick: (path
   );
 }
 
+/**
+ * کامپوننت React «IssueCount»: issue تعداد.
+ * ورودی‌ها (props): issues.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 export function IssueCount({ issues }: { issues: Issue[] }) {
   const e = issues.filter((i) => i.level === "error").length;
   const w = issues.filter((i) => i.level === "warning").length;
   return <Badge tone={e ? "bad" : w ? "warn" : "ok"}>{e ? `${fa(e)} خطا` : w ? `${fa(w)} هشدار` : "بی‌ایراد"}</Badge>;
 }
 
+/**
+ * نوع «AiOut» = { version?: number; diff?: string[]; repairs?: string[]; error?: string } | null.
+ */
 export type AiOut = { version?: number; diff?: string[]; repairs?: string[]; error?: string } | null;
 
+/**
+ * کامپوننت React «AiPanel»: پنلِ هوش مصنوعی.
+ * ورودی‌ها (props): aiReady، busy، out، onEdit، onReplan.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Field، TextArea، Button، Muted.
+ * خروجی: JSX.
+ */
 export function AiPanel({
   aiReady,
   busy,
@@ -96,6 +121,13 @@ export function AiPanel({
 
 type CodeTab = "json" | "py" | "api";
 
+/**
+ * کامپوننت React «CodePanel»: پنلِ کد.
+ * ورودی‌ها (props): doc، pid، origin، onApplyJson.
+ * هوک‌ها: useState×2، useRef×1، useEffect×1.
+ * زیرکامپوننت‌ها: ButtonTabs، Button، Muted.
+ * خروجی: JSX.
+ */
 export function CodePanel({ doc, pid, origin, onApplyJson }: { doc: SceneDoc; pid: number; origin: string; onApplyJson: (text: string) => void }) {
   const [tab, setTab] = useState<CodeTab>("json");
   const [text, setText] = useState(() => JSON.stringify(doc, null, 1));
@@ -134,6 +166,12 @@ export function CodePanel({ doc, pid, origin, onApplyJson }: { doc: SceneDoc; pi
   );
 }
 
+/**
+ * کامپوننت React «VersionsTable»: جدولِ نسخه.
+ * ورودی‌ها (props): versions، current، onRestore.
+ * زیرکامپوننت‌ها: Table، Badge، Button.
+ * خروجی: JSX.
+ */
 export function VersionsTable({ versions, current, onRestore }: { versions: Version[]; current: number | null; onRestore: (n: number) => void }) {
   return (
     <Table>

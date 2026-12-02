@@ -7,8 +7,16 @@
 
 export type Level = "error" | "warning" | "info";
 
+/**
+ * نوع داده «Issue».
+ * فیلدها (4): level، code، path، message.
+ */
 export type Issue = { level: Level; code: string; path: string; message: string };
 
+/**
+ * نوع داده «Report».
+ * فیلدها (6): ok، errors، warnings، issues، timeline?، changes?.
+ */
 export type Report = {
   ok: boolean;
   errors: number;
@@ -29,6 +37,11 @@ export type ParamSpec = {
   required?: boolean;
 };
 
+/**
+ * نوع داده «Asset».
+ * فیلدها (14): id، kind، label، name?، description?، has_thumbnail، has_preview، default?، order?،
+ * license?، ai?، min_engine? و 2 مورد دیگر.
+ */
 export type Asset = {
   id: string;
   kind: string;
@@ -49,6 +62,10 @@ export type Asset = {
   pack?: string | null;
 };
 
+/**
+ * نوع «Motion» = Asset & { category: string; /** procedural | clip (BVH/FBX ِ بستهٔ دارایی) *\/
+ * source?: {….
+ */
 export type Motion = Asset & {
   category: string;
   /** procedural | clip (BVH/FBX ِ بستهٔ دارایی) */
@@ -59,6 +76,10 @@ export type Motion = Asset & {
   hands?: { uses?: string; param?: string; requires_free?: boolean };
 };
 
+/**
+ * نوع «Environment» = Asset & { marks: Record<string, unknown>; surfaces: Record<string, unknown>;
+ * default_ligh….
+ */
 export type Environment = Asset & {
   marks: Record<string, unknown>;
   surfaces: Record<string, unknown>;
@@ -68,16 +89,31 @@ export type Environment = Asset & {
   furniture?: Record<string, { center?: number[]; radius?: number; size?: number[]; height?: number }>;
 };
 
+/**
+ * نوع «Shot» = Asset & { framing: { height: number; lens: number; fstop: number }; moves: string[];
+ * subj….
+ */
 export type Shot = Asset & {
   framing: { height: number; lens: number; fstop: number };
   moves: string[];
   subject: string;
 };
 
+/**
+ * نوع «ProductAsset» = Asset & { dimensions: number[]; grasp: { height: number }; builder?: string
+ * }.
+ */
 export type ProductAsset = Asset & { dimensions: number[]; grasp: { height: number }; builder?: string };
 
+/**
+ * نوع «Character» = Asset & { gender: string; provider: string; height_m?: number }.
+ */
 export type Character = Asset & { gender: string; provider: string; height_m?: number };
 
+/**
+ * نوع «RenderProfile» = Asset & { engine: string; resolution: { long: number }; samples?: number;
+ * recommended: "c….
+ */
 export type RenderProfile = Asset & {
   engine: string;
   resolution: { long: number };
@@ -165,8 +201,16 @@ export type RenderLook = {
 
 // ───────────────────────── بسته‌های دارایی
 
+/**
+ * نوع داده «PackAssetRow».
+ * فیلدها (4): kind، id، name?، active?.
+ */
 export type PackAssetRow = { kind: string; id: string; name?: { fa?: string; en?: string } | null; active?: boolean };
 
+/**
+ * نوع داده «AssetPack».
+ * فیلدها (9): id، name، description?، enabled، installed?، source?، size?، assets، problems?.
+ */
 export type AssetPack = {
   id: string;
   name: string;
@@ -179,8 +223,16 @@ export type AssetPack = {
   problems?: { file: string; error: string }[];
 };
 
+/**
+ * نوع داده «PackReportAsset».
+ * فیلدها (6): kind، id، label?، folder، errors، warnings.
+ */
 export type PackReportAsset = { kind: string; id: string | null; label?: string; folder: string; errors: string[]; warnings: string[] };
 
+/**
+ * نوع داده «PackReport».
+ * فیلدها (9): ok، pack، name، assets، errors، warnings، dry_run، size?، message?.
+ */
 export type PackReport = {
   ok: boolean;
   pack: string | null;
@@ -193,8 +245,16 @@ export type PackReport = {
   message?: string;
 };
 
+/**
+ * نوع «Voice» = Asset & { gender: string; provider: string; voice?: string }.
+ */
 export type Voice = Asset & { gender: string; provider: string; voice?: string };
 
+/**
+ * نوع داده «Catalog».
+ * فیلدها (11): character، motion، environment، product، lighting، shot، render_profile، voice،
+ * overlay_style، music، template.
+ */
 export type Catalog = {
   character: Character[];
   motion: Motion[];
@@ -209,12 +269,23 @@ export type Catalog = {
   template: Asset[];
 };
 
+/**
+ * نوع «CatalogKind» = keyof Catalog.
+ */
 export type CatalogKind = keyof Catalog;
 
 // ───────────────────────── سندِ صحنه
 
+/**
+ * نوع «Track»: یکی از "actions"، "speech"، "expressions"، "gaze"، "shots"، "overlays".
+ */
 export type Track = "actions" | "speech" | "expressions" | "gaze" | "shots" | "overlays";
 
+/**
+ * نوع داده «Item».
+ * فیلدها (18): id?، start، duration?، actor?، motion?، text?، voice?، style?، shot?، subject?،
+ * move?، expression? و 6 مورد دیگر.
+ */
 export type Item = {
   id?: string;
   start: number;
@@ -246,6 +317,9 @@ export type Vec3 = [number, number, number];
 /** جای آزاد: pos متر، rot درجه (XYZ اویلر)، scale ضریب */
 export type Transform = { pos: Vec3; rot: Vec3; scale: Vec3 };
 
+/**
+ * نوع «Ease»: یکی از "smooth"، "linear"، "ease_in"، "ease_out"، "step"، "auto".
+ */
 export type Ease = "smooth" | "linear" | "ease_in" | "ease_out" | "step" | "auto";
 
 /** کلیدِ ویرایشگر: هر کلید فقط کانال‌هایی را دارد که دارد؛ ease = گذار از همین کلید تا کلیدِ بعد */
@@ -260,6 +334,10 @@ export type KeyFrame = {
   ease?: Ease;
 };
 
+/**
+ * نوع داده «Actor».
+ * فیلدها (7): id، character، mark، params?، name?، transform?، keys?.
+ */
 export type Actor = {
   id: string;
   character: string;
@@ -270,6 +348,10 @@ export type Actor = {
   keys?: KeyFrame[];
 };
 
+/**
+ * نوع داده «ProductRef».
+ * فیلدها (7): id، asset، name?، surface?، params?، transform?، keys?.
+ */
 export type ProductRef = {
   id: string;
   asset: string;
@@ -290,8 +372,15 @@ export type PropRef = {
   keys?: KeyFrame[];
 };
 
+/**
+ * نوع «LightType»: یکی از "point"، "spot"، "area"، "sun".
+ */
 export type LightType = "point" | "spot" | "area" | "sun";
 
+/**
+ * نوع داده «LightRef».
+ * فیلدها (10): id، name?، type، color، power، size?، cone?، blend?، transform، keys?.
+ */
 export type LightRef = {
   id: string;
   name?: string;
@@ -306,8 +395,17 @@ export type LightRef = {
   keys?: KeyFrame[];
 };
 
+/**
+ * نوع داده «FreeCamera».
+ * فیلدها (5): id، name?، lens، fstop?، keys.
+ */
 export type FreeCamera = { id: string; name?: string; lens: number; fstop?: number; keys: KeyFrame[] };
 
+/**
+ * نوع داده «SceneDoc».
+ * فیلدها (18): format، meta، output، environment، lighting، actors، products، actions، speech،
+ * expressions، gaze، shots و 6 مورد دیگر.
+ */
 export type SceneDoc = {
   format: string;
   meta: { title?: string; language?: string; source?: string; brief?: Record<string, unknown>; [k: string]: unknown };
@@ -333,6 +431,10 @@ export type SceneDoc = {
 
 // ───────────────────────── کارها و پروژه‌ها
 
+/**
+ * نوع «JobState»: یکی از "PENDING"، "PLANNING"، "PLANNED"، "SCENE_BUILDING"، "RENDERING"،
+ * "QUALITY_CHECK"، "ASSEMBLING"، "COMPLETED" و 2 مورد دیگر.
+ */
 export type JobState =
   | "PENDING"
   | "PLANNING"
@@ -345,12 +447,20 @@ export type JobState =
   | "FAILED"
   | "CANCELLED";
 
+/**
+ * نوع «JobKind»: یکی از "plan"، "render"، "export"، "contact"، "thumbnail".
+ */
 export type JobKind = "plan" | "render" | "export" | "contact" | "thumbnail";
 
 export type QCCheck = { level: "pass" | "warn" | "fail"; message: string };
 
 export type QC = { result?: "pass" | "warn" | "fail"; checks?: QCCheck[] };
 
+/**
+ * نوع داده «Job».
+ * فیلدها (31): id، uid، kind، kind_label، profile، state، state_label، progress، frames_done،
+ * frames_total، sec_per_frame، message و 19 مورد دیگر.
+ */
 export type Job = {
   id: number;
   uid: string;
@@ -387,6 +497,10 @@ export type Job = {
   params?: Record<string, unknown>;
 };
 
+/**
+ * نوع داده «ProjectResult».
+ * فیلدها (5): video، poster، job، profile، qc.
+ */
 export type ProjectResult = {
   video: string;
   poster: string;
@@ -395,6 +509,10 @@ export type ProjectResult = {
   qc: string | null;
 };
 
+/**
+ * نوع داده «ProjectLite».
+ * فیلدها (10): id، uid، title، brief، created، updated، poster، version، valid، result.
+ */
 export type ProjectLite = {
   id: number;
   uid: string;
@@ -408,8 +526,16 @@ export type ProjectLite = {
   result: ProjectResult | null;
 };
 
+/**
+ * نوع داده «Version».
+ * فیلدها (5): number، source، note، valid، created.
+ */
 export type Version = { number: number; source: string; note: string; valid: boolean; created: string };
 
+/**
+ * نوع «Project» = ProjectLite & { document: SceneDoc | null; report: Report | null; jobs: Job[];
+ * versions: ….
+ */
 export type Project = ProjectLite & {
   document: SceneDoc | null;
   report: Report | null;
@@ -417,6 +543,11 @@ export type Project = ProjectLite & {
   versions: Version[];
 };
 
+/**
+ * نوع داده «Worker».
+ * فیلدها (12): id، name، enabled، online، has_gpu، profiles، capabilities، stats، last_seen،
+ * jobs_done، created، token.
+ */
 export type Worker = {
   id: number;
   name: string;
@@ -438,8 +569,16 @@ export type Worker = {
   token: string;
 };
 
+/**
+ * نوع داده «WorkersResponse».
+ * فیلدها (4): workers، server، gpu_nodes?، blender_zip?.
+ */
 export type WorkersResponse = { workers: Worker[]; server: string; gpu_nodes?: GpuNode[]; blender_zip?: string };
 
+/**
+ * نوع داده «AiInfo».
+ * فیلدها (6): ready، enabled، model، tts_model، tts_enabled، base_url.
+ */
 export type AiInfo = {
   ready: boolean;
   enabled: boolean;
@@ -449,6 +588,10 @@ export type AiInfo = {
   base_url: string;
 };
 
+/**
+ * نوع داده «Dashboard».
+ * فیلدها (9): projects، jobs، workers، ai، counts، files_url، active_jobs، workers_online، server.
+ */
 export type Dashboard = {
   projects: ProjectLite[];
   jobs: Job[];
@@ -461,6 +604,10 @@ export type Dashboard = {
   server: string;
 };
 
+/**
+ * نوع داده «Status».
+ * فیلدها (6): active_jobs، workers_online، ai_ready، server، worker_server، files_url.
+ */
 export type Status = {
   active_jobs: number;
   workers_online: number;
@@ -470,6 +617,11 @@ export type Status = {
   files_url: string;
 };
 
+/**
+ * نوع داده «Estimate».
+ * فیلدها (9): frames، seconds، worker، sec_per_frame، available، needs_gpu?، cpu_seconds?،
+ * cpu_worker?، gpu_nodes?.
+ */
 export type Estimate = {
   frames: number;
   seconds: number;
@@ -497,10 +649,25 @@ export type Template = {
   inputs?: ("screens" | "logo" | "brand_colors")[];
 };
 
+/**
+ * نوع داده «UploadResult».
+ * فیلدها (6): id، path، url، kind، name، size.
+ */
 export type UploadResult = { id: string; path: string; url: string; kind: string; name: string; size: number };
 
+/**
+ * نوع داده «SceneResponse».
+ * فیلدها (4): version، valid، report، document.
+ */
 export type SceneResponse = { version: number; valid: boolean; report: Report; document: SceneDoc };
 
+/**
+ * نوع «EditResponse» = SceneResponse & { diff: string[]; repairs: string[] }.
+ */
 export type EditResponse = SceneResponse & { diff: string[]; repairs: string[] };
 
+/**
+ * نوع داده «TokenInfo».
+ * فیلدها (4): token، server، worker_server، username.
+ */
 export type TokenInfo = { token: string; server: string; worker_server: string; username: string };

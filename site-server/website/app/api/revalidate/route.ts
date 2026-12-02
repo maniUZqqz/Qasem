@@ -1,4 +1,10 @@
 /**
+ * وب‌هوکِ POST که پس از تغییرِ محتوا در ادمینِ Django کشِ صفحه‌ها را تازه می‌کند.
+ * نمادهای اصلی: dynamic، POST().
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
+/**
  * "I changed it in the Django admin and the site still shows the old text."
  *
  * It did change — the page just had up to `revalidate` seconds of cache left
@@ -30,6 +36,11 @@ const KNOWN_TAGS = new Set([
   "settings",
 ]);
 
+/**
+ * تابع «POST»: پست.
+ * ورودی: request: NextRequest.
+ * خروجی: Promise ⇐ نتیجهٔ NextResponse.json().
+ */
 export async function POST(request: NextRequest) {
   const secret = process.env.REVALIDATE_SECRET || "";
   if (!secret) {

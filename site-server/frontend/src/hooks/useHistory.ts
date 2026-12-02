@@ -1,3 +1,13 @@
+/**
+ * هوکِ تاریخچهٔ undo/redo برای ویرایشگرها (گام‌های نام‌دار، مقایسهٔ ساختاریِ سریع به‌جای
+ * JSON.stringify).
+ * نمادهای اصلی: type HistoryEntry، jsonEqual()، useHistory().
+ * وابسته به: hooks/perfCount.ts.
+ * استفاده می‌شود در: features/content/photo/manual/PhotoWorkspace.tsx،
+ * features/content/photo/pro/ProWorkspace.tsx، features/content/video/manual/VideoWorkspace.tsx،
+ * frontend/tests/editor-perf.test.ts.
+ */
+
 import { useCallback, useRef, useState } from "react";
 
 import { countRender } from "./perfCount";
@@ -23,6 +33,11 @@ function isPlain(v: object): boolean {
   return (proto === Object.prototype || proto === null) && typeof (v as { toJSON?: unknown }).toJSON !== "function";
 }
 
+/**
+ * تابع «stringifyEqual»: تبدیل به رشتهٔ equal.
+ * ورودی: a: unknown، b: unknown.
+ * خروجی: boolean.
+ */
 function stringifyEqual(a: unknown, b: unknown): boolean {
   countRender("historyStringify", 2);
   return JSON.stringify(a) === JSON.stringify(b);
@@ -89,6 +104,13 @@ export function useHistory<T>(initial: T, limit = 100) {
 
   const current = draft ?? entries[index].state;
 
+  /**
+   * تابعِ پایدار (useCallback) «push»: افزودن.
+   * ورودی: label: string، next: T.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDraft، setEntries، setIndex.
+   * وابسته به: [limit].
+   */
   const push = useCallback(
     (label: string, next: T) => {
       const { entries: es, index: i } = ref.current;
@@ -109,6 +131,13 @@ export function useHistory<T>(initial: T, limit = 100) {
     [limit],
   );
 
+  /**
+   * تابعِ پایدار (useCallback) «live»: زنده.
+   * ورودی: fn: (s: T) => T.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDraft.
+   * وابسته به: [].
+   */
   const live = useCallback((fn: (s: T) => T) => {
     const base = ref.current.draft ?? ref.current.entries[ref.current.index].state;
     const next = fn(base);
@@ -116,6 +145,12 @@ export function useHistory<T>(initial: T, limit = 100) {
     setDraft(next);
   }, []);
 
+  /**
+   * تابعِ پایدار (useCallback) «end»: پایان.
+   * ورودی: label: string.
+   * خروجی: بدون مقدار.
+   * وابسته به: [push].
+   */
   const end = useCallback(
     (label: string) => {
       if (ref.current.draft !== null) push(label, ref.current.draft);
@@ -123,6 +158,12 @@ export function useHistory<T>(initial: T, limit = 100) {
     [push],
   );
 
+  /**
+   * تابعِ پایدار (useCallback) «apply»: اعمال.
+   * ورودی: label: string، fn: (s: T) => T.
+   * خروجی: بدون مقدار.
+   * وابسته به: [push].
+   */
   const apply = useCallback(
     (label: string, fn: (s: T) => T) => {
       const base = ref.current.draft ?? ref.current.entries[ref.current.index].state;
@@ -131,6 +172,13 @@ export function useHistory<T>(initial: T, limit = 100) {
     [push],
   );
 
+  /**
+   * تابعِ پایدار (useCallback) «jump»: jump.
+   * ورودی: i: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setIndex، setDraft.
+   * وابسته به: [].
+   */
   const jump = useCallback((i: number) => {
     const { entries: es } = ref.current;
     const at = Math.max(0, Math.min(es.length - 1, i));
@@ -142,7 +190,19 @@ export function useHistory<T>(initial: T, limit = 100) {
 
   // ۱۴۰۵/۰۸/۲۳: undo/redo/reset هویتِ ثابت دارند (فرزندانِ React.memo با هر رندر دوباره ساخته نشوند)؛ رفتارشان عوض نشده
   const undo = useCallback(() => jump(ref.current.index - 1), [jump]);
+  /**
+   * تابعِ پایدار (useCallback) «redo»: تکرار.
+   * خروجی: نتیجهٔ jump().
+   * وابسته به: [jump].
+   */
   const redo = useCallback(() => jump(ref.current.index + 1), [jump]);
+  /**
+   * تابعِ پایدار (useCallback) «reset»: بازنشانی.
+   * ورودی: s: T.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setEntries، setIndex، setDraft.
+   * وابسته به: [].
+   */
   const reset = useCallback((s: T) => {
     ref.current = { entries: [{ label: "اصل", state: s }], index: 0, draft: null };
     setEntries(ref.current.entries);

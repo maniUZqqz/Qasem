@@ -1,3 +1,11 @@
+/**
+ * «پایپ‌لاینِ فروش»: شش ستون با کشیدنِ کارت و یادآورهای پیگیری.
+ * نمادهای اصلی: default PipelinePage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/format.ts، features/growth/finder/components/LeadPanel.tsx و 2 فایل دیگر.
+ * استفاده می‌شود در: features/growth/finder/index.tsx.
+ */
+
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -20,6 +28,11 @@ const WHEN: [string, string][] = [
 /** «پایپ‌لاینِ فروش»: six columns (تازه ← مشتری / رد); drag a card or use its menu to move it. Follow-up reminders are on the right. */
 export default function PipelinePage() {
   const [sp, setSp] = useSearchParams();
+  /**
+   * تابع «get»: دریافت.
+   * ورودی: k: string.
+   * خروجی: نتیجهٔ sp.get() یا string.
+   */
   const get = (k: string) => sp.get(k) ?? "";
   const params = { ...(get("mission") ? { mission: get("mission") } : {}), ...(get("q") ? { q: get("q") } : {}), ...(get("min_score") ? { min_score: get("min_score") } : {}), scope: get("scope") || "finder" };
   const board = useGet<Board>("/finder/pipeline/", params, { poll: 30000 });
@@ -31,12 +44,24 @@ export default function PipelinePage() {
   const [open, setOpen] = useState<number | null>(null);
   const [notice, setNotice] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
 
+  /**
+   * تابع «patch»: اصلاح.
+   * ورودی: changes: Record<string, string | null>.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSp.
+   */
   const patch = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(sp);
     Object.entries(changes).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)));
     setSp(next, { replace: true });
   };
 
+  /**
+   * تابع «move»: جابه‌جایی.
+   * ورودی: leadId: number، stage: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   const move = async (leadId: number, stage: string) => {
     setNotice(null);
     try {
@@ -48,6 +73,12 @@ export default function PipelinePage() {
     }
   };
 
+  /**
+   * تابع «reminder»: reminder.
+   * ورودی: id: number، body: Record<string, unknown>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   const reminder = async (id: number, body: Record<string, unknown>) => {
     try {
       await g.patch(`/finder/reminders/${id}/`, body);
@@ -59,6 +90,12 @@ export default function PipelinePage() {
   };
 
   const stages = board.data?.stages ?? [];
+  /**
+   * کامپوننت React «Card1»: card1.
+   * ورودی‌ها (props): c، stage.
+   * زیرکامپوننت‌ها: Badge، Icon، Select.
+   * خروجی: JSX.
+   */
   const Card1 = ({ c, stage }: { c: BoardCard; stage: string }) => (
     <div
       draggable

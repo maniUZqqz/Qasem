@@ -1,3 +1,12 @@
+/**
+ * مانیتورِ منبع: دیدنِ رسانه پیش از گذاشتن روی تایم‌لاین.
+ * نمادهای اصلی: default SourcePanel().
+ * وابسته به: components/ui.tsx، features/content/video/api.ts،
+ * features/content/video/manual/Monitor.tsx، features/content/video/manual/model.ts،
+ * features/content/video/manual/r6ops.ts و 2 فایل دیگر.
+ * استفاده می‌شود در: features/content/video/registry/r4-panels.tsx.
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { fa } from "../../../../components/ui";
@@ -16,6 +25,11 @@ const WHERE: { key: Where; title: string }[] = [
   { key: "range", title: "بازهٔ ورودی–خروجیِ تایم‌لاین" },
 ];
 
+/**
+ * تابع «tc»: tc.
+ * ورودی: s: number | null.
+ * خروجی: string یا نتیجهٔ timecode().
+ */
 const tc = (s: number | null) => (s === null ? "—" : timecode(s));
 
 /**
@@ -47,6 +61,11 @@ export default function SourcePanel({ api, props }: PanelProps) {
   useEffect(() => {
     const v = el.current;
     if (!v) return;
+    /**
+     * تابع «tick»: تیک.
+     * خروجی: نتیجهٔ setT().
+     * اثر جانبی: تغییر state: setT.
+     */
     const tick = () => setT(v.currentTime);
     v.addEventListener("timeupdate", tick);
     v.addEventListener("ended", () => setPlaying(false));
@@ -56,6 +75,10 @@ export default function SourcePanel({ api, props }: PanelProps) {
   // پخشِ J / K / L (عقب / ایست / جلو؛ هر بار L یا J سریع‌تر تا ۴ برابر). عقب‌رفتن را مرورگر ندارد ⇒ با قدم‌هایِ کوچک شبیه‌سازی می‌شود.
   const rev = useRef<number | null>(null);
   const [shuttle, setShuttle] = useState(0);
+  /**
+   * تابع «stopRev»: توقفِ rev.
+   * خروجی: بدون مقدار.
+   */
   const stopRev = () => {
     if (rev.current !== null) window.clearInterval(rev.current);
     rev.current = null;
@@ -65,6 +88,12 @@ export default function SourcePanel({ api, props }: PanelProps) {
     stopRev();
     setShuttle(0);
   }, [ref]);
+  /**
+   * تابع «jkl»: jkl.
+   * ورودی: key: "j" | "k" | "l".
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPlaying، setShuttle، setT؛ زمان‌بندی (setInterval).
+   */
   const jkl = (key: "j" | "k" | "l") => {
     const v = el.current;
     if (!v) return;
@@ -96,12 +125,23 @@ export default function SourcePanel({ api, props }: PanelProps) {
     }
   };
 
+  /**
+   * تابع «seekTo»: جست‌وجو در زمانِ to.
+   * ورودی: x: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setT.
+   */
   const seekTo = (x: number) => {
     const v = el.current;
     const c = Math.max(0, Math.min(dur, x));
     if (v) v.currentTime = c;
     setT(c);
   };
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPlaying.
+   */
   const toggle = () => {
     const v = el.current;
     if (!v) return;
@@ -113,6 +153,12 @@ export default function SourcePanel({ api, props }: PanelProps) {
       setPlaying(false);
     }
   };
+  /**
+   * تابع «mark»: علامت‌گذاری.
+   * ورودی: which: "in" | "out".
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setIn، setOut.
+   */
   const mark = (which: "in" | "out") => {
     const x = Math.round(t * fps) / fps;
     if (which === "in") {
@@ -140,6 +186,11 @@ export default function SourcePanel({ api, props }: PanelProps) {
   const needsRange = (where !== "playhead") && !io;
   const why = !item ? "اول یک رسانه را انتخاب کنید." : !target ? "ترکِ بازی از این نوع نیست (قفل نباشد)." : needsRange ? "برای این گزینه اول در تایم‌لاین ورودی/خروجی بگذارید (I و O)." : null;
 
+  /**
+   * تابع «place»: place.
+   * ورودی: mode: "insert" | "overwrite".
+   * خروجی: بدون مقدار.
+   */
   const place = (mode: "insert" | "overwrite") => {
     if (why || !item || !plan || !target) {
       api.notice(why ?? "نشد.");
@@ -153,6 +204,10 @@ export default function SourcePanel({ api, props }: PanelProps) {
     api.seek(plan.at);
   };
 
+  /**
+   * تابع «fill»: پُرکردن.
+   * خروجی: بدون مقدار.
+   */
   const fill = () => {
     if (!item || !target) { api.notice(why ?? "نشد."); return; }
     if (!io) { api.notice("برای «پر کردنِ بازه» اول روی تایم‌لاین ورودی و خروجی بگذارید (I و O)."); return; }
@@ -164,6 +219,10 @@ export default function SourcePanel({ api, props }: PanelProps) {
     api.seek(io.in);
   };
 
+  /**
+   * تابع «replace»: جایگزینی.
+   * خروجی: بدون مقدار.
+   */
   const replace = () => {
     if (!item) { api.notice("اول یک رسانه را در مانیتورِ منبع انتخاب کنید."); return; }
     const sel = api.selected;
@@ -174,6 +233,12 @@ export default function SourcePanel({ api, props }: PanelProps) {
     api.notice(`قطعه با «${item.title}» از ${tc(inP ?? 0)} جایگزین شد؛ جا، طول، رنگ و جلوه‌هایش همان ماند (برگشت: Ctrl+Z).`);
   };
 
+  /**
+   * رویدادگردان «onKey»: رویدادِ کلید.
+   * ورودی: e: React.KeyboardEvent.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setShuttle، setIn، setOut.
+   */
   const onKey = (e: React.KeyboardEvent) => {
     const k = e.key.toLowerCase();
     if (e.target instanceof HTMLSelectElement || (e.target instanceof HTMLInputElement && e.target.type !== "range")) return;

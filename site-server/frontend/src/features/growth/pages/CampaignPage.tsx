@@ -1,3 +1,12 @@
+/**
+ * صفحهٔ یک کمپین: عنوان و اقدام‌ها، موانعِ ارسال، شمارنده‌های زنده، کارِ در حال اجرا، اقلام و صفِ
+ * دستی.
+ * نمادهای اصلی: default CampaignPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/components/bits.tsx، features/growth/components/Modal.tsx و 8 فایل دیگر.
+ * استفاده می‌شود در: features/growth/index.tsx.
+ */
+
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -17,9 +26,21 @@ import type { CampaignStatusInfo, GrowthSettings, OutreachJobInfo } from "../out
 
 type Tab = "items" | "manual";
 
+/**
+ * کامپوننت React «JobCard»: کارتِ کار.
+ * ورودی‌ها (props): job، onChanged.
+ * هوک‌های دیگر: useAction.
+ * زیرکامپوننت‌ها: Card، Badge، Button، Icon، Flash.
+ * خروجی: JSX.
+ */
 function JobCard({ job, onChanged }: { job: OutreachJobInfo; onChanged: () => void }) {
   const act = useAction();
   const running = job.status === "queued" || job.status === "running";
+  /**
+   * تابع «call»: فراخوانی.
+   * ورودی: what: "cancel" | "resume".
+   * خروجی: Promise.
+   */
   const call = async (what: "cancel" | "resume") => {
     const done = await act.run(() => g.post(`/outreach/jobs/${job.id}/${what}/`));
     if (done !== undefined) onChanged();
@@ -102,11 +123,21 @@ export default function CampaignPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stopped]);
 
+  /**
+   * تابع «reloadAll»: بارگذاری مجددِ همه.
+   * خروجی: بدون مقدار.
+   */
   const reloadAll = () => {
     status.reload();
     settings.reload();
   };
 
+  /**
+   * تابع «post»: پست.
+   * ورودی: path: string، okText?: string.
+   * خروجی: Promise ⇐ مقدارِ done.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   const post = async (path: string, okText?: string) => {
     const done = await act.run(() => g.post(`/outreach/campaigns/${id}/${path}/`));
     if (done !== undefined) {
@@ -143,6 +174,14 @@ export default function CampaignPage() {
   );
 }
 
+/**
+ * کامپوننت React «CampaignBody»: بدنهٔ کمپین.
+ * ورودی‌ها (props): info، settings، tab، onTab، filter، onFilter، running، notice، onNotice، act و 4
+ * مورد دیگر.
+ * زیرکامپوننت‌ها: SendingBanners، Link، Icon، ModeBadge، ChannelBadge، CampaignStateBadge، Button،
+ * EmergencyStopButton و 9 مورد دیگر.
+ * خروجی: JSX.
+ */
 function CampaignBody({
   info,
   settings,

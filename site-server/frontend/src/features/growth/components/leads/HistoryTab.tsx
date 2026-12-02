@@ -1,3 +1,11 @@
+/**
+ * زبانهٔ «تاریخچهٔ» لید: رویدادها با مقدارِ قدیم⇒جدید و نتیجهٔ صف.
+ * نمادهای اصلی: default HistoryTab().
+ * وابسته به: components/ui.tsx، features/growth/api.ts، features/growth/format.ts،
+ * features/growth/MetaContext.tsx، features/growth/types.ts و 2 فایل دیگر.
+ * استفاده می‌شود در: features/growth/pages/LeadDetailPage.tsx.
+ */
+
 import { useState } from "react";
 
 import { Badge, Card, EmptyState, Select } from "../../../../components/ui";
@@ -14,12 +22,29 @@ const FIELD_FA: Record<string, string> = {
   "profile.product_categories": "دسته‌های محصول", "profile.product_names": "نام محصولات",
   instagram: "اینستاگرام", language: "زبان", business_type: "نوع کسب‌وکار", address: "نشانی", product_categories: "دسته‌های محصول", product_names: "نام محصولات",
 };
+
+/**
+ * تابع «label»: برچسب.
+ * ورودی: f: string.
+ * خروجی: مقدارِ FIELD_FA[f] یا مقدارِ f.
+ */
 const label = (f: string) => FIELD_FA[f] ?? f;
 const OUTCOME_FA: Record<string, string> = {
   sent: "ارسال شد", manual_sent: "دستی فرستاده شد", no_form: "فرم نداشت", needs_login: "ورود لازم داشت", skipped: "رد شد", failed: "ناموفق",
 };
 
+/**
+ * تابع «text»: متن.
+ * ورودی: v: unknown.
+ * خروجی: string.
+ */
 const text = (v: unknown): string => (typeof v === "string" ? v : v === null || v === undefined ? "" : Array.isArray(v) ? v.join("، ") : String(v));
+
+/**
+ * تابع «isRecord»: بررسیِ اینکه ضبط برقرار است یا نه (boolean).
+ * ورودی: v: unknown.
+ * خروجی: v is Record<string, unknown>.
+ */
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** The details line of one history event: old -> new values, the exact message of a queue outcome, merge results. */

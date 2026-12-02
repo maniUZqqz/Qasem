@@ -1,3 +1,10 @@
+/**
+ * نشانِ «v2.60» گوشهٔ فوتر با پیوند به صفحهٔ «چه چیزی تازه است» ِ پنل.
+ * نمادهای اصلی: default VersionBadge().
+ * وابسته به: lib/version.ts.
+ * استفاده می‌شود در: components/Footer.tsx.
+ */
+
 import { getVersion, versionTitle } from "@/lib/version";
 
 /**

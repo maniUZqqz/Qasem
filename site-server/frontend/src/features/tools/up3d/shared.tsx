@@ -1,3 +1,13 @@
+/**
+ * قطعه‌های مشترکِ بخشِ سه‌بعدی: برچسبِ وضعیت، مراحلِ کار، خطِ کار، پیام‌ها.
+ * نمادهای اصلی: StateBadge()، JobSteps()، Bar()، JobLine()، Section()، Advanced()، WaitingAlert()،
+ * ToastProvider()، ….
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/up3d/api.ts،
+ * features/tools/up3d/queueText.ts، features/tools/up3d/types.ts.
+ * استفاده می‌شود در: features/tools/up3d/AssetsPage.tsx، features/tools/up3d/DashboardPage.tsx،
+ * features/tools/up3d/JobPage.tsx، features/tools/up3d/JobsPage.tsx و 12 فایل دیگر.
+ */
+
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -31,6 +41,12 @@ const RENDER_SEQ: JobState[] = ["PENDING", "PLANNED", "SCENE_BUILDING", "RENDERI
 const PLAN_SEQ: JobState[] = ["PENDING", "PLANNING", "COMPLETED"];
 const OTHER_SEQ: JobState[] = ["PENDING", "PLANNED", "SCENE_BUILDING", "RENDERING", "QUALITY_CHECK", "COMPLETED"];
 
+/**
+ * کامپوننت React «StateBadge»: نشانِ وضعیت.
+ * ورودی‌ها (props): job.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 export function StateBadge({ job }: { job: Job }) {
   const tone =
     job.state === "COMPLETED"
@@ -77,6 +93,11 @@ export function JobSteps({ job }: { job: Job }) {
   );
 }
 
+/**
+ * کامپوننت React «Bar»: نوار.
+ * ورودی‌ها (props): value.
+ * خروجی: JSX.
+ */
 export function Bar({ value }: { value: number }) {
   const pct = Math.max(0, Math.min(100, Math.round(value * 100)));
   return (
@@ -217,6 +238,12 @@ export function WaitingAlert({ job, onAllowCpu, onCancel }: { job: Job; onAllowC
   const waitsForNode = !ready && queueNodes.length === 0 && gpuOnly && autoNodes.length > 0;
   // روشِ دستیِ قدیمی (فقط وقتی مسیرِ خودکار در کار نیست)
   const idleGpuNodes = waitsForNode ? [] : (w.gpu_nodes || []).filter((n) => n.online && !n.worker_online && !n.via_queue);
+  /**
+   * تابع «enable»: فعال‌سازی.
+   * ورودی: id: number، name: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusyNode.
+   */
   const enable = async (id: number, name: string) => {
     setBusyNode(id);
     try {
@@ -317,9 +344,24 @@ type ToastFn = (text: string, bad?: boolean) => void;
 
 const ToastCtx = createContext<ToastFn>(() => undefined);
 
+/**
+ * کامپوننت React «ToastProvider»: پیامِ گذرا برایِ فراهم‌کننده.
+ * ورودی‌ها (props): children.
+ * هوک‌ها: useState×1، useRef×1، useCallback×1.
+ * زیرکامپوننت‌ها: ToastCtx.Provider.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<Toast[]>([]);
   const seq = useRef(0);
+  /**
+   * تابعِ پایدار (useCallback) «toast»: پیامِ گذرا برای.
+   * ورودی: text، bad = false.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setItems؛ زمان‌بندی (setTimeout).
+   * وابسته به: [].
+   */
   const toast = useCallback<ToastFn>((text, bad = false) => {
     const id = ++seq.current;
     setItems((prev) => [...prev, { id, text, bad }]);
@@ -339,6 +381,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * هوک React «useToast»: پیام گذرا.
+ * خروجی: ToastFn.
+ * درونِ آن: useContext.
+ */
 export function useToast(): ToastFn {
   return useContext(ToastCtx);
 }
@@ -355,6 +402,11 @@ export function usePoll(fn: () => Promise<boolean | void>, ms: number, deps: unk
   useEffect(() => {
     let stopped = false;
     let timer = 0;
+    /**
+     * تابع «tick»: تیک.
+     * خروجی: Promise.
+     * اثر جانبی: زمان‌بندی (setTimeout).
+     */
     const tick = async () => {
       if (stopped) return;
       try {
@@ -377,6 +429,12 @@ export function usePoll(fn: () => Promise<boolean | void>, ms: number, deps: unk
 
 let catalogCache: Promise<Catalog> | null = null;
 
+/**
+ * تابع «loadCatalog»: بارگذاریِ کاتالوگ.
+ * ورودی: force = false.
+ * خروجی: Promise<Catalog>.
+ * اثر جانبی: خطا پرتاب می‌کند (throw).
+ */
 export function loadCatalog(force = false): Promise<Catalog> {
   if (!catalogCache || force) {
     catalogCache = up3d.catalog().catch((e) => {
@@ -387,6 +445,12 @@ export function loadCatalog(force = false): Promise<Catalog> {
   return catalogCache;
 }
 
+/**
+ * هوک React «useCatalog»: کاتالوگ.
+ * خروجی: { cat: Catalog | null; error: string | null; relo….
+ * درونِ آن: useState، useEffect، useCallback.
+ * اثر جانبی: تغییر state: setCat، setError.
+ */
 export function useCatalog(): { cat: Catalog | null; error: string | null; reload: () => Promise<void> } {
   const [cat, setCat] = useState<Catalog | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -411,6 +475,13 @@ export function useCatalog(): { cat: Catalog | null; error: string | null; reloa
   return { cat, error, reload };
 }
 
+/**
+ * هوک React «useStatus»: وضعیت.
+ * ورودی: pollMs = 0.
+ * خروجی: Status | null.
+ * درونِ آن: useState، usePoll.
+ * اثر جانبی: تغییر state: setSt.
+ */
 export function useStatus(pollMs = 0): Status | null {
   const [st, setSt] = useState<Status | null>(null);
   usePoll(
@@ -426,6 +497,11 @@ export function useStatus(pollMs = 0): Status | null {
 
 // ───────────────────────── تب‌های دکمه‌ای (داخلِ یک کارت)
 
+/**
+ * کامپوننت React «ButtonTabs»: تبِ دکمه.
+ * ورودی‌ها (props): tabs، value، onChange.
+ * خروجی: JSX.
+ */
 export function ButtonTabs<T extends string>({
   tabs,
   value,
@@ -446,6 +522,11 @@ export function ButtonTabs<T extends string>({
   );
 }
 
+/**
+ * کامپوننت React «Muted»: بی‌صدا.
+ * ورودی‌ها (props): children، className=.
+ * خروجی: JSX.
+ */
 export function Muted({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <p className={`text-sm ${className}`} style={{ color: "var(--text-3)" }}>

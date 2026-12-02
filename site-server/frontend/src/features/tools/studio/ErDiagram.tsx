@@ -1,3 +1,10 @@
+/**
+ * نمودارِ مدل‌ها و رابطه‌ها (هر اپ یک ستون، هر مدل یک جدول).
+ * نمادهای اصلی: default ErDiagram().
+ * وابسته به: features/tools/studio/api.ts، features/tools/studio/types.ts.
+ * استفاده می‌شود در: features/tools/studio/BackendPage.tsx.
+ */
+
 import { useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -14,12 +21,25 @@ const REL: Record<string, string> = { ForeignKey: "FK", OneToOneField: "1:1", Ma
 
 type Path = { d: string; dashed: boolean };
 
+/**
+ * تابع «pos»: موقعیت.
+ * ورودی: el: Element، host: HTMLElement.
+ * خروجی: شیء {l, t, w, h}.
+ */
 function pos(el: Element, host: HTMLElement) {
   const r = el.getBoundingClientRect();
   const h = host.getBoundingClientRect();
   return { l: r.left - h.left + host.scrollLeft, t: r.top - h.top + host.scrollTop, w: r.width, h: r.height };
 }
 
+/**
+ * کامپوننت React «ErDiagram»: er diagram.
+ * ورودی‌ها (props): models، slug.
+ * هوک‌ها: useRef×1، useState×2، useLayoutEffect×1؛ هوک‌های دیگر: useNavigate.
+ * اثر جانبی: زمان‌بندی (setTimeout)؛ ساختن ResizeObserver؛ ثبت شنونده (addEventListener)؛ حذف
+ * شنونده؛ ناوبری (navigate).
+ * خروجی: JSX.
+ */
 export default function ErDiagram({ models, slug }: { models: ErModel[]; slug: string }) {
   const host = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -37,6 +57,11 @@ export default function ErDiagram({ models, slug }: { models: ErModel[]; slug: s
     const el = host.current;
     if (!el) return;
     let pending = 0;
+    /**
+     * تابع «draw»: رسم.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setPaths، setSize.
+     */
     const draw = () => {
       const out: Path[] = [];
       el.querySelectorAll<HTMLElement>("[data-to]").forEach((row) => {
@@ -69,6 +94,11 @@ export default function ErDiagram({ models, slug }: { models: ErModel[]; slug: s
       setPaths(out);
       setSize({ w: el.scrollWidth, h: el.scrollHeight });
     };
+    /**
+     * تابع «later»: later.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: زمان‌بندی (setTimeout).
+     */
     const later = () => {
       window.clearTimeout(pending);
       pending = window.setTimeout(draw, 60);

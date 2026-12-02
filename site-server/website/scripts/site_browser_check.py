@@ -19,11 +19,13 @@ results = []
 
 
 def check(name, ok, detail=""):
+    """یک بررسی را (نام، موفق؟، جزئیات) ثبت و PASS/FAIL چاپ می‌کند."""
     results.append((name, bool(ok), detail))
     print(("PASS " if ok else "FAIL ") + name + (("  | " + str(detail)) if detail else ""), flush=True)
 
 
 def header_metrics(page):
+    """ابعادِ سربرگ، منوی موبایل و سرریزِ افقی را از صفحه می‌خواند (dict یا None)."""
     return page.evaluate(
         """() => {
           const bar = document.querySelector('header, .site-bar');
@@ -41,6 +43,9 @@ def header_metrics(page):
 
 
 def main():
+    """اجرای کاملِ آزمون: سربرگ روی گوشی/دسکتاپ، فرمِ تماس (با --submit واقعاً ارسال)، ۴۰۴ِ برنددار و درخواست‌های
+    بیرونی.
+    """
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chromium")
         try:
@@ -103,6 +108,9 @@ def main():
             foreign, seen = [], []
 
             def on_request(req):
+                """هر درخواستِ شبکه را ثبت می‌کند؛ درخواست‌های /api/ و درخواست به مبدأِ بیرونی جدا نگه داشته
+                می‌شود.
+                """
                 u = req.url
                 if "/api/" in u:
                     seen.append((req.method, u))

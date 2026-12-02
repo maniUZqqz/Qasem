@@ -1,3 +1,11 @@
+/**
+ * ویرایشِ برچسب‌های لید به‌صورت چیپ.
+ * نمادهای اصلی: default TagEditor().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/format.ts،
+ * features/growth/types.ts.
+ * استفاده می‌شود در: features/growth/components/leads/LeadHeader.tsx.
+ */
+
 import { FormEvent, useState } from "react";
 
 import Icon from "../../../../components/Icon";
@@ -10,6 +18,12 @@ export default function TagEditor({ tags, busy, onChange }: { tags: Tag[]; busy:
   const [text, setText] = useState("");
   const names = tags.map((t) => t.name);
 
+  /**
+   * تابع «add»: افزودن.
+   * ورودی: e: FormEvent.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setText.
+   */
   const add = (e: FormEvent) => {
     e.preventDefault();
     const fresh = text

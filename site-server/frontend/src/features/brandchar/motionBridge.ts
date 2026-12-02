@@ -1,6 +1,20 @@
+/**
+ * پلِ شخصیتِ برند ⇒ استودیوی موشن: صحنه‌ای که گالری می‌گذارد و موشن یک بار می‌خواند (۱۰ دقیقه
+ * اعتبار).
+ * نمادهای اصلی: MOTION_SCENE_KEY، takeBrandScene().
+ * استفاده می‌شود در: features/brandchar/GalleryPage.tsx،
+ * features/content/motion/MotionStudioPage.tsx.
+ */
+
 /** صحنهٔ «شخصیتِ برند» که صفحهٔ «گالری و کاربرد» برای استودیوی موشن گذاشته؛ یک بار خوانده و پاک می‌شود (فقط برای همین فروشگاه و تا ۱۰ دقیقه). */
 export const MOTION_SCENE_KEY = "bc.motion.scene";
 
+/**
+ * تابع «takeBrandScene»: برداشتنِ صحنهٔ برند.
+ * ورودی: storeId: string.
+ * خروجی: Record<string, unknown> | null.
+ * اثر جانبی: sessionStorage.خواندن، sessionStorage.حذف.
+ */
 export function takeBrandScene(storeId: string): Record<string, unknown> | null {
   try {
     const raw = sessionStorage.getItem(MOTION_SCENE_KEY);

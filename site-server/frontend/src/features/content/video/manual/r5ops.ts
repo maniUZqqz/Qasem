@@ -1,4 +1,15 @@
 /**
+ * ویرایش‌های دورِ ۵: حذفِ ریپلِ هم‌گام، ویرایش با متنِ گفتار.
+ * نمادهای اصلی: rippleDeleteSync()، syncTracks()، type SpokenWord، spokenWords()، wordsRange()،
+ * deleteWordRange()، pausesBetween()، type PathPoint، ….
+ * وابسته به: features/content/video/api.ts، features/content/video/manual/model.ts،
+ * features/content/video/manual/keyframes.ts، features/content/video/manual/r6ops.ts.
+ * استفاده می‌شود در: features/content/video/manual/Bin.tsx،
+ * features/content/video/manual/VideoWorkspace.tsx، features/content/video/registry/r5-features.ts،
+ * features/content/video/registry/r5-panels.tsx و 2 فایل دیگر.
+ */
+
+/**
  * ویرایش‌های دورِ پنجم (تابع‌های خالص): قفلِ همگامی، ویرایش با متنِ گفتار، مسیرِ حرکت، پوشه‌های رسانه، متنِ عمودی.
  * بدونِ React؛ آزمون: tests/video-r5-ops.test.ts.
  */
@@ -24,9 +35,18 @@ export function rippleDeleteSync(p: Project, ids: string[]): Project {
   return q;
 }
 
+/**
+ * تابع «syncTracks»: همگام‌سازیِ ترک.
+ * ورودی: p: Project.
+ * خروجی: number.
+ */
 export const syncTracks = (p: Project): number => p.tracks.filter((t) => t.sync).length;
 
 // ───────────── ویرایش با متنِ گفتار (Text-based editing)
+/**
+ * نوع داده «SpokenWord».
+ * فیلدها (5): id، clipId، text، start، end.
+ */
 export type SpokenWord = { id: string; clipId: string; text: string; start: number; end: number };
 
 /** کلمه‌های همهٔ زیرنویس‌های پروژه با زمانِ مطلق. اگر زیرنویس زمانِ کلمه نداشت، کلمه‌ها در طولِ آن به‌طور مساوی پخش می‌شوند. */
@@ -79,6 +99,10 @@ export function pausesBetween(words: SpokenWord[], gap = 0.8): { a: number; b: n
 }
 
 // ───────────── مسیرِ حرکت (Motion path)
+/**
+ * نوع داده «PathPoint».
+ * فیلدها (4): t، px، py، e.
+ */
 export type PathPoint = { t: number; px: number; py: number; e: Key["e"] };
 
 /** نقطه‌های مسیرِ جابه‌جاییِ قطعه: اجتماعِ زمانِ کلیدهای px و py */
@@ -97,6 +121,11 @@ export function setMotionPoint(c: MediaClip, t: number, px: number, py: number):
   return kf;
 }
 
+/**
+ * تابع «removeMotionPoint»: حذفِ نقطهٔ حرکت.
+ * ورودی: c: MediaClip، t: number.
+ * خروجی: MediaClip["kf"] | undefined.
+ */
 export function removeMotionPoint(c: MediaClip, t: number): MediaClip["kf"] | undefined {
   const kf = { ...(c.kf ?? {}) };
   for (const ch of ["px", "py"] as KfChannel[]) {
@@ -110,6 +139,11 @@ export function removeMotionPoint(c: MediaClip, t: number): MediaClip["kf"] | un
 // ───────────── پوشه‌های رسانه (Bins) و جستجو
 export type BinFolder = { id: string; name: string; refs: string[] };
 
+/**
+ * تابع «addFolder»: افزودنِ پوشه.
+ * ورودی: p: Project، name: string.
+ * خروجی: { project: Project; id: string }.
+ */
 export function addFolder(p: Project, name: string): { project: Project; id: string } {
   const clean = name.replace(/\s+/g, " ").trim().slice(0, 40) || "پوشهٔ تازه";
   const folders = ((p as Project & { bins?: BinFolder[] }).bins ?? []);
@@ -121,28 +155,54 @@ export function addFolder(p: Project, name: string): { project: Project; id: str
   return { project: { ...p, bins: [...folders, { id, name: nm, refs: [] }].slice(0, 24) } as Project, id };
 }
 
+/**
+ * تابع «foldersOf»: folders.
+ * ورودی: p: Project.
+ * خروجی: BinFolder[].
+ */
 export function foldersOf(p: Project): BinFolder[] {
   return ((p as Project & { bins?: BinFolder[] }).bins ?? []).filter((f) => f && typeof f.id === "string");
 }
 
+/**
+ * تابع «assignToFolder»: تخصیصِ پوشهٔ to.
+ * ورودی: p: Project، ref: string، folderId: string | null.
+ * خروجی: Project.
+ */
 export function assignToFolder(p: Project, ref: string, folderId: string | null): Project {
   const bins = foldersOf(p).map((f) => ({ ...f, refs: f.refs.filter((r) => r !== ref) }));
   const next = bins.map((f) => (f.id === folderId ? { ...f, refs: [...f.refs, ref].slice(0, 400) } : f));
   return { ...p, bins: next } as Project;
 }
 
+/**
+ * تابع «renameFolder»: rename پوشه.
+ * ورودی: p: Project، id: string، name: string.
+ * خروجی: Project.
+ */
 export function renameFolder(p: Project, id: string, name: string): Project {
   const clean = name.replace(/\s+/g, " ").trim().slice(0, 40);
   if (!clean) return p;
   return { ...p, bins: foldersOf(p).map((f) => (f.id === id ? { ...f, name: clean } : f)) } as Project;
 }
 
+/**
+ * تابع «deleteFolder»: حذفِ پوشه.
+ * ورودی: p: Project، id: string.
+ * خروجی: Project.
+ */
 export function deleteFolder(p: Project, id: string): Project {
   return { ...p, bins: foldersOf(p).filter((f) => f.id !== id) } as Project;     // رسانه‌ها پاک نمی‌شوند؛ فقط از پوشه درمی‌آیند
 }
 
 const DIG: Record<string, string> = {};
 "۰۱۲۳۴۵۶۷۸۹".split("").forEach((d, i) => (DIG[d] = String(i)));
+
+/**
+ * تابع «fold»: تاشدن.
+ * ورودی: s: string.
+ * خروجی: نتیجهٔ String(s ?? "").toLowerCase()…().
+ */
 const fold = (s: string) => String(s ?? "").toLowerCase().split("").map((c) => DIG[c] ?? (c === "ي" ? "ی" : c === "ك" ? "ک" : c)).join("").replace(/[‌\s]+/g, " ").trim();
 
 /** جستجو در نامِ رسانه (فارسی/انگلیسی؛ «ی/ي»، «ک/ك»، نیم‌فاصله و رقم‌های فارسی را یکی می‌گیرد)، و فیلتر با پوشه */
@@ -157,6 +217,9 @@ export function filterBin(items: MediaItem[], query: string, folder: BinFolder |
 }
 
 // ───────────── متنِ عمودی
+/**
+ * نوع «VerticalSide»: یکی از "right"، "left".
+ */
 export type VerticalSide = "right" | "left";
 /** متنِ عمودی: چرخشِ ۹۰ درجه و قرارگرفتن کنارِ قاب (راست = خواندن از بالا به پایین، چپ = از پایین به بالا) */
 export function verticalText(p: Project, id: string, side: VerticalSide): Project {
@@ -164,5 +227,8 @@ export function verticalText(p: Project, id: string, side: VerticalSide): Projec
   return updateClip(p, id, { rotation: down ? 90 : -90, x: down ? 0.9 : 0.1, y: 0.5, align: "center" } as Partial<TextClip>);
 }
 
+/**
+ * ثابت «markerKinds»: نوعِ نشانگر — آرایه با 3 عنصر.
+ */
 export const markerKinds: Marker["kind"][] = ["marker", "chapter", "beat"];
 export { clipEnd };

@@ -1,8 +1,22 @@
+/**
+ * کلاینتِ API ِ صدا: موتورها، صداها، افکت‌ها، سبک‌های موسیقی و دارایی‌ها (بک‌اند services/audio).
+ * نمادهای اصلی: type EngineKey، type EngineState، type VoiceOption، type SfxPreset، type MusicStyle،
+ * type AudioOverview، type AssetKind، type AudioAsset، ….
+ * وابسته به: api/client.ts.
+ * استفاده می‌شود در: features/audio/AssetCard.tsx، features/audio/AudioLayout.tsx،
+ * features/audio/AudioPages.tsx، features/audio/Studios.tsx و 6 فایل دیگر.
+ */
+
 import { api } from "../../api/client";
 
 /** One GPU audio engine on the processing nodes (backend: services/audio/node_audio.py). */
 export type EngineKey = "moss" | "sfx" | "music";
 
+/**
+ * نوع داده «EngineState».
+ * فیلدها (10): label، what، license، commercial، package، gb، ready، installed_on، online_on،
+ * message.
+ */
 export type EngineState = {
   label: string;
   what: string;
@@ -17,6 +31,11 @@ export type EngineState = {
   message: string;
 };
 
+/**
+ * نوع داده «VoiceOption».
+ * فیلدها (12): id، engine، name، gender، note، license، commercial، where، available، why، group،
+ * cloned?.
+ */
 export type VoiceOption = {
   id: string;
   engine: string;
@@ -32,9 +51,22 @@ export type VoiceOption = {
   cloned?: boolean;
 };
 
+/**
+ * نوع داده «SfxPreset».
+ * فیلدها (4): key، label، kind، prompt.
+ */
 export type SfxPreset = { key: string; label: string; kind: string; prompt: string };
+
+/**
+ * نوع داده «MusicStyle».
+ * فیلدها (4): id، label، prompt، bpm.
+ */
 export type MusicStyle = { id: string; label: string; prompt: string; bpm: number };
 
+/**
+ * نوع داده «AudioOverview».
+ * فیلدها (5): status، voices، sfx_presets، music_styles، limits.
+ */
 export type AudioOverview = {
   status: { engines: Record<EngineKey, EngineState> };
   voices: VoiceOption[];
@@ -50,8 +82,16 @@ export type AudioOverview = {
   };
 };
 
+/**
+ * نوع «AssetKind»: یکی از "SPEECH"، "SFX"، "MUSIC".
+ */
 export type AssetKind = "SPEECH" | "SFX" | "MUSIC";
 
+/**
+ * نوع داده «AudioAsset».
+ * فیلدها (22): id، kind، kind_label، status، status_label، title، text، prompt، params، engine،
+ * voice_label، cloned_voice و 10 مورد دیگر.
+ */
 export type AudioAsset = {
   id: number;
   kind: AssetKind;
@@ -77,13 +117,30 @@ export type AudioAsset = {
   job: { state: string; label: string; progress: number; message: string; node: string | null } | null;
 };
 
+/**
+ * تابع «audioBase»: پایهٔ صدا.
+ * ورودی: storeId: string | number.
+ * خروجی: string.
+ */
 export const audioBase = (storeId: string | number) => `/stores/${storeId}/audio/`;
 
+/**
+ * تابع «loadOverview»: بارگذاریِ نمای کلی.
+ * ورودی: storeId: string | number.
+ * خروجی: Promise ⇐ Promise<AudioOverview>.
+ * اثر جانبی: فراخوانی GET (نشانی پویا).
+ */
 export async function loadOverview(storeId: string | number): Promise<AudioOverview> {
   const { data } = await api.get<AudioOverview>(audioBase(storeId));
   return data;
 }
 
+/**
+ * تابع «listAssets»: فهرستِ دارایی.
+ * ورودی: storeId: string | number، query?: { kind?: AssetKind; saved?: boole….
+ * خروجی: Promise ⇐ Promise<AudioAsset[]>.
+ * اثر جانبی: فراخوانی GET {…}assets/?{…}.
+ */
 export async function listAssets(
   storeId: string | number,
   query: { kind?: AssetKind; saved?: boolean } = {},
@@ -95,16 +152,34 @@ export async function listAssets(
   return data.assets;
 }
 
+/**
+ * تابع «createAsset»: ساختنِ دارایی.
+ * ورودی: storeId: string | number، body: Record<string, unknown>.
+ * خروجی: Promise ⇐ Promise<AudioAsset>.
+ * اثر جانبی: فراخوانی POST {…}assets/.
+ */
 export async function createAsset(storeId: string | number, body: Record<string, unknown>): Promise<AudioAsset> {
   const { data } = await api.post<AudioAsset>(`${audioBase(storeId)}assets/`, body);
   return data;
 }
 
+/**
+ * تابع «getAsset»: دریافتِ دارایی.
+ * ورودی: storeId: string | number، id: number.
+ * خروجی: Promise ⇐ Promise<AudioAsset>.
+ * اثر جانبی: فراخوانی GET {…}assets/{…}/.
+ */
 export async function getAsset(storeId: string | number, id: number): Promise<AudioAsset> {
   const { data } = await api.get<AudioAsset>(`${audioBase(storeId)}assets/${id}/`);
   return data;
 }
 
+/**
+ * تابع «patchAsset»: داراییِ اصلاح.
+ * ورودی: storeId: string | number، id: number، body: Partial<AudioAsset>.
+ * خروجی: Promise ⇐ Promise<AudioAsset>.
+ * اثر جانبی: فراخوانی PATCH {…}assets/{…}/.
+ */
 export async function patchAsset(storeId: string | number, id: number, body: Partial<AudioAsset>): Promise<AudioAsset> {
   const { data } = await api.patch<AudioAsset>(`${audioBase(storeId)}assets/${id}/`, body);
   return data;
@@ -116,15 +191,36 @@ export async function retryAsset(storeId: string | number, id: number): Promise<
   return data;
 }
 
+/**
+ * تابع «deleteAsset»: حذفِ دارایی.
+ * ورودی: storeId: string | number، id: number.
+ * خروجی: Promise ⇐ Promise<void>.
+ * اثر جانبی: فراخوانی DELETE {…}assets/{…}/.
+ */
 export async function deleteAsset(storeId: string | number, id: number): Promise<void> {
   await api.delete(`${audioBase(storeId)}assets/${id}/`);
 }
 
+/**
+ * تابع «assetFile»: فایلِ دارایی.
+ * ورودی: storeId: string | number، id: number، download = false.
+ * خروجی: string.
+ */
 export const assetFile = (storeId: string | number, id: number, download = false) =>
   `${audioBase(storeId)}assets/${id}/file/${download ? "?download=1" : ""}`;
 
+/**
+ * تابع «isFinal»: بررسیِ اینکه نهایی برقرار است یا نه (boolean).
+ * ورودی: a: AudioAsset.
+ * خروجی: boolean.
+ */
 export const isFinal = (a: AudioAsset) => a.status === "READY" || a.status === "FAILED";
 
+/**
+ * تابع «seconds»: ثانیه.
+ * ورودی: value: number.
+ * خروجی: string.
+ */
 export function seconds(value: number): string {
   if (!value) return "—";
   const m = Math.floor(value / 60);

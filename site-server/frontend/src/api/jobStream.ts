@@ -1,3 +1,11 @@
+/**
+ * خواندنِ جریانِ SSE ِ پیشرفتِ کارها (`/jobs/{id}/stream/`) با fetch (چون EventSource هدرِ
+ * Authorization نمی‌فرستد).
+ * نمادهای اصلی: type JobStreamHandlers، type JobStream، openJobStream().
+ * وابسته به: api/client.ts.
+ * استفاده می‌شود در: hooks/useJobRunner.ts.
+ */
+
 import { accessToken } from "./client";
 
 /**
@@ -32,6 +40,11 @@ function parseFrames(buffer: string): { frames: string[]; rest: string } {
   return { frames: parts, rest };
 }
 
+/**
+ * تابع «readFrame»: خواندنِ فریم.
+ * ورودی: frame: string.
+ * خروجی: { event: string; data: string } | null.
+ */
 function readFrame(frame: string): { event: string; data: string } | null {
   let event = "message";
   const data: string[] = [];
@@ -44,6 +57,12 @@ function readFrame(frame: string): { event: string; data: string } | null {
   return { event, data: data.join("\n") };
 }
 
+/**
+ * تابع «openJobStream»: بازکردنِ جریانِ کار.
+ * ورودی: jobId: number، handlers: JobStreamHandlers.
+ * خروجی: Promise ⇐ Promise<JobStream | null>.
+ * اثر جانبی: فراخوانی fetch /api/v1/jobs/{…}/stream/.
+ */
 export async function openJobStream(
   jobId: number,
   handlers: JobStreamHandlers,
@@ -72,6 +91,10 @@ export async function openJobStream(
   const decoder = new TextDecoder();
   let closed = false;
 
+  /**
+   * تابع «close»: بستن.
+   * خروجی: بدون مقدار.
+   */
   const close = () => {
     closed = true;
     controller.abort();

@@ -1,13 +1,34 @@
 /**
+ * کلیدفریم‌ها، منحنیِ سرعت (speed ramp) و کم‌کردنِ کلیدها.
+ * نمادهای اصلی: type Easing، type Key، type KfChannel، type Kf، EASINGS، KF_RANGE، KF_TITLE،
+ * MAX_KEYS، ….
+ * استفاده می‌شود در: features/content/video/manual/AudioEngine.ts،
+ * features/content/video/manual/AudioPanel.tsx، features/content/video/manual/ClipInspector.tsx،
+ * features/content/video/manual/Compositor.ts و 12 فایل دیگر.
+ */
+
+/**
  * کلیدفریم‌ها، منحنیِ سرعت (speed ramp) و کم‌کردنِ خودکارِ موسیقی — همان ریاضیاتِ سرور
  * (backend/services/editing/keyframes.py, timeline.py: ramp_speeds, audiofx.py: duck_gain_at)
  * تا پیش‌نمایشِ فوری با رندرِ نهایی یکی باشد.
  */
 export type Easing = "linear" | "ease_in" | "ease_out" | "ease_in_out" | "hold";
 export type Key = { t: number; v: number; e: Easing };
+
+/**
+ * نوع «KfChannel»: یکی از "px"، "py"، "scale"، "rot"، "opacity"، "volume"، "crop_l"، "crop_r" و 2
+ * مورد دیگر.
+ */
 export type KfChannel = "px" | "py" | "scale" | "rot" | "opacity" | "volume" | "crop_l" | "crop_r" | "crop_t" | "crop_b";
+
+/**
+ * نوع «Kf» = Partial<Record<KfChannel, Key[]>>.
+ */
 export type Kf = Partial<Record<KfChannel, Key[]>>;
 
+/**
+ * ثابت «EASINGS»: easings — آرایه با 5 عنصر.
+ */
 export const EASINGS: { key: Easing; title: string }[] = [
   { key: "linear", title: "خطی" },
   { key: "ease_in", title: "شروعِ آرام" },
@@ -21,6 +42,11 @@ export const KF_RANGE: Record<KfChannel, [number, number]> = {
   px: [-2, 2], py: [-2, 2], scale: [0.05, 8], rot: [-720, 720], opacity: [0, 1], volume: [0, 3],
   crop_l: [0, 0.95], crop_r: [0, 0.95], crop_t: [0, 0.95], crop_b: [0, 0.95],
 };
+
+/**
+ * ثابت «KF_TITLE»: عنوانِ کی‌فریم.
+ * کلیدها: px، py، scale، rot، opacity، volume، crop_l، crop_r، crop_t، crop_b.
+ */
 export const KF_TITLE: Record<KfChannel, string> = {
   px: "جابه‌جایی افقی", py: "جابه‌جایی عمودی", scale: "اندازه", rot: "چرخش", opacity: "شفافیت", volume: "بلندی صدا",
   crop_l: "برش چپ", crop_r: "برش راست", crop_t: "برش بالا", crop_b: "برش پایین",
@@ -28,6 +54,11 @@ export const KF_TITLE: Record<KfChannel, string> = {
 /** همان MAX_KEYS ِ سرور (مسیرِ ردیابیِ حرکت هم کلید می‌شود) */
 export const MAX_KEYS = 96;
 
+/**
+ * تابع «ease»: نرمی حرکت.
+ * ورودی: kind: Easing، u: number.
+ * خروجی: number.
+ */
 export function ease(kind: Easing, u: number): number {
   const x = u < 0 ? 0 : u > 1 ? 1 : u;
   if (kind === "ease_in") return x * x;
@@ -37,6 +68,11 @@ export function ease(kind: Easing, u: number): number {
   return x;
 }
 
+/**
+ * تابع «valueAt»: at مقدار.
+ * ورودی: keys: Key[] | undefined، t: number، dflt: number.
+ * خروجی: number.
+ */
 export function valueAt(keys: Key[] | undefined, t: number, dflt: number): number {
   if (!keys || keys.length === 0) return dflt;
   if (t <= keys[0].t) return keys[0].v;
@@ -48,6 +84,11 @@ export function valueAt(keys: Key[] | undefined, t: number, dflt: number): numbe
   return keys[keys.length - 1].v;
 }
 
+/**
+ * تابع «clamp»: محدودسازی.
+ * ورودی: x: number، lo: number، hi: number.
+ * خروجی: نتیجهٔ Math.max().
+ */
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 
 /** کلیدی را در زمانِ `t` (نسبت به شروعِ قطعه) می‌گذارد یا اگر نزدیکش هست جایگزین می‌کند. */
@@ -61,10 +102,20 @@ export function setKey(keys: Key[] | undefined, t: number, v: number, ch: KfChan
   return next.slice(0, MAX_KEYS);
 }
 
+/**
+ * تابع «removeKey»: حذفِ کلید.
+ * ورودی: keys: Key[] | undefined، t: number.
+ * خروجی: Key[].
+ */
 export function removeKey(keys: Key[] | undefined, t: number): Key[] {
   return (keys ?? []).filter((k) => Math.abs(k.t - t) > 0.02);
 }
 
+/**
+ * تابع «keyNear»: نزدیکِ کلید.
+ * ورودی: keys: Key[] | undefined، t: number، tol = 0.04.
+ * خروجی: Key | undefined.
+ */
 export function keyNear(keys: Key[] | undefined, t: number, tol = 0.04): Key | undefined {
   return (keys ?? []).find((k) => Math.abs(k.t - t) <= tol);
 }
@@ -76,6 +127,11 @@ export function sliceKeys(keys: Key[] | undefined, t0: number, t1: number): Key[
   const prev = [...keys].reverse().find((k) => k.t <= t0);
   const startEase: Easing = prev?.e ?? "linear";
   const inner = keys.filter((k) => k.t > t0 && k.t < t1);
+  /**
+   * تابع «run»: اجرای.
+   * ورودی: a: number، b: number، kind: Easing.
+   * خروجی: بدون مقدار.
+   */
   const run = (a: number, b: number, kind: Easing) => {
     if (kind === "linear" || kind === "hold" || b - a < 0.05) return;
     for (let i = 1; i <= 5; i++) {
@@ -97,12 +153,21 @@ export function sliceKeys(keys: Key[] | undefined, t0: number, t1: number): Key[
   return pts.slice(0, MAX_KEYS).map((p) => ({ t: Math.round((p.t - t0) * 1000) / 1000, v: Math.round(p.v * 10000) / 10000, e: p.e }));
 }
 
+/**
+ * تابع «shiftKeys»: کلیدِ جابه‌جایی.
+ * ورودی: keys: Key[] | undefined، dt: number.
+ * خروجی: Key[] | undefined.
+ */
 export function shiftKeys(keys: Key[] | undefined, dt: number): Key[] | undefined {
   return keys && keys.length ? keys.map((k) => ({ ...k, t: Math.max(0, Math.round((k.t + dt) * 1000) / 1000) })) : keys;
 }
 
 // ───────────── منحنیِ سرعت
 export type RampKey = { p: number; v: number };
+
+/**
+ * ثابتِ عددی «RAMP_STEPS» = 16: گامِ شیب.
+ */
 export const RAMP_STEPS = 16;
 
 /** سرعتِ هر یک از ۱۶ تکهٔ مساویِ بازهٔ منبع (خطی بینِ کلیدها) — همان ramp_speeds ِ سرور */
@@ -145,8 +210,16 @@ export function sliceRamp(ramp: RampKey[], a: number, b: number): RampKey[] {
 }
 
 // ───────────── کم‌کردنِ موسیقی زیرِ گفتار (audiofx.py: duck_gain_at)
+/**
+ * نوع «Span» = [number, number].
+ */
 export type Span = [number, number];
 
+/**
+ * تابع «duckGainAt»: at gain دوکینگ.
+ * ورودی: spans: Span[]، amountDb: number، attackS: number، releaseS: number، t: number.
+ * خروجی: number.
+ */
 export function duckGainAt(spans: Span[], amountDb: number, attackS: number, releaseS: number, t: number): number {
   const g = Math.pow(10, -amountDb / 20);
   const atk = Math.max(0.005, attackS);

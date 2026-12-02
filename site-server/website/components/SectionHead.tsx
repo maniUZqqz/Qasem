@@ -1,4 +1,11 @@
 /**
+ * سرتیترِ بخش (سطحِ heading قابل‌تنظیم برای سئو).
+ * نمادهای اصلی: default SectionHead().
+ * استفاده می‌شود در: app/[locale]/about/page.tsx، app/[locale]/blog/category/[slug]/page.tsx،
+ * app/[locale]/blog/page.tsx، app/[locale]/blog/tag/[tag]/page.tsx و 23 فایل دیگر.
+ */
+
+/**
  * Section heading.
  *
  * `as` exists because heading level is an SEO signal, not a style choice. Every

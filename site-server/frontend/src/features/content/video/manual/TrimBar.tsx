@@ -1,3 +1,10 @@
+/**
+ * نوارِ برشِ لمسی/موبایل و هوکِ `useTouchLayout`.
+ * نمادهای اصلی: useTouchLayout().
+ * وابسته به: components/ui.tsx، hooks/perfCount.ts، features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx.
+ */
+
 import { memo, useEffect, useState } from "react";
 
 import { fa } from "../../../../components/ui";
@@ -6,6 +13,10 @@ import { Project, clipEnd, clipLength, findClip, framesBetween, nudgeEdge, timec
 
 /** صفحهٔ لمسی/باریک؟ (انگشت یا عرضِ کمتر از ۷۰۰ پیکسل) */
 export function useTouchLayout(): boolean {
+  /**
+   * تابع «get»: دریافت.
+   * خروجی: boolean یا مقدارِ window.matchMedia("(pointer: … یا مقدارِ window.matchMedia("(max-width….
+   */
   const get = () => {
     if (typeof window === "undefined" || !window.matchMedia) return false;
     return window.matchMedia("(pointer: coarse)").matches || window.matchMedia("(max-width: 699px)").matches;
@@ -14,6 +25,11 @@ export function useTouchLayout(): boolean {
   useEffect(() => {
     if (!window.matchMedia) return;
     const qs = [window.matchMedia("(pointer: coarse)"), window.matchMedia("(max-width: 699px)")];
+    /**
+     * تابع «h»: h.
+     * خروجی: نتیجهٔ setOn().
+     * اثر جانبی: تغییر state: setOn.
+     */
     const h = () => setOn(get());
     qs.forEach((q) => q.addEventListener("change", h));
     return () => qs.forEach((q) => q.removeEventListener("change", h));
@@ -24,6 +40,10 @@ export function useTouchLayout(): boolean {
 
 const STEPS = [-10, -1, 1, 10];
 
+/**
+ * ورودی‌های (props) کامپوننت «STEPS».
+ * فیلدها (7): project، selection، fps، onApply، onSeek، onSplit، onRemove.
+ */
 type Props = {
   project: Project;
   selection: string[];
@@ -48,14 +68,29 @@ function TrimBarBase({ project, selection, fps, onApply, onSeek, onSplit, onRemo
   const rate = fps > 0 ? fps : 30;
   const len = clipLength(c);
 
+  /**
+   * تابع «run»: اجرای.
+   * ورودی: side: "pos" | "l" | "r"، frames: number.
+   * خروجی: بدون مقدار.
+   */
   const run = (side: "pos" | "l" | "r", frames: number) => {
     const label = side === "l" ? "کوتاه‌کردنِ شروع" : side === "r" ? "کوتاه‌کردنِ پایان" : "جابه‌جاییِ فریمی";
+    /**
+     * تابع «fn»: تابع.
+     * ورودی: p: Project.
+     * خروجی: نتیجهٔ nudgeEdge().
+     */
     const fn = (p: Project) => nudgeEdge(p, selection, side, frames, rate);
     const after = findClip(fn(project), primary);
     onApply(label, fn);
     if (after) onSeek(side === "r" ? Math.max(after.clip.at, clipEnd(after.clip) - 1 / rate) : after.clip.at);
   };
 
+  /**
+   * تابع «row»: ردیف.
+   * ورودی: side: "pos" | "l" | "r"، title: string، hintMinus: string، hintPlus: string.
+   * خروجی: JSX.
+   */
   const row = (side: "pos" | "l" | "r", title: string, hintMinus: string, hintPlus: string) => (
     <div className="tb-row" role="group" aria-label={title}>
       <span className="tb-title">{title}</span>

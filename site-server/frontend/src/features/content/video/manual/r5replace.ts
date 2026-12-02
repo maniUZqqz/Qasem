@@ -1,13 +1,36 @@
 /**
+ * «رندر و جایگزینی»: قطعه با نسخهٔ رندرشدهٔ خودش عوض می‌شود.
+ * نمادهای اصلی: type ReplaceSpec، type Rendered، replaceSpec()، applyReplace()، replacedLength()،
+ * type JobView، pollJob().
+ * وابسته به: features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx،
+ * frontend/tests/video-r5-queue.test.ts.
+ */
+
+/**
  * «رندر و جایگزینی» (Render and replace): قطعه‌های انتخاب‌شده (با تصویر، صدا، افکت و رنگشان) روی سرور یک فایلِ ویدیو می‌شوند و
  * همان فایل جای آن‌ها روی تایم‌لاین می‌نشیند؛ برای بخش‌های سنگین که پیش‌نمایششان کند است.
  * منطقِ خالص؛ آزمون: tests/video-r5-replace.test.ts. سرور: `export.replace` + `inout` در apps/content/tasks_editing.py.
  */
 import { AnyClip, MediaClip, Project, Track, addTrack, clipEnd, clipLength, uid, withLinked } from "./model";
 
+/**
+ * نوع «ReplaceSpec» = { ok: true; ids: string[]; at: number; end: number; data: Project; trackId:
+ * string } | { ….
+ */
 export type ReplaceSpec = { ok: true; ids: string[]; at: number; end: number; data: Project; trackId: string } | { ok: false; error: string };
+
+/**
+ * نوع داده «Rendered».
+ * فیلدها (4): ref، seconds، has_audio، title?.
+ */
 export type Rendered = { ref: string; seconds: number; has_audio: boolean; title?: string };
 
+/**
+ * تابع «bakeable»: bakeable.
+ * ورودی: c: AnyClip.
+ * خروجی: c is MediaClip.
+ */
 const bakeable = (c: AnyClip): c is MediaClip => c.type === "media";
 
 /** از انتخاب: شناسه‌های واقعی (با قطعه‌های پیوندی)، بازهٔ زمانی، و پروژه‌ای که فقط همین قطعه‌ها را دارد (برای رندر) */
@@ -38,6 +61,11 @@ export function applyReplace(p: Project, spec: Extract<ReplaceSpec, { ok: true }
   let q: Project = { ...p, tracks: p.tracks.map((t) => ({ ...t, clips: t.clips.filter((c) => !gone.has(c.id)) })) };
   const len = Math.max(0.3, r.seconds || spec.end - spec.at);
   let track: Track | undefined = q.tracks.find((t) => t.id === spec.trackId && t.kind === "video");
+  /**
+   * تابع «free»: آزاد.
+   * ورودی: t: Track.
+   * خروجی: boolean.
+   */
   const free = (t: Track) => !t.locked && !t.clips.some((c) => spec.at < clipEnd(c) - 0.001 && spec.at + len > c.at + 0.001);
   if (!track || !free(track)) {
     q = addTrack(q, "video");
@@ -51,8 +79,17 @@ export function applyReplace(p: Project, spec: Extract<ReplaceSpec, { ok: true }
   return { ...q, tracks: q.tracks.map((t) => (t.id === tid ? { ...t, clips: [...t.clips, clip].sort((a, b) => a.at - b.at) } : t)) };
 }
 
+/**
+ * تابع «replacedLength»: طولِ replaced.
+ * ورودی: p: Project، ids: string[].
+ * خروجی: number.
+ */
 export const replacedLength = (p: Project, ids: string[]): number => p.tracks.flatMap((t) => t.clips.filter((c) => ids.includes(c.id))).reduce((m, c) => Math.max(m, clipLength(c)), 0);
 
+/**
+ * نوع داده «JobView».
+ * فیلدها (6): id، state، error، label، percent، active.
+ */
 export type JobView = { id: number; state: string; error: string; label: string; percent: number; active: boolean };
 
 /** وضعیتِ یک کارِ رندر از فهرستِ `renders` سرور */

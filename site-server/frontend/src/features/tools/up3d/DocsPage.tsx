@@ -1,3 +1,10 @@
+/**
+ * راهنمای UpMarket 3D و نشانی‌های API ِ `/api/v1/up3d/`.
+ * نمادهای اصلی: default DocsPage().
+ * وابسته به: components/Layout.tsx، components/ui.tsx، features/tools/up3d/api.ts.
+ * استفاده می‌شود در: features/tools/up3d/index.tsx.
+ */
+
 import { Link } from "react-router-dom";
 
 import { openTool } from "../../../components/Layout";
@@ -79,6 +86,11 @@ const API_ROWS: [string, string, string][] = [
   ["*", "/3d/api/worker/…", "پروتکلِ کارگرِ رندر (توکنِ کارگر)"],
 ];
 
+/**
+ * کامپوننت React «H2»: h2.
+ * ورودی‌ها (props): children.
+ * خروجی: JSX.
+ */
 function H2({ children }: { children: string }) {
   return (
     <h2 className="mb-2 text-lg font-bold" style={{ color: "var(--text)" }}>
@@ -87,6 +99,11 @@ function H2({ children }: { children: string }) {
   );
 }
 
+/**
+ * کامپوننت React «H3»: h3.
+ * ورودی‌ها (props): children.
+ * خروجی: JSX.
+ */
 function H3({ children }: { children: string }) {
   return (
     <h3 className="mb-1 font-bold" style={{ color: "var(--text)" }}>
@@ -95,6 +112,12 @@ function H3({ children }: { children: string }) {
   );
 }
 
+/**
+ * کامپوننت React «DocsPage»: صفحهٔ سند.
+ * بدونِ props.
+ * زیرکامپوننت‌ها: PageHeader، Card، H2، H3، Link، Table.
+ * خروجی: JSX.
+ */
 export default function DocsPage() {
   const server = window.location.origin;
   const text = { color: "var(--text-2)" } as const;

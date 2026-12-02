@@ -1,3 +1,12 @@
+/**
+ * پنجرهٔ مشترکِ «انتخابِ موسیقی» و «گویندگی از متن».
+ * نمادهای اصلی: default SoundDialog().
+ * وابسته به: ./sound.css.
+ * استفاده می‌شود در: features/content/video/manual/MusicPicker.tsx،
+ * features/content/video/manual/ShortcutSheet.tsx،
+ * features/content/video/manual/VoiceOverDialog.tsx.
+ */
+
 import { ReactNode, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 

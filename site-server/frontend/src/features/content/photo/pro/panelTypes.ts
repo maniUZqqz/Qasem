@@ -1,3 +1,13 @@
+/**
+ * نوع‌های مشترکِ پنل‌های ادیتور (`Hist`، `ProActions`، …).
+ * نمادهای اصلی: type Hist، type MaskKind، type ProActions، type LayersPanelProps، type
+ * PresetsPanelProps.
+ * وابسته به: features/content/photo/api.ts، features/content/photo/pro/types.ts.
+ * استفاده می‌شود در: features/content/photo/pro/CropBar.tsx،
+ * features/content/photo/pro/FrameCard.tsx، features/content/photo/pro/FxInspector.tsx،
+ * features/content/photo/pro/LayerInspector.tsx و 5 فایل دیگر.
+ */
+
 import type { Asset, FontInfo, Kit, NodeStatus, Preset } from "../api";
 import type { Layer, MaskSpec, ProState } from "./types";
 
@@ -8,6 +18,9 @@ export type Hist = {
   end: (label: string) => void;
 };
 
+/**
+ * نوع «MaskKind»: یکی از "reveal"، "hide"، "linear"، "radial".
+ */
 export type MaskKind = "reveal" | "hide" | "linear" | "radial";
 
 /** کارهایی که فضای کار (ProWorkspace) انجام می‌دهد و پنل‌ها فقط صدایشان می‌زنند */
@@ -54,6 +67,11 @@ export type ProActions = {
   setCollapsed: (id: string, v: boolean) => void;
 };
 
+/**
+ * ورودی‌های (props) کامپوننت «LayersPanel».
+ * فیلدها (10): state، hist، activeId، setActiveId، actions، assets، storeLogo، fonts، kit،
+ * layerBox?.
+ */
 export type LayersPanelProps = {
   state: ProState;
   hist: Hist;
@@ -68,6 +86,11 @@ export type LayersPanelProps = {
   layerBox?: (id: string) => { w: number; h: number } | null;
 };
 
+/**
+ * ورودی‌های (props) کامپوننت «PresetsPanel».
+ * فیلدها (11): storeId، state، hist، kit، assets، currentAssetId، makeThumb، thumbVersion، nodeOn،
+ * onBatch، applyKitPreset.
+ */
 export type PresetsPanelProps = {
   storeId: string;
   state: ProState;

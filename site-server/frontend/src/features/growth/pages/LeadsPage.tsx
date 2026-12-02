@@ -1,3 +1,12 @@
+/**
+ * «دیتابیسِ لیدها»: جست‌وجو، فیلتر، مرتب‌سازی، صفحه‌بندی و عملیاتِ گروهی (همه در نشانی).
+ * نمادهای اصلی: default LeadsPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/components/bits.tsx، features/growth/components/extraction/ExtractionProgress.tsx
+ * و 9 فایل دیگر.
+ * استفاده می‌شود در: features/growth/index.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
@@ -33,6 +42,13 @@ export default function LeadsPage() {
   const [notice, setNotice] = useState<{ tone: "bad" | "ok"; text: string } | null>(null);
   const [extractJob, setExtractJob] = useState<number | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «update»: به‌روزرسانی.
+   * ورودی: patch: Partial<LeadFilters>، replace = false.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSelected، setParams.
+   * وابسته به: [filters, setParams].
+   */
   const update = useCallback(
     (patch: Partial<LeadFilters>, replace = false) => {
       const next: LeadFilters = { ...filters, ...patch };
@@ -51,18 +67,45 @@ export default function LeadsPage() {
   }, [debouncedQ]);
   useEffect(() => setQInput(filters.q), [filters.q]);
 
+  /**
+   * تابع «clearAll»: پاک‌سازیِ همه.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setQInput، setParams، setSelected.
+   */
   const clearAll = () => {
     setQInput("");
     setParams(new URLSearchParams(), { replace: false });
     setSelected([]);
   };
 
+  /**
+   * رویدادگردان «onSort»: رویدادِ مرتب‌سازی.
+   * ورودی: field: string.
+   * خروجی: نتیجهٔ update().
+   */
   const onSort = (field: string) => update({ ordering: filters.ordering === field ? `-${field}` : field });
   const rows = data?.results ?? [];
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: id: number.
+   * خروجی: نتیجهٔ setSelected().
+   * اثر جانبی: تغییر state: setSelected.
+   */
   const toggle = (id: number) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  /**
+   * تابع «togglePage»: تغییر وضعیتِ صفحه.
+   * ورودی: all: boolean.
+   * خروجی: نتیجهٔ setSelected().
+   * اثر جانبی: تغییر state: setSelected.
+   */
   const togglePage = (all: boolean) =>
     setSelected((s) => (all ? Array.from(new Set([...s, ...rows.map((r) => r.id)])) : s.filter((id) => !rows.some((r) => r.id === id))));
 
+  /**
+   * تابع «exportAll»: خروجی‌گرفتن ازِ همه.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setExporting، setNotice.
+   */
   const exportAll = async () => {
     setExporting(true);
     setNotice(null);
@@ -78,6 +121,12 @@ export default function LeadsPage() {
     }
   };
 
+  /**
+   * تابع «extract»: استخراج.
+   * ورودی: ids: number[].
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setNotice، setExtractJob.
+   */
   const extract = async (ids: number[]) => {
     setNotice(null);
     try {

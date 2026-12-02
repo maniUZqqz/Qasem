@@ -1,3 +1,10 @@
+/**
+ * کمکیِ `lazyPage` برای بارگذاریِ تنبل (React.lazy) صفحه‌ها با پیامِ «در حال بارگیری».
+ * نمادهای اصلی: LazyFallback()، lazyPage().
+ * وابسته به: components/ui.tsx.
+ * استفاده می‌شود در: App.tsx، features/content/VideoEditorPage.tsx، features/tools/up3d/index.tsx.
+ */
+
 import { Component, Suspense, lazy, type ComponentType, type ErrorInfo, type ReactNode } from "react";
 
 import { Spinner } from "./ui";
@@ -13,6 +20,12 @@ import { Spinner } from "./ui";
  */
 const RELOAD_KEY = "nm.chunk-reload-at";
 
+/**
+ * تابع «reloadOnce»: بارگذاری مجددِ once.
+ * ورودی: err: unknown.
+ * خروجی: Promise<never>.
+ * اثر جانبی: sessionStorage.خواندن، sessionStorage.نوشتن.
+ */
 function reloadOnce(err: unknown): Promise<never> {
   try {
     const last = Number(sessionStorage.getItem(RELOAD_KEY) || 0);
@@ -27,6 +40,12 @@ function reloadOnce(err: unknown): Promise<never> {
   return Promise.reject(err);
 }
 
+/**
+ * کامپوننت React «LazyFallback»: جایگزینِ بارگذاری تنبل.
+ * ورودی‌ها (props): label.
+ * زیرکامپوننت‌ها: Spinner.
+ * خروجی: JSX.
+ */
 export function LazyFallback({ label }: { label: string }) {
   return (
     <div className="flex items-center justify-center gap-2 py-16 text-sm" style={{ color: "var(--text-3)" }} role="status" data-testid="lazy-loading">
@@ -39,14 +58,28 @@ export function LazyFallback({ label }: { label: string }) {
 class LazyBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
 
+  /**
+   * متدِ LazyBoundary.getDerivedStateFromError: دریافتِ وضعیتِ derived از خطا.
+   * خروجی: شیء {failed}.
+   */
   static getDerivedStateFromError() {
     return { failed: true };
   }
 
+  /**
+   * متدِ LazyBoundary.componentDidCatch: component catch did.
+   * ورودی: err: Error، info: ErrorInfo.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: لاگ در کنسول.
+   */
   componentDidCatch(err: Error, info: ErrorInfo) {
     console.error("[lazyPage]", err, info.componentStack);
   }
 
+  /**
+   * متدِ LazyBoundary.render: رندر.
+   * خروجی: مقدارِ this.props.children یا JSX.
+   */
   render() {
     if (!this.state.failed) return this.props.children;
     return (
@@ -60,6 +93,10 @@ class LazyBoundary extends Component<{ children: ReactNode }, { failed: boolean 
   }
 }
 
+/**
+ * تابع «lazyPage»: صفحهٔ بارگذاری تنبل.
+ * ورودی: load: () => Promise<{ default: Componen…، label = "در حالِ بارگیری…".
+ */
 export function lazyPage<P extends object>(load: () => Promise<{ default: ComponentType<P> }>, label = "در حالِ بارگیری…") {
   const Lazy = lazy(() => load().catch(reloadOnce));
   return function LazyPage(props: P) {

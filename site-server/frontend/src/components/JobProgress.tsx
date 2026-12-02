@@ -1,3 +1,11 @@
+/**
+ * نوارِ پیشرفتِ یک Job (وضعیت، درصد، «در انتظارِ نود»، خطا).
+ * نمادهای اصلی: isWaitingForNode()، default JobProgress().
+ * وابسته به: types.ts، components/ui.tsx.
+ * استفاده می‌شود در: features/ai/IntelligencePanel.tsx، features/ai/MarketPanel.tsx،
+ * features/content/CaptionsPanel.tsx، features/content/CutsPanel.tsx و 3 فایل دیگر.
+ */
+
 import { useEffect, useState } from "react";
 
 import { Job } from "../types";
@@ -6,6 +14,11 @@ import { Spinner, fa } from "./ui";
 /** After this long a run is unusual enough to offer a way out. */
 const LONG_RUN_SECONDS = 8 * 60;
 
+/**
+ * تابع «formatElapsed»: قالب‌بندیِ elapsed.
+ * ورودی: seconds: number.
+ * خروجی: string.
+ */
 function formatElapsed(seconds: number): string {
   const d = Math.floor(seconds / 86400);
   const h = Math.floor((seconds % 86400) / 3600);

@@ -1,0 +1,178 @@
+# معماریِ NMarketing (UpMarket) — راهنمای توسعه‌دهنده
+
+> هدف این سند: کسی که با Claude Code کار نمی‌کند هم بتواند بفهمد پروژه چطور ساخته شده، یک درخواست از کجا به کجا می‌رود،
+> کارهای پس‌زمینه چه‌اند، و «اگر خواستم X را عوض کنم، کدام فایل‌ها را باید ببینم».
+> فهرستِ **همهٔ فایل‌ها و کارِ هر کدام**: [`FILES-fa.md`](FILES-fa.md). مستنداتِ محصولی/عمقیِ قدیمی‌تر (AI، خطِ ویدیو، دیتابیس، API):
+> [`ARCHITECTURE.md`](ARCHITECTURE.md)، [`DATABASE.md`](DATABASE.md)، [`API.md`](API.md).
+> هر پوشهٔ اصلی یک `README-fa.md` هم دارد. پیشرفتِ مستندسازیِ کد: [`DOCS-PROGRESS.md`](DOCS-PROGRESS.md).
+
+## ۱. شکلِ کلی
+
+NMarketing «کارمندِ فروش و بازاریابیِ هوش مصنوعی» برای فروشگاه‌های آنلاین است: فروشگاه و کاتالوگ ⇒ هوشِ محصول و بازار ⇒ تولیدِ
+محتوا (عکس، کپشن، ویدیو، صدا، سه‌بعدی) ⇒ تأیید ⇒ انتشار ⇒ آمار؛ به‌علاوهٔ صندوقِ پیام، جذبِ مشتری، سایت‌ساز و ابزارهای مدیریتی.
+
+```
+                       اینترنت / مرورگر                               رایانهٔ GPU (ویندوز، بی IP ثابت)
+                             │                                          ┌─────────────────────────────┐
+                             ▼                                          │ processing/  (agent.py)      │
+        ┌────────────── nginx :8040 ──────────────┐                     │  ComfyUI · Ollama · TTS ·    │
+        │ /            → Next.js (website)  :3001  │                     │  ویرایشگرهای عکس/ویدیو/صدا   │
+        │ /panel/      → فایل‌های ساخته‌شدهٔ React  │                     └──────────────▲──────────────┘
+        │ /api /admin /3d … → gunicorn/Django :8041│  ◄── heartbeat/claim/finish (HTTP، Authorization: Node …)
+        │ /static /media /3d/files → فایل مستقیم   │                                    │
+        └───────────────┬──────────────────────────┘                                    │
+                        ▼                                                                │
+   Django 5 + DRF (backend/)  ───────────────►  Redis  ◄──► Celery (worker: celery / ai+gpu، beat)
+     apps/*  (دامنه‌ها)                              │
+     services/* (منطق و ادغام‌ها)  ───────►  SQLite data/db.sqlite3  +  data/studio.sqlite3
+                        │
+                        ├─► لایهٔ AI: services/ai ⇒ «نودِ محلی اول، Metis دوم»  (درگاهِ خروجی: services/egress)
+                        ├─► صفِ ماندگارِ کارهای وابسته به نود: apps/compute (ComputeJob / deferred / park)
+                        └─► سه‌بعدی: apps/up3d + up3d-engine (Blender، کارگرها)
+```
+
+- **پایگاه‌داده:** SQLite (WAL، `busy_timeout`) در `data/db.sqlite3`؛ اگر `DATABASE_URL` تنظیم باشد PostgreSQL. جدول‌های سایت‌ساز
+  (`projects`، `code_generation`، `template_editor`، `ai_engine`، `project_importer`) در پایگاهِ دوم `data/studio.sqlite3` می‌نشینند
+  (`backend/config/studio_router.py`).
+- **زبان و منطقه:** فارسی، راست‌به‌چپ، تقویم جلالی، `TIME_ZONE=Asia/Tehran`. نوشته‌های رابط فارسی‌اند؛ نامِ فنی‌ها لاتین می‌مانند.
+- **نسخه:** فایلِ `VERSION` (مثلاً 3.73) با `deploy/nm/bump-version.sh` بالا می‌رود؛ پنل و سایت آن را از `/api/v1/version/` نشان می‌دهند.
+
+## ۲. نقشهٔ پوشه‌های سطحِ بالا
+
+| پوشه | چیست |
+|---|---|
+| `backend/` | Django: `config/` (تنظیمات، URL، Celery، ادمین)، `apps/*` (هر دامنه یک اپ)، `services/*` (منطقِ مشترک و ادغام با بیرون)، `templates/`، `tools/` |
+| `frontend/` | پنلِ React + Vite + TypeScript (`src/`، `tests/`)؛ ساختِ آن زیرِ `/panel/` سرو می‌شود |
+| `website/` | سایتِ عمومی Next.js (App Router، فارسی/انگلیسی، سئو) |
+| `processing/` | بستهٔ «سرورِ پردازش» که روی رایانهٔ GPU اجرا می‌شود (`agent.py`، `START.bat`، `Update.bat`، کارگرهای ASR/TTS/ComfyUI) |
+| `up3d-engine/` | هستهٔ ویدیوی سه‌بعدی: `up3d/` (پایتون)، `engine/` (Blender)، `assets/`، کارگرهای ویندوز |
+| `motion/` | جعبه‌ابزارِ Remotion برای «استودیوی موشن» (قالب‌ها و رندر) |
+| `deploy/` | نصب، systemd، nginx، ابزارهای عملیات، دامنه/SSL، autopush، مبدلِ c21، شبیه‌سازیِ نود |
+| `docs/` | مستندات (معماری، API، دیتابیس، طراحی‌ها، راهنماهای عملیات) |
+| `scripts/` | اسکریپت‌های کمکیِ توسعه/ساخت |
+| `data/` ، `logs/` ، `models/` ، `venv/` | **در git نیستند**: دیتابیس‌ها و فایل‌های کاربران، لاگ‌ها، مدل‌های محلی، محیطِ پایتون |
+| `tools/` | ابزارهای مخزن، از جمله `check_comments_only.py` (اثباتِ «فقط کامنت») |
+
+## ۳. مسیرِ یک درخواست (HTTP)
+
+1. مرورگر به nginx (پورت 8040) می‌رسد (`deploy/nm/nginx-port_8040.conf`):
+   - `/` ⇒ Next.js روی `127.0.0.1:3001` (سرویس `nm-website`)؛
+   - `/panel/` ⇒ فایل‌های `frontend/dist/` (SPA؛ `index.html` بدونِ کش)؛
+   - `/api/…`، `/admin/`، `/3d/`، `/compute/`، `/healthz`، `/readyz`، `/metrics` ⇒ gunicorn روی `127.0.0.1:8041` (سرویس `nm-web`)؛
+   - `/api/v1/jobs/<id>/stream/` ⇒ همان gunicorn با تنظیماتِ بدونِ بافر (SSE)؛
+   - `/static/`، `/media/`، `/3d/files/` ⇒ مستقیم از دیسک.
+2. Django (`backend/config/urls.py`) نشانی را به `apps/<اپ>/urls.py` می‌دهد؛ همهٔ API ها زیرِ `/api/v1/…` هستند. مستنداتِ زندهٔ OpenAPI: `/api/docs/`.
+3. **View ها نازک‌اند** (اعتبارسنجی + اجازه)؛ کارِ واقعی در `apps/<اپ>/services.py` و `backend/services/*` است.
+4. احراز هویت: JWT (`rest_framework_simplejwt`)، سرآیند `Authorization: Bearer …`؛ پنل توکن را در localStorage دارد و `frontend/src/api/client.ts`
+   روی 401 با `/api/v1/auth/refresh/` تازه‌اش می‌کند. گره‌های پردازش با `Authorization: Node <token>` (`apps/compute/api.py`)، کارگرهای سه‌بعدی با توکنِ خودشان.
+5. **مستأجر (tenant):** `Store` (فروشگاه) مرزِ داده است؛ هر queryset و اجازه باید به فروشگاهِ کاربر محدود شود (`apps/stores`). بخش‌های «فقط کارکنان»
+   (سرورهای پردازش، پراکسی، دامنه، جذب مشتری، …) در سرور هم بررسی می‌شوند، نه فقط در منو.
+6. پاسخ به پنل می‌رسد؛ برای کارهای بلند پنل `POST` می‌کند، یک `Job` می‌گیرد و پیشرفت را با SSE (یا polling) دنبال می‌کند.
+
+## ۴. جریانِ یک کارِ هوش مصنوعی (از دکمه تا نتیجه)
+
+```
+پنل: POST /api/v1/…  ──►  view  ──►  ساختِ Job (apps/jobs: ماشینِ حالت + پیشرفت)  ──►  Celery task (صفِ ai یا gpu)
+                                                                                          │
+                                                          services/ai (درگاهِ واحد: هیچ فراخوانیِ مستقیم به مدل در اپ‌ها نیست)
+                                                          │  سیاستِ داده‌ی فروشگاه؟ ⇒ مسیریابِ مدل ⇒ نمونهٔ پرامپتِ نسخه‌دار
+                                                          ├─ نودِ محلیِ GPU روشن است؟ ⇒ ComputeJob در apps/compute؛ نود claim می‌کند، اجرا و upload/finish
+                                                          ├─ نود خاموش است؟ ⇒ کار «ماندگار» در صف می‌ماند (deferred/park) و با روشن‌شدنِ نود اجرا می‌شود
+                                                          └─ یا سرویسِ ابریِ Metis (از راهِ services/egress، با پراکسیِ هر سرویس)
+                                                          │
+                              نتیجه ⇒ ردیفِ دیتابیس + فایل (UUID) ⇒ Job کامل ⇒ SSE به پنل ⇒ پنل صفحه را تازه می‌کند
+```
+
+- **نودِ GPU از ۱۴۰۵/۰۸ به بعد گاهی هفته‌ها خاموش است**؛ پس هیچ کارِ وابسته به نود نباید منتظرش بماند: یا در صفِ ماندگار می‌ماند، یا پیامِ «در صف» می‌دهد
+  (`frontend/src/components/QueuedAi.tsx`، `apps/compute/deferred.py`، `park.py`، `tonight.py`).
+- پرامپت‌ها نسخه‌دارند (`services/ai/prompts/`) و هر درخواست در `AIRequest` ثبت می‌شود؛ خروجیِ ماشینی همیشه JSON ساختاریافته با اعتبارسنجی/ترمیم است.
+- مسیریابیِ مدل: `services/ai/router.py` (`TASK_REASONING`، `RESEARCH`، `VISION`، `CODE`) و اولویتِ سرویس‌دهنده‌ها از پنل (`/ai/priority/`).
+
+## ۵. کارهای پس‌زمینه (Celery + systemd)
+
+| سرویس systemd | چه می‌کند |
+|---|---|
+| `nm-web` | gunicorn (۲ worker × ۸ نخ) روی :8041؛ `nm-reload` بازنشانیِ بی‌وقفه |
+| `nm-celery` | صفِ `celery` (کارهای دقیقه‌ای/نگهداری؛ ۴ نخ) |
+| `nm-celery-node` | صف‌های `ai` و `gpu` (کارهای وابسته به نود؛ ۸ نخ) — ری‌استارتش وسطِ کارِ نود کار را نیمه می‌گذارد |
+| `nm-celery-beat` | زمان‌بندِ دوره‌ای (برنامه در `data/celerybeat-schedule`) |
+| `nm-website` | Next.js روی :3001 |
+| `nm-up3d-orchestrator` | `manage.py up3d_orchestrator`: برنامه‌ریزی/پیش‌پردازش/QC/مونتاژِ کارهای سه‌بعدی |
+| `nm-up3d-worker` | کارگرِ رندرِ CPU روی خودِ سرور (پیش‌نمایش)؛ رندرِ سنگین روی کارگرهای GPU |
+| `nm-git-autopush.timer` | هر ۶ ساعت کد را به مخزنِ عمومیِ GitHub می‌فرستد |
+
+کارهای دوره‌ای (`CELERY_BEAT_SCHEDULE` در `backend/config/settings.py`): انتشارِ پست‌های زمان‌بندی‌شده (هر ۶۰ ثانیه)، آزادسازیِ رزروهای منقضی، جمع‌آوریِ عملکردِ پست‌ها،
+تلاشِ دوبارهٔ پاسخ‌های ناموفقِ AI به مشتری، و `apps.compute.tasks.maintenance` (هر ۶۰ ثانیه: autopilot، خودآزمون، بیدارکردنِ کارهای parked). مسیریابیِ صف‌ها: `CELERY_TASK_ROUTES`.
+اگر Redis در دسترس نباشد `CELERY_TASK_ALWAYS_EAGER=auto` کارها را داخلِ همان درخواست اجرا می‌کند (فقط برای توسعه).
+
+کارهای عملیاتِ سرور (cron از `deploy/nm/ops/nm-ops.cron`، ساعت‌ها به UTC): نگهبانِ `/healthz` هر ۲ دقیقه (`nm-watchdog`)، بکاپِ شبانه (`nm-backup`)،
+پاک‌سازیِ tmp (`nm-tmp-sweep`) و آزمون‌های شبانه (`nm-nightly-tests`؛ خروجی `data/test-report.json`).
+
+## ۶. سرورِ پردازش (نودِ GPU)
+
+برنامهٔ `processing/agent.py` روی رایانهٔ ویندوزِ دارای GPU اجرا می‌شود (`START.bat`؛ به‌روزرسانی با `Update.bat`؛ داده‌ها در `NMarketing-data` جدا از کد).
+نود همیشه **خودش به سایت وصل می‌شود** (heartbeat ⇒ claim ⇒ دریافتِ بستهٔ کار ⇒ progress ⇒ upload ⇒ finish) و نیازی به IP ثابت ندارد؛ پروتکل در
+`backend/apps/compute/api.py`. هر نوعِ کار (kind) یک ماژول در `processing/*_jobs.py` دارد (ویرایش، ASR، ComfyUI، موشن، چندزاویه، آباگرام، …).
+ثبتِ نودِ تازه، دانلودِ مدل‌ها، دستورها، خودآزمون و «امشب» همه از پنل (`frontend/src/features/tools/compute`) انجام می‌شود.
+شبیه‌سازیِ این زنجیره بدونِ نودِ واقعی: `deploy/node/sim/`.
+
+## ۷. سایتِ عمومی (`website/`)
+
+Next.js با App Router: فارسی در ریشه (`middleware.ts` ⇒ rewrite به `/fa`) و انگلیسی با `/en`. متن‌ها در `lib/*.ts` و `copy.ts`ها، و محتوای ویرایش‌پذیر
+(قیمت‌ها، نمونه‌کارها، وبلاگ، FAQ، صفحه‌های سئو) از API ِ Django می‌آید (`apps/cms`، `apps/billing`) با پشتیبانِ نسخهٔ همراهِ کد. `app/api/revalidate` با
+وب‌هوکِ ادمین کشِ صفحه‌ها را تازه می‌کند. تحلیلِ درونی (`lib/track.ts`) رویدادها را به `/api/v1/events/` (اپ `marketing`) می‌فرستد.
+
+## ۸. پنلِ مدیریت (`frontend/`)
+
+SPA با React 18 + TypeScript + Vite + Tailwind 4، زیرِ `/panel/` (`vite.config.ts: base="/panel/"`). همهٔ مسیرها فقط در `src/App.tsx` تعریف می‌شوند؛
+منوی کناری از `src/features/panel/registry.ts` ساخته می‌شود (کلیدهایش با `backend/apps/panel/registry.py` یکی است) و ادمین می‌تواند هر صفحه را از «پرچم‌ها» خاموش کند.
+هر دامنه یک پوشه زیرِ `src/features/` است؛ کارهای مشترک در `components/` (اجزا)، `hooks/` و `api/client.ts`. آزمون‌های منطقِ خالص (بدونِ مرورگر) در
+`frontend/tests/` با esbuild + node اجرا می‌شوند. جزئیات: `frontend/src/README-fa.md`.
+
+## ۹. استقرار و پیکربندی
+
+- **نصب/به‌روزرسانی:** `bash deploy/nm/install.sh` (idempotent): venv، `backend/.env` از `deploy/nm/env.production`، migrate، کاربرِ admin، ساختِ پنل و سایت، واحدهای systemd و nginx.
+  مدیریتِ روزمره: `deploy/nm/nm.sh status|restart|stop|start|logs [web|celery|beat|website|3d]|update`.
+- **پیکربندی از محیط می‌آید**، نه از کد: `backend/.env` (بارگذاری‌شده **بدونِ override**؛ متغیرِ محیطیِ فرایند مقدم است)، `deploy/nm/ai.env` (کلیدِ API ِ AI)،
+  `website/.env.production.local`، `data/up3d-worker.env`. کلیدهای اصلیِ `.env`: `SECRET_KEY`، `DEBUG`، `ALLOWED_HOSTS`، `CSRF_TRUSTED_ORIGINS`، `REDIS_URL`، `SQLITE_PATH`
+  (یا `DATABASE_URL`)، `MEDIA_ROOT`، `NM_DATA_DIR`، `UP3D_ROOT`/`UP3D_DATA`، `PUBLIC_BASE_URL`، `PANEL_URL`، `WEBSITE_URL`، `WEBSITE_REVALIDATE_SECRET`، `EMAIL_*`،
+  `AI_MODE_TEXT/IMAGE/VIDEO`، `COMFYUI_BASE_URL`، `FFMPEG_BIN`. **هیچ رازی در git نمی‌رود** (`backend/.env`، `deploy/nm/ai.env`، `website/.env*`، `data/` در `.gitignore` و autopush حذف می‌شوند).
+- **دامنه و SSL:** `deploy/nm/nm-domain.sh example.ir --www` (اول `--dry-run`)؛ راهنما: `docs/deploy/domain-fa.md`.
+- **بکاپ:** شبانه (`nm-backup`: دیتابیس‌ها با `sqlite3 .backup`)؛ پیش از هر migration یک بکاپِ دستی بگیرید.
+- **آینهٔ عمومی:** `deploy/nm/git-autopush.sh` پوشهٔ `site-server/` (همین مخزن) و `processing-server/` را به `maniUZqqz/Qasem` می‌فرستد؛ **مخزن عمومی است** — داده یا راز نگذارید.
+- **آزمون:** `cd backend && ../venv/bin/python -X utf8 manage.py test apps.<اپ> --noinput` (آزمون‌ها `tests*.py` کنارِ هر اپ‌اند)؛ پنل: `npx tsc --noEmit -p .` و `frontend/tests/`؛
+  سایت: `npx tsc --noEmit`. چک‌لیستِ کامل: `docs/VERIFICATION.md`.
+
+## ۱۰. اگر خواستید X را عوض کنید ⇐ این فایل‌ها
+
+| می‌خواهید … | ببینید |
+|---|---|
+| یک **صفحهٔ تازه در پنل** بگذارید | `frontend/src/features/<دامنه>/…` + مسیر در `frontend/src/App.tsx` + منو در `features/panel/registry.ts` + کلیدِ هم‌نام در `backend/apps/panel/registry.py` |
+| **رنگ/تم/ظاهرِ کلی** پنل | `frontend/src/index.css`، `components/ui.tsx`، `components/Icon.tsx` |
+| یک **API تازه** (اندپوینت) | `backend/apps/<اپ>/urls.py` + `views*.py` + منطق در `services.py`؛ اگر اپِ تازه است در `config/urls.py` و `INSTALLED_APPS` (`config/settings.py`) ثبت شود؛ سپس `docs/API.md` |
+| **مدلِ داده** تازه / فیلد تازه | `backend/apps/<اپ>/models*.py` + `manage.py makemigrations` + بکاپِ پیش از `migrate`؛ ادمین: `admin.py` |
+| **منوی ادمینِ Django / نام‌های فارسیِ مدل‌ها** | `backend/config/admin_site.py`، `admin_labels.py`، `admin.py` هر اپ |
+| یک **کارِ پس‌زمینهٔ دوره‌ای** | تابعِ task در `apps/<اپ>/tasks.py` + مدخل در `CELERY_BEAT_SCHEDULE` (`config/settings.py`) + صفِ آن در `CELERY_TASK_ROUTES` |
+| **مدل/پرامپتِ AI** عوض شود | `backend/services/ai/router.py`، `services/ai/prompts/`، `priority.py`؛ تنظیمِ زنده از پنل ⇒ ادمین ⇒ هوش مصنوعی (`/ai/priority/`) |
+| یک **نوعِ کارِ تازه برای نودِ GPU** | `processing/<نام>_jobs.py` (ثبت در `HANDLERS` ِ `agent.py`) + سمتِ سایت در `apps/compute` (و کدِ اپ مربوط) + به‌روزرسانیِ نسخهٔ بستهٔ پردازش |
+| **ادیتورِ ویدیو** | منطق/رندرِ سرور: `backend/services/editing/`؛ مرورگر: `frontend/src/features/content/video/manual/` (مدلِ پروژه `model.ts` باید با سرور هم‌شکل بماند) |
+| **ادیتورِ عکس** | سرور: `backend/apps/photoedit/` ؛ مرورگر: `frontend/src/features/content/photo/` (حرفه‌ای: `pro/` با شیدرهای WebGL) |
+| **سایتِ عمومی**: متن/صفحه/قیمت | `website/app/[locale]/…`، `website/lib/*`؛ دادهٔ ویرایش‌پذیر ⇒ ادمینِ Django (`apps/cms`)؛ قیمت ⇒ پلن‌ها در `apps/billing` |
+| **زبان/ریدایرکتِ سایتِ عمومی** | `website/middleware.ts`، `website/lib/i18n.ts`، `website/next.config.mjs` |
+| **پورت/مسیرهای nginx** | `deploy/nm/nginx-port_8040.conf` (سپس `nginx -t && nginx -s reload`) |
+| تنظیمِ یک **سرویس systemd** (نخ‌ها، پورت) | `deploy/nm/nm-*.service` ⇒ `systemctl daemon-reload` ⇒ `nm-reload` یا `systemctl restart …` |
+| **زمان‌بندیِ بکاپ/نگبان/آزمون‌های شبانه** | `deploy/nm/ops/nm-ops.cron` و اسکریپت‌های کنارش (نصب: `install-ops.sh`) |
+| **دامنه و HTTPS** | `deploy/nm/nm_domain.py` (و `nm-domain.sh`) |
+| **متغیرِ محیطیِ تازه** | خواندن در `backend/config/settings.py` (`os.getenv`) + نمونه در `deploy/nm/env.production` + ذکر در همین سند |
+| **پراکسی/VPN برای یک سرویسِ بیرونی** | `backend/services/egress/` و `backend/apps/egress`؛ پنل ⇒ ابزارها ⇒ «پراکسی و VPN» |
+| **اعلان/پیام به کاربر** (ایمیل/پیامک/تلگرام) | اپِ مربوط (`apps/customers`، `apps/inbox`، `apps/growth_engine`، `apps/mobile`)؛ **ارسال به آدم‌های واقعی فقط وقتی مالک روشن کرده** |
+| یک **آزمون** | کنارِ همان اپ: `backend/apps/<اپ>/tests_*.py`؛ پنل: `frontend/tests/*.test.ts(x)` |
+
+## ۱۱. قراردادهای کد و مستندات
+
+- **توضیح در کد:** سربرگِ هر فایل می‌گوید چه می‌کند، چه نمادهایی دارد و چه کسی از آن استفاده می‌کند؛ هر تابع/کامپوننت/کلاس یک توضیحِ کوتاهِ فارسی دارد
+  (ورودی، خروجی، اثرِ جانبی). قراردادِ فایل‌های TS: `/** … */`؛ Python: docstring.
+- **تغییرِ مستندسازی هرگز رفتار را عوض نمی‌کند** — این با `python tools/check_comments_only.py` (ast برای Python، esbuild + توکن‌های TypeScript برای TS/JS،
+  حذفِ کامنت برای CSS/sh) ثابت می‌شود؛ فایلِ ردشده برمی‌گردد. پیش از commit ِ هر تغییرِ فقط‌-مستندسازی آن را اجرا کنید.
+- فایل‌های ساخته‌شده/وندور/داده (مایگریشن‌ها، lock ها، `dist/`، `.next/`، مدل‌ها) مستند نمی‌شوند.
+- UI ِ فارسی، راست‌به‌چپ و هم‌سبکِ بخش‌های موجود؛ نامِ محصولاتِ Adobe در رابط نیاید.

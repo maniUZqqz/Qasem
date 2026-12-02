@@ -1,3 +1,13 @@
+/**
+ * کتابخانهٔ شکل‌های آماده (چندضلعی، ستاره، …).
+ * نمادهای اصلی: SHAPE_MAX_POINTS، fitUnitBox()، toPath()، regularPolygon()، starPoly()، type
+ * ShapeDef، SHAPES، shapeById()، ….
+ * وابسته به: features/content/photo/pro/types.ts.
+ * استفاده می‌شود در: features/brandchar/CharacterEditor.tsx،
+ * features/content/photo/pro/ProWorkspace.tsx، features/content/photo/pro/menu/ShapeDialog.tsx،
+ * frontend/tests/photo-r8-misc.test.ts.
+ */
+
 import type { PathPt, Pt2, ShapePath } from "./types";
 
 /**
@@ -7,6 +17,11 @@ import type { PathPt, Pt2, ShapePath } from "./types";
  */
 export const SHAPE_MAX_POINTS = 160;
 
+/**
+ * تابع «r5»: r5.
+ * ورودی: v: number.
+ * خروجی: number.
+ */
 const r5 = (v: number): number => Math.round(v * 1e5) / 1e5;
 
 /** نقطه‌ها را طوری مقیاس می‌دهد که جعبهٔ پیرامونشان دقیقاً [۰..۱]² شود */
@@ -26,6 +41,11 @@ export function fitUnitBox(poly: Pt2[]): Pt2[] {
   return poly.map(([x, y]) => [r5((x - x0) / w), r5((y - y0) / h)] as Pt2);
 }
 
+/**
+ * تابع «toPath»: مسیرِ to.
+ * ورودی: poly: Pt2[].
+ * خروجی: ShapePath.
+ */
 export const toPath = (poly: Pt2[]): ShapePath => ({
   closed: true,
   pts: fitUnitBox(poly).map(([x, y]): PathPt => ({ x, y, hi: null, ho: null })),
@@ -55,19 +75,48 @@ export function starPoly(n: number, inner = 0.45): Pt2[] {
   return out;
 }
 
+/**
+ * تابع «sample»: نمونه‌برداری.
+ * ورودی: n: number، f: (t: number) => Pt2.
+ * خروجی: Pt2[].
+ */
 function sample(n: number, f: (t: number) => Pt2): Pt2[] {
   const out: Pt2[] = [];
   for (let i = 0; i < n; i++) out.push(f((i / n) * Math.PI * 2));
   return out;
 }
 
+/**
+ * تابع «heart»: heart.
+ * خروجی: Pt2[].
+ */
 const heart = (): Pt2[] => sample(72, (t) => [16 * Math.sin(t) ** 3, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))]);
+
+/**
+ * تابع «drop»: رهاسازی.
+ * خروجی: Pt2[].
+ */
 const drop = (): Pt2[] => sample(72, (t) => [Math.sin(t) * Math.sin(t / 2) ** 1.2 * 0.8, -Math.cos(t) * 0.95 - 0.1 * Math.cos(2 * t)]);
+
+/**
+ * تابع «burst»: burst.
+ * خروجی: Pt2[].
+ */
 const burst = (): Pt2[] => starPoly(16, 0.78);
+
+/**
+ * تابع «cloud»: cloud.
+ * خروجی: Pt2[].
+ */
 const cloud = (): Pt2[] => sample(96, (t) => {
   const r = 0.72 + 0.28 * Math.abs(Math.sin(t * 3.5));
   return [Math.cos(t) * r * 1.35, Math.sin(t) * r * 0.85];
 });
+
+/**
+ * تابع «moon»: moon.
+ * خروجی: Pt2[].
+ */
 const moon = (): Pt2[] => {
   const out: Pt2[] = [];
   // کمانِ بیرونی (دایرهٔ بزرگ) و کمانِ درونی (دایرهٔ کوچکِ جابه‌جاشده)
@@ -81,9 +130,19 @@ const moon = (): Pt2[] => {
   }
   return out;
 };
+
+/**
+ * تابع «speech»: گفتار.
+ * خروجی: Pt2[].
+ */
 const speech = (): Pt2[] => {
   const out: Pt2[] = [];
   const rr = 0.18;
+  /**
+   * تابع «corner»: corner.
+   * ورودی: cx: number، cy: number، a0: number.
+   * خروجی: void.
+   */
   const corner = (cx: number, cy: number, a0: number): void => {
     for (let i = 0; i <= 8; i++) {
       const a = (a0 + (i / 8) * 90) * (Math.PI / 180);
@@ -98,6 +157,10 @@ const speech = (): Pt2[] => {
   return out;
 };
 
+/**
+ * نوع داده «ShapeDef».
+ * فیلدها (7): id، title، en، syn، aspect، poly، dialog?.
+ */
 export type ShapeDef = { id: string; title: string; en: string; syn: string[]; aspect: number; poly: () => Pt2[]; dialog?: "polygon" | "star" };
 
 /** aspect = ارتفاع ÷ پهنای جعبه (برای اندازهٔ اولیهٔ لایه) */
@@ -120,6 +183,11 @@ export const SHAPES: ShapeDef[] = [
   { id: "ribbon", title: "روبان", en: "Ribbon", syn: ["روبان", "نوار", "ribbon", "banner"], aspect: 0.35, poly: () => [[0, 0.1], [1, 0.1], [0.92, 0.5], [1, 0.9], [0, 0.9], [0.08, 0.5]] },
 ];
 
+/**
+ * تابع «shapeById»: شکل بر اساس شناسه.
+ * ورودی: id: string.
+ * خروجی: ShapeDef | null.
+ */
 export function shapeById(id: string): ShapeDef | null {
   return SHAPES.find((s) => s.id === id) ?? null;
 }

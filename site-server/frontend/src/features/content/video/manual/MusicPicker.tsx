@@ -1,3 +1,12 @@
+/**
+ * انتخابِ موسیقی (صدای ذخیره‌شده یا ساخت) برای پروژه.
+ * نمادهای اصلی: type MusicChoice، type ChooseOutcome، default MusicPicker().
+ * وابسته به: components/ui.tsx، features/audio/api.ts، features/content/video/api.ts،
+ * features/content/video/manual/controls.tsx، features/content/video/manual/model.ts و 4 فایل دیگر.
+ * استفاده می‌شود در: features/content/video/manual/SoundQuick.tsx،
+ * features/content/video/manual/VoiceOverDialog.tsx.
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Spinner, fa } from "../../../../components/ui";
@@ -14,6 +23,11 @@ import "./sound.css";
 export type MusicChoice = { ref?: string; query?: string; title?: string };
 export type ChooseOutcome = { ok: boolean; message: string };
 
+/**
+ * تابع «clamp»: محدودسازی.
+ * ورودی: x: number، lo: number، hi: number.
+ * خروجی: نتیجهٔ Math.max().
+ */
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 
 /**
@@ -94,6 +108,11 @@ export default function MusicPicker({
   const [genError, setGenError] = useState<string | null>(null);
   const [genDone, setGenDone] = useState(false);
 
+  /**
+   * تابع «make»: ساختن.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setGenBusy، setGenError، setGenDone، setGenText و 2 مورد دیگر.
+   */
   const make = async () => {
     setGenBusy(true);
     setGenError(null);
@@ -119,6 +138,12 @@ export default function MusicPicker({
   // ───────────── انتخاب
   const [pickError, setPickError] = useState<string | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
+  /**
+   * تابع «pick»: انتخاب.
+   * ورودی: c: MusicChoice، key: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setPickError، setPicking، setPlaying.
+   */
   const pick = async (c: MusicChoice, key: string) => {
     setPickError(null);
     setPicking(key);

@@ -1,3 +1,10 @@
+/**
+ * ویژگی‌های «تنظیماتِ ویرایشگر» (`SETTINGS_FEATURES`).
+ * نمادهای اصلی: SETTINGS_FEATURES.
+ * وابسته به: features/content/video/registry/core-edit.ts، features/content/video/registry/types.ts.
+ * استفاده می‌شود در: features/content/video/registry/new-features.ts.
+ */
+
 import { F } from "./core-edit";
 import type { FeatureDef } from "./types";
 

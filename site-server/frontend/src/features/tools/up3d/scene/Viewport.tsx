@@ -1,3 +1,13 @@
+/**
+ * نمای سه‌بعدیِ ویرایشگر (react-three-fiber): مدار/جابه‌جایی، گیزمو، رها کردنِ دارایی.
+ * نمادهای اصلی: type GizmoMode، type DragPayload، DND_TYPE، type ViewportApi، default Viewport().
+ * وابسته به: features/tools/up3d/types.ts، features/tools/up3d/scene/anim.ts،
+ * features/tools/up3d/scene/clock.ts، features/tools/up3d/scene/objects.tsx،
+ * features/tools/up3d/scene/model.ts.
+ * استفاده می‌شود در: features/tools/up3d/scene/Library.tsx،
+ * features/tools/up3d/scene/SceneEditorPage.tsx، features/tools/up3d/scene/SceneTimeline.tsx.
+ */
+
 import { GizmoHelper, GizmoViewport, Grid, OrbitControls, TransformControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { DragEvent, MutableRefObject, useEffect, useMemo, useRef, useState } from "react";
@@ -19,8 +29,15 @@ export type GizmoMode = "translate" | "rotate" | "scale";
 
 export type DragPayload = { kind: "environment" | "character" | "product" | "prop" | "motion" | "shot" | "light" | "camera" | "lighting"; id: string };
 
+/**
+ * ثابتِ رشته‌ای «DND_TYPE»: dnd نوع.
+ */
 export const DND_TYPE = "application/x-up3d-asset";
 
+/**
+ * نوع داده «ViewportApi».
+ * فیلدها (4): capture، frame، goTo، pointAt.
+ */
 export type ViewportApi = {
   /** جا، نقطهٔ نگاه و لنزِ نمای فعلی (برای «از همین نما کلید بزن») */
   capture: () => { pos: Vec3; target: Vec3; lens: number };
@@ -30,6 +47,11 @@ export type ViewportApi = {
   pointAt: (clientX: number, clientY: number) => Vec3 | null;
 };
 
+/**
+ * ورودی‌های (props) کامپوننت «DND_TYPE».
+ * فیلدها (16): cat، doc، docRef، clock، sel، onSelect، mode، snap، cameraView، showFrame، viewLens،
+ * onCommit و 4 مورد دیگر.
+ */
 type Props = {
   cat: Catalog;
   doc: SceneDoc;
@@ -64,6 +86,12 @@ function viewFov(lens: number, aspect: string, w: number, h: number): number {
   return (2 * Math.atan(half / frameScale(w, h, aspect)) * 180) / Math.PI;
 }
 
+/**
+ * تابع «Rig»: rig.
+ * ورودی: {docRef, cat, clock, cameraView, viewLens, aspect, apiRef}: { docRef:
+ * MutableRefObject<SceneD….
+ * خروجی: null.
+ */
 function Rig({ docRef, cat, clock, cameraView, viewLens, aspect, apiRef }: { docRef: MutableRefObject<SceneDoc>; cat: Catalog; clock: Clock; cameraView: boolean; viewLens: number; aspect: string; apiRef: MutableRefObject<ViewportApi | null> }) {
   const { camera, size, scene, raycaster, gl } = useThree();
   const controls = useThree((s) => s.controls) as unknown as Controls | null;
@@ -178,6 +206,11 @@ function Invalidator({ clock, deps }: { clock: Clock; deps: unknown[] }) {
   return null;
 }
 
+/**
+ * تابع «findUuid»: یافتنِ uuid.
+ * ورودی: scene: THREE.Scene، ref: ObjRef.
+ * خروجی: string.
+ */
 function findUuid(scene: THREE.Scene, ref: ObjRef): string {
   let id = "";
   scene.traverse((o) => {
@@ -209,6 +242,14 @@ function SelectionBox({ objects, sel }: { objects: Map<string, THREE.Object3D>; 
   return <primitive object={helper} />;
 }
 
+/**
+ * کامپوننت React «Gizmo»: gizmo.
+ * ورودی‌ها (props): vp، sel، mode، snap، onCommit، onCommitCamera، onNotice.
+ * هوک‌ها: useState×1، useEffect×2.
+ * زیرکامپوننت‌ها: TransformControls.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 function Gizmo({ vp, sel, mode, snap, onCommit, onCommitCamera, onNotice }: { vp: Vp; sel: EdSel; mode: GizmoMode; snap: boolean; onCommit: Props["onCommit"]; onCommitCamera: Props["onCommitCamera"]; onNotice: Props["onNotice"] }) {
   const [, force] = useState(0);
   // شیءِ گیزمو: شیءِ انتخاب‌شده، بدنهٔ دوربین، یا هدفِ دوربین
@@ -279,6 +320,16 @@ function Gizmo({ vp, sel, mode, snap, onCommit, onCommitCamera, onNotice }: { vp
   );
 }
 
+/**
+ * کامپوننت React «Viewport»: نمای دید.
+ * ورودی‌ها (props): cat، doc، docRef، clock، sel، onSelect، mode، snap، cameraView، showFrame و 6
+ * مورد دیگر.
+ * هوک‌ها: useMemo×1، useRef×3، useState×3، useEffect×1.
+ * زیرکامپوننت‌ها: Canvas، VpContext.Provider، Invalidator، Grid، EnvironmentView، ActorView،
+ * ProductView، PropView و 8 مورد دیگر.
+ * اثر جانبی: ساختن ResizeObserver؛ ثبت شنونده (addEventListener)؛ کار با canvas.
+ * خروجی: JSX.
+ */
 export default function Viewport(props: Props) {
   const { cat, doc, docRef, clock, sel, onSelect, mode, snap, cameraView, showFrame, viewLens, apiRef } = props;
   const objects = useMemo(() => new Map<string, THREE.Object3D>(), []);
@@ -297,6 +348,11 @@ export default function Viewport(props: Props) {
     return () => ro.disconnect();
   }, []);
   const vp: Vp = { cat, docRef, clock, objects, dragging, guard, pick: onSelect, sel };
+  /**
+   * تابع «clipMotionsFor»: for motions کلیپ.
+   * ورودی: actorId: string.
+   * خروجی: نتیجهٔ cat.motion.filter().
+   */
   const clipMotionsFor = (actorId: string) => {
     const ids = new Set(doc.actions.filter((a) => a.actor === actorId).map((a) => a.motion));
     return cat.motion.filter((m) => ids.has(m.id) && m.source?.type === "clip");
@@ -304,6 +360,11 @@ export default function Viewport(props: Props) {
   const fs = frameScale(box.w, box.h, doc.output.aspect);
   const fh = box.h * fs;
   const fw = fh * aspectRatio(doc.output.aspect);
+  /**
+   * رویدادگردان «onDrop»: رویدادِ رهاسازی.
+   * ورودی: e: DragEvent<HTMLDivElement>.
+   * خروجی: بدون مقدار.
+   */
   const onDrop = (e: DragEvent<HTMLDivElement>) => {
     const raw = e.dataTransfer.getData(DND_TYPE);
     if (!raw) return;

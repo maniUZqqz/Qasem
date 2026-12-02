@@ -1,3 +1,11 @@
+/**
+ * مستنداتِ توسعه‌دهندگان (API/وب‌هوک) با نمایشگرِ کوچکِ Markdown بدونِ وابستگیِ تازه.
+ * نمادهای اصلی: default DeveloperPage().
+ * وابسته به: api/client.ts، components/ui.tsx، features/inbox/api.ts، features/inbox/format.ts،
+ * features/inbox/InboxLayout.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -15,6 +23,11 @@ function Markdown({ text }: { text: string }) {
   const lines = text.split("\n");
   let i = 0;
   let key = 0;
+  /**
+   * تابع «inline»: inline.
+   * ورودی: s: string.
+   * خروجی: نتیجهٔ s.split(/(`[^`]+`)/g).map().
+   */
   const inline = (s: string) =>
     s.split(/(`[^`]+`)/g).map((part, n) =>
       part.startsWith("`") && part.endsWith("`") ? <code key={n}>{part.slice(1, -1)}</code> : <Fragment key={n}>{part.replace(/\*\*(.+?)\*\*/g, "$1")}</Fragment>,
@@ -56,6 +69,13 @@ function Markdown({ text }: { text: string }) {
   return <div className="ib-doc">{blocks}</div>;
 }
 
+/**
+ * کامپوننت React «Webhooks»: webhooks.
+ * ورودی‌ها (props): storeId، events.
+ * هوک‌ها: useState×8، useCallback×1، useEffect×1.
+ * زیرکامپوننت‌ها: Card، SectionTitle، ErrorBox، Alert، Badge، Button، Field، Input.
+ * خروجی: JSX.
+ */
 function Webhooks({ storeId, events }: { storeId: string; events: Docs["events"] }) {
   const [rows, setRows] = useState<WebhookRow[] | null>(null);
   const [url, setUrl] = useState("");
@@ -66,6 +86,12 @@ function Webhooks({ storeId, events }: { storeId: string; events: Docs["events"]
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setRows، setError.
+   * وابسته به: [storeId].
+   */
   const load = useCallback(async () => {
     try {
       setRows((await get<{ webhooks: WebhookRow[] }>(storeId, "dev/webhooks/")).webhooks);
@@ -77,6 +103,11 @@ function Webhooks({ storeId, events }: { storeId: string; events: Docs["events"]
     void load();
   }, [load]);
 
+  /**
+   * تابع «add»: افزودن.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setCreated، setUrl، setPicked، setError.
+   */
   const add = async () => {
     try {
       const row = await post<WebhookRow>(storeId, "dev/webhooks/", { url, events: picked });
@@ -90,6 +121,12 @@ function Webhooks({ storeId, events }: { storeId: string; events: Docs["events"]
     }
   };
 
+  /**
+   * تابع «openDetail»: بازکردنِ جزئیات.
+   * ورودی: id: number.
+   * خروجی: Promise ⇐ نتیجهٔ setOpen().
+   * اثر جانبی: تغییر state: setOpen، setDetail.
+   */
   const openDetail = async (id: number) => {
     if (open === id) return setOpen(null);
     setOpen(id);
@@ -165,6 +202,14 @@ function Webhooks({ storeId, events }: { storeId: string; events: Docs["events"]
   );
 }
 
+/**
+ * کامپوننت React «DeveloperPage»: developer صفحه.
+ * بدونِ props.
+ * هوک‌ها: useState×3، useEffect×1؛ هوک‌های دیگر: useInbox.
+ * زیرکامپوننت‌ها: Spinner، Alert، ErrorBox، Card، SectionTitle، Link، Button، Webhooks و 1 مورد
+ * دیگر.
+ * خروجی: JSX.
+ */
 export default function DeveloperPage() {
   const { storeId, me } = useInbox();
   const [docs, setDocs] = useState<Docs | null>(null);

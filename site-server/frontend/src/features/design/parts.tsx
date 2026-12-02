@@ -1,3 +1,13 @@
+/**
+ * اجزای مشترکِ استودیوی طراحی: فیلدِ رنگ، Field، بومِ صفحه (`PageCanvas`) و تامنیل.
+ * نمادهای اصلی: ColorField()، Field()، type CanvasProps، PageCanvas()، Thumb()، ChecksPanel()،
+ * ProductPicker()، ImagePicker()، ….
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/design/api.ts،
+ * features/design/fields.ts، features/design/hooks.ts.
+ * استفاده می‌شود در: features/design/DesignPages.tsx، features/design/DocEditor.tsx،
+ * features/design/ExportDialog.tsx، features/design/PresenterPage.tsx و 1 فایل دیگر.
+ */
+
 import { type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import Icon from "../../components/Icon";
@@ -10,6 +20,12 @@ export type { FieldDef };
 
 // ───────────────────────────── رنگ
 
+/**
+ * کامپوننت React «ColorField»: فیلدِ رنگ.
+ * ورودی‌ها (props): label، value، onChange، disabled.
+ * زیرکامپوننت‌ها: Input.
+ * خروجی: JSX.
+ */
 export function ColorField({ label, value, onChange, disabled }: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean }) {
   const ok = /^#[0-9a-f]{6}$/i.test(value || "");
   return (
@@ -23,6 +39,11 @@ export function ColorField({ label, value, onChange, disabled }: { label: string
   );
 }
 
+/**
+ * کامپوننت React «Field»: فیلد.
+ * ورودی‌ها (props): label، children، wide.
+ * خروجی: JSX.
+ */
 export function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
   return (
     <label className={`ds-field ${wide ? "ds-wide" : ""}`}>
@@ -34,6 +55,11 @@ export function Field({ label, children, wide }: { label: string; children: Reac
 
 // ───────────────────────────── پیش‌نمایشِ صفحه با کادرِ انتخاب و کشیدن
 
+/**
+ * ورودی‌های (props) کامپوننت «Canvas».
+ * فیلدها (15): storeId، docId، page، rev، width، mode?، selected?، onSelect?، onMove?، overlays?،
+ * onBackgroundClick?، boxes? و 3 مورد دیگر.
+ */
 export type CanvasProps = {
   storeId: string;
   docId: number;
@@ -52,6 +78,13 @@ export type CanvasProps = {
   pointerMode?: "edit" | "play" | "comment";
 };
 
+/**
+ * کامپوننت React «PageCanvas»: بومِ صفحه.
+ * ورودی‌ها (props): storeId، docId، page، rev، width، mode?، selected?، onSelect?، onMove?،
+ * overlays? و 5 مورد دیگر.
+ * هوک‌ها: useState×1، useRef×1؛ هوک‌های دیگر: usePreview.
+ * خروجی: JSX.
+ */
 export function PageCanvas(p: CanvasProps) {
   const { page, width } = p;
   const scale = width / page.w;
@@ -61,6 +94,12 @@ export function PageCanvas(p: CanvasProps) {
   const start = useRef<{ x: number; y: number; el: El } | null>(null);
   const mode = p.pointerMode || "edit";
 
+  /**
+   * تابع «down»: down.
+   * ورودی: e: RPointerEvent، el: El.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDrag.
+   */
   const down = (e: RPointerEvent, el: El) => {
     if (mode !== "edit") return;
     e.stopPropagation();
@@ -70,10 +109,22 @@ export function PageCanvas(p: CanvasProps) {
     start.current = { x: e.clientX, y: e.clientY, el };
     setDrag({ id: el.id, dx: 0, dy: 0 });
   };
+  /**
+   * تابع «move»: جابه‌جایی.
+   * ورودی: e: RPointerEvent.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDrag.
+   */
   const move = (e: RPointerEvent) => {
     if (!start.current) return;
     setDrag({ id: start.current.el.id, dx: (e.clientX - start.current.x) / scale, dy: (e.clientY - start.current.y) / scale });
   };
+  /**
+   * تابع «up»: up.
+   * ورودی: e: RPointerEvent.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDrag.
+   */
   const up = (e: RPointerEvent) => {
     const s = start.current;
     start.current = null;
@@ -84,6 +135,11 @@ export function PageCanvas(p: CanvasProps) {
     if (Math.abs(dx) + Math.abs(dy) > 2 / scale) p.onMove?.(s.el, Math.round((s.el.x + dx) * 100) / 100, Math.round((s.el.y + dy) * 100) / 100);
   };
 
+  /**
+   * تابع «clickBg»: click پس‌زمینه.
+   * ورودی: e: RMouseEvent.
+   * خروجی: بدون مقدار.
+   */
   const clickBg = (e: RMouseEvent) => {
     if (mode === "comment" && p.onBackgroundClick) {
       const r = (e.currentTarget as Element).getBoundingClientRect();
@@ -93,6 +149,11 @@ export function PageCanvas(p: CanvasProps) {
       p.onSelect?.(null);
     }
   };
+  /**
+   * تابع «swallowClick»: swallow click.
+   * ورودی: e: RMouseEvent.
+   * خروجی: نتیجهٔ e.stopPropagation().
+   */
   const swallowClick = (e: RMouseEvent) => e.stopPropagation();
 
   return (
@@ -119,6 +180,12 @@ export function PageCanvas(p: CanvasProps) {
   );
 }
 
+/**
+ * کامپوننت React «Thumb»: بندانگشتی.
+ * ورودی‌ها (props): storeId، docId، page، rev، width=، active، onClick، label، mode.
+ * هوک‌های دیگر: usePreview.
+ * خروجی: JSX.
+ */
 export function Thumb({ storeId, docId, page, rev, width = 120, active, onClick, label, mode }: { storeId: string; docId: number; page: ScenePage; rev: number; width?: number; active?: boolean; onClick?: () => void; label?: string; mode?: string }) {
   const img = usePreview(designApi.previewUrl(storeId, docId, page.id, width * 2, rev, mode));
   const h = Math.min(220, Math.round((page.h / page.w) * width));
@@ -132,6 +199,12 @@ export function Thumb({ storeId, docId, page, rev, width = 120, active, onClick,
 
 // ───────────────────────────── چک‌لیست
 
+/**
+ * کامپوننت React «ChecksPanel»: پنلِ checks.
+ * ورودی‌ها (props): checks، title=.
+ * زیرکامپوننت‌ها: Icon.
+ * خروجی: JSX.
+ */
 export function ChecksPanel({ checks, title = "چک‌لیست" }: { checks: Check[]; title?: string }) {
   if (!checks.length) return null;
   return (
@@ -152,8 +225,18 @@ export function ChecksPanel({ checks, title = "چک‌لیست" }: { checks: Che
 
 // ───────────────────────────── انتخابِ محصول و تصویر
 
+/**
+ * کامپوننت React «ProductPicker»: انتخابگرِ محصول.
+ * ورودی‌ها (props): products، value، onChange، single.
+ * خروجی: JSX.
+ */
 export function ProductPicker({ products, value, onChange, single }: { products: ProductRow[]; value: number[]; onChange: (v: number[]) => void; single?: boolean }) {
   const set = new Set(value);
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: id: number.
+   * خروجی: نتیجهٔ onChange().
+   */
   const toggle = (id: number) => {
     if (single) return onChange([id]);
     const n = new Set(set);
@@ -175,6 +258,13 @@ export function ProductPicker({ products, value, onChange, single }: { products:
   );
 }
 
+/**
+ * کامپوننت React «ImagePicker»: انتخابگرِ تصویر.
+ * ورودی‌ها (props): storeId، products، value، onChange، hasLogo.
+ * هوک‌ها: useState×2، useEffect×1.
+ * زیرکامپوننت‌ها: Button.
+ * خروجی: JSX.
+ */
 export function ImagePicker({ storeId, products, value, onChange, hasLogo }: { storeId: string; products: ProductRow[]; value: string; onChange: (v: string) => void; hasLogo?: boolean }) {
   const [photos, setPhotos] = useState<{ id: number; title: string; thumb: string | null }[]>([]);
   const [open, setOpen] = useState(false);
@@ -206,13 +296,31 @@ export function ImagePicker({ storeId, products, value, onChange, hasLogo }: { s
 
 // ───────────────────────────── فرمِ مشخصهٔ صفحه/اسلاید
 
+/**
+ * تابع «toLines»: خطِ to.
+ * ورودی: v: unknown.
+ * خروجی: string.
+ */
 function toLines(v: unknown): string {
   return Array.isArray(v) ? v.map(String).join("\n") : "";
 }
 
+/**
+ * کامپوننت React «SpecForm»: فرمِ مشخصات.
+ * ورودی‌ها (props): defs، spec، ov، onPatch، storeId.
+ * هوک‌ها: useState×1، useEffect×1.
+ * زیرکامپوننت‌ها: Field، Input، TextArea، Select، ImagePicker، ProductPicker، Button، Icon.
+ * خروجی: JSX.
+ */
 export function SpecForm({ defs, spec, ov, onPatch, storeId }: { defs: FieldDef[]; spec: Record<string, any>; ov: Overview; onPatch: (patch: Record<string, unknown>) => void; storeId: string }) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   useEffect(() => setDrafts({}), [spec.id]);
+  /**
+   * تابع «commitText»: ثبتِ متن.
+   * ورودی: k: string، v: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDrafts.
+   */
   const commitText = (k: string, v: string) => {
     setDrafts((d) => {
       const n = { ...d };
@@ -278,6 +386,11 @@ export function SpecForm({ defs, spec, ov, onPatch, storeId }: { defs: FieldDef[
         }
         if (d.t === "imagelist") {
           const sel: string[] = Array.isArray(v) ? v : [];
+          /**
+           * تابع «flip»: flip.
+           * ورودی: ref: string.
+           * خروجی: نتیجهٔ onPatch().
+           */
           const flip = (ref: string) => onPatch({ [d.k]: sel.includes(ref) ? sel.filter((x) => x !== ref) : [...sel, ref].slice(0, 5) });
           return (
             <Field key={d.k} label={`${d.l} (تا ۵ تصویر؛ ترتیبِ انتخاب)`} wide>
@@ -307,6 +420,11 @@ export function SpecForm({ defs, spec, ov, onPatch, storeId }: { defs: FieldDef[
         }
         if (d.t === "objs") {
           const rows: Record<string, any>[] = Array.isArray(v) ? v : [];
+          /**
+           * تابع «setRow»: تنظیمِ ردیف.
+           * ورودی: i: number، patch: Record<string, unknown>.
+           * خروجی: نتیجهٔ onPatch().
+           */
           const setRow = (i: number, patch: Record<string, unknown>) => onPatch({ [d.k]: rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
           return (
             <div key={d.k} className="ds-objs ds-wide">
@@ -348,9 +466,22 @@ export function SpecForm({ defs, spec, ov, onPatch, storeId }: { defs: FieldDef[
 
 // ───────────────────────────── بازرسِ عنصر (متن، اندازه، رنگ، جا)
 
+/**
+ * کامپوننت React «ElementInspector»: element بازرس.
+ * ورودی‌ها (props): el، fonts، onSet، onClear، onRemove، hasOverride، storeId، ov.
+ * هوک‌ها: useState×1، useEffect×1.
+ * زیرکامپوننت‌ها: Field، Input، Badge، TextArea، Select، ColorField، ImagePicker، Button و 1 مورد
+ * دیگر.
+ * خروجی: JSX.
+ */
 export function ElementInspector({ el, fonts, onSet, onClear, onRemove, hasOverride, storeId, ov }: { el: El; fonts: FontRow[]; onSet: (patch: Record<string, unknown>) => void; onClear: () => void; onRemove: () => void; hasOverride: boolean; storeId: string; ov: Overview }) {
   const [text, setText] = useState(el.text ?? "");
   useEffect(() => setText(el.text ?? ""), [el.id, el.text]);
+  /**
+   * تابع «num»: عدد.
+   * ورودی: label: string، key: "x" | "y" | "w" | "h".
+   * خروجی: JSX.
+   */
   const num = (label: string, key: "x" | "y" | "w" | "h") => (
     <Field label={label}>
       <Input type="number" step="0.5" value={Math.round(el[key] * 100) / 100} onChange={(e) => onSet({ [key]: Number(e.target.value) })} />
@@ -405,6 +536,12 @@ export function ElementInspector({ el, fonts, onSet, onClear, onRemove, hasOverr
   );
 }
 
+/**
+ * کامپوننت React «AddElementMenu»: افزودنِ منوی element.
+ * ورودی‌ها (props): onAdd.
+ * زیرکامپوننت‌ها: Button.
+ * خروجی: JSX.
+ */
 export function AddElementMenu({ onAdd }: { onAdd: (el: Record<string, unknown>) => void }) {
   return (
     <div className="ds-row">
@@ -416,6 +553,13 @@ export function AddElementMenu({ onAdd }: { onAdd: (el: Record<string, unknown>)
   );
 }
 
+/**
+ * هوک React «useWidth»: width.
+ * ورودی: ref: { current: HTMLElement | null }، min = 280.
+ * خروجی: number.
+ * درونِ آن: useState، useEffect.
+ * اثر جانبی: تغییر state: setW؛ ساختن ResizeObserver.
+ */
 export function useWidth(ref: { current: HTMLElement | null }, min = 280): number {
   const [w, setW] = useState(600);
   useEffect(() => {
@@ -429,6 +573,12 @@ export function useWidth(ref: { current: HTMLElement | null }, min = 280): numbe
   return w;
 }
 
+/**
+ * هوک React «useStable»: stable.
+ * ورودی: v: T.
+ * خروجی: T.
+ * درونِ آن: useRef، useMemo.
+ */
 export function useStable<T>(v: T): T {
   const r = useRef(v);
   const s = JSON.stringify(v);

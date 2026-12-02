@@ -1,3 +1,11 @@
+/**
+ * «رنگ از فایل/عکسِ دیگر»: LUT و تطبیقِ رنگ.
+ * نمادهای اصلی: type ColorMode، default ColorToolsDialog().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/photo/api.ts،
+ * ../../designer/designer.css.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import { errorMessage } from "../../../../../api/client";
@@ -12,6 +20,13 @@ import "../../designer/designer.css";
  */
 export type ColorMode = "lut" | "match";
 
+/**
+ * کامپوننت React «ColorToolsDialog»: پنجرهٔ گفت‌وگوی ابزارِ رنگ.
+ * ورودی‌ها (props): storeId، mode، asset، assets، onClose، onOpenAsset، onNotice.
+ * هوک‌ها: useState×6، useRef×1، useEffect×1.
+ * اثر جانبی: ثبت شنونده (addEventListener)؛ حذف شنونده.
+ * خروجی: JSX.
+ */
 export default function ColorToolsDialog({ storeId, mode, asset, assets, onClose, onOpenAsset, onNotice }: {
   storeId: string; mode: ColorMode; asset: { id: number; title: string }; assets: Asset[];
   onClose: () => void; onOpenAsset: (a: Asset) => void; onNotice: (text: string, tone?: "info" | "bad") => void;
@@ -25,6 +40,11 @@ export default function ColorToolsDialog({ storeId, mode, asset, assets, onClose
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     root.current?.focus();
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !busy) {
         e.stopPropagation();
@@ -37,6 +57,11 @@ export default function ColorToolsDialog({ storeId, mode, asset, assets, onClose
 
   const others = assets.filter((a) => a.id !== asset.id).slice(0, 200);
   const ready = !busy && (mode === "lut" ? !!file : ref > 0);
+  /**
+   * تابع «run»: اجرای.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setErr.
+   */
   const run = async () => {
     if (!ready) return;
     setBusy(true);

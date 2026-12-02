@@ -1,3 +1,10 @@
+/**
+ * زبانه‌های «صدا و گوینده»: گوینده و کلونِ صدا.
+ * نمادهای اصلی: default VoiceTabs().
+ * وابسته به: components/Icon.tsx، features/panel/FlagsContext.tsx.
+ * استفاده می‌شود در: features/stores/StoreVoiceClonePage.tsx، features/stores/StoreVoicePage.tsx.
+ */
+
 import { NavLink } from "react-router-dom";
 
 import Icon from "../../components/Icon";

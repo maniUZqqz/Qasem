@@ -1,3 +1,11 @@
+/**
+ * نمای کلیِ شخصیتِ برند و وضعیتِ تکمیلِ آن.
+ * نمادهای اصلی: default OverviewPage().
+ * وابسته به: components/ui.tsx، features/brandchar/api.ts، features/brandchar/BrandCharLayout.tsx،
+ * features/brandchar/common.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { Fragment, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -6,6 +14,13 @@ import { NodeStatus, bcApi } from "./api";
 import { useBrandChar } from "./BrandCharLayout";
 import { Section, useNotice } from "./common";
 
+/**
+ * کامپوننت React «OverviewPage»: صفحهٔ نمای کلی.
+ * بدونِ props.
+ * هوک‌ها: useState×2، useEffect×1؛ هوک‌های دیگر: useBrandChar، useNotice.
+ * زیرکامپوننت‌ها: ErrorBox، Alert، Section، Badge، Link، Button، Spinner، Fragment.
+ * خروجی: JSX.
+ */
 export default function OverviewPage() {
   const { id, ov, sel, reload } = useBrandChar();
   const [node, setNode] = useState<NodeStatus | null>(null);
@@ -28,6 +43,11 @@ export default function OverviewPage() {
   ];
   const doneCount = steps.filter((s) => s.done).length;
 
+  /**
+   * تابع «quickPersona»: پرسونای سریع.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy.
+   */
   const quickPersona = async () => {
     setBusy("persona");
     try {
@@ -41,6 +61,11 @@ export default function OverviewPage() {
       setBusy(null);
     }
   };
+  /**
+   * تابع «quickCharacter»: شخصیتِ سریع.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy.
+   */
   const quickCharacter = async () => {
     setBusy("char");
     try {

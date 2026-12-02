@@ -1,3 +1,10 @@
+/**
+ * اتصالِ شبکه‌های اجتماعی (توکن نوین‌هاب، حساب‌ها، لینک‌ها) `/stores/{id}/connections/`.
+ * نمادهای اصلی: default ConnectionsPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/stores/StoreLayout.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -67,6 +74,12 @@ const INPUT_ID: Record<string, string> = {
   telegram_bot_token: "conn-telegram-token",
 };
 
+/**
+ * تابع «focusInput»: تمرکز رویِ ورودی.
+ * ورودی: field: string.
+ * خروجی: بدون مقدار.
+ * اثر جانبی: دسترسی به DOM.
+ */
 function focusInput(field: string) {
   const el = document.getElementById(INPUT_ID[field] ?? "");
   if (!el) return;
@@ -80,6 +93,15 @@ const WEBHOOK_LABEL: Record<string, string> = {
   whatsapp: "واتس‌اپ — در تنظیمات اپ Meta",
 };
 
+/**
+ * کامپوننت React «ConnectionsPage»: صفحهٔ connections.
+ * بدونِ props.
+ * هوک‌ها: useState×9، useCallback×1، useEffect×1؛ هوک‌های دیگر: useStore.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، PageHeader، Card، SectionTitle، Badge، Button، Alert و 3 مورد
+ * دیگر.
+ * اثر جانبی: فراخوانی GET /stores/{…}/connections/، PATCH /stores/{…}/connections/.
+ * خروجی: JSX.
+ */
 export default function ConnectionsPage() {
   const { storeId } = useStore();
   const [data, setData] = useState<Payload | null>(null);
@@ -92,6 +114,13 @@ export default function ConnectionsPage() {
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/connections/؛ تغییر state: setData، setAccounts، setLinks،
+   * setError.
+   * وابسته به: [storeId].
+   */
   const load = useCallback(async () => {
     try {
       const { data: body } = await api.get<Payload>(`/stores/${storeId}/connections/`);
@@ -110,6 +139,12 @@ export default function ConnectionsPage() {
 
   if (!data) return error ? <ErrorBox message={error} /> : <Spinner />;
 
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /stores/{…}/connections/؛ تغییر state: setSaving، setError، setData،
+   * setToken و 2 مورد دیگر.
+   */
   const save = async () => {
     setSaving(true);
     setError(null);
@@ -141,6 +176,12 @@ export default function ConnectionsPage() {
     }
   };
 
+  /**
+   * تابع «clearTelegramToken»: پاک‌سازیِ توکنِ تلگرام.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /stores/{…}/connections/؛ تغییر state: setSaving، setData، setSaved،
+   * setError.
+   */
   const clearTelegramToken = async () => {
     if (
       !window.confirm(
@@ -166,6 +207,12 @@ export default function ConnectionsPage() {
     }
   };
 
+  /**
+   * تابع «clearToken»: پاک‌سازیِ توکن.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /stores/{…}/connections/؛ تغییر state: setSaving، setData، setSaved،
+   * setError.
+   */
   const clearToken = async () => {
     if (
       !window.confirm(

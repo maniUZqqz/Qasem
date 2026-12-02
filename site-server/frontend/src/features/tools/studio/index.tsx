@@ -1,3 +1,12 @@
+/**
+ * مسیرهای سایت‌ساز زیرِ `/tools/studio/*` در قابِ پنل.
+ * نمادهای اصلی: default StudioRoutes().
+ * وابسته به: features/tools/studio/api.ts، features/tools/studio/common.tsx،
+ * features/tools/studio/AiHomePage.tsx، features/tools/studio/AiProposalPage.tsx،
+ * features/tools/studio/AiSettingsPage.tsx و 25 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 

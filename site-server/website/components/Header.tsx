@@ -1,3 +1,11 @@
+/**
+ * سربرگِ سایت (ناوبری، تغییرِ زبان/تم)؛ نامِ برند را سرور می‌دهد.
+ * نمادهای اصلی: default Header().
+ * وابسته به: lib/content.ts، lib/dict.ts، lib/i18n.ts، components/LocaleToggle.tsx،
+ * components/ThemeToggle.tsx.
+ * استفاده می‌شود در: app/[locale]/layout.tsx.
+ */
+
 "use client";
 
 import Link from "next/link";
@@ -30,6 +38,12 @@ export default function Header({ locale, name }: { locale: Locale; name?: string
   }, [path]);
   useEffect(() => {
     if (!open) return;
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setOpen.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };

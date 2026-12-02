@@ -1,9 +1,25 @@
+/**
+ * کارتِ مسیرهای ذخیره‌شدهٔ قلم (`SavedPath`).
+ * نمادهای اصلی: type SavedPath، default PathsCard().
+ * وابسته به: components/ui.tsx، features/content/photo/pro/pen.ts،
+ * features/content/photo/pro/types.ts.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { fa } from "../../../../components/ui";
 import { flattenPx } from "./pen";
 import type { ShapePath } from "./types";
 
+/**
+ * نوع داده «SavedPath».
+ * فیلدها (4): id، name، path، frameKey.
+ */
 export type SavedPath = { id: string; name: string; path: ShapePath; frameKey: string };
 
+/**
+ * ورودی‌های (props) کامپوننت «PathsCard».
+ * فیلدها (8): paths، aspect، penPoints، onSave، onLoad، onSelect، onDelete، onChannels.
+ */
 type Props = {
   paths: SavedPath[];
   /** پهنا ÷ ارتفاعِ بوم (برای بندانگشتی) */

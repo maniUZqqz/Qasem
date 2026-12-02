@@ -1,3 +1,13 @@
+/**
+ * کارتِ «دانلودِ خودکارِ مدل‌ها»: مدل‌های موردنیازِ قابلیت‌های روشنِ پنل خودشان روی سرورِ پردازش
+ * می‌آیند (`/compute/models/auto/`).
+ * نمادهای اصلی: default AutoModelsCard().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx،
+ * features/tools/compute/nodeModels.ts.
+ * استفاده می‌شود در: features/tools/compute/ModelsPage.tsx،
+ * frontend/tests/compute-models-render.test.tsx.
+ */
+
 import { useState } from "react";
 
 import { api, errorMessage } from "../../../api/client";
@@ -15,6 +25,12 @@ export default function AutoModelsCard({ auto, onChanged }: { auto: AutoSettings
   const [error, setError] = useState<string | null>(null);
   const [reserve, setReserve] = useState<string>(String(auto.reserve_gb));
 
+  /**
+   * تابع «save»: ذخیره.
+   * ورودی: patch: Record<string, unknown>.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/models/auto/؛ تغییر state: setBusy، setError.
+   */
   const save = async (patch: Record<string, unknown>) => {
     setBusy(true);
     setError(null);

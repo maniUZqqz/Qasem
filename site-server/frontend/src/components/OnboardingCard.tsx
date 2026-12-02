@@ -1,3 +1,10 @@
+/**
+ * کارتِ چک‌لیستِ شروعِ کار برای فروشگاهِ تازه (`/stores/{id}/onboarding/`).
+ * نمادهای اصلی: default OnboardingCard().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx.
+ * استفاده می‌شود در: features/stores/StoreProductsPage.tsx.
+ */
+
 import { useEffect, useState } from "react";
 
 import { api } from "../api/client";

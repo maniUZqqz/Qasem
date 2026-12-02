@@ -1,3 +1,15 @@
+/**
+ * اجزای مشترکِ پیام‌رسانی: نشانِ وضعیتِ قلم/کمپین/حالت، `Ltr`، `Flash`.
+ * نمادهای اصلی: ItemStatusBadge()، CampaignStateBadge()، ModeBadge()، Ltr()، Flash()، CapMeter()،
+ * EmergencyStopButton()، SendingBanners().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/components/Modal.tsx، features/growth/outreach/api.ts و 2 فایل دیگر.
+ * استفاده می‌شود در: features/growth/components/discovery/AutoDiscovery.tsx،
+ * features/growth/components/discovery/ProviderDialog.tsx،
+ * features/growth/components/outreach/AiWriterPanel.tsx،
+ * features/growth/components/outreach/ChannelBits.tsx و 14 فایل دیگر.
+ */
+
 import { ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -20,11 +32,23 @@ export function ItemStatusBadge({ status, label }: { status: string; label?: str
   );
 }
 
+/**
+ * کامپوننت React «CampaignStateBadge»: نشانِ وضعیتِ کمپین.
+ * ورودی‌ها (props): status، label.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 export function CampaignStateBadge({ status, label }: { status: string; label?: string }) {
   const info = campaignState(status);
   return <Badge tone={info.tone}>{label || info.label}</Badge>;
 }
 
+/**
+ * کامپوننت React «ModeBadge»: نشانِ حالت.
+ * ورودی‌ها (props): mode.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 export function ModeBadge({ mode }: { mode: CampaignMode }) {
   return <Badge tone={mode === "auto" ? "brand" : "info"}>{MODE_LABEL[mode] ?? mode}</Badge>;
 }
@@ -78,6 +102,11 @@ export function CapMeter({ sent, cap }: { sent: number; cap: number }) {
 export function EmergencyStopButton({ stopped, onChanged, compact = false }: { stopped: boolean; onChanged: () => void; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const action = useAction();
+  /**
+   * تابع «confirm»: تأیید.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setOpen.
+   */
   const confirm = async () => {
     const done = await action.run(() => g.post("/settings/emergency-stop/", { stop: !stopped }));
     if (done !== undefined) {

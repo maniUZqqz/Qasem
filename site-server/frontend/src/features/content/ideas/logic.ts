@@ -1,3 +1,10 @@
+/**
+ * منطقِ خالصِ بانکِ ایده بدونِ شبکه: ارقام، جست‌وجو، تاریخِ جلالی.
+ * نمادهای اصلی: faDigits()، fold()، matches()، jalaliText().
+ * وابسته به: features/content/ideas/api.ts.
+ * استفاده می‌شود در: features/content/ideas/api.ts، frontend/tests/ideas-bank.test.ts.
+ */
+
 import type { Idea } from "./api";
 
 /** منطقِ خالصِ بانکِ ایده (بدونِ شبکه) — آزمون: tests/ideas-bank.test.ts */
@@ -22,6 +29,11 @@ export function fold(text: string): string {
     .trim();
 }
 
+/**
+ * تابع «matches»: تطابق.
+ * ورودی: i: Idea، q: string.
+ * خروجی: boolean.
+ */
 export function matches(i: Idea, q: string): boolean {
   const words = fold(q).split(" ").filter(Boolean);
   if (!words.length) return true;

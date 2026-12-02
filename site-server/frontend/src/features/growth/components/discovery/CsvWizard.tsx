@@ -1,3 +1,11 @@
+/**
+ * ویزاردِ چهارگامهٔ ورودِ CSV؛ گامِ ۴ پیشرفتِ زندهٔ کار و گزارش.
+ * نمادهای اصلی: default CsvWizard().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/MetaContext.tsx، features/growth/types.ts و 4 فایل دیگر.
+ * استفاده می‌شود در: features/growth/pages/DiscoveryPage.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import Icon from "../../../../components/Icon";
@@ -13,6 +21,12 @@ import JobPanel from "./JobPanel";
 const IDENTIFYING = ["business_name", "website", "instagram", "phone", "email"];
 const STEPS = ["آپلودِ فایل", "وصل کردنِ ستون‌ها", "تأیید", "ورود و گزارش"];
 
+/**
+ * کامپوننت React «Stepper»: stepper.
+ * ورودی‌ها (props): current.
+ * زیرکامپوننت‌ها: Icon.
+ * خروجی: JSX.
+ */
 function Stepper({ current }: { current: number }) {
   return (
     <ol className="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="csv-stepper" aria-label="مراحلِ ورود">
@@ -56,8 +70,20 @@ export default function CsvWizard({ jobId, onJobChange }: { jobId: number | null
   const [startError, setStartError] = useState<string | null>(null);
   const seq = useRef(0);
 
+  /**
+   * تابع «patch»: اصلاح.
+   * ورودی: p: Partial<MappingState>.
+   * خروجی: نتیجهٔ setState().
+   * اثر جانبی: تغییر state: setState.
+   */
   const patch = (p: Partial<MappingState>) => setState((s) => ({ ...s, ...p }));
 
+  /**
+   * رویدادگردان «onUploaded»: رویدادِ uploaded.
+   * ورودی: u: CsvUpload.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setUpload، setState، setCheck، setCheckError و 1 مورد دیگر.
+   */
   const onUploaded = (u: CsvUpload) => {
     setUpload(u);
     setState((s) => ({ ...s, mapping: { ...u.suggested_mapping } }));
@@ -103,6 +129,11 @@ export default function CsvWizard({ jobId, onJobChange }: { jobId: number | null
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, upload, mappingKey]);
 
+  /**
+   * تابع «start»: شروع.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setStarting، setStartError.
+   */
   const start = async () => {
     if (!upload || starting) return;
     setStarting(true);
@@ -124,6 +155,11 @@ export default function CsvWizard({ jobId, onJobChange }: { jobId: number | null
     }
   };
 
+  /**
+   * تابع «fresh»: fresh.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setUpload، setCheck، setCheckError، setStep و 1 مورد دیگر.
+   */
   const fresh = () => {
     setUpload(null);
     setCheck(null);

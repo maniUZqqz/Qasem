@@ -1,3 +1,12 @@
+/**
+ * پنجره‌های هسته (تاریخچهٔ تغییرها و …) `CORE_PANELS`.
+ * نمادهای اصلی: CORE_PANELS.
+ * وابسته به: components/ui.tsx، features/content/video/registry/keymap.ts،
+ * features/content/video/registry/keystore.ts، features/content/video/registry/search.ts،
+ * features/content/video/registry/types.ts و 1 فایل دیگر.
+ * استفاده می‌شود در: features/content/video/registry/index.ts.
+ */
+
 import { useEffect, useMemo, useState } from "react";
 
 import { Badge, fa } from "../../../../components/ui";
@@ -45,6 +54,12 @@ function ShortcutEditor({ props }: PanelProps) {
   useEffect(() => {
     if (!capturing) return;
     setKeyCapture(true);
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setCapturing، setPending، setOverride.
+     */
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
@@ -110,6 +125,9 @@ function ShortcutEditor({ props }: PanelProps) {
   );
 }
 
+/**
+ * ثابت «CORE_PANELS»: پنلِ هسته — آرایه با 2 عنصر.
+ */
 export const CORE_PANELS: PanelDef[] = [
   { id: "history", title: "تاریخچهٔ تغییرها", size: "sm", Component: HistoryPanel },
   { id: "shortcuts", title: "ویرایشِ میان‌برها", size: "lg", Component: ShortcutEditor },

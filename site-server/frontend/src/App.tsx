@@ -1,3 +1,12 @@
+/**
+ * ریشهٔ پنل: مسیرهای react-router (همهٔ صفحه‌ها)، `AuthProvider`، `FlagsProvider` و گیتِ صفحه‌ها
+ * (`PageGate`)؛ صفحه‌های سنگین با `lazyPage` تنبل بار می‌شوند.
+ * نمادهای اصلی: default App().
+ * وابسته به: components/Layout.tsx، components/lazyPage.tsx، components/VersionBadge.tsx،
+ * features/changelog/ChangelogPage.tsx، features/auth/AuthContext.tsx و 91 فایل دیگر.
+ * استفاده می‌شود در: main.tsx.
+ */
+
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 
 import Layout from "./components/Layout";

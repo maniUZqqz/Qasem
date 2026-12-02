@@ -19,10 +19,13 @@ PERSONA = {"archetype": "sage", "secondary": "everyman", "tone": {"humor": 30, "
 
 
 class H(BaseHTTPRequestHandler):
+    """کنترل‌کنندهٔ HTTP ِ Ollama ی ساختگی: /api/tags، /api/ps، /api/version، /api/generate و /api/chat."""
     def log_message(self, *a):
+        """لاگِ درخواست‌ها را خاموش می‌کند."""
         pass
 
     def _send(self, obj, code=200):
+        """پاسخِ JSON با کدِ وضعیت و هدرهای لازم می‌فرستد."""
         data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
@@ -31,6 +34,7 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        """پاسخِ GET: فهرستِ مدل‌های مالک، مدل‌های بارشده (خالی) و نسخه."""
         if self.path.startswith("/api/tags"):
             return self._send({"models": [{"name": m, "size": 1} for m in MODELS]})
         if self.path.startswith("/api/ps"):
@@ -40,6 +44,9 @@ class H(BaseHTTPRequestHandler):
         return self._send({"error": "not found"}, 404)
 
     def do_POST(self):
+        """پاسخِ قالبیِ JSON (شخصیتِ SIM) برای generate/chat به‌صورت NDJSON؛ هرگز چیزی شبیهِ پاسخِ واقعیِ مدل
+        نمی‌سازد.
+        """
         n = int(self.headers.get("Content-Length") or 0)
         body = json.loads(self.rfile.read(n) or b"{}")
         text = json.dumps(PERSONA, ensure_ascii=False)

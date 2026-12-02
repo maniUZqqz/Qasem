@@ -1,5 +1,10 @@
 #!/usr/bin/env node
 /**
+ * اسکریپتِ ساخت: اگر JavaScriptِ ارسالی به بازدیدکننده نشانیِ loopback داشت بیلد را رد می‌کند.
+ * اسکریپتِ مستقل؛ از خطِ فرمان یا مرحلهٔ ساخت اجرا می‌شود.
+ */
+
+/**
  * Fails the build when the JavaScript that is sent to visitors contains a
  * loopback address.
  *
@@ -22,6 +27,11 @@ if (dirs.length === 0) dirs.push(".next/static");
 // code are not URLs and are not flagged.)
 const LOOPBACK = /https?:\/\/(?:127\.0\.0\.1|localhost|0\.0\.0\.0|\[::1\])(?::\d+)?/g;
 
+/**
+ * تابع «walk»: walk.
+ * ورودی: dir.
+ * خروجی: بدون مقدار.
+ */
 function* walk(dir) {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name);

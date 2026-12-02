@@ -1,4 +1,10 @@
 /**
+ * نگهداریِ موقتِ کدِ معرفی/تخفیفِ آمده از پیوند تا هنگامِ ساختنِ فروشگاه.
+ * نمادهای اصلی: readCodeFromUrl()، setPendingCode()، getPendingCode()، clearPendingCode().
+ * استفاده می‌شود در: features/auth/RegisterPage.tsx، features/stores/DashboardPage.tsx.
+ */
+
+/**
  * Carries a referral / discount code from the link through to store creation.
  *
  * The server side of this was complete: `POST /stores/` already accepts `code`
@@ -29,6 +35,12 @@ export function readCodeFromUrl(search: string): string | null {
   return LOOKS_LIKE_CODE.test(code) ? code.toUpperCase() : null;
 }
 
+/**
+ * تابع «setPendingCode»: تنظیمِ کدِ در انتظار.
+ * ورودی: code: string.
+ * خروجی: void.
+ * اثر جانبی: sessionStorage.نوشتن.
+ */
 export function setPendingCode(code: string): void {
   try {
     sessionStorage.setItem(KEY, code);
@@ -37,6 +49,11 @@ export function setPendingCode(code: string): void {
   }
 }
 
+/**
+ * تابع «getPendingCode»: دریافتِ کدِ در انتظار.
+ * خروجی: string | null.
+ * اثر جانبی: sessionStorage.خواندن.
+ */
 export function getPendingCode(): string | null {
   try {
     return sessionStorage.getItem(KEY);
@@ -45,6 +62,11 @@ export function getPendingCode(): string | null {
   }
 }
 
+/**
+ * تابع «clearPendingCode»: پاک‌سازیِ کدِ در انتظار.
+ * خروجی: void.
+ * اثر جانبی: sessionStorage.حذف.
+ */
 export function clearPendingCode(): void {
   try {
     sessionStorage.removeItem(KEY);

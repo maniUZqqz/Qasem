@@ -1,5 +1,17 @@
+/**
+ * لایهٔ ناحیهٔ امنِ شبکه‌های اجتماعی روی مانیتور.
+ * نمادهای اصلی: default SafeZoneLayer().
+ * وابسته به: features/content/video/manual/SafeZones.ts.
+ * استفاده می‌شود در: features/content/video/manual/Monitor.tsx.
+ */
+
 import { SAFE_GENERAL, SafeZone } from "./SafeZones";
 
+/**
+ * تابع «pct»: درصد.
+ * ورودی: f: number.
+ * خروجی: string.
+ */
 const pct = (f: number) => `${(Math.max(0, Math.min(1, f)) * 100).toFixed(2)}%`;
 
 /**

@@ -1,3 +1,11 @@
+/**
+ * خانهٔ هوشِ مصنوعیِ هر پروژهٔ سایت‌ساز: ساختِ فرانت، دستیارِ مدل و فهرستِ پیشنهادها.
+ * نمادهای اصلی: default AiHomePage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/studio/api.ts،
+ * features/tools/studio/common.tsx، features/tools/studio/DesignPicker.tsx و 2 فایل دیگر.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -38,6 +46,13 @@ export default function AiHomePage() {
   if (!data) return <Loading error={error} />;
   const ready = data.cfg.is_ready;
 
+  /**
+   * تابع «send»: ارسال.
+   * ورودی: act: "frontend" | "models"، e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/ai/؛ تغییر state: setBusy، setFormError؛ ناوبری
+   * (navigate).
+   */
   async function send(act: "frontend" | "models", e: FormEvent) {
     e.preventDefault();
     setBusy(act);
@@ -211,6 +226,11 @@ export default function AiHomePage() {
   );
 }
 
+/**
+ * کامپوننت React «AiCard»: کارتِ هوش مصنوعی.
+ * ورودی‌ها (props): children.
+ * خروجی: JSX.
+ */
 function AiCard({ children }: { children: ReactNode }) {
   return (
     <div

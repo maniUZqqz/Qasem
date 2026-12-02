@@ -1,3 +1,11 @@
+/**
+ * انتخابِ گوینده/روایتِ ویدیوهای فروشگاه (صدای MOSS، صدای کلون‌شدهٔ فروشگاه، …) داخلِ سازندهٔ ویدیو.
+ * نمادهای اصلی: NarratorPicker()، default VideoSoundPanel().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، hooks/useJobRunner.ts، types.ts
+ * و 2 فایل دیگر.
+ * استفاده می‌شود در: features/content/VideoStudioPanel.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -40,6 +48,12 @@ export function NarratorPicker({
   const first = voice.speakers[lang].speakers[0];
   const moss = voice.moss;
 
+  /**
+   * تابع «choose»: انتخاب.
+   * ورودی: next: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /stores/{…}/voice/؛ تغییر state: setSaving، setError، setChanged.
+   */
   const choose = async (next: string) => {
     const [kind, id] = next.split(":");
     const profile = { ...p, cloned_voice: null as number | null, preset: "" };
@@ -146,6 +160,11 @@ const AMBIENCE_LEVELS = [
   { value: -25, label: "واضح‌تر" },
 ];
 
+/**
+ * تابع «nearest»: نزدیک‌ترین.
+ * ورودی: levels: { value: number }[]، v: number.
+ * خروجی: مقدارِ levels.reduce((b, l) => (Math….
+ */
 function nearest(levels: { value: number }[], v: number) {
   return levels.reduce((b, l) => (Math.abs(l.value - v) < Math.abs(b.value - v) ? l : b)).value;
 }
@@ -170,6 +189,12 @@ export default function VideoSoundPanel({ storeId, scriptId }: { storeId: string
   const [busy, setBusy] = useState(false);
   const url = `/stores/${storeId}/video-scripts/${scriptId}/sound-mix/`;
 
+  /**
+   * تابعِ پایدار (useCallback) «loadState»: بارگذاریِ وضعیت.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET (نشانی پویا)؛ تغییر state: setState، setMusicLevel، setBedLevel، setError.
+   * وابسته به: [url].
+   */
   const loadState = useCallback(async () => {
     try {
       const { data } = await api.get<SoundState>(url);
@@ -181,6 +206,12 @@ export default function VideoSoundPanel({ storeId, scriptId }: { storeId: string
     }
   }, [url]);
 
+  /**
+   * تابعِ پایدار (useCallback) «loadAssets»: بارگذاریِ دارایی.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setMusic، setBeds، setError.
+   * وابسته به: [storeId].
+   */
   const loadAssets = useCallback(async () => {
     try {
       const [m, s] = await Promise.all([listAssets(storeId, { kind: "MUSIC" }), listAssets(storeId, { kind: "SFX" })]);
@@ -199,6 +230,13 @@ export default function VideoSoundPanel({ storeId, scriptId }: { storeId: string
     loadOverview(storeId).then(setOverview).catch(() => setOverview(null));
   }, [storeId, loadState, loadAssets]);
 
+  /**
+   * تابعِ پایدار (useCallback) «created»: created.
+   * ورودی: a: AudioAsset.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setMusicId، setBedId.
+   * وابسته به: [loadAssets].
+   */
   const created = useCallback(
     (a: AudioAsset) => {
       if (a.status !== "READY") return;
@@ -209,6 +247,11 @@ export default function VideoSoundPanel({ storeId, scriptId }: { storeId: string
     [loadAssets],
   );
 
+  /**
+   * تابع «mix»: ترکیب.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST (نشانی پویا)؛ تغییر state: setBusy، setError، setState.
+   */
   const mix = async () => {
     setBusy(true);
     setError(null);

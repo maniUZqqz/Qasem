@@ -1,3 +1,12 @@
+/**
+ * نمودارهای سبکِ SVG (میله‌ای روزانه، کاشیِ آمار، رنگِ سری‌ها).
+ * نمادهای اصلی: type Series، seriesColor()، StatTile()، type Point، DailyBarChart()، ChartTable()،
+ * StatRow().
+ * وابسته به: components/Icon.tsx، components/ui.tsx.
+ * استفاده می‌شود در: features/admin/CrmPage.tsx، features/admin/MarketingReportPage.tsx،
+ * features/analytics/AnalyticsPage.tsx، features/campaigns/PerformancePage.tsx و 3 فایل دیگر.
+ */
+
 import { ReactNode, useId, useState } from "react";
 
 import Icon from "./Icon";
@@ -48,9 +57,19 @@ export function seriesColor(series: Series): string {
   return dark ? PALETTE[series].dark : PALETTE[series].light;
 }
 
+/**
+ * تابع «faDate»: تاریخِ فارسی.
+ * ورودی: iso: string.
+ * خروجی: نتیجهٔ new Date(iso).toLocaleDateStr…().
+ */
 const faDate = (iso: string) =>
   new Date(iso).toLocaleDateString("fa-IR", { month: "short", day: "numeric" });
 
+/**
+ * تابع «faNum»: عددِ فارسی.
+ * ورودی: n: number.
+ * خروجی: نتیجهٔ n.toLocaleString().
+ */
 const faNum = (n: number) => n.toLocaleString("fa-IR");
 
 /* ------------------------------------------------------------------ کاشی */

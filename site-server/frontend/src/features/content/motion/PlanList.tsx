@@ -1,9 +1,21 @@
+/**
+ * طرح‌های ذخیره‌شدهٔ فروشگاه: بازکردن، حذف، طرحِ تازه.
+ * نمادهای اصلی: default PlanList().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/content/motion/api.ts.
+ * استفاده می‌شود در: features/content/motion/MotionStudioPage.tsx.
+ */
+
 import { useState } from "react";
 
 import Icon from "../../../components/Icon";
 import { Badge, Button, Card, SectionTitle, fa } from "../../../components/ui";
 import { PlanRow } from "./api";
 
+/**
+ * تابع «when»: when.
+ * ورودی: iso: string.
+ * خروجی: string.
+ */
 function when(iso: string): string {
   try {
     return new Date(iso).toLocaleString("fa-IR", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });

@@ -19,11 +19,13 @@ results = []
 
 
 def check(name, ok, detail=""):
+    """یک بررسی را (نام، موفق؟، جزئیات) ثبت و PASS/FAIL چاپ می‌کند."""
     results.append((name, bool(ok), detail))
     print(("PASS " if ok else "FAIL ") + name + ((" | " + str(detail)) if detail else ""), flush=True)
 
 
 def main():
+    """زبانهٔ روندهای بازار را در عرضِ ۱۴۴۰ و ۳۹۰ باز می‌کند و نوار، چیپ‌ها، سرریزِ افقی و خطای کنسول را می‌سنجد."""
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chromium")
         try:

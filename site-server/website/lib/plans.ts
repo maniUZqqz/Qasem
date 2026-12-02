@@ -1,4 +1,12 @@
 /**
+ * دریافتِ پلن‌ها از بک‌اند و قالبِ تومان (`getPlans`، `toman`).
+ * نمادهای اصلی: type Plan، getPlans()، toman()، fa()، num()، money().
+ * وابسته به: lib/apiBase.ts.
+ * استفاده می‌شود در: app/[locale]/blog/[slug]/page.tsx، app/[locale]/blog/category/[slug]/page.tsx،
+ * app/[locale]/blog/page.tsx، app/[locale]/blog/tag/[tag]/page.tsx و 3 فایل دیگر.
+ */
+
+/**
  * Prices come from the running backend, never from a constant in this repo.
  *
  * A price on the marketing page that the backend does not enforce is how a
@@ -8,6 +16,11 @@
  */
 import { internalApiBase } from "./apiBase";
 
+/**
+ * نوع داده «Plan».
+ * فیلدها (14): id، slug، name، description، price_toman، video_seconds، images، captions،
+ * max_products، allows_publishing، allows_sales_agent، is_trial و 2 مورد دیگر.
+ */
 export type Plan = {
   id: number;
   slug: string;
@@ -50,6 +63,11 @@ const FALLBACK: Plan[] = [
   },
 ];
 
+/**
+ * تابع «getPlans»: دریافتِ plans.
+ * خروجی: Promise ⇐ Promise<{ plans: Plan[]; live: boolean }>.
+ * اثر جانبی: فراخوانی fetch {…}/api/v1/plans/؛ خطا پرتاب می‌کند (throw).
+ */
 export async function getPlans(): Promise<{ plans: Plan[]; live: boolean }> {
   const base = internalApiBase();
   try {
@@ -73,6 +91,11 @@ export function toman(value: number): string {
   return value.toLocaleString("fa-IR").replace(/,/g, "٬");
 }
 
+/**
+ * تابع «fa»: فارسی.
+ * ورودی: value: number | string.
+ * خروجی: string.
+ */
 export function fa(value: number | string): string {
   return String(value).replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
 }

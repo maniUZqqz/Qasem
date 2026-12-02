@@ -1,3 +1,11 @@
+/**
+ * بازرسِ ویرایشگرِ آزاد برای شیء/کلید/…
+ * نمادهای اصلی: type Ed، default SceneInspector().
+ * وابسته به: components/ui.tsx، features/tools/up3d/api.ts، features/tools/up3d/editor/fields.tsx،
+ * features/tools/up3d/editor/model.ts، features/tools/up3d/editor/LookPanel.tsx و 5 فایل دیگر.
+ * استفاده می‌شود در: features/tools/up3d/scene/SceneEditorPage.tsx.
+ */
+
 import { ReactNode } from "react";
 
 import { Button, Field, Select } from "../../../../components/ui";
@@ -47,6 +55,12 @@ export type Ed = {
 
 const AX = ["X ⟷", "Y ↕ عمق", "Z ↑"];
 
+/**
+ * کامپوننت React «Vec»: vec.
+ * ورودی‌ها (props): label، value، step، onCommit، disabled، hints=.
+ * زیرکامپوننت‌ها: DraftNumber.
+ * خروجی: JSX.
+ */
 function Vec({ label: lbl, value, step, onCommit, disabled, hints = AX }: { label: string; value: Vec3; step: number; onCommit: (v: Vec3) => void; disabled?: boolean[]; hints?: string[] }) {
   return (
     <div className="u3e-vec">
@@ -71,6 +85,11 @@ function Vec({ label: lbl, value, step, onCommit, disabled, hints = AX }: { labe
   );
 }
 
+/**
+ * کامپوننت React «Sec»: sec.
+ * ورودی‌ها (props): title، children، extra.
+ * خروجی: JSX.
+ */
 function Sec({ title, children, extra }: { title: string; children: ReactNode; extra?: ReactNode }) {
   return (
     <section className="u3e-sec">
@@ -83,6 +102,13 @@ function Sec({ title, children, extra }: { title: string; children: ReactNode; e
   );
 }
 
+/**
+ * کامپوننت React «PreviewLine»: پیش‌نمایشِ خط.
+ * ورودی‌ها (props): kind، id.
+ * هوک‌های دیگر: usePreview.
+ * زیرکامپوننت‌ها: Button.
+ * خروجی: JSX.
+ */
 function PreviewLine({ kind, id }: { kind: PreviewKind; id: string }) {
   const p = usePreview(kind, id);
   const text: Record<string, string> = {
@@ -108,6 +134,12 @@ function PreviewLine({ kind, id }: { kind: PreviewKind; id: string }) {
 
 // ───────────────────────── جا و کلیدهای یک شیء
 
+/**
+ * کامپوننت React «TransformSec»: تبدیلِ sec.
+ * ورودی‌ها (props): ed، objRef.
+ * زیرکامپوننت‌ها: Sec، Vec، Field، DraftNumber، KeysList.
+ * خروجی: JSX.
+ */
 function TransformSec({ ed, objRef: ref }: { ed: Ed; objRef: ObjRef }) {
   const { cat, doc, t, change } = ed;
   const tr = transformOf(doc, cat, ref, t);
@@ -115,6 +147,11 @@ function TransformSec({ ed, objRef: ref }: { ed: Ed; objRef: ObjRef }) {
   const keyed = keys.length > 0;
   const actor = ref.kind === "actor";
   const light = ref.kind === "light";
+  /**
+   * تابع «write»: نوشتن.
+   * ورودی: next: Transform.
+   * خروجی: نتیجهٔ change().
+   */
   const write = (next: Transform) => change((d) => void writeTransform(d, cat, ref, next, t));
   const uniform = Math.abs(tr.scale[0] - tr.scale[1]) < 1e-6 && Math.abs(tr.scale[1] - tr.scale[2]) < 1e-6;
   return (
@@ -143,6 +180,12 @@ function TransformSec({ ed, objRef: ref }: { ed: Ed; objRef: ObjRef }) {
   );
 }
 
+/**
+ * کامپوننت React «KeysList»: فهرستِ کلید.
+ * ورودی‌ها (props): ed، refObj.
+ * زیرکامپوننت‌ها: Button.
+ * خروجی: JSX.
+ */
 function KeysList({ ed, refObj }: { ed: Ed; refObj: ObjRef }) {
   const { doc, cat, t, change, setSel, seek } = ed;
   const keys = keysOf(doc, refObj);
@@ -190,12 +233,23 @@ function KeysList({ ed, refObj }: { ed: Ed; refObj: ObjRef }) {
 
 // ───────────────────────── کلید
 
+/**
+ * کامپوننت React «KeyPanel»: پنلِ کلید.
+ * ورودی‌ها (props): ed، refObj، t0.
+ * زیرکامپوننت‌ها: Sec، Field، DraftNumber، Select، Vec، Button.
+ * خروجی: JSX.
+ */
 function KeyPanel({ ed, refObj, t0 }: { ed: Ed; refObj: ObjRef; t0: number }) {
   const { doc, cat, change, setSel, seek } = ed;
   const keys = keysOf(doc, refObj);
   const i = findKey(keys, t0);
   const k: KeyFrame | undefined = keys[i];
   if (!k) return <p className="u3e-hint">کلید پیدا نشد.</p>;
+  /**
+   * تابع «upd»: upd.
+   * ورودی: fn: (k: KeyFrame) => void.
+   * خروجی: نتیجهٔ change().
+   */
   const upd = (fn: (k: KeyFrame) => void) =>
     change((d) => {
       const kk = keysOf(d, refObj)[findKey(keysOf(d, refObj), t0)];
@@ -271,6 +325,12 @@ function KeyPanel({ ed, refObj, t0 }: { ed: Ed; refObj: ObjRef; t0: number }) {
 
 // ───────────────────────── اشیا
 
+/**
+ * کامپوننت React «EnvPanel»: پنلِ محیط.
+ * ورودی‌ها (props): ed.
+ * زیرکامپوننت‌ها: Sec، Select، PreviewLine، ParamInputs، LookPanel، Field، DraftNumber.
+ * خروجی: JSX.
+ */
 function EnvPanel({ ed }: { ed: Ed }) {
   const { cat, doc, change } = ed;
   const env = byId(cat, "environment", doc.environment.id);
@@ -337,12 +397,23 @@ function EnvPanel({ ed }: { ed: Ed }) {
   );
 }
 
+/**
+ * کامپوننت React «ActorPanel»: پنلِ بازیگر.
+ * ورودی‌ها (props): ed، a.
+ * زیرکامپوننت‌ها: Sec، Field، DraftInput، Select، PreviewLine، ParamInputs، TransformSec، Button.
+ * خروجی: JSX.
+ */
 function ActorPanel({ ed, a }: { ed: Ed; a: Actor }) {
   const { cat, doc, change } = ed;
   const ref: ObjRef = { kind: "actor", id: a.id };
   const ch = byId(cat, "character", a.character);
   const env = byId(cat, "environment", doc.environment.id);
   const mine = doc.actions.filter((x) => x.actor === a.id);
+  /**
+   * تابع «upd»: upd.
+   * ورودی: fn: (x: Actor) => void.
+   * خروجی: نتیجهٔ change().
+   */
   const upd = (fn: (x: Actor) => void) => change((d) => { const x = d.actors.find((y) => y.id === a.id); if (x) fn(x); });
   return (
     <>
@@ -391,11 +462,22 @@ function ActorPanel({ ed, a }: { ed: Ed; a: Actor }) {
   );
 }
 
+/**
+ * کامپوننت React «ProductPanel»: پنلِ محصول.
+ * ورودی‌ها (props): ed، p، prop.
+ * زیرکامپوننت‌ها: Sec، Field، DraftInput، Select، PreviewLine، TransformSec، ParamInputs.
+ * خروجی: JSX.
+ */
 function ProductPanel({ ed, p, prop }: { ed: Ed; p: ProductRef | PropRef; prop: boolean }) {
   const { cat, doc, change } = ed;
   const ref: ObjRef = { kind: prop ? "prop" : "product", id: p.id };
   const pa = byId(cat, "product", p.asset);
   const env = byId(cat, "environment", doc.environment.id);
+  /**
+   * تابع «upd»: upd.
+   * ورودی: fn: (x: ProductRef | PropRef) => void.
+   * خروجی: نتیجهٔ change().
+   */
   const upd = (fn: (x: ProductRef | PropRef) => void) =>
     change((d) => {
       const list: (ProductRef | PropRef)[] = prop ? d.props || [] : d.products;
@@ -461,9 +543,20 @@ function ProductPanel({ ed, p, prop }: { ed: Ed; p: ProductRef | PropRef; prop: 
   );
 }
 
+/**
+ * کامپوننت React «LightPanel»: پنلِ نور.
+ * ورودی‌ها (props): ed، l.
+ * زیرکامپوننت‌ها: Sec، Field، Select، DraftNumber، TransformSec.
+ * خروجی: JSX.
+ */
 function LightPanel({ ed, l }: { ed: Ed; l: LightRef }) {
   const { change } = ed;
   const ref: ObjRef = { kind: "light", id: l.id };
+  /**
+   * تابع «upd»: upd.
+   * ورودی: fn: (x: LightRef) => void.
+   * خروجی: نتیجهٔ change().
+   */
   const upd = (fn: (x: LightRef) => void) => change((d) => { const x = (d.lights || []).find((y) => y.id === l.id); if (x) fn(x); });
   return (
     <>
@@ -507,12 +600,23 @@ function LightPanel({ ed, l }: { ed: Ed; l: LightRef }) {
   );
 }
 
+/**
+ * کامپوننت React «CameraPanel»: پنلِ دوربین.
+ * ورودی‌ها (props): ed، id.
+ * زیرکامپوننت‌ها: Sec، Field، DraftInput، DraftNumber، KeysList.
+ * خروجی: JSX.
+ */
 function CameraPanel({ ed, id }: { ed: Ed; id: string }) {
   const { doc, change } = ed;
   const c = (doc.cameras || []).find((x) => x.id === id);
   if (!c) return null;
   const ref: ObjRef = { kind: "camera", id };
   const shots = doc.shots.filter((s) => s.camera === id);
+  /**
+   * تابع «upd»: upd.
+   * ورودی: fn: (x: NonNullable<SceneDoc["cameras….
+   * خروجی: نتیجهٔ change().
+   */
   const upd = (fn: (x: NonNullable<SceneDoc["cameras"]>[number]) => void) => change((d) => { const x = (d.cameras || []).find((y) => y.id === id); if (x) fn(x); });
   return (
     <>
@@ -548,12 +652,23 @@ function CameraPanel({ ed, id }: { ed: Ed; id: string }) {
 
 // ───────────────────────── قطعه‌های خطِ زمان
 
+/**
+ * کامپوننت React «ActionPanel»: پنلِ اقدام.
+ * ورودی‌ها (props): ed، id.
+ * زیرکامپوننت‌ها: Sec، Field، Select، DraftNumber، ParamInputs، Button.
+ * خروجی: JSX.
+ */
 function ActionPanel({ ed, id }: { ed: Ed; id: string }) {
   const { cat, doc, change } = ed;
   const it = doc.actions.find((x) => x.id === id);
   if (!it) return <p className="u3e-hint">قطعه پیدا نشد.</p>;
   const m = byId(cat, "motion", it.motion);
   const clip = m?.source?.type === "clip";
+  /**
+   * تابع «upd»: upd.
+   * ورودی: fn: (x: Item) => void.
+   * خروجی: نتیجهٔ change().
+   */
   const upd = (fn: (x: Item) => void) => change((d) => { const x = d.actions.find((y) => y.id === id); if (x) fn(x); });
   const productSpec = Object.fromEntries(
     Object.entries(m?.params || {}).map(([k, s]) =>
@@ -611,10 +726,21 @@ function ActionPanel({ ed, id }: { ed: Ed; id: string }) {
   );
 }
 
+/**
+ * کامپوننت React «ShotPanel»: پنلِ نما.
+ * ورودی‌ها (props): ed، id.
+ * زیرکامپوننت‌ها: Sec، Field، Select، DraftNumber، Button.
+ * خروجی: JSX.
+ */
 function ShotPanel({ ed, id }: { ed: Ed; id: string }) {
   const { cat, doc, change } = ed;
   const it = doc.shots.find((x) => x.id === id);
   if (!it) return <p className="u3e-hint">شات پیدا نشد.</p>;
+  /**
+   * تابع «upd»: upd.
+   * ورودی: fn: (x: Item) => void.
+   * خروجی: نتیجهٔ change().
+   */
   const upd = (fn: (x: Item) => void) => change((d) => { const x = d.shots.find((y) => y.id === id); if (x) fn(x); });
   const sa = byId(cat, "shot", it.shot);
   const cams = doc.cameras || [];
@@ -704,6 +830,13 @@ function ShotPanel({ ed, id }: { ed: Ed; id: string }) {
   );
 }
 
+/**
+ * کامپوننت React «SceneInspector»: بازرسِ صحنه.
+ * ورودی‌ها (props): ed.
+ * زیرکامپوننت‌ها: EnvPanel، KeyPanel، ActionPanel، ShotPanel، CameraPanel، ActorPanel، ProductPanel،
+ * LightPanel.
+ * خروجی: JSX.
+ */
 export default function SceneInspector({ ed }: { ed: Ed }) {
   const { doc, sel } = ed;
   if (!sel) {

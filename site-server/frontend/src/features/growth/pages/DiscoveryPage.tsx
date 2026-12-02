@@ -1,3 +1,14 @@
+/**
+ * «کشفِ مشتری»: ورودِ دستیِ کسب‌وکار (وبسایت، اینستاگرام، نام، فرمِ کامل یا CSV) و کشفِ خودکار.
+ * نمادهای اصلی: default DiscoveryPage().
+ * وابسته به: features/growth/components/discovery/AutoDiscovery.tsx،
+ * features/growth/components/discovery/CsvWizard.tsx،
+ * features/growth/components/discovery/ManualForm.tsx،
+ * features/growth/components/discovery/JobPanel.tsx،
+ * features/growth/components/discovery/RecentJobs.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: features/growth/index.tsx.
+ */
+
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -30,6 +41,12 @@ export default function DiscoveryPage() {
   const tab = jobId !== null ? (requested === "auto" ? "auto" : "csv") : TABS.some((t) => t.key === requested) ? requested : "website";
   const [refreshKey, setRefreshKey] = useState(0);
 
+  /**
+   * تابع «update»: به‌روزرسانی.
+   * ورودی: next: Record<string, string | null>.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setParams.
+   */
   const update = (next: Record<string, string | null>) => {
     const merged = new URLSearchParams(params);
     Object.entries(next).forEach(([k, v]) => (v === null ? merged.delete(k) : merged.set(k, v)));

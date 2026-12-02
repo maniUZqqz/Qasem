@@ -1,9 +1,21 @@
+/**
+ * گامِ ۲ ویزاردِ CSV: نگاشتِ ستون‌ها به فیلدها، پیش‌فرض‌ها و اجرای آزمایشیِ تک‌تکِ ردیف‌ها.
+ * نمادهای اصلی: type MappingState، default CsvMappingStep().
+ * وابسته به: components/ui.tsx، features/growth/format.ts، features/growth/MetaContext.tsx،
+ * features/growth/types.ts، features/growth/components/leads/FormField.tsx.
+ * استفاده می‌شود در: features/growth/components/discovery/CsvWizard.tsx.
+ */
+
 import { Alert, Badge, Button, Card, Input, SectionTitle, Select, Spinner, fa } from "../../../../components/ui";
 import { num } from "../../format";
 import { useMeta } from "../../MetaContext";
 import type { CsvCheck, CsvUpload } from "../../types";
 import FormField from "../leads/FormField";
 
+/**
+ * نوع داده «MappingState».
+ * فیلدها (5): mapping، country، city، tagsText، extractAfter.
+ */
 export type MappingState = {
   mapping: Record<string, string>;
   country: string;
@@ -35,8 +47,23 @@ export default function CsvMappingStep({
   const { meta } = useMeta();
   const targets = upload.targets;
   const countries = meta?.countries ?? [{ code: "IR", name: "ایران" }];
+  /**
+   * تابع «setTarget»: تنظیمِ هدف.
+   * ورودی: header: string، target: string.
+   * خروجی: نتیجهٔ onChange().
+   */
   const setTarget = (header: string, target: string) => onChange({ mapping: { ...state.mapping, [header]: target } });
+  /**
+   * تابع «columnIndex»: column اندیس.
+   * ورودی: header: string.
+   * خروجی: نتیجهٔ upload.headers.indexOf().
+   */
   const columnIndex = (header: string) => upload.headers.indexOf(header);
+  /**
+   * تابع «samples»: نمونه.
+   * ورودی: header: string.
+   * خروجی: نتیجهٔ upload.sample_rows .map((r) =…().
+   */
   const samples = (header: string) => {
     const i = columnIndex(header);
     return upload.sample_rows

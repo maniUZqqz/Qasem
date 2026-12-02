@@ -1,3 +1,11 @@
+/**
+ * ویرایشِ یک صفحه (بدنه + CSS) یا قالبِ واردشده، با بررسیِ رفت‌وبرگشتِ ویرایشگرِ دیداری.
+ * نمادهای اصلی: default PageEditPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/studio/api.ts،
+ * features/tools/studio/AiBox.tsx، features/tools/studio/common.tsx و 2 فایل دیگر.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -45,6 +53,13 @@ export default function PageEditPage() {
   if (!data) return <Loading error={error} />;
   const page = data.page;
 
+  /**
+   * تابع «save»: ذخیره.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/builder/pages/{…}/roun…، PUT
+   * /studio/projects/{…}/pages/{…}/؛ تغییر state: setBusy، setError، setData.
+   */
   async function save(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -80,6 +95,11 @@ export default function PageEditPage() {
     }
   }
 
+  /**
+   * تابع «reloadFromDisk»: بارگذاری مجددِ disk from.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/pages/{…}/reload/؛ تغییر state: setBody، setData.
+   */
   async function reloadFromDisk() {
     try {
       const { data: d } = await api.post<{ page: PageT; message: string }>(`/studio/projects/${slug}/pages/${pk}/reload/`, {});

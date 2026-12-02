@@ -24,6 +24,7 @@ bad = 0
 
 
 def say(ok, msg):
+    """یک نتیجه (OK/FAIL) را چاپ می‌کند و شمارندهٔ خطاها (bad) را بالا می‌برد."""
     global bad
     print(("OK    " if ok else "FAIL  ") + msg)
     if not ok:
@@ -31,11 +32,13 @@ def say(ok, msg):
 
 
 def has_needle(s):
+    """آیا رشته شاملِ یکی از نام‌های ابزارِ جداشده (N) است؟ (بدونِ حساسیت به بزرگی/کوچکیِ حروف)."""
     s = s.lower()
     return any(n in s for n in N)
 
 
 def names_zip(path):
+    """نام‌های درونِ یک zip که شاملِ نام‌های ممنوع‌اند؛ zip خراب ⇒ یک مدخلِ توضیحی."""
     try:
         with zipfile.ZipFile(path) as z:
             return [n for n in z.namelist() if has_needle(n)]
@@ -74,6 +77,9 @@ def scan_tree(root, me):
 
 
 def main():
+    """درخت، بسته‌های به‌روزرسانیِ نود، ساختِ پنل و آینهٔ عمومی را برای ردِ ابزارِ جداشده می‌سنجد؛ کد خروج ۰ = پاک،
+    ۱ = ردی مانده.
+    """
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default="/var/www/NM/upmarket")
     ap.add_argument("--repo", default="/root/qasem-repo")

@@ -1,3 +1,12 @@
+/**
+ * نمایشِ کارهای هوش مصنوعی که چون نود خاموش است در صفِ پایدار مانده‌اند (`/compute/deferred/`) و
+ * هوکِ `useQueuedAi`.
+ * نمادهای اصلی: type Queued، QUEUED_TEXT، QueuedAiBanner()، useQueuedAi().
+ * وابسته به: api/client.ts، components/ui.tsx.
+ * استفاده می‌شود در: features/brandchar/PersonaPage.tsx، features/brandchar/StudioPage.tsx،
+ * features/brandchar/api.ts، features/content/ideas/IdeasPage.tsx و 9 فایل دیگر.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, errorMessage } from "../api/client";
@@ -22,12 +31,27 @@ type Status = {
   attempts?: number;
 };
 
+/**
+ * ثابتِ رشته‌ای «QUEUED_TEXT»: متنِ در صف.
+ */
 export const QUEUED_TEXT = "در صف تا روشن شدنِ سرورِ پردازش";
 const POLL_MS = 5000;
 
+/**
+ * تابع «storageKey»: کلیدِ ذخیره‌سازی.
+ * ورودی: feature: string، scope: string | number.
+ * خروجی: string.
+ */
 function storageKey(feature: string, scope: string | number) {
   return `nm.queuedAi.${feature}.${scope}`;
 }
+
+/**
+ * تابع «read»: خواندن.
+ * ورودی: feature: string، scope: string | number.
+ * خروجی: Queued | null.
+ * اثر جانبی: localStorage.خواندن.
+ */
 function read(feature: string, scope: string | number): Queued | null {
   try {
     const raw = localStorage.getItem(storageKey(feature, scope));
@@ -36,6 +60,13 @@ function read(feature: string, scope: string | number): Queued | null {
     return null;
   }
 }
+
+/**
+ * تابع «write»: نوشتن.
+ * ورودی: feature: string، scope: string | number، value: Queued | null.
+ * خروجی: بدون مقدار.
+ * اثر جانبی: localStorage.نوشتن، localStorage.حذف.
+ */
 function write(feature: string, scope: string | number, value: Queued | null) {
   try {
     if (value) localStorage.setItem(storageKey(feature, scope), JSON.stringify(value));
@@ -45,6 +76,12 @@ function write(feature: string, scope: string | number, value: Queued | null) {
   }
 }
 
+/**
+ * کامپوننت React «QueuedAiBanner»: بنرِ هوش مصنوعیِ در صف.
+ * ورودی‌ها (props): queued، status، onCancel، onDismiss.
+ * زیرکامپوننت‌ها: Alert، Button، Spinner.
+ * خروجی: JSX.
+ */
 export function QueuedAiBanner({
   queued,
   status,
@@ -122,6 +159,13 @@ export function useQueuedAi<T = unknown>(feature: string, scope: string | number
     setStatus(null);
   }, [feature, scope]);
 
+  /**
+   * تابعِ پایدار (useCallback) «setQueued»: تنظیمِ در صف.
+   * ورودی: q: Queued | null | undefined.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setQueuedState، setStatus.
+   * وابسته به: [feature, scope].
+   */
   const setQueued = useCallback(
     (q: Queued | null | undefined) => {
       write(feature, scope, q ?? null);
@@ -131,6 +175,12 @@ export function useQueuedAi<T = unknown>(feature: string, scope: string | number
     [feature, scope],
   );
 
+  /**
+   * تابعِ پایدار (useCallback) «clear»: پاک‌سازی.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setQueuedState، setStatus.
+   * وابسته به: [feature, scope].
+   */
   const clear = useCallback(() => {
     write(feature, scope, null);
     setQueuedState(null);
@@ -141,6 +191,11 @@ export function useQueuedAi<T = unknown>(feature: string, scope: string | number
   useEffect(() => {
     if (!uid) return;
     let stop = false;
+    /**
+     * تابع «tick»: تیک.
+     * خروجی: Promise.
+     * اثر جانبی: فراخوانی GET /compute/deferred/{…}/؛ تغییر state: setStatus، setQueuedState.
+     */
     const tick = async () => {
       if (stop || document.visibilityState !== "visible") return;
       try {
@@ -176,6 +231,12 @@ export function useQueuedAi<T = unknown>(feature: string, scope: string | number
     };
   }, [uid, feature, scope]);
 
+  /**
+   * تابعِ پایدار (useCallback) «cancel»: لغو.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/deferred/{…}/cancel/.
+   * وابسته به: [uid, clear].
+   */
   const cancel = useCallback(async () => {
     if (!uid) return;
     try {

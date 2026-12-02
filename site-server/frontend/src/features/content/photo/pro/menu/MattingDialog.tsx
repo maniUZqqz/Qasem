@@ -1,3 +1,12 @@
+/**
+ * «حذفِ پس‌زمینه با مدل»: انتخابِ مدل و اجرا.
+ * نمادهای اصلی: default MattingDialog().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/photo/api.ts،
+ * features/content/photo/designer/brandApi.ts، features/content/photo/pro/mattingApi.ts و 1 فایل
+ * دیگر.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { errorMessage } from "../../../../../api/client";
@@ -33,6 +42,12 @@ export default function MattingDialog({ storeId, asset, defaultModel, onClose, o
   const loading = useRef<Set<string>>(new Set());
 
   const touched = useRef(false);
+  /**
+   * تابعِ پایدار (useCallback) «refreshStatus»: تازه‌سازیِ وضعیت.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSt، setPick، setErr.
+   * وابسته به: [storeId].
+   */
   const refreshStatus = useCallback(() => {
     mattingApi.status(storeId).then((s) => {
       setSt(s);
@@ -44,6 +59,11 @@ export default function MattingDialog({ storeId, asset, defaultModel, onClose, o
     refreshStatus();
     const t = window.setInterval(refreshStatus, 20000);
     root.current?.focus();
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -84,6 +104,12 @@ export default function MattingDialog({ storeId, asset, defaultModel, onClose, o
     return () => window.clearInterval(t);
   }, [active.join(","), storeId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /**
+   * تابع «run»: اجرای.
+   * ورودی: models: string[].
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setErr، setNote، setImgs و 1 مورد دیگر.
+   */
   async function run(models: string[]) {
     setBusy(true);
     setErr(null);
@@ -105,8 +131,19 @@ export default function MattingDialog({ storeId, asset, defaultModel, onClose, o
 
   const rows: MattingRow[] = st?.models ?? [];
   const compareIds = rows.filter((r) => r.where === "site" ? r.state === "installed" : r.state === "installed" || r.state === "downloading" || r.state === "queued").map((r) => r.id);
+  /**
+   * تابع «title»: عنوان.
+   * ورودی: id: string.
+   * خروجی: مقدارِ rows.find((r) => r.id === id)… یا مقدارِ id.
+   */
   const title = (id: string) => rows.find((r) => r.id === id)?.title ?? id;
 
+  /**
+   * تابع «use»: استفاده از.
+   * ورودی: model: string، j: MattingJob.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setNote، setErr.
+   */
   async function use(model: string, j: MattingJob) {
     setBusy(true);
     try {
@@ -120,6 +157,11 @@ export default function MattingDialog({ storeId, asset, defaultModel, onClose, o
     }
   }
 
+  /**
+   * تابع «makeDefault»: ساختنِ پیش‌فرض.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PUT (نشانی پویا)؛ تغییر state: setSaved، setErr؛ زمان‌بندی (setTimeout).
+   */
   async function makeDefault() {
     try {
       await settingsApi.put(storeId, { matting_model: pick as MattingModelId });

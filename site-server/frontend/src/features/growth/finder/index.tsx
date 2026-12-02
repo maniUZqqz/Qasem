@@ -1,3 +1,12 @@
+/**
+ * مسیرهای `/growth/finder/…` (هر صفحه کلیدِ ادمینیِ خودش را دارد).
+ * نمادهای اصلی: default FinderRoutes().
+ * وابسته به: features/panel/FlagsContext.tsx، features/growth/finder/FinderLayout.tsx،
+ * features/growth/finder/pages/DraftsPage.tsx، features/growth/finder/pages/MissionsPage.tsx،
+ * features/growth/finder/pages/PipelinePage.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: features/growth/index.tsx.
+ */
+
 import { Route, Routes } from "react-router-dom";
 
 import { PageGate } from "../../panel/FlagsContext";

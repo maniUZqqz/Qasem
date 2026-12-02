@@ -1,3 +1,11 @@
+/**
+ * صندوقِ یکپارچه: فهرستِ گفتگوها (نمایشِ بیشتر) و گفتگوی انتخاب‌شده.
+ * نمادهای اصلی: default InboxPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/inbox/CustomerPane.tsx،
+ * features/inbox/ThreadPane.tsx و 3 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -24,6 +32,11 @@ const VIEW_TITLE: Record<View, string> = {
 /** هر بار این‌قدر گفتگوی بیشتر نشان داده می‌شود («نمایش بیشتر»)؛ سرور برای هر درخواست سقف دارد. */
 const PAGE = 50;
 
+/**
+ * تابع «queryFor»: for پرس‌وجو.
+ * ورودی: view: View، channel: string، q: string، tests: boolean، assignee: string، limit: number.
+ * خروجی: Record<string, string>.
+ */
 function queryFor(view: View, channel: string, q: string, tests: boolean, assignee: string, limit: number): Record<string, string> {
   const params: Record<string, string> = { limit: String(limit) };
   if (assignee) params.assigned = assignee;
@@ -41,6 +54,11 @@ function queryFor(view: View, channel: string, q: string, tests: boolean, assign
   return params;
 }
 
+/**
+ * کامپوننت React «Row»: ردیف.
+ * ورودی‌ها (props): row، selected، onClick.
+ * خروجی: JSX.
+ */
 function Row({ row, selected, onClick }: { row: ConvRow; selected: boolean; onClick: () => void }) {
   const wait = row.waiting_minutes;
   return (
@@ -78,6 +96,15 @@ function Row({ row, selected, onClick }: { row: ConvRow; selected: boolean; onCl
   );
 }
 
+/**
+ * کامپوننت React «InboxPage»: صفحهٔ صندوق ورودی.
+ * بدونِ props.
+ * هوک‌ها: useState×12، useEffect×4، useCallback×2، useMemo×1؛ هوک‌های دیگر: useInbox،
+ * useSearchParams.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، EmptyState، Row، ThreadPane، Icon، CustomerPane.
+ * اثر جانبی: زمان‌بندی (setTimeout)؛ زمان‌بندی (setInterval).
+ * خروجی: JSX.
+ */
 export default function InboxPage() {
   const { storeId, refreshCounts } = useInbox();
   const [params, setParams] = useSearchParams();
@@ -105,6 +132,12 @@ export default function InboxPage() {
     return () => window.clearTimeout(t);
   }, [q]);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setData، setError.
+   * وابسته به: [storeId, view, channel, debounced, tests, assignee, limit].
+   */
   const load = useCallback(async () => {
     try {
       const res = await get<InboxList>(storeId, "v2/", queryFor(view, channel, debounced, tests, assignee, limit));
@@ -127,6 +160,12 @@ export default function InboxPage() {
       .catch(() => setMentions([]));
   }, [storeId, data?.counts.waiting]);
 
+  /**
+   * تابع «select»: انتخاب.
+   * ورودی: id: number | null.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setParams، setInfo.
+   */
   const select = (id: number | null) => {
     const next = new URLSearchParams(params);
     if (id) next.set("c", String(id));
@@ -135,6 +174,11 @@ export default function InboxPage() {
     setInfo(false);
   };
 
+  /**
+   * تابعِ پایدار (useCallback) «changed»: changed.
+   * خروجی: بدون مقدار.
+   * وابسته به: [load, refreshCounts].
+   */
   const changed = useCallback(() => {
     void load();
     refreshCounts();

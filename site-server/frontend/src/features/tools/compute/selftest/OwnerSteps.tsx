@@ -1,3 +1,11 @@
+/**
+ * «کارهایی که فقط خودِ شما می‌توانید بکنید»: چک‌لیستِ مالک برای سرورِ پردازش
+ * (`/compute/owner-steps/`).
+ * نمادهای اصلی: default OwnerSteps().
+ * وابسته به: api/client.ts، components/ui.tsx.
+ * استفاده می‌شود در: features/tools/compute/selftest/index.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../../../api/client";
@@ -27,6 +35,12 @@ export default function OwnerSteps() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /compute/owner-steps/؛ تغییر state: setData، setErr.
+   * وابسته به: [].
+   */
   const load = useCallback(async () => {
     try {
       setData((await api.get<Resp>("/compute/owner-steps/")).data);
@@ -42,6 +56,12 @@ export default function OwnerSteps() {
     return () => clearInterval(t);
   }, [load]);
 
+  /**
+   * تابع «mark»: علامت‌گذاری.
+   * ورودی: key: string، done: boolean.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/owner-steps/؛ تغییر state: setBusy، setData، setErr.
+   */
   async function mark(key: string, done: boolean) {
     setBusy(key);
     try {

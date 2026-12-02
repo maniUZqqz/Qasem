@@ -1,3 +1,15 @@
+/**
+ * تعریفِ فیلدهای فرمِ هر نوعِ صفحهٔ کاتالوگ و هر نوعِ اسلاید (هر نوعِ بک‌اند اینجا فرم دارد).
+ * نمادهای اصلی: type FieldDef، NOTES()، CATALOG_FIELDS، DECK_FIELDS.
+ * استفاده می‌شود در: features/design/DocEditor.tsx، features/design/parts.tsx،
+ * frontend/tests/design-fields.test.ts.
+ */
+
+/**
+ * تابع «fa»: فارسی.
+ * ورودی: v: number | string.
+ * خروجی: نتیجهٔ String(v).replace().
+ */
 const fa = (v: number | string) => String(v).replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
 
 /** تعریفِ فیلدهای فرمِ هر نوعِ صفحهٔ کاتالوگ و هر نوعِ اسلاید — هر نوعِ بک‌اند (apps/design_studio) اینجا فرم دارد (آزمون: tests/design-fields.test.ts). */
@@ -7,9 +19,23 @@ export type FieldDef = {
   sub?: FieldDef[]; opts?: { v: string; l: string }[]; min?: number; max?: number; wide?: boolean; help?: string;
 };
 
+/**
+ * تابع «T»: t.
+ * ورودی: k: string، l: string، extra?: Partial<FieldDef>.
+ * خروجی: FieldDef.
+ */
 const T = (k: string, l: string, extra: Partial<FieldDef> = {}): FieldDef => ({ k, l, t: "text", ...extra });
+
+/**
+ * تابع «NOTES»: notes.
+ * خروجی: FieldDef.
+ */
 export const NOTES = (): FieldDef => ({ k: "notes", l: "یادداشتِ گوینده / توضیحِ داخلی", t: "textarea" });
 
+/**
+ * ثابت «CATALOG_FIELDS»: فیلدِ کاتالوگ.
+ * کلیدها: cover، toc، text، grid، hero، price_list، lookbook، steps، divider، back.
+ */
 export const CATALOG_FIELDS: Record<string, FieldDef[]> = {
   cover: [T("title", "عنوانِ جلد"), T("subtitle", "زیرعنوان (مثلاً «کاتالوگ محصولات»)"), T("tagline", "شعار"), T("date_text", "تاریخ/فصل"), { k: "image", l: "تصویرِ جلد", t: "image" }],
   toc: [T("title", "عنوان")],
@@ -22,6 +48,12 @@ export const CATALOG_FIELDS: Record<string, FieldDef[]> = {
   divider: [T("title", "عنوان"), T("subtitle", "زیرعنوان")],
   back: [T("title", "عنوان"), { k: "text", l: "متن", t: "textarea" }, { k: "contacts", l: "راه‌های تماس", t: "objs", sub: [T("label", "برچسب"), T("value", "مقدار")] }],
 };
+
+/**
+ * ثابت «DECK_FIELDS»: deck فیلد.
+ * کلیدها: title، agenda، text، product، comparison، stats، timeline، team، cta، section و 1 مورد
+ * دیگر.
+ */
 export const DECK_FIELDS: Record<string, FieldDef[]> = {
   title: [T("title", "عنوانِ ارائه"), T("subtitle", "زیرعنوان"), T("kicker", "برچسب"), T("date", "تاریخ"), { k: "image", l: "تصویر", t: "image" }],
   agenda: [T("title", "عنوان"), { k: "items", l: "موضوع‌ها", t: "lines" }],

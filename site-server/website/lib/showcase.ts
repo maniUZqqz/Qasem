@@ -1,4 +1,11 @@
 /**
+ * نمونه‌کارهای واقعی از ادمین با پشتیبانِ همراهِ کد (`getWorks`).
+ * نمادهای اصلی: type Work، getWorks()، getFeaturedWork().
+ * وابسته به: @/content/showcase/works.json، lib/api.ts، lib/i18n.ts.
+ * استفاده می‌شود در: app/[locale]/page.tsx، app/[locale]/showcase/page.tsx.
+ */
+
+/**
  * The real outputs, from the admin — with the shipped copy as the fallback.
  *
  * **One video per work, not five.** The pipeline renders in five-second shots
@@ -18,6 +25,10 @@ import works from "@/content/showcase/works.json";
 import { announce, ask } from "./api";
 import type { Locale } from "./i18n";
 
+/**
+ * نوع داده «Work».
+ * فیلدها (9): id، category، product، image، video?، videoPoster?، caption، segmentCount، featured?.
+ */
 export type Work = {
   id: string;
   category: string;
@@ -59,6 +70,11 @@ type FileWork = {
   caption: string;
 };
 
+/**
+ * تابع «fromApi»: API from.
+ * ورودی: row: ApiWork، locale: Locale.
+ * خروجی: Work.
+ */
 function fromApi(row: ApiWork, locale: Locale): Work {
   const en = locale === "en";
   return {
@@ -74,6 +90,10 @@ function fromApi(row: ApiWork, locale: Locale): Work {
   };
 }
 
+/**
+ * تابع «fromFiles»: فایلِ from.
+ * خروجی: Work[].
+ */
 function fromFiles(): Work[] {
   return (works as FileWork[]).map((w, i) => ({
     id: w.id,
@@ -90,6 +110,11 @@ function fromFiles(): Work[] {
   }));
 }
 
+/**
+ * تابع «getWorks»: دریافتِ کار.
+ * ورودی: locale?: Locale.
+ * خروجی: Promise ⇐ Promise<Work[]>.
+ */
 export async function getWorks(locale: Locale = "fa"): Promise<Work[]> {
   const rows = await ask<ApiWork[]>("/site/showcase/", 300, "showcase");
   if (rows && rows.length) {

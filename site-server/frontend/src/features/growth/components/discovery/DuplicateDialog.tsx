@@ -1,3 +1,11 @@
+/**
+ * پنجرهٔ «این کسب‌وکار از قبل هست»: نمایشِ لیدِ موجود، آنچه ادغام عوض می‌کند و ادغام/رد.
+ * نمادهای اصلی: default DuplicateDialog().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/components/bits.tsx،
+ * features/growth/components/Modal.tsx، features/growth/MetaContext.tsx و 2 فایل دیگر.
+ * استفاده می‌شود در: features/growth/components/discovery/ManualForm.tsx.
+ */
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -46,6 +54,12 @@ export default function DuplicateDialog({
   const current = duplicates[index];
   if (!current) return <Modal open={false} title="" onClose={onClose}>{null}</Modal>;
   const lead = current.lead;
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: field: string.
+   * خروجی: نتیجهٔ setOverwrite().
+   * اثر جانبی: تغییر state: setOverwrite.
+   */
   const toggle = (field: string) => setOverwrite((list) => (list.includes(field) ? list.filter((f) => f !== field) : [...list, field]));
   const usable = overwrite.filter((f) => current.merge_preview?.fields.some((row) => row.field === f && row.state === "conflict"));
 

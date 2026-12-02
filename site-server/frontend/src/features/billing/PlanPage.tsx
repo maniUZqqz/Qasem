@@ -1,3 +1,10 @@
+/**
+ * صفحهٔ پلن و مصرف: پلن‌های موجود، سهمیه، ارتقا (`/plans/`, `/stores/{id}/usage/`).
+ * نمادهای اصلی: default PlanPage().
+ * وابسته به: api/client.ts، components/ReferralCard.tsx، components/ui.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 
@@ -87,6 +94,16 @@ const STATE_LABEL: Record<string, string> = {
   REFUNDED: "برگشت‌خورده",
 };
 
+/**
+ * کامپوننت React «PlanPage»: صفحهٔ برنامه.
+ * بدونِ props.
+ * هوک‌ها: useState×10، useEffect×3؛ هوک‌های دیگر: useParams، useSearchParams.
+ * زیرکامپوننت‌ها: PageHeader، Skeleton، Card، EmptyState، Badge، Alert، Stat، SectionTitle و 4 مورد
+ * دیگر.
+ * اثر جانبی: فراخوانی GET /stores/{…}/usage/، GET /plans/، GET /stores/{…}/usage/history/ و 4 مورد
+ * دیگر؛ تغییر window.location.
+ * خروجی: JSX.
+ */
 export default function PlanPage() {
   const { id } = useParams();
   const [snap, setSnap] = useState<Snapshot | null>(null);
@@ -102,6 +119,12 @@ export default function PlanPage() {
   const [denied, setDenied] = useState("");
   const [rejecting, setRejecting] = useState<number | null>(null);
 
+  /**
+   * تابع «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/usage/، GET /plans/، GET /stores/{…}/usage/history/؛ تغییر
+   * state: setSnap، setDenied، setPlans، setHistory و 1 مورد دیگر.
+   */
   async function load() {
     const [s, p, h] = await Promise.allSettled([
       api.get(`/stores/${id}/usage/`),
@@ -198,6 +221,13 @@ export default function PlanPage() {
       .catch(() => setProviders([]));
   }, []);
 
+  /**
+   * تابع «choose»: انتخاب.
+   * ورودی: slug: string، price: number.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/subscription/، POST /stores/{…}/payments/؛ تغییر state:
+   * setSaving، setMessage؛ تغییر window.location.
+   */
   async function choose(slug: string, price: number) {
     setSaving(slug);
     setMessage("");

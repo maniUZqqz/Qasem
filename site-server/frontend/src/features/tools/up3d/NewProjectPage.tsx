@@ -1,3 +1,11 @@
+/**
+ * «تبلیغِ تازه» در سه گامِ شماره‌دار (محصول، …).
+ * نمادهای اصلی: default NewProjectPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/up3d/api.ts،
+ * features/tools/up3d/shared.tsx، features/tools/up3d/types.ts.
+ * استفاده می‌شود در: features/tools/up3d/index.tsx.
+ */
+
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -19,6 +27,12 @@ type PickKind = "product" | "character" | "environment";
 
 const ICONS: Record<PickKind, "box" | "users" | "store"> = { product: "box", character: "users", environment: "store" };
 
+/**
+ * کامپوننت React «Picker»: انتخابگر.
+ * ورودی‌ها (props): kind، list، value، onChange.
+ * زیرکامپوننت‌ها: Icon.
+ * خروجی: JSX.
+ */
 function Picker({ kind, list, value, onChange }: { kind: PickKind; list: Asset[]; value: string | null; onChange: (id: string) => void }) {
   return (
     <div className="u3d-pick">
@@ -44,6 +58,14 @@ type FileState = { text: string; ok: boolean; path: string | null };
 
 const ASPECT_FA: Record<string, string> = { "9:16": "عمودی ۹:۱۶ (استوری/ریلز)", "16:9": "افقی ۱۶:۹", "1:1": "مربع ۱:۱", "4:5": "۴:۵ (پست)" };
 
+/**
+ * کامپوننت React «NewProjectPage»: صفحهٔ پروژهٔ جدید.
+ * بدونِ props.
+ * هوک‌ها: useState×27، useEffect×5؛ هوک‌های دیگر: useNavigate، useToast، useCatalog، useStatus.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Card، Badge، Button، PageHeader، Section، Field و 6 مورد دیگر.
+ * اثر جانبی: دسترسی به DOM؛ ناوبری (navigate).
+ * خروجی: JSX.
+ */
 export default function NewProjectPage() {
   const navigate = useNavigate();
   const toast = useToast();
@@ -94,6 +116,11 @@ export default function NewProjectPage() {
   // پیش‌فرض‌ها از خودِ دفتر: دارایی‌ای که default دارد، وگرنه اولی
   useEffect(() => {
     if (!cat) return;
+    /**
+     * تابع «def»: تعریف.
+     * ورودی: list: Asset[].
+     * خروجی: مقدارِ (list.find((a) => a.default) … یا null.
+     */
     const def = (list: Asset[]) => (list.find((a) => a.default) || list[0])?.id ?? null;
     setCharacter((v) => v ?? def(cat.character));
     setEnvironment((v) => v ?? def(cat.environment));
@@ -118,6 +145,11 @@ export default function NewProjectPage() {
     if (best) setVoice(best.id);
   }, [cat, character]);
 
+  /**
+   * تابع «uploadTo»: آپلودِ to.
+   * ورودی: file: File | undefined، set: (s: FileState) => void.
+   * خروجی: Promise.
+   */
   const uploadTo = async (file: File | undefined, set: (s: FileState) => void) => {
     if (!file) return;
     set({ text: "در حالِ فرستادن…", ok: false, path: null });
@@ -129,6 +161,11 @@ export default function NewProjectPage() {
     }
   };
 
+  /**
+   * تابع «go»: go.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError؛ دسترسی به DOM؛ ناوبری (navigate).
+   */
   const go = async () => {
     if (!productName.trim()) {
       toast("نامِ محصول لازم است", true);

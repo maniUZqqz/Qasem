@@ -1,3 +1,11 @@
+/**
+ * فرمِ ورودِ دستی (چهار زبانه با فیلدهای لازمِ متفاوت).
+ * نمادهای اصلی: default ManualForm().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/MetaContext.tsx، features/growth/types.ts و 3 فایل دیگر.
+ * استفاده می‌شود در: features/growth/pages/DiscoveryPage.tsx.
+ */
+
 import { FormEvent, ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -80,8 +88,19 @@ export default function ManualForm({ mode }: { mode: ManualMode }) {
   const [pendingSimilar, setPendingSimilar] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
 
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: key: string، value: string.
+   * خروجی: نتیجهٔ setValues().
+   * اثر جانبی: تغییر state: setValues.
+   */
   const set = (key: string, value: string) => setValues((v) => ({ ...v, [key]: value }));
 
+  /**
+   * تابع «body»: بدنه.
+   * ورودی: resolution?: Record<string, unknown>.
+   * خروجی: مقدارِ out.
+   */
   const body = (resolution?: Record<string, unknown>) => {
     const out: Record<string, unknown> = { mode };
     for (const key of keys) {
@@ -93,12 +112,24 @@ export default function ManualForm({ mode }: { mode: ManualMode }) {
     return out;
   };
 
+  /**
+   * تابع «showErrors»: نمایشِ خطا.
+   * ورودی: list: FieldError[].
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setErrors، setGeneral.
+   */
   const showErrors = (list: FieldError[]) => {
     const { byField, general: rest } = groupErrors(list, keys);
     setErrors(byField);
     setGeneral(rest);
   };
 
+  /**
+   * رویدادگردان «handleProblem»: رویدادِ مشکل.
+   * ورودی: err: unknown.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDups، setDupError، setDupOpen، setGeneral.
+   */
   const handleProblem = (err: unknown) => {
     const p = problem(err);
     const duplicates = p.body?.duplicates;
@@ -113,6 +144,11 @@ export default function ManualForm({ mode }: { mode: ManualMode }) {
     }
   };
 
+  /**
+   * تابع «create»: ساختن.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setDone.
+   */
   const create = async () => {
     const result = await g.post<ManualResult>("/discovery/manual/", body());
     if (result.result === "created") {
@@ -120,6 +156,12 @@ export default function ManualForm({ mode }: { mode: ManualMode }) {
     }
   };
 
+  /**
+   * رویدادگردان «onSubmit»: رویدادِ submit.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setErrors، setGeneral، setPendingSimilar و 4 مورد دیگر.
+   */
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
@@ -152,6 +194,11 @@ export default function ManualForm({ mode }: { mode: ManualMode }) {
     }
   };
 
+  /**
+   * تابع «confirmSimilar»: تأییدِ similar.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setPendingSimilar.
+   */
   const confirmSimilar = async () => {
     setBusy(true);
     setPendingSimilar(false);
@@ -164,6 +211,12 @@ export default function ManualForm({ mode }: { mode: ManualMode }) {
     }
   };
 
+  /**
+   * تابع «merge»: ادغام.
+   * ورودی: target: number، overwrite: string[].
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setDupBusy، setDupError، setDupOpen، setDone.
+   */
   const merge = async (target: number, overwrite: string[]) => {
     setDupBusy(true);
     setDupError(null);
@@ -192,11 +245,21 @@ export default function ManualForm({ mode }: { mode: ManualMode }) {
     }
   };
 
+  /**
+   * تابع «skip»: skip.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDupOpen، setDone.
+   */
   const skip = () => {
     setDupOpen(false);
     setDone({ message: "رد شد؛ چیزی ثبت یا تغییر نکرد." });
   };
 
+  /**
+   * تابع «reset»: بازنشانی.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setValues، setErrors، setGeneral، setDone و 1 مورد دیگر.
+   */
   const reset = () => {
     setValues({ country: meta?.csv.default_country || "IR" });
     setErrors({});
@@ -230,6 +293,11 @@ export default function ManualForm({ mode }: { mode: ManualMode }) {
 
   const countries = meta?.countries ?? [{ code: "IR", name: "ایران" }];
 
+  /**
+   * تابع «renderField»: رندرِ فیلد.
+   * ورودی: key: FieldKey.
+   * خروجی: JSX.
+   */
   const renderField = (key: FieldKey) => {
     const f = FIELDS[key];
     const required = key === cfg.required && mode !== "manual";

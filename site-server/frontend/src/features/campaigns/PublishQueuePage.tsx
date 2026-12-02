@@ -1,3 +1,10 @@
+/**
+ * صفِ انتشار: پست‌های آمادهٔ انتشار/در انتظار.
+ * نمادهای اصلی: default PublishQueuePage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/campaigns/CampaignsLayout.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import Icon from "../../components/Icon";
 import { Alert, Badge, Card, EmptyState, Table, fa } from "../../components/ui";
 import { type ScheduledRow, useCampaigns } from "./CampaignsLayout";
@@ -24,6 +31,11 @@ const TONE: Record<string, "info" | "ok" | "bad" | "warn" | "neutral"> = {
   MISSED: "warn",
 };
 
+/**
+ * تابع «when»: when.
+ * ورودی: iso: string | null.
+ * خروجی: نتیجهٔ new Date(iso).toLocaleString() یا string.
+ */
 const when = (iso: string | null) =>
   iso
     ? new Date(iso).toLocaleString("fa-IR", {
@@ -34,9 +46,21 @@ const when = (iso: string | null) =>
       })
     : "—";
 
+/**
+ * کامپوننت React «PublishQueuePage»: انتشارِ صفحهٔ صف.
+ * بدونِ props.
+ * هوک‌های دیگر: useCampaigns.
+ * زیرکامپوننت‌ها: Card، EmptyState، Alert، Table، Badge، Icon.
+ * خروجی: JSX.
+ */
 export default function PublishQueuePage() {
   const { scheduled } = useCampaigns();
 
+  /**
+   * تابع «rank»: رتبه‌بندی.
+   * ورودی: r: ScheduledRow.
+   * خروجی: number.
+   */
   const rank = (r: ScheduledRow) =>
     r.status === "FAILED" ? 0 : r.status === "MISSED" ? 1 : r.status === "PENDING" ? 2 : 3;
 

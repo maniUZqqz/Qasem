@@ -1,3 +1,15 @@
+/**
+ * موتورِ پیش‌نمایشِ فوری (WebGL2): فرمول‌های تُن، رنگ، محلی، جزئیات و هندسه (همان کدِ C# کیت).
+ * نمادهای اصلی: WORK_MAX، BLEND_INDEX، airLight()، type MaskEntry، type RenderCtx، class ProEngine،
+ * neutralizeToTempTint().
+ * وابسته به: features/content/photo/manual/engine.ts، features/content/photo/pro/types.ts،
+ * features/content/photo/pro/geo.ts، features/content/photo/pro/frame.ts،
+ * features/content/photo/pro/smartFocus.ts و 5 فایل دیگر.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx،
+ * features/content/photo/pro/Stage.tsx، features/content/photo/pro/paint.ts،
+ * features/content/photo/pro/session.ts.
+ */
+
 import type { Adjust, Curve } from "../../manual/engine";
 import type { Layer, MaskSpec, ProState, Quad } from "../types";
 import type { M3 } from "../geo";
@@ -28,9 +40,26 @@ export const WORK_MAX = 1600;
 const D: Record<string, number> = {
   shadowsHue: 220, highlightsHue: 40, levelsWhite: 255, levelsGamma: 1, sharpenRadius: 1, vignetteMidpoint: 50, vignetteFeather: 50, grainSize: 25,
 };
+
+/**
+ * تابع «val»: val.
+ * ورودی: a: Adjust، k: string.
+ * خروجی: مقدارِ a[k] یا مقدارِ D[k] یا number.
+ */
 const val = (a: Adjust, k: string) => (typeof a[k] === "number" ? a[k] : (D[k] ?? 0));
+
+/**
+ * تابع «has»: has.
+ * ورودی: a: Adjust، k: string.
+ * خروجی: boolean.
+ */
 const has = (a: Adjust, k: string) => Math.abs(val(a, k) - (D[k] ?? 0)) > 1e-9;
 
+/**
+ * ثابت «BLEND_INDEX»: ترکیبِ اندیس.
+ * کلیدها: normal، multiply، screen، overlay، "soft-light"، "hard-light"، darken، lighten،
+ * "color-dodge"، "color-burn" و 6 مورد دیگر.
+ */
 export const BLEND_INDEX: Record<string, number> = {
   normal: 0, multiply: 1, screen: 2, overlay: 3, "soft-light": 4, "hard-light": 5, darken: 6, lighten: 7, "color-dodge": 8,
   "color-burn": 9, difference: 10, exclusion: 11, hue: 12, saturation: 13, color: 14, luminosity: 15,
@@ -41,6 +70,11 @@ const Wr = 0.2126;
 const Wg = 0.7152;
 const Wb = 0.0722;
 
+/**
+ * تابع «whiteBalanceGains»: white بهرهٔ balance.
+ * ورودی: temp: number، tint: number.
+ * خروجی: [number, number, number].
+ */
 function whiteBalanceGains(temp: number, tint: number): [number, number, number] {
   const t = temp / 100;
   const ti = tint / 100;
@@ -51,6 +85,11 @@ function whiteBalanceGains(temp: number, tint: number): [number, number, number]
   return [gr * norm, gg * norm, gb * norm];
 }
 
+/**
+ * تابع «hsv2rgb»: hsv2rgb.
+ * ورودی: h: number، s: number، v: number.
+ * خروجی: [number, number, number].
+ */
 function hsv2rgb(h: number, s: number, v: number): [number, number, number] {
   if (s <= 0) return [v, v, v];
   const hh = (((h % 360) + 360) % 360) / 60;
@@ -69,6 +108,11 @@ function hsv2rgb(h: number, s: number, v: number): [number, number, number] {
   }
 }
 
+/**
+ * تابع «tintDir»: رنگ‌آمیزیِ dir.
+ * ورودی: hue: number.
+ * خروجی: [number, number, number].
+ */
 function tintDir(hue: number): [number, number, number] {
   const [r, g, b] = hsv2rgb(hue % 360, 1, 1);
   const l = Wr * r + Wg * g + Wb * b;
@@ -109,11 +153,21 @@ export function airLight(img: ImageData): [number, number, number] {
     }
   }
   if (!n) return [1, 1, 1];
+  /**
+   * تابع «c»: c.
+   * ورودی: v: number.
+   * خروجی: نتیجهٔ Math.min().
+   */
   const c = (v: number) => Math.min(1, Math.max(0.3, v / n));
   return [c(rr), c(gg), c(bb)];
 }
 
 export type MaskEntry = { canvas: HTMLCanvasElement; ver: number };
+
+/**
+ * نوع داده «RenderCtx».
+ * فیلدها (4): masks، paints?، only?، noDevelop?.
+ */
 export type RenderCtx = {
   masks: Map<string, MaskEntry>;
   /** بومِ لایه‌های نقاشی؛ ندادن ⇒ همان `engine.paintSrc` */
@@ -127,8 +181,18 @@ export type RenderCtx = {
 type Raster = { sig: string; tex: Tex; bw: number; bh: number; cw: number; ch: number; full: boolean };
 type Retouch = { sig: string; groups: { brush: Tex; dx: number; dy: number; heal: boolean; sigma: number }[] };
 
+/**
+ * تابع «SIZE_FROM»: from اندازه.
+ * ورودی: img: { width: number; height: number }.
+ * خروجی: آرایه.
+ */
 const SIZE_FROM = (img: { width: number; height: number }) => [img.width, img.height] as const;
 
+/**
+ * کلاس «ProEngine»: موتورِ حرفه‌ای.
+ * متدها: nullTex، dispose، setBase، smallOf، setSelection، setExact، ensureImage، imageSize،
+ * invalidateText، srcKey و 36 مورد دیگر.
+ */
 export class ProEngine {
   g: GLCtx;
   canvas: HTMLCanvasElement;
@@ -171,6 +235,10 @@ export class ProEngine {
   private fxBaked = new Map<string, { sig: string; src: Tex; tex: Tex; bw: number; bh: number; cache: FxCache }>();
   /** بافتِ ۱×۱ برای نمونه‌گرهای بی‌استفاده (uClip/uMask)؛ وگرنه شمارهٔ واحدِ کهنه به بافتی اشاره می‌کند که الان هدفِ رسم است ⇒ feedback loop */
   private nullTexCache: Tex | null = null;
+  /**
+   * متدِ ProEngine.nullTex: null بافت.
+   * خروجی: Tex.
+   */
   private nullTex(): Tex {
     return (this.nullTexCache ??= this.g.fromBytes(new Uint8Array(4), 1, 1));
   }
@@ -197,6 +265,12 @@ export class ProEngine {
     this.ok = false;
   };
 
+  /**
+   * متدِ ProEngine.constructor: constructor.
+   * ورودی: canvas: HTMLCanvasElement.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: ثبت شنونده (addEventListener).
+   */
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.g = new GLCtx(canvas);
@@ -215,6 +289,13 @@ export class ProEngine {
 
   // ───────────────────────── منابع
 
+  /**
+   * متدِ ProEngine.setBase: تنظیمِ پایه.
+   * ورودی: img: HTMLImageElement | HTMLCanvasElem…، origW: number، origH: number، maxSide = WORK_MAX،
+   * hasAlpha = false.
+   * خروجی: void.
+   * اثر جانبی: کار با canvas.
+   */
   setBase(img: HTMLImageElement | HTMLCanvasElement | ImageBitmap, origW: number, origH: number, maxSide = WORK_MAX, hasAlpha = false): void {
     const iw = (img as HTMLImageElement).naturalWidth || img.width;
     const ih = (img as HTMLImageElement).naturalHeight || img.height;
@@ -254,6 +335,12 @@ export class ProEngine {
     if (this.frameSpec) this.setFrame(this.frameSpec);
   }
 
+  /**
+   * متدِ ProEngine.smallOf: small .
+   * ورودی: side: number.
+   * خروجی: ImageData.
+   * اثر جانبی: کار با canvas.
+   */
   private smallOf(side: number): ImageData {
     let s = this.smallBase.get(side);
     if (s) return s;
@@ -289,11 +376,20 @@ export class ProEngine {
     }
   }
 
+  /**
+   * متدِ ProEngine.setExact: تنظیمِ دقیق.
+   * ورودی: img: HTMLImageElement | HTMLCanvasElem….
+   * خروجی: void.
+   */
   setExact(img: HTMLImageElement | HTMLCanvasElement | null): void {
     if (this.exactTex) this.g.destroy(this.exactTex);
     this.exactTex = img ? this.g.upload(img, { premult: false, mips: true }) : null;
     this.exactVer++;
   }
+  /**
+   * متدِ ProEngine.hasExact: بررسیِ اینکه دقیق برقرار است یا نه (boolean).
+   * خروجی: boolean.
+   */
   get hasExact() {
     return !!this.exactTex;
   }
@@ -339,11 +435,20 @@ export class ProEngine {
     return p;
   }
 
+  /**
+   * متدِ ProEngine.imageSize: اندازهٔ تصویر.
+   * ورودی: key: string.
+   * خروجی: { w: number; h: number } | null.
+   */
   imageSize(key: string): { w: number; h: number } | null {
     const i = this.images.get(key);
     return i ? { w: i.w, h: i.h } : null;
   }
 
+  /**
+   * متدِ ProEngine.invalidateText: invalidate متن.
+   * خروجی: void.
+   */
   invalidateText(): void {
     for (const [k, r] of this.rasters) {
       if (k.startsWith("t:")) {
@@ -353,6 +458,11 @@ export class ProEngine {
     }
   }
 
+  /**
+   * متدِ ProEngine.srcKey: کلیدِ منبع.
+   * ورودی: l: Layer.
+   * خروجی: string.
+   */
   private srcKey(l: Layer): string {
     if (l.type !== "image") return "";
     if (l.src.kind === "paint") return `p:${l.src.id}`;
@@ -376,6 +486,11 @@ export class ProEngine {
 
   // ───────────────────────── رسمِ دوبعدیِ لایه‌ها ⇒ بافت
 
+  /**
+   * متدِ ProEngine.fontReady: آمادهٔ قلم.
+   * ورودی: weight: number، family = "Vazirmatn".
+   * خروجی: boolean.
+   */
   private fontReady(weight: number, family = "Vazirmatn"): boolean {
     const spec = `${weight} 20px ${family}`;
     if (!document.fonts || document.fonts.check(spec, "آاب")) return true;
@@ -404,15 +519,30 @@ export class ProEngine {
     return null;
   }
 
+  /**
+   * متدِ ProEngine.textLines: خطِ متن.
+   * ورودی: l: Layer.
+   * خروجی: string[] | null.
+   */
   textLines(l: Layer): string[] | null {
     if (l.type !== "text") return null;
     return this.rasters.get(`t:${l.id}`) ? this.textRasterLines(l.id) : null;
   }
+  /**
+   * متدِ ProEngine.textRasterLines: خطِ شطرنجیِ متن.
+   * ورودی: id: string.
+   * خروجی: نتیجهٔ this.lineCache.get() یا null.
+   */
   private textRasterLines(id: string) {
     return this.lineCache.get(id) ?? null;
   }
   private lineCache = new Map<string, string[]>();
 
+  /**
+   * متدِ ProEngine.textRaster: شطرنجیِ متن.
+   * ورودی: l: Layer & { type: "text" }.
+   * خروجی: Raster | null.
+   */
   private textRaster(l: Layer & { type: "text" }): Raster | null {
     const key = `t:${l.id}`;
     const sig = JSON.stringify([l.text, l.font, l.weight, l.size, l.color, l.align, l.dir, l.line_height, l.letter_spacing, l.width, l.stroke, l.shadow, l.box, l.tile, l.lines, l.underline, l.strike, l.caps, l.warp, l.vertical, l.justify, l.indent, l.tpath, this.Wc, this.Hc]);
@@ -432,6 +562,11 @@ export class ProEngine {
     return entry;
   }
 
+  /**
+   * متدِ ProEngine.shapeRaster: شطرنجیِ شکل.
+   * ورودی: l: Layer & { type: "shape" }.
+   * خروجی: Raster | null.
+   */
   private shapeRaster(l: Layer & { type: "shape" }): Raster | null {
     const key = `s:${l.id}`;
     const sig = JSON.stringify([l.shape, l.w, l.h, l.fill, l.stroke, l.radius, this.Wc, l.shape === "path" ? l.path : 0]);
@@ -449,6 +584,11 @@ export class ProEngine {
     return entry;
   }
 
+  /**
+   * متدِ ProEngine.retouchData: دادهٔ روتوش.
+   * ورودی: l: Layer & { type: "retouch" }.
+   * خروجی: Retouch | null.
+   */
   private retouchData(l: Layer & { type: "retouch" }): Retouch | null {
     const sig = JSON.stringify([l.strokes, this.Wc, this.Hc]);
     const have = this.retouches.get(l.id);
@@ -457,6 +597,10 @@ export class ProEngine {
     const groups: Retouch["groups"] = [];
     let cur: typeof l.strokes = [];
     let prevKey = "";
+    /**
+     * تابع «flush»: تخلیه.
+     * خروجی: بدون مقدار.
+     */
     const flush = () => {
       if (!cur.length) return;
       const s0 = cur[0];
@@ -547,12 +691,22 @@ export class ProEngine {
 
   // ───────────────────────── خطِ لولهٔ لغزنده‌ها (Camera Raw)
 
+  /**
+   * متدِ ProEngine.smallSize: small اندازه.
+   * ورودی: w: number، h: number، workSide: number.
+   * خروجی: [number, number, number].
+   */
   private smallSize(w: number, h: number, workSide: number): [number, number, number] {
     const dim = Math.max(w, h);
     const k = Math.min(1, workSide / dim);
     return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), k];
   }
 
+  /**
+   * متدِ ProEngine.boxBlur: محوی کادر.
+   * ورودی: src: Tex، r: number.
+   * خروجی: Tex.
+   */
   private boxBlur(src: Tex, r: number): Tex {
     const g = this.g;
     const t = g.take(src.w, src.h);
@@ -576,6 +730,11 @@ export class ProEngine {
     return out;
   }
 
+  /**
+   * متدِ ProEngine.guidedSelf: self guided.
+   * ورودی: src: Tex، rFrac: number، eps: number.
+   * خروجی: Tex.
+   */
   private guidedSelf(src: Tex, rFrac: number, eps: number): Tex {
     const g = this.g;
     const dim = Math.max(src.w, src.h);
@@ -588,6 +747,11 @@ export class ProEngine {
     return ab;
   }
 
+  /**
+   * متدِ ProEngine.gaussian: gaussian.
+   * ورودی: src: Tex، sigma: number.
+   * خروجی: Tex.
+   */
   private gaussian(src: Tex, sigma: number): Tex {
     const g = this.g;
     let f = 1;
@@ -608,6 +772,11 @@ export class ProEngine {
     return o;
   }
 
+  /**
+   * متدِ ProEngine.lut: LUT.
+   * ورودی: a: Adjust، curve: Curve.
+   * خروجی: Tex | null.
+   */
   private lut(a: Adjust, curve: Curve): Tex | null {
     const key = JSON.stringify([a.levelsBlack, a.levelsWhite, a.levelsGamma, a.blacks, a.whites, a.contrast, a.brightness, curve]);
     if (this.lutKey === key) return this.lutTex;
@@ -625,6 +794,11 @@ export class ProEngine {
     const h = src.h;
     let cur = src;
     let own = false;
+    /**
+     * تابع «step»: گام.
+     * ورودی: name: string، fs: string، u: Record<string, UValue>.
+     * خروجی: بدون مقدار.
+     */
     const step = (name: string, fs: string, u: Record<string, UValue>) => {
       const out = g.take(w, h);
       g.pass(name, fs, out, { uT: cur, ...u });
@@ -764,6 +938,11 @@ export class ProEngine {
     this.lqOn = true;
   }
 
+  /**
+   * متدِ ProEngine.baseDeveloped: developed پایه.
+   * ورودی: state: ProState، noDevelop: boolean.
+   * خروجی: Tex | null.
+   */
   private baseDeveloped(state: ProState, noDevelop: boolean): Tex | null {
     const t = this.baseDevelopedRaw(state, noDevelop);
     if (!t || noDevelop || !this.lqOn || !this.lq) return t;
@@ -784,8 +963,18 @@ export class ProEngine {
     return this.lqOut;
   }
 
+  /**
+   * متدِ ProEngine.baseDevelopedRaw: raw developed پایه.
+   * ورودی: state: ProState، noDevelop: boolean.
+   * خروجی: Tex | null.
+   */
   private baseDevelopedRaw(state: ProState, noDevelop: boolean): Tex | null {
     if (!this.baseSrc) return null;
+    /**
+     * تابع «pick»: انتخاب.
+     * ورودی: tex: Tex، sig: string.
+     * خروجی: Tex.
+     */
     const pick = (tex: Tex, sig: string): Tex => {
       this.dev = tex;
       this.devSig = `${this.baseVer}:${sig}`;
@@ -833,6 +1022,10 @@ export class ProEngine {
     this.Hc = h;
   }
 
+  /**
+   * متدِ ProEngine.frame: فریم.
+   * خروجی: FrameSpec | null.
+   */
   get frame(): FrameSpec | null {
     return this.frameSpec;
   }
@@ -963,6 +1156,11 @@ export class ProEngine {
 
   // ───────────────────────── ترکیب
 
+  /**
+   * متدِ ProEngine.maskU: u ماسک.
+   * ورودی: m: MaskSpec | null، masks: Map<string, MaskEntry>.
+   * خروجی: Record<string, UValue>.
+   */
   private maskU(m: MaskSpec | null, masks: Map<string, MaskEntry>): Record<string, UValue> {
     const none = { uMType: 0, uMInv: 0, uMP: [0, 0, 0, 0], uMFeather: 0 };
     if (!m) return none;
@@ -1034,6 +1232,11 @@ export class ProEngine {
     const level = (items: Layer[], acc0: Tex, depth: number): { acc: Tex; drawn: boolean } => {
       let acc = acc0;
       let drawn = false;
+      /**
+       * تابع «swap»: جابه‌جایی.
+       * ورودی: out: Tex.
+       * خروجی: بدون مقدار.
+       */
       const swap = (out: Tex) => {
         g.release(acc);
         acc = out;
@@ -1284,6 +1487,11 @@ export class ProEngine {
   /** ابزارِ عیب‌یابی (آزمونِ مرورگر) */
   debug(): Record<string, unknown> {
     const g = this.g;
+    /**
+     * تابع «px»: پیکسل.
+     * ورودی: t: Tex | null.
+     * خروجی: number[] | null.
+     */
     const px = (t: Tex | null): number[] | null => {
       if (!t) return null;
       const t8 = g.create(Math.min(8, t.w), Math.min(8, t.h), false);
@@ -1350,6 +1558,11 @@ export class ProEngine {
 
 /** از رنگِ خنثی ⇐ دما و ته‌رنگ (Tone.NeutralizeToTempTint، در فضای خطی) */
 export function neutralizeToTempTint(r8: number, g8: number, b8: number): { temperature: number; tint: number } {
+  /**
+   * تابع «lin»: خطی.
+   * ورودی: v: number.
+   * خروجی: نتیجهٔ Math.max().
+   */
   const lin = (v: number) => Math.max(Math.pow(Math.min(1, Math.max(0, v)), 2.2), 1e-6);
   const r = lin(r8);
   const g = lin(g8);

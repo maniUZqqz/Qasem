@@ -1,3 +1,11 @@
+/**
+ * ویرایشگرِ توقف‌های شیب.
+ * نمادهای اصلی: default GradientStopsEditor().
+ * وابسته به: components/ui.tsx، features/content/photo/pro/gradients.ts.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx،
+ * features/content/photo/pro/menu/EffectDialog.tsx.
+ */
+
 import { useRef, useState } from "react";
 
 import { fa } from "../../../../../components/ui";
@@ -13,10 +21,21 @@ export default function GradientStopsEditor({ stops, onChange, testId = "stops" 
   const bar = useRef<HTMLDivElement>(null);
   const cur = Math.min(sel, s.length - 1);
 
+  /**
+   * تابع «posOf»: موقعیت.
+   * ورودی: clientX: number.
+   * خروجی: نتیجهٔ Math.min().
+   */
   const posOf = (clientX: number) => {
     const r = bar.current!.getBoundingClientRect();
     return Math.min(1, Math.max(0, (clientX - r.left) / Math.max(1, r.width)));
   };
+  /**
+   * تابع «setAt»: تنظیمِ at.
+   * ورودی: i: number، patch: Partial<{ pos: number; color: str….
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSel.
+   */
   const setAt = (i: number, patch: Partial<{ pos: number; color: string }>) => {
     const next = s.map((x, k) => (k === i ? ([patch.pos ?? x[0], patch.color ?? x[1]] as Stop) : x));
     const moved = next[i];
@@ -24,6 +43,12 @@ export default function GradientStopsEditor({ stops, onChange, testId = "stops" 
     setSel(next.indexOf(moved));
     onChange(next);
   };
+  /**
+   * تابع «startDrag»: شروعِ کشیدن.
+   * ورودی: e: React.PointerEvent، i: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSel؛ حذف شنونده؛ ثبت شنونده (addEventListener).
+   */
   const startDrag = (e: React.PointerEvent, i: number) => {
     e.preventDefault();
     e.stopPropagation();
@@ -31,6 +56,12 @@ export default function GradientStopsEditor({ stops, onChange, testId = "stops" 
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
     let idx = i;
+    /**
+     * تابع «move»: جابه‌جایی.
+     * ورودی: ev: PointerEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setSel.
+     */
     const move = (ev: PointerEvent) => {
       const p = Math.round(posOf(ev.clientX) * 1000) / 1000;
       const next = s.map((x, k) => (k === idx ? ([p, x[1]] as Stop) : x));
@@ -41,6 +72,11 @@ export default function GradientStopsEditor({ stops, onChange, testId = "stops" 
       setSel(idx);
       onChange(next);
     };
+    /**
+     * تابع «up»: up.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: حذف شنونده.
+     */
     const up = () => {
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);

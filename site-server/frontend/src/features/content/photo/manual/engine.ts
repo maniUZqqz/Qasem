@@ -8,9 +8,23 @@
  */
 
 export type Pt = [number, number];
+
+/**
+ * نوع داده «Curve».
+ * فیلدها (4): rgb?، red?، green?، blue?.
+ */
 export type Curve = { rgb?: Pt[]; red?: Pt[]; green?: Pt[]; blue?: Pt[] };
+
+/**
+ * نوع «Adjust» = Record<string, number>.
+ */
 export type Adjust = Record<string, number>;
 
+/**
+ * تابع «clamp»: محدودسازی.
+ * ورودی: v: number، lo: number، hi: number.
+ * خروجی: مقدارِ lo یا مقدارِ hi یا مقدارِ v.
+ */
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 
 /** منحنیِ نرم و یکنوا (Fritsch–Carlson) از نقطه‌های [ورودی، خروجی] ⇐ جدولِ ۲۵۶تایی */
@@ -165,6 +179,11 @@ function hslTables(a: Adjust) {
   return { hue, sat, lum };
 }
 
+/**
+ * تابع «hueRgb»: RGB فام.
+ * ورودی: h: number.
+ * خروجی: [number, number, number].
+ */
 function hueRgb(h: number): [number, number, number] {
   const x = h / 60;
   const f = x - Math.floor(x);
@@ -178,6 +197,11 @@ function hueRgb(h: number): [number, number, number] {
   }
 }
 
+/**
+ * تابع «boxBlur»: محوی کادر.
+ * ورودی: src: Float32Array، w: number، h: number، radius: number.
+ * خروجی: Float32Array.
+ */
 function boxBlur(src: Float32Array, w: number, h: number, radius: number): Float32Array {
   const r = Math.max(1, Math.round(radius));
   const tmp = new Float32Array(w * h);
@@ -388,6 +412,11 @@ export function autoTone(src: ImageData): Adjust {
     hist[Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2])]++;
     n++;
   }
+  /**
+   * تابع «pct»: درصد.
+   * ورودی: p: number.
+   * خروجی: مقدارِ i یا number.
+   */
   const pct = (p: number) => {
     let acc = 0;
     for (let i = 0; i < 256; i++) {

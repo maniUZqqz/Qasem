@@ -1,3 +1,9 @@
+/**
+ * راهنمای کوتاهِ ویرایشگرِ آزاد.
+ * نمادهای اصلی: default HelpPanel().
+ * استفاده می‌شود در: features/tools/up3d/scene/SceneEditorPage.tsx.
+ */
+
 /** راهنمای کوتاهِ ویرایشگرِ آزاد (دکمهٔ ؟ یا کلیدِ ?) */
 export default function HelpPanel({ onClose }: { onClose: () => void }) {
   return (

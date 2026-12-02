@@ -1,3 +1,10 @@
+/**
+ * تصویرِ OpenGraph ِ صفحهٔ اصلی (ساخته‌شده تا متن هرگز از مدل جدا نیفتد).
+ * نمادهای اصلی: runtime، alt، size، contentType، default Image().
+ * وابسته به: lib/content.ts.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -5,9 +12,25 @@ import { ImageResponse } from "next/og";
 
 import { siteBase as site } from "@/lib/content";
 
+/**
+ * ثابتِ رشته‌ای «runtime»: زمان اجرا.
+ */
 export const runtime = "nodejs";
+
+/**
+ * ثابت «alt»: alt.
+ */
 export const alt = `${site.name} — ${site.tagline}`;
+
+/**
+ * ثابت «size»: اندازه.
+ * کلیدها: width، height.
+ */
 export const size = { width: 1200, height: 630 };
+
+/**
+ * ثابتِ رشته‌ای «contentType»: نوعِ محتوا.
+ */
 export const contentType = "image/png";
 
 /**
@@ -21,6 +44,12 @@ export const contentType = "image/png";
 
 const font = (name: string) =>
   readFileSync(join(process.cwd(), "assets", name));
+
+/**
+ * کامپوننت React «Image»: تصویر.
+ * بدونِ props.
+ * خروجی: JSX.
+ */
 export default async function Image() {
   return new ImageResponse(
     (

@@ -1,3 +1,12 @@
+/**
+ * قابِ «صندوق پیام» برای همهٔ کانال‌ها و هوکِ `useInbox`؛ «حضور» را هر ۶۰ ثانیه به سرور می‌فرستد.
+ * نمادهای اصلی: useInbox()، default InboxLayout().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx،
+ * features/brandchar/AgentVoice.tsx، features/panel/FlagsContext.tsx و 3 فایل دیگر.
+ * استفاده می‌شود در: App.tsx، features/inbox/BotPage.tsx، features/inbox/BroadcastsPage.tsx،
+ * features/inbox/ChannelsPage.tsx و 6 فایل دیگر.
+ */
+
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useParams } from "react-router-dom";
 
@@ -31,12 +40,23 @@ type Ctx = {
 
 const InboxCtx = createContext<Ctx | null>(null);
 
+/**
+ * هوک React «useInbox»: صندوق ورودی.
+ * خروجی: Ctx.
+ * درونِ آن: useContext.
+ * اثر جانبی: خطا پرتاب می‌کند (throw).
+ */
 export function useInbox(): Ctx {
   const ctx = useContext(InboxCtx);
   if (!ctx) throw new Error("useInbox must be used inside InboxLayout");
   return ctx;
 }
 
+/**
+ * کامپوننت React «Badge»: نشان.
+ * ورودی‌ها (props): n، bad.
+ * خروجی: JSX.
+ */
 function Badge({ n, bad }: { n: number; bad?: boolean }) {
   if (!n) return null;
   return (
@@ -53,6 +73,17 @@ function Badge({ n, bad }: { n: number; bad?: boolean }) {
   );
 }
 
+/**
+ * کامپوننت React «InboxLayout»: چیدمانِ صندوق ورودی.
+ * بدونِ props.
+ * هوک‌ها: useState×5، useRef×1، useCallback×1، useEffect×2، useMemo×1؛ هوک‌های دیگر: useParams،
+ * useFlags، useBrandAgent، useLocation.
+ * زیرکامپوننت‌ها: Badge، InboxCtx.Provider، Link، Icon، Select، ErrorBox، AgentVoiceBanner، NavLink
+ * و 1 مورد دیگر.
+ * اثر جانبی: localStorage.خواندن[ib-presence]، localStorage.نوشتن[ib-presence]؛ زمان‌بندی
+ * (setInterval).
+ * خروجی: JSX.
+ */
 export default function InboxLayout() {
   const { id: storeId = "" } = useParams<{ id: string }>();
   const { pageEnabled } = useFlags();
@@ -76,6 +107,12 @@ export default function InboxLayout() {
   const [error, setError] = useState<string | null>(null);
   const alive = useRef(true);
 
+  /**
+   * تابعِ پایدار (useCallback) «refreshCounts»: تازه‌سازیِ شمارش.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setCounts، setMe، setMembers، setError.
+   * وابسته به: [storeId].
+   */
   const refreshCounts = useCallback(() => {
     get<InboxList>(storeId, "v2/", { limit: 1 })
       .then((data) => {
@@ -100,6 +137,10 @@ export default function InboxLayout() {
   // حضور: فقط کسی که اجازهٔ پاسخ دارد (نه بازدیدکننده). وضعیتِ انتخاب‌شده هر بار با خودِ پینگ می‌رود.
   useEffect(() => {
     if (!me?.can_write) return;
+    /**
+     * تابع «ping»: ping.
+     * خروجی: بدون مقدار.
+     */
     const ping = () => {
       if (document.visibilityState === "visible") void post(storeId, "presence/", { status }).catch(() => undefined);
     };
@@ -108,6 +149,12 @@ export default function InboxLayout() {
     return () => window.clearInterval(timer);
   }, [storeId, me?.can_write, status]);
 
+  /**
+   * تابع «choose»: انتخاب.
+   * ورودی: next: PresenceStatus.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setStatus، setError؛ localStorage.نوشتن[ib-presence].
+   */
   const choose = async (next: PresenceStatus) => {
     setStatus(next);
     try {

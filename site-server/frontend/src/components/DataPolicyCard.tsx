@@ -1,3 +1,10 @@
+/**
+ * کارتِ سیاستِ داده و حریم خصوصیِ هوش مصنوعیِ فروشگاه (`/stores/{id}/ai-policy/`).
+ * نمادهای اصلی: default DataPolicyCard().
+ * وابسته به: api/client.ts، components/ui.tsx.
+ * استفاده می‌شود در: features/stores/StoreDataPage.tsx.
+ */
+
 import { useEffect, useState } from "react";
 
 import { api, errorMessage } from "../api/client";
@@ -59,6 +66,12 @@ export default function DataPolicyCard({ storeId }: { storeId: string | number }
     };
   }, [storeId]);
 
+  /**
+   * تابع «update»: به‌روزرسانی.
+   * ورودی: patch: Record<string, unknown>.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /stores/{…}/ai-policy/؛ تغییر state: setSaving، setError، setPolicy.
+   */
   async function update(patch: Record<string, unknown>) {
     setSaving(true);
     setError(null);

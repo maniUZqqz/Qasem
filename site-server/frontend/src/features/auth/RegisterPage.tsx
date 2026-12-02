@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ ثبت‌نام (با کد/پلنِ ازپیش‌انتخاب‌شده از سایت).
+ * نمادهای اصلی: default RegisterPage().
+ * وابسته به: api/client.ts، components/ui.tsx، components/CodeField.tsx،
+ * features/billing/pendingCode.ts، features/billing/pendingPlan.ts و 2 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
@@ -18,6 +26,14 @@ const PLAN_LABELS: Record<string, string> = {
   trial: "آزمایشی",
 };
 
+/**
+ * کامپوننت React «RegisterPage»: ثبتِ صفحه.
+ * بدونِ props.
+ * هوک‌ها: useState×7، useEffect×1؛ هوک‌های دیگر: useAuth، useNavigate، useLocation.
+ * زیرکامپوننت‌ها: Card، ErrorBox، Field، Input، CodeField، Button، Link.
+ * اثر جانبی: ناوبری (navigate).
+ * خروجی: JSX.
+ */
 export default function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
@@ -50,6 +66,12 @@ export default function RegisterPage() {
     if (ref) setCode(ref);
   }, [location.search]);
 
+  /**
+   * تابع «submit»: ارسال.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setPendingCode، setBusy، setError؛ ناوبری (navigate).
+   */
   const submit = async (e: FormEvent) => {
     if (code.trim()) setPendingCode(code.trim());
     e.preventDefault();

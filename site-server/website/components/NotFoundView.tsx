@@ -1,3 +1,10 @@
+/**
+ * بدنهٔ ۴۰۴ِ برنددار (کلاینت چون نیازِ `useParams` دارد).
+ * نمادهای اصلی: default NotFoundView().
+ * وابسته به: lib/dict.ts، lib/i18n.ts.
+ * استفاده می‌شود در: app/[locale]/not-found.tsx.
+ */
+
 "use client";
 
 import Link from "next/link";
@@ -32,6 +39,13 @@ const COPY: Record<Locale, { title: string; body: string; home: string; pricing:
   },
 };
 
+/**
+ * کامپوننت React «NotFoundView»: not نمای یافت‌شده.
+ * بدونِ props.
+ * هوک‌های دیگر: useParams.
+ * زیرکامپوننت‌ها: Link.
+ * خروجی: JSX.
+ */
 export default function NotFoundView() {
   const params = useParams<{ locale?: string }>();
   const asked = params?.locale ?? "";

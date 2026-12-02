@@ -1,3 +1,11 @@
+/**
+ * لایهٔ تعاملیِ روی مانیتور: ماسکِ آزاد (بزیه) و ناحیه (`BezierOverlay`، `RegionOverlay`).
+ * نمادهای اصلی: BezierOverlay()، RegionOverlay().
+ * وابسته به: features/content/video/manual/bezier.ts، features/content/video/manual/geom.ts،
+ * features/content/video/manual/model.ts، ./pick.css.
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx.
+ */
+
 import { useRef, useState } from "react";
 
 import { flatten, insertPoint, removePoint, togglePointSmooth } from "./bezier";
@@ -11,6 +19,11 @@ import "./pick.css";
  */
 type FrameBox = { x: number; y: number; w: number; h: number };
 
+/**
+ * هوک React «useFramePointer»: pointer فریم.
+ * ورودی: host: React.RefObject<HTMLDivElement>.
+ * خروجی: —.
+ */
 function useFramePointer(host: React.RefObject<HTMLDivElement>) {
   return (e: { clientX: number; clientY: number }): [number, number] => {
     const r = host.current!.getBoundingClientRect();
@@ -18,6 +31,12 @@ function useFramePointer(host: React.RefObject<HTMLDivElement>) {
   };
 }
 
+/**
+ * کامپوننت React «BezierOverlay»: پوششِ بزیه.
+ * ورودی‌ها (props): project، clip، time، onLive، onEnd.
+ * هوک‌ها: useRef×2، useState×1؛ هوک‌های دیگر: useFramePointer.
+ * خروجی: JSX.
+ */
 export function BezierOverlay({
   project, clip, time, onLive, onEnd,
 }: {
@@ -34,13 +53,33 @@ export function BezierOverlay({
   const pts = clip.mask?.points ?? [];
   const drag = useRef<null | { i: number; part: "a" | "in" | "out"; moved: boolean }>(null);
   const [sel, setSel] = useState<number | null>(null);
+  /**
+   * تابع «toFrame»: فریمِ to.
+   * ورودی: u: number، v: number.
+   * خروجی: نتیجهٔ boxToFrame().
+   */
   const toFrame = (u: number, v: number) => boxToFrame(pl, u, v, fa);
+  /**
+   * تابع «toBox»: کادرِ to.
+   * ورودی: X: number، Y: number.
+   * خروجی: نتیجهٔ frameToBox().
+   */
   const toBox = (X: number, Y: number) => frameToBox(pl, X, Y, fa);
+  /**
+   * تابع «pct»: درصد.
+   * ورودی: n: number.
+   * خروجی: string.
+   */
   const pct = (n: number) => `${(n * 100).toFixed(2)}%`;
 
   const poly = flatten(pts).map(([u, v]) => toFrame(u, v));
   const d = poly.map(([X, Y], i) => `${i ? "L" : "M"}${(X * 1000).toFixed(1)},${(Y * 1000).toFixed(1)}`).join(" ") + " Z";
 
+  /**
+   * تابع «move»: جابه‌جایی.
+   * ورودی: e: React.PointerEvent.
+   * خروجی: بدون مقدار.
+   */
   const move = (e: React.PointerEvent) => {
     const st = drag.current;
     if (!st) return;
@@ -54,11 +93,21 @@ export function BezierOverlay({
       return { ...p, ox: u - p.x, oy: v - p.y };
     }));
   };
+  /**
+   * تابع «up»: up.
+   * خروجی: بدون مقدار.
+   */
   const up = () => {
     const st = drag.current;
     drag.current = null;
     if (st?.moved) onEnd("ویرایشِ ماسکِ آزاد");
   };
+  /**
+   * تابع «begin»: begin.
+   * ورودی: e: React.PointerEvent، i: number، part: "a" | "in" | "out".
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSel.
+   */
   const begin = (e: React.PointerEvent, i: number, part: "a" | "in" | "out") => {
     e.stopPropagation();
     if (part === "a" && e.altKey) {
@@ -114,6 +163,11 @@ export function RegionOverlay({ rect, onRect }: { rect: FrameBox | null; onRect:
   const host = useRef<HTMLDivElement>(null);
   const at = useFramePointer(host);
   const start = useRef<[number, number] | null>(null);
+  /**
+   * تابع «pct»: درصد.
+   * ورودی: n: number.
+   * خروجی: string.
+   */
   const pct = (n: number) => `${(n * 100).toFixed(2)}%`;
   return (
     <div ref={host} className="pk-layer pk-region" data-testid="region-overlay"

@@ -1,3 +1,12 @@
+/**
+ * «مدل‌های متن و بینایی (Ollama)»: دانلود/لغوِ مدل‌ها (`/ai/models/pull/`).
+ * نمادهای اصلی: default OllamaModelsCard().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx،
+ * features/tools/compute/DownloadWhen.tsx، features/tools/compute/nodeModels.ts و 1 فایل دیگر.
+ * استفاده می‌شود در: features/tools/compute/ModelsPage.tsx،
+ * frontend/tests/compute-models-render.test.tsx.
+ */
+
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -29,10 +38,21 @@ export default function OllamaModelsCard({
 
   if (!ollama) return null;
   const active = activePulls(ollama);
+  /**
+   * تابع «activeFor»: for فعال.
+   * ورودی: tag: string.
+   * خروجی: نتیجهٔ active.find().
+   */
   const activeFor = (tag: string) => active.find((p) => p.tag === tag);
   const nodes = ollama.pull_nodes ?? [];
   const anyReady = nodes.some((n) => n.pull_ready);
 
+  /**
+   * تابع «pull»: واکشی.
+   * ورودی: m: OllamaModel.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /ai/models/pull/؛ تغییر state: setError، setBusy، setNotice.
+   */
   const pull = async (m: OllamaModel) => {
     if (!whenValid(when)) {
       setError(whenError(when));
@@ -58,6 +78,12 @@ export default function OllamaModelsCard({
     }
   };
 
+  /**
+   * تابع «cancel»: لغو.
+   * ورودی: uid: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /ai/models/pull/cancel/؛ تغییر state: setBusy، setError، setNotice.
+   */
   const cancel = async (uid: string) => {
     setBusy(`cancel:${uid}`);
     setError(null);

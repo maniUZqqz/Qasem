@@ -1,3 +1,11 @@
+/**
+ * انتخابِ عکس برای تامنیل: کتابخانه، آپلود یا عکسِ محصول.
+ * نمادهای اصلی: default ImagePicker().
+ * وابسته به: api/client.ts، components/ui.tsx، features/brandchar/BrandPickButton.tsx،
+ * features/content/thumbs/api.ts.
+ * استفاده می‌شود در: features/content/thumbs/ThumbnailMakerPage.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import { errorMessage } from "../../../api/client";
@@ -32,6 +40,12 @@ export default function ImagePicker({
     thumbsApi.library(storeId).then(setAssets).catch((e) => setError(errorMessage(e)));
   }, [storeId]);
 
+  /**
+   * تابع «upload»: آپلود.
+   * ورودی: files: File[].
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setAssets.
+   */
   async function upload(files: File[]) {
     if (!files.length) return;
     setBusy(true);
@@ -51,6 +65,12 @@ export default function ImagePicker({
     }
   }
 
+  /**
+   * تابع «fromProduct»: محصولِ from.
+   * ورودی: p: ProductRow.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   async function fromProduct(p: ProductRow) {
     setBusy(true);
     setError(null);

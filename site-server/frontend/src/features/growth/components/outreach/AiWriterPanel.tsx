@@ -1,3 +1,11 @@
+/**
+ * نویسندهٔ هوشمندِ یک قلمِ پیام: درخواستِ نسخه، مدرک و هشدار، مقایسه با متنِ فعلی، تأیید.
+ * نمادهای اصلی: default AiWriterPanel().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/format.ts، features/growth/outreach/api.ts و 3 فایل دیگر.
+ * استفاده می‌شود در: features/growth/components/outreach/ReviewDialog.tsx.
+ */
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -21,6 +29,11 @@ const TONE: Record<MessageVersion["status"], "neutral" | "brand" | "ok" | "warn"
 
 const VIA: Record<string, string> = { local: "سرورِ پردازشِ خودمان", metis: "متیس (API)" };
 
+/**
+ * کامپوننت React «Diff»: تفاوت.
+ * ورودی‌ها (props): data.
+ * خروجی: JSX.
+ */
 function Diff({ data }: { data: VersionCompare }) {
   return (
     <div className="rounded-xl p-3 text-sm leading-8" style={{ background: "var(--surface-2)", border: "1px solid var(--line)" }} data-testid="version-diff">
@@ -46,6 +59,13 @@ function Diff({ data }: { data: VersionCompare }) {
   );
 }
 
+/**
+ * کامپوننت React «VersionCard»: کارتِ نسخه.
+ * ورودی‌ها (props): campaignId، item، version، onChanged.
+ * هوک‌ها: useState×2؛ هوک‌های دیگر: useAction.
+ * زیرکامپوننت‌ها: Badge، Spinner، Alert، SmsMeter، Diff، Flash، Button، Icon.
+ * خروجی: JSX.
+ */
 function VersionCard({ campaignId, item, version, onChanged }: { campaignId: number; item: OutreachItem; version: MessageVersion; onChanged: () => void }) {
   const base = `/outreach/campaigns/${campaignId}/items/${item.id}/versions`;
   const [ack, setAck] = useState(false);
@@ -55,6 +75,11 @@ function VersionCard({ campaignId, item, version, onChanged }: { campaignId: num
   const soft = version.warnings.filter((w) => !w.blocking);
   const open = version.status === "proposed";
 
+  /**
+   * تابع «compare»: مقایسه.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setDiff.
+   */
   const compare = async () => {
     if (diff) {
       setDiff(null);
@@ -63,10 +88,18 @@ function VersionCard({ campaignId, item, version, onChanged }: { campaignId: num
     const data = await act.run(() => g.get<VersionCompare>(`${base}/compare/`, { a: "current", b: version.id }));
     if (data) setDiff(data);
   };
+  /**
+   * تابع «approve»: تأیید.
+   * خروجی: Promise.
+   */
   const approve = async () => {
     const done = await act.run(() => g.post(`${base}/${version.id}/approve/`, { acknowledge_warnings: ack }));
     if (done !== undefined) onChanged();
   };
+  /**
+   * تابع «reject»: رد.
+   * خروجی: Promise.
+   */
   const reject = async () => {
     const done = await act.run(() => g.post(`${base}/${version.id}/reject/`));
     if (done !== undefined) onChanged();
@@ -209,6 +242,11 @@ export default function AiWriterPanel({ campaignId, item, editable, onChanged }:
     setInstructions("");
   }, [item.id]);
 
+  /**
+   * تابع «start»: شروع.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setPoll.
+   */
   const start = async () => {
     const done = await ask.run(() => g.post(`${base}/ai/`, { instructions: instructions.trim() }));
     if (done !== undefined) {
@@ -217,6 +255,10 @@ export default function AiWriterPanel({ campaignId, item, editable, onChanged }:
     }
   };
 
+  /**
+   * تابع «refresh»: تازه‌سازی.
+   * خروجی: بدون مقدار.
+   */
   const refresh = () => {
     list.reload();
     onChanged();

@@ -1,4 +1,11 @@
 /**
+ * پایشِ کارهای در حالِ انجامِ ادیتورِ عکس بدونِ فشار (فاصله‌های پلکانی).
+ * نمادهای اصلی: POLL_STEPS_MS، type PollEnv، type TickResult، nextStep()، isWaitingOnNode()،
+ * edgeKey()، class BackoffPoller، browserPollEnv().
+ * استفاده می‌شود در: features/content/photo/PhotoEditorPage.tsx، frontend/tests/photo-audit.test.ts.
+ */
+
+/**
  * پیگیریِ کارهای در حالِ انجامِ ادیتورِ عکس — بدونِ فشار به سرور (بازبینیِ ۱۴ آبان).
  *
  * قبلاً تا وقتی یک کار «منتظرِ سرورِ پردازش» بود (سرور خاموش) صفحه هر ۳ ثانیه فهرست یا عکس را می‌خواند، حتی در تبِ پنهان
@@ -10,6 +17,10 @@
  */
 export const POLL_STEPS_MS = [3000, 15000, 60000] as const;
 
+/**
+ * نوع داده «PollEnv».
+ * فیلدها (4): setTimeout، clearTimeout، hidden، onVisible.
+ */
 export type PollEnv = {
   setTimeout: (fn: () => void, ms: number) => unknown;
   clearTimeout: (handle: unknown) => void;
@@ -45,6 +56,10 @@ export function edgeKey(e: { state: string; progress?: number; message?: string;
   return `${e.state}|${Math.round((e.progress ?? 0) * 100)}|${e.message ?? ""}|${e.error ?? ""}`;
 }
 
+/**
+ * کلاس «BackoffPoller»: backoff poller.
+ * متدها: start، stop، wake، schedule، run.
+ */
 export class BackoffPoller {
   step = 0;
   ticks = 0;
@@ -53,18 +68,31 @@ export class BackoffPoller {
   private running = false;
   private unsub: (() => void) | null = null;
 
+  /**
+   * متدِ BackoffPoller.constructor: constructor.
+   * ورودی: tick: () => Promise<TickResult>، env: PollEnv، steps?: readonly number[].
+   * خروجی: بدون مقدار.
+   */
   constructor(
     private readonly tick: () => Promise<TickResult>,
     private readonly env: PollEnv,
     private readonly steps: readonly number[] = POLL_STEPS_MS,
   ) {}
 
+  /**
+   * متدِ BackoffPoller.start: شروع.
+   * خروجی: void.
+   */
   start(): void {
     this.stopped = false;
     this.unsub = this.env.onVisible(() => this.wake());
     this.schedule();
   }
 
+  /**
+   * متدِ BackoffPoller.stop: توقف.
+   * خروجی: void.
+   */
   stop(): void {
     this.stopped = true;
     if (this.handle !== null) this.env.clearTimeout(this.handle);
@@ -87,11 +115,21 @@ export class BackoffPoller {
     return this.steps[this.step] ?? this.steps[this.steps.length - 1];
   }
 
+  /**
+   * متدِ BackoffPoller.schedule: زمان‌بندی.
+   * ورودی: ms?: number.
+   * خروجی: void.
+   * اثر جانبی: زمان‌بندی (setTimeout).
+   */
   private schedule(ms?: number): void {
     if (this.stopped || this.env.hidden()) return; // تبِ پنهان: منتظرِ wake می‌مانیم
     this.handle = this.env.setTimeout(() => void this.run(), ms ?? this.delay);
   }
 
+  /**
+   * متدِ BackoffPoller.run: اجرای.
+   * خروجی: Promise ⇐ Promise<void>.
+   */
   private async run(): Promise<void> {
     this.handle = null;
     if (this.stopped) return;
@@ -127,6 +165,10 @@ export function browserPollEnv(): PollEnv {
     clearTimeout: (h) => window.clearTimeout(h as number),
     hidden: () => typeof document !== "undefined" && document.hidden,
     onVisible: (cb) => {
+      /**
+       * تابع «f»: f.
+       * خروجی: بدون مقدار.
+       */
       const f = () => {
         if (!document.hidden) cb();
       };

@@ -1,3 +1,11 @@
+/**
+ * پنلِ کپشن‌ها و هشتگ‌های اینستاگرام برای محصول.
+ * نمادهای اصلی: default CaptionsPanel().
+ * وابسته به: api/client.ts، components/JobProgress.tsx، components/ui.tsx، hooks/useJobRunner.ts،
+ * types.ts.
+ * استفاده می‌شود در: features/content/ContentStudioPage.tsx، features/products/tabs.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -12,6 +20,13 @@ const PLATFORM_LABEL: Record<string, string> = {
   LINKEDIN: "لینکدین",
 };
 
+/**
+ * کامپوننت React «CopyButton»: رونوشتِ دکمه.
+ * ورودی‌ها (props): text.
+ * هوک‌ها: useState×1.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -36,6 +51,16 @@ function hashtag(tag: string): string {
 
 const FIRST_SHOWN = 6;
 
+/**
+ * کامپوننت React «CaptionsPanel»: پنلِ زیرنویس.
+ * ورودی‌ها (props): productId، brief=.
+ * هوک‌ها: useState×14، useCallback×1، useEffect×3؛ هوک‌های دیگر: useJobRunner.
+ * زیرکامپوننت‌ها: Card، SectionTitle، ErrorBox، Field، Input، Button، JobProgress، Chip و 2 مورد
+ * دیگر.
+ * اثر جانبی: فراخوانی GET /products/{…}/captions/، GET /products/{…}/image-studio/، GET
+ * /products/{…}/video-script/ و 2 مورد دیگر.
+ * خروجی: JSX.
+ */
 export default function CaptionsPanel({ productId, brief = "" }: { productId: number; brief?: string }) {
   const [captions, setCaptions] = useState<Caption[]>([]);
   const [showAll, setShowAll] = useState(false);
@@ -56,6 +81,12 @@ export default function CaptionsPanel({ productId, brief = "" }: { productId: nu
     { kind: "PRODUCT" } | { kind: "IMAGE"; id: number } | { kind: "VIDEO"; id: number }
   >({ kind: "PRODUCT" });
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /products/{…}/captions/؛ تغییر state: setCaptions.
+   * وابسته به: [productId].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get<Caption[]>(`/products/${productId}/captions/`);
@@ -88,6 +119,11 @@ export default function CaptionsPanel({ productId, brief = "" }: { productId: nu
     void resume({ type: "caption_generation", productId });
   }, [resume, productId]);
 
+  /**
+   * تابع «generate»: تولید.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /products/{…}/captions/.
+   */
   const generate = async () => {
     runner.begin();
     try {
@@ -107,6 +143,12 @@ export default function CaptionsPanel({ productId, brief = "" }: { productId: nu
     }
   };
 
+  /**
+   * تابع «startEdit»: شروعِ ویرایش.
+   * ورودی: c: Caption.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setEditError، setDraft، setEditId.
+   */
   const startEdit = (c: Caption) => {
     setEditError(null);
     setDraft({
@@ -119,6 +161,12 @@ export default function CaptionsPanel({ productId, brief = "" }: { productId: nu
     setEditId(c.id);
   };
 
+  /**
+   * تابع «saveEdit»: ذخیرهٔ ویرایش.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /products/{…}/captions/{…}/؛ تغییر state: setSaving، setEditError،
+   * setCaptions، setEditId.
+   */
   const saveEdit = async () => {
     if (editId === null) return;
     setSaving(true);
@@ -134,6 +182,12 @@ export default function CaptionsPanel({ productId, brief = "" }: { productId: nu
     }
   };
 
+  /**
+   * تابع «togglePlatform»: تغییر وضعیتِ پلتفرم.
+   * ورودی: p: string.
+   * خروجی: نتیجهٔ setPlatforms().
+   * اثر جانبی: تغییر state: setPlatforms.
+   */
   const togglePlatform = (p: string) =>
     setPlatforms((prev) => (prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]));
 
@@ -257,6 +311,11 @@ export default function CaptionsPanel({ productId, brief = "" }: { productId: nu
         <div className="mt-3 grid gap-4 lg:grid-cols-3">
           {shown.map((caption) => {
             const isOpen = expanded.has(caption.id);
+            /**
+             * تابع «toggleOpen»: تغییر وضعیتِ بازکردن.
+             * خروجی: نتیجهٔ setExpanded().
+             * اثر جانبی: تغییر state: setExpanded.
+             */
             const toggleOpen = () =>
               setExpanded((prev) => {
                 const next = new Set(prev);

@@ -1,3 +1,12 @@
+/**
+ * فضای کارِ ادیتورِ دستیِ عکس: ابزارها، پیش‌نمایشِ زنده، تاریخچه و ذخیره.
+ * نمادهای اصلی: default PhotoWorkspace().
+ * وابسته به: components/Icon.tsx، components/Workspace.tsx، components/ui.tsx، hooks/useHistory.ts،
+ * features/content/photo/api.ts و 6 فایل دیگر.
+ * استفاده می‌شود در: features/content/photo/PhotoEditorPage.tsx،
+ * features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import Icon from "../../../../components/Icon";
@@ -16,6 +25,11 @@ import {
 import { ParamSlider, SectionBody } from "./Sliders";
 import Viewport, { ToolId, ZoomCmd } from "./Viewport";
 
+/**
+ * ورودی‌های (props) کامپوننت «TOOL_LIST».
+ * فیلدها (14): storeId، asset، assets، onPick، tools، kit، nodeOn، nodeNames، lastEdit، busy،
+ * onBuild، onOpenVersions و 2 مورد دیگر.
+ */
 type Props = {
   storeId: string;
   asset: Asset;
@@ -88,12 +102,33 @@ function ToolIcon({ id }: { id: ToolId }) {
   );
 }
 
+/**
+ * تابع «defaultsOf»: پیش‌فرض.
+ * ورودی: t: Tool.
+ * خروجی: Params.
+ */
 const defaultsOf = (t: Tool): Params => Object.fromEntries(t.params.map((p) => [p.key, p.default]));
 
+/**
+ * تابع «chip»: چیپ.
+ * ورودی: on: boolean.
+ * خروجی: string.
+ */
 function chip(on: boolean) {
   return `ws-chip ${on ? "is-on" : ""}`;
 }
 
+/**
+ * کامپوننت React «PhotoWorkspace»: فضای کارِ عکس.
+ * ورودی‌ها (props): storeId، asset، assets، onPick، tools، kit، nodeOn، nodeNames، lastEdit، busy و
+ * 4 مورد دیگر.
+ * هوک‌ها: useState×18، useRef×1، useMemo×2، useEffect×3؛ هوک‌های دیگر: useHistory.
+ * زیرکامپوننت‌ها: Badge، OperationForm، ParamSlider، Icon، CurveEditor، SectionBody، Spinner، Button
+ * و 5 مورد دیگر.
+ * اثر جانبی: ثبت شنونده (addEventListener)؛ حذف شنونده؛ زمان‌بندی (setTimeout)؛ ساخت blob URL؛
+ * دسترسی به DOM؛ کار با canvas.
+ * خروجی: JSX.
+ */
 export default function PhotoWorkspace(props: Props) {
   const { asset, kit, tools, nodeOn } = props;
   const hist = useHistory<EditState>(props.startFrom ? stateFromOperations(props.startFrom) : defaultState());
@@ -122,6 +157,11 @@ export default function PhotoWorkspace(props: Props) {
   const [Wt, Ht] = transformedSize(asset.width, asset.height, state);
 
   // ───────────────────────── گام‌های ویرایش
+  /**
+   * تابع «liveAdjust»: تنظیمِ زنده.
+   * ورودی: key: string، v: number.
+   * خروجی: بدون مقدار.
+   */
   const liveAdjust = (key: string, v: number) => {
     const def = kit.params.find((p) => p.key === key)?.default ?? 0;
     hist.live((s) => {
@@ -131,12 +171,22 @@ export default function PhotoWorkspace(props: Props) {
       return { ...s, adjust: a };
     });
   };
+  /**
+   * تابع «resetKeys»: بازنشانیِ کلید.
+   * ورودی: keys: string[]، label: string.
+   * خروجی: نتیجهٔ hist.apply().
+   */
   const resetKeys = (keys: string[], label: string) =>
     hist.apply(label, (s) => {
       const a = { ...s.adjust };
       keys.forEach((k) => delete a[k]);
       return { ...s, adjust: a };
     });
+  /**
+   * تابع «setTools»: تنظیمِ ابزار.
+   * ورودی: label: string، key: string، params: Params | null.
+   * خروجی: نتیجهٔ hist.apply().
+   */
   const setTools = (label: string, key: string, params: Params | null) =>
     hist.apply(label, (s) => {
       const t = { ...s.tools };
@@ -144,8 +194,18 @@ export default function PhotoWorkspace(props: Props) {
       else delete t[key];
       return { ...s, tools: t };
     });
+  /**
+   * تابع «liveTools»: ابزارِ زنده.
+   * ورودی: key: string، params: Params.
+   * خروجی: نتیجهٔ hist.live().
+   */
   const liveTools = (key: string, params: Params) => hist.live((s) => ({ ...s, tools: { ...s.tools, [key]: params } }));
 
+  /**
+   * تابع «setCrop»: تنظیمِ برش.
+   * ورودی: r: Rect، commit: boolean.
+   * خروجی: بدون مقدار.
+   */
   const setCrop = (r: Rect, commit: boolean) => {
     hist.live((s) => ({ ...s, crop: r }));
     if (commit) hist.end("برش");
@@ -158,6 +218,12 @@ export default function PhotoWorkspace(props: Props) {
     return flipAspect && a.ratio !== 0 && a.ratio !== 1 ? 1 / r : r;
   }, [aspectKey, flipAspect, Wt, Ht]);
 
+  /**
+   * تابع «chooseAspect»: انتخابِ نسبت تصویر.
+   * ورودی: key: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setAspectKey.
+   */
   const chooseAspect = (key: string) => {
     setAspectKey(key);
     const a = ASPECTS.find((x) => x.key === key)!;
@@ -167,10 +233,21 @@ export default function PhotoWorkspace(props: Props) {
     hist.apply(`برش ${a.title}`, (s) => ({ ...s, crop: aspectRect(r, Wt, Ht) }));
   };
 
+  /**
+   * تابع «addSpots»: افزودنِ spots.
+   * ورودی: spots: EditState["spots"].
+   * خروجی: نتیجهٔ hist.apply().
+   */
   const addSpots = (spots: EditState["spots"]) => hist.apply(spots.length > state.spots.length ? "ترمیمِ لکه" : "برداشتنِ لکه", (s) => ({ ...s, spots }));
 
   // ───────────────────────── کلیدهای میان‌بر
   useEffect(() => {
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: نتیجهٔ setZoomCmd() یا نتیجهٔ setSpotR() یا بدون مقدار.
+     * اثر جانبی: تغییر state: setCompare، setZoomCmd، setSpotR.
+     */
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t instanceof HTMLInputElement && t.type !== "range" && t.type !== "checkbox") return;
@@ -206,6 +283,12 @@ export default function PhotoWorkspace(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hist.undo, hist.redo]);
 
+  /**
+   * تابع «pickTool»: انتخابِ ابزار.
+   * ورودی: id: ToolId.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setTool، setPanelOpen، setTab، setOpen.
+   */
   const pickTool = (id: ToolId) => {
     setTool(id);
     setPanelOpen(true);
@@ -287,6 +370,11 @@ export default function PhotoWorkspace(props: Props) {
     };
   }, [tab, src, kit.presets, thumbs]);
 
+  /**
+   * تابع «applyPreset»: اعمالِ پیش‌تنظیم.
+   * ورودی: key: string.
+   * خروجی: بدون مقدار.
+   */
   const applyPreset = (key: string) => {
     const pr = kit.presets.find((p) => p.key === key);
     if (!pr?.recipe) return;
@@ -303,8 +391,17 @@ export default function PhotoWorkspace(props: Props) {
     });
   };
 
+  /**
+   * تابع «quickAuto»: خودکارِ سریع.
+   * خروجی: نتیجهٔ finish().
+   */
   const quickAuto = () => {
     const b = workRef.current;
+    /**
+     * تابع «finish»: finish.
+     * ورودی: small: ImageData.
+     * خروجی: نتیجهٔ hist.apply().
+     */
     const finish = (small: ImageData) => hist.apply("خودکار (مرورگر)", (s) => ({ ...s, adjust: { ...s.adjust, ...autoTone(small) } }));
     if (b) return finish(b);
     const img = new Image();
@@ -314,6 +411,12 @@ export default function PhotoWorkspace(props: Props) {
 
   // ───────────────────────── ساخت
   const nodeOps = buildOperations(state, {}).filter((o) => NODE_TOOLS.has(o.tool));
+  /**
+   * تابع «build»: ساختن.
+   * ورودی: quick: boolean.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBuildMsg، setTab.
+   */
   async function build(quick: boolean) {
     setBuildMsg(null);
     try {
@@ -333,6 +436,11 @@ export default function PhotoWorkspace(props: Props) {
   const activeTool = activeKey ? tools[activeKey] : undefined;
   const info = TOOL_LIST.find((x) => x.id === tool)!;
 
+  /**
+   * تابع «rotate»: چرخش.
+   * ورودی: delta: number.
+   * خروجی: نتیجهٔ hist.apply().
+   */
   const rotate = (delta: number) =>
     hist.apply("چرخش", (s) => ({ ...s, turn: ((((s.turn + delta) % 360) + 360) % 360) as EditState["turn"], crop: { ...FULL } }));
 
@@ -656,6 +764,12 @@ export default function PhotoWorkspace(props: Props) {
     </div>
   );
 
+  /**
+   * تابع «zoomBtn»: بزرگ‌نماییِ دکمه.
+   * ورودی: kind: "fit" | "100" | "in" | "out"، label: string، title: string.
+   * خروجی: JSX.
+   * اثر جانبی: تغییر state: setZoomCmd.
+   */
   const zoomBtn = (kind: "fit" | "100" | "in" | "out", label: string, title: string) => (
     <button type="button" className="ws-btn" title={title} onClick={() => setZoomCmd({ id: Date.now() + Math.random(), kind })} data-zoom={kind}>
       {label}

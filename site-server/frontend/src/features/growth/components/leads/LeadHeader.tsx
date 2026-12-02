@@ -1,3 +1,11 @@
+/**
+ * کارتِ بالای صفحهٔ لید: نام، وضعیت، برچسب‌ها، بایگانی/تماس نگیر/حذف.
+ * نمادهای اصلی: default LeadHeader().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/format.ts، features/growth/MetaContext.tsx و 5 فایل دیگر.
+ * استفاده می‌شود در: features/growth/pages/LeadDetailPage.tsx.
+ */
+
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -22,6 +30,12 @@ export default function LeadHeader({ lead, onUpdated, onReload }: { lead: LeadDe
   const [dncOpen, setDncOpen] = useState(false);
   const [undoDncOpen, setUndoDncOpen] = useState(false);
 
+  /**
+   * تابع «patch»: اصلاح.
+   * ورودی: body: Record<string, unknown>، okText?: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setMessage.
+   */
   const patch = async (body: Record<string, unknown>, okText?: string) => {
     setBusy(true);
     setMessage(null);
@@ -36,6 +50,11 @@ export default function LeadHeader({ lead, onUpdated, onReload }: { lead: LeadDe
     }
   };
 
+  /**
+   * تابع «remove»: حذف.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setMessage، setDeleteOpen؛ ناوبری (navigate).
+   */
   const remove = async () => {
     setBusy(true);
     try {
@@ -48,6 +67,11 @@ export default function LeadHeader({ lead, onUpdated, onReload }: { lead: LeadDe
     }
   };
 
+  /**
+   * تابع «undoDnc»: بازگردانیِ dnc.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setUndoDncOpen، setMessage.
+   */
   const undoDnc = async () => {
     setBusy(true);
     try {

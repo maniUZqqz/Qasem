@@ -1,3 +1,11 @@
+/**
+ * کلاینتِ «پرکردنِ مولد»: ترجمه/پرامپت و `GenFillError`.
+ * نمادهای اصلی: type GenFillArgs، hasPersian()، validEnglish()، class GenFillError، isAbort()،
+ * startGenFill()، genFillStatus()، previewTranslation()، ….
+ * وابسته به: api/client.ts، features/content/photo/api.ts.
+ * استفاده می‌شود در: features/content/photo/pro/GenFillPanel.tsx.
+ */
+
 import { api } from "../../../../api/client";
 import type { GenFillPreview, GenFillResult, GenFillStart, GenFillStatus } from "../api";
 
@@ -15,6 +23,10 @@ import type { GenFillPreview, GenFillResult, GenFillStart, GenFillStatus } from 
 
 const url = (store: string, job = "") => `/stores/${store}/photo-editor/genfill/${job ? `${job}/` : ""}`;
 
+/**
+ * نوع داده «GenFillArgs».
+ * فیلدها (6): assetId، image، mask، prompt?، promptEn?، seed?.
+ */
 export type GenFillArgs = {
   /** عکسِ کتابخانه‌ای که پروژه به آن تعلق دارد */
   assetId: number;
@@ -37,19 +49,42 @@ export const validEnglish = (t: string): boolean => {
   return x.length > 0 && x.length <= 500 && !hasPersian(x) && (x.match(/[A-Za-z]/g) ?? []).length >= 2;
 };
 
+/**
+ * کلاس «GenFillError» (Error): تولیدِ خطای پُرکردن.
+ */
 export class GenFillError extends Error {
+  /**
+   * متدِ GenFillError.constructor: constructor.
+   * ورودی: message: string.
+   * خروجی: بدون مقدار.
+   */
   constructor(message: string) {
     super(message);
     this.name = "GenFillError";
   }
 }
 
+/**
+ * تابع «isAbort»: بررسیِ اینکه abort برقرار است یا نه (boolean).
+ * ورودی: err: unknown.
+ * خروجی: boolean.
+ */
 export const isAbort = (err: unknown): boolean =>
   (err instanceof DOMException && err.name === "AbortError") ||
   (typeof err === "object" && err !== null && ((err as { code?: string }).code === "ERR_CANCELED" || (err as { name?: string }).name === "CanceledError"));
 
+/**
+ * تابع «abortError»: abort خطا.
+ * خروجی: نمونهٔ DOMException.
+ */
 const abortError = () => new DOMException("لغو شد", "AbortError");
 
+/**
+ * تابع «startGenFill»: شروعِ پُرکردنِ تولید.
+ * ورودی: store: string، a: GenFillArgs، signal?: AbortSignal.
+ * خروجی: Promise<GenFillStart>.
+ * اثر جانبی: فراخوانی POST (نشانی پویا).
+ */
 export function startGenFill(store: string, a: GenFillArgs, signal?: AbortSignal): Promise<GenFillStart> {
   const body = new FormData();
   body.append("image", a.image, "image.png");
@@ -61,6 +96,12 @@ export function startGenFill(store: string, a: GenFillArgs, signal?: AbortSignal
   return api.post<GenFillStart>(url(store), body, { signal }).then((r) => r.data);
 }
 
+/**
+ * تابع «genFillStatus»: تولیدِ وضعیتِ پُرکردن.
+ * ورودی: store: string، job: string، signal?: AbortSignal.
+ * خروجی: Promise<GenFillStatus>.
+ * اثر جانبی: فراخوانی GET (نشانی پویا).
+ */
 export const genFillStatus = (store: string, job: string, signal?: AbortSignal): Promise<GenFillStatus> =>
   api.get<GenFillStatus>(url(store, job), { signal }).then((r) => r.data);
 
@@ -88,12 +129,22 @@ export const cancelGenFill = (store: string, job: string): Promise<void> =>
     () => undefined,
   );
 
+/**
+ * تابع «sleep»: مکث.
+ * ورودی: ms: number، signal?: AbortSignal.
+ * خروجی: Promise<void>.
+ * اثر جانبی: زمان‌بندی (setTimeout)؛ حذف شنونده؛ ثبت شنونده (addEventListener).
+ */
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
       reject(abortError());
       return;
     }
+    /**
+     * رویدادگردان «onAbort»: رویدادِ abort.
+     * خروجی: بدون مقدار.
+     */
     const onAbort = () => {
       window.clearTimeout(timer);
       reject(abortError());
@@ -106,6 +157,10 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+/**
+ * نوع داده «RunOptions».
+ * فیلدها (6): signal?، onUpdate?، resumeJob?، onJob?، keepJobOnAbort?، intervalMs?.
+ */
 export type RunOptions = {
   /** با AbortController لغو می‌شود؛ کارِ سمتِ سرور هم لغو می‌شود (مگر keepJobOnAbort) */
   signal?: AbortSignal;

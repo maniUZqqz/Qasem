@@ -1,3 +1,11 @@
+/**
+ * «چندزاویه»: از یک فیلمِ تک‌دوربین چند زاویه با حرکتِ طبیعیِ دوربین.
+ * نمادهای اصلی: default MultiAnglePage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/auth/AuthContext.tsx،
+ * features/content/multiangle/api.ts.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -48,6 +56,12 @@ export default function MultiAnglePage() {
   const [tab, setTab] = useState<Tab>("virtual");
   const [open, setOpen] = useState<number | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setData، setRuns، setStatus، setError.
+   * وابسته به: [storeId].
+   */
   const load = useCallback(() => {
     multiangleApi
       .overview(storeId)
@@ -84,11 +98,23 @@ export default function MultiAnglePage() {
     return () => window.clearInterval(timer);
   }, [anyActive, runs, storeId]);
 
+  /**
+   * تابع «created»: created.
+   * ورودی: run: Run.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setRuns، setOpen.
+   */
   function created(run: Run) {
     setRuns((cur) => [run, ...cur.filter((r) => r.id !== run.id)]);
     setOpen(run.id);
   }
 
+  /**
+   * تابع «removeRun»: حذفِ اجرا.
+   * ورودی: run: Run.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setRuns، setError.
+   */
   async function removeRun(run: Run) {
     if (!window.confirm(`«${run.title}» و فایل‌هایش (زاویه‌های ساخته‌شده در رسانهٔ ادیتور) پاک شود؟`)) return;
     try {
@@ -163,6 +189,13 @@ export default function MultiAnglePage() {
 
 // ───────────────────────────── وضعیتِ سرورِ پردازش
 
+/**
+ * کامپوننت React «NodeCard»: کارتِ نود.
+ * ورودی‌ها (props): storeId، status، onChange.
+ * هوک‌ها: useState×3؛ هوک‌های دیگر: useAuth.
+ * زیرکامپوننت‌ها: Alert، Button، Icon، NodeDetails.
+ * خروجی: JSX.
+ */
 function NodeCard({ storeId, status, onChange }: { storeId: string; status: NodeStatus | null; onChange: (s: NodeStatus) => void }) {
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -174,6 +207,11 @@ function NodeCard({ storeId, status, onChange }: { storeId: string; status: Node
   // سرورِ خاموش/قدیمی که خودش به‌روز می‌شود هشدار نیست (کاری برای مالک نیست)؛ فقط وقتی هیچ سروری ثبت نشده هشدار است
   const tone = ready ? "ok" : status.can_queue ? "info" : "warn";
 
+  /**
+   * تابع «prepare»: آماده‌سازی.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setNote.
+   */
   async function prepare() {
     setBusy(true);
     setNote(null);
@@ -188,6 +226,11 @@ function NodeCard({ storeId, status, onChange }: { storeId: string; status: Node
     }
   }
 
+  /**
+   * تابع «selftest»: selftest.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setNote.
+   */
   async function selftest() {
     setBusy(true);
     setNote(null);
@@ -234,6 +277,12 @@ function NodeCard({ storeId, status, onChange }: { storeId: string; status: Node
   );
 }
 
+/**
+ * کامپوننت React «NodeDetails»: جزئیاتِ نود.
+ * ورودی‌ها (props): node، staff، busy، onTest.
+ * زیرکامپوننت‌ها: Icon، Badge، Button.
+ * خروجی: JSX.
+ */
 function NodeDetails({ node, staff, busy, onTest }: { node: NodeRow; staff: boolean; busy: boolean; onTest: () => void }) {
   const device = node.runtime.gpu ? `کارتِ گرافیک (${node.runtime.providers.filter((p) => p !== "CPU").join("، ") || "GPU"})` : "پردازنده";
   return (
@@ -290,6 +339,11 @@ function NodeDetails({ node, staff, busy, onTest }: { node: NodeRow; staff: bool
 
 type SourceItem = { ref: string; title: string; meta: string; url: string | null; group?: string; thumb?: boolean };
 
+/**
+ * کامپوننت React «SourceList»: فهرستِ منبع.
+ * ورودی‌ها (props): items، value، onPick، empty.
+ * خروجی: JSX.
+ */
 function SourceList({ items, value, onPick, empty }: { items: SourceItem[]; value: string; onPick: (ref: string) => void; empty: string }) {
   if (items.length === 0) return <div className="text-sm" style={{ color: "var(--text-3)" }}>{empty}</div>;
   const groups = Array.from(new Set(items.map((i) => i.group ?? "")));
@@ -324,9 +378,25 @@ function SourceList({ items, value, onPick, empty }: { items: SourceItem[]; valu
   );
 }
 
+/**
+ * تابع «videoMeta»: فرادادهٔ ویدیو.
+ * ورودی: v: VideoSource.
+ * خروجی: string.
+ */
 const videoMeta = (v: VideoSource) => `${mmss(v.duration)} · ${v.width && v.height ? `${fa(v.width)}×${fa(v.height)}` : "اندازه نامعلوم"}${v.has_audio ? "" : " · بی‌صدا"}`;
+
+/**
+ * تابع «imageMeta»: فرادادهٔ تصویر.
+ * ورودی: i: ImageSource.
+ * خروجی: string.
+ */
 const imageMeta = (i: ImageSource) => (i.width && i.height ? `عکس · ${fa(i.width)}×${fa(i.height)}` : "عکس");
 
+/**
+ * کامپوننت React «Preview»: پیش‌نمایش.
+ * ورودی‌ها (props): items، value.
+ * خروجی: JSX.
+ */
 function Preview({ items, value }: { items: { ref: string; url: string | null }[]; value: string }) {
   const url = items.find((i) => i.ref === value)?.url;
   if (!url) return null;
@@ -338,6 +408,13 @@ function Preview({ items, value }: { items: { ref: string; url: string | null }[
   );
 }
 
+/**
+ * کامپوننت React «VirtualForm»: virtual فرم.
+ * ورودی‌ها (props): storeId، presets، videos، status، onCreated.
+ * هوک‌ها: useState×9.
+ * زیرکامپوننت‌ها: Card، Field، SourceList، Preview، Alert، Select، ErrorBox، Button و 2 مورد دیگر.
+ * خروجی: JSX.
+ */
 function VirtualForm({ storeId, presets, videos, status, onCreated }: { storeId: string; presets: Presets; videos: VideoSource[]; status: NodeStatus | null; onCreated: (r: Run) => void }) {
   const [source, setSource] = useState("");
   const [angles, setAngles] = useState<string[]>(presets.angles.filter((a) => a.default).map((a) => a.key));
@@ -352,10 +429,21 @@ function VirtualForm({ storeId, presets, videos, status, onCreated }: { storeId:
   const chosen = videos.find((v) => v.ref === source);
   const tooLong = !!chosen && chosen.duration > presets.limits.max_seconds;
 
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: key: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setAngles.
+   */
   function toggle(key: string) {
     setAngles((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
   }
 
+  /**
+   * تابع «submit»: ارسال.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   async function submit() {
     setBusy(true);
     setError(null);
@@ -463,6 +551,13 @@ function VirtualForm({ storeId, presets, videos, status, onCreated }: { storeId:
   );
 }
 
+/**
+ * کامپوننت React «MoveForm»: جابه‌جاییِ فرم.
+ * ورودی‌ها (props): storeId، presets، videos، images، status، onCreated.
+ * هوک‌ها: useState×11، useMemo×2.
+ * زیرکامپوننت‌ها: Card، Field، SourceList، Preview، Select، ErrorBox، Alert، Button و 2 مورد دیگر.
+ * خروجی: JSX.
+ */
 function MoveForm({
   storeId,
   presets,
@@ -499,6 +594,11 @@ function MoveForm({
   const everything = useMemo(() => [...videos, ...images], [videos, images]);
   const isVideo = source.startsWith("video:") || source.startsWith("edited:") || source.startsWith("script:");
 
+  /**
+   * تابع «submit»: ارسال.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   async function submit() {
     setBusy(true);
     setError(null);
@@ -619,6 +719,14 @@ function MoveForm({
   );
 }
 
+/**
+ * کامپوننت React «RealForm»: real فرم.
+ * ورودی‌ها (props): storeId، presets، videos.
+ * هوک‌ها: useState×4؛ هوک‌های دیگر: useNavigate.
+ * زیرکامپوننت‌ها: Card، Field، Select، ErrorBox، Button، Spinner، Icon.
+ * اثر جانبی: ناوبری (navigate).
+ * خروجی: JSX.
+ */
 function RealForm({ storeId, presets, videos }: { storeId: string; presets: Presets; videos: VideoSource[] }) {
   const navigate = useNavigate();
   const [picked, setPicked] = useState<string[]>([]);
@@ -627,10 +735,21 @@ function RealForm({ storeId, presets, videos }: { storeId: string; presets: Pres
   const [error, setError] = useState<string | null>(null);
   const withAudio = videos.filter((v) => v.has_audio);
 
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: ref: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPicked.
+   */
   function toggle(ref: string) {
     setPicked((cur) => (cur.includes(ref) ? cur.filter((r) => r !== ref) : cur.length >= 4 ? cur : [...cur, ref]));
   }
 
+  /**
+   * تابع «submit»: ارسال.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError؛ ناوبری (navigate).
+   */
   async function submit() {
     setBusy(true);
     setError(null);
@@ -691,6 +810,11 @@ function RealForm({ storeId, presets, videos }: { storeId: string; presets: Pres
 
 // ───────────────────────────── یک اجرا
 
+/**
+ * کامپوننت React «ProgressBar»: نوارِ پیشرفت.
+ * ورودی‌ها (props): value.
+ * خروجی: JSX.
+ */
 function ProgressBar({ value }: { value: number }) {
   return (
     <div className="h-2 w-full overflow-hidden rounded-full" style={{ background: "var(--surface-2)" }} role="progressbar" aria-valuenow={Math.round(value * 100)} aria-valuemin={0} aria-valuemax={100}>
@@ -699,6 +823,14 @@ function ProgressBar({ value }: { value: number }) {
   );
 }
 
+/**
+ * کامپوننت React «RunCard»: اجرایِ کارت.
+ * ورودی‌ها (props): storeId، run، expanded، onToggle، onChange، onRemove.
+ * هوک‌ها: useState×3، useEffect×1؛ هوک‌های دیگر: useNavigate.
+ * زیرکامپوننت‌ها: Card، Badge، Button، Icon، ProgressBar، ErrorBox، Spinner، RunDetail.
+ * اثر جانبی: ناوبری (navigate).
+ * خروجی: JSX.
+ */
 function RunCard({ storeId, run, expanded, onToggle, onChange, onRemove }: { storeId: string; run: Run; expanded: boolean; onToggle: () => void; onChange: (r: Run) => void; onRemove: () => void }) {
   const [detail, setDetail] = useState<Run | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -718,6 +850,11 @@ function RunCard({ storeId, run, expanded, onToggle, onChange, onRemove }: { sto
     };
   }, [expanded, run.id, run.state, storeId]);
 
+  /**
+   * تابع «cancel»: لغو.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   async function cancel() {
     setBusy(true);
     try {
@@ -729,6 +866,11 @@ function RunCard({ storeId, run, expanded, onToggle, onChange, onRemove }: { sto
     }
   }
 
+  /**
+   * تابع «toEditor»: ویرایشگرِ to.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError؛ ناوبری (navigate).
+   */
   async function toEditor() {
     setBusy(true);
     setError(null);
@@ -785,11 +927,23 @@ function RunCard({ storeId, run, expanded, onToggle, onChange, onRemove }: { sto
   );
 }
 
+/**
+ * کامپوننت React «RunDetail»: اجرایِ جزئیات.
+ * ورودی‌ها (props): run، busy، onEditor، storeId.
+ * هوک‌ها: useRef×1، useState×1، useMemo×1.
+ * زیرکامپوننت‌ها: Warnings، Link، Icon، Button، Badge.
+ * خروجی: JSX.
+ */
 function RunDetail({ run, busy, onEditor, storeId }: { run: Run; busy: boolean; onEditor: () => void; storeId: string }) {
   const refs = useRef<HTMLVideoElement[]>([]);
   const [playing, setPlaying] = useState(false);
   const bar = useMemo(() => cutBar(run.cuts ?? []), [run.cuts]);
 
+  /**
+   * تابع «playAll»: پخشِ همه.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPlaying.
+   */
   function playAll() {
     const vids = refs.current.filter(Boolean);
     const t0 = vids[0]?.currentTime ?? 0;
@@ -800,10 +954,20 @@ function RunDetail({ run, busy, onEditor, storeId }: { run: Run; busy: boolean; 
     });
     setPlaying(true);
   }
+  /**
+   * تابع «pauseAll»: مکثِ همه.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPlaying.
+   */
   function pauseAll() {
     refs.current.filter(Boolean).forEach((v) => v.pause());
     setPlaying(false);
   }
+  /**
+   * تابع «seekAll»: جست‌وجو در زمانِ همه.
+   * ورودی: t: number.
+   * خروجی: بدون مقدار.
+   */
   function seekAll(t: number) {
     refs.current.filter(Boolean).forEach((v) => (v.currentTime = t));
   }
@@ -916,6 +1080,12 @@ function RunDetail({ run, busy, onEditor, storeId }: { run: Run; busy: boolean; 
   );
 }
 
+/**
+ * کامپوننت React «Warnings»: هشدار.
+ * ورودی‌ها (props): items.
+ * زیرکامپوننت‌ها: Alert.
+ * خروجی: JSX.
+ */
 function Warnings({ items }: { items: string[] }) {
   if (!items.length) return null;
   return (

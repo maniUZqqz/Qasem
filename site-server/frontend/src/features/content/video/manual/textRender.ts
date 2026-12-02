@@ -1,4 +1,14 @@
 /**
+ * رسمِ عنوان/زیرنویس روی بومِ مانیتور — آینهٔ رندرِ سرور (قلم، راست‌به‌چپ).
+ * نمادهای اصلی: type FontDef، FONT_CSS، LINE2، TEMPLATE_DEFAULTS، isRtl()، inkOnBox()، type
+ * Resolved، resolveText()، ….
+ * وابسته به: features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/CaptionsPanel.tsx،
+ * features/content/video/manual/Compositor.ts، features/content/video/manual/Monitor.tsx،
+ * features/content/video/manual/TextPanel.tsx و 1 فایل دیگر.
+ */
+
+/**
  * رسمِ عنوان/زیرنویس روی بومِ مانیتور — آینهٔ backend/services/editing/titles.py
  * (clean ← مقدارهای پیش‌فرض و قالب، _geometry ← جای بلوک، _apply/_state ← انیمیشن‌ها، _word_plan ← کارائوکه).
  *
@@ -7,6 +17,10 @@
  */
 import type { TextClip, TextWord } from "./model";
 
+/**
+ * نوع داده «FontDef».
+ * فیلدها (5): title، css، weight، bold، line.
+ */
 export type FontDef = { title: string; css: string; weight: number; bold: boolean; line: number };
 
 /** کلیدِ فونت ← پشتهٔ CSS؛ `line` = ارتفاعِ خطِ libass به نسبتِ em (اندازه‌گیری‌شده روی سرور) */
@@ -22,6 +36,9 @@ export const FONT_CSS: Record<string, FontDef> = {
   mono: { title: "DejaVu Mono", css: "'DejaVu Sans Mono', Consolas, monospace", weight: 400, bold: true, line: 1.166 },
 };
 
+/**
+ * ثابتِ عددی «LINE2» = 0.62: line2.
+ */
 export const LINE2 = 0.62;
 const POS_Y: Record<string, number> = { top: 0.12, middle: 0.5, bottom: 0.86 };
 
@@ -62,11 +79,22 @@ export function isRtl(text: string): boolean {
   return false;
 }
 
+/**
+ * تابع «num»: عدد.
+ * ورودی: v: unknown، lo: number، hi: number، d: number.
+ * خروجی: number.
+ */
 const num = (v: unknown, lo: number, hi: number, d: number): number => {
   if (v === null || v === undefined || v === "") return d;
   const x = Number(v);
   return Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d;
 };
+
+/**
+ * تابع «hex»: هگز.
+ * ورودی: v: unknown، d: string.
+ * خروجی: string.
+ */
 const hex = (v: unknown, d: string): string => {
   const s = typeof v === "string" ? v.trim() : "";
   if (/^#[0-9a-f]{6}$/i.test(s)) return s.toLowerCase();
@@ -77,12 +105,22 @@ const hex = (v: unknown, d: string): string => {
 /** رنگِ حرف روی کادرِ هایلایت: تقریباً سیاه روی کادرِ روشن/زرد، سفید روی کادرِ تیره (همان قاعدهٔ سرور: titles.ink_on) */
 export function inkOnBox(box: string): string {
   const s = hex(box, "#ffd400");
+  /**
+   * تابع «lin»: خطی.
+   * ورودی: i: number.
+   * خروجی: number.
+   */
   const lin = (i: number) => { const v = parseInt(s.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
   const lum = 0.2126 * lin(1) + 0.7152 * lin(3) + 0.0722 * lin(5);
   const darkLum = 0.0056;                                   // #111111
   return (lum + 0.05) / (darkLum + 0.05) >= 1.05 / (lum + 0.05) ? "#111111" : "#ffffff";
 }
 
+/**
+ * نوع داده «Resolved».
+ * فیلدها (31): text، text2، template، at، duration، font، size، bold، italic، color، opacity،
+ * stroke_color و 19 مورد دیگر.
+ */
 export type Resolved = {
   text: string; text2: string; template: string; at: number; duration: number; font: string; size: number; bold: boolean; italic: boolean;
   color: string; opacity: number; stroke_color: string; stroke: number; shadow: number; shadow_color: string; box: boolean; box_color: string;
@@ -99,6 +137,11 @@ export function resolveText(clip: TextClip): Resolved {
   const raw = clip as unknown as Record<string, unknown>;
   const template = typeof raw.template === "string" && raw.template in TEMPLATE_DEFAULTS ? (raw.template as string) : "plain";
   const d: Base = { ...BASE, ...TEMPLATE_DEFAULTS[template] } as Base;
+  /**
+   * تابع «pick»: انتخاب.
+   * ورودی: key: K.
+   * خروجی: unknown.
+   */
   const pick = <K extends keyof Base>(key: K): unknown => (raw[key] === null || raw[key] === undefined ? d[key] : raw[key]);
   const text = String(raw.text ?? "").replace(/\r\n?/g, "\n").slice(0, 400);
   const text2 = String(raw.text2 ?? "").replace(/\r\n?/g, "\n").slice(0, 200);
@@ -161,6 +204,11 @@ export const STYLE_KEYS = [
   "box_opacity", "box_pad", "align", "position", "x", "y", "rotation", "scale", "anim_in", "anim_out", "anim_dur", "hl_color", "hl_mode", "accent",
 ] as const;
 
+/**
+ * تابع «styleOf»: سبک.
+ * ورودی: clip: TextClip.
+ * خروجی: Partial<TextClip>.
+ */
 export function styleOf(clip: TextClip): Partial<TextClip> {
   const out: Record<string, unknown> = {};
   const src = clip as unknown as Record<string, unknown>;
@@ -170,6 +218,12 @@ export function styleOf(clip: TextClip): Partial<TextClip> {
 
 // ───────────── اندازه‌گیری
 let mctx: CanvasRenderingContext2D | null = null;
+
+/**
+ * تابع «measureCtx»: اندازه‌گیریِ زمینه.
+ * خروجی: CanvasRenderingContext2D | null.
+ * اثر جانبی: کار با canvas؛ دسترسی به DOM.
+ */
 function measureCtx(): CanvasRenderingContext2D | null {
   if (mctx) return mctx;
   if (typeof document === "undefined") return null;
@@ -177,6 +231,11 @@ function measureCtx(): CanvasRenderingContext2D | null {
   return mctx;
 }
 
+/**
+ * تابع «fontString»: string قلم.
+ * ورودی: r: Resolved، em: number، bold: boolean، scale = 1.
+ * خروجی: string.
+ */
 function fontString(r: Resolved, em: number, bold: boolean, scale = 1): string {
   const f = FONT_CSS[r.font];
   const weight = bold && f.bold ? 700 : f.weight;
@@ -188,10 +247,22 @@ const fontSubs = new Set<() => void>();
 const warmed = new Set<string>();
 /** هر بار که فونتی تازه بارگیری شد شمارنده بالا می‌رود (کشِ چیدمان باطل می‌شود) */
 export const textFontEpoch = (): number => fontEpoch;
+
+/**
+ * رویدادگردان «onTextFontsReady»: رویدادِ آمادهٔ fonts متن.
+ * ورودی: cb: () => void.
+ * خروجی: () => void.
+ */
 export function onTextFontsReady(cb: () => void): () => void {
   fontSubs.add(cb);
   return () => fontSubs.delete(cb);
 }
+
+/**
+ * تابع «warmFont»: گرم‌کردنِ قلم.
+ * ورودی: r: Resolved.
+ * خروجی: void.
+ */
 function warmFont(r: Resolved): void {
   if (typeof document === "undefined" || !document.fonts) return;
   const sample = (r.text + r.text2).slice(0, 80) || "آ";
@@ -218,6 +289,11 @@ type Layout = { key: string; r: Resolved; g: Geo; lines: Line[]; nChars: number;
 
 const layoutCache = new WeakMap<object, Layout>();
 
+/**
+ * تابع «wordPlan»: برنامهٔ کلمه.
+ * ورودی: r: Resolved.
+ * خروجی: { text: string; spans: [number, number][] }.
+ */
 function wordPlan(r: Resolved): { text: string; spans: [number, number][] } {
   let text = r.text;
   if (!r.words.length) return { text, spans: [] };
@@ -230,6 +306,11 @@ function wordPlan(r: Resolved): { text: string; spans: [number, number][] } {
   return { text, spans };
 }
 
+/**
+ * تابع «buildLayout»: ساختنِ چیدمان.
+ * ورودی: clip: TextClip، r: Resolved، W: number، H: number.
+ * خروجی: Layout.
+ */
 function buildLayout(clip: TextClip, r: Resolved, W: number, H: number): Layout {
   const ctx = measureCtx();
   const fd = FONT_CSS[r.font];
@@ -251,6 +332,11 @@ function buildLayout(clip: TextClip, r: Resolved, W: number, H: number): Layout 
   const pad = boxed ? (em * r.box_pad) / 100 : 0;
   const wrap = Math.max(20, right - left - 2 * pad);
 
+  /**
+   * تابع «measure»: اندازه‌گیری.
+   * ورودی: text: string، size: number، bold: boolean.
+   * خروجی: number.
+   */
   const measure = (text: string, size: number, bold: boolean): number => {
     if (!ctx) return text.length * size * 0.52;
     ctx.font = fontString(r, size, bold);
@@ -261,6 +347,11 @@ function buildLayout(clip: TextClip, r: Resolved, W: number, H: number): Layout 
   const lines: Line[] = [];
   let nChars = 0;
   let widx = 0;
+  /**
+   * تابع «addBlock»: افزودنِ بلوک.
+   * ورودی: src: string، second: boolean.
+   * خروجی: بدون مقدار.
+   */
   const addBlock = (src: string, second: boolean) => {
     const size = second ? em2 : em;
     const bold = second ? false : r.bold;
@@ -338,6 +429,11 @@ function buildLayout(clip: TextClip, r: Resolved, W: number, H: number): Layout 
   return { key: "", r, g: { em, em2, x, y, left, right, region, anchorX, barW, gap, hasBar, wrap, pad, blockH, line: fd.line }, lines, nChars, spans, dIn, dOut };
 }
 
+/**
+ * تابع «layoutFor»: for چیدمان.
+ * ورودی: clip: TextClip، r: Resolved، W: number، H: number.
+ * خروجی: Layout.
+ */
 function layoutFor(clip: TextClip, r: Resolved, W: number, H: number): Layout {
   const key = `${W}x${H}|${fontEpoch}`;
   const hit = layoutCache.get(clip);
@@ -350,8 +446,25 @@ function layoutFor(clip: TextClip, r: Resolved, W: number, H: number): Layout {
 
 // ───────────── انیمیشن (همان _apply / _state)
 type St = { alpha: number; scale: number; dx: number; dy: number; blur: number; reveal: number };
+
+/**
+ * تابع «easeOut»: خروجِ نرمی حرکت.
+ * ورودی: u: number.
+ * خروجی: number.
+ */
 const easeOut = (u: number) => 1 - (1 - u) ** 3;
+
+/**
+ * تابع «easeIn»: in نرمی حرکت.
+ * ورودی: u: number.
+ * خروجی: بدون مقدار.
+ */
 const easeIn = (u: number) => u ** 3;
+
+/**
+ * تابع «backOut»: back خروج.
+ * ورودی: u: number.
+ */
 const backOut = (u: number) => {
   const c1 = 1.70158;
   const c3 = c1 + 1;
@@ -359,6 +472,11 @@ const backOut = (u: number) => {
 };
 const DIRS: Record<string, [number, number]> = { slide_up: [0, -1], slide_down: [0, 1], slide_left: [-1, 0], slide_right: [1, 0] };
 
+/**
+ * تابع «applyAnim»: اعمالِ anim.
+ * ورودی: kind: string، u: number، mode: "in" | "out"، W: number، H: number.
+ * خروجی: St.
+ */
 function applyAnim(kind: string, u: number, mode: "in" | "out", W: number, H: number): St {
   const st: St = { alpha: 1, scale: 1, dx: 0, dy: 0, blur: 0, reveal: 1 };
   const entering = mode === "in";
@@ -389,6 +507,11 @@ function applyAnim(kind: string, u: number, mode: "in" | "out", W: number, H: nu
   return st;
 }
 
+/**
+ * تابع «stateAt»: at وضعیت.
+ * ورودی: r: Resolved، t: number، dIn: number، dOut: number، W: number، H: number.
+ * خروجی: St.
+ */
 function stateAt(r: Resolved, t: number, dIn: number, dOut: number, W: number, H: number): St {
   const st: St = { alpha: 1, scale: 1, dx: 0, dy: 0, blur: 0, reveal: 1 };
   const parts: St[] = [];
@@ -406,6 +529,11 @@ function stateAt(r: Resolved, t: number, dIn: number, dOut: number, W: number, H
 }
 
 // ───────────── رسم
+/**
+ * تابع «rgba»: rgba.
+ * ورودی: color: string، a: number.
+ * خروجی: string.
+ */
 const rgba = (color: string, a: number): string => {
   const n = parseInt(color.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
@@ -429,6 +557,11 @@ export function pathAt(path: { t: number; dx: number; dy: number }[] | undefined
   return [last.dx, last.dy];
 }
 
+/**
+ * تابع «drawText»: رسمِ متن.
+ * ورودی: ctx: CanvasRenderingContext2D، clip: TextClip، t: number، W: number، H: number.
+ * خروجی: void.
+ */
 export function drawText(ctx: CanvasRenderingContext2D, clip: TextClip, t: number, W: number, H: number): void {
   const r = resolveText(clip);
   const local = t - r.at;
@@ -519,6 +652,12 @@ export function drawText(ctx: CanvasRenderingContext2D, clip: TextClip, t: numbe
     ctx.direction = line.rtl ? "rtl" : "ltr";
     const alpha = textA * (line.second ? 0.9 : 1);
 
+    /**
+     * تابع «paint»: رسم.
+     * ورودی: txt: string، x: number، align: CanvasTextAlign، fill: string، extraStroke = 0، strokeColor
+     * = r.stroke_color.
+     * خروجی: بدون مقدار.
+     */
     const paint = (txt: string, x: number, align: CanvasTextAlign, fill: string, extraStroke = 0, strokeColor = r.stroke_color) => {
       ctx.textAlign = align;
       if (shadowPx > 0.4) {

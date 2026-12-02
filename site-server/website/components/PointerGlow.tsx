@@ -1,3 +1,9 @@
+/**
+ * درخششِ زیرِ اشاره‌گر روی عنصرهای `.glow-edge` (یک شنونده برای کل صفحه).
+ * نمادهای اصلی: default PointerGlow().
+ * استفاده می‌شود در: app/[locale]/layout.tsx.
+ */
+
 "use client";
 
 import { useEffect } from "react";
@@ -24,6 +30,10 @@ export default function PointerGlow() {
     let frame = 0;
     let pending: { el: HTMLElement; x: number; y: number } | null = null;
 
+    /**
+     * تابع «flush»: تخلیه.
+     * خروجی: بدون مقدار.
+     */
     const flush = () => {
       frame = 0;
       if (!pending) return;
@@ -33,6 +43,12 @@ export default function PointerGlow() {
       el.style.setProperty("--my", `${y}px`);
     };
 
+    /**
+     * رویدادگردان «onMove»: رویدادِ جابه‌جایی.
+     * ورودی: e: PointerEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: زمان‌بندی (requestAnimationFrame).
+     */
     const onMove = (e: PointerEvent) => {
       const el = (e.target as Element | null)?.closest<HTMLElement>(".glow-edge");
       if (!el) return;

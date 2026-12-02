@@ -1,3 +1,11 @@
+/**
+ * ویرایشگرِ رابط (بلوک‌ها و مشخصه‌ها بر پایهٔ سایت‌ساز).
+ * نمادهای اصلی: default UiEditor().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/auth/AuthContext.tsx،
+ * features/design/api.ts، features/design/C21Panel.tsx و 5 فایل دیگر.
+ * استفاده می‌شود در: features/design/routes.tsx.
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -15,6 +23,11 @@ import "./design.css";
 type Node = Record<string, any>;
 const DEV_FA: Record<string, string> = { desktop: "دسکتاپ", tablet: "تبلت", phone: "گوشی" };
 
+/**
+ * تابع «walk»: walk.
+ * ورودی: nodes: Node[]، depth = 0، out?: { n: Node; depth: number }[].
+ * خروجی: مقدارِ out.
+ */
 function walk(nodes: Node[], depth = 0, out: { n: Node; depth: number }[] = []) {
   for (const n of nodes) {
     out.push({ n, depth });
@@ -25,6 +38,12 @@ function walk(nodes: Node[], depth = 0, out: { n: Node; depth: number }[] = []) 
 
 // ───────────────────────────── فرمِ مشخصه‌های بلوک (از تعریفِ سایت‌ساز)
 
+/**
+ * کامپوننت React «ItemsEditor»: ویرایشگرِ آیتم.
+ * ورودی‌ها (props): spec، items، onChange.
+ * زیرکامپوننت‌ها: PropField، Button، Icon.
+ * خروجی: JSX.
+ */
 function ItemsEditor({ spec, items, onChange }: { spec: FieldSpec; items: Record<string, any>[]; onChange: (v: Record<string, any>[]) => void }) {
   return (
     <div className="ds-objs ds-wide">
@@ -42,8 +61,21 @@ function ItemsEditor({ spec, items, onChange }: { spec: FieldSpec; items: Record
   );
 }
 
+/**
+ * کامپوننت React «PropField»: فیلدِ ویژگی.
+ * ورودی‌ها (props): spec، value، onChange، compact.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: ItemsEditor، Field، Select، Input، TextArea، ColorField.
+ * خروجی: JSX.
+ */
 function PropField({ spec, value, onChange, compact }: { spec: FieldSpec; value: any; onChange: (v: any) => void; compact?: boolean }) {
   const [d, setD] = useState<string | null>(null);
+  /**
+   * تابع «commit»: ثبت.
+   * ورودی: v: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setD.
+   */
   const commit = (v: string) => {
     setD(null);
     if (v !== (value ?? "")) onChange(v);
@@ -75,6 +107,13 @@ function PropField({ spec, value, onChange, compact }: { spec: FieldSpec; value:
 
 // ───────────────────────────── راهنمای سبک
 
+/**
+ * کامپوننت React «StyleGuide»: راهنمای سبک.
+ * ورودی‌ها (props): storeId، docId، rev، scene، width.
+ * هوک‌های دیگر: usePreview.
+ * زیرکامپوننت‌ها: Spinner.
+ * خروجی: JSX.
+ */
 function StyleGuide({ storeId, docId, rev, scene, width }: { storeId: string; docId: number; rev: number; scene: Scene; width: number }) {
   const img = usePreview(scene.styleguide ? designApi.previewUrl(storeId, docId, "styleguide", Math.min(1600, width * 2), rev) : null);
   const t = scene.tokens;
@@ -98,6 +137,14 @@ function StyleGuide({ storeId, docId, rev, scene, width }: { storeId: string; do
   );
 }
 
+/**
+ * کامپوننت React «UiEditor»: ویرایشگرِ رابط کاربری.
+ * بدونِ props.
+ * هوک‌ها: useState×12، useRef×1، useEffect×3، useMemo×1؛ هوک‌های دیگر: useParams، useAuth،
+ * useOverview، useDocEditor، useWidth.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، PageHeader، Link، Button، Icon، Alert، Thumb و 13 مورد دیگر.
+ * خروجی: JSX.
+ */
 export default function UiEditor() {
   const { id = "", docId = "" } = useParams<{ id: string; docId: string }>();
   const { user } = useAuth();
@@ -126,6 +173,10 @@ export default function UiEditor() {
   useEffect(() => {
     if (doc && !fid) setFid(doc.data.frames[0]?.id ?? null);
   }, [doc, fid]);
+  /**
+   * تابع «loadComments»: بارگذاریِ comments.
+   * خروجی: نتیجهٔ designApi.comments(id, Number…().
+   */
   const loadComments = () => designApi.comments(id, Number(docId)).then(setComments).catch(() => undefined);
   useEffect(() => {
     void loadComments();
@@ -143,6 +194,11 @@ export default function UiEditor() {
   if (ed.error && !doc) return <div className="ds-page"><ErrorBox message={ed.error} /></div>;
   if (!doc || !scene || !ov || !frame) return <div className="ds-page"><Spinner /></div>;
 
+  /**
+   * تابع «ops»: عملیات.
+   * ورودی: o: any[].
+   * خروجی: نتیجهٔ ed.apply().
+   */
   const ops = (o: any[]) => ed.apply(o);
   const topIds = new Set((frame.children ?? []).map((c: Node) => c.id));
   const boxes = (page?.meta?.nodes ?? []).filter((b) => (tab === "layers" || tab === "props") && (topIds.has(b.id) || b.id === nid));
@@ -151,6 +207,12 @@ export default function UiEditor() {
   const groups = catalog?.groups ?? [];
   const bdef = node?.t === "block" ? catalog?.blocks.find((b) => b.type === node.type) : undefined;
 
+  /**
+   * تابع «addNode»: افزودنِ نود.
+   * ورودی: type: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setNid، setTab.
+   */
   const addNode = async (type: string) => {
     const r = await ops([{ op: "add_node", frame: frame.id, type }]);
     if (r) {
@@ -162,12 +224,27 @@ export default function UiEditor() {
       setTab("props");
     }
   };
+  /**
+   * تابع «addPrimitive»: افزودنِ primitive.
+   * ورودی: n: Node.
+   * خروجی: نتیجهٔ ops().
+   */
   const addPrimitive = (n: Node) => ops([{ op: "add_node", frame: frame.id, parent: node && node.t === "frame" ? node.id : undefined, node: n }]);
+  /**
+   * تابع «moveNode»: جابه‌جاییِ نود.
+   * ورودی: n: Node، delta: number.
+   * خروجی: بدون مقدار.
+   */
   const moveNode = (n: Node, delta: number) => {
     const list = frame.children as Node[];
     const i = list.findIndex((c) => c.id === n.id);
     if (i >= 0) void ops([{ op: "move_node", frame: frame.id, node: n.id, to: i + delta }]);
   };
+  /**
+   * تابع «buildSite»: ساختنِ سایت.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setSiteBusy، setSite.
+   */
   const buildSite = async () => {
     if (!window.confirm("از این طرح یک پیش‌نویس در سایت‌ساز ساخته شود؟ (چیزی منتشر نمی‌شود)")) return;
     setSiteBusy(true);

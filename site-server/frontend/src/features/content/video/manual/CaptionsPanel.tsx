@@ -1,3 +1,12 @@
+/**
+ * پنلِ زیرنویس: ساخت از گفتار، قالب‌های آماده و پیامِ «در انتظارِ نود».
+ * نمادهای اصلی: waitingText()، WaitingNotice()، CAPTION_PRESETS، default CaptionsPanel().
+ * وابسته به: api/client.ts، components/ui.tsx، hooks/useJobRunner.ts، types.ts،
+ * features/content/video/api.ts و 4 فایل دیگر.
+ * استفاده می‌شود در: features/content/video/manual/Inspector.tsx،
+ * frontend/tests/video-ui-trio.test.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { api, errorMessage } from "../../../../api/client";
@@ -11,6 +20,10 @@ import { MediaClip, Project, TextClip, clipLength, isMedia, timecode } from "./m
 import { drawText, onTextFontsReady } from "./textRender";
 import "./text.css";
 
+/**
+ * ورودی‌های (props) کامپوننت «WaitingNotice».
+ * فیلدها (7): storeId، project، selectionIds، onInsert، onNotice، onImportSrt?، hasSrtSource.
+ */
 type Props = {
   storeId: string;
   project: Project;
@@ -27,6 +40,12 @@ export function waitingText(message: string): string {
   return String(message || "").replace(/^\s*در صف\s*[—–-]+\s*/, "").trim();
 }
 
+/**
+ * کامپوننت React «WaitingNotice»: اعلانِ انتظار.
+ * ورودی‌ها (props): message.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 export function WaitingNotice({ message }: { message: string }) {
   const text = waitingText(message) || "سرورِ پردازش الان خاموش است؛ درخواست در صف می‌ماند و با روشن‌شدنِ سرور خودکار انجام می‌شود.";
   return (
@@ -66,8 +85,21 @@ export const CAPTION_PRESETS: { key: string; title: string; hint: string; style:
   },
 ];
 
+/**
+ * کامپوننت React «PresetThumb»: بندانگشتیِ پیش‌تنظیم.
+ * ورودی‌ها (props): preset، active، onPick.
+ * هوک‌ها: useRef×1، useCallback×1، useEffect×1.
+ * اثر جانبی: کار با canvas.
+ * خروجی: JSX.
+ */
 function PresetThumb({ preset, active, onPick }: { preset: (typeof CAPTION_PRESETS)[number]; active: boolean; onPick: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  /**
+   * تابعِ پایدار (useCallback) «paint»: رسم.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: کار با canvas.
+   * وابسته به: [preset].
+   */
   const paint = useCallback(() => {
     const cv = ref.current;
     const ctx = cv?.getContext("2d");
@@ -102,6 +134,14 @@ type Source = { clip: MediaClip; trackName: string };
 /** قطعه‌ای که صدای قابلِ شنیدن دارد */
 const carriesSound = (c: MediaClip): boolean => !c.freeze && c.kind !== "image" && (c.kind === "audio" || (c.kind === "video" && c.has_audio && c.audio_on !== false));
 
+/**
+ * کامپوننت React «CaptionsPanel»: پنلِ زیرنویس.
+ * ورودی‌ها (props): storeId، project، selectionIds، onInsert، onNotice، onImportSrt، hasSrtSource.
+ * هوک‌ها: useState×8، useRef×8، useCallback×3، useEffect×2، useMemo×1؛ هوک‌های دیگر: useJobRunner.
+ * زیرکامپوننت‌ها: Spinner، WaitingNotice، Badge، Alert، SpeechLanguagePicker، PresetThumb.
+ * اثر جانبی: فراخوانی GET /jobs/{…}/.
+ * خروجی: JSX.
+ */
 export default function CaptionsPanel({ storeId, project, selectionIds, onInsert, onNotice, onImportSrt, hasSrtSource }: Props) {
   const [status, setStatus] = useState<CaptionsStatus | null>(null);
   const [checking, setChecking] = useState(false);
@@ -118,6 +158,12 @@ export default function CaptionsPanel({ storeId, project, selectionIds, onInsert
   const presetRef = useRef(presetKey);
   presetRef.current = presetKey;
 
+  /**
+   * تابعِ پایدار (useCallback) «checkStatus»: بررسیِ وضعیت.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setChecking، setStatus.
+   * وابسته به: [storeId].
+   */
   const checkStatus = useCallback(async () => {
     setChecking(true);
     try {
@@ -148,6 +194,12 @@ export default function CaptionsPanel({ storeId, project, selectionIds, onInsert
     });
   }, [project, selectionIds, mode]);
 
+  /**
+   * تابعِ پایدار (useCallback) «finish»: finish.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setWorking، setProgress، setError.
+   * وابسته به: [onInsert, onNotice].
+   */
   const finish = useCallback(() => {
     const preset = CAPTION_PRESETS.find((p) => p.key === presetRef.current) ?? CAPTION_PRESETS[0];
     const clips = found.current.map((c) => ({ ...c, ...preset.style, caption: true }));
@@ -165,6 +217,12 @@ export default function CaptionsPanel({ storeId, project, selectionIds, onInsert
   const langRef = useRef<SpeechLang>("fa");
   langRef.current = lang;
   const runNext = useRef<() => Promise<void>>(async () => undefined);
+  /**
+   * تابعِ پایدار (useCallback) «onDone»: رویدادِ done.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /jobs/{…}/؛ تغییر state: setError.
+   * وابسته به: [].
+   */
   const onDone = useCallback(async () => {
     const id = jobId.current;
     if (id !== null) {
@@ -212,6 +270,11 @@ export default function CaptionsPanel({ storeId, project, selectionIds, onInsert
     }
   }, [runner.error, working]);
 
+  /**
+   * تابع «start»: شروع.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setError، setWorking.
+   */
   const start = () => {
     setError(null);
     cancelled.current = false;
@@ -227,6 +290,11 @@ export default function CaptionsPanel({ storeId, project, selectionIds, onInsert
     void runNext.current();
   };
 
+  /**
+   * تابع «stop»: توقف.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setWorking، setProgress.
+   */
   const stop = () => {
     cancelled.current = true;
     void runner.cancel();

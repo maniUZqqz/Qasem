@@ -1,9 +1,20 @@
+/**
+ * قطره‌چکانِ نقطه روی مانیتور (`PointOverlay`).
+ * نمادهای اصلی: default PointOverlay().
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx.
+ */
+
 import { useEffect, useRef } from "react";
 
 /** روی مانیتور یک نقطه انتخاب می‌شود (قطره‌چکان). onPick با مختصاتِ کسری از قاب (۰..۱) صدا زده می‌شود؛ Esc = انصراف. */
 export default function PointOverlay({ hint, onPick, onCancel }: { hint: string; onPick: (fx: number, fy: number) => void; onCancel: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    /**
+     * تابع «k»: k.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const k = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();

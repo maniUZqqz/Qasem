@@ -1,3 +1,12 @@
+/**
+ * پنجرهٔ ضبطِ گویندگی با میکروفن و آپلودِ آن.
+ * نمادهای اصلی: AUDIO_UPLOAD_READY، default VoiceOverDialog().
+ * وابسته به: components/ui.tsx، features/audio/api.ts، features/content/video/manual/micRecorder.ts،
+ * features/content/video/manual/model.ts، features/content/video/manual/SoundDialog.tsx و 4 فایل
+ * دیگر.
+ * استفاده می‌شود در: features/content/video/manual/SoundQuick.tsx.
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Spinner, fa } from "../../../../components/ui";
@@ -14,6 +23,12 @@ import { usePlayhead } from "./playhead";
 export const AUDIO_UPLOAD_READY = true;
 
 const MAX_CHARS = 600;
+
+/**
+ * تابع «clamp»: محدودسازی.
+ * ورودی: x: number، lo: number، hi: number.
+ * خروجی: نتیجهٔ Math.max().
+ */
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 
 /**
@@ -85,6 +100,12 @@ export default function VoiceOverDialog({
   const [recSec, setRecSec] = useState(0);
   const [micError, setMicError] = useState<string | null>(null);
   useEffect(() => () => recorder.current?.cancel(), []);
+  /**
+   * تابع «upload»: آپلود.
+   * ورودی: file: File.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setGenBusy، setError، setGenText.
+   */
   const upload = async (file: File) => {
     setGenBusy(true);
     setError(null);
@@ -107,6 +128,11 @@ export default function VoiceOverDialog({
     }
   };
 
+  /**
+   * تابع «toggleRecord»: تغییر وضعیتِ ضبط.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setMicError، setRecSec، setRecording.
+   */
   const toggleRecord = async () => {
     if (recording) {
       recorder.current?.stop();
@@ -128,6 +154,11 @@ export default function VoiceOverDialog({
     }
   };
 
+  /**
+   * تابع «go»: go.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setGenBusy، setError، setGenText.
+   */
   const go = async () => {
     if (!chosen || !text.trim()) return;
     setGenBusy(true);

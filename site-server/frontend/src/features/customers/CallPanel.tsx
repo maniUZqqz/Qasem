@@ -1,3 +1,10 @@
+/**
+ * پنلِ تماسِ مشتری با رضایت و ضبط (`…/consent/`, `…/recordings/`).
+ * نمادهای اصلی: default CallPanel().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx.
+ * استفاده می‌شود در: features/customers/OutreachPage.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -72,6 +79,14 @@ type Prep = {
   known: { known: boolean; matches: { kind: string; name: string }[] };
 };
 
+/**
+ * کامپوننت React «CallPanel»: پنلِ فراخوانی.
+ * ورودی‌ها (props): storeId، prospectId.
+ * هوک‌ها: useState×9، useRef×1، useCallback×1، useEffect×1.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Card، SectionTitle، Badge، Button، Alert، Field و 3 مورد دیگر.
+ * اثر جانبی: فراخوانی GET {…}/consent/، GET {…}/recordings/، GET {…}/prep/ و 3 مورد دیگر.
+ * خروجی: JSX.
+ */
 export default function CallPanel({
   storeId,
   prospectId,
@@ -91,6 +106,13 @@ export default function CallPanel({
   const [form, setForm] = useState({ how: "VERBAL", obtained_how: "" });
   const file = useRef<HTMLInputElement>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET {…}/consent/، GET {…}/recordings/، GET {…}/prep/؛ تغییر state: setConsent،
+   * setHows، setRule، setRecordings و 3 مورد دیگر.
+   * وابسته به: [base].
+   */
   const load = useCallback(async () => {
     try {
       const [c, r, p] = await Promise.all([
@@ -116,6 +138,11 @@ export default function CallPanel({
 
   if (!prep) return error ? <ErrorBox message={error} /> : <Spinner />;
 
+  /**
+   * تابع «grant»: grant.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST {…}/consent/؛ تغییر state: setBusy، setError.
+   */
   const grant = async () => {
     if (!form.obtained_how.trim()) return;
     setBusy(true);
@@ -130,6 +157,11 @@ export default function CallPanel({
     }
   };
 
+  /**
+   * تابع «revoke»: ابطال.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE {…}/consent/؛ تغییر state: setBusy، setError.
+   */
   const revoke = async () => {
     if (!window.confirm("رضایت پس گرفته شود؟ ضبط‌های قبلی می‌مانند ولی ضبط تازه‌ای انجام نمی‌شود.")) {
       return;
@@ -145,6 +177,11 @@ export default function CallPanel({
     }
   };
 
+  /**
+   * تابع «upload»: آپلود.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST {…}/recordings/؛ تغییر state: setBusy، setError.
+   */
   const upload = async () => {
     const chosen = file.current?.files?.[0];
     if (!chosen) return;

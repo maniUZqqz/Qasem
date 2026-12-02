@@ -1,3 +1,11 @@
+/**
+ * «تماس نگیر»: شناسه‌هایی که هرگز نباید پیام بگیرند؛ افزودن همهٔ لیدهای مرتبط را هم مسدود می‌کند.
+ * نمادهای اصلی: default SuppressionPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/components/bits.tsx، features/growth/components/Modal.tsx و 7 فایل دیگر.
+ * استفاده می‌شود در: features/growth/index.tsx.
+ */
+
 import { FormEvent, useEffect, useState } from "react";
 
 import Icon from "../../../components/Icon";
@@ -35,6 +43,12 @@ export default function SuppressionPage() {
   const [removing, setRemoving] = useState<SuppressionEntry | null>(null);
   const errors = fieldErrorsOf(add.error);
 
+  /**
+   * تابع «submit»: ارسال.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setAdded، setValue، setNote، setPage.
+   */
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!value.trim()) return;
@@ -49,6 +63,11 @@ export default function SuppressionPage() {
     }
   };
 
+  /**
+   * تابع «confirmRemove»: تأییدِ حذف.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setRemoving.
+   */
   const confirmRemove = async () => {
     if (!removing) return;
     const done = await remove.run(() => g.del(`/compliance/suppression/${removing.id}/`));

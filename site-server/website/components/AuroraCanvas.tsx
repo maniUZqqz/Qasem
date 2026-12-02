@@ -1,3 +1,9 @@
+/**
+ * هالهٔ متحرکِ پشتِ بخشِ قهرمان: WebGL اگر دستگاه بکشد، وگرنه CSS.
+ * نمادهای اصلی: default AuroraCanvas().
+ * استفاده می‌شود در: app/[locale]/page.tsx.
+ */
+
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -131,6 +137,14 @@ function shouldRender(): boolean {
   return true;
 }
 
+/**
+ * کامپوننت React «AuroraCanvas»: aurora بوم.
+ * بدونِ props.
+ * هوک‌ها: useRef×1، useState×1، useEffect×2.
+ * اثر جانبی: زمان‌بندی (setTimeout)؛ کار با canvas؛ زمان‌بندی (requestAnimationFrame)؛ ساختن
+ * IntersectionObserver؛ ثبت شنونده (addEventListener)؛ حذف شنونده.
+ * خروجی: JSX.
+ */
 export default function AuroraCanvas() {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [on, setOn] = useState(false);
@@ -163,6 +177,11 @@ export default function AuroraCanvas() {
     // نبودِ کانتکست یعنی همین: رد شو. نسخه‌ی CSS زیرش هست.
     if (!gl) return;
 
+    /**
+     * تابع «compile»: compile.
+     * ورودی: type: number، src: string.
+     * خروجی: مقدارِ sh یا null.
+     */
     const compile = (type: number, src: string) => {
       const sh = gl.createShader(type)!;
       gl.shaderSource(sh, src);
@@ -219,6 +238,10 @@ export default function AuroraCanvas() {
     // DPR سقف ۱.۵: بالاتر از این، روی رتینا چهار برابر پیکسل رنگ می‌شود
     // بدون اینکه هاله‌ی محو‌شده ذره‌ای بهتر دیده شود.
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    /**
+     * تابع «resize»: تغییر اندازهٔ.
+     * خروجی: بدون مقدار.
+     */
     const resize = () => {
       const w = Math.floor(canvas.clientWidth * dpr);
       const h = Math.floor(canvas.clientHeight * dpr);
@@ -236,6 +259,12 @@ export default function AuroraCanvas() {
     let t0 = performance.now();
     let elapsed = 0;
 
+    /**
+     * تابع «frame»: فریم.
+     * ورودی: now: number.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: زمان‌بندی (requestAnimationFrame).
+     */
     const frame = (now: number) => {
       if (!running) return;
       elapsed += (now - t0) / 1000;
@@ -246,12 +275,21 @@ export default function AuroraCanvas() {
       raf = requestAnimationFrame(frame);
     };
 
+    /**
+     * تابع «start»: شروع.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: زمان‌بندی (requestAnimationFrame).
+     */
     const start = () => {
       if (running) return;
       running = true;
       t0 = performance.now();
       raf = requestAnimationFrame(frame);
     };
+    /**
+     * تابع «stop»: توقف.
+     * خروجی: بدون مقدار.
+     */
     const stop = () => {
       running = false;
       cancelAnimationFrame(raf);
@@ -267,9 +305,17 @@ export default function AuroraCanvas() {
     );
     io.observe(canvas);
 
+    /**
+     * رویدادگردان «onVisibility»: رویدادِ visibility.
+     * خروجی: نتیجهٔ stop() یا نتیجهٔ start().
+     */
     const onVisibility = () => (document.hidden ? stop() : start());
     document.addEventListener("visibilitychange", onVisibility);
 
+    /**
+     * رویدادگردان «onResize»: رویدادِ resize.
+     * خروجی: نتیجهٔ resize().
+     */
     const onResize = () => resize();
     window.addEventListener("resize", onResize, { passive: true });
 

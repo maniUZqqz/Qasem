@@ -9,10 +9,21 @@ export type Tone = "neutral" | "brand" | "ok" | "warn" | "bad" | "info";
 
 /** گروهِ نمایشیِ کار — همان `group` ِ API */
 export type Group = "waiting" | "running" | "done" | "failed" | "cancelled";
+
+/**
+ * نوع «Tab» = Group | "all".
+ */
 export type Tab = Group | "all";
 
+/**
+ * نوع «RetryMode»: یکی از ""، "requeue"، "consumer"، "owner".
+ */
 export type RetryMode = "" | "requeue" | "consumer" | "owner";
 
+/**
+ * نوع «WaitReason»: یکی از "no_node"، "busy"، "scheduled"، "window"، "model"، "pinned_offline"،
+ * "pinned_gone"، "hold" و 1 مورد دیگر.
+ */
 export type WaitReason =
   | "no_node"
   | "busy"
@@ -24,6 +35,11 @@ export type WaitReason =
   | "hold"
   | "";
 
+/**
+ * نوع داده «QueueJob».
+ * فیلدها (52): uid، kind، kind_label، title، state، state_label، group، status_text، wait_reason،
+ * position، ahead، waiting_s و 40 مورد دیگر.
+ */
 export type QueueJob = {
   uid: string;
   kind: string;
@@ -91,6 +107,11 @@ export type QueueJob = {
   gpu?: GpuSummary;
 };
 
+/**
+ * نوع داده «GpuSummary».
+ * فیلدها (11): samples?، name?، vram_total_mb?، util_avg?، util_max?، vram_min_mb?، vram_max_mb?،
+ * vram_start_mb?، temp_max_c?، power_max_w?، series?.
+ */
 export type GpuSummary = {
   samples?: number;
   name?: string;
@@ -106,6 +127,10 @@ export type GpuSummary = {
   series?: [number, number | null, number | null][];
 };
 
+/**
+ * نوع داده «QueueOutput».
+ * فیلدها (4): name، media، size?، url.
+ */
 export type QueueOutput = {
   name: string;
   media: "image" | "video" | "audio" | "text" | "file";
@@ -113,6 +138,10 @@ export type QueueOutput = {
   url: string;
 };
 
+/**
+ * نوع داده «QueueNode».
+ * فیلدها (6): id، name، online، enabled، last_seen، agent.
+ */
 export type QueueNode = {
   id: number;
   name: string;
@@ -128,6 +157,10 @@ export type QueueNode = {
  */
 export type QueueCounts = Record<Tab, number> & { background?: number };
 
+/**
+ * نوع داده «QueueListing».
+ * فیلدها (6): counts، total، offset، limit، nodes، jobs.
+ */
 export type QueueListing = {
   counts: QueueCounts;
   total: number;
@@ -137,6 +170,11 @@ export type QueueListing = {
   jobs: QueueJob[];
 };
 
+/**
+ * نوع داده «QueueSummary».
+ * فیلدها (11): waiting، parked، running، scheduled، failed_24h، nodes_total، nodes_online،
+ * oldest_wait_s، oldest_wait_text، text، background.
+ */
 export type QueueSummary = {
   waiting: number;
   parked: number;
@@ -228,6 +266,10 @@ export function seenText(lastSeen: string | null | undefined, nowMs: number = Da
   return rel === "—" ? "هنوز وصل نشده" : `آخرین حضور ${rel}`;
 }
 
+/**
+ * نوع داده «NodeView».
+ * فیلدها (4): state، label، seen، version.
+ */
 export type NodeView = {
   state: "online" | "offline" | "disabled";
   label: string;
@@ -235,6 +277,11 @@ export type NodeView = {
   version: string;
 };
 
+/**
+ * تابع «nodeView»: نمای نود.
+ * ورودی: n: QueueNode، nowMs?: number.
+ * خروجی: NodeView.
+ */
 export function nodeView(n: QueueNode, nowMs: number = Date.now()): NodeView {
   const state = !n.enabled ? "disabled" : n.online ? "online" : "offline";
   return {
@@ -275,6 +322,9 @@ export function queueWarning(nodes: QueueNode[], waiting: number): QueueWarning 
 
 // ───────────────────────────────────────────────────────────── تب‌ها و فیلترها
 
+/**
+ * ثابت «TABS»: تب — آرایه با 6 عنصر.
+ */
 export const TABS: { key: Tab; label: string }[] = [
   { key: "waiting", label: "منتظر" },
   { key: "running", label: "در حال اجرا" },
@@ -305,10 +355,18 @@ export const KIND_OPTIONS: { key: string; label: string; kind?: string; category
   { key: "node", label: "کارِ خودِ سرور", kind: "node" },
 ];
 
+/**
+ * ثابتِ عددی «PAGE_SIZE» = 100: اندازهٔ صفحه.
+ */
 export const PAGE_SIZE = 100;
 /** سقفِ `limit` در API */
 export const MAX_SIZE = 500;
 
+/**
+ * تابع «kindOption»: گزینهٔ نوع.
+ * ورودی: key: string.
+ * خروجی: نتیجهٔ KIND_OPTIONS.find() یا مقدارِ KIND_OPTIONS[0].
+ */
 export function kindOption(key: string) {
   return KIND_OPTIONS.find((o) => o.key === key) ?? KIND_OPTIONS[0];
 }
@@ -339,12 +397,22 @@ export function bulkCancelPlan(kindKey: string, q: string): { allowed: boolean; 
   return { allowed: true, kind: opt.kind ?? "", hint: "" };
 }
 
+/**
+ * تابع «bulkCancelConfirm»: تأییدِ لغوی انبوه.
+ * ورودی: count: number، kindKey: string.
+ * خروجی: string.
+ */
 export function bulkCancelConfirm(count: number, kindKey: string): string {
   const opt = kindOption(kindKey);
   const scope = opt.kind ? ` از نوعِ «${opt.label}»` : "";
   return `همهٔ ${toFa(count)} کارِ منتظر${scope} لغو شود؟ کارهایی که الان در حال پردازش‌اند دست نمی‌خورند.`;
 }
 
+/**
+ * تابع «cancelConfirm»: لغوی تأیید.
+ * ورودی: job: Pick<QueueJob, "title" | "group">.
+ * خروجی: string.
+ */
 export function cancelConfirm(job: Pick<QueueJob, "title" | "group">): string {
   if (job.group === "running") {
     return `«${job.title}» همین حالا در حال پردازش است. لغو شود؟ کار در گامِ بعدی متوقف می‌شود.`;
@@ -352,10 +420,18 @@ export function cancelConfirm(job: Pick<QueueJob, "title" | "group">): string {
   return `«${job.title}» از صف برداشته شود؟`;
 }
 
+/**
+ * تابع «cancelNotice»: لغوی اعلان.
+ * ورودی: job: Pick<QueueJob, "group">.
+ * خروجی: string.
+ */
 export function cancelNotice(job: Pick<QueueJob, "group">): string {
   return job.group === "running" ? "درخواستِ لغو ثبت شد؛ کار در گامِ بعدی متوقف می‌شود." : "کار لغو شد.";
 }
 
+/**
+ * ثابتِ رشته‌ای «RETRY_NOTICE»: تلاش مجدد برایِ اعلان.
+ */
 export const RETRY_NOTICE = "کار دوباره در صف گذاشته شد.";
 
 /** متنِ دکمه — مالک «پردازشِ دوباره» گفت */
@@ -380,6 +456,11 @@ export function bulkRetryPlan(tab: Tab, kindKey: string, q: string): { allowed: 
   return { allowed: true, state, kind: opt.kind ?? "", hint: "" };
 }
 
+/**
+ * تابع «bulkRetryConfirm»: تأییدِ تلاش مجددِ انبوه.
+ * ورودی: count: number، tab: Tab، kindKey: string.
+ * خروجی: string.
+ */
 export function bulkRetryConfirm(count: number, tab: Tab, kindKey: string): string {
   const opt = kindOption(kindKey);
   const scope = opt.kind ? ` از نوعِ «${opt.label}»` : "";
@@ -389,6 +470,11 @@ export function bulkRetryConfirm(count: number, tab: Tab, kindKey: string): stri
 
 export type BulkRetryResult = { retried: number; skipped: number; errors: string[] };
 
+/**
+ * تابع «bulkRetryNotice»: اعلانِ تلاش مجددِ انبوه.
+ * ورودی: r: BulkRetryResult.
+ * خروجی: string.
+ */
 export function bulkRetryNotice(r: BulkRetryResult): string {
   const parts = [r.retried > 0 ? `${toFa(r.retried)} کار دوباره فرستاده شد.` : "هیچ کاری دوباره فرستاده نشد."];
   if (r.skipped > 0) parts.push(`${toFa(r.skipped)} کار از این‌جا دوباره اجرا نمی‌شود (از صفحهٔ خودش دوباره بزنید).`);
@@ -398,6 +484,11 @@ export function bulkRetryNotice(r: BulkRetryResult): string {
 
 // ───────────────────────────────────────────────────────────── کارهای فروشگاه‌ها (apps.jobs) که ناموفق/لغو شدند
 
+/**
+ * نوع داده «StoreJob».
+ * فیلدها (12): id، type، type_label، state، state_label، store، store_id، error، retry_count،
+ * can_retry، created، updated.
+ */
 export type StoreJob = {
   id: number;
   type: string;
@@ -415,6 +506,11 @@ export type StoreJob = {
 
 export type StoreJobsListing = { total: number; jobs: StoreJob[]; counts: { FAILED: number; CANCELLED: number } };
 
+/**
+ * تابع «storeJobsTitle»: عنوانِ کارِ فروشگاه.
+ * ورودی: l: Pick<StoreJobsListing, "counts">.
+ * خروجی: string.
+ */
 export function storeJobsTitle(l: Pick<StoreJobsListing, "counts">): string {
   const f = l.counts?.FAILED ?? 0;
   const c = l.counts?.CANCELLED ?? 0;
@@ -430,6 +526,11 @@ export function shortError(text: string | null | undefined, max = 160): string {
   return last.length > max ? `${last.slice(0, max - 1)}…` : last;
 }
 
+/**
+ * تابع «emptyText»: متنِ خالی.
+ * ورودی: tab: Tab، filtered: boolean.
+ * خروجی: string.
+ */
 export function emptyText(tab: Tab, filtered: boolean): string {
   if (filtered) return "کاری با این فیلتر پیدا نشد.";
   switch (tab) {
@@ -537,6 +638,11 @@ const ORIGINS: Record<string, string> = {
   downloads: "دانلودها",
 };
 
+/**
+ * تابع «originLabel»: برچسبِ مبدأ.
+ * ورودی: origin: string | null | undefined.
+ * خروجی: string.
+ */
 export function originLabel(origin: string | null | undefined): string {
   if (!origin) return "";
   return ORIGINS[origin] ?? origin;
@@ -547,6 +653,11 @@ export function shortUid(uid: string): string {
   return uid.slice(0, 8);
 }
 
+/**
+ * تابع «progressPercent»: درصدِ پیشرفت.
+ * ورودی: p: number | null | undefined.
+ * خروجی: number.
+ */
 export function progressPercent(p: number | null | undefined): number {
   if (typeof p !== "number" || !Number.isFinite(p)) return 0;
   return Math.max(0, Math.min(100, Math.round(p * 100)));
@@ -559,6 +670,11 @@ export function parseSummary(raw: unknown): QueueSummary | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.waiting !== "number" || typeof r.running !== "number") return null;
+  /**
+   * تابع «num»: عدد.
+   * ورودی: v: unknown.
+   * خروجی: مقدارِ v یا number.
+   */
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
   return {
     waiting: Math.max(0, r.waiting),
@@ -575,6 +691,10 @@ export function parseSummary(raw: unknown): QueueSummary | null {
   };
 }
 
+/**
+ * نوع داده «BadgeView».
+ * فیلدها (4): tone، waiting، running، title.
+ */
 export type BadgeView = {
   tone: "warn" | "neutral";
   waiting: number;

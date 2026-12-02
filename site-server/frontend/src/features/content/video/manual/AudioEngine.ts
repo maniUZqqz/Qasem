@@ -1,3 +1,13 @@
+/**
+ * میکسِ صدای پیش‌نمایش با WebAudio (آینهٔ میکسِ سرور در backend/services/editing)؛ کلاسِ
+ * `AudioEngine`.
+ * نمادهای اصلی: EQ_BANDS، panGains()، type Levels، class AudioEngine.
+ * وابسته به: features/content/video/manual/keyframes.ts، features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/Inspector.tsx،
+ * features/content/video/manual/MixerPanel.tsx، features/content/video/manual/Monitor.tsx،
+ * features/content/video/manual/VideoWorkspace.tsx.
+ */
+
 import { duckGainAt } from "./keyframes";
 import { AnyClip, ClipAudio, DEFAULT_DUCKING, MediaClip, Project, Track, clipEnd, clipLength, propAt } from "./model";
 
@@ -34,7 +44,18 @@ export const EQ_BANDS: Record<string, EqBand[]> = {
 
 const BUTTERWORTH_DB = 20 * Math.log10(Math.SQRT1_2); // در WebAudio، Q ِ highpass/lowpass بر حسبِ dB است
 
+/**
+ * تابع «dbToLin»: پایگاه‌داده به خطی.
+ * ورودی: db: number.
+ * خروجی: نتیجهٔ Math.pow().
+ */
 const dbToLin = (db: number) => Math.pow(10, db / 20);
+
+/**
+ * تابع «clamp»: محدودسازی.
+ * ورودی: x: number، lo: number، hi: number.
+ * خروجی: نتیجهٔ Math.max().
+ */
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 const EPS = 1e-3;
 
@@ -51,6 +72,11 @@ class Balance {
   private readonly gr: GainNode;
   private last = NaN;
 
+  /**
+   * متدِ Balance.constructor: constructor.
+   * ورودی: ctx: AudioContext.
+   * خروجی: بدون مقدار.
+   */
   constructor(ctx: AudioContext) {
     this.input = ctx.createGain();
     this.input.channelCount = 2;
@@ -67,6 +93,11 @@ class Balance {
     this.gr.connect(this.output, 0, 1);
   }
 
+  /**
+   * متدِ Balance.setPan: تنظیمِ pan.
+   * ورودی: pan: number.
+   * خروجی: void.
+   */
   setPan(pan: number): void {
     if (Math.abs(pan - this.last) < EPS) return;
     this.last = pan;
@@ -75,6 +106,10 @@ class Balance {
     this.gr.gain.value = r;
   }
 
+  /**
+   * متدِ Balance.disconnect: disconnect.
+   * خروجی: void.
+   */
   disconnect(): void {
     this.input.disconnect();
     this.gl.disconnect();
@@ -129,6 +164,10 @@ type TrackNodes = {
   tail: AudioNode;
 };
 
+/**
+ * نوع داده «Levels».
+ * فیلدها (4): l، r، peakL، peakR.
+ */
 export type Levels = { l: number; r: number; peakL: number; peakR: number };
 
 type Derived = {
@@ -160,6 +199,11 @@ function transitionHalves(project: Project): { halfIn: Map<string, number>; half
   return { halfIn, halfOut };
 }
 
+/**
+ * تابع «derive»: استخراج.
+ * ورودی: project: Project.
+ * خروجی: Derived.
+ */
 function derive(project: Project): Derived {
   const byClip = new Map<string, { track: Track; clip: MediaClip }>();
   for (const track of project.tracks) {
@@ -172,6 +216,11 @@ function derive(project: Project): Derived {
 
 type AudioContextCtor = typeof AudioContext;
 
+/**
+ * کلاس «AudioEngine»: موتورِ صدا.
+ * متدها: resume، register، unregister، teardown، ensureTrack، dropTrack، ensureChain، setGain، sync،
+ * ceilingCurve و 5 مورد دیگر.
+ */
 export class AudioEngine {
   /** false ⇒ مرورگر WebAudio ندارد؛ register() هیچ‌چیز را مسیریابی نمی‌کند و مانیتور باید خودش volume/muted را بگردانَد */
   readonly available: boolean;
@@ -195,6 +244,10 @@ export class AudioEngine {
   private lastLimiter: boolean | null = null;
   private meter = { l: 0, r: 0, peakL: 0, peakR: 0, holdL: 0, holdR: 0, at: 0 };
 
+  /**
+   * متدِ AudioEngine.constructor: constructor.
+   * خروجی: بدون مقدار.
+   */
   constructor() {
     const Ctor: AudioContextCtor | undefined =
       typeof window === "undefined" ? undefined : window.AudioContext ?? (window as unknown as { webkitAudioContext?: AudioContextCtor }).webkitAudioContext;
@@ -247,6 +300,10 @@ export class AudioEngine {
     }
   }
 
+  /**
+   * متدِ AudioEngine.state: وضعیت.
+   * خروجی: AudioContextState | "unavailable".
+   */
   get state(): AudioContextState | "unavailable" {
     return this.ctx ? this.ctx.state : "unavailable";
   }
@@ -280,6 +337,11 @@ export class AudioEngine {
     return true;
   }
 
+  /**
+   * متدِ AudioEngine.unregister: unregister.
+   * ورودی: clipId: string.
+   * خروجی: void.
+   */
   unregister(clipId: string): void {
     const n = this.clips.get(clipId);
     if (!n) return;
@@ -293,6 +355,11 @@ export class AudioEngine {
     }
   }
 
+  /**
+   * متدِ AudioEngine.teardown: teardown.
+   * ورودی: n: ClipNodes.
+   * خروجی: void.
+   */
   private teardown(n: ClipNodes): void {
     for (const node of n.chain) {
       try {
@@ -314,6 +381,11 @@ export class AudioEngine {
     n.spec = "";
   }
 
+  /**
+   * متدِ AudioEngine.ensureTrack: اطمینان ازِ ترک.
+   * ورودی: track: Track.
+   * خروجی: TrackNodes | null.
+   */
   private ensureTrack(track: Track): TrackNodes | null {
     const ctx = this.ctx;
     if (!ctx) return null;
@@ -342,6 +414,11 @@ export class AudioEngine {
     return t;
   }
 
+  /**
+   * متدِ AudioEngine.dropTrack: ترکِ رهاسازی.
+   * ورودی: id: string.
+   * خروجی: void.
+   */
   private dropTrack(id: string): void {
     const t = this.tracks.get(id);
     if (!t) return;
@@ -404,6 +481,11 @@ export class AudioEngine {
     n.trackId = track.id;
   }
 
+  /**
+   * متدِ AudioEngine.setGain: تنظیمِ gain.
+   * ورودی: param: AudioParam، last: number، value: number، now: number.
+   * خروجی: number.
+   */
   private setGain(param: AudioParam, last: number, value: number, now: number): number {
     if (Math.abs(value - last) < 5e-4 && Number.isFinite(last)) return last;
     param.cancelScheduledValues(now);
@@ -479,6 +561,10 @@ export class AudioEngine {
     }
   }
 
+  /**
+   * متدِ AudioEngine.ceilingCurve: منحنیِ ceiling.
+   * خروجی: Float32Array.
+   */
   private static ceilingCurve(): Float32Array {
     const n = 2049;
     const c = new Float32Array(n);
@@ -486,11 +572,21 @@ export class AudioEngine {
     return c;
   }
 
+  /**
+   * متدِ AudioEngine.setMuted: تنظیمِ بی‌صدا.
+   * ورودی: muted: boolean.
+   * خروجی: void.
+   */
   setMuted(muted: boolean): void {
     if (!this.ctx) return;
     this.mute.gain.setTargetAtTime(muted ? 0 : 1, this.ctx.currentTime, 0.01);
   }
 
+  /**
+   * متدِ AudioEngine.peak: peak.
+   * ورودی: buf: Float32Array.
+   * خروجی: number.
+   */
   private static peak(buf: Float32Array): number {
     let p = 0;
     for (let i = 0; i < buf.length; i++) {
@@ -534,6 +630,10 @@ export class AudioEngine {
     return t.level;
   }
 
+  /**
+   * متدِ AudioEngine.dispose: آزادسازی.
+   * خروجی: void.
+   */
   dispose(): void {
     for (const id of [...this.clips.keys()]) this.unregister(id);
     for (const id of [...this.tracks.keys()]) this.dropTrack(id);

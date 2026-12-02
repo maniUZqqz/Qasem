@@ -18,6 +18,10 @@ export const OPT_FA: Record<string, Record<string, string>> = {
   format: { jpeg: "JPEG", png: "PNG", webp: "WebP", square: "مربع ۱:۱", portrait: "عمودی ۴:۵", story: "استوری ۹:۱۶", landscape: "افقی ۱٫۹۱:۱", wide: "افقی ۱۶:۹", store: "مربعِ فروشگاه", orig: "اندازهٔ خودِ عکس" },
 };
 
+/**
+ * ثابت «COLOR_FA»: فارسیِ رنگ.
+ * کلیدها: auto، text، text_dim، accent، accent_text، plate، bg_a، bg_b، white، black.
+ */
 export const COLOR_FA: Record<string, string> = {
   auto: "خودکار", text: "رنگِ متنِ پالت", text_dim: "متنِ کم‌رنگ", accent: "رنگِ تأکید", accent_text: "متنِ روی رنگِ تأکید", plate: "رنگِ کادر",
   bg_a: "زمینه ۱", bg_b: "زمینه ۲", white: "سفید", black: "مشکی",
@@ -44,11 +48,20 @@ export const PRIMARY: Record<string, string[]> = {
   ai_fill: ["prompt"],
 };
 
+/**
+ * ثابت «CRITERIA_FA»: criteria فارسی.
+ * کلیدها: hierarchy، legibility، contrast، margins، balance، color، typography، prompt_fit.
+ */
 export const CRITERIA_FA: Record<string, string> = {
   hierarchy: "سلسله‌مراتب", legibility: "خوانایی", contrast: "کنتراست", margins: "حاشیه و حاشیهٔ امن", balance: "تعادل", color: "هماهنگیِ رنگ",
   typography: "تایپوگرافیِ فارسی", prompt_fit: "هم‌خوانی با دستور",
 };
 
+/**
+ * ثابت «TOOL_ICON»: آیکونِ ابزار.
+ * کلیدها: frame، cutout، backdrop، shadow، grade، local_adjust، scrim، shape، text، badge و 7 مورد
+ * دیگر.
+ */
 export const TOOL_ICON: Record<string, string> = {
   frame: "▭", cutout: "✂", backdrop: "▦", shadow: "◐", grade: "☼", local_adjust: "◉", scrim: "▤", shape: "◼", text: "T", badge: "●", logo: "★", image: "▣",
   compare: "◧", rotate: "↻", crop: "⌗", export: "⇩", ai_fill: "✦",
@@ -83,6 +96,9 @@ export const QUICK_EXAMPLES = [
   "پس‌زمینهٔ سفیدِ تمیز و سوژه وسط",
 ];
 
+/**
+ * ثابت «COPY_FIELDS»: رونوشتِ فیلد — آرایه با 7 عنصر.
+ */
 export const COPY_FIELDS: { key: string; label: string; ph: string }[] = [
   { key: "headline", label: "تیتر", ph: "مثلاً: معرفیِ محصولِ جدید" },
   { key: "subline", label: "متنِ دوم", ph: "مثلاً: یک جملهٔ کوتاهِ توضیح" },
@@ -93,6 +109,11 @@ export const COPY_FIELDS: { key: string; label: string; ph: string }[] = [
   { key: "badge", label: "برچسب", ph: "مثلاً: جدید" },
 ];
 
+/**
+ * تابع «paramText»: متنِ پارامتر.
+ * ورودی: v: unknown.
+ * خروجی: string.
+ */
 export function paramText(v: unknown): string {
   if (v === true) return "بله";
   if (v === false) return "خیر";

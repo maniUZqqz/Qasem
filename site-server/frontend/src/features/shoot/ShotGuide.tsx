@@ -1,3 +1,11 @@
+/**
+ * نقشهٔ مرجعِ هر زاویه (`ShotDiagram`) و فلش‌های روی دوربینِ زنده (`LiveOverlay`).
+ * نمادهای اصلی: ShotDiagram()، LiveOverlay().
+ * وابسته به: features/shoot/api.ts.
+ * استفاده می‌شود در: features/shoot/CaptureFlow.tsx، features/shoot/LiveCamera.tsx،
+ * features/shoot/PlanEditor.tsx.
+ */
+
 import type { CSSProperties } from "react";
 
 import type { Overlay, Shot } from "./api";
@@ -24,6 +32,12 @@ const CSS = `
 `;
 
 let injected = false;
+
+/**
+ * هوک React «useCss»: CSS.
+ * خروجی: بدون مقدار.
+ * اثر جانبی: دسترسی به DOM.
+ */
 function useCss() {
   if (!injected && typeof document !== "undefined") {
     const el = document.createElement("style");
@@ -35,6 +49,11 @@ function useCss() {
 
 const R = { close: 34, medium: 50, far: 64 } as const;
 
+/**
+ * کامپوننت React «Phone»: تلفن.
+ * ورودی‌ها (props): x، y، rot.
+ * خروجی: JSX.
+ */
 function Phone({ x, y, rot }: { x: number; y: number; rot: number }) {
   return (
     <g transform={`translate(${x} ${y}) rotate(${rot})`}>
@@ -196,6 +215,11 @@ export function ShotDiagram({ shot, animate = true, size = 300 }: { shot: Shot; 
   );
 }
 
+/**
+ * تابع «arcPath»: arc مسیر.
+ * ورودی: cx: number، cy: number، r: number، fromDeg: number، toDeg: number.
+ * خروجی: string.
+ */
 function arcPath(cx: number, cy: number, r: number, fromDeg: number, toDeg: number): string {
   // ۰ درجه = پایین (روبه‌رو)، مثبت = راست
   const p = (d: number) => {

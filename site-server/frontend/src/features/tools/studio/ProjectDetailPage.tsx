@@ -1,3 +1,11 @@
+/**
+ * نمای کلیِ پروژه و اقدام‌ها (مهاجرت، ساخت، …).
+ * نمادهای اصلی: default ProjectDetailPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/studio/api.ts،
+ * features/tools/studio/common.tsx، features/tools/studio/shell.tsx و 2 فایل دیگر.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -20,6 +28,12 @@ export default function ProjectDetailPage() {
   const [deleting, setDeleting] = useState(false);
   const [openBuild, setOpenBuild] = useState<number | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /studio/projects/{…}/؛ تغییر state: setData، setError.
+   * وابسته به: [slug].
+   */
   const load = useCallback(async () => {
     try {
       const { data: d } = await api.get<ProjectDetailResp>(`/studio/projects/${slug}/`);
@@ -34,6 +48,11 @@ export default function ProjectDetailPage() {
     void load();
   }, [load, buildCount]);
 
+  /**
+   * تابع «migrate»: migrate.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/migrate/؛ تغییر state: setMigrating، setProject.
+   */
   async function migrate() {
     setMigrating(true);
     try {
@@ -48,6 +67,11 @@ export default function ProjectDetailPage() {
     }
   }
 
+  /**
+   * تابع «zip»: zip.
+   * ورودی: withGit: boolean.
+   * خروجی: Promise.
+   */
   async function zip(withGit: boolean) {
     try {
       await downloadZip(slug, withGit);
@@ -56,6 +80,11 @@ export default function ProjectDetailPage() {
     }
   }
 
+  /**
+   * تابع «remove»: حذف.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE /studio/projects/{…}/؛ تغییر state: setDeleting؛ ناوبری (navigate).
+   */
   async function remove() {
     setDeleting(true);
     try {

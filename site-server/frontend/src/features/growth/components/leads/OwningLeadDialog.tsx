@@ -1,3 +1,12 @@
+/**
+ * پنجره‌ای برای زمانی که ویرایش، وبسایت/اینستاگرام/تلفن/ایمیلِ لیدِ دیگری را می‌گیرد (۴۰۹).
+ * نمادهای اصلی: default OwningLeadDialog().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/MetaContext.tsx،
+ * features/growth/types.ts، features/growth/components/Modal.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: features/growth/components/leads/ContactsTab.tsx،
+ * features/growth/components/leads/InfoTab.tsx.
+ */
+
 import { Link } from "react-router-dom";
 
 import Icon from "../../../../components/Icon";

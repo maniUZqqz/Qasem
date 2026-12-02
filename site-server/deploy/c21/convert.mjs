@@ -1,4 +1,11 @@
 #!/usr/bin/env node
+/**
+ * مبدلِ سمتِ سرور: قطعهٔ React/Tailwind ⇒ HTML ایستا + CSSِ محدودشده (بدونِ مرورگر)؛ `node
+ * convert.mjs job.json out.json`.
+ * وابسته به: deploy/c21/shims.mjs، deploy/c21/shims_interact.mjs.
+ * اسکریپتِ مستقل؛ از خطِ فرمان یا مرحلهٔ ساخت اجرا می‌شود.
+ */
+
 // NM: React/Tailwind component -> static HTML + scoped CSS (server side, no browser).
 //
 //   node convert.mjs <job.json> <out.json>
@@ -37,6 +44,11 @@ const EXT = ['.tsx', '.ts', '.jsx', '.js', '.mjs'];
 
 const ALIAS_KEYS = new Set(['lib/utils', 'lib/cn', 'utils/cn', 'lib/classnames', 'utils', 'hooks/use-mobile', 'hooks/use-media-query']);
 
+/**
+ * تابع «tryFile»: try فایل.
+ * ورودی: base.
+ * خروجی: مقدارِ f یا null.
+ */
 function tryFile(base) {
   for (const e of ['', ...EXT]) { const f = base + e; if (fs.existsSync(f) && fs.statSync(f).isFile()) return f; }
   for (const e of EXT) { const f = path.join(base, 'index' + e); if (fs.existsSync(f)) return f; }
@@ -46,6 +58,12 @@ function tryFile(base) {
 // What the ORIGINAL component does besides painting (round 5): state hooks, effects/timers, event handlers, motion libraries, stateful primitives (dialog, popover, select, accordion ...).
 // The panel uses it to tell «works as a still» from «the interaction is lost here» (backend: c21_convert.interact_of, badge «ثابت (بدونِ حرکت)»).
 const SIG = { state: false, effect: false, events: false, motion: false, files: 0, names: [] };
+
+/**
+ * تابع «scanSource»: scan منبع.
+ * ورودی: text.
+ * خروجی: بدون مقدار.
+ */
 const scanSource = (text) => {
   SIG.files++; SIG.names.push(text.length + ':' + text.slice(0, 40).replace(/\s+/g, ' '));
   if (/\buse(State|Reducer)\b/.test(text)) SIG.state = true;
@@ -57,6 +75,11 @@ const LOADER = { '.tsx': 'tsx', '.ts': 'ts', '.jsx': 'jsx', '.js': 'js', '.mjs':
 
 const plugin = {
   name: 'nm-c21',
+  /**
+   * متدِ شیء «plugin.setup»: setup.
+   * ورودی: b.
+   * خروجی: بدون مقدار.
+   */
   setup(b) {
     const virt = job.files || {};
     // the real package behind a stand-in (shims_interact.mjs): "<specifier>?real"
@@ -98,6 +121,11 @@ const plugin = {
   },
 };
 
+/**
+ * تابع «fail»: شکست.
+ * ورودی: error، extra = {}.
+ * خروجی: بدون مقدار.
+ */
 function fail(error, extra = {}) {
   fs.writeFileSync(outPath, JSON.stringify({ ok: false, error: String(error).slice(0, 600), warnings, ...extra }));
   process.exit(0);
@@ -214,6 +242,12 @@ root.walkAtRules('import', (r) => r.remove());
 root.walkAtRules('property', (r) => { hoisted.push(r.clone()); r.remove(); });
 root.walkAtRules('font-face', (r) => r.remove());
 root.walkAtRules('keyframes', (r) => { r.params = kf.get(r.params) || r.params; });
+
+/**
+ * تابع «scopeSel»: انتخابِ اسکوپ.
+ * ورودی: sel.
+ * خروجی: null یا نتیجهٔ sel.replace() یا string.
+ */
 const scopeSel = (sel) => {
   sel = sel.trim();
   if (!sel || /::backdrop/.test(sel)) return null;
@@ -221,6 +255,12 @@ const scopeSel = (sel) => {
   if (sel === '*' || sel === '::before' || sel === '::after' || sel === '::file-selector-button') return '.' + SCOPE + ' ' + sel;
   return '.' + SCOPE + ' ' + sel.replace(/^&\s*/, '');
 };
+
+/**
+ * تابع «insideRule»: inside rule.
+ * ورودی: n.
+ * خروجی: boolean.
+ */
 const insideRule = (n) => { for (let p = n.parent; p; p = p.parent) if (p.type === 'rule') return true; return false; };
 root.walkRules((rule) => {
   if (rule.parent && rule.parent.type === 'atrule' && /keyframes$/.test(rule.parent.name)) return;

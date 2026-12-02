@@ -1,3 +1,11 @@
+/**
+ * Context ِ احراز هویت: ورود/خروج، نگهداریِ کاربرِ جاری و توکن، هوکِ `useAuth`.
+ * نمادهای اصلی: AuthProvider()، useAuth().
+ * وابسته به: api/client.ts، types.ts.
+ * استفاده می‌شود در: App.tsx، components/Layout.tsx، features/admin/AdminLayout.tsx،
+ * features/audio/AudioLayout.tsx و 11 فایل دیگر.
+ */
+
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
 import { AxiosError } from "axios";
 
@@ -14,6 +22,12 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/**
+ * تابع «sleep»: مکث.
+ * ورودی: ms: number.
+ * خروجی: نمونهٔ Promise.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ */
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -43,6 +57,16 @@ function retryAfter(error: unknown, fallback: number): number {
   return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, 8000) : fallback;
 }
 
+/**
+ * کامپوننت React «AuthProvider»: فراهم‌کنندهٔ احراز هویت.
+ * ورودی‌ها (props): children.
+ * هوک‌ها: useState×2، useEffect×1.
+ * زیرکامپوننت‌ها: AuthContext.Provider.
+ * اثر جانبی: فراخوانی GET /auth/me/، POST /auth/login/، POST /auth/register/؛
+ * localStorage.خواندن[access]، localStorage.نوشتن[access]، localStorage.نوشتن[refresh] و 2 مورد
+ * دیگر.
+ * خروجی: JSX.
+ */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -50,6 +74,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
 
+    /**
+     * تابع «bootstrap»: راه‌اندازی اولیه.
+     * خروجی: Promise.
+     * اثر جانبی: فراخوانی GET /auth/me/؛ تغییر state: setLoading، setUser؛ localStorage.خواندن[access].
+     */
     const bootstrap = async () => {
       if (!localStorage.getItem("access")) {
         setLoading(false);
@@ -91,6 +120,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  /**
+   * تابع «login»: ورود.
+   * ورودی: username: string، password: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /auth/login/، GET /auth/me/؛ تغییر state: setUser؛
+   * localStorage.نوشتن[access]، localStorage.نوشتن[refresh].
+   */
   const login = async (username: string, password: string) => {
     const { data } = await api.post("/auth/login/", { username, password });
     localStorage.setItem("access", data.access);
@@ -99,11 +135,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(me.data);
   };
 
+  /**
+   * تابع «register»: ثبت.
+   * ورودی: username: string، email: string، password: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /auth/register/.
+   */
   const register = async (username: string, email: string, password: string) => {
     await api.post("/auth/register/", { username, email, password });
     await login(username, password);
   };
 
+  /**
+   * تابع «logout»: خروج.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setUser؛ localStorage.حذف[access]، localStorage.حذف[refresh].
+   */
   const logout = () => {
     localStorage.removeItem("access");
     localStorage.removeItem("refresh");
@@ -117,6 +164,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * هوک React «useAuth»: احراز هویت.
+ * خروجی: AuthContextValue.
+ * درونِ آن: useContext.
+ * اثر جانبی: خطا پرتاب می‌کند (throw).
+ */
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be used inside AuthProvider");

@@ -1,3 +1,10 @@
+/**
+ * صفحهٔ ۴۰۴ داخلِ چیدمانِ زبان.
+ * نمادهای اصلی: default NotFound().
+ * وابسته به: components/NotFoundView.tsx.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import NotFoundView from "@/components/NotFoundView";
 
 /**

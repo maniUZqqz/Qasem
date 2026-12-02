@@ -15,6 +15,10 @@
 
 import type { Locale } from "./i18n";
 
+/**
+ * نوع داده «LegalDoc».
+ * فیلدها (5): slug، title، description، updated، sections.
+ */
 export type LegalDoc = {
   slug: string;
   title: string;
@@ -457,10 +461,20 @@ const en: LegalDoc[] = [
 
 const DOCS: Record<Locale, LegalDoc[]> = { fa, en };
 
+/**
+ * تابع «legalDocsFor»: for سندِ حقوقی.
+ * ورودی: locale: Locale.
+ * خروجی: LegalDoc[].
+ */
 export function legalDocsFor(locale: Locale): LegalDoc[] {
   return DOCS[locale];
 }
 
+/**
+ * تابع «getLegalDoc»: دریافتِ سندِ حقوقی.
+ * ورودی: slug: string، locale: Locale.
+ * خروجی: LegalDoc | undefined.
+ */
 export function getLegalDoc(slug: string, locale: Locale): LegalDoc | undefined {
   return DOCS[locale].find((d) => d.slug === slug);
 }

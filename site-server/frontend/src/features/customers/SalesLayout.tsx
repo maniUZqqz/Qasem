@@ -1,3 +1,12 @@
+/**
+ * قابِ بخشِ فروش با زبانه‌ها و Context ِ `useSales` (آمارِ ۳۰ روزه).
+ * نمادهای اصلی: type SalesCtx، useSales()، default SalesLayout().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، types.ts،
+ * features/panel/FlagsContext.tsx.
+ * استفاده می‌شود در: App.tsx، features/customers/OrdersPage.tsx،
+ * features/customers/ReceiptsPage.tsx، features/customers/SalesOverviewPage.tsx و 1 فایل دیگر.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useOutletContext, useParams } from "react-router-dom";
 
@@ -33,6 +42,11 @@ export type SalesCtx = {
   setError: (message: string | null) => void;
 };
 
+/**
+ * هوک React «useSales»: فروش.
+ * خروجی: نتیجهٔ useOutletContext().
+ * درونِ آن: useOutletContext.
+ */
 export function useSales() {
   return useOutletContext<SalesCtx>();
 }
@@ -55,6 +69,14 @@ function Count({ n, tone }: { n: number; tone?: "bad" }) {
   );
 }
 
+/**
+ * کامپوننت React «SalesLayout»: چیدمانِ فروش.
+ * بدونِ props.
+ * هوک‌ها: useState×6، useCallback×1، useEffect×1؛ هوک‌های دیگر: useParams، useFlags.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Count، Link، Icon، NavLink، Outlet.
+ * اثر جانبی: فراخوانی GET /stores/{…}/analytics/sales/?days=30.
+ * خروجی: JSX.
+ */
 export default function SalesLayout() {
   const { id: storeId } = useParams<{ id: string }>();
   const { pageEnabled } = useFlags();
@@ -65,6 +87,13 @@ export default function SalesLayout() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «reload»: بارگذاری مجدد.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/analytics/sales/?days=30؛ تغییر state: setSales، setOrders،
+   * setTickets، setError.
+   * وابسته به: [storeId].
+   */
   const reload = useCallback(async () => {
     try {
       const [salesRes, ordersList, ticketsList] = await Promise.all([

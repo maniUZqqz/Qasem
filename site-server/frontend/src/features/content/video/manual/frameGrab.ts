@@ -1,3 +1,11 @@
+/**
+ * گرفتنِ فریم از ویدیو برای آمارِ رنگ و اسکوپ (`frameUrl`، `grabFrame`).
+ * نمادهای اصلی: frameUrl()، grabFrame().
+ * وابسته به: features/content/video/api.ts.
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx،
+ * features/content/video/registry/r5-color.tsx.
+ */
+
 import type { MediaItem } from "../api";
 
 /** آدرسِ مناسبِ خواندنِ فریم: نسخهٔ سبک اگر هست (آمارِ رنگ به پیکسلِ دقیق نیاز ندارد) */
@@ -10,7 +18,18 @@ export const frameUrl = (item: MediaItem): string => (item.proxy === "ready" && 
 export function grabFrame(item: MediaItem, t: number, maxSide = 256): Promise<ImageData> {
   return new Promise((resolve, reject) => {
     const url = frameUrl(item);
+    /**
+     * تابع «fail»: شکست.
+     * ورودی: msg: string.
+     * خروجی: نتیجهٔ reject().
+     */
     const fail = (msg: string) => reject(new Error(msg));
+    /**
+     * تابع «draw»: رسم.
+     * ورودی: w: number، h: number، src: CanvasImageSource.
+     * خروجی: نتیجهٔ fail().
+     * اثر جانبی: دسترسی به DOM؛ کار با canvas.
+     */
     const draw = (w: number, h: number, src: CanvasImageSource) => {
       const k = Math.min(1, maxSide / Math.max(w, h));
       const cw = Math.max(2, Math.round(w * k));
@@ -41,6 +60,10 @@ export function grabFrame(item: MediaItem, t: number, maxSide = 256): Promise<Im
     v.preload = "auto";
     v.crossOrigin = "anonymous";
     const timer = window.setTimeout(() => { cleanup(); fail("خواندنِ فریم از فیلم بیش از ۲۰ ثانیه طول کشید؛ فیلم را ببینید که پخش می‌شود یا «پیش‌نمایشِ سبک» بسازید."); }, 20000);
+    /**
+     * تابع «cleanup»: پاک‌سازی.
+     * خروجی: بدون مقدار.
+     */
     const cleanup = () => {
       window.clearTimeout(timer);
       v.removeAttribute("src");

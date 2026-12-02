@@ -1,4 +1,10 @@
 /**
+ * نگهداریِ موقتِ پلنی که بازدیدکننده در سایتِ عمومی برگزیده تا پایانِ ثبت‌نام.
+ * نمادهای اصلی: readPlanFromUrl()، setPendingPlan()، getPendingPlan()، clearPendingPlan().
+ * استفاده می‌شود در: features/auth/RegisterPage.tsx، features/stores/DashboardPage.tsx.
+ */
+
+/**
  * Carries the plan a visitor picked on the public site through signup.
  *
  * The marketing site links to `/register?plan=pro`, but a subscription hangs
@@ -16,6 +22,11 @@ const KEY = "upmarket.pendingPlan";
 /** Slugs are short and known; anything else is someone playing with the URL. */
 const LOOKS_LIKE_SLUG = /^[a-z0-9-]{1,32}$/;
 
+/**
+ * تابع «readPlanFromUrl»: خواندنِ برنامه از نشانی.
+ * ورودی: search: string.
+ * خروجی: string | null.
+ */
 export function readPlanFromUrl(search: string): string | null {
   const raw = new URLSearchParams(search).get("plan");
   if (!raw) return null;
@@ -23,6 +34,12 @@ export function readPlanFromUrl(search: string): string | null {
   return LOOKS_LIKE_SLUG.test(slug) ? slug : null;
 }
 
+/**
+ * تابع «setPendingPlan»: تنظیمِ برنامهٔ در انتظار.
+ * ورودی: slug: string.
+ * خروجی: void.
+ * اثر جانبی: sessionStorage.نوشتن.
+ */
 export function setPendingPlan(slug: string): void {
   try {
     sessionStorage.setItem(KEY, slug);
@@ -32,6 +49,11 @@ export function setPendingPlan(slug: string): void {
   }
 }
 
+/**
+ * تابع «getPendingPlan»: دریافتِ برنامهٔ در انتظار.
+ * خروجی: string | null.
+ * اثر جانبی: sessionStorage.خواندن.
+ */
 export function getPendingPlan(): string | null {
   try {
     return sessionStorage.getItem(KEY);
@@ -40,6 +62,11 @@ export function getPendingPlan(): string | null {
   }
 }
 
+/**
+ * تابع «clearPendingPlan»: پاک‌سازیِ برنامهٔ در انتظار.
+ * خروجی: void.
+ * اثر جانبی: sessionStorage.حذف.
+ */
 export function clearPendingPlan(): void {
   try {
     sessionStorage.removeItem(KEY);

@@ -1,3 +1,11 @@
+/**
+ * نشانِ «تعدادِ کارهای در صف» در هدر (`/compute/queue/summary/`).
+ * نمادهای اصلی: default QueueBadge().
+ * وابسته به: api/client.ts، features/tools/compute/queue/model.ts، components/Icon.tsx،
+ * ./queue-badge.css.
+ * استفاده می‌شود در: components/Layout.tsx.
+ */
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -22,6 +30,11 @@ export default function QueueBadge() {
     let alive = true;
     const ctrl = new AbortController();
 
+    /**
+     * تابع «load»: بارگذاری.
+     * خروجی: Promise.
+     * اثر جانبی: فراخوانی GET /compute/queue/summary/؛ تغییر state: setSummary.
+     */
     const load = async () => {
       if (document.hidden) return;
       try {
@@ -35,6 +48,10 @@ export default function QueueBadge() {
 
     void load();
     const timer = window.setInterval(() => void load(), POLL_MS);
+    /**
+     * رویدادگردان «onVisible»: رویدادِ visible.
+     * خروجی: بدون مقدار.
+     */
     const onVisible = () => {
       if (!document.hidden) void load();
     };

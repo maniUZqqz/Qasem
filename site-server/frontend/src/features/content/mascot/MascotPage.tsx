@@ -1,3 +1,10 @@
+/**
+ * صفحهٔ «ماسکوتِ برند»: ساخت/ویرایشِ ماسکوت، بررسی و دانلود با توکن.
+ * نمادهای اصلی: default MascotPage().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/mascot/api.ts، ./mascot.css.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -27,6 +34,11 @@ const CHOICE_FIELDS: { key: keyof Spec; label: string }[] = [
   { key: "prop", label: "وسیلهٔ دست" },
 ];
 
+/**
+ * تابع «isCancel»: بررسیِ اینکه لغو برقرار است یا نه (boolean).
+ * ورودی: e: unknown.
+ * خروجی: boolean.
+ */
 function isCancel(e: unknown): boolean {
   return typeof e === "object" && e !== null && (e as { code?: string }).code === "ERR_CANCELED";
 }
@@ -44,6 +56,12 @@ async function downloadBlob(path: string, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
+/**
+ * کامپوننت React «ColourField»: فیلدِ رنگ.
+ * ورودی‌ها (props): label، value، disabled، onChange.
+ * زیرکامپوننت‌ها: Input.
+ * خروجی: JSX.
+ */
 function ColourField({ label, value, disabled, onChange }: { label: string; value: string; disabled?: boolean; onChange: (v: string) => void }) {
   return (
     <label className="dz-field">
@@ -56,6 +74,15 @@ function ColourField({ label, value, disabled, onChange }: { label: string; valu
   );
 }
 
+/**
+ * کامپوننت React «MascotPage»: صفحهٔ ماسکوت.
+ * بدونِ props.
+ * هوک‌ها: useState×24، useRef×1، useCallback×2، useEffect×4، useMemo×1؛ هوک‌های دیگر: useParams،
+ * useNavigate، useInThumbnail.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، PageHeader، Link، Alert، Card، Badge، Input و 4 مورد دیگر.
+ * اثر جانبی: فراخوانی PATCH (نشانی پویا)؛ زمان‌بندی (setTimeout)؛ ناوبری (navigate).
+ * خروجی: JSX.
+ */
 export default function MascotPage() {
   const { id = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -85,6 +112,13 @@ export default function MascotPage() {
   const [newLogo, setNewLogo] = useState(true);
   const top = useRef<HTMLDivElement>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * ورودی: keep?: number | null.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setOv، setSel، setLoadError.
+   * وابسته به: [id].
+   */
   const load = useCallback(async (keep?: number | null) => {
     try {
       const o = await mascotApi.overview(id);
@@ -126,6 +160,12 @@ export default function MascotPage() {
   const dirty = !!m && !!draft && (JSON.stringify(draft) !== JSON.stringify(m.spec) || nameDraft.trim() !== m.name);
   const locked = !!m?.locked;
 
+  /**
+   * تابعِ پایدار (useCallback) «sceneBody»: بدنهٔ صحنه.
+   * ورودی: withSpec: boolean.
+   * خروجی: Record<string, unknown>.
+   * وابسته به: [scene, bubbleText, bubbleKind, captionText, captionPos, al….
+   */
   const sceneBody = useCallback((withSpec: boolean): Record<string, unknown> => ({
     size: scene.size, pose: scene.pose, expression: scene.expression, background: scene.background, position: scene.position, flip: scene.flip, prop: scene.prop,
     bubble: bubbleText.trim() ? { text: bubbleText, kind: bubbleKind } : null,
@@ -163,10 +203,28 @@ export default function MascotPage() {
 
   const opts = ov.options;
   const size = opts.sizes.find((s) => s.key === scene.size) ?? opts.sizes[0];
+  /**
+   * تابع «setS»: تنظیمِ s.
+   * ورودی: patch: Partial<Scene>.
+   * خروجی: نتیجهٔ setScene().
+   * اثر جانبی: تغییر state: setScene.
+   */
   const setS = (patch: Partial<Scene>) => setScene((s) => ({ ...s, ...patch }));
+  /**
+   * تابع «setLook»: تنظیمِ ظاهر.
+   * ورودی: patch: Partial<Spec>.
+   * خروجی: نتیجهٔ setDraft().
+   * اثر جانبی: تغییر state: setDraft.
+   */
   const setLook = (patch: Partial<Spec>) => setDraft((d) => (d ? { ...d, ...patch } : d));
   const poseList = tag ? opts.poses.filter((p) => opts.pose_tags.find((t) => t.key === tag)?.poses.includes(p.key)) : opts.poses;
 
+  /**
+   * تابع «run»: اجرای.
+   * ورودی: label: string، fn: () => Promise<T>.
+   * خروجی: Promise ⇐ Promise<T | null>.
+   * اثر جانبی: تغییر state: setBusy، setError، setNotice، setClaims.
+   */
   async function run<T>(label: string, fn: () => Promise<T>): Promise<T | null> {
     setBusy(label);
     setError(null);
@@ -183,6 +241,11 @@ export default function MascotPage() {
     }
   }
 
+  /**
+   * تابع «createMascot»: ساختنِ ماسکوت.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setCreating، setNewName، setNotice.
+   */
   async function createMascot() {
     const made = await run("create", () => mascotApi.create(id, { role: newRole, name: newName.trim() || undefined, use_logo: newLogo && ov!.store.has_logo }));
     if (made) {
@@ -193,6 +256,11 @@ export default function MascotPage() {
     }
   }
 
+  /**
+   * تابع «saveLook»: ذخیرهٔ ظاهر.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH (نشانی پویا)؛ تغییر state: setNotice.
+   */
   async function saveLook() {
     if (!m || !draft) return;
     const out = await run("save", () => mascotApi.patch(id, m.id, { name: nameDraft.trim() || m.name, spec: draft }));
@@ -202,12 +270,23 @@ export default function MascotPage() {
     }
   }
 
+  /**
+   * تابع «resetLook»: بازنشانیِ ظاهر.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH (نشانی پویا).
+   */
   async function resetLook() {
     if (!m || !window.confirm("ظاهر دوباره از روی نقش و رنگ‌های برندِ فروشگاه ساخته شود؟ تغییرهای ذخیره‌نشده از بین می‌رود.")) return;
     const out = await run("reset", () => mascotApi.patch(id, m.id, { reset_look: true }));
     if (out) await load(m.id);
   }
 
+  /**
+   * تابع «changeRole»: نقشِ تغییر.
+   * ورودی: key: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH (نشانی پویا).
+   */
   async function changeRole(key: string) {
     if (!m || key === m.role) return;
     if (!window.confirm("با عوضِ نقش، ظاهر دوباره از روی نقشِ تازه و رنگ‌های برند ساخته می‌شود. ادامه بدهم؟")) return;
@@ -215,6 +294,11 @@ export default function MascotPage() {
     if (out) await load(m.id);
   }
 
+  /**
+   * تابع «toggleLock»: تغییر وضعیتِ lock.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setNotice.
+   */
   async function toggleLock() {
     if (!m) return;
     if (dirty && !locked) {
@@ -228,6 +312,11 @@ export default function MascotPage() {
     }
   }
 
+  /**
+   * تابع «removeMascot»: حذفِ ماسکوت.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setSel.
+   */
   async function removeMascot() {
     if (!m || !window.confirm(`ماسکوتِ «${m.name}» پاک شود؟ عکس‌های ساخته‌شده در کتابخانهٔ ادیتورِ عکس می‌مانند.`)) return;
     const ok = await run("remove", async () => {
@@ -240,6 +329,11 @@ export default function MascotPage() {
     }
   }
 
+  /**
+   * تابع «makeShot»: ساختنِ نما.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setClaims، setItems، setNotice.
+   */
   async function makeShot() {
     if (!m) return;
     setClaims(null);
@@ -251,6 +345,12 @@ export default function MascotPage() {
     }
   }
 
+  /**
+   * تابع «makeSticker»: ساختنِ sticker.
+   * ورودی: crop: "full" | "bust".
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setItems، setNotice.
+   */
   async function makeSticker(crop: "full" | "bust") {
     if (!m) return;
     const r = await run("sticker", () => mascotApi.sticker(id, m.id, { pose: scene.pose, expression: scene.expression, prop: scene.prop, flip: scene.flip, crop }));
@@ -260,6 +360,11 @@ export default function MascotPage() {
     }
   }
 
+  /**
+   * تابع «makeSheet»: ساختنِ sheet.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setItems، setNotice.
+   */
   async function makeSheet() {
     if (!m) return;
     const r = await run("sheet", () => mascotApi.sheet(id, m.id));
@@ -269,6 +374,11 @@ export default function MascotPage() {
     }
   }
 
+  /**
+   * تابع «runCheck»: اجرایِ بررسی.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   async function runCheck() {
     if (!m) return;
     const r = await run("check", () => mascotApi.check(id, m.id));
@@ -288,6 +398,12 @@ export default function MascotPage() {
     navigate(`/stores/${id}/thumbnails?${q.toString()}`);
   }
 
+  /**
+   * تابع «removeItem»: حذفِ آیتم.
+   * ورودی: it: RenderItem.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setItems، setError.
+   */
   async function removeItem(it: RenderItem) {
     if (!m) return;
     try {

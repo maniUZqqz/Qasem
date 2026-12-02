@@ -1,3 +1,11 @@
+/**
+ * رسیدهای پرداخت: بررسی و تأیید/ردِ رسیدِ سفارش.
+ * نمادهای اصلی: default ReceiptsPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، types.ts،
+ * features/customers/SalesLayout.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -25,6 +33,11 @@ type Row = {
   receipt: NonNullable<OrderInfo["receipts"]>[number];
 };
 
+/**
+ * تابع «when»: when.
+ * ورودی: iso: string.
+ * خروجی: نتیجهٔ new Date(iso).toLocaleString().
+ */
 const when = (iso: string) =>
   new Date(iso).toLocaleString("fa-IR", {
     month: "short",
@@ -41,6 +54,14 @@ function waiting(iso: string): string | null {
   return `${fa(Math.floor(hours / 24))} روز منتظر`;
 }
 
+/**
+ * کامپوننت React «ReceiptsPage»: صفحهٔ receipts.
+ * بدونِ props.
+ * هوک‌ها: useState×1؛ هوک‌های دیگر: useSales.
+ * زیرکامپوننت‌ها: Alert، Card، EmptyState، Badge، Button، Icon.
+ * اثر جانبی: فراخوانی POST /orders/{…}/{…}/.
+ * خروجی: JSX.
+ */
 export default function ReceiptsPage() {
   const { orders, reload, busyId, setBusyId, setNotice, setError } = useSales();
   const [showReviewed, setShowReviewed] = useState(false);
@@ -56,6 +77,12 @@ export default function ReceiptsPage() {
     );
   const reviewed = rows.filter((r) => r.receipt.status !== "PENDING");
 
+  /**
+   * تابع «decide»: decide.
+   * ورودی: orderId: number، decision: "confirm" | "reject".
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /orders/{…}/{…}/؛ تغییر state: setBusyId، setError، setNotice.
+   */
   const decide = async (orderId: number, decision: "confirm" | "reject") => {
     setBusyId(orderId);
     setError(null);

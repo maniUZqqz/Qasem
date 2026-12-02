@@ -1,9 +1,23 @@
 /**
+ * خواندن و اعمالِ LUT ِ `.cube` (درون‌یابیِ سه‌خطی) برای پیش‌نمایش.
+ * نمادهای اصلی: type Lut، parseCube()، applyLut().
+ * استفاده می‌شود در: features/content/video/manual/Compositor.ts،
+ * features/content/video/manual/Monitor.tsx، features/content/video/manual/VideoWorkspace.tsx،
+ * frontend/tests/video-pro2.test.ts.
+ */
+
+/**
  * LUT ِ .cube: خواندن و اعمال (درون‌یابیِ سه‌خطی) برای پیش‌نمایشِ فوری. سرور همان فایل را با `lut3d` (tetrahedral) اعمال می‌کند؛
  * این‌جا تقریبی است — اختلافش در حدِ یکی دو پله از ۲۵۵ و برای قضاوتِ رنگ کافی؛ «پیش‌نمایشِ دقیق» همان خروجی را نشان می‌دهد.
  */
 export type Lut = { size: number; table: Float32Array; dmin: [number, number, number]; dmax: [number, number, number]; title: string };
 
+/**
+ * تابع «parseCube»: تجزیهٔ cube.
+ * ورودی: text: string.
+ * خروجی: Lut.
+ * اثر جانبی: خطا پرتاب می‌کند (throw).
+ */
 export function parseCube(text: string): Lut {
   let size = 0;
   let title = "";
@@ -37,6 +51,11 @@ export function applyLut(img: ImageData, lut: Lut, amount: number): void {
   const d = img.data;
   const k = Math.max(0, Math.min(1, amount));
   const rng = [lut.dmax[0] - lut.dmin[0], lut.dmax[1] - lut.dmin[1], lut.dmax[2] - lut.dmin[2]];
+  /**
+   * تابع «at»: at.
+   * ورودی: r: number، g: number، b: number، c: number.
+   * خروجی: مقدارِ t[((b * n + g) * n + r) * 3 +….
+   */
   const at = (r: number, g: number, b: number, c: number) => t[((b * n + g) * n + r) * 3 + c];
   for (let i = 0; i < d.length; i += 4) {
     const fr = Math.max(0, Math.min(1, (d[i] / 255 - lut.dmin[0]) / rng[0])) * (n - 1);

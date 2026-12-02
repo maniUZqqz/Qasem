@@ -1,4 +1,11 @@
 /**
+ * جست‌وجوی سبک‌ها در مرورگر با همان قاعدهٔ سرور (fold/matches).
+ * نمادهای اصلی: fold()، lookMatches().
+ * وابسته به: features/looks/api.ts.
+ * استفاده می‌شود در: features/looks/LookPicker.tsx.
+ */
+
+/**
  * جست‌وجوی سبک‌ها در مرورگر؛ همان قاعدهٔ سرور (backend/apps/looks/library.py: fold / matches).
  * SOURCE: ported from InstAI:frontend/src/library.ts @ 2f8aa90, adapted for store advertising (NMarketing).
  *
@@ -15,6 +22,11 @@ const DIGITS: Record<string, string> = {
   "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4", "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9",
 };
 
+/**
+ * تابع «fold»: تاشدن.
+ * ورودی: text: string.
+ * خروجی: string.
+ */
 export function fold(text: string): string {
   return (text || "")
     .replace(PUNCTUATION, " ")
@@ -26,6 +38,11 @@ export function fold(text: string): string {
     .replace(/[٠-٩۰-۹]/g, (d) => DIGITS[d] ?? d);
 }
 
+/**
+ * تابع «lookMatches»: تطابقِ ظاهر.
+ * ورودی: row: LookEntry، q: string.
+ * خروجی: boolean.
+ */
 export function lookMatches(row: LookEntry, q: string): boolean {
   let words = fold(q).split(/\s+/).filter(Boolean);
   const kept = words.filter((w) => !FILLER.has(w));

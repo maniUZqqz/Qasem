@@ -12,6 +12,10 @@
 
 import type { Locale } from "./i18n";
 
+/**
+ * نوع داده «UseCase».
+ * فیلدها (8): slug، title، goal، icon، pain، steps، output، effort.
+ */
 export type UseCase = {
   slug: string;
   title: string;
@@ -243,10 +247,20 @@ const en: UseCase[] = [
 
 const USE_CASES: Record<Locale, UseCase[]> = { fa, en };
 
+/**
+ * هوک React «useCasesFor»: for مورد.
+ * ورودی: locale: Locale.
+ * خروجی: UseCase[].
+ */
 export function useCasesFor(locale: Locale): UseCase[] {
   return USE_CASES[locale];
 }
 
+/**
+ * تابع «getUseCase»: دریافتِ موردِ use.
+ * ورودی: slug: string، locale: Locale.
+ * خروجی: UseCase | undefined.
+ */
 export function getUseCase(slug: string, locale: Locale): UseCase | undefined {
   return USE_CASES[locale].find((u) => u.slug === slug);
 }

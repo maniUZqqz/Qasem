@@ -1,3 +1,11 @@
+/**
+ * نقشهٔ کوچکِ بدونِ کتابخانه (کاشی‌های OpenStreetMap با ریاضیِ Web Mercator) با نشانگرِ رنگیِ
+ * امتیاز.
+ * نمادهای اصلی: default ResultMap().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/finder/types.ts.
+ * استفاده می‌شود در: features/growth/finder/pages/ResultsPage.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import Icon from "../../../../components/Icon";
@@ -10,20 +18,54 @@ import type { MapPoint } from "../types";
  * still sit at their true relative positions on a plain grid, and a line says so. Always LTR (geometry), the labels around it are RTL.
  */
 const TILE = 256;
+
+/**
+ * تابع «TILE_URL»: نشانیِ کاشی.
+ * ورودی: z: number، x: number، y: number.
+ * خروجی: string.
+ */
 const TILE_URL = (z: number, x: number, y: number) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
 const MAX_MARKERS = 700;
 
+/**
+ * تابع «worldX»: world x.
+ * ورودی: lon: number، z: number.
+ * خروجی: number.
+ */
 const worldX = (lon: number, z: number) => ((lon + 180) / 360) * TILE * 2 ** z;
+
+/**
+ * تابع «worldY»: world y.
+ * ورودی: lat: number، z: number.
+ * خروجی: number.
+ */
 const worldY = (lat: number, z: number) => {
   const s = Math.sin((lat * Math.PI) / 180);
   return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * TILE * 2 ** z;
 };
+
+/**
+ * تابع «lonOf»: lon .
+ * ورودی: x: number، z: number.
+ * خروجی: number.
+ */
 const lonOf = (x: number, z: number) => (x / (TILE * 2 ** z)) * 360 - 180;
+
+/**
+ * تابع «latOf»: lat .
+ * ورودی: y: number، z: number.
+ * خروجی: number.
+ */
 const latOf = (y: number, z: number) => {
   const n = Math.PI - (2 * Math.PI * y) / (TILE * 2 ** z);
   return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
 };
 
+/**
+ * تابع «fit»: جاگیری.
+ * ورودی: points: MapPoint[]، w: number، h: number.
+ * خروجی: { lat: number; lon: number; zoom: number }.
+ */
 function fit(points: MapPoint[], w: number, h: number): { lat: number; lon: number; zoom: number } {
   if (!points.length) return { lat: 32.4, lon: 53.7, zoom: 5 };
   // one stray point (a wrong-city entry 400 km away) must not zoom the map out to the whole country: with ten or more points the extreme 5% on each side are left out of the first view (they stay on the map and can be panned to)
@@ -39,8 +81,21 @@ function fit(points: MapPoint[], w: number, h: number): { lat: number; lon: numb
   return { lat: (s + n) / 2, lon: (west + e) / 2, zoom };
 }
 
+/**
+ * تابع «colour»: رنگ.
+ * ورودی: score: number.
+ * خروجی: string.
+ */
 const colour = (score: number) => (score >= 70 ? "var(--ok)" : score >= 45 ? "var(--info)" : "var(--text-3)");
 
+/**
+ * کامپوننت React «ResultMap»: نگاشتِ نتیجه.
+ * ورودی‌ها (props): points، selectedId، onSelect، height=.
+ * هوک‌ها: useRef×3، useState×3، useEffect×2، useCallback×1، useMemo×2.
+ * زیرکامپوننت‌ها: Icon.
+ * اثر جانبی: ساختن ResizeObserver.
+ * خروجی: JSX.
+ */
 export default function ResultMap({
   points,
   selectedId,
@@ -68,6 +123,12 @@ export default function ResultMap({
     return () => ro.disconnect();
   }, [height]);
 
+  /**
+   * تابعِ پایدار (useCallback) «refit»: refit.
+   * خروجی: نتیجهٔ setView().
+   * اثر جانبی: تغییر state: setView.
+   * وابسته به: [points, size.w, size.h].
+   */
   const refit = useCallback(() => setView(fit(points, size.w, size.h)), [points, size.w, size.h]);
   useEffect(() => {
     if (!fitted.current && points.length) {
@@ -105,6 +166,12 @@ export default function ResultMap({
     return out.sort((a, b) => a.score - b.score);
   }, [points, view.zoom, left, top, size.w, size.h]);
 
+  /**
+   * تابع «zoomBy»: بزرگ‌نماییِ by.
+   * ورودی: d: number.
+   * خروجی: نتیجهٔ setView().
+   * اثر جانبی: تغییر state: setView.
+   */
   const zoomBy = (d: number) => setView((v) => ({ ...v, zoom: Math.max(3, Math.min(18, v.zoom + d)) }));
 
   return (

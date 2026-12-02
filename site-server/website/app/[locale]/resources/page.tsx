@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ «منابع»؛ تا وقتی کتابخانه خالی است ۴۰۴ می‌دهد.
+ * نمادهای اصلی: generateStaticParams()، generateMetadata()، default Resources().
+ * وابسته به: components/JsonLd.tsx، components/SectionHead.tsx، lib/dict.ts، lib/i18n.ts،
+ * lib/proof.ts و 3 فایل دیگر.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,12 +19,25 @@ import { breadcrumbs } from "@/lib/seo";
 import { getSite } from "@/lib/site";
 import { COPY } from "./copy";
 
+/**
+ * ورودی‌های (props) کامپوننت «Resources».
+ * فیلدها (1): params.
+ */
 type Props = { params: Promise<{ locale: string }> };
 
+/**
+ * تابع «generateStaticParams»: تولیدِ پارامترِ ایستا.
+ * خروجی: نتیجهٔ LOCALES.map().
+ */
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
 }
 
+/**
+ * تابع «generateMetadata»: تولیدِ فراداده.
+ * ورودی: {params}: Props.
+ * خروجی: Promise ⇐ Promise<Metadata>.
+ */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};

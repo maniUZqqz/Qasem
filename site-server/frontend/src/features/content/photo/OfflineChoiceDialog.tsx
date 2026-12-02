@@ -1,3 +1,10 @@
+/**
+ * پنجرهٔ «سرورِ پردازش الان خاموش است»: انتخابِ صف‌کردن یا روشِ دیگر.
+ * نمادهای اصلی: default OfflineChoiceDialog().
+ * وابسته به: components/ui.tsx، ./designer/designer.css.
+ * استفاده می‌شود در: features/content/photo/ModePanels.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "../../../components/ui";
@@ -12,6 +19,11 @@ export default function OfflineChoiceDialog({ onChoose, onCancel }: { onChoose: 
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     root.current?.focus();
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();

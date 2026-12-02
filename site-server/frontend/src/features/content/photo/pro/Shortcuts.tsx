@@ -1,3 +1,9 @@
+/**
+ * راهنمای میان‌برهای ادیتورِ عکس.
+ * نمادهای اصلی: type ToolRow، default Shortcuts().
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useEffect, useRef } from "react";
 
 type Row = { keys: string; text: string };
@@ -32,10 +38,22 @@ const CROP: Row[] = [
 
 export type ToolRow = { key: string; title: string };
 
+/**
+ * کامپوننت React «Shortcuts»: shortcuts.
+ * ورودی‌ها (props): tools، onClose.
+ * هوک‌ها: useRef×1، useEffect×1.
+ * اثر جانبی: ثبت شنونده (addEventListener)؛ حذف شنونده.
+ * خروجی: JSX.
+ */
 export default function Shortcuts({ tools, onClose }: { tools: ToolRow[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.focus();
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" || e.key === "?" || e.key === "؟") {
         e.preventDefault();
@@ -46,6 +64,11 @@ export default function Shortcuts({ tools, onClose }: { tools: ToolRow[]; onClos
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [onClose]);
+  /**
+   * تابع «table»: جدول.
+   * ورودی: title: string، rows: Row[].
+   * خروجی: JSX.
+   */
   const table = (title: string, rows: Row[]) => (
     <section className="sc-sec">
       <h3>{title}</h3>

@@ -1,3 +1,11 @@
+/**
+ * صفحه‌های خانه/فهرست/راهنمای «استودیوی طراحی».
+ * نمادهای اصلی: DesignHomePage()، DesignListPage()، DesignGuidePage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/auth/AuthContext.tsx،
+ * features/design/api.ts، features/design/hooks.ts و 2 فایل دیگر.
+ * استفاده می‌شود در: features/design/routes.tsx.
+ */
+
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -15,6 +23,12 @@ const KIND_INFO: Record<Kind, { icon: "file" | "play" | "edit"; text: string }> 
   ui: { icon: "edit", text: "فریم‌های دسکتاپ، تبلت و گوشی با قطعه‌های سایت‌ساز و سبک‌های ui-ux-pro-max؛ Auto Layout، حالتِ روشن/تیره، راهنمای سبک، نمونهٔ کلیک‌پذیر و «ساختِ سایت از این طرح»." },
 };
 
+/**
+ * کامپوننت React «DocRow»: ردیفِ سند.
+ * ورودی‌ها (props): storeId، d، onDelete.
+ * زیرکامپوننت‌ها: Link، Badge، Button، Icon.
+ * خروجی: JSX.
+ */
 function DocRow({ storeId, d, onDelete }: { storeId: string; d: DocSummary; onDelete: (d: DocSummary) => void }) {
   return (
     <div className="ds-docrow">
@@ -33,6 +47,13 @@ function DocRow({ storeId, d, onDelete }: { storeId: string; d: DocSummary; onDe
 
 // ───────────────────────────── خانهٔ استودیو
 
+/**
+ * کامپوننت React «DesignHomePage»: صفحهٔ خانهٔ طراحی.
+ * بدونِ props.
+ * هوک‌ها: useState×3؛ هوک‌های دیگر: useParams، useAuth، useOverview، useNavigate.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، PageHeader، Link، Button، Icon، Alert، Card و 2 مورد دیگر.
+ * خروجی: JSX.
+ */
 export function DesignHomePage() {
   const { id = "" } = useParams<{ id: string }>();
   const { user } = useAuth();
@@ -43,6 +64,11 @@ export function DesignHomePage() {
   const [err, setErr] = useState<string | null>(null);
   if (error) return <div className="ds-page"><ErrorBox message={error} /></div>;
   if (!ov) return <div className="ds-page"><Spinner /></div>;
+  /**
+   * تابع «sample»: نمونه‌برداری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setErr، setMsg.
+   */
   const sample = async () => {
     setBusy(true);
     setErr(null);
@@ -57,6 +83,12 @@ export function DesignHomePage() {
       setBusy(false);
     }
   };
+  /**
+   * تابع «del»: del.
+   * ورودی: d: DocSummary.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setErr.
+   */
   const del = async (d: DocSummary) => {
     if (!window.confirm(`«${d.title}» پاک شود؟`)) return;
     await designApi.remove(id, d.id).catch((e) => setErr(apiError(e)));
@@ -99,6 +131,13 @@ export function DesignHomePage() {
 
 // ───────────────────────────── فهرست و ساخت
 
+/**
+ * کامپوننت React «CatalogForm»: فرمِ کاتالوگ.
+ * ورودی‌ها (props): ov، onCreate، busy.
+ * هوک‌ها: useState×8.
+ * زیرکامپوننت‌ها: Card، Field، Input، Select، ProductPicker، Button، Spinner، Icon.
+ * خروجی: JSX.
+ */
 function CatalogForm({ ov, onCreate, busy }: { ov: Overview; onCreate: (title: string, opts: Record<string, unknown>) => void; busy: boolean }) {
   const [title, setTitle] = useState("");
   const [size, setSize] = useState("A4");
@@ -126,6 +165,13 @@ function CatalogForm({ ov, onCreate, busy }: { ov: Overview; onCreate: (title: s
   );
 }
 
+/**
+ * کامپوننت React «DeckForm»: deck فرم.
+ * ورودی‌ها (props): ov، onCreate، busy.
+ * هوک‌ها: useState×8.
+ * زیرکامپوننت‌ها: Card، Field، Input، Select، TextArea، ProductPicker، Button، Icon و 2 مورد دیگر.
+ * خروجی: JSX.
+ */
 function DeckForm({ ov, onCreate, busy }: { ov: Overview; onCreate: (title: string, opts: Record<string, unknown>) => void; busy: boolean }) {
   const [title, setTitle] = useState("");
   const [brief, setBrief] = useState("");
@@ -140,6 +186,11 @@ function DeckForm({ ov, onCreate, busy }: { ov: Overview; onCreate: (title: stri
     const n = [f.value, f.label, f.source].filter((x) => x.trim()).length;
     return n > 0 && n < 3;
   };
+  /**
+   * تابع «submit»: ارسال.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setFactErr.
+   */
   const submit = () => {
     const bad = facts.filter(partial);
     if (bad.length) {
@@ -178,6 +229,13 @@ function DeckForm({ ov, onCreate, busy }: { ov: Overview; onCreate: (title: stri
   );
 }
 
+/**
+ * کامپوننت React «UiForm»: فرمِ رابط کاربری.
+ * ورودی‌ها (props): ov، onCreate، busy.
+ * هوک‌ها: useState×5.
+ * زیرکامپوننت‌ها: Card، Field، Input، Select، Button، Spinner، Icon.
+ * خروجی: JSX.
+ */
 function UiForm({ ov, onCreate, busy }: { ov: Overview; onCreate: (title: string, opts: Record<string, unknown>) => void; busy: boolean }) {
   const [title, setTitle] = useState("");
   const [tpl, setTpl] = useState("landing");
@@ -208,6 +266,15 @@ function UiForm({ ov, onCreate, busy }: { ov: Overview; onCreate: (title: string
   );
 }
 
+/**
+ * کامپوننت React «DesignListPage»: صفحهٔ فهرستِ طراحی.
+ * ورودی‌ها (props): kind.
+ * هوک‌ها: useState×3؛ هوک‌های دیگر: useParams، useNavigate، useOverview.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، PageHeader، Link، Button، Icon، Alert، CatalogForm و 3 مورد
+ * دیگر.
+ * اثر جانبی: ناوبری (navigate).
+ * خروجی: JSX.
+ */
 export function DesignListPage({ kind }: { kind: Kind }) {
   const { id = "" } = useParams<{ id: string }>();
   const nav = useNavigate();
@@ -218,6 +285,12 @@ export function DesignListPage({ kind }: { kind: Kind }) {
   if (error) return <div className="ds-page"><ErrorBox message={error} /></div>;
   if (!ov) return <div className="ds-page"><Spinner /></div>;
   const docs = ov.docs.filter((d) => d.kind === kind);
+  /**
+   * تابع «create»: ساختن.
+   * ورودی: title: string، opts: Record<string, unknown>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setErr؛ ناوبری (navigate).
+   */
   const create = async (title: string, opts: Record<string, unknown>) => {
     setBusy(true);
     setErr(null);
@@ -230,6 +303,12 @@ export function DesignListPage({ kind }: { kind: Kind }) {
       setBusy(false);
     }
   };
+  /**
+   * تابع «del»: del.
+   * ورودی: d: DocSummary.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setErr.
+   */
   const del = async (d: DocSummary) => {
     if (!window.confirm(`«${d.title}» پاک شود؟`)) return;
     await designApi.remove(id, d.id).catch((e) => setErr(apiError(e)));
@@ -273,6 +352,13 @@ const TOOLS: [string, string][] = [
   ["Adobe / Affinity / CorelDRAW", "برنامه‌های حرفه‌ای چاپ؛ فایلِ باز (INDD، AI، CDR) از این‌جا ساخته نمی‌شود — «بستهٔ سورس» و PDF چاپی را به طراح بده. جایگزینِ رایگان: Affinity، Inkscape، Scribus، LibreOffice."],
 ];
 
+/**
+ * کامپوننت React «DesignGuidePage»: صفحهٔ راهنمای طراحی.
+ * بدونِ props.
+ * هوک‌های دیگر: useParams.
+ * زیرکامپوننت‌ها: PageHeader، Link، Button، Icon، Card.
+ * خروجی: JSX.
+ */
 export function DesignGuidePage() {
   const { id = "" } = useParams<{ id: string }>();
   return (

@@ -1,3 +1,10 @@
+/**
+ * گزارشِ بازاریابیِ مدیر (بازدید، ثبت‌نام، منبع‌ها) برای n روز (`/marketing/report/`).
+ * نمادهای اصلی: default MarketingReportPage().
+ * وابسته به: api/client.ts، components/charts.tsx، components/ui.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -56,11 +63,26 @@ type Report = {
 
 const RANGES = [30, 90, 365];
 
+/**
+ * کامپوننت React «MarketingReportPage»: صفحهٔ گزارشِ marketing.
+ * بدونِ props.
+ * هوک‌ها: useState×3، useCallback×1، useEffect×1.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، StatRow، StatTile، Card، SectionTitle، EmptyState، Table و 1
+ * مورد دیگر.
+ * اثر جانبی: فراخوانی GET /marketing/report/?days={…}.
+ * خروجی: JSX.
+ */
 export default function MarketingReportPage() {
   const [days, setDays] = useState(90);
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /marketing/report/?days={…}؛ تغییر state: setReport، setError.
+   * وابسته به: [days].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get<Report>(`/marketing/report/?days=${days}`);

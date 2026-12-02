@@ -1,3 +1,11 @@
+/**
+ * تدوینِ خودکار و خروجی‌ها: ویدیوی تبلیغاتی (۹:۱۶، ۱:۱) و پوستر.
+ * نمادهای اصلی: default OutputsPanel().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/panel/FlagsContext.tsx،
+ * features/shoot/api.ts.
+ * استفاده می‌شود در: features/shoot/GuidedShootPage.tsx.
+ */
+
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -11,6 +19,13 @@ import { Output, Overview, Session, fa, shootApi } from "./api";
 
 const ASPECT_FA: Record<string, string> = { "9:16": "۹:۱۶ (استوری/ریلز)", "1:1": "۱:۱ (پست)", "4:5": "۴:۵ (پستِ بلند)" };
 
+/**
+ * کامپوننت React «OutputsPanel»: پنلِ outputs.
+ * ورودی‌ها (props): storeId، session، overview، onSession.
+ * هوک‌ها: useState×21، useMemo×2؛ هوک‌های دیگر: useFeature.
+ * زیرکامپوننت‌ها: Card، Field، Input، TextArea، Select، Link، Button، Icon و 2 مورد دیگر.
+ * خروجی: JSX.
+ */
 export default function OutputsPanel({
   storeId,
   session,
@@ -59,6 +74,10 @@ export default function OutputsPanel({
     [session.takes],
   );
 
+  /**
+   * تابع «texts»: texts.
+   * خروجی: شیء {title, features, price, old_price, cta}.
+   */
   const texts = () => ({
     title,
     features: features.split("\n").map((f) => f.trim()).filter(Boolean),
@@ -67,6 +86,12 @@ export default function OutputsPanel({
     cta,
   });
 
+  /**
+   * تابع «make»: ساختن.
+   * ورودی: kind: "video" | "poster".
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setDone.
+   */
   const make = async (kind: "video" | "poster") => {
     setBusy(true);
     setError(null);
@@ -89,6 +114,12 @@ export default function OutputsPanel({
     }
   };
 
+  /**
+   * تابع «act»: act.
+   * ورودی: o: Output، action: "product" | "content" | "editor".
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setDone.
+   */
   const act = async (o: Output, action: "product" | "content" | "editor") => {
     setError(null);
     try {
@@ -108,6 +139,12 @@ export default function OutputsPanel({
     }
   };
 
+  /**
+   * تابع «remove»: حذف.
+   * ورودی: o: Output.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError.
+   */
   const remove = async (o: Output) => {
     try {
       await shootApi.deleteOutput(storeId, session.id, o.id);
@@ -117,6 +154,11 @@ export default function OutputsPanel({
     }
   };
 
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: list: string[]، v: string، set: (x: string[]) => void.
+   * خروجی: نتیجهٔ set().
+   */
   const toggle = (list: string[], v: string, set: (x: string[]) => void) =>
     set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 

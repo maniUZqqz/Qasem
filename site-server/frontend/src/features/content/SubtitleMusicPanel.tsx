@@ -1,3 +1,11 @@
+/**
+ * پنلِ زیرنویس و موسیقیِ یک فیلمنامه (`null` = پیروی از پیش‌فرضِ فروشگاه).
+ * نمادهای اصلی: default SubtitleMusicPanel().
+ * وابسته به: api/client.ts، components/SubtitleSwitch.tsx، features/content/MusicLibrary.tsx،
+ * hooks/useJobRunner.ts، components/ui.tsx.
+ * استفاده می‌شود در: features/content/VideoStudioPanel.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -90,6 +98,13 @@ export default function SubtitleMusicPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/video-scripts/{…}/subtitles/، GET
+   * /stores/{…}/video-scripts/{…}/music/؛ تغییر state: setSubtitles، setMusic، setLevel، setError.
+   * وابسته به: [storeId, scriptId].
+   */
   const load = useCallback(async () => {
     try {
       const [subs, track] = await Promise.all([
@@ -110,6 +125,13 @@ export default function SubtitleMusicPanel({
     load();
   }, [load]);
 
+  /**
+   * تابع «setSubtitleFlag»: تنظیمِ پرچمِ subtitle.
+   * ورودی: key: "enabled" | "burned"، next: boolean | null.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /stores/{…}/video-scripts/{…}/subtitles/؛ تغییر state: setError،
+   * setSubtitles.
+   */
   async function setSubtitleFlag(key: "enabled" | "burned", next: boolean | null) {
     setError(null);
     try {
@@ -123,6 +145,12 @@ export default function SubtitleMusicPanel({
     }
   }
 
+  /**
+   * تابع «buildSubtitles»: ساختنِ subtitles.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/video-scripts/{…}/subtitles/؛ تغییر state: setBusy، setError،
+   * setNotice.
+   */
   async function buildSubtitles() {
     setBusy(true);
     setError(null);
@@ -140,6 +168,13 @@ export default function SubtitleMusicPanel({
     }
   }
 
+  /**
+   * تابع «upload»: آپلود.
+   * ورودی: file: File.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PUT /stores/{…}/video-scripts/{…}/music/؛ تغییر state: setBusy، setError،
+   * setNotice.
+   */
   async function upload(file: File) {
     setBusy(true);
     setError(null);
@@ -157,6 +192,12 @@ export default function SubtitleMusicPanel({
     }
   }
 
+  /**
+   * تابع «mix»: ترکیب.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/video-scripts/{…}/music/؛ تغییر state: setBusy، setError،
+   * setNotice.
+   */
   async function mix() {
     setBusy(true);
     setError(null);

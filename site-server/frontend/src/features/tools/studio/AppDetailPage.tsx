@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ یک اپِ جنگو در پروژه: مدل‌ها، ویوها، نشانی‌ها، کد و مشخصات.
+ * نمادهای اصلی: default AppDetailPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/studio/api.ts،
+ * features/tools/studio/common.tsx، features/tools/studio/shell.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
@@ -22,6 +30,12 @@ export default function AppDetailPage() {
   const [data, setData] = useState<AppDetailResp | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /studio/projects/{…}/apps/{…}/؛ تغییر state: setData، setError.
+   * وابسته به: [slug, pk].
+   */
   const load = useCallback(async () => {
     try {
       const { data: d } = await api.get<AppDetailResp>(`/studio/projects/${slug}/apps/${pk}/`);
@@ -38,6 +52,12 @@ export default function AppDetailPage() {
 
   if (!data) return <Loading error={error} />;
   const app = data.app;
+  /**
+   * تابع «setTab»: تنظیمِ تب.
+   * ورودی: t: Tab.
+   * خروجی: نتیجهٔ setParams().
+   * اثر جانبی: تغییر state: setParams.
+   */
   const setTab = (t: Tab) => setParams(t === "models" ? {} : { tab: t });
 
   return (
@@ -99,6 +119,14 @@ export default function AppDetailPage() {
 }
 
 /* ------------------------------------------------------------ مدل‌ها */
+/**
+ * کامپوننت React «ModelsTab»: تبِ مدل.
+ * ورودی‌ها (props): data، slug، onAdded.
+ * هوک‌ها: useState×6.
+ * زیرکامپوننت‌ها: Card، EmptyState، SectionHead، Link، Button، Chip، ErrorBox، Field و 2 مورد دیگر.
+ * اثر جانبی: فراخوانی POST /studio/projects/{…}/models/.
+ * خروجی: JSX.
+ */
 function ModelsTab({ data, slug, onAdded }: { data: AppDetailResp; slug: string; onAdded: (m: ModelT, msg: string) => void }) {
   const [name, setName] = useState("");
   const [faName, setFaName] = useState("");
@@ -107,6 +135,12 @@ function ModelsTab({ data, slug, onAdded }: { data: AppDetailResp; slug: string;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * تابع «submit»: ارسال.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/models/؛ تغییر state: setBusy، setError.
+   */
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -196,6 +230,14 @@ function ModelsTab({ data, slug, onAdded }: { data: AppDetailResp; slug: string;
 }
 
 /* ------------------------------------------------------------ ویوها */
+/**
+ * کامپوننت React «ViewsTab»: تبِ views.
+ * ورودی‌ها (props): data، slug، onAdded.
+ * هوک‌ها: useState×9.
+ * زیرکامپوننت‌ها: Card، SectionHead، Link، Button، EmptyState، Table، Badge، Mono و 6 مورد دیگر.
+ * اثر جانبی: فراخوانی POST /studio/projects/{…}/views/.
+ * خروجی: JSX.
+ */
 function ViewsTab({ data, slug, onAdded }: { data: AppDetailResp; slug: string; onAdded: (v: ViewT, msg: string) => void }) {
   const [kind, setKind] = useState(data.kinds[0]?.[0] ?? "list");
   const own = data.all_models.filter((m) => m.app_id === data.app.id);
@@ -209,6 +251,12 @@ function ViewsTab({ data, slug, onAdded }: { data: AppDetailResp; slug: string; 
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  /**
+   * تابع «submit»: ارسال.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/views/؛ تغییر state: setBusy، setError، setErrors.
+   */
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -378,6 +426,13 @@ function ViewsTab({ data, slug, onAdded }: { data: AppDetailResp; slug: string; 
 }
 
 /* ------------------------------------------------------------ کد */
+/**
+ * کامپوننت React «CodeTab»: تبِ کد.
+ * ورودی‌ها (props): data.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Card، EmptyState، Tabs، Pre، Help، Mono.
+ * خروجی: JSX.
+ */
 function CodeTab({ data }: { data: AppDetailResp }) {
   const [file, setFile] = useState(data.code_keys[0] ?? "");
   if (!data.code_keys.length) {
@@ -406,6 +461,14 @@ function CodeTab({ data }: { data: AppDetailResp }) {
 }
 
 /* ------------------------------------------------------------ مشخصات */
+/**
+ * کامپوننت React «PropsTab»: تبِ ورودی‌ها.
+ * ورودی‌ها (props): data، slug، onSaved، onDeleted.
+ * هوک‌ها: useState×5.
+ * زیرکامپوننت‌ها: Card، SectionHead، ErrorBox، Field، Input، Button، Icon.
+ * اثر جانبی: فراخوانی PUT /studio/projects/{…}/apps/{…}/، DELETE /studio/projects/{…}/apps/{…}/.
+ * خروجی: JSX.
+ */
 function PropsTab({
   data,
   slug,
@@ -424,6 +487,12 @@ function PropsTab({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * تابع «save»: ذخیره.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PUT /studio/projects/{…}/apps/{…}/؛ تغییر state: setBusy، setError.
+   */
   async function save(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -442,6 +511,11 @@ function PropsTab({
     }
   }
 
+  /**
+   * تابع «remove»: حذف.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE /studio/projects/{…}/apps/{…}/؛ تغییر state: setError.
+   */
   async function remove() {
     if (!confirmDo(`اپِ ${app.name} با همهٔ مدل‌ها، ویوها و نشانی‌هایش از تعریف‌ها حذف شود؟`)) return;
     setError(null);

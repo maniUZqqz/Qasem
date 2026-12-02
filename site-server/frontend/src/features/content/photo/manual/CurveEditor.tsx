@@ -1,3 +1,12 @@
+/**
+ * ویرایشگرِ منحنیِ تُن (Curves) با کشیدنِ نقطه.
+ * نمادهای اصلی: default CurveEditor().
+ * وابسته به: features/content/photo/manual/engine.ts.
+ * استفاده می‌شود در: features/content/photo/OperationForm.tsx،
+ * features/content/photo/manual/PhotoWorkspace.tsx، features/content/photo/pro/LayerInspector.tsx،
+ * features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useRef, useState } from "react";
 
 import { Curve, Pt, curveLut } from "./engine";
@@ -13,9 +22,32 @@ const SIZE = 224;
 const PAD = 8;
 const span = SIZE - 2 * PAD;
 
+/**
+ * تابع «toX»: x to.
+ * ورودی: v: number.
+ * خروجی: بدون مقدار.
+ */
 const toX = (v: number) => PAD + (v / 255) * span;
+
+/**
+ * تابع «toY»: y to.
+ * ورودی: v: number.
+ * خروجی: number.
+ */
 const toY = (v: number) => SIZE - PAD - (v / 255) * span;
+
+/**
+ * تابع «fromX»: x from.
+ * ورودی: px: number.
+ * خروجی: نتیجهٔ Math.round().
+ */
 const fromX = (px: number) => Math.round(Math.max(0, Math.min(255, ((px - PAD) / span) * 255)));
+
+/**
+ * تابع «fromY»: y from.
+ * ورودی: py: number.
+ * خروجی: نتیجهٔ Math.round().
+ */
 const fromY = (py: number) => Math.round(Math.max(0, Math.min(255, ((SIZE - PAD - py) / span) * 255)));
 
 const IDENTITY: Pt[] = [
@@ -41,6 +73,11 @@ export default function CurveEditor({
   const info = CHANNELS.find((c) => c.key === channel)!;
   const pts: Pt[] = value[channel] && value[channel]!.length >= 2 ? value[channel]! : IDENTITY;
 
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: next: Pt[]، commit: boolean.
+   * خروجی: بدون مقدار.
+   */
   const set = (next: Pt[], commit: boolean) => {
     const sorted = [...next].sort((a, b) => a[0] - b[0]);
     const identity = sorted.length < 2 || sorted.every((p) => p[0] === p[1]);
@@ -50,6 +87,11 @@ export default function CurveEditor({
     onChange(out, commit);
   };
 
+  /**
+   * تابع «local»: local.
+   * ورودی: e: React.PointerEvent.
+   * خروجی: آرایه.
+   */
   const local = (e: React.PointerEvent) => {
     const box = svg.current!.getBoundingClientRect();
     const k = SIZE / box.width;

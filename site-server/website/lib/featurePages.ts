@@ -1,4 +1,11 @@
 /**
+ * صفحه‌های اختصاصیِ ویژگی‌ها (`featurePagesFor`، `getFeaturePage`).
+ * نمادهای اصلی: type FeaturePage، featurePagesFor()، getFeaturePage()، featureSlugs.
+ * وابسته به: lib/i18n.ts.
+ * استفاده می‌شود در: lib/seoPages.ts.
+ */
+
+/**
  * Dedicated pages for the features that carry their own search intent.
  *
  * The `/features` overview answers "what does this product do". These answer
@@ -15,6 +22,10 @@
  */
 import type { Locale } from "./i18n";
 
+/**
+ * نوع داده «FeaturePage».
+ * فیلدها (11): slug، icon، title، lead، problem، does، how، example، benefit، planned?، related.
+ */
 export type FeaturePage = {
   slug: string;
   icon: string;
@@ -562,10 +573,20 @@ const en: FeaturePage[] = [
 
 const PAGES: Record<Locale, FeaturePage[]> = { fa, en };
 
+/**
+ * تابع «featurePagesFor»: for صفحهٔ ویژگی.
+ * ورودی: locale: Locale.
+ * خروجی: FeaturePage[].
+ */
 export function featurePagesFor(locale: Locale): FeaturePage[] {
   return PAGES[locale];
 }
 
+/**
+ * تابع «getFeaturePage»: دریافتِ صفحهٔ ویژگی.
+ * ورودی: slug: string، locale: Locale.
+ * خروجی: FeaturePage | undefined.
+ */
 export function getFeaturePage(slug: string, locale: Locale): FeaturePage | undefined {
   return PAGES[locale].find((f) => f.slug === slug);
 }

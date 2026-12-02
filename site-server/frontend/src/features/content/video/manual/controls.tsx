@@ -1,3 +1,12 @@
+/**
+ * کنترل‌های مشترکِ پنل‌ها: لوزیِ کلیدفریم، لغزنده، عدد، بخش، چیپ.
+ * نمادهای اصلی: KfDiamond()، Slider()، Num()، Section()، Chips()، Toggle()، ColorField().
+ * وابسته به: components/ui.tsx، ./controls.css.
+ * استفاده می‌شود در: features/content/video/manual/AudioAdvanced.tsx،
+ * features/content/video/manual/AudioPanel.tsx، features/content/video/manual/AutoReframe.tsx،
+ * features/content/video/manual/ClipInspector.tsx و 8 فایل دیگر.
+ */
+
 import { ReactNode, useEffect, useRef, useState } from "react";
 
 import { fa } from "../../../../components/ui";
@@ -50,6 +59,11 @@ export function Slider({
   );
 }
 
+/**
+ * کامپوننت React «Num»: عدد.
+ * ورودی‌ها (props): label، value، step=، min=، max، onChange.
+ * خروجی: JSX.
+ */
 export function Num({ label, value, step = 0.1, min = 0, max, onChange }: { label: string; value: number; step?: number; min?: number; max?: number; onChange: (v: number) => void }) {
   return (
     <label className="ws-field">
@@ -67,6 +81,12 @@ export function Section({ title, children, defaultOpen = false, badge, testId }:
   // «منوی کامل» و «جستجوی ابزار» با این رویداد یک بخشِ تاشو را باز می‌کنند و به آن می‌روند (data-testid = نشانی)
   useEffect(() => {
     if (!testId) return;
+    /**
+     * تابع «on»: on.
+     * ورودی: e: Event.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setOpen؛ زمان‌بندی (setTimeout).
+     */
     const on = (e: Event) => {
       if ((e as CustomEvent<{ testId?: string }>).detail?.testId !== testId) return;
       setOpen(true);
@@ -98,12 +118,22 @@ export function Chips<T extends string>({ value, options, onPick }: { value: T |
   );
 }
 
+/**
+ * کامپوننت React «Toggle»: تغییر وضعیت.
+ * ورودی‌ها (props): label، checked، onChange.
+ * خروجی: JSX.
+ */
 export function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="ws-check"><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} /> {label}</label>
   );
 }
 
+/**
+ * کامپوننت React «ColorField»: فیلدِ رنگ.
+ * ورودی‌ها (props): label، value، onChange.
+ * خروجی: JSX.
+ */
 export function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
     <label className="ws-field pro-color"><span>{label}</span>

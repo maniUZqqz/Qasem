@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ یک پیشنهادِ هوش مصنوعی: «قبل/بعد» همهٔ تغییرها و تأیید/ردِ دسته‌جمعی.
+ * نمادهای اصلی: default AiProposalPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/studio/api.ts،
+ * features/tools/studio/common.tsx، features/tools/studio/shell.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -22,6 +30,11 @@ function afterShared(shared: Shared, changes: ChangeT[]): Shared {
   return after;
 }
 
+/**
+ * تابع «cssOf»: CSS.
+ * ورودی: c: ChangeT، changes: ChangeT[].
+ * خروجی: ChangeT | undefined.
+ */
 function cssOf(c: ChangeT, changes: ChangeT[]): ChangeT | undefined {
   return changes.find(
     (x) =>
@@ -30,6 +43,11 @@ function cssOf(c: ChangeT, changes: ChangeT[]): ChangeT | undefined {
   );
 }
 
+/**
+ * تابع «previewHtml»: پیش‌نمایشِ html.
+ * ورودی: c: ChangeT، side: "old" | "new"، shared: Shared، changes: ChangeT[].
+ * خروجی: string.
+ */
 function previewHtml(c: ChangeT, side: "old" | "new", shared: Shared, changes: ChangeT[]): string {
   const before = shared;
   const after = afterShared(shared, changes);
@@ -52,6 +70,13 @@ export default function AiProposalPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [progress, setProgress] = useState<string>("");
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /studio/projects/{…}/ai/proposals/{…}/؛ تغییر state: setData، setSelected،
+   * setError.
+   * وابسته به: [slug, pk].
+   */
   const load = useCallback(async () => {
     try {
       const { data: d } = await api.get<ProposalResp>(`/studio/projects/${slug}/ai/proposals/${pk}/`);
@@ -85,6 +110,11 @@ export default function AiProposalPage() {
   if (!data) return <Loading error={error} />;
   const prop = data.proposal;
 
+  /**
+   * تابع «retryNow»: تلاش مجدد برایِ now.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/ai/proposals/{…}/retry/؛ تغییر state: setBusy.
+   */
   async function retryNow() {
     setBusy("retry");
     try {
@@ -98,6 +128,13 @@ export default function AiProposalPage() {
     }
   }
 
+  /**
+   * تابع «post»: پست.
+   * ورودی: action: "apply" | "reject" | "revert".
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/ai/proposals/{…}/{…}/؛ تغییر state: setBusy،
+   * setData، setSelected؛ ناوبری (navigate).
+   */
   async function post(action: "apply" | "reject" | "revert") {
     if (action === "revert" && !confirmDo("تغییرهای این پیشنهاد برگردانده شود؟")) return;
     setBusy(action);
@@ -262,6 +299,13 @@ export default function AiProposalPage() {
 
 type Pane = "pv" | "diff" | "new";
 
+/**
+ * کامپوننت React «ChangeCard»: کارتِ تغییر.
+ * ورودی‌ها (props): ch، data، selectable، selected، onSelect.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Card، SectionHead، Check، Badge، Table، Mono، Help، Tabs و 3 مورد دیگر.
+ * خروجی: JSX.
+ */
 function ChangeCard({
   ch,
   data,

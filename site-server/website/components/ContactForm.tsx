@@ -1,3 +1,10 @@
+/**
+ * فرمِ «تماس» که به API ِ بک‌اند می‌فرستد (موضوع‌ها همان enum بک‌اند).
+ * نمادهای اصلی: default ContactForm().
+ * وابسته به: lib/i18n.ts، lib/publicApi.ts، lib/track.ts.
+ * استفاده می‌شود در: app/[locale]/contact/page.tsx.
+ */
+
 "use client";
 
 import { useState } from "react";
@@ -80,11 +87,24 @@ function attribution() {
   };
 }
 
+/**
+ * کامپوننت React «ContactForm»: فرمِ مخاطب.
+ * ورودی‌ها (props): locale.
+ * هوک‌ها: useState×2.
+ * اثر جانبی: فراخوانی fetch (نشانی پویا).
+ * خروجی: JSX.
+ */
 export default function ContactForm({ locale }: { locale: Locale }) {
   const t = T[locale];
   const [state, setState] = useState<State>("idle");
   const [error, setError] = useState<string>("");
 
+  /**
+   * رویدادگردان «onSubmit»: رویدادِ submit.
+   * ورودی: e: React.FormEvent<HTMLFormElement>.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی fetch (نشانی پویا)؛ تغییر state: setState، setError.
+   */
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setState("sending");

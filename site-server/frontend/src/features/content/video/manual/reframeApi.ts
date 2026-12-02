@@ -1,10 +1,27 @@
+/**
+ * فراخوانیِ API ِ بازکادربندیِ هوشمند (`/stores/{id}/editor/reframe/`).
+ * نمادهای اصلی: type ReframeAspect، type ReframeEngine، type ReframeRequest، type ReframeResult،
+ * REFRAME_TARGETS، ENGINE_FA، reframeApi، detectScenes().
+ * وابسته به: api/client.ts، features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/AutoReframe.tsx،
+ * features/content/video/manual/VideoWorkspace.tsx.
+ */
+
 import { api } from "../../../../api/client";
 import type { Reframe } from "./model";
 
 /** نسبتِ مقصد: نام‌های آماده یا عددِ عرض/ارتفاع */
 export type ReframeAspect = "9:16" | "1:1" | "4:5" | "16:9" | "3:4" | number;
+
+/**
+ * نوع «ReframeEngine»: یکی از "face"، "motion"، "center".
+ */
 export type ReframeEngine = "face" | "motion" | "center";
 
+/**
+ * نوع داده «ReframeRequest».
+ * فیلدها (7): ref، start، end، aspect، follow?، zoom?، speed?.
+ */
 export type ReframeRequest = {
   ref: string;
   /** ثانیه‌های «منبع» (نه تایم‌لاین) */
@@ -18,6 +35,10 @@ export type ReframeRequest = {
   speed?: number;
 };
 
+/**
+ * نوع داده «ReframeResult».
+ * فیلدها (4): reframe، engine، samples، notes.
+ */
 export type ReframeResult = { reframe: Reframe; engine: ReframeEngine; samples: number; notes: string[] };
 
 /** نسبت‌هایی که رابط پیشنهاد می‌دهد (کلید = همان رشتهٔ API) */
@@ -31,6 +52,10 @@ export const REFRAME_TARGETS: { key: Exclude<ReframeAspect, number>; title: stri
 /** سوژه‌ای که پنجره دنبالش رفته، به فارسی */
 export const ENGINE_FA: Record<ReframeEngine, string> = { face: "چهره", motion: "حرکت", center: "وسطِ قاب" };
 
+/**
+ * ثابت «reframeApi»: API بازکادربندی.
+ * کلیدها: run.
+ */
 export const reframeApi = {
   /** پیشنهادِ پنجرهٔ برش با دنبال‌کردنِ سوژه (هم‌گام، تا حدودِ ۲۰ ثانیه) */
   run: (store: string, body: ReframeRequest) =>

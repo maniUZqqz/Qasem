@@ -1,3 +1,12 @@
+/**
+ * «نتیجه‌ها و نقشه»: فهرست و نقشه، فیلتر، برچسب، یادداشت و خروجی CSV.
+ * نمادهای اصلی: default ResultsPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/components/leads/hooks.ts، features/growth/components/Pagination.tsx و 6 فایل
+ * دیگر.
+ * استفاده می‌شود در: features/growth/finder/index.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -35,6 +44,11 @@ const SELECTION_LIMIT = 200;
 export default function ResultsPage() {
   const { meta, stageLabel } = useFinder();
   const [sp, setSp] = useSearchParams();
+  /**
+   * تابع «get»: دریافت.
+   * ورودی: k: string.
+   * خروجی: نتیجهٔ sp.get() یا string.
+   */
   const get = (k: string) => sp.get(k) ?? "";
   const [qInput, setQInput] = useState(get("q"));
   const debounced = useDebounced(qInput, 350);
@@ -58,6 +72,13 @@ export default function ResultsPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «patch»: اصلاح.
+   * ورودی: changes: Record<string, string | null>، keepPage = false.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSp.
+   * وابسته به: [sp, setSp].
+   */
   const patch = useCallback(
     (changes: Record<string, string | null>, keepPage = false) => {
       const next = new URLSearchParams(sp);
@@ -73,11 +94,28 @@ export default function ResultsPage() {
   }, [debounced]);
 
   const rows = results.data?.results ?? [];
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: id: number.
+   * خروجی: نتیجهٔ setSelected().
+   * اثر جانبی: تغییر state: setSelected.
+   */
   const toggle = (id: number) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  /**
+   * تابع «leadsOf»: leads.
+   * ورودی: ids: number[].
+   * خروجی: نتیجهٔ rows.filter().
+   */
   const leadsOf = (ids: number[]) => rows.filter((r) => ids.includes(r.id));
   const selectedRows = leadsOf(selected);
   const tooMany = selected.length > SELECTION_LIMIT;
 
+  /**
+   * تابع «act»: act.
+   * ورودی: fn: () => Promise<string>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setNotice.
+   */
   const act = async (fn: () => Promise<string>) => {
     setBusy(true);
     setNotice(null);
@@ -92,22 +130,42 @@ export default function ResultsPage() {
     }
   };
 
+  /**
+   * تابع «addTag»: افزودنِ برچسب.
+   * خروجی: نتیجهٔ act().
+   * اثر جانبی: تغییر state: setTag.
+   */
   const addTag = () =>
     act(async () => {
       const r = await g.post<{ affected: number }>("/leads/bulk/", { ids: selectedRows.map((x) => x.lead_id), action: "add_tag", tag: tag.trim() });
       setTag("");
       return `برچسب «${tag.trim()}» روی ${fa(r.affected)} لید گذاشته شد.`;
     });
+  /**
+   * تابع «moveStage»: جابه‌جاییِ مرحله.
+   * ورودی: stage: string.
+   * خروجی: نتیجهٔ act().
+   */
   const moveStage = (stage: string) =>
     act(async () => {
       for (const r of selectedRows) await g.post(`/finder/leads/${r.lead_id}/stage/`, { stage });
       return `${fa(selectedRows.length)} لید به «${stageLabel(stage)}» رفت.`;
     });
+  /**
+   * تابع «remind»: remind.
+   * ورودی: days: number.
+   * خروجی: نتیجهٔ act().
+   */
   const remind = (days: number) =>
     act(async () => {
       for (const r of selectedRows) await g.post(`/finder/leads/${r.lead_id}/reminders/`, { in_days: days, note: "پیگیری" });
       return `برای ${fa(selectedRows.length)} لید یادآوری ثبت شد.`;
     });
+  /**
+   * تابع «draft»: پیش‌نویس.
+   * ورودی: channel: string.
+   * خروجی: نتیجهٔ act().
+   */
   const draft = (channel: string) =>
     act(async () => {
       const byMission = new Map<number, number[]>();
@@ -122,6 +180,11 @@ export default function ResultsPage() {
       return `${fa(made)} پیش‌نویس نوشته شد${skipped ? ` (${fa(skipped)} لید این راهِ تماس را نداشت)` : ""}؛ چیزی فرستاده نشد. در «پیش‌نویسِ پیام‌ها» ببینید.`;
     });
 
+  /**
+   * تابع «exportCsv»: خروجی‌گرفتن ازِ CSV.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setNotice.
+   */
   const exportCsv = async () => {
     setBusy(true);
     try {

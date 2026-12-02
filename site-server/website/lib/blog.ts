@@ -1,4 +1,14 @@
 /**
+ * مقاله‌های وبلاگ از بک‌اند با فایل‌های Markdown به‌عنوان پشتیبان (`getPosts`).
+ * نمادهای اصلی: type Post، type FullPost، type Category، getPosts()، decodeSlug()، getPost()،
+ * getTags()، getCategories()، ….
+ * وابسته به: lib/api.ts.
+ * استفاده می‌شود در: app/[locale]/blog/[slug]/opengraph-image.tsx،
+ * app/[locale]/blog/[slug]/page.tsx، app/[locale]/blog/category/[slug]/page.tsx،
+ * app/[locale]/blog/page.tsx و 3 فایل دیگر.
+ */
+
+/**
  * Blog posts, from the backend — with the Markdown files as a fallback.
  *
  * Files were right for seven articles: versioned with the code, reviewable in a
@@ -25,6 +35,10 @@ import { ask } from "./api";
 
 const DIR = path.join(process.cwd(), "content", "blog");
 
+/**
+ * نوع داده «Post».
+ * فیلدها (9): slug، title، description، date، author، category، tags، readingMinutes، cover?.
+ */
 export type Post = {
   slug: string;
   title: string;
@@ -40,6 +54,9 @@ export type Post = {
   cover?: string;
 };
 
+/**
+ * نوع «FullPost» = Post & { html: string }.
+ */
 export type FullPost = Post & { html: string };
 
 /** A blog category. `description` only ever comes from the backend — it is
@@ -54,6 +71,11 @@ type ApiPost = Post & { body?: string; category_slug?: string };
 // the files, not a reason to ship a blog with no articles in it — and that
 // rule is the same for every part of the site, so it is written once.
 
+/**
+ * تابع «normalise»: normalise.
+ * ورودی: row: ApiPost.
+ * خروجی: Post.
+ */
 function normalise(row: ApiPost): Post {
   return {
     slug: row.slug,
@@ -70,6 +92,10 @@ function normalise(row: ApiPost): Post {
 
 // ----------------------------------------------------------------- files
 
+/**
+ * تابع «readAll»: خواندنِ همه.
+ * خروجی: { slug: string; raw: string }[].
+ */
 function readAll(): { slug: string; raw: string }[] {
   if (!fs.existsSync(DIR)) return [];
   return fs
@@ -81,6 +107,11 @@ function readAll(): { slug: string; raw: string }[] {
     }));
 }
 
+/**
+ * تابع «meta»: فراداده.
+ * ورودی: slug: string، raw: string.
+ * خروجی: { post: Post; body: string }.
+ */
 function meta(slug: string, raw: string): { post: Post; body: string } {
   const { data, content } = matter(raw);
   const words = content.trim().split(/\s+/).length;
@@ -102,6 +133,10 @@ function meta(slug: string, raw: string): { post: Post; body: string } {
   };
 }
 
+/**
+ * تابع «postsFromFiles»: پست از فایل.
+ * خروجی: Post[].
+ */
 function postsFromFiles(): Post[] {
   return readAll()
     .map(({ slug, raw }) => meta(slug, raw).post)
@@ -118,6 +153,12 @@ function postsFromFiles(): Post[] {
     discover it from a reader. */
 let announced = false;
 
+/**
+ * تابع «announce»: announce.
+ * ورودی: live: boolean، count: number.
+ * خروجی: بدون مقدار.
+ * اثر جانبی: لاگ در کنسول.
+ */
 function announce(live: boolean, count: number) {
   if (announced) return;
   announced = true;
@@ -132,6 +173,10 @@ function announce(live: boolean, count: number) {
   }
 }
 
+/**
+ * تابع «getPosts»: دریافتِ پست.
+ * خروجی: Promise ⇐ Promise<Post[]>.
+ */
 export async function getPosts(): Promise<Post[]> {
   const rows = await ask<ApiPost[]>("/blog/articles/", 120, "articles");
   if (rows && rows.length) {
@@ -163,6 +208,11 @@ export function decodeSlug(slug: string): string {
   }
 }
 
+/**
+ * تابع «getPost»: دریافتِ پست.
+ * ورودی: slug: string.
+ * خروجی: Promise ⇐ Promise<FullPost | null>.
+ */
 export async function getPost(slug: string): Promise<FullPost | null> {
   const name = decodeSlug(slug);
   const row = await ask<ApiPost>(
@@ -182,6 +232,10 @@ export async function getPost(slug: string): Promise<FullPost | null> {
   return { ...post, html: processed.toString() };
 }
 
+/**
+ * تابع «getTags»: دریافتِ برچسب.
+ * خروجی: Promise ⇐ Promise<string[]>.
+ */
 export async function getTags(): Promise<string[]> {
   const all = (await getPosts()).flatMap((p) => p.tags);
   return Array.from(new Set(all));
@@ -215,6 +269,11 @@ export async function getCategories(): Promise<Category[]> {
   );
 }
 
+/**
+ * تابع «getPostsInCategory»: دریافتِ پست در دسته.
+ * ورودی: name: string.
+ * خروجی: Promise ⇐ Promise<Post[]>.
+ */
 export async function getPostsInCategory(name: string): Promise<Post[]> {
   return (await getPosts()).filter((p) => p.category === name);
 }

@@ -1,3 +1,12 @@
+/**
+ * قابِ بخشِ «شخصیتِ برند» با زبانه‌ها و Context ِ `useBrandChar` (شخصیتِ دیداریِ انتخاب‌شده).
+ * نمادهای اصلی: useBrandChar()، TABS، default BrandCharLayout().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/brandchar/api.ts،
+ * ./brandchar.css.
+ * استفاده می‌شود در: App.tsx، features/brandchar/ExportPage.tsx، features/brandchar/GalleryPage.tsx،
+ * features/brandchar/OverviewPage.tsx و 3 فایل دیگر.
+ */
+
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Outlet, useParams } from "react-router-dom";
 
@@ -18,12 +27,21 @@ type Ctx = {
 
 const C = createContext<Ctx | null>(null);
 
+/**
+ * هوک React «useBrandChar»: شخصیتِ برند.
+ * خروجی: Ctx.
+ * درونِ آن: useContext.
+ * اثر جانبی: خطا پرتاب می‌کند (throw).
+ */
 export function useBrandChar(): Ctx {
   const c = useContext(C);
   if (!c) throw new Error("useBrandChar: outside BrandCharLayout");
   return c;
 }
 
+/**
+ * ثابت «TABS»: تب — آرایه با 6 عنصر.
+ */
 export const TABS: { to: string; end?: boolean; label: string; icon: IconName; key: string }[] = [
   { to: "", end: true, label: "نمای کلی", icon: "dashboard", key: "overview" },
   { to: "persona", label: "شخصیتِ گفتار", icon: "mic", key: "persona" },
@@ -33,12 +51,27 @@ export const TABS: { to: string; end?: boolean; label: string; icon: IconName; k
   { to: "export", label: "خروجی", icon: "download", key: "export" },
 ];
 
+/**
+ * کامپوننت React «BrandCharLayout»: چیدمانِ شخصیتِ برند.
+ * بدونِ props.
+ * هوک‌ها: useState×3، useCallback×1، useEffect×2، useRef×1، useMemo×1؛ هوک‌های دیگر: useParams.
+ * زیرکامپوننت‌ها: PageHeader، Badge، NavLink، Icon، ErrorBox، Spinner، C.Provider، Alert و 1 مورد
+ * دیگر.
+ * خروجی: JSX.
+ */
 export default function BrandCharLayout() {
   const { id = "" } = useParams<{ id: string }>();
   const [ov, setOv] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selId, setSelId] = useState<number | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «reload»: بارگذاری مجدد.
+   * ورودی: keep?: number | null.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setOv، setError، setSelId.
+   * وابسته به: [id].
+   */
   const reload = useCallback(
     async (keep?: number | null) => {
       try {

@@ -1,3 +1,11 @@
+/**
+ * پنجرهٔ «کمپینِ تازه»: نام، قالب، حالت و لیدها؛ ابتدا کمپین ساخته و سپس اقلام اضافه می‌شود.
+ * نمادهای اصلی: default NewCampaignDialog().
+ * وابسته به: components/ui.tsx، features/growth/api.ts، features/growth/outreach/api.ts،
+ * features/growth/outreach/labels.ts، features/growth/outreach/types.ts و 4 فایل دیگر.
+ * استفاده می‌شود در: features/growth/pages/OutreachPage.tsx.
+ */
+
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -80,6 +88,12 @@ export default function NewCampaignDialog({ open, onClose, initialLeadIds }: { o
 
   const allIds = useMemo(() => Array.from(new Set([...initialLeadIds, ...picked.map((l) => l.id)])), [initialLeadIds, picked]);
 
+  /**
+   * تابع «submit»: ارسال.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setResult.
+   */
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const campaign = await action.run(() => g.post<Campaign>("/outreach/campaigns/", { name: name.trim(), template_id: Number(templateId), mode, channel, product }));
@@ -96,6 +110,10 @@ export default function NewCampaignDialog({ open, onClose, initialLeadIds }: { o
     }
   };
 
+  /**
+   * تابع «close»: بستن.
+   * خروجی: بدون مقدار.
+   */
   const close = () => {
     onClose();
   };

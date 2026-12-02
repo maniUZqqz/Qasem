@@ -1,3 +1,12 @@
+/**
+ * پنلِ قطعه‌های آمادهٔ 21st.dev در استودیوی طراحی (جست‌وجو، پیش‌نمایش، درج؛ فقط مجوزِ آزاد و HTMLِ
+ * امن).
+ * نمادهای اصلی: default C21Panel().
+ * وابسته به: api/client.ts، features/design/api.ts، features/tools/studio/C21stBrowser.tsx،
+ * ../tools/studio/c21st.css.
+ * استفاده می‌شود در: features/design/UiEditor.tsx، frontend/tests/browser/panel-harness.tsx.
+ */
+
 import { useEffect, useState } from "react";
 
 import { api } from "../../api/client";
@@ -14,6 +23,15 @@ type Item = { id: string; title: string; library: string; author: string; licens
 type Cat = { key: string; label: string; count: number };
 type Listing = { items: Item[]; total: number; categories: Cat[]; insertable: number; interact?: { works: number; plain: number; static: number } };
 
+/**
+ * کامپوننت React «C21Panel»: پنلِ c21.
+ * ورودی‌ها (props): onAdd.
+ * هوک‌ها: useState×10، useEffect×1.
+ * زیرکامپوننت‌ها: InteractBadge.
+ * اثر جانبی: فراخوانی GET /studio/c21st/، GET /studio/c21st/preview/{…}/، GET
+ * /studio/c21st/block/{…}/؛ زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 export default function C21Panel({ onAdd }: { onAdd: (node: Record<string, any>, title: string) => unknown }) {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
@@ -37,6 +55,13 @@ export default function C21Panel({ onAdd }: { onAdd: (node: Record<string, any>,
     return () => { alive = false; clearTimeout(t); };
   }, [q, cat, page]);
 
+  /**
+   * تابع «togglePreview»: تغییر وضعیتِ پیش‌نمایش.
+   * ورودی: key: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /studio/c21st/preview/{…}/؛ تغییر state: setOpen، setDoc، setDocNote،
+   * setError.
+   */
   const togglePreview = async (key: string) => {
     if (open === key) { setOpen(null); setDoc(null); return; }
     setOpen(key);
@@ -51,6 +76,12 @@ export default function C21Panel({ onAdd }: { onAdd: (node: Record<string, any>,
     }
   };
 
+  /**
+   * تابع «add»: افزودن.
+   * ورودی: it: Item.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /studio/c21st/block/{…}/؛ تغییر state: setBusy، setNote، setError.
+   */
   const add = async (it: Item) => {
     setBusy(it.id);
     setNote(null);

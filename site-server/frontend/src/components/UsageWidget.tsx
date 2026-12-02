@@ -1,3 +1,10 @@
+/**
+ * ویجتِ مصرف و سهمیهٔ فروشگاه (`/stores/{id}/usage/`).
+ * نمادهای اصلی: default UsageWidget().
+ * وابسته به: api/client.ts، components/ui.tsx.
+ * استفاده می‌شود در: components/Layout.tsx.
+ */
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 

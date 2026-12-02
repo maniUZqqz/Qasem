@@ -1,12 +1,35 @@
+/**
+ * آیکونِ سایت (ساخته‌شده هم‌رنگِ پالت).
+ * نمادهای اصلی: runtime، size، contentType، default Icon().
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { ImageResponse } from "next/og";
 
+/**
+ * ثابتِ رشته‌ای «runtime»: زمان اجرا.
+ */
 export const runtime = "nodejs";
+
+/**
+ * ثابت «size»: اندازه.
+ * کلیدها: width، height.
+ */
 export const size = { width: 512, height: 512 };
+
+/**
+ * ثابتِ رشته‌ای «contentType»: نوعِ محتوا.
+ */
 export const contentType = "image/png";
 
+/**
+ * تابع «font»: قلم.
+ * ورودی: name: string.
+ * خروجی: نتیجهٔ readFileSync().
+ */
 const font = (name: string) =>
   readFileSync(join(process.cwd(), "assets", name));
 

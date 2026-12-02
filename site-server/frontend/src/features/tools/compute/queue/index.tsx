@@ -1,3 +1,12 @@
+/**
+ * صفحهٔ «صفِ پردازش»: کارهای منتظرِ نود، فیلترها، لغو/تلاشِ دوباره (`/compute/queue/`).
+ * نمادهای اصلی: default ComputeQueuePage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx،
+ * features/tools/compute/queue/DeviceInfo.tsx، features/tools/compute/queue/JobOutputs.tsx و 3 فایل
+ * دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -57,6 +66,17 @@ import "./queue.css";
 
 const POLL_MS = 5000;
 
+/**
+ * کامپوننت React «ComputeQueuePage»: محاسبهٔ صفحهٔ صف.
+ * بدونِ props.
+ * هوک‌ها: useState×15، useRef×3، useEffect×3.
+ * زیرکامپوننت‌ها: PageHeader، Link، NodeStrip، Alert، StoreJobsPanel، Spinner، ErrorBox، Card و 7
+ * مورد دیگر.
+ * اثر جانبی: فراخوانی GET /compute/queue/?{…}، POST /compute/queue/{…}/{…}/، POST
+ * /compute/queue/cancel-waiting/ و 1 مورد دیگر؛ زمان‌بندی (setTimeout)؛ زمان‌بندی (setInterval)؛ ثبت
+ * شنونده (addEventListener)؛ حذف شنونده.
+ * خروجی: JSX.
+ */
 export default function ComputeQueuePage() {
   const [tab, setTab] = useState<Tab>("waiting");
   const [kindKey, setKindKey] = useState("");
@@ -103,6 +123,12 @@ export default function ComputeQueuePage() {
     let inflight = false;
     let again = false;
 
+    /**
+     * تابع «run»: اجرای.
+     * خروجی: Promise.
+     * اثر جانبی: فراخوانی GET /compute/queue/?{…}؛ تغییر state: setRefreshing، setData، setDataKey،
+     * setError و 2 مورد دیگر.
+     */
     const run = async () => {
       if (inflight) {
         again = true; // یک بازخوانیِ دیگر بعد از این یکی (مثلاً بلافاصله بعد از لغو)
@@ -141,6 +167,10 @@ export default function ComputeQueuePage() {
     const timer = window.setInterval(() => {
       if (!document.hidden) void run();
     }, POLL_MS);
+    /**
+     * رویدادگردان «onVisible»: رویدادِ visible.
+     * خروجی: بدون مقدار.
+     */
     const onVisible = () => {
       if (!document.hidden) void run();
     };
@@ -153,23 +183,46 @@ export default function ComputeQueuePage() {
     };
   }, [query]);
 
+  /**
+   * تابع «flash»: flash.
+   * ورودی: text: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setNotice؛ زمان‌بندی (setTimeout).
+   */
   const flash = (text: string) => {
     setNotice(text);
     if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
     noticeTimer.current = window.setTimeout(() => setNotice(null), 6000);
   };
 
+  /**
+   * تابع «pickTab»: انتخابِ تب.
+   * ورودی: next: Tab.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setTab، setLimit.
+   */
   const pickTab = (next: Tab) => {
     autoTab.current = false;
     setTab(next);
     setLimit(PAGE_SIZE);
   };
 
+  /**
+   * تابع «pickKind»: انتخابِ نوع.
+   * ورودی: key: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setKindKey، setLimit.
+   */
   const pickKind = (key: string) => {
     setKindKey(key);
     setLimit(PAGE_SIZE);
   };
 
+  /**
+   * تابع «clearFilters»: پاک‌سازیِ فیلتر.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setKindKey، setSearch، setQ، setLimit.
+   */
   const clearFilters = () => {
     setKindKey("");
     setSearch("");
@@ -177,6 +230,12 @@ export default function ComputeQueuePage() {
     setLimit(PAGE_SIZE);
   };
 
+  /**
+   * تابع «act»: act.
+   * ورودی: job: QueueJob، what: "cancel" | "retry".
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/queue/{…}/{…}/؛ تغییر state: setBusy، setActionError، setData.
+   */
   const act = async (job: QueueJob, what: "cancel" | "retry") => {
     if (what === "cancel" && !window.confirm(cancelConfirm(job))) return;
     setBusy((b) => ({ ...b, [job.uid]: what }));
@@ -199,6 +258,11 @@ export default function ComputeQueuePage() {
   };
 
   const plan = bulkCancelPlan(kindKey, q);
+  /**
+   * تابع «cancelAllWaiting»: لغوی انتظارِ همه.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/queue/cancel-waiting/؛ تغییر state: setBulkBusy، setActionError.
+   */
   const cancelAllWaiting = async () => {
     const count = data?.total ?? 0;
     if (!plan.allowed || count <= 0 || !window.confirm(bulkCancelConfirm(count, kindKey))) return;
@@ -216,6 +280,11 @@ export default function ComputeQueuePage() {
   };
 
   const retryPlan = bulkRetryPlan(tab, kindKey, q);
+  /**
+   * تابع «retryAll»: تلاش مجدد برایِ همه.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/queue/retry-failed/؛ تغییر state: setBulkBusy، setActionError.
+   */
   const retryAll = async () => {
     const count = data?.total ?? 0;
     if (!retryPlan.allowed || count <= 0 || !window.confirm(bulkRetryConfirm(count, tab, kindKey))) return;
@@ -235,6 +304,12 @@ export default function ComputeQueuePage() {
     }
   };
 
+  /**
+   * تابع «toggleRow»: تغییر وضعیتِ ردیف.
+   * ورودی: uid: string.
+   * خروجی: نتیجهٔ setOpenRows().
+   * اثر جانبی: تغییر state: setOpenRows.
+   */
   const toggleRow = (uid: string) => setOpenRows((o) => ({ ...o, [uid]: !o[uid] }));
 
   const jobs = data?.jobs ?? [];
@@ -474,6 +549,11 @@ function Ago({ at }: { at: number | null }) {
   return <>{relativeTime(new Date(at).toISOString())}</>;
 }
 
+/**
+ * کامپوننت React «NodeStrip»: نوارِ نود.
+ * ورودی‌ها (props): nodes.
+ * خروجی: JSX.
+ */
 function NodeStrip({ nodes }: { nodes: QueueNode[] }) {
   if (nodes.length === 0) {
     return (
@@ -500,6 +580,12 @@ function NodeStrip({ nodes }: { nodes: QueueNode[] }) {
   );
 }
 
+/**
+ * کامپوننت React «JobItem»: آیتمِ کار.
+ * ورودی‌ها (props): job، open، busy، capTotal، onToggle، onAct.
+ * زیرکامپوننت‌ها: Icon، Badge، DeviceChip، Button، Spinner، JobDetails.
+ * خروجی: JSX.
+ */
 function JobItem({
   job,
   open,
@@ -617,6 +703,12 @@ function JobItem({
   );
 }
 
+/**
+ * کامپوننت React «JobDetails»: جزئیاتِ کار.
+ * ورودی‌ها (props): job.
+ * زیرکامپوننت‌ها: CopyButton، JobOutputs، DeviceInfo، Fragment.
+ * خروجی: JSX.
+ */
 function JobDetails({ job }: { job: QueueJob }) {
   const origin = originLabel(job.origin);
   const times: [string, string | null][] = [
@@ -753,6 +845,11 @@ function CopyButton({ text }: { text: string }) {
     },
     [],
   );
+  /**
+   * تابع «copy»: رونوشت.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setDone؛ دسترسی به DOM؛ زمان‌بندی (setTimeout).
+   */
   const copy = async () => {
     let ok = false;
     try {

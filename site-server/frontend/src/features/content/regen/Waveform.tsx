@@ -1,3 +1,10 @@
+/**
+ * شکلِ موجِ صدا (ستون‌های متقارن) زیرِ خطِ زمان.
+ * نمادهای اصلی: default Waveform().
+ * استفاده می‌شود در: features/content/regen/PieceRegenPage.tsx،
+ * features/content/regen/RangePicker.tsx.
+ */
+
 import { useRef } from "react";
 
 /**
@@ -29,6 +36,11 @@ export default function Waveform({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const span = Math.max(1e-6, to - from);
+  /**
+   * تابع «pct»: درصد.
+   * ورودی: t: number.
+   * خروجی: string.
+   */
   const pct = (t: number) => `${Math.max(0, Math.min(100, ((t - from) / span) * 100))}%`;
   const n = peaks?.length ?? 0;
   return (

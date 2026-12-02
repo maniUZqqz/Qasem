@@ -1,3 +1,11 @@
+/**
+ * ویرایشِ یک نشانی (route).
+ * نمادهای اصلی: default RouteEditPage().
+ * وابسته به: components/ui.tsx، features/tools/studio/api.ts، features/tools/studio/common.tsx،
+ * features/tools/studio/shell.tsx، features/tools/studio/types.ts.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -39,6 +47,13 @@ export default function RouteEditPage() {
   if (!data) return <Loading error={error} />;
   const r = data.route;
 
+  /**
+   * تابع «save»: ذخیره.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PUT /studio/projects/{…}/routes/{…}/؛ تغییر state: setBusy، setError؛ ناوبری
+   * (navigate).
+   */
   async function save(e: FormEvent) {
     e.preventDefault();
     setBusy(true);

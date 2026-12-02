@@ -1,3 +1,11 @@
+/**
+ * پنلِ استودیوی ویدیوی محصول: فیلمنامه، صحنه‌ها، صدا و ساخت.
+ * نمادهای اصلی: default VideoStudioPanel().
+ * وابسته به: api/client.ts، components/JobProgress.tsx، components/SegmentApproval.tsx،
+ * components/SegmentQualityChip.tsx، components/SoundDesignCard.tsx و 8 فایل دیگر.
+ * استفاده می‌شود در: features/content/ContentStudioPage.tsx، features/products/tabs.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -30,6 +38,16 @@ const TRANSITION_LABEL: Record<string, string> = {
   TRANSITION: "گذار نرم",
 };
 
+/**
+ * کامپوننت React «VideoStudioPanel»: پنلِ استودیوی ویدیو.
+ * ورودی‌ها (props): productId، storeId، brief=.
+ * هوک‌ها: useState×10، useCallback×1، useEffect×6؛ هوک‌های دیگر: useJobRunner.
+ * زیرکامپوننت‌ها: Card، SectionTitle، ErrorBox، Field، Input، Button، NarratorPicker، NarratorLine و
+ * 11 مورد دیگر.
+ * اثر جانبی: فراخوانی GET /products/{…}/video-script/، GET /audio/sounds/، GET /stores/{…}/voice/ و
+ * 4 مورد دیگر.
+ * خروجی: JSX.
+ */
 export default function VideoStudioPanel({
   productId,
   storeId,
@@ -58,6 +76,12 @@ export default function VideoStudioPanel({
   // Who will read the narration, from the store's voice settings.
   const [voice, setVoice] = useState<StoreVoice | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /products/{…}/video-script/؛ تغییر state: setScript.
+   * وابسته به: [productId].
+   */
   const load = useCallback(async () => {
     try {
       // the backend returns 200 + null when no script exists yet
@@ -91,6 +115,12 @@ export default function VideoStudioPanel({
       .catch(() => setVoice(null));
   }, [storeId, hasFinal]);
 
+  /**
+   * تابع «setOnCamera»: تنظیمِ دوربینِ on.
+   * ورودی: scene: VideoSceneInfo، enabled: boolean.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /video-scripts/{…}/scenes/{…}/on-camera/.
+   */
   const setOnCamera = async (scene: VideoSceneInfo, enabled: boolean) => {
     if (!script) return;
     try {
@@ -104,6 +134,12 @@ export default function VideoStudioPanel({
     }
   };
 
+  /**
+   * تابع «sceneSaved»: saved صحنه.
+   * ورودی: updated: VideoSceneInfo.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setScript، setSoundChanged.
+   */
   const sceneSaved = (updated: VideoSceneInfo) => {
     setScript((current) =>
       current
@@ -139,6 +175,11 @@ export default function VideoStudioPanel({
     void resumeVoice({ type: "voice_generation", scriptId: script.id });
   }, [resumeVoice, script?.id, script?.updated_at]);
 
+  /**
+   * تابع «generateScript»: تولیدِ script.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /products/{…}/video-script/.
+   */
   const generateScript = async () => {
     scriptRunner.begin();
     try {
@@ -152,6 +193,11 @@ export default function VideoStudioPanel({
     }
   };
 
+  /**
+   * تابع «generateVideo»: تولیدِ ویدیو.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /video-scripts/{…}/generate/.
+   */
   const generateVideo = async () => {
     if (!script) return;
     videoRunner.begin();
@@ -165,6 +211,11 @@ export default function VideoStudioPanel({
     }
   };
 
+  /**
+   * تابع «generateVoice»: تولیدِ صدا.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /video-scripts/{…}/voice/؛ تغییر state: setSoundChanged.
+   */
   const generateVoice = async () => {
     if (!script) return;
     voiceRunner.begin();
@@ -455,6 +506,11 @@ export default function VideoStudioPanel({
   );
 }
 
+/**
+ * تابع «shapeText»: متنِ شکل.
+ * ورودی: shape?: { width: number; height: number; ….
+ * خروجی: string.
+ */
 function shapeText(shape?: { width: number; height: number; fps: number }): string {
   if (!shape) return "";
   return `${shape.width}×${shape.height} · ${Math.round(shape.fps)}fps`;

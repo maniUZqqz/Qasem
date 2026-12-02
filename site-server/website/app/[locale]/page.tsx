@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ اصلیِ سایتِ عمومی: قهرمان، ویژگی‌ها، قیمت، پرسش‌ها.
+ * نمادهای اصلی: generateStaticParams()، generateMetadata()، default Home().
+ * وابسته به: components/AuroraCanvas.tsx، components/JsonLd.tsx، components/SectionHead.tsx،
+ * lib/content.ts، lib/site.ts و 7 فایل دیگر.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import Link from "next/link";
 
 import AuroraCanvas from "@/components/AuroraCanvas";
@@ -15,18 +23,37 @@ import { getHomeFaq } from "@/lib/faq";
 import { getWorks } from "@/lib/showcase";
 import { HOME } from "./copy";
 
+/**
+ * ورودی‌های (props) کامپوننت «Home».
+ * فیلدها (1): params.
+ */
 type Props = { params: Promise<{ locale: string }> };
 
+/**
+ * تابع «generateStaticParams»: تولیدِ پارامترِ ایستا.
+ * خروجی: نتیجهٔ LOCALES.map().
+ */
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
 }
 
+/**
+ * تابع «generateMetadata»: تولیدِ فراداده.
+ * ورودی: {params}: Props.
+ * خروجی: Promise ⇐ شیء {} یا شیء {alternates}.
+ */
 export async function generateMetadata({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
   return { alternates: alternatesFor(locale, "/") };
 }
 
+/**
+ * کامپوننت React «Home»: خانه.
+ * ورودی‌ها (props): params.
+ * زیرکامپوننت‌ها: JsonLd، AuroraCanvas، Link، SectionHead، Stat.
+ * خروجی: JSX.
+ */
 export default async function Home({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
@@ -40,7 +67,17 @@ export default async function Home({ params }: Props) {
   // Which questions belong on the home page is an editorial call, so it is
   // made in the admin (the «در صفحه‌ی اصلی» checkbox) rather than by a slice.
   const homeFaq = await getHomeFaq(l);
+  /**
+   * تابع «fa»: فارسی.
+   * ورودی: v: number | string.
+   * خروجی: نتیجهٔ num().
+   */
   const fa = (v: number | string) => num(v, l);
+  /**
+   * تابع «toman»: toman.
+   * ورودی: v: number.
+   * خروجی: نتیجهٔ money().
+   */
   const toman = (v: number) => money(v, l);
 
   const { plans } = await getPlans();
@@ -377,6 +414,11 @@ export default async function Home({ params }: Props) {
   );
 }
 
+/**
+ * کامپوننت React «Stat»: آمار.
+ * ورودی‌ها (props): value، label، note.
+ * خروجی: JSX.
+ */
 function Stat({ value, label, note }: { value: string; label: string; note?: string }) {
   return (
     <div className="card stat">

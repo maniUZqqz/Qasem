@@ -1,3 +1,11 @@
+/**
+ * فهرستِ کارها (هر ۴ ثانیه به‌روز می‌شود).
+ * نمادهای اصلی: default JobsPage().
+ * وابسته به: components/ui.tsx، features/tools/up3d/api.ts، features/tools/up3d/shared.tsx،
+ * features/tools/up3d/types.ts.
+ * استفاده می‌شود در: features/tools/up3d/index.tsx.
+ */
+
 import { useState } from "react";
 import { Link } from "react-router-dom";
 

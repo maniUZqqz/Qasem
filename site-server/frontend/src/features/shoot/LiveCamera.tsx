@@ -1,3 +1,11 @@
+/**
+ * «دوربینِ زنده» تمام‌صفحه با کادر، فلش، شمارشِ معکوس و جمله‌های راهنما (فقط https/localhost).
+ * نمادهای اصلی: default LiveCamera().
+ * وابسته به: components/Icon.tsx، features/shoot/api.ts، features/shoot/Portal.tsx،
+ * features/shoot/ShotGuide.tsx.
+ * استفاده می‌شود در: features/shoot/CaptureFlow.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import Icon from "../../components/Icon";
@@ -14,6 +22,10 @@ import { LiveOverlay } from "./ShotGuide";
 
 type Phase = "ready" | "countdown" | "recording" | "saving";
 
+/**
+ * تابع «pickMime»: انتخابِ mime.
+ * خروجی: string.
+ */
 function pickMime(): string {
   if (typeof MediaRecorder === "undefined") return "";
   const options = [
@@ -28,6 +40,15 @@ function pickMime(): string {
 
 type OrientationCtor = { requestPermission?: () => Promise<"granted" | "denied"> };
 
+/**
+ * کامپوننت React «LiveCamera»: دوربینِ زنده.
+ * ورودی‌ها (props): shot، speak، onCaptured، onClose.
+ * هوک‌ها: useRef×6، useState×6، useEffect×3، useCallback×2.
+ * زیرکامپوننت‌ها: Portal، LiveOverlay، Icon.
+ * اثر جانبی: ثبت شنونده (addEventListener)؛ حذف شنونده؛ زمان‌بندی (setTimeout)؛ دسترسی به DOM؛ کار
+ * با canvas؛ ساختن MediaRecorder.
+ * خروجی: JSX.
+ */
 export default function LiveCamera({
   shot,
   speak,
@@ -52,6 +73,10 @@ export default function LiveCamera({
   const [error, setError] = useState<string | null>(null);
   const isVideo = shot.kind === "video";
 
+  /**
+   * تابع «clearTimers»: پاک‌سازیِ timers.
+   * خروجی: بدون مقدار.
+   */
   const clearTimers = () => {
     timers.current.forEach((t) => window.clearTimeout(t));
     timers.current = [];
@@ -96,6 +121,12 @@ export default function LiveCamera({
 
   // حسگرِ چرخش: درجهٔ چرخش نسبت به لحظهٔ «شروع»
   useEffect(() => {
+    /**
+     * رویدادگردان «onOrient»: رویدادِ orient.
+     * ورودی: e: DeviceOrientationEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setTurned.
+     */
     const onOrient = (e: DeviceOrientationEvent) => {
       if (e.alpha == null) return;
       if (baseAlpha.current == null) baseAlpha.current = e.alpha;
@@ -120,6 +151,12 @@ export default function LiveCamera({
     return () => window.clearTimeout(t);
   }, [shot.key, shot.instruction]);
 
+  /**
+   * تابعِ پایدار (useCallback) «capturePhoto»: عکسِ ضبط.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setError، setPhase؛ دسترسی به DOM؛ کار با canvas.
+   * وابسته به: [onCaptured, shot.key, speak].
+   */
   const capturePhoto = useCallback(() => {
     const video = videoRef.current;
     if (!video || !video.videoWidth) {
@@ -147,6 +184,13 @@ export default function LiveCamera({
     );
   }, [onCaptured, shot.key, speak]);
 
+  /**
+   * تابعِ پایدار (useCallback) «startRecording»: شروعِ ضبط.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setError، setPhase، setElapsed، setCue؛ ساختن MediaRecorder؛ زمان‌بندی
+   * (setInterval)؛ زمان‌بندی (setTimeout).
+   * وابسته به: [onCaptured, shot, speak].
+   */
   const startRecording = useCallback(() => {
     const stream = streamRef.current;
     if (!stream || shot.kind !== "video") return;
@@ -192,6 +236,11 @@ export default function LiveCamera({
     }
   }, [onCaptured, shot, speak]);
 
+  /**
+   * تابع «begin»: begin.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setPhase، setCount؛ زمان‌بندی (setTimeout).
+   */
   const begin = async () => {
     setError(null);
     // iOS: حسگرِ چرخش فقط با اجازه و فقط با لمسِ کاربر
@@ -220,6 +269,10 @@ export default function LiveCamera({
     );
   };
 
+  /**
+   * تابع «stopEarly»: توقفِ early.
+   * خروجی: بدون مقدار.
+   */
   const stopEarly = () => {
     clearTimers();
     if (recRef.current && recRef.current.state !== "inactive") recRef.current.stop();

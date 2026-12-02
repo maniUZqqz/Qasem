@@ -1,3 +1,10 @@
+/**
+ * پیش‌نویس‌های بازنشدهٔ کارگردان.
+ * نمادهای اصلی: default DraftsList().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/video/director/api.ts.
+ * استفاده می‌شود در: features/content/video/director/VideoDirector.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { errorMessage } from "../../../../api/client";
@@ -11,6 +18,12 @@ export default function DraftsList({ storeId, refreshKey, onOpen }: { storeId: s
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setRows، setDays، setError.
+   * وابسته به: [storeId].
+   */
   const load = useCallback(async () => {
     try {
       const r = await directorApi.drafts(storeId);
@@ -24,6 +37,12 @@ export default function DraftsList({ storeId, refreshKey, onOpen }: { storeId: s
     void load();
   }, [load, refreshKey]);
 
+  /**
+   * تابع «open»: بازکردن.
+   * ورودی: d: DraftRow.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   async function open(d: DraftRow) {
     setBusy(d.id);
     setError(null);
@@ -35,6 +54,12 @@ export default function DraftsList({ storeId, refreshKey, onOpen }: { storeId: s
       setBusy(null);
     }
   }
+  /**
+   * تابع «drop»: رهاسازی.
+   * ورودی: d: DraftRow.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   async function drop(d: DraftRow) {
     if (!window.confirm("این پیش‌نویس پاک شود؟")) return;
     setBusy(d.id);

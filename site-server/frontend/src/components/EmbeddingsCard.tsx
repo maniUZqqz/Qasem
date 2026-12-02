@@ -1,3 +1,10 @@
+/**
+ * کارتِ وضعیتِ و بازسازیِ embedding های فروشگاه (`/stores/{id}/embeddings/`).
+ * نمادهای اصلی: default EmbeddingsCard().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx.
+ * استفاده می‌شود در: features/stores/StoreDataPage.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../api/client";
@@ -24,12 +31,26 @@ type State = {
   embedded: number;
 };
 
+/**
+ * کامپوننت React «EmbeddingsCard»: کارتِ embeddings.
+ * ورودی‌ها (props): storeId.
+ * هوک‌ها: useState×4، useCallback×1، useEffect×1.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Badge، ErrorBox، Alert، Meter، Button، Icon.
+ * اثر جانبی: فراخوانی GET /stores/{…}/embeddings/، POST /stores/{…}/embeddings/rebuild/.
+ * خروجی: JSX.
+ */
 export default function EmbeddingsCard({ storeId }: { storeId: string | number }) {
   const [state, setState] = useState<State | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/embeddings/؛ تغییر state: setState، setError.
+   * وابسته به: [storeId].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get<State>(`/stores/${storeId}/embeddings/`);
@@ -43,6 +64,12 @@ export default function EmbeddingsCard({ storeId }: { storeId: string | number }
     void load();
   }, [load]);
 
+  /**
+   * تابع «rebuild»: بازسازی.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/embeddings/rebuild/؛ تغییر state: setBusy، setError،
+   * setNotice.
+   */
   const rebuild = async () => {
     setBusy(true);
     setError(null);

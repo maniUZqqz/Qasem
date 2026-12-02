@@ -1,3 +1,12 @@
+/**
+ * بارگذاریِ مدل‌های نما و پیش‌نمایشِ دارایی‌ها (`usePreview`، `rebuildPreview`).
+ * نمادهای اصلی: type PreviewState، type PreviewInfo، type PreviewKind، usePreview()،
+ * rebuildPreview()، type LoadedModel، loadModel()، useModel()، ….
+ * وابسته به: api/client.ts.
+ * استفاده می‌شود در: features/tools/up3d/scene/SceneInspector.tsx،
+ * features/tools/up3d/scene/objects.tsx.
+ */
+
 import { useEffect, useState } from "react";
 import * as THREE from "three";
 import { BVHLoader } from "three/examples/jsm/loaders/BVHLoader.js";
@@ -18,6 +27,10 @@ import { api } from "../../../../api/client";
 
 export type PreviewState = "file" | "ready" | "building" | "failed" | "none" | "unsupported" | "loading";
 
+/**
+ * نوع داده «PreviewInfo».
+ * فیلدها (8): state، url?، format?، size?، job?، message?، transform?، height_m?.
+ */
 export type PreviewInfo = {
   state: PreviewState;
   url?: string;
@@ -29,6 +42,9 @@ export type PreviewInfo = {
   height_m?: number;
 };
 
+/**
+ * نوع «PreviewKind»: یکی از "environment"، "product"، "character"، "motion".
+ */
 export type PreviewKind = "environment" | "product" | "character" | "motion";
 
 // ───────────────────────── وضعیتِ پیش‌نمایش (یک بار برای هر دارایی؛ «در حال ساخت» هر ۸ ثانیه دوباره)
@@ -38,11 +54,23 @@ const infoWaiters = new Map<string, Promise<PreviewInfo>>();
 const subs = new Map<string, Set<(p: PreviewInfo) => void>>();
 const requested = new Set<string>();
 
+/**
+ * تابع «emit»: انتشار.
+ * ورودی: key: string، p: PreviewInfo.
+ * خروجی: بدون مقدار.
+ */
 function emit(key: string, p: PreviewInfo) {
   infoCache.set(key, p);
   subs.get(key)?.forEach((fn) => fn(p));
 }
 
+/**
+ * تابع «fetchInfo»: واکشیِ اطلاعات.
+ * ورودی: kind: PreviewKind، id: string، autoBuild: boolean.
+ * خروجی: Promise ⇐ Promise<PreviewInfo>.
+ * اثر جانبی: فراخوانی GET /up3d/asset-preview/{…}/{…}/، POST /up3d/asset-preview/{…}/{…}/؛ زمان‌بندی
+ * (setTimeout).
+ */
 async function fetchInfo(kind: PreviewKind, id: string, autoBuild: boolean): Promise<PreviewInfo> {
   const key = `${kind}/${id}`;
   try {
@@ -97,6 +125,12 @@ export type LoadedModel = { scene: THREE.Object3D; animations: THREE.AnimationCl
 
 const modelCache = new Map<string, Promise<LoadedModel>>();
 
+/**
+ * تابع «getBuffer»: دریافتِ بافر.
+ * ورودی: url: string.
+ * خروجی: Promise ⇐ Promise<ArrayBuffer>.
+ * اثر جانبی: فراخوانی GET (نشانی پویا)، fetch (نشانی پویا)؛ خطا پرتاب می‌کند (throw).
+ */
 async function getBuffer(url: string): Promise<ArrayBuffer> {
   if (url.startsWith("/api/v1/")) {
     const r = await api.get<ArrayBuffer>(url.slice("/api/v1".length), { responseType: "arraybuffer" });
@@ -107,6 +141,11 @@ async function getBuffer(url: string): Promise<ArrayBuffer> {
   return r.arrayBuffer();
 }
 
+/**
+ * تابع «parse»: تجزیه.
+ * ورودی: buf: ArrayBuffer، format: string.
+ * خروجی: Promise<LoadedModel>.
+ */
 function parse(buf: ArrayBuffer, format: string): Promise<LoadedModel> {
   const f = format.toLowerCase();
   if (f === "glb" || f === "gltf") {
@@ -126,6 +165,11 @@ function parse(buf: ArrayBuffer, format: string): Promise<LoadedModel> {
   return Promise.reject(new Error(`قالبِ ${format} در مرورگر باز نمی‌شود`));
 }
 
+/**
+ * تابع «loadModel»: بارگذاریِ مدل.
+ * ورودی: url: string، format: string.
+ * خروجی: Promise<LoadedModel>.
+ */
 export function loadModel(url: string, format: string): Promise<LoadedModel> {
   const key = `${url}|${format}`;
   let p = modelCache.get(key);
@@ -169,10 +213,19 @@ export function useModel(url: string | undefined, format: string | undefined): {
 
 // ───────────────────────── کلیپِ حرکت (BVH/FBX) برای «آدمکِ خطی»
 
+/**
+ * نوع داده «ClipRig».
+ * فیلدها (4): root، clip، height، yUp.
+ */
 export type ClipRig = { root: THREE.Object3D; clip: THREE.AnimationClip; height: number; yUp: boolean };
 
 const clipCache = new Map<string, Promise<ClipRig>>();
 
+/**
+ * تابع «loadClip»: بارگذاریِ کلیپ.
+ * ورودی: url: string، format: string.
+ * خروجی: Promise<ClipRig>.
+ */
 export function loadClip(url: string, format: string): Promise<ClipRig> {
   const key = `${url}|${format}`;
   let p = clipCache.get(key);
@@ -210,10 +263,20 @@ export function alignClip(root: THREE.Object3D): { quat: THREE.Quaternion; heigh
   });
   const quat = new THREE.Quaternion();
   if (!bones.length) return { quat, height: 1, offset: new THREE.Vector3() };
+  /**
+   * تابع «wp»: wp.
+   * ورودی: o: THREE.Object3D.
+   * خروجی: نتیجهٔ o.getWorldPosition().
+   */
   const wp = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3());
   const hips = wp(bones[0]);
   const headBone = bones.find((b) => /head/i.test(b.name) && !/headtop|end/i.test(b.name)) || bones.reduce((a, b) => (wp(b).distanceTo(hips) > wp(a).distanceTo(hips) ? b : a));
   const up = wp(headBone).sub(hips).normalize();
+  /**
+   * تابع «sh»: sh.
+   * ورودی: re: RegExp.
+   * خروجی: نتیجهٔ bones.find().
+   */
   const sh = (re: RegExp) => bones.find((b) => SHOULDER.test(b.name) && re.test(b.name.replace(/^.*[:|]/, "")));
   const r = sh(SIDE_R);
   const l = sh(SIDE_L);
@@ -246,6 +309,11 @@ export function uploadUrl(path: unknown): string | null {
   return `/3d/files/uploads/${name}`;
 }
 
+/**
+ * تابع «extOf»: ext .
+ * ورودی: path: string.
+ * خروجی: string.
+ */
 export function extOf(path: string): string {
   return (path.split(".").pop() || "").toLowerCase();
 }

@@ -1,3 +1,11 @@
+/**
+ * مسیرهای «ویدیوی سه‌بعدی» زیرِ `/tools/3d/*`.
+ * نمادهای اصلی: default Up3dRoutes().
+ * وابسته به: ./up3d.css، components/lazyPage.tsx، features/tools/up3d/api.ts،
+ * features/tools/up3d/AssetsPage.tsx، features/tools/up3d/DashboardPage.tsx و 10 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { Suspense, lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 

@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ «آزمونِ خودکارِ سرورِ پردازش» (فقط کارکنان): اجرا و نتیجهٔ آزمون‌ها (`/compute/selftests/`).
+ * نمادهای اصلی: default SelfTestPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx،
+ * features/tools/compute/queue/JobOutputs.tsx، features/tools/compute/OpsStatus.tsx و 3 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -44,6 +52,15 @@ import "./selftest.css";
 const POLL_FAST = 5000;
 const POLL_SLOW = 20000;
 
+/**
+ * کامپوننت React «SelfTestPage»: self صفحهٔ آزمون.
+ * بدونِ props.
+ * هوک‌ها: useState×4، useRef×1، useEffect×3، useCallback×1.
+ * زیرکامپوننت‌ها: PageHeader، Link، Icon، Button، ErrorBox، Alert، Spinner، Card و 7 مورد دیگر.
+ * اثر جانبی: فراخوانی GET /compute/selftests/، POST /compute/selftests/run/، POST
+ * /compute/selftests/{…}/rerun/ و 3 مورد دیگر؛ زمان‌بندی (setInterval).
+ * خروجی: JSX.
+ */
 export default function SelfTestPage() {
   const [data, setData] = useState<Overview | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -58,6 +75,12 @@ export default function SelfTestPage() {
     };
   }, []);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /compute/selftests/؛ تغییر state: setData، setErr.
+   * وابسته به: [].
+   */
   const load = useCallback(async () => {
     try {
       const { data: d } = await api.get<Overview>("/compute/selftests/");
@@ -81,6 +104,12 @@ export default function SelfTestPage() {
     return () => window.clearInterval(t);
   }, [load, fast]);
 
+  /**
+   * تابع «act»: act.
+   * ورودی: id: string، fn: () => Promise<void>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setNotice، setErr.
+   */
   const act = async (id: string, fn: () => Promise<void>) => {
     setBusy(id);
     setNotice(null);
@@ -94,29 +123,59 @@ export default function SelfTestPage() {
     }
   };
 
+  /**
+   * تابع «startRun»: شروعِ اجرا.
+   * ورودی: node: NodeBlock، deep: boolean.
+   * خروجی: نتیجهٔ act().
+   * اثر جانبی: فراخوانی POST /compute/selftests/run/؛ تغییر state: setNotice.
+   */
   const startRun = (node: NodeBlock, deep: boolean) =>
     act(`run-${node.id}-${deep ? "deep" : "std"}`, async () => {
       const { data: r } = await api.post<Run & { already_running?: boolean }>("/compute/selftests/run/", { node: node.id, deep });
       if (r.already_running) setNotice("یک آزمون همین حالا روی این سرور در جریان است؛ همان نشان داده می‌شود.");
     });
 
+  /**
+   * تابع «rerun»: rerun.
+   * ورودی: run: Run، key: string.
+   * خروجی: نتیجهٔ act().
+   * اثر جانبی: فراخوانی POST /compute/selftests/{…}/rerun/.
+   */
   const rerun = (run: Run, key: string) =>
     act(`re-${run.id}-${key}`, async () => {
       await api.post(`/compute/selftests/${run.id}/rerun/`, { key });
     });
 
+  /**
+   * تابع «retryBoot»: تلاش مجدد برایِ راه‌اندازی.
+   * ورودی: node: NodeBlock.
+   * خروجی: نتیجهٔ act().
+   * اثر جانبی: فراخوانی POST /compute/nodes/{…}/bootstrap/؛ تغییر state: setNotice.
+   */
   const retryBoot = (node: NodeBlock) =>
     act(`boot-${node.id}`, async () => {
       await api.post(`/compute/nodes/${node.id}/bootstrap/`);
       setNotice("دستورِ «تلاش دوباره» برای سرور فرستاده شد؛ تا ۲۰ ثانیه برداشته می‌شود.");
     });
 
+  /**
+   * تابع «setAutostart»: تنظیمِ autostart.
+   * ورودی: node: NodeBlock، enabled: boolean.
+   * خروجی: نتیجهٔ act().
+   * اثر جانبی: فراخوانی POST /compute/nodes/{…}/autostart/؛ تغییر state: setNotice.
+   */
   const setAutostart = (node: NodeBlock, enabled: boolean) =>
     act(`auto-${node.id}`, async () => {
       await api.post(`/compute/nodes/${node.id}/autostart/`, { enabled });
       setNotice(enabled ? "شروعِ خودکار روشن شد؛ در اولین ارتباطِ بعدیِ سرور اعمال می‌شود." : "شروعِ خودکار خاموش شد؛ در اولین ارتباطِ بعدی اعمال می‌شود.");
     });
 
+  /**
+   * تابع «saveSettings»: ذخیرهٔ تنظیمات.
+   * ورودی: patch: Partial<AutoSettings>.
+   * خروجی: نتیجهٔ act().
+   * اثر جانبی: فراخوانی POST /compute/settings/.
+   */
   const saveSettings = (patch: Partial<AutoSettings>) =>
     act("settings", async () => {
       await api.post("/compute/settings/", patch);
@@ -177,6 +236,12 @@ export default function SelfTestPage() {
 
 // ───────────────────────────────────────────── یک سرور
 
+/**
+ * کامپوننت React «NodeSection»: بخشِ نود.
+ * ورودی‌ها (props): node، busy، onRun، onRerun، onBoot، onAutostart.
+ * زیرکامپوننت‌ها: Card، Badge، Button، Spinner، Icon، GpuLine، RunView، BootstrapView و 1 مورد دیگر.
+ * خروجی: JSX.
+ */
 function NodeSection({
   node,
   busy,
@@ -253,6 +318,12 @@ function NodeSection({
   );
 }
 
+/**
+ * کامپوننت React «GpuLine»: خطِ GPU.
+ * ورودی‌ها (props): node.
+ * زیرکامپوننت‌ها: Icon.
+ * خروجی: JSX.
+ */
 function GpuLine({ node }: { node: NodeBlock }) {
   const g = node.gpu_info || {};
   const ff = g.ffmpeg || {};
@@ -280,6 +351,12 @@ function GpuLine({ node }: { node: NodeBlock }) {
   );
 }
 
+/**
+ * کامپوننت React «RunView»: اجرایِ نما.
+ * ورودی‌ها (props): run، busy، onRerun.
+ * زیرکامپوننت‌ها: Badge، Spinner، Alert، TestRow.
+ * خروجی: JSX.
+ */
 function RunView({ run, busy, onRerun }: { run: Run; busy: string | null; onRerun: (r: Run, key: string) => void }) {
   const s = run.summary;
   const results = run.results ?? [];
@@ -339,6 +416,12 @@ function RunView({ run, busy, onRerun }: { run: Run; busy: string | null; onReru
   );
 }
 
+/**
+ * کامپوننت React «TestRow»: ردیفِ آزمون.
+ * ورودی‌ها (props): r، busy، disabled، onRerun.
+ * زیرکامپوننت‌ها: Badge، Spinner، Button، Icon، JobOutputs.
+ * خروجی: JSX.
+ */
 function TestRow({ r, busy, disabled, onRerun }: { r: TestResult; busy: boolean; disabled: boolean; onRerun: () => void }) {
   const running = r.state === "RUNNING" || r.state === "QUEUED" || r.state === "WAITING";
   const g = r.extra?.gpu;
@@ -384,6 +467,12 @@ function TestRow({ r, busy, disabled, onRerun }: { r: TestResult; busy: boolean;
 
 // ───────────────────────────────────────────── نصبِ خودکار
 
+/**
+ * کامپوننت React «BootstrapView»: نمای راه‌اندازی اولیه.
+ * ورودی‌ها (props): node، busy، onRetry.
+ * زیرکامپوننت‌ها: Button، Spinner، Icon، FeatureView، Alert.
+ * خروجی: JSX.
+ */
 function BootstrapView({ node, busy, onRetry }: { node: NodeBlock; busy: boolean; onRetry: () => void }) {
   const b = node.bootstrap || {};
   const feats = Object.entries(b.features || {});
@@ -427,6 +516,12 @@ function BootstrapView({ node, busy, onRetry }: { node: NodeBlock; busy: boolean
   );
 }
 
+/**
+ * کامپوننت React «FeatureView»: نمای ویژگی.
+ * ورودی‌ها (props): id، f.
+ * زیرکامپوننت‌ها: Badge، Spinner.
+ * خروجی: JSX.
+ */
 function FeatureView({ id, f }: { id: string; f: BootFeature }) {
   if (!f.applicable) {
     return (
@@ -477,6 +572,11 @@ function FeatureView({ id, f }: { id: string; f: BootFeature }) {
 
 // ───────────────────────────────────────────── خودکارها
 
+/**
+ * کامپوننت React «AutomationView»: automation نما.
+ * ورودی‌ها (props): node، busy، onAutostart.
+ * خروجی: JSX.
+ */
 function AutomationView({ node, busy, onAutostart }: { node: NodeBlock; busy: boolean; onAutostart: (enabled: boolean) => void }) {
   const a = node.auto;
   const reg = node.autostart || {};
@@ -516,6 +616,12 @@ function AutomationView({ node, busy, onAutostart }: { node: NodeBlock; busy: bo
 
 // ───────────────────────────────────────────── پیشرفتِ کلیِ صف
 
+/**
+ * کامپوننت React «ProgressCard»: کارتِ پیشرفت.
+ * ورودی‌ها (props): progress.
+ * زیرکامپوننت‌ها: Card.
+ * خروجی: JSX.
+ */
 function ProgressCard({ progress }: { progress: Progress }) {
   const rows = Object.entries(progress.kinds).sort((a, b) => b[1].queued + b[1].running - (a[1].queued + a[1].running) || a[0].localeCompare(b[0]));
   const t = progress.totals;
@@ -620,11 +726,23 @@ function CatalogCard({ items }: { items: CatalogItem[] }) {
 
 // ───────────────────────────────────────────── تنظیماتِ خودکارها
 
+/**
+ * کامپوننت React «SettingsCard»: کارتِ تنظیمات.
+ * ورودی‌ها (props): s، busy، onSave.
+ * هوک‌ها: useState×2، useEffect×2.
+ * زیرکامپوننت‌ها: Card، Input، Button.
+ * خروجی: JSX.
+ */
 function SettingsCard({ s, busy, onSave }: { s: AutoSettings; busy: boolean; onSave: (patch: Partial<AutoSettings>) => void }) {
   const [time, setTime] = useState(s.nightly_time);
   const [burst, setBurst] = useState(String(s.short_burst));
   useEffect(() => setTime(s.nightly_time), [s.nightly_time]);
   useEffect(() => setBurst(String(s.short_burst)), [s.short_burst]);
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: key: keyof AutoSettings، text: string.
+   * خروجی: JSX.
+   */
   const toggle = (key: keyof AutoSettings, text: string) => (
     <label className="nmt-switch">
       <input type="checkbox" checked={Boolean(s[key])} disabled={busy} onChange={(e) => onSave({ [key]: e.target.checked } as Partial<AutoSettings>)} />

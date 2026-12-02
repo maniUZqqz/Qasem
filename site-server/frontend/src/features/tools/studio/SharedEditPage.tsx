@@ -1,3 +1,11 @@
+/**
+ * ویرایشِ هدر/فوتر/CSSِ مشترک.
+ * نمادهای اصلی: default SharedEditPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/studio/api.ts،
+ * features/tools/studio/AiBox.tsx، features/tools/studio/common.tsx و 2 فایل دیگر.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -55,6 +63,13 @@ export default function SharedEditPage() {
   if (!data) return <Loading error={error} />;
   const part = data.part;
 
+  /**
+   * تابع «save»: ذخیره.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/builder/shared/{…}/rou…، PUT
+   * /studio/projects/{…}/shared/{…}/؛ تغییر state: setBusy، setError، setData.
+   */
   async function save(e: FormEvent) {
     e.preventDefault();
     setBusy(true);

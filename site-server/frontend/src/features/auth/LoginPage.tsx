@@ -1,3 +1,10 @@
+/**
+ * صفحهٔ ورود.
+ * نمادهای اصلی: default LoginPage().
+ * وابسته به: api/client.ts، components/ui.tsx، features/auth/AuthContext.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -5,6 +12,14 @@ import { errorMessage } from "../../api/client";
 import { Button, Card, ErrorBox, Field, Input } from "../../components/ui";
 import { useAuth } from "./AuthContext";
 
+/**
+ * کامپوننت React «LoginPage»: صفحهٔ ورود.
+ * بدونِ props.
+ * هوک‌ها: useState×4؛ هوک‌های دیگر: useAuth، useNavigate.
+ * زیرکامپوننت‌ها: Card، ErrorBox، Field، Input، Button، Link.
+ * اثر جانبی: ناوبری (navigate).
+ * خروجی: JSX.
+ */
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -13,6 +28,12 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  /**
+   * تابع «submit»: ارسال.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError؛ ناوبری (navigate).
+   */
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);

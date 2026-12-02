@@ -1,3 +1,12 @@
+/**
+ * پنجره‌های تطبیقِ رنگ و Hue vs (`ColorMatchPanel`، `HueVsPanel`).
+ * نمادهای اصلی: ColorMatchPanel()، HueVsPanel().
+ * وابسته به: components/ui.tsx، features/content/video/manual/colorTools.ts،
+ * features/content/video/manual/frameGrab.ts، features/content/video/manual/model.ts،
+ * features/content/video/registry/types.ts.
+ * استفاده می‌شود در: features/content/video/registry/r4-panels.tsx.
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { fa } from "../../../../components/ui";
@@ -6,9 +15,31 @@ import { grabFrame } from "../manual/frameGrab";
 import { MediaClip, clipEnd, clipLength, srcTimeAt, timecode, updateClip } from "../manual/model";
 import type { PanelProps } from "./types";
 
+/**
+ * تابع «clampN»: محدودسازیِ n.
+ * ورودی: x: number، lo: number، hi: number.
+ * خروجی: نتیجهٔ Math.max().
+ */
 const clampN = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+
+/**
+ * تابع «midOf»: mid .
+ * ورودی: c: MediaClip.
+ * خروجی: نتیجهٔ srcTimeAt().
+ */
 const midOf = (c: MediaClip) => srcTimeAt(c, c.at + clipLength(c) / 2);
+
+/**
+ * تابع «explain»: explain.
+ * ورودی: p: { exposure: number; contrast: num….
+ * خروجی: string.
+ */
 const explain = (p: { exposure: number; contrast: number; temperature: number; tint: number; saturation: number }) => {
+  /**
+   * تابع «sg»: sg.
+   * ورودی: v: number.
+   * خروجی: string.
+   */
   const sg = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "");
   return `نوردهی ${sg(p.exposure)}${fa(Math.abs(p.exposure))} · کنتراست ${sg(p.contrast)}${fa(Math.abs(p.contrast))} · دما ${sg(p.temperature)}${fa(Math.abs(p.temperature))} · تینت ${sg(p.tint)}${fa(Math.abs(p.tint))} · اشباع ${fa(p.saturation)}`;
 };
@@ -33,6 +64,11 @@ export function ColorMatchPanel({ api }: PanelProps) {
   if (!target) return <p className="ws-hint" data-testid="cm-empty">اول قطعهٔ ویدیو یا عکسی را که می‌خواهید رنگش اصلاح شود انتخاب کنید.</p>;
   if (refs.length === 0) return <p className="ws-hint" data-testid="cm-none">برای تطبیق، دست‌کم یک نمای دیگر (ویدیو یا عکس) روی تایم‌لاین لازم است.</p>;
 
+  /**
+   * تابع «go»: go.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setMsg.
+   */
   const go = async () => {
     const ref = refs.find((r) => r.c.id === refId)?.c;
     if (!ref) return;
@@ -79,8 +115,23 @@ export function HueVsPanel({ api }: PanelProps) {
   const svg = useRef<SVGSVGElement>(null);
   const spec = HUE_MODES.find((m) => m.key === mode)!;
   const values = HUE_BANDS.map((b) => clip?.color?.hsl?.[b.key]?.[spec.field] ?? 0);
+  /**
+   * تابع «X»: x.
+   * ورودی: hue: number.
+   * خروجی: بدون مقدار.
+   */
   const X = (hue: number) => PAD + (hue / 360) * (W - 2 * PAD);
+  /**
+   * تابع «Y»: y.
+   * ورودی: v: number.
+   * خروجی: بدون مقدار.
+   */
   const Y = (v: number) => PAD + (1 - (v - spec.min) / (spec.max - spec.min)) * (H - 2 * PAD);
+  /**
+   * تابع «vOf»: v .
+   * ورودی: py: number.
+   * خروجی: نتیجهٔ Math.round().
+   */
   const vOf = (py: number) => Math.round(clampN(spec.min + (1 - (py - PAD) / (H - 2 * PAD)) * (spec.max - spec.min), spec.min, spec.max));
   const path = useMemo(() => {
     const pts: string[] = [];
@@ -90,6 +141,11 @@ export function HueVsPanel({ api }: PanelProps) {
   }, [values.join(","), mode]);
   if (!clip) return <p className="ws-hint" data-testid="hv-empty">اول یک ویدیو یا عکس را روی تایم‌لاین انتخاب کنید.</p>;
 
+  /**
+   * تابع «setBand»: تنظیمِ باند.
+   * ورودی: i: number، v: number، live: boolean.
+   * خروجی: بدون مقدار.
+   */
   const setBand = (i: number, v: number, live: boolean) => {
     const key = HUE_BANDS[i].key;
     const cur = clip.color?.hsl?.[key] ?? { h: 0, s: 0, l: 0 };
@@ -97,10 +153,19 @@ export function HueVsPanel({ api }: PanelProps) {
     if (live) api.live((p) => updateClip(p, clip.id, { color }));
     else api.apply("منحنیِ رنگ", (p) => updateClip(p, clip.id, { color }));
   };
+  /**
+   * تابع «local»: local.
+   * ورودی: e: React.PointerEvent.
+   * خروجی: number.
+   */
   const local = (e: React.PointerEvent) => {
     const r = svg.current!.getBoundingClientRect();
     return ((e.clientY - r.top) / r.height) * H;
   };
+  /**
+   * تابع «reset»: بازنشانی.
+   * خروجی: بدون مقدار.
+   */
   const reset = () => {
     const hsl = { ...(clip.color?.hsl ?? {}) } as NonNullable<MediaClip["color"]>["hsl"];
     for (const b of HUE_BANDS) if (hsl && hsl[b.key]) hsl[b.key] = { ...hsl[b.key]!, [spec.field]: 0 };

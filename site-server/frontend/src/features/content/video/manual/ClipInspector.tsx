@@ -1,3 +1,12 @@
+/**
+ * بازرسِ یک کلیپ: تبدیل، محو، سرعت، ماسک و … (ویرایشِ نقطه‌های ماسکِ آزاد).
+ * نمادهای اصلی: default ClipInspector().
+ * وابسته به: components/ui.tsx، features/content/video/api.ts،
+ * features/content/video/manual/AutoReframe.tsx، features/content/video/manual/bezier.ts،
+ * features/content/video/manual/Compositor.ts و 6 فایل دیگر.
+ * استفاده می‌شود در: features/content/video/manual/Inspector.tsx.
+ */
+
 import { useRef, useState } from "react";
 
 import { fa } from "../../../../components/ui";
@@ -20,6 +29,11 @@ type Edit = {
   apply: (label: string, fn: (p: Project) => Project) => void;
 };
 
+/**
+ * ورودی‌های (props) کامپوننت «BLENDS_FALLBACK».
+ * فیلدها (21): clip، track، ids، playhead، item، cat، edit، hasClipboard، onCopyAttrs، onPasteAttrs،
+ * onExtractAudio، onUnlink و 9 مورد دیگر.
+ */
 type Props = {
   clip: MediaClip;
   track: Track;
@@ -56,10 +70,35 @@ function RampEditor({ ramp, onLive, onEnd }: { ramp: RampKey[]; onLive: (r: Ramp
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<number | null>(null);
   const lo = Math.log(0.1), hi = Math.log(8);
+  /**
+   * تابع «X»: x.
+   * ورودی: p: number.
+   * خروجی: بدون مقدار.
+   */
   const X = (p: number) => 6 + p * (W - 12);
+  /**
+   * تابع «Y»: y.
+   * ورودی: v: number.
+   * خروجی: number.
+   */
   const Y = (v: number) => H - 6 - ((Math.log(Math.max(0.1, Math.min(8, v))) - lo) / (hi - lo)) * (H - 12);
+  /**
+   * تابع «toP»: p to.
+   * ورودی: x: number.
+   * خروجی: نتیجهٔ Math.max().
+   */
   const toP = (x: number) => Math.max(0, Math.min(1, (x - 6) / (W - 12)));
+  /**
+   * تابع «toV»: v to.
+   * ورودی: y: number.
+   * خروجی: نتیجهٔ Math.exp().
+   */
   const toV = (y: number) => Math.exp(lo + (1 - (y - 6) / (H - 12)) * (hi - lo));
+  /**
+   * تابع «pos»: موقعیت.
+   * ورودی: e: React.MouseEvent | React.PointerE….
+   * خروجی: شیء {x, y}.
+   */
   const pos = (e: React.MouseEvent | React.PointerEvent) => {
     const r = svg.current!.getBoundingClientRect();
     return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
@@ -104,6 +143,15 @@ function EdgesBlock({ initialOpen, children }: { initialOpen: boolean; children:
   );
 }
 
+/**
+ * کامپوننت React «ClipInspector»: بازرسِ کلیپ.
+ * ورودی‌ها (props): clip، track، ids، playhead، item، cat، edit، hasClipboard، onCopyAttrs،
+ * onPasteAttrs و 11 مورد دیگر.
+ * هوک‌ها: useState×2.
+ * زیرکامپوننت‌ها: Slider، Num، Section، Toggle، AutoReframe، EdgesBlock، Chips، ColorField و 1 مورد
+ * دیگر.
+ * خروجی: JSX.
+ */
 export default function ClipInspector({ clip, track, ids, playhead, item, cat, edit, hasClipboard, onCopyAttrs, onPasteAttrs, onExtractAudio, onUnlink, onFreeze, onJLCut, linked, onEditMask, editingMask, storeId, format, onCropMode, cropOn }: Props) {
   const id = clip.id;
   const audioOnly = track.kind === "audio";
@@ -117,7 +165,17 @@ export default function ClipInspector({ clip, track, ids, playhead, item, cat, e
     const targets = "kf" in patch || "shape" in patch || "matte" in patch || "lut" in patch ? [id] : ids.length ? ids : [id];
     return { ...pr, tracks: pr.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => (targets.includes(c.id) ? ({ ...c, ...patch } as typeof c) : c)) })) };
   };
+  /**
+   * تابع «live»: زنده.
+   * ورودی: patch: Partial<MediaClip>.
+   * خروجی: نتیجهٔ edit.live().
+   */
   const live = (patch: Partial<MediaClip>) => edit.live(upd(patch));
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: label: string، patch: Partial<MediaClip>.
+   * خروجی: نتیجهٔ edit.apply().
+   */
   const set = (label: string, patch: Partial<MediaClip>) => edit.apply(label, upd(patch));
 
   /** مقدارِ یک ویژگیِ قابل‌انیمیشن؛ اگر کلیدفریم دارد در سرِ پخش کلید می‌گذارد، وگرنه مقدارِ ثابت */
@@ -127,7 +185,18 @@ export default function ClipInspector({ clip, track, ids, playhead, item, cat, e
     const here = !!keyNear(keys, rel);
     const k = opts.scale ?? 1;
     const value = propAt(clip, ch, playhead);
+    /**
+     * تابع «writeKey»: نوشتنِ کلید.
+     * ورودی: v: number.
+     * خروجی: Partial<MediaClip>.
+     * اثر جانبی: تغییر state: setKey.
+     */
     const writeKey = (v: number): Partial<MediaClip> => ({ kf: { ...(clip.kf ?? {}), [ch]: setKey(keys, rel, v, ch) } });
+    /**
+     * تابع «write»: نوشتن.
+     * ورودی: v: number.
+     * خروجی: نتیجهٔ writeKey() یا نتیجهٔ opts.staticPatch().
+     */
     const write = (v: number) => (has ? writeKey(v) : opts.staticPatch(v));
     return (
       <Slider
@@ -152,6 +221,11 @@ export default function ClipInspector({ clip, track, ids, playhead, item, cat, e
     );
   };
 
+  /**
+   * تابع «cropSet»: تنظیمِ برش.
+   * ورودی: side: "l" | "r" | "t" | "b"، v: number.
+   * خروجی: شیء {crop}.
+   */
   const cropSet = (side: "l" | "r" | "t" | "b", v: number) => ({ crop: { ...(clip.crop ?? {}), [side]: v } });
   const eqBlend = cat?.blends ?? BLENDS_FALLBACK;
   const trKinds = cat?.transitions.kinds ?? [];
@@ -171,7 +245,17 @@ export default function ClipInspector({ clip, track, ids, playhead, item, cat, e
   const rfWin = reframeWindow(clip, playhead, 1, 1);
   const rfKeys = Math.max(rf?.kx?.length ?? 0, rf?.ky?.length ?? 0);
   const hasEdgeCrop = !!(clip.crop && (clip.crop.l || clip.crop.r || clip.crop.t || clip.crop.b)) || !!(clip.kf?.crop_l?.length || clip.kf?.crop_r?.length || clip.kf?.crop_t?.length || clip.kf?.crop_b?.length);
+  /**
+   * تابع «setReframe»: تنظیمِ بازکادربندی.
+   * ورودی: label: string، next: MediaClip["reframe"].
+   * خروجی: نتیجهٔ edit.apply().
+   */
   const setReframe = (label: string, next: MediaClip["reframe"]) => edit.apply(label, (pr) => updateClip(pr, id, { reframe: next }));
+  /**
+   * تابع «pctOf»: درصد.
+   * ورودی: v: number.
+   * خروجی: نتیجهٔ fa().
+   */
   const pctOf = (v: number) => fa(Math.round(v * 1000) / 10);
 
   return (

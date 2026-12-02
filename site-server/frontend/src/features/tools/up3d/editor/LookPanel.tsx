@@ -1,3 +1,12 @@
+/**
+ * «نگاه و لنز»: رنگ‌نگاریِ AgX، نوردهی، عمقِ میدان و …
+ * نمادهای اصلی: LOOKS، EASES_CAM، default LookPanel().
+ * وابسته به: components/ui.tsx، features/tools/up3d/api.ts، features/tools/up3d/types.ts،
+ * features/tools/up3d/editor/fields.tsx.
+ * استفاده می‌شود در: features/tools/up3d/ProjectPage.tsx، features/tools/up3d/editor/Inspector.tsx،
+ * features/tools/up3d/scene/SceneInspector.tsx.
+ */
+
 import { Button, Field, Select } from "../../../../components/ui";
 import { fa } from "../api";
 import type { RenderLook, SceneDoc } from "../types";
@@ -19,6 +28,9 @@ export const LOOKS: [string, string][] = [
   ["agx_bw", "AgX · سیاه‌وسفید"],
 ];
 
+/**
+ * ثابت «EASES_CAM»: cam eases — آرایه با 7 عنصر.
+ */
 export const EASES_CAM: [string, string][] = [
   ["", "پیش‌فرض (نرم)"],
   ["smooth", "نرم (آرام شروع، آرام پایان)"],
@@ -31,8 +43,19 @@ export const EASES_CAM: [string, string][] = [
 
 type Change = (fn: (d: SceneDoc) => void) => void;
 
+/**
+ * کامپوننت React «LookPanel»: پنلِ ظاهر.
+ * ورودی‌ها (props): doc، change.
+ * زیرکامپوننت‌ها: Field، DraftRange، Select، Button.
+ * خروجی: JSX.
+ */
 export default function LookPanel({ doc, change }: { doc: SceneDoc; change: Change }) {
   const r: RenderLook = doc.render || {};
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: k: keyof RenderLook، v: unknown.
+   * خروجی: نتیجهٔ change().
+   */
   const set = (k: keyof RenderLook, v: unknown) =>
     change((d) => {
       const cur: Record<string, unknown> = { ...(d.render || {}) };
@@ -41,6 +64,12 @@ export default function LookPanel({ doc, change }: { doc: SceneDoc; change: Chan
       if (Object.keys(cur).length) d.render = cur as RenderLook;
       else delete d.render;
     });
+  /**
+   * تابع «num»: عدد.
+   * ورودی: k: keyof RenderLook، lo: number، hi: number، step: number، def: number، title: string و 1
+   * مورد دیگر.
+   * خروجی: JSX.
+   */
   const num = (k: keyof RenderLook, lo: number, hi: number, step: number, def: number, title: string, hint?: string) => {
     const cur = typeof r[k] === "number" ? (r[k] as number) : def;
     return (

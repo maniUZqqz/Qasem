@@ -1,3 +1,11 @@
+/**
+ * ویرایشِ مدل: فیلدها، مشخصات، ادمین، کد و ویوها.
+ * نمادهای اصلی: default ModelEditPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/studio/api.ts،
+ * features/tools/studio/common.tsx، features/tools/studio/FieldForm.tsx و 2 فایل دیگر.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -9,6 +17,11 @@ import FieldForm, { emptyField, type FieldFormState } from "./FieldForm";
 import { useProject } from "./shell";
 import type { FieldT, ModelResp, ModelT, ViewT } from "./types";
 
+/**
+ * ورودی‌های (props) کامپوننت «ModelEditPage».
+ * فیلدها (9): fa، fa_plural، ordering، has_str، str_field، in_admin، admin_list_display،
+ * admin_search_fields، admin_list_filter.
+ */
 type Props = {
   fa: string;
   fa_plural: string;
@@ -21,6 +34,11 @@ type Props = {
   admin_list_filter: string[];
 };
 
+/**
+ * تابع «propsOf»: ورودی‌ها.
+ * ورودی: m: ModelT.
+ * خروجی: Props.
+ */
 function propsOf(m: ModelT): Props {
   return {
     fa: m.verbose_name_fa,
@@ -35,6 +53,11 @@ function propsOf(m: ModelT): Props {
   };
 }
 
+/**
+ * تابع «toggle»: تغییر وضعیت.
+ * ورودی: list: string[]، v: string، on: boolean.
+ * خروجی: string[].
+ */
 function toggle(list: string[], v: string, on: boolean): string[] {
   return on ? (list.includes(v) ? list : [...list, v]) : list.filter((x) => x !== v);
 }
@@ -53,6 +76,13 @@ export default function ModelEditPage() {
   const [fieldErrs, setFieldErrs] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /studio/projects/{…}/models/{…}/؛ تغییر state: setData، setProps،
+   * setError.
+   * وابسته به: [slug, pk].
+   */
   const load = useCallback(async () => {
     try {
       const { data: d } = await api.get<ModelResp>(`/studio/projects/${slug}/models/${pk}/`);
@@ -79,6 +109,11 @@ export default function ModelEditPage() {
   const { model: m, app, fields, editable } = data;
   const M = `/studio/projects/${slug}/models/${m.id}/`;
 
+  /**
+   * تابع «crud»: crud.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST {…}crud/؛ تغییر state: setBusy؛ ناوبری (navigate).
+   */
   async function crud() {
     setBusy("crud");
     try {
@@ -92,6 +127,11 @@ export default function ModelEditPage() {
     }
   }
 
+  /**
+   * تابع «removeModel»: حذفِ مدل.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE (نشانی پویا)؛ ناوبری (navigate).
+   */
   async function removeModel() {
     if (!confirmDo(`مدلِ ${m.name} با همهٔ فیلدها و ویوهایش حذف شود؟`)) return;
     try {
@@ -103,6 +143,12 @@ export default function ModelEditPage() {
     }
   }
 
+  /**
+   * تابع «move»: جابه‌جایی.
+   * ورودی: f: FieldT، dir: "up" | "down".
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/fields/{…}/move/؛ تغییر state: setData.
+   */
   async function move(f: FieldT, dir: "up" | "down") {
     try {
       const { data: d } = await api.post<{ fields: FieldT[] }>(`/studio/projects/${slug}/fields/${f.id}/move/`, { dir });
@@ -112,6 +158,12 @@ export default function ModelEditPage() {
     }
   }
 
+  /**
+   * تابع «removeField»: حذفِ فیلد.
+   * ورودی: f: FieldT.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE /studio/projects/{…}/fields/{…}/.
+   */
   async function removeField(f: FieldT) {
     if (!confirmDo(`فیلدِ ${f.name} حذف شود؟`)) return;
     try {
@@ -123,6 +175,13 @@ export default function ModelEditPage() {
     }
   }
 
+  /**
+   * تابع «addField»: افزودنِ فیلد.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/fields/؛ تغییر state: setBusy، setFieldError،
+   * setFieldErrs، setNewField.
+   */
   async function addField(e: FormEvent) {
     e.preventDefault();
     setBusy("field");
@@ -141,6 +200,12 @@ export default function ModelEditPage() {
     }
   }
 
+  /**
+   * تابع «saveProps»: ذخیرهٔ ورودی‌ها.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST (نشانی پویا)؛ تغییر state: setBusy، setPropsError، setProps.
+   */
   async function saveProps(e: FormEvent) {
     e.preventDefault();
     setBusy("props");
@@ -157,6 +222,11 @@ export default function ModelEditPage() {
     }
   }
 
+  /**
+   * تابع «filterable»: filterable.
+   * ورودی: f: FieldT.
+   * خروجی: boolean.
+   */
   const filterable = (f: FieldT) =>
     f.field_type === "BooleanField" || f.field_type === "ForeignKey" || !!f.choices || f.field_type === "DateField" || f.field_type === "DateTimeField";
 
@@ -450,6 +520,12 @@ export default function ModelEditPage() {
   );
 }
 
+/**
+ * کامپوننت React «ChipChecks»: checks چیپ.
+ * ورودی‌ها (props): label، items، value، onChange، disabled.
+ * زیرکامپوننت‌ها: Check.
+ * خروجی: JSX.
+ */
 function ChipChecks({
   label,
   items,

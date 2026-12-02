@@ -1,3 +1,11 @@
+/**
+ * «تامنیل‌ساز»: لایه‌ها، سبک‌ها، قالب‌ها و تاریخچه.
+ * نمادهای اصلی: default ThumbnailMakerPage().
+ * وابسته به: api/client.ts، components/ui.tsx، features/looks/LookPicker.tsx،
+ * features/content/thumbs/ImagePicker.tsx، features/content/thumbs/IdeasPanel.tsx و 3 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
@@ -26,6 +34,11 @@ const LOGO_POS = [
   { key: "bl", label: "پایین-چپ" }, { key: "br", label: "پایین-راست" }, { key: "tc", label: "بالا-وسط" }, { key: "bc", label: "پایین-وسط" },
 ];
 
+/**
+ * تابع «isCancel»: بررسیِ اینکه لغو برقرار است یا نه (boolean).
+ * ورودی: e: unknown.
+ * خروجی: boolean.
+ */
 function isCancel(e: unknown): boolean {
   return typeof e === "object" && e !== null && (e as { code?: string }).code === "ERR_CANCELED";
 }
@@ -47,6 +60,11 @@ function useNarrow(maxWidth = 899): boolean {
     } catch {
       return;
     }
+    /**
+     * تابع «on»: on.
+     * خروجی: نتیجهٔ setNarrow().
+     * اثر جانبی: تغییر state: setNarrow.
+     */
     const on = () => setNarrow(m.matches);
     on();
     m.addEventListener("change", on);
@@ -68,6 +86,17 @@ async function downloadBlob(path: string, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
+/**
+ * کامپوننت React «ThumbnailMakerPage»: thumbnail صفحهٔ maker.
+ * بدونِ props.
+ * هوک‌ها: useState×28، useRef×3، useCallback×1، useEffect×5، useMemo×1؛ هوک‌های دیگر: useParams،
+ * useNavigate، useSearchParams، useNarrow.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Badge، Button، PageHeader، Link، IdeasPanel، Card و 7 مورد
+ * دیگر.
+ * اثر جانبی: فراخوانی PATCH (نشانی پویا)؛ زمان‌بندی (setTimeout)؛ زمان‌بندی (setInterval)؛ ناوبری
+ * (navigate).
+ * خروجی: JSX.
+ */
 export default function ThumbnailMakerPage() {
   const { id = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -112,6 +141,12 @@ export default function ThumbnailMakerPage() {
   const [historyAll, setHistoryAll] = useState(false);
 
   // ---------- بارگیری
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setOv، setHistory، setSpec، setAssets و 3 مورد دیگر.
+   * وابسته به: [id].
+   */
   const load = useCallback(async () => {
     try {
       const o = await thumbsApi.overview(id);
@@ -232,9 +267,27 @@ export default function ThumbnailMakerPage() {
   const subjectAsset = spec.subject.asset ? assets[spec.subject.asset] : undefined;
   const subject2Asset = spec.subject2.asset ? assets[spec.subject2.asset] : undefined;
   const bgAsset = spec.background.asset ? assets[spec.background.asset] : undefined;
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: patch: Partial<Spec>.
+   * خروجی: نتیجهٔ setSpec().
+   * اثر جانبی: تغییر state: setSpec.
+   */
   const set = (patch: Partial<Spec>) => setSpec((s) => (s ? { ...s, ...patch } : s));
+  /**
+   * تابع «setContent»: تنظیمِ محتوا.
+   * ورودی: key: string، value: string.
+   * خروجی: نتیجهٔ setSpec().
+   * اثر جانبی: تغییر state: setSpec.
+   */
   const setContent = (key: string, value: string) => setSpec((s) => (s ? { ...s, content: { ...s.content, [key]: value } } : s));
 
+  /**
+   * تابع «pickFor»: انتخابِ for.
+   * ورودی: slot: Slot، a: LibraryAsset.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setAssets، setSpec، setPicker.
+   */
   function pickFor(slot: Slot, a: LibraryAsset) {
     setAssets((cur) => ({ ...cur, [a.id]: a }));
     setSpec((s) => {
@@ -247,6 +300,12 @@ export default function ThumbnailMakerPage() {
     setPicker(null);
   }
 
+  /**
+   * هوک React «useIdea»: ایده.
+   * ورودی: idea: Idea.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSpec، setNotice، setBgNote.
+   */
   function useIdea(idea: Idea) {
     setSpec((s) => (s ? applyIdea(s, idea, false) : s));
     setNotice(`ایدهٔ «${idea.title.replace(/\*/g, "")}» اعمال شد؛ متن‌ها را بخوانید و در صورتِ نیاز ویرایش کنید.`);
@@ -254,11 +313,23 @@ export default function ThumbnailMakerPage() {
     previewTop.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  /**
+   * هوک React «useStyle»: سبک.
+   * ورودی: styleKey: string، format: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSpec.
+   */
   function useStyle(styleKey: string, format: string) {
     setSpec((s) => (s ? { ...s, style: styleKey, format } : s));
     previewTop.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  /**
+   * تابع «runCutout»: اجرایِ cutout.
+   * ورودی: slot: "subject" | "subject2"، model: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setCutBusy، setCutMsg، setError، setCutModels و 1 مورد دیگر.
+   */
   async function runCutout(slot: "subject" | "subject2", model: string) {
     const a = slot === "subject" ? subjectAsset : subject2Asset;
     if (!a) return;
@@ -286,6 +357,11 @@ export default function ThumbnailMakerPage() {
     }
   }
 
+  /**
+   * تابع «makeBackgrounds»: ساختنِ backgrounds.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBgBusy، setBgNote، setError، setBgJobs.
+   */
   async function makeBackgrounds() {
     if (!spec) return;
     setBgBusy(true);
@@ -305,6 +381,12 @@ export default function ThumbnailMakerPage() {
     }
   }
 
+  /**
+   * تابع «build»: ساختن.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH (نشانی پویا)؛ تغییر state: setBusy، setError، setNotice، setBatch و 1
+   * مورد دیگر؛ زمان‌بندی (setTimeout).
+   */
   async function build() {
     if (!spec) return;
     setBusy(true);
@@ -334,6 +416,12 @@ export default function ThumbnailMakerPage() {
     }
   }
 
+  /**
+   * تابع «editItem»: آیتمِ ویرایش.
+   * ورودی: it: ThumbItem.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setSpec، setEditing، setNotice، setError.
+   */
   async function editItem(it: ThumbItem) {
     try {
       const full = it.spec ? it : await thumbsApi.item(id, it.id);
@@ -348,6 +436,12 @@ export default function ThumbnailMakerPage() {
     }
   }
 
+  /**
+   * تابع «removeItem»: حذفِ آیتم.
+   * ورودی: it: ThumbItem.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBatch، setHistory، setEditing، setError.
+   */
   async function removeItem(it: ThumbItem) {
     if (!window.confirm(`«${it.title}» پاک شود؟`)) return;
     try {
@@ -360,6 +454,12 @@ export default function ThumbnailMakerPage() {
     }
   }
 
+  /**
+   * تابع «toEditor»: ویرایشگرِ to.
+   * ورودی: it: ThumbItem.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError؛ ناوبری (navigate).
+   */
   async function toEditor(it: ThumbItem) {
     try {
       const res = await thumbsApi.openInEditor(id, it.id);
@@ -398,6 +498,13 @@ export default function ThumbnailMakerPage() {
     );
   }
 
+  /**
+   * تابع «slotRow»: slot ردیف.
+   * ورودی: label: string، asset: LibraryAsset | undefined، slot: Slot، onClear: () => void، extra?:
+   * ReactNode.
+   * خروجی: JSX.
+   * اثر جانبی: تغییر state: setPicker.
+   */
   const slotRow = (label: string, asset: LibraryAsset | undefined, slot: Slot, onClear: () => void, extra?: ReactNode) => (
     <div className="th-slot">
       {asset?.thumb ? <img src={asset.thumb} alt={asset.title} /> : <span className="th-slot-empty">+</span>}
@@ -413,6 +520,11 @@ export default function ThumbnailMakerPage() {
     </div>
   );
 
+  /**
+   * تابع «cutButton»: دکمهٔ برش.
+   * ورودی: slot: "subject" | "subject2"، asset: LibraryAsset | undefined.
+   * خروجی: JSX یا null.
+   */
   const cutButton = (slot: "subject" | "subject2", asset: LibraryAsset | undefined) =>
     asset && !asset.has_alpha ? (
       <Button size="sm" variant="secondary" disabled={cutBusy || !!cutJob} onClick={() => void runCutout(slot, "rvm")}>
@@ -870,6 +982,11 @@ export default function ThumbnailMakerPage() {
   );
 }
 
+/**
+ * تابع «hasText»: بررسیِ اینکه متن برقرار است یا نه (boolean).
+ * ورودی: spec: Spec.
+ * خروجی: boolean.
+ */
 function hasText(spec: Spec): boolean {
   return Object.values(spec.content).some((v) => (v ?? "").trim().length > 0);
 }

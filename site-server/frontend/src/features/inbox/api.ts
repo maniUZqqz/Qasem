@@ -1,24 +1,66 @@
+/**
+ * کلاینتِ API ِ صندوق پیام (همه زیرِ `/stores/:id/inbox/`): `ib`، get/post/patch/put و انواع.
+ * نمادهای اصلی: ib()، get()، post()، patch()، put()، del()، type ConvState، type SlaState، ….
+ * وابسته به: api/client.ts.
+ * استفاده می‌شود در: features/inbox/BotPage.tsx، features/inbox/BroadcastsPage.tsx،
+ * features/inbox/ChannelsPage.tsx، features/inbox/Composer.tsx و 9 فایل دیگر.
+ */
+
 import { api } from "../../api/client";
 
 /** همهٔ نشانی‌های صندوق زیر /stores/:id/inbox/ هستند. */
 export const ib = (storeId: string, path = "") => `/stores/${storeId}/inbox/${path}`;
 
+/**
+ * تابع «get»: دریافت.
+ * ورودی: storeId: string، path: string، params?: Record<string, unknown>.
+ * خروجی: Promise ⇐ Promise<T>.
+ * اثر جانبی: فراخوانی GET (نشانی پویا).
+ */
 export async function get<T>(storeId: string, path: string, params?: Record<string, unknown>): Promise<T> {
   const { data } = await api.get<T>(ib(storeId, path), { params });
   return data;
 }
+
+/**
+ * تابع «post»: پست.
+ * ورودی: storeId: string، path: string، body?: unknown.
+ * خروجی: Promise ⇐ Promise<T>.
+ * اثر جانبی: فراخوانی POST (نشانی پویا).
+ */
 export async function post<T>(storeId: string, path: string, body?: unknown): Promise<T> {
   const { data } = await api.post<T>(ib(storeId, path), body ?? {});
   return data;
 }
+
+/**
+ * تابع «patch»: اصلاح.
+ * ورودی: storeId: string، path: string، body?: unknown.
+ * خروجی: Promise ⇐ Promise<T>.
+ * اثر جانبی: فراخوانی PATCH (نشانی پویا).
+ */
 export async function patch<T>(storeId: string, path: string, body?: unknown): Promise<T> {
   const { data } = await api.patch<T>(ib(storeId, path), body ?? {});
   return data;
 }
+
+/**
+ * تابع «put»: put.
+ * ورودی: storeId: string، path: string، body?: unknown.
+ * خروجی: Promise ⇐ Promise<T>.
+ * اثر جانبی: فراخوانی PUT (نشانی پویا).
+ */
 export async function put<T>(storeId: string, path: string, body?: unknown): Promise<T> {
   const { data } = await api.put<T>(ib(storeId, path), body ?? {});
   return data;
 }
+
+/**
+ * تابع «del»: del.
+ * ورودی: storeId: string، path: string.
+ * خروجی: Promise ⇐ Promise<T>.
+ * اثر جانبی: فراخوانی DELETE (نشانی پویا).
+ */
 export async function del<T = unknown>(storeId: string, path: string): Promise<T> {
   const { data } = await api.delete<T>(ib(storeId, path));
   return data;
@@ -26,12 +68,28 @@ export async function del<T = unknown>(storeId: string, path: string): Promise<T
 
 // --------------------------------------------------------------- types
 
+/**
+ * نوع «ConvState»: یکی از "AI"، "HUMAN"، "ESCALATED"، "RESOLVED".
+ */
 export type ConvState = "AI" | "HUMAN" | "ESCALATED" | "RESOLVED";
+
+/**
+ * نوع «SlaState»: یکی از "none"، "ok"، "warning"، "breached".
+ */
 export type SlaState = "none" | "ok" | "warning" | "breached";
+
+/**
+ * نوع «PresenceStatus»: یکی از "ONLINE"، "BUSY"، "OFFLINE".
+ */
 export type PresenceStatus = "ONLINE" | "BUSY" | "OFFLINE";
 
 export type UserRef = { username: string; name: string };
 
+/**
+ * نوع داده «ConvRow».
+ * فیلدها (21): id، channel، channel_title، state، customer، contact_id، assigned_to، mine، tags،
+ * unread، waiting_minutes، sla و 9 مورد دیگر.
+ */
 export type ConvRow = {
   id: number;
   channel: string;
@@ -58,6 +116,11 @@ export type ConvRow = {
 
 export type Member = { username: string; name: string; status: PresenceStatus };
 
+/**
+ * نوع داده «InboxList».
+ * فیلدها (10): conversations، counts، by_channel، total?، limit?، offset?، has_more?، now، me،
+ * members.
+ */
 export type InboxList = {
   conversations: ConvRow[];
   counts: { waiting: number; unread: number; unassigned: number; mine: number; breached: number; tests: number };
@@ -72,6 +135,11 @@ export type InboxList = {
   members: Member[];
 };
 
+/**
+ * نوع داده «ThreadItem».
+ * فیلدها (12): id، type، role، text، at، kind?، author، delivered?، delivery_error?، image?،
+ * withheld?، mentions?.
+ */
 export type ThreadItem = {
   id: number;
   type: "message" | "note";
@@ -87,6 +155,11 @@ export type ThreadItem = {
   mentions?: string[];
 };
 
+/**
+ * نوع داده «FollowUp».
+ * فیلدها (15): id، kind، kind_title، target، text، due_at، status، status_title، conversation_id،
+ * order_id، assigned_to، error و 3 مورد دیگر.
+ */
 export type FollowUp = {
   id: number;
   kind: string;
@@ -105,6 +178,10 @@ export type FollowUp = {
   customer: string;
 };
 
+/**
+ * نوع داده «Thread».
+ * فیلدها (4): conversation، thread، followups، meta.
+ */
 export type Thread = {
   conversation: ConvRow;
   thread: ThreadItem[];
@@ -112,6 +189,11 @@ export type Thread = {
   meta: { first_response_seconds: number | null; reopened_count: number; survey_sent_at: string | null };
 };
 
+/**
+ * نوع داده «ContactPanel».
+ * فیلدها (21): id، name، phone، email، notes، usernames، tags، orders_count، total_spent،
+ * last_purchase_at، last_activity_at، first_seen_at و 9 مورد دیگر.
+ */
 export type ContactPanel = {
   id: number;
   name: string;
@@ -136,8 +218,18 @@ export type ContactPanel = {
   channels?: string[];
 };
 
+/**
+ * نوع داده «Canned».
+ * فیلدها (6): id، title، shortcut، text، channels، use_count.
+ */
 export type Canned = { id: number; title: string; shortcut: string; text: string; channels: string[]; use_count: number };
 
+/**
+ * نوع داده «Settings».
+ * فیلدها (30): assignment_mode، assign_when، assign_only_online، sla_first_response_min،
+ * sla_warn_percent، sla_pause_off_hours، working_hours، bot_enabled، bot_min_confidence،
+ * bot_handoff_keywords، bot_handoff_keywords_effective، bot_offhours و 18 مورد دیگر.
+ */
 export type Settings = {
   assignment_mode: "MANUAL" | "ROUND_ROBIN" | "BY_CHANNEL" | "BY_SKILL";
   assign_when: "HANDOFF" | "ALWAYS";
@@ -171,6 +263,11 @@ export type Settings = {
   open_now: boolean;
 };
 
+/**
+ * نوع داده «TeamRow».
+ * فیلدها (17): username، name، role، role_title?، status، status_note، open، max_open، replies،
+ * avg_response_seconds، avg_first_response_seconds، conversations_answered و 5 مورد دیگر.
+ */
 export type TeamRow = {
   username: string;
   name: string;
@@ -191,6 +288,11 @@ export type TeamRow = {
   last_seen_at: string | null;
 };
 
+/**
+ * نوع داده «Stats».
+ * فیلدها (10): days، open، waiting_for_person، unassigned، resolved، sla_breaches،
+ * avg_first_response_seconds، bot_handoffs، per_channel، survey.
+ */
 export type Stats = {
   days: number;
   open: number;
@@ -210,6 +312,10 @@ export type Stats = {
   };
 };
 
+/**
+ * نوع داده «ChannelField».
+ * فیلدها (6): key، label، secret?، kind?، placeholder?، help?.
+ */
 export type ChannelField = {
   key: string;
   label: string;
@@ -219,6 +325,11 @@ export type ChannelField = {
   help?: string;
 };
 
+/**
+ * نوع داده «ChannelInfo».
+ * فیلدها (33): kind، title، summary، fields، steps، limits، docs، needs_owner_account، mode_hint،
+ * enabled، ready، mode و 21 مورد دیگر.
+ */
 export type ChannelInfo = {
   kind: string;
   title: string;
@@ -269,6 +380,11 @@ export type PublicAddress = {
 
 export type SegmentRule = { field: string; op: string; value?: string | number | boolean | null };
 export type SegmentRules = { match?: "all" | "any"; rules: SegmentRule[] };
+
+/**
+ * نوع داده «Segment».
+ * فیلدها (7): id، name، description، rules، builtin، builtin_key، count.
+ */
 export type Segment = {
   id: number;
   name: string;
@@ -280,6 +396,11 @@ export type Segment = {
 };
 export type SegmentField = { key: string; kind: string; label: string };
 
+/**
+ * نوع داده «ContactRow».
+ * فیلدها (12): id، name، phone، usernames، tags، orders_count، total_spent، last_purchase_at،
+ * last_activity_at، opt_out، is_test، channels?.
+ */
 export type ContactRow = {
   id: number;
   name: string;
@@ -295,6 +416,11 @@ export type ContactRow = {
   channels?: string[];
 };
 
+/**
+ * نوع داده «BroadcastRow».
+ * فیلدها (22): id، name، text، channels، segment_id، segment_name، status، status_title، dedupe،
+ * is_test، created_by، approved_by و 10 مورد دیگر.
+ */
 export type BroadcastRow = {
   id: number;
   name: string;
@@ -320,6 +446,11 @@ export type BroadcastRow = {
   recipients_sample?: { channel: string; status: string; status_title?: string; skip_reason: string; skip_reason_title?: string; error: string; contact__name: string; contact__phone: string }[];
 };
 
+/**
+ * نوع داده «BroadcastPreview».
+ * فیلدها (8): people، recipients، per_channel، skipped، channels_off، samples، estimated_minutes،
+ * warnings.
+ */
 export type BroadcastPreview = {
   people: number;
   recipients: number;
@@ -331,6 +462,11 @@ export type BroadcastPreview = {
   warnings: string[];
 };
 
+/**
+ * نوع داده «WebhookRow».
+ * فیلدها (9): id، url، events، active، failure_count، last_status، last_delivery_at، secret?،
+ * deliveries?.
+ */
 export type WebhookRow = {
   id: number;
   url: string;
@@ -345,6 +481,10 @@ export type WebhookRow = {
 
 // ------------------------------------------------------------ constants
 
+/**
+ * ثابت «CHANNEL_COLOR»: رنگِ کانال.
+ * کلیدها: TELEGRAM، BALE، EITAA، RUBIKA، WEBCHAT، SMS، INSTAGRAM، WHATSAPP، WEB، API.
+ */
 export const CHANNEL_COLOR: Record<string, string> = {
   TELEGRAM: "#229ed9",
   BALE: "#39b54a",
@@ -358,6 +498,10 @@ export const CHANNEL_COLOR: Record<string, string> = {
   API: "#64748b",
 };
 
+/**
+ * ثابت «CHANNEL_TITLE»: عنوانِ کانال.
+ * کلیدها: TELEGRAM، BALE، EITAA، RUBIKA، WEBCHAT، SMS، INSTAGRAM، WHATSAPP، WEB، API.
+ */
 export const CHANNEL_TITLE: Record<string, string> = {
   TELEGRAM: "تلگرام",
   BALE: "بله",
@@ -371,6 +515,10 @@ export const CHANNEL_TITLE: Record<string, string> = {
   API: "API",
 };
 
+/**
+ * ثابت «STATE_TITLE»: عنوانِ وضعیت.
+ * کلیدها: AI، HUMAN، ESCALATED، RESOLVED.
+ */
 export const STATE_TITLE: Record<string, string> = {
   AI: "ربات جواب می‌دهد",
   HUMAN: "با تیم",
@@ -378,6 +526,10 @@ export const STATE_TITLE: Record<string, string> = {
   RESOLVED: "بسته شد",
 };
 
+/**
+ * ثابت «ASSIGN_TITLE»: تخصیصِ عنوان.
+ * کلیدها: MANUAL، ROUND_ROBIN، BY_CHANNEL، BY_SKILL.
+ */
 export const ASSIGN_TITLE: Record<string, string> = {
   MANUAL: "دستی (هر کس خودش برمی‌دارد)",
   ROUND_ROBIN: "نوبتی بین آنلاین‌ها",
@@ -385,12 +537,19 @@ export const ASSIGN_TITLE: Record<string, string> = {
   BY_SKILL: "بر اساس مهارت",
 };
 
+/**
+ * ثابت «PRESENCE_TITLE»: presence عنوان.
+ * کلیدها: ONLINE، BUSY، OFFLINE.
+ */
 export const PRESENCE_TITLE: Record<PresenceStatus, string> = {
   ONLINE: "آنلاین",
   BUSY: "مشغول",
   OFFLINE: "آفلاین",
 };
 
+/**
+ * ثابت «WEEKDAYS»: weekdays — آرایه با 7 عنصر.
+ */
 export const WEEKDAYS: { n: number; label: string }[] = [
   { n: 5, label: "شنبه" },
   { n: 6, label: "یکشنبه" },
@@ -411,6 +570,10 @@ export const ROLE_TITLE: Record<string, string> = {
   VIEWER: "بازدیدکننده",
 };
 
+/**
+ * ثابت «RECIPIENT_STATUS_TITLE»: عنوانِ وضعیتِ گیرنده.
+ * کلیدها: QUEUED، SENT، FAILED، SKIPPED.
+ */
 export const RECIPIENT_STATUS_TITLE: Record<string, string> = {
   QUEUED: "در صف",
   SENT: "فرستاده شد",
@@ -418,6 +581,10 @@ export const RECIPIENT_STATUS_TITLE: Record<string, string> = {
   SKIPPED: "رد شد",
 };
 
+/**
+ * ثابت «SKIP_REASON_TITLE»: skip عنوانِ دلیل.
+ * کلیدها: opted_out، cancelled، no_address، channel_off.
+ */
 export const SKIP_REASON_TITLE: Record<string, string> = {
   opted_out: "پیام تبلیغاتی را لغو کرده است",
   cancelled: "ارسال لغو شد",

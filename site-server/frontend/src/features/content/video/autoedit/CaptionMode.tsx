@@ -1,3 +1,10 @@
+/**
+ * انتخابِ «زیرنویس: داخلِ تصویر / فایلِ جدا».
+ * نمادهای اصلی: type CaptionMode، CAPTION_MODES، default CaptionModePicker().
+ * استفاده می‌شود در: features/content/video/VideoModes.tsx،
+ * features/content/video/autoedit/SizesPanel.tsx، features/content/video/autoedit/api.ts.
+ */
+
 import type { ChangeEvent } from "react";
 
 /**
@@ -7,11 +14,19 @@ import type { ChangeEvent } from "react";
  */
 export type CaptionMode = "burn" | "soft";
 
+/**
+ * ثابت «CAPTION_MODES»: حالتِ زیرنویس — آرایه با 2 عنصر.
+ */
 export const CAPTION_MODES: { key: CaptionMode; label: string }[] = [
   { key: "burn", label: "داخلِ تصویر (همیشه دیده می‌شود)" },
   { key: "soft", label: "فایلِ جدا (.srt؛ بیننده خاموشش می‌کند)" },
 ];
 
+/**
+ * کامپوننت React «CaptionModePicker»: انتخابگرِ حالتِ زیرنویس.
+ * ورودی‌ها (props): value، onChange، testId=.
+ * خروجی: JSX.
+ */
 export default function CaptionModePicker({ value, onChange, testId = "caption-mode" }: { value: CaptionMode; onChange: (m: CaptionMode) => void; testId?: string }) {
   return (
     <label className="flex flex-wrap items-center gap-2 text-sm" style={{ color: "var(--text-2)" }}>

@@ -1,3 +1,11 @@
+/**
+ * برنامهٔ صحنه‌ها و انتخابگرِ قطعه.
+ * نمادهای اصلی: ComponentPicker()، default ScenePlan().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/content/motion/api.ts،
+ * features/content/motion/FieldsForm.tsx، features/brandchar/api.ts.
+ * استفاده می‌شود در: features/content/motion/MotionStudioPage.tsx.
+ */
+
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 
@@ -10,6 +18,10 @@ import { bcApi } from "../../brandchar/api";
 const SWATCHES = ["#e63946", "#f77f00", "#ffbe0b", "#2a9d5c", "#126f85", "#1d6fd1", "#7b2cbf", "#ef476f"];
 const SCENE_KEYS_PLAIN = new Set(["type", "duration", "enter", "exit", "ease", "spring", "emphasis", "camera", "transition", "tokens", "overlays", "narration", "cues", "sfx"]);
 
+/**
+ * ورودی‌های (props) کامپوننت «SWATCHES».
+ * فیلدها (8): scenes، onChange، lib، sources، onUpload?، maxScenes، brandColors، findings?.
+ */
 type Props = {
   scenes: Scene[];
   onChange: (s: Scene[]) => void;
@@ -21,6 +33,12 @@ type Props = {
   findings?: Record<number, { severity: "error" | "warn" | "info"; message: string }[]>;
 };
 
+/**
+ * کامپوننت React «Thumb»: بندانگشتی.
+ * ورودی‌ها (props): cid، label، size=.
+ * هوک‌ها: useState×1.
+ * خروجی: JSX.
+ */
 function Thumb({ cid, label, size = 56 }: { cid: string; label: string; size?: number }) {
   const [bad, setBad] = useState(false);
   if (bad)
@@ -32,6 +50,12 @@ function Thumb({ cid, label, size = 56 }: { cid: string; label: string; size?: n
   return <img src={COMPONENT_THUMB(cid)} alt={label} loading="lazy" onError={() => setBad(true)} className="rounded-md object-cover" style={{ width: size, height: size * 1.4, border: "1px solid var(--line)" }} />;
 }
 
+/**
+ * کامپوننت React «ComponentPicker»: component انتخابگر.
+ * ورودی‌ها (props): lib، onPick، overlayOnly=، disabled.
+ * زیرکامپوننت‌ها: Thumb.
+ * خروجی: JSX.
+ */
 export function ComponentPicker({ lib, onPick, overlayOnly = false, disabled }: { lib: Library; onPick: (c: Comp) => void; overlayOnly?: boolean; disabled?: boolean }) {
   const groups = Object.entries(lib.groups);
   return (
@@ -67,6 +91,12 @@ export function ComponentPicker({ lib, onPick, overlayOnly = false, disabled }: 
   );
 }
 
+/**
+ * کامپوننت React «Pills»: قرص.
+ * ورودی‌ها (props): value، options، onChange، empty=.
+ * زیرکامپوننت‌ها: Select.
+ * خروجی: JSX.
+ */
 function Pills({ value, options, onChange, empty = "پیش‌فرضِ سبک" }: { value?: string; options: { id: string; name: string }[]; onChange: (v?: string) => void; empty?: string }) {
   return (
     <Select value={value ?? ""} onChange={(e) => onChange(e.target.value || undefined)}>
@@ -80,9 +110,21 @@ function Pills({ value, options, onChange, empty = "پیش‌فرضِ سبک" }:
   );
 }
 
+/**
+ * کامپوننت React «Overlays»: overlays.
+ * ورودی‌ها (props): sc، onChange، lib، sources، onUpload.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Badge، Select، Button، Icon، FieldsForm، Card، ComponentPicker.
+ * خروجی: JSX.
+ */
 function Overlays({ sc, onChange, lib, sources, onUpload }: { sc: Scene; onChange: (s: Scene) => void; lib: Library; sources: Source[]; onUpload?: (f: File) => void }) {
   const list = (Array.isArray(sc.overlays) ? sc.overlays : []) as Record<string, unknown>[];
   const [adding, setAdding] = useState(false);
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: next: Record<string, unknown>[].
+   * خروجی: نتیجهٔ onChange().
+   */
   const set = (next: Record<string, unknown>[]) => onChange({ ...sc, overlays: next.length ? next : undefined } as Scene);
   return (
     <div className="space-y-2">
@@ -148,7 +190,18 @@ function Overlays({ sc, onChange, lib, sources, onUpload }: { sc: Scene; onChang
   );
 }
 
+/**
+ * کامپوننت React «Motion»: حرکت.
+ * ورودی‌ها (props): sc، onChange، lib.
+ * زیرکامپوننت‌ها: Field، Select، Pills، Input.
+ * خروجی: JSX.
+ */
 function Motion({ sc, onChange, lib }: { sc: Scene; onChange: (s: Scene) => void; lib: Library }) {
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: k: string، v: unknown.
+   * خروجی: بدون مقدار.
+   */
   const set = (k: string, v: unknown) => {
     const next = { ...sc } as Record<string, unknown>;
     if (v === undefined || v === "") delete next[k];
@@ -225,12 +278,24 @@ function Motion({ sc, onChange, lib }: { sc: Scene; onChange: (s: Scene) => void
   );
 }
 
+/**
+ * کامپوننت React «SceneCard»: کارتِ صحنه.
+ * ورودی‌ها (props): sc، i، n، props، onChange، onMove، onDup، onDel.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Card، Thumb، Select، Button، Icon، FieldsForm، Motion، Field و 2 مورد دیگر.
+ * خروجی: JSX.
+ */
 function SceneCard({ sc, i, n, props, onChange, onMove, onDup, onDel }: { sc: Scene; i: number; n: number; props: Props; onChange: (s: Scene) => void; onMove: (d: number) => void; onDup: () => void; onDel: () => void }) {
   const { lib, sources, onUpload } = props;
   const comp = lib.components.find((c) => c.id === sc.type);
   const [more, setMore] = useState(false);
   const tokens = (sc.tokens ?? {}) as { accent?: string; font_scale?: number; calm?: boolean };
   const fs = tokens.font_scale ?? 1;
+  /**
+   * تابع «setTok»: تنظیمِ tok.
+   * ورودی: k: string، v: unknown.
+   * خروجی: بدون مقدار.
+   */
   const setTok = (k: string, v: unknown) => {
     const t = { ...tokens, [k]: v } as Record<string, unknown>;
     if (v === undefined) delete t[k];
@@ -358,10 +423,22 @@ function SceneCard({ sc, i, n, props, onChange, onMove, onDup, onDel }: { sc: Sc
   );
 }
 
+/**
+ * کامپوننت React «ScenePlan»: برنامهٔ صحنه.
+ * ورودی‌ها (props): scenes، onChange، lib، sources، onUpload?، maxScenes، brandColors، findings?.
+ * هوک‌ها: useState×1؛ هوک‌های دیگر: useParams.
+ * زیرکامپوننت‌ها: SceneCard، Card، Button، Icon، ComponentPicker.
+ * خروجی: JSX.
+ */
 export default function ScenePlan(props: Props) {
   const { scenes, onChange, lib } = props;
   const { id: storeId = "" } = useParams<{ id: string }>();
   const [picking, setPicking] = useState(false);
+  /**
+   * تابع «move»: جابه‌جایی.
+   * ورودی: i: number، d: number.
+   * خروجی: بدون مقدار.
+   */
   const move = (i: number, d: number) => {
     const j = i + d;
     if (j < 0 || j >= scenes.length) return;

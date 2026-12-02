@@ -1,3 +1,12 @@
+/**
+ * خطِ زمانِ ویرایشگرِ آزاد (نماها، کلیدها).
+ * نمادهای اصلی: type DropTarget، default SceneTimeline().
+ * وابسته به: features/tools/up3d/api.ts، features/tools/up3d/editor/model.ts،
+ * features/tools/up3d/types.ts، features/tools/up3d/scene/clock.ts،
+ * features/tools/up3d/scene/model.ts و 1 فایل دیگر.
+ * استفاده می‌شود در: features/tools/up3d/scene/SceneEditorPage.tsx.
+ */
+
 import { DragEvent, PointerEvent as RPE, useRef, useState } from "react";
 
 import { fa, label } from "../api";
@@ -6,6 +15,12 @@ import type { Catalog, Issue, Item, KeyFrame, SceneDoc } from "../types";
 import type { Clock } from "./clock";
 import { useClockPlaying, useClockTime } from "./clock";
 
+/**
+ * کامپوننت React «TimeText»: متنِ زمان.
+ * ورودی‌ها (props): clock، total.
+ * هوک‌های دیگر: useClockTime.
+ * خروجی: JSX.
+ */
 function TimeText({ clock, total }: { clock: Clock; total: number }) {
   const t = useClockTime(clock);
   return (
@@ -15,6 +30,12 @@ function TimeText({ clock, total }: { clock: Clock; total: number }) {
   );
 }
 
+/**
+ * کامپوننت React «PlayheadLine»: خطِ نشانگر پخش.
+ * ورودی‌ها (props): clock، zoom، offset.
+ * هوک‌های دیگر: useClockTime.
+ * خروجی: JSX.
+ */
 function PlayheadLine({ clock, zoom, offset }: { clock: Clock; zoom: number; offset: number }) {
   const t = useClockTime(clock);
   return <div className="u3e-playhead" style={{ left: offset + t * zoom }} />;
@@ -34,6 +55,9 @@ type Row =
   | { kind: "keys"; ref: ObjRef; label: string }
   | { kind: "speech"; label: string };
 
+/**
+ * نوع «DropTarget» = { row: "shots" } | { row: "actions"; actor: string }.
+ */
 export type DropTarget = { row: "shots" } | { row: "actions"; actor: string };
 
 type BlockDrag = { list: "actions" | "shots"; id: string; x0: number; s0: number; d0: number; mode: "move" | "start" | "end"; moved: boolean; start: number; duration: number };
@@ -42,6 +66,14 @@ type KeyDrag = { ref: ObjRef; t0: number; x0: number; t: number; moved: boolean 
 const LABEL_W = 132;
 const SNAP = 0.05;
 
+/**
+ * کامپوننت React «SceneTimeline»: خط زمانِ صحنه.
+ * ورودی‌ها (props): cat، doc، clock، sel، issues، onSelect، onMoveBlock، onMoveKey، onDropAsset،
+ * onAddKey و 1 مورد دیگر.
+ * هوک‌ها: useState×3، useRef×3؛ هوک‌های دیگر: useClockPlaying.
+ * زیرکامپوننت‌ها: TimeText، PlayheadLine.
+ * خروجی: JSX.
+ */
 export default function SceneTimeline({
   cat,
   doc,
@@ -79,6 +111,11 @@ export default function SceneTimeline({
   const ticks: number[] = [];
   for (let x = 0; x <= total + 1e-6; x += step) ticks.push(Math.round(x * 10) / 10);
   const errs = new Set(issues.filter((i) => i.level === "error").map((i) => i.path));
+  /**
+   * تابع «snap»: چسباندن.
+   * ورودی: v: number.
+   * خروجی: number.
+   */
   const snap = (v: number) => Math.round(v / SNAP) * SNAP;
 
   const rows: Row[] = [{ kind: "shots", label: "🎬 نماها" }];
@@ -93,6 +130,11 @@ export default function SceneTimeline({
   }
   if (doc.speech.length) rows.push({ kind: "speech", label: "🗣 گفتار" });
 
+  /**
+   * تابع «timeAt»: at زمان.
+   * ورودی: el: HTMLElement، clientX: number.
+   * خروجی: نتیجهٔ Math.max().
+   */
   const timeAt = (el: HTMLElement, clientX: number) => {
     const r = el.getBoundingClientRect();
     return Math.max(0, Math.min(total, (clientX - r.left) / zoom));
@@ -109,6 +151,12 @@ export default function SceneTimeline({
     bref.current = d;
     e.currentTarget.setPointerCapture(e.pointerId);
   };
+  /**
+   * تابع «blockMove»: جابه‌جاییِ بلوک.
+   * ورودی: e: RPE<HTMLDivElement>.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setBdrag.
+   */
   const blockMove = (e: RPE<HTMLDivElement>) => {
     const d = bref.current;
     if (!d) return;
@@ -125,6 +173,11 @@ export default function SceneTimeline({
     }
     setBdrag({ ...d });
   };
+  /**
+   * تابع «blockUp»: up بلوک.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setBdrag.
+   */
   const blockUp = () => {
     const d = bref.current;
     bref.current = null;
@@ -141,6 +194,12 @@ export default function SceneTimeline({
     kref.current = { ref, t0: k.t, x0: e.clientX, t: k.t, moved: false };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
+  /**
+   * تابع «keyMove»: جابه‌جاییِ کلید.
+   * ورودی: e: RPE<HTMLSpanElement>.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setKdrag.
+   */
   const keyMove = (e: RPE<HTMLSpanElement>) => {
     const d = kref.current;
     if (!d) return;
@@ -150,6 +209,11 @@ export default function SceneTimeline({
     d.t = Math.max(0, Math.min(total, snap(d.t0 + dx / zoom)));
     setKdrag({ ...d });
   };
+  /**
+   * تابع «keyUp»: up کلید.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setKdrag.
+   */
   const keyUp = () => {
     const d = kref.current;
     kref.current = null;
@@ -168,21 +232,41 @@ export default function SceneTimeline({
       /* نامعتبر */
     }
   };
+  /**
+   * تابع «over»: over.
+   * ورودی: e: DragEvent<HTMLDivElement>.
+   * خروجی: بدون مقدار.
+   */
   const over = (e: DragEvent<HTMLDivElement>) => {
     if (e.dataTransfer.types.includes(DND_TYPE)) e.preventDefault();
   };
 
   // ── زمان (خط‌کش)
   const scrubRef = useRef(false);
+  /**
+   * تابع «rulerDown»: ruler down.
+   * ورودی: e: RPE<HTMLDivElement>.
+   * خروجی: بدون مقدار.
+   */
   const rulerDown = (e: RPE<HTMLDivElement>) => {
     scrubRef.current = true;
     e.currentTarget.setPointerCapture(e.pointerId);
     clock.set(Math.round(timeAt(e.currentTarget, e.clientX) * 100) / 100);
   };
+  /**
+   * تابع «rulerMove»: ruler جابه‌جایی.
+   * ورودی: e: RPE<HTMLDivElement>.
+   * خروجی: بدون مقدار.
+   */
   const rulerMove = (e: RPE<HTMLDivElement>) => {
     if (scrubRef.current) clock.set(Math.round(timeAt(e.currentTarget, e.clientX) * 100) / 100);
   };
 
+  /**
+   * تابع «block»: بلوک.
+   * ورودی: list: "actions" | "shots"، it: Item، i: number، text: string، extraCls = "".
+   * خروجی: JSX.
+   */
   const block = (list: "actions" | "shots", it: Item, i: number, text: string, extraCls = "") => {
     const id = it.id || `${list}-${i}`;
     const drag = bdrag && bdrag.list === list && bdrag.id === it.id ? bdrag : null;

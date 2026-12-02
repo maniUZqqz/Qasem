@@ -1,3 +1,10 @@
+/**
+ * «صفِ تولید»: همهٔ کارهای هوش مصنوعیِ فروشگاه در یک جا با لغو/تلاشِ دوباره.
+ * نمادهای اصلی: default ProductionQueuePage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/charts.tsx، components/ui.tsx، types.ts.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -45,6 +52,11 @@ const TYPE_LABEL: Record<string, { label: string; icon: IconName }> = {
   video_edit: { label: "تدوین", icon: "settings" },
 };
 
+/**
+ * تابع «describe»: توصیف.
+ * ورودی: type: string.
+ * خروجی: مقدارِ TYPE_LABEL[type] یا شیء {label, icon}.
+ */
 const describe = (type: string) => TYPE_LABEL[type] ?? { label: type, icon: "cpu" as IconName };
 
 const TONE: Record<JobState, "info" | "ok" | "bad" | "warn" | "brand" | "neutral"> = {
@@ -72,6 +84,11 @@ const ACTIVE: JobState[] = [
 /** حالت‌هایی که تا کسی جواب ندهد هیچ اتفاقی نمی‌افتد. */
 const AWAITING_HUMAN: JobState[] = ["PREVIEW", "WAITING_APPROVAL"];
 
+/**
+ * تابع «when»: when.
+ * ورودی: iso: string.
+ * خروجی: نتیجهٔ new Date(iso).toLocaleString().
+ */
 const when = (iso: string) =>
   new Date(iso).toLocaleString("fa-IR", {
     month: "short",
@@ -80,6 +97,14 @@ const when = (iso: string) =>
     minute: "2-digit",
   });
 
+/**
+ * کامپوننت React «ProductionQueuePage»: production صفحهٔ صف.
+ * بدونِ props.
+ * هوک‌ها: useState×4، useCallback×1، useEffect×2؛ هوک‌های دیگر: useParams.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Card، Icon، Badge، Button، Link، Alert و 3 مورد دیگر.
+ * اثر جانبی: فراخوانی POST /jobs/{…}/cancel/، POST /jobs/{…}/retry/؛ زمان‌بندی (setInterval).
+ * خروجی: JSX.
+ */
 export default function ProductionQueuePage() {
   const { id: storeId } = useParams<{ id: string }>();
   const [jobs, setJobs] = useState<Job[] | null>(null);
@@ -87,6 +112,12 @@ export default function ProductionQueuePage() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setJobs، setError.
+   * وابسته به: [storeId].
+   */
   const load = useCallback(async () => {
     try {
       setJobs(await fetchAllPages<Job>(`/jobs/?store=${storeId}`));
@@ -110,6 +141,12 @@ export default function ProductionQueuePage() {
     return () => clearInterval(timer);
   }, [active.length, load]);
 
+  /**
+   * تابع «cancel»: لغو.
+   * ورودی: jobId: number.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /jobs/{…}/cancel/؛ تغییر state: setBusyId، setError.
+   */
   const cancel = async (jobId: number) => {
     setBusyId(jobId);
     try {
@@ -154,6 +191,11 @@ export default function ProductionQueuePage() {
     .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
     .slice(0, 40);
 
+  /**
+   * تابع «row»: ردیف.
+   * ورودی: job: Job.
+   * خروجی: JSX.
+   */
   const row = (job: Job) => {
     const { label, icon } = describe(job.type);
     const pct =

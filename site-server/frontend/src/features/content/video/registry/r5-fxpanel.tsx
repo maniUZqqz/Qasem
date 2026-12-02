@@ -1,3 +1,12 @@
+/**
+ * ابزارهای قطعه: کلیدِ روشنایی (Luma key)، اصلاحِ لنز، نقطهٔ لنگر.
+ * نمادهای اصلی: ClipFxPanel().
+ * وابسته به: components/ui.tsx، features/content/video/manual/model.ts،
+ * features/content/video/manual/r6ops.ts، features/content/video/manual/r5fx.ts،
+ * features/content/video/registry/types.ts.
+ * استفاده می‌شود در: features/content/video/registry/r4-panels.tsx.
+ */
+
 import { useState } from "react";
 
 import { fa } from "../../../../components/ui";
@@ -8,6 +17,11 @@ import type { PanelProps } from "./types";
 
 type Section = "luma" | "lens" | "anchor" | "matte" | "denoise" | "frames" | "interpret";
 
+/**
+ * کامپوننت React «Slider»: لغزنده.
+ * ورودی‌ها (props): label، value، min، max، step، onLive، onCommit، testId، hint.
+ * خروجی: JSX.
+ */
 function Slider({ label, value, min, max, step, onLive, onCommit, testId, hint }: {
   label: string; value: number; min: number; max: number; step: number; onLive: (v: number) => void; onCommit: (v: number) => void; testId: string; hint?: string;
 }) {
@@ -36,6 +50,12 @@ export function ClipFxPanel({ api, props }: PanelProps) {
   const native = api.media[clip.ref]?.fps ?? 0;
   const interp = clip.interpret ?? {};
   const slowed = isSlowed(clip);
+  /**
+   * تابع «tab»: تب.
+   * ورودی: k: Section، t: string.
+   * خروجی: JSX.
+   * اثر جانبی: تغییر state: setOpen.
+   */
   const tab = (k: Section, t: string) => (
     <button key={k} type="button" role="tab" aria-selected={open === k} className={`ws-chip ${open === k ? "is-on" : ""}`} onClick={() => setOpen(k)} data-testid={`fx-tab-${k}`}>{t}</button>
   );

@@ -1,3 +1,11 @@
+/**
+ * فهرستِ ابزارهای رایگان.
+ * نمادهای اصلی: generateStaticParams()، generateMetadata()، default Tools().
+ * وابسته به: components/JsonLd.tsx، components/SectionHead.tsx، lib/site.ts، lib/dict.ts،
+ * lib/i18n.ts و 2 فایل دیگر.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,8 +18,16 @@ import { alternatesFor, isLocale, localePath, LOCALES, type Locale } from "@/lib
 import { breadcrumbs } from "@/lib/seo";
 import { toolsFor } from "@/lib/tools/meta";
 
+/**
+ * ورودی‌های (props) کامپوننت «COPY».
+ * فیلدها (1): params.
+ */
 type Props = { params: Promise<{ locale: string }> };
 
+/**
+ * تابع «generateStaticParams»: تولیدِ پارامترِ ایستا.
+ * خروجی: نتیجهٔ LOCALES.map().
+ */
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
 }
@@ -43,6 +59,11 @@ const COPY = {
   },
 } as const;
 
+/**
+ * تابع «generateMetadata»: تولیدِ فراداده.
+ * ورودی: {params}: Props.
+ * خروجی: Promise ⇐ Promise<Metadata>.
+ */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
@@ -53,6 +74,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/**
+ * کامپوننت React «Tools»: ابزار.
+ * ورودی‌ها (props): params.
+ * زیرکامپوننت‌ها: JsonLd، SectionHead، Link.
+ * خروجی: JSX.
+ */
 export default async function Tools({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();

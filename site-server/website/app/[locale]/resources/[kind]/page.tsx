@@ -1,3 +1,11 @@
+/**
+ * چهار بخشِ «منابع» (راهنما، قالب، …) به‌عنوان نشانیِ جدا (§19).
+ * نمادهای اصلی: generateStaticParams()، generateMetadata()، default ResourceKind().
+ * وابسته به: components/JsonLd.tsx، components/SectionHead.tsx، lib/i18n.ts، lib/proof.ts،
+ * lib/seo.ts و 1 فایل دیگر.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,6 +17,10 @@ import { getResources, RESOURCE_KINDS } from "@/lib/proof";
 import { breadcrumbs } from "@/lib/seo";
 import { COPY } from "../copy";
 
+/**
+ * ورودی‌های (props) کامپوننت «ResourceKind».
+ * فیلدها (1): params.
+ */
 type Props = { params: Promise<{ locale: string; kind: string }> };
 
 /**
@@ -25,6 +37,11 @@ export async function generateStaticParams() {
   return LOCALES.flatMap((locale) => filled.map((kind) => ({ locale, kind })));
 }
 
+/**
+ * تابع «generateMetadata»: تولیدِ فراداده.
+ * ورودی: {params}: Props.
+ * خروجی: Promise ⇐ Promise<Metadata>.
+ */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, kind } = await params;
   if (!isLocale(locale) || !RESOURCE_KINDS.includes(kind)) return {};
@@ -36,6 +53,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/**
+ * کامپوننت React «ResourceKind»: نوعِ منبع.
+ * ورودی‌ها (props): params.
+ * زیرکامپوننت‌ها: JsonLd، SectionHead، Link.
+ * خروجی: JSX.
+ */
 export default async function ResourceKind({ params }: Props) {
   const { locale, kind } = await params;
   if (!isLocale(locale) || !RESOURCE_KINDS.includes(kind)) notFound();

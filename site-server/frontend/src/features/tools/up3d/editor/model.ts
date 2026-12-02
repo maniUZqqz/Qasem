@@ -1,3 +1,12 @@
+/**
+ * مدلِ ویرایشگر: شیارها، برچسب‌های فارسی، ساختِ قطعهٔ تازه و تولیدِ کد از سند.
+ * نمادهای اصلی: TRACKS، EXPRS، OVT، MOVES_FA، CAT_FA، type Sel، byId()، trackName()، ….
+ * وابسته به: features/tools/up3d/api.ts، features/tools/up3d/types.ts.
+ * استفاده می‌شود در: features/tools/up3d/ProjectPage.tsx،
+ * features/tools/up3d/editor/BottomPanels.tsx، features/tools/up3d/editor/Inspector.tsx،
+ * features/tools/up3d/editor/QualityPanel.tsx و 9 فایل دیگر.
+ */
+
 import { label } from "../api";
 import type { Catalog, Item, Motion, SceneDoc, Shot, Track } from "../types";
 
@@ -15,6 +24,10 @@ export const TRACKS: { id: Track; name: string }[] = [
   { id: "overlays", name: "نوشته" },
 ];
 
+/**
+ * ثابت «EXPRS»: exprs.
+ * کلیدها: neutral، smile، big_smile، warm، surprised، thinking، confident، wink.
+ */
 export const EXPRS: Record<string, string> = {
   neutral: "خنثی",
   smile: "لبخند",
@@ -26,6 +39,10 @@ export const EXPRS: Record<string, string> = {
   wink: "چشمک",
 };
 
+/**
+ * ثابت «OVT»: ovt.
+ * کلیدها: title، subtitle، cta، price، badge.
+ */
 export const OVT: Record<string, string> = {
   title: "عنوان",
   subtitle: "زیرنویس",
@@ -34,6 +51,11 @@ export const OVT: Record<string, string> = {
   badge: "نشان",
 };
 
+/**
+ * ثابت «MOVES_FA»: فارسیِ moves.
+ * کلیدها: static، push_in، pull_out، orbit_left، orbit_right، crane_up، crane_down، handheld،
+ * rack_focus، slide_left و 9 مورد دیگر.
+ */
 export const MOVES_FA: Record<string, string> = {
   static: "ثابت",
   push_in: "نزدیک‌شدن",
@@ -56,15 +78,32 @@ export const MOVES_FA: Record<string, string> = {
   drift: "رانشِ آرام",
 };
 
+/**
+ * ثابت «CAT_FA»: cat فارسی.
+ * کلیدها: base، gesture، interaction، face.
+ */
 export const CAT_FA: Record<string, string> = { base: "پایه", gesture: "ژست", interaction: "تعامل با محصول", face: "سر و چهره (لایه)" };
 
+/**
+ * نوع «Sel» = { track: Track; idx: number } | null.
+ */
 export type Sel = { track: Track; idx: number } | null;
 
+/**
+ * تابع «byId»: شناسهٔ by.
+ * ورودی: cat: Catalog، kind: K، id: string | undefined | null.
+ * خروجی: Catalog[K][number] | undefined.
+ */
 export function byId<K extends keyof Catalog>(cat: Catalog, kind: K, id: string | undefined | null): Catalog[K][number] | undefined {
   if (!id) return undefined;
   return (cat[kind] as Catalog[K][number][]).find((a) => a.id === id);
 }
 
+/**
+ * تابع «trackName»: ردیابیِ نام.
+ * ورودی: t: Track.
+ * خروجی: string.
+ */
 export function trackName(t: Track): string {
   return TRACKS.find((x) => x.id === t)?.name ?? t;
 }
@@ -87,10 +126,20 @@ export function itemLabel(cat: Catalog, track: Track, it: Item): string {
   return it.id || "";
 }
 
+/**
+ * تابع «speechSeconds»: ثانیهٔ گفتار.
+ * ورودی: text: string.
+ * خروجی: number.
+ */
 export function speechSeconds(text: string): number {
   return Math.max(1, text.length / 13 + 0.4);
 }
 
+/**
+ * تابع «docDuration»: مدتِ سند.
+ * ورودی: doc: SceneDoc.
+ * خروجی: number.
+ */
 export function docDuration(doc: SceneDoc): number {
   return Number(doc.output.duration) || 10;
 }
@@ -117,6 +166,11 @@ export function newItem(cat: Catalog, doc: SceneDoc, track: Track, t: number): I
   }
 }
 
+/**
+ * تابع «sortTrack»: مرتب‌سازیِ ترک.
+ * ورودی: items: Item[].
+ * خروجی: بدون مقدار.
+ */
 export function sortTrack(items: Item[]) {
   items.sort((a, b) => a.start - b.start);
 }
@@ -130,18 +184,38 @@ export function selFromPath(path: string): Sel {
   return { track, idx: Number(m[2]) };
 }
 
+/**
+ * تابع «motionOf»: حرکت.
+ * ورودی: cat: Catalog، it: Item.
+ * خروجی: Motion | undefined.
+ */
 export function motionOf(cat: Catalog, it: Item): Motion | undefined {
   return byId(cat, "motion", it.motion);
 }
 
+/**
+ * تابع «shotOf»: نما.
+ * ورودی: cat: Catalog، it: Item.
+ * خروجی: Shot | undefined.
+ */
 export function shotOf(cat: Catalog, it: Item): Shot | undefined {
   return byId(cat, "shot", it.shot);
 }
 
 // ───────────────────────── تولیدِ کد
 
+/**
+ * تابع «q»: q.
+ * ورودی: s: unknown.
+ * خروجی: نتیجهٔ JSON.stringify().
+ */
 const q = (s: unknown) => JSON.stringify(s ?? "");
 
+/**
+ * تابع «pythonCode»: python کد.
+ * ورودی: doc: SceneDoc، origin: string.
+ * خروجی: string.
+ */
 export function pythonCode(doc: SceneDoc, origin: string): string {
   let py = `# python -m pip install -e <UP3D_ROOT>  (یا PYTHONPATH=<UP3D_ROOT>)\nfrom up3d.sdk import Scene\n\n`;
   py += `s = (Scene(${q(doc.meta?.title || "")}, duration=${doc.output.duration}, aspect=${q(doc.output.aspect)})\n`;
@@ -171,6 +245,11 @@ export function pythonCode(doc: SceneDoc, origin: string): string {
   return py;
 }
 
+/**
+ * تابع «curlCode»: curl کد.
+ * ورودی: pid: number | string، origin: string.
+ * خروجی: string.
+ */
 export function curlCode(pid: number | string, origin: string): string {
   const base = `${origin}/api/v1/up3d`;
   const H = `-H "Authorization: Token $TOKEN"`;

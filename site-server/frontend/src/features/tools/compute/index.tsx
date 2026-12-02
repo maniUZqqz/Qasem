@@ -1,3 +1,13 @@
+/**
+ * صفحهٔ «سرورهای پردازش» (GPU بی‌IP ثابت): فهرست و وضعیتِ نودها، ثبتِ سرورِ تازه، تنظیمات، دستورها و
+ * مدل‌ها.
+ * نمادهای اصلی: default ComputePage().
+ * وابسته به: api/client.ts، features/audio/NodeAudioCard.tsx،
+ * features/tools/compute/DownloadSchedule.tsx، features/tools/compute/ModelsPage.tsx،
+ * features/tools/compute/NodeCommands.tsx و 4 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -193,6 +203,12 @@ const ABAGRAM_PROBLEM: Record<string, string> = {
   cooldown: "آباگرام: مکثِ اینستاگرام",
 };
 
+/**
+ * کامپوننت React «AbagramBadge»: abagram نشان.
+ * ورودی‌ها (props): caps.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 function AbagramBadge({ caps }: { caps?: Record<string, unknown> }) {
   const rep = caps?.abagram as
     | { ready?: boolean; problem?: string | null; step?: string; error?: string; account?: string; url?: string }
@@ -254,6 +270,11 @@ const WAN_PROFILES: PresetProfile[] = [
   { id: "wan22-480p-long", label: "طولانی‌تر — ۳۳ فریم (حدود ۲ ثانیه)، حافظه و زمانِ بیشتر", controls: { width: 832, height: 480, length: 33, steps: 8, seed: -1 } },
 ];
 
+/**
+ * تابع «IMAGE_FILE»: فایلِ تصویر.
+ * ورودی: hint: string.
+ * خروجی: PresetFile.
+ */
 const IMAGE_FILE = (hint: string): PresetFile => ({ field: "image", label: "عکسِ ورودی (الزامی)", accept: "image/*", hint });
 
 const PRESETS: Preset[] = [
@@ -411,6 +432,11 @@ const ROUTE_ROWS: { cap: string; label: string; icon: IconName }[] = [
   { cap: "VISION", label: "بینایی", icon: "search" },
 ];
 
+/**
+ * تابع «ago»: پیش.
+ * ورودی: iso: string | null.
+ * خروجی: string.
+ */
 function ago(iso: string | null): string {
   if (!iso) return "هرگز";
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -419,10 +445,20 @@ function ago(iso: string | null): string {
   return `${fa(Math.round(s / 3600))} ساعت پیش`;
 }
 
+/**
+ * تابع «lastSeenText»: متنِ دیده‌شدهٔ آخرین.
+ * ورودی: n: Node.
+ * خروجی: string.
+ */
 function lastSeenText(n: Node): string {
   return n.last_seen ? `آخرین تماس ${ago(n.last_seen)}` : "هنوز تماسی نگرفته";
 }
 
+/**
+ * تابع «stateTone»: لحنِ وضعیت.
+ * ورودی: state: string.
+ * خروجی: Tone.
+ */
 function stateTone(state: string): Tone {
   if (state === "COMPLETED") return "ok";
   if (state === "FAILED") return "bad";
@@ -431,6 +467,11 @@ function stateTone(state: string): Tone {
   return "info";
 }
 
+/**
+ * تابع «levelTone»: لحنِ سطح.
+ * ورودی: level: string.
+ * خروجی: Tone.
+ */
 function levelTone(level: string): Tone {
   const l = (level || "").toUpperCase();
   if (l === "ERROR" || l === "CRITICAL" || l === "FATAL") return "bad";
@@ -473,6 +514,12 @@ function apiPath(url: string): string {
   return url.replace(/^\/api\/v1/, "");
 }
 
+/**
+ * تابع «downloadBlob»: دانلودِ Blob.
+ * ورودی: url: string، filename: string.
+ * خروجی: Promise.
+ * اثر جانبی: فراخوانی GET (نشانی پویا)؛ ساخت blob URL؛ دسترسی به DOM؛ زمان‌بندی (setTimeout).
+ */
 async function downloadBlob(url: string, filename: string) {
   const { data } = await api.get<Blob>(apiPath(url), { responseType: "blob" });
   const href = URL.createObjectURL(data);
@@ -486,6 +533,16 @@ async function downloadBlob(url: string, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(href), 4000);
 }
 
+/**
+ * کامپوننت React «ComputePage»: محاسبهٔ صفحه.
+ * بدونِ props.
+ * هوک‌ها: useState×12، useCallback×3، useEffect×2.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، PageHeader، Link، Card، Badge، Alert، EnrollCard و 18 مورد
+ * دیگر.
+ * اثر جانبی: فراخوانی GET /compute/settings/، GET /compute/nodes/، GET /compute/jobs/?limit=40 و 4
+ * مورد دیگر؛ زمان‌بندی (setInterval).
+ * خروجی: JSX.
+ */
 export default function ComputePage() {
   const [nodes, setNodes] = useState<Node[] | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -502,6 +559,12 @@ export default function ComputePage() {
   const [settings, setSettings] = useState<RouteSettings | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «loadSettings»: بارگذاریِ تنظیمات.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /compute/settings/؛ تغییر state: setSettings، setSettingsError.
+   * وابسته به: [].
+   */
   const loadSettings = useCallback(async () => {
     try {
       const { data } = await api.get<RouteSettings>("/compute/settings/");
@@ -518,6 +581,13 @@ export default function ComputePage() {
     return () => window.clearInterval(t);
   }, [loadSettings]);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /compute/nodes/، GET /compute/jobs/?limit=40؛ تغییر state: setNodes،
+   * setJobs، setSummary، setError.
+   * وابسته به: [].
+   */
   const load = useCallback(async () => {
     try {
       const [n, j] = await Promise.all([
@@ -539,6 +609,12 @@ export default function ComputePage() {
     return () => window.clearInterval(t);
   }, [load]);
 
+  /**
+   * تابع «addNode»: افزودنِ نود.
+   * ورودی: e: React.FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/nodes/؛ تغییر state: setNewName، setError.
+   */
   const addNode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
@@ -556,6 +632,12 @@ export default function ComputePage() {
     setNodes((prev) => (prev ? prev.map((x) => (x.id === data.id ? { ...x, ...data } : x)) : prev));
   }, []);
 
+  /**
+   * تابع «nodeAction»: اقدامِ نود.
+   * ورودی: node: Node، action: "toggle" | "rotate" | "delete".
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/nodes/{…}/؛ تغییر state: setOpenLog، setOpenServices، setError.
+   */
   const nodeAction = async (node: Node, action: "toggle" | "rotate" | "delete") => {
     if (action === "delete" && !window.confirm(`سرورِ «${node.name}» حذف شود؟`)) return;
     try {
@@ -570,6 +652,12 @@ export default function ComputePage() {
 
   /** «به‌روزرسانی» ِ یک سرور: کارِ node.update در صفِ همان سرور؛ وقتی بی‌کار شد کدِ تازه را می‌گیرد و دوباره روشن می‌شود */
   const [updateAsked, setUpdateAsked] = useState<Record<number, string>>({});
+  /**
+   * تابع «updateNode»: به‌روزرسانیِ نود.
+   * ورودی: node: Node.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/nodes/{…}/update/؛ تغییر state: setUpdateAsked، setError.
+   */
   const updateNode = async (node: Node) => {
     try {
       await api.post(`/compute/nodes/${node.id}/update/`);
@@ -582,6 +670,12 @@ export default function ComputePage() {
     }
   };
 
+  /**
+   * تابع «cancelJob»: لغوی کار.
+   * ورودی: job: Job.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE /compute/jobs/{…}/؛ تغییر state: setError.
+   */
   const cancelJob = async (job: Job) => {
     try {
       await api.delete(`/compute/jobs/${job.uid}/`);
@@ -709,10 +803,25 @@ export default function ComputePage() {
             {nodes.map((n) => {
               const introduced = Boolean(n.agent || n.hostname || n.gpu);
               const logOpen = openLog === n.id;
+              /**
+               * تابع «toggleLog»: تغییر وضعیتِ log.
+               * خروجی: نتیجهٔ setOpenLog().
+               * اثر جانبی: تغییر state: setOpenLog.
+               */
               const toggleLog = () => setOpenLog(logOpen ? null : n.id);
               const servicesOpen = openServices === n.id;
+              /**
+               * تابع «toggleServices»: تغییر وضعیتِ services.
+               * خروجی: نتیجهٔ setOpenServices().
+               * اثر جانبی: تغییر state: setOpenServices.
+               */
               const toggleServices = () => setOpenServices(servicesOpen ? null : n.id);
               const remoteOpen = openRemote === n.id;
+              /**
+               * تابع «toggleRemote»: تغییر وضعیتِ remote.
+               * خروجی: نتیجهٔ setOpenRemote().
+               * اثر جانبی: تغییر state: setOpenRemote.
+               */
               const toggleRemote = () => setOpenRemote(remoteOpen ? null : n.id);
               return (
                 <Fragment key={n.id}>
@@ -931,6 +1040,13 @@ function NodeLogs({ node, onClose, onCleared }: { node: Node; onClose: () => voi
     };
   }, []);
 
+  /**
+   * تابعِ پایدار (useCallback) «fetchLogs»: واکشیِ لاگ.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /compute/nodes/{…}/logs/?limit=100؛ تغییر state: setBusy، setLines،
+   * setErr.
+   * وابسته به: [node.id].
+   */
   const fetchLogs = useCallback(async () => {
     setBusy(true);
     try {
@@ -949,6 +1065,11 @@ function NodeLogs({ node, onClose, onCleared }: { node: Node; onClose: () => voi
     void fetchLogs();
   }, [fetchLogs]);
 
+  /**
+   * تابع «clear»: پاک‌سازی.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE /compute/nodes/{…}/logs/؛ تغییر state: setBusy، setLines، setErr.
+   */
   const clear = async () => {
     if (!window.confirm(`لاگِ سرورِ «${node.name}» پاک شود؟`)) return;
     setBusy(true);
@@ -1057,6 +1178,12 @@ function NodeServices({
     return () => window.clearTimeout(t);
   }, [sentAt]);
 
+  /**
+   * تابع «send»: ارسال.
+   * ورودی: body: { services?: Partial<Record<Manag….
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/nodes/{…}/desired/؛ تغییر state: setBusy، setSentAt.
+   */
   const send = async (body: { services?: Partial<Record<ManagedKey, boolean | null>>; auto_switch?: boolean }) => {
     setBusy(true);
     try {
@@ -1297,6 +1424,11 @@ function EnrollCard({
   const key = settings?.enroll_key ?? "";
   const pkg = settings?.package;
   const [dl, setDl] = useState(false);
+  /**
+   * تابع «downloadPackage»: دانلودِ بسته.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setDl، setErr.
+   */
   const downloadPackage = async () => {
     setDl(true);
     try {
@@ -1310,6 +1442,11 @@ function EnrollCard({
   };
   // Update.bat: یک فایلِ همگانی (بی توکن)؛ کنارِ START.bat هر پوشه‌ای بگذارید (حتی نسخهٔ ۴) و دو بار کلیک کنید
   const [dlBat, setDlBat] = useState(false);
+  /**
+   * تابع «downloadBat»: دانلودِ bat.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setDlBat، setErr.
+   */
   const downloadBat = async () => {
     setDlBat(true);
     try {
@@ -1322,6 +1459,11 @@ function EnrollCard({
     }
   };
 
+  /**
+   * تابع «copy»: رونوشت.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setCopied، setErr؛ خطا پرتاب می‌کند (throw).
+   */
   const copy = async () => {
     if (!key) return;
     try {
@@ -1336,6 +1478,11 @@ function EnrollCard({
     }
   };
 
+  /**
+   * تابع «rotate»: چرخش.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/settings/؛ تغییر state: setBusy، setCopied، setErr.
+   */
   const rotate = async () => {
     if (
       !window.confirm(
@@ -1464,6 +1611,12 @@ function RouteCard({
   const [saved, setSaved] = useState<string | null>(null);
   const alive = useRef(true);
 
+  /**
+   * تابعِ پایدار (useCallback) «loadStatus»: بارگذاریِ وضعیت.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /ai/status/؛ تغییر state: setStatus، setErr.
+   * وابسته به: [].
+   */
   const loadStatus = useCallback(async () => {
     try {
       const { data } = await api.get<AiStatus>("/ai/status/");
@@ -1486,6 +1639,10 @@ function RouteCard({
     };
   }, [loadStatus]);
 
+  /**
+   * تابع «load»: بارگذاری.
+   * خروجی: نتیجهٔ Promise.all().
+   */
   const load = () => Promise.all([loadStatus(), onRefresh()]);
 
   // پیامِ «ذخیره شد» چند ثانیه بعد خودش می‌رود
@@ -1495,6 +1652,12 @@ function RouteCard({
     return () => window.clearTimeout(t);
   }, [saved]);
 
+  /**
+   * تابع «choose»: انتخاب.
+   * ورودی: name: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/settings/؛ تغییر state: setSaving، setSaved، setErr.
+   */
   const choose = async (name: string) => {
     setSaving(true);
     setSaved(null);
@@ -1639,6 +1802,12 @@ function RouteCard({
   );
 }
 
+/**
+ * کامپوننت React «JobsTable»: جدولِ کار.
+ * ورودی‌ها (props): jobs، onCancel.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Table، Badge، OutputLink، Button.
+ * خروجی: JSX.
+ */
 function JobsTable({ jobs, onCancel }: { jobs: Job[]; onCancel: (j: Job) => void }) {
   return (
     <Card padded={false}>
@@ -1742,6 +1911,11 @@ function OutputLink({ output }: { output: Output }) {
   );
 }
 
+/**
+ * تابع «pretty»: pretty.
+ * ورودی: o: unknown.
+ * خروجی: string.
+ */
 function pretty(o: unknown): string {
   return JSON.stringify(o, null, 2);
 }
@@ -1796,6 +1970,11 @@ function listOf(n: Node, key: string): string[] {
 function availability(preset: Preset, nodes: Node[]): { tone: Tone; text: string } {
   const enabled = nodes.filter((n) => n.enabled);
   const online = enabled.filter((n) => n.online);
+  /**
+   * تابع «names»: names.
+   * ورودی: xs: Node[].
+   * خروجی: نتیجهٔ xs.map((n) => n.name).join().
+   */
   const names = (xs: Node[]) => xs.map((n) => n.name).join("، ");
   if (!preset.service) {
     return online.length
@@ -1833,6 +2012,12 @@ function SubmitCard({ nodes, onDone }: { nodes: Node[]; onDone: () => Promise<vo
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: Tone; text: string } | null>(null);
 
+  /**
+   * تابع «choosePreset»: انتخابِ پیش‌تنظیم.
+   * ورودی: id: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPresetId، setPayload، setFile، setMsg.
+   */
   const choosePreset = (id: string) => {
     const p = PRESETS.find((x) => x.id === id) ?? PRESETS[0];
     setPresetId(p.id);
@@ -1841,12 +2026,24 @@ function SubmitCard({ nodes, onDone }: { nodes: Node[]; onDone: () => Promise<vo
     setMsg(null);
   };
 
+  /**
+   * تابع «chooseProfile»: انتخابِ نمایه.
+   * ورودی: id: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPayload.
+   */
   const chooseProfile = (id: string) => {
     const prof = preset.profiles?.find((x) => x.id === id);
     if (!prof) return;
     setPayload((t) => patchPayload(t, preset.example, (o) => ({ ...o, profile: prof.id, controls: { ...prof.controls } })));
   };
 
+  /**
+   * تابع «chooseFile»: انتخابِ فایل.
+   * ورودی: f: File | null.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setFile، setPayload.
+   */
   const chooseFile = (f: File | null) => {
     setFile(f);
     if (f && preset.ollama && preset.file?.field === "image") {
@@ -1867,6 +2064,12 @@ function SubmitCard({ nodes, onDone }: { nodes: Node[]; onDone: () => Promise<vo
   const profileInList = Boolean(preset.profiles?.some((p) => p.id === currentProfile));
   const rows = Math.min(18, Math.max(5, payload.split("\n").length + 1));
 
+  /**
+   * تابع «submit»: ارسال.
+   * ورودی: e: React.FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/submit/؛ تغییر state: setMsg، setBusy.
+   */
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setMsg(null);

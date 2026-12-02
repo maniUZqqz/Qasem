@@ -1,3 +1,10 @@
+/**
+ * صفحهٔ «فراموشیِ رمز»: ارسالِ درخواستِ بازیابی (`/auth/password-reset/`).
+ * نمادهای اصلی: default ForgotPasswordPage().
+ * وابسته به: api/client.ts، components/ui.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -18,6 +25,12 @@ export default function ForgotPasswordPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  /**
+   * تابع «submit»: ارسال.
+   * ورودی: event: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /auth/password-reset/؛ تغییر state: setBusy، setError، setSent.
+   */
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);

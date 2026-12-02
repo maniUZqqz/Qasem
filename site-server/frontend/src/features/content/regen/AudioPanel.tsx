@@ -1,3 +1,11 @@
+/**
+ * صدای همان بازه: بماند/بی‌صدا/آرام‌تر/صدای تازه.
+ * نمادهای اصلی: type AudioForm، DEFAULT_AUDIO، specOf()، default AudioPanel().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/audio/api.ts،
+ * features/audio/Studios.tsx و 2 فایل دیگر.
+ * استفاده می‌شود در: features/content/regen/PieceRegenPage.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { errorMessage } from "../../../api/client";
@@ -8,13 +16,27 @@ import { MusicStudio, SfxStudio, SpeechStudio } from "../../audio/Studios";
 import { useAuthAudio } from "../../audio/useAuthAudio";
 import { AudioSpec, regenApi } from "./api";
 
+/**
+ * نوع «AudioForm» = Required<Omit<AudioSpec, "source">> & { source: string; sourceLabel: string;
+ * sourceSecond….
+ */
 export type AudioForm = Required<Omit<AudioSpec, "source">> & { source: string; sourceLabel: string; sourceSeconds: number };
 
+/**
+ * ثابت «DEFAULT_AUDIO»: صدای پیش‌فرض.
+ * کلیدها: op، gain_db، source، sourceLabel، sourceSeconds، offset، clip_gain_db، mix، bed_db،
+ * fade_ms.
+ */
 export const DEFAULT_AUDIO: AudioForm = {
   op: "keep", gain_db: -12, source: "", sourceLabel: "", sourceSeconds: 0, offset: 0, clip_gain_db: 0,
   mix: "replace", bed_db: -14, fade_ms: 80,
 };
 
+/**
+ * تابع «specOf»: مشخصات.
+ * ورودی: a: AudioForm.
+ * خروجی: AudioSpec.
+ */
 export function specOf(a: AudioForm): AudioSpec {
   if (a.op === "keep") return { op: "keep" };
   if (a.op === "mute") return { op: "mute", fade_ms: a.fade_ms };
@@ -58,8 +80,19 @@ export default function AudioPanel({
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const audio = useAuthAudio();
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: patch: Partial<AudioForm>.
+   * خروجی: نتیجهٔ onChange().
+   */
   const set = (patch: Partial<AudioForm>) => onChange({ ...value, ...patch });
 
+  /**
+   * تابعِ پایدار (useCallback) «loadAssets»: بارگذاریِ دارایی.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setAssets، setError.
+   * وابسته به: [storeId].
+   */
   const loadAssets = useCallback(async () => {
     try {
       setAssets((await listAssets(storeId)).filter((a) => a.status === "READY" && a.has_file));
@@ -90,9 +123,20 @@ export default function AudioPanel({
     };
   }, [value.source, storeId, audio]);
 
+  /**
+   * تابع «pickAsset»: انتخابِ دارایی.
+   * ورودی: a: AudioAsset.
+   * خروجی: نتیجهٔ set().
+   */
   const pickAsset = (a: AudioAsset) =>
     set({ source: `asset:${a.id}`, sourceLabel: `${a.kind_label}: ${a.title || a.text.slice(0, 40)}`, sourceSeconds: a.duration });
 
+  /**
+   * رویدادگردان «onFile»: رویدادِ فایل.
+   * ورودی: file: File | undefined.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setUploading، setPreview.
+   */
   const onFile = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
@@ -108,6 +152,11 @@ export default function AudioPanel({
     }
   };
 
+  /**
+   * تابع «created»: created.
+   * ورودی: a: AudioAsset.
+   * خروجی: بدون مقدار.
+   */
   const created = (a: AudioAsset) => {
     if (a.status !== "READY") return;
     void loadAssets();

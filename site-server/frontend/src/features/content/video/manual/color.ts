@@ -1,4 +1,14 @@
 /**
+ * مدلِ رنگِ قطعه (Lumetri‌مانند)، آینهٔ دقیقِ سرور: لغزنده‌ها، منحنی‌ها، `LookDef`.
+ * نمادهای اصلی: type LookDef، type Curve، type CurveKey، SLIDER_KEYS، type SliderKey، SLIDERS،
+ * ZONES، type Zone، ….
+ * وابسته به: features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/ColorPanel.tsx،
+ * features/content/video/manual/Compositor.ts، features/content/video/manual/Inspector.tsx،
+ * features/content/video/manual/Monitor.tsx و 2 فایل دیگر.
+ */
+
+/**
  * رنگِ قطعه (Lumetri‌مانند) — آینهٔ دقیقِ backend/services/editing/color.py تا پیش‌نمایشِ فوری با رندرِ ffmpeg یکی باشد.
  *
  * خط‌لولهٔ پیکسل (ترتیبِ فیلترهای ffmpeg):
@@ -15,13 +25,28 @@
 import type { ColorParams, HslKey, Rgb } from "./model";
 
 export type LookDef = { key: string; title: string; params: ColorParams };
+
+/**
+ * نوع «Curve» = [number, number][].
+ */
 export type Curve = [number, number][];
+
+/**
+ * نوع «CurveKey»: یکی از "m"، "r"، "g"، "b".
+ */
 export type CurveKey = "m" | "r" | "g" | "b";
 
+/**
+ * ثابت «SLIDER_KEYS»: کلیدِ لغزنده — آرایه با 15 عنصر.
+ */
 export const SLIDER_KEYS = [
   "exposure", "contrast", "highlights", "shadows", "whites", "blacks", "temperature", "tint", "saturation", "vibrance",
   "sharpen", "denoise", "blur", "vignette", "grain",
 ] as const;
+
+/**
+ * نوع «SliderKey» = (typeof SLIDER_KEYS)[number].
+ */
 export type SliderKey = (typeof SLIDER_KEYS)[number];
 
 /** [min, max, پیش‌فرض] — همان SLIDERS ِ color.py */
@@ -30,13 +55,41 @@ export const SLIDERS: Record<SliderKey, [number, number, number]> = {
   blacks: [-100, 100, 0], temperature: [-100, 100, 0], tint: [-100, 100, 0], saturation: [0, 200, 100], vibrance: [-100, 100, 0],
   sharpen: [0, 100, 0], denoise: [0, 100, 0], blur: [0, 100, 0], vignette: [0, 100, 0], grain: [0, 100, 0],
 };
+
+/**
+ * ثابت «ZONES»: ناحیه — آرایه با 3 عنصر.
+ */
 export const ZONES = ["shadows", "mids", "highs"] as const;
+
+/**
+ * نوع «Zone» = (typeof ZONES)[number].
+ */
 export type Zone = (typeof ZONES)[number];
+
+/**
+ * ثابت «HSL_KEYS»: کلیدِ HSL — آرایه با 6 عنصر.
+ */
 export const HSL_KEYS: HslKey[] = ["red", "yellow", "green", "cyan", "blue", "magenta"];
+
+/**
+ * ثابت «CURVE_KEYS»: کلیدِ منحنی — آرایه با 4 عنصر.
+ */
 export const CURVE_KEYS: CurveKey[] = ["m", "r", "g", "b"];
+
+/**
+ * ثابتِ عددی «MAX_CURVE_POINTS» = 8: نقطهٔ منحنیِ بیشینه.
+ */
 export const MAX_CURVE_POINTS = 8;
+
+/**
+ * ثابت «IDENTITY_CURVE»: منحنیِ هویت — آرایه با 2 عنصر.
+ */
 export const IDENTITY_CURVE: Curve = [[0, 0], [1, 1]];
 
+/**
+ * نوع «FullColor» = Record<SliderKey, number> & { wheels: Record<Zone, Rgb>; curves:
+ * Record<CurveKey, Curve>;….
+ */
 export type FullColor = Record<SliderKey, number> & {
   wheels: Record<Zone, Rgb>;
   curves: Record<CurveKey, Curve>;
@@ -44,10 +97,32 @@ export type FullColor = Record<SliderKey, number> & {
   look: string;
   look_amount: number;
 };
+
+/**
+ * نوع «EffectiveColor» = FullColor & { lookCurves: null | ({ a: number } & Record<CurveKey, Curve>)
+ * }.
+ */
 export type EffectiveColor = FullColor & { lookCurves: null | ({ a: number } & Record<CurveKey, Curve>) };
 
+/**
+ * تابع «clamp»: محدودسازی.
+ * ورودی: x: number، lo: number، hi: number.
+ * خروجی: مقدارِ lo یا مقدارِ hi یا مقدارِ x.
+ */
 const clamp = (x: number, lo: number, hi: number) => (x < lo ? lo : x > hi ? hi : x);
+
+/**
+ * تابع «clamp01»: clamp01.
+ * ورودی: x: number.
+ * خروجی: number یا مقدارِ x.
+ */
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+
+/**
+ * تابع «num»: عدد.
+ * ورودی: v: unknown، lo: number، hi: number، d: number.
+ * خروجی: number.
+ */
 const num = (v: unknown, lo: number, hi: number, d: number): number => {
   const x = typeof v === "number" ? v : Number(v);
   if (v === undefined || v === null || !Number.isFinite(x)) return d;
@@ -84,6 +159,11 @@ export function cleanCurve(raw: unknown): Curve {
   return rounded.every(([x, y]) => Math.abs(x - y) < 1e-4) ? [[0, 0], [1, 1]] : rounded;
 }
 
+/**
+ * تابع «isIdentity»: بررسیِ اینکه هویت برقرار است یا نه (boolean).
+ * ورودی: c: Curve.
+ * خروجی: نتیجهٔ c.every().
+ */
 const isIdentity = (c: Curve) => c.every(([x, y]) => Math.abs(x - y) < 1e-4);
 
 /** پارامترهای ناقص ⇒ همه‌چیز پُر و محدود (همان `clean` ِ سرور) */
@@ -111,6 +191,10 @@ export function cleanColor(src?: ColorParams | null): FullColor {
   return out;
 }
 
+/**
+ * تابع «neutralColor»: رنگِ خنثی.
+ * خروجی: FullColor.
+ */
 export const neutralColor = (): FullColor => cleanColor(null);
 
 /** همان `effective` ِ سرور: حالت (look) با مقدارِ look_amount روی پارامترها ادغام می‌شود */
@@ -140,6 +224,11 @@ export function effectiveColor(p: ColorParams | undefined | null, looks: LookDef
   return e;
 }
 
+/**
+ * تابع «structuredCloneColor»: رنگِ کلونِ structured.
+ * ورودی: c: FullColor.
+ * خروجی: FullColor.
+ */
 function structuredCloneColor(c: FullColor): FullColor {
   return {
     ...c,
@@ -150,8 +239,18 @@ function structuredCloneColor(c: FullColor): FullColor {
 }
 
 // ─────────────────────────────────────────────────────────── PCHIP
+/**
+ * تابع «sign»: sign.
+ * ورودی: v: number.
+ * خروجی: number.
+ */
 const sign = (v: number) => (v > 0 ? 1 : v < 0 ? -1 : 0);
 
+/**
+ * تابع «edgeSlope»: slope لبه.
+ * ورودی: h0: number، h1: number، d0: number، d1: number.
+ * خروجی: number.
+ */
 function edgeSlope(h0: number, h1: number, d0: number, d1: number): number {
   const s = ((2 * h0 + h1) * d0 - h0 * d1) / (h0 + h1);
   if (sign(s) !== sign(d0)) return 0;
@@ -204,10 +303,21 @@ export function pchip(points: Curve): (x: number) => number {
 // ─────────────────────────────────────────────────────────── tone chain
 const SAMPLES = 9;
 const ZONE_NORM = 256 / 27;
+
+/**
+ * تابع «smootherstep»: smootherstep.
+ * ورودی: y: number.
+ * خروجی: number.
+ */
 const smootherstep = (y: number) => y * y * y * (y * (6 * y - 15) + 10);
 
 type Tone = (ci: number, x: number) => number;
 
+/**
+ * تابع «makeTone»: ساختنِ لحن.
+ * ورودی: e: EffectiveColor.
+ * خروجی: Tone.
+ */
 function makeTone(e: EffectiveColor): Tone {
   const t = e.temperature / 100;
   const n = e.tint / 100;
@@ -246,6 +356,11 @@ function makeTone(e: EffectiveColor): Tone {
   };
 }
 
+/**
+ * تابع «tonePointsEff»: جلوهٔ نقطهٔ لحن.
+ * ورودی: e: EffectiveColor.
+ * خروجی: { r: Curve; g: Curve; b: Curve }.
+ */
 function tonePointsEff(e: EffectiveColor): { r: Curve; g: Curve; b: Curve } {
   const tone = makeTone(e);
   const out = { r: [] as Curve, g: [] as Curve, b: [] as Curve };
@@ -266,6 +381,12 @@ export function tonePoints(p: ColorParams | undefined | null, looks: LookDef[]):
 }
 
 const lutCache = new Map<string, Uint8Array>();
+
+/**
+ * تابع «lutFromPoints»: LUT از نقطه.
+ * ورودی: pts: Curve.
+ * خروجی: Uint8Array.
+ */
 function lutFromPoints(pts: Curve): Uint8Array {
   const key = pts.map((p) => p[1]).join(",");
   const hit = lutCache.get(key);
@@ -278,12 +399,21 @@ function lutFromPoints(pts: Curve): Uint8Array {
   return lut;
 }
 
+/**
+ * تابع «toneLuts»: LUT لحن.
+ * ورودی: p: ColorParams | undefined | null، looks: LookDef[].
+ * خروجی: { r: Uint8Array; g: Uint8Array; b: Uint8Array }.
+ */
 export function toneLuts(p: ColorParams | undefined | null, looks: LookDef[]): { r: Uint8Array; g: Uint8Array; b: Uint8Array } {
   const pts = tonePoints(p, looks);
   return { r: lutFromPoints(pts.r), g: lutFromPoints(pts.g), b: lutFromPoints(pts.b) };
 }
 
 // ─────────────────────────────────────────────────────────── prepared state
+/**
+ * نوع داده «PostFx».
+ * فیلدها (5): blur، vignette، grain، sharpen، denoise.
+ */
 export type PostFx = { blur: number; vignette: number; grain: number; sharpen: number; denoise: number };
 
 type HslStage = { flag: number; m: Float32Array };
@@ -299,9 +429,25 @@ type Prepared = {
   float: boolean;
 };
 
+/**
+ * تابع «diag»: diag.
+ * ورودی: c: Curve.
+ * خروجی: نتیجهٔ c.every().
+ */
 const diag = (c: Curve) => c.every(([x, y]) => Math.abs(x - y) < 0.0015);
+
+/**
+ * تابع «nz»: nz.
+ * ورودی: v: number[].
+ * خروجی: نتیجهٔ v.some().
+ */
 const nz = (...v: number[]) => v.some((x) => Math.abs(x) > 1e-6);
 
+/**
+ * تابع «hueMatrix»: matrix فام.
+ * ورودی: deg: number.
+ * خروجی: number[].
+ */
 function hueMatrix(deg: number): number[] {
   const a = (deg * Math.PI) / 180;
   const c = Math.cos(a);
@@ -310,11 +456,23 @@ function hueMatrix(deg: number): number[] {
   const d = s / Math.sqrt(3);
   return [c + k, k - d, k + d, k + d, c + k, k - d, k - d, k + d, c + k];
 }
+
+/**
+ * تابع «mul3»: mul3.
+ * ورودی: a: number[]، b: number[].
+ * خروجی: number[].
+ */
 function mul3(a: number[], b: number[]): number[] {
   const o = new Array<number>(9).fill(0);
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) o[i * 3 + j] += a[i * 3 + k] * b[k * 3 + j];
   return o;
 }
+
+/**
+ * تابع «satMatrix»: sat matrix.
+ * ورودی: k: number.
+ * خروجی: number[].
+ */
 function satMatrix(k: number): number[] {
   const o = (1 - k) / 3;
   return [k + o, o, o, o, k + o, o, o, o, k + o];
@@ -338,6 +496,11 @@ function wheelTables(sh: Rgb, mid: Rgb, hi: Rgb) {
 
 const FLAGS: Record<HslKey, number> = { red: 0, yellow: 1, green: 2, cyan: 3, blue: 4, magenta: 5 };
 
+/**
+ * تابع «prepareEff»: آماده‌سازیِ جلوه.
+ * ورودی: e: EffectiveColor.
+ * خروجی: Prepared.
+ */
 function prepareEff(e: EffectiveColor): Prepared {
   const pts = tonePointsEff(e);
   const toneId = diag(pts.r) && diag(pts.g) && diag(pts.b);
@@ -374,6 +537,11 @@ const NEUTRAL = prepareEff(effectiveColor(null, []));
 const byObject = new WeakMap<object, { looks: LookDef[]; prep: Prepared }>();
 const byKey = new Map<string, Prepared>();
 
+/**
+ * تابع «prepare»: آماده‌سازی.
+ * ورودی: p: ColorParams | undefined | null، looks: LookDef[].
+ * خروجی: Prepared.
+ */
 function prepare(p: ColorParams | undefined | null, looks: LookDef[]): Prepared {
   if (!p) return NEUTRAL;
   const hit = byObject.get(p);
@@ -610,6 +778,12 @@ export function compactColor(p: ColorParams | undefined | null): ColorParams | u
 
 /** ردهٔ چرخ: (x,y) در دایرهٔ واحد ⇒ [r,g,b] (جمعِ صفر)، و برعکس. `AMAX` بیشینهٔ جابه‌جاییِ هر کانال در لبهٔ چرخ */
 export const WHEEL_AMAX = 0.35;
+
+/**
+ * تابع «wheelToRgb»: چرخ به RGB.
+ * ورودی: x: number، y: number.
+ * خروجی: Rgb.
+ */
 export function wheelToRgb(x: number, y: number): Rgb {
   const rho = Math.min(1, Math.hypot(x, y));
   const th = Math.atan2(y, x);
@@ -617,6 +791,12 @@ export function wheelToRgb(x: number, y: number): Rgb {
   const rad = Math.PI / 180;
   return [a * Math.cos(th), a * Math.cos(th - 120 * rad), a * Math.cos(th + 120 * rad)].map((v) => Math.round(v * 10000) / 10000) as Rgb;
 }
+
+/**
+ * تابع «rgbToWheel»: RGB به چرخ.
+ * ورودی: c: Rgb.
+ * خروجی: [number, number].
+ */
 export function rgbToWheel(c: Rgb): [number, number] {
   const rad = Math.PI / 180;
   const re = c[0] + c[1] * Math.cos(120 * rad) + c[2] * Math.cos(-120 * rad);

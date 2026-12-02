@@ -1,3 +1,13 @@
+/**
+ * هندسهٔ جایگذاریِ یک قطعه روی قاب (همان قاعدهٔ رندرِ سرور).
+ * نمادهای اصلی: type Placement، placement()، boxToFrame()، frameToBox()، sourceToBox()،
+ * boxToSource()، sourceToFrame()، frameToSource().
+ * وابسته به: features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/PickOverlay.tsx،
+ * features/content/video/manual/VideoWorkspace.tsx، features/content/video/manual/tracking.ts،
+ * frontend/tests/video-pro2.test.ts.
+ */
+
 import { MediaClip, propAt } from "./model";
 
 /**
@@ -19,6 +29,11 @@ export type Placement = {
   flipV: boolean;
 };
 
+/**
+ * تابع «placement»: placement.
+ * ورودی: c: MediaClip، t: number.
+ * خروجی: Placement.
+ */
 export function placement(c: MediaClip, t: number): Placement {
   return {
     cx: c.x + c.width / 2 + propAt(c, "px", t),
@@ -32,6 +47,11 @@ export function placement(c: MediaClip, t: number): Placement {
   };
 }
 
+/**
+ * تابع «rad»: شعاع.
+ * ورودی: d: number.
+ * خروجی: number.
+ */
 const rad = (d: number) => (d * Math.PI) / 180;
 
 /** نقطهٔ (u,v) از جعبه (۰..۱) ⇒ نقطه روی قاب (کسری). `frameAspect` = عرض/ارتفاعِ قاب (چرخش باید در پیکسل انجام شود) */
@@ -79,6 +99,11 @@ export function sourceToBox(fit: MediaClip["fit"], srcAspect: number, boxAspect:
   return [0.5 + (su - 0.5) * kx, 0.5 + (sv - 0.5) * ky];
 }
 
+/**
+ * تابع «boxToSource»: کادر به منبع.
+ * ورودی: fit: MediaClip["fit"]، srcAspect: number، boxAspect: number، u: number، v: number.
+ * خروجی: [number, number].
+ */
 export function boxToSource(fit: MediaClip["fit"], srcAspect: number, boxAspect: number, u: number, v: number): [number, number] {
   if (fit === "stretch") return [u, v];
   const rel = srcAspect / boxAspect;

@@ -1,3 +1,11 @@
+/**
+ * پنجرهٔ یک گفتگو: پیام‌ها، ارسالِ پاسخ، تلاشِ دوباره (`/inbox/{id}/retry/`).
+ * نمادهای اصلی: default ThreadPane().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx،
+ * features/brandchar/AgentVoice.tsx، features/inbox/Composer.tsx و 3 فایل دیگر.
+ * استفاده می‌شود در: features/inbox/InboxPage.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -21,6 +29,12 @@ const KIND_TITLE: Record<string, string> = {
   REPLY: "",
 };
 
+/**
+ * کامپوننت React «Bubble»: bubble.
+ * ورودی‌ها (props): item، onUseDraft، agent.
+ * زیرکامپوننت‌ها: AgentAvatar، Button.
+ * خروجی: JSX.
+ */
 function Bubble({ item, onUseDraft, agent }: { item: ThreadItem; onUseDraft: (text: string) => void; agent: AgentCard | null }) {
   if (item.type === "note") {
     return (
@@ -76,6 +90,11 @@ function Bubble({ item, onUseDraft, agent }: { item: ThreadItem; onUseDraft: (te
   );
 }
 
+/**
+ * تابع «slaText»: sla متن.
+ * ورودی: row: ConvRow.
+ * خروجی: { tone: "warn" | "bad"; text: string } | null.
+ */
 function slaText(row: ConvRow): { tone: "warn" | "bad"; text: string } | null {
   if (row.sla === "breached") return { tone: "bad", text: "SLA رد شد" };
   if (row.sla === "warning" && row.sla_due_at) {
@@ -85,6 +104,15 @@ function slaText(row: ConvRow): { tone: "warn" | "bad"; text: string } | null {
   return null;
 }
 
+/**
+ * کامپوننت React «ThreadPane»: پنلِ گفتگو.
+ * ورودی‌ها (props): storeId، convId، canWrite، members، onChanged، onBack، onInfo.
+ * هوک‌ها: useState×7، useRef×3، useCallback×1، useEffect×3؛ هوک‌های دیگر: useInbox.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Icon، AgentAvatar، Badge، Select، Button، TagsRow و 3 مورد
+ * دیگر.
+ * اثر جانبی: فراخوانی POST /stores/{…}/inbox/{…}/retry/؛ زمان‌بندی (setInterval).
+ * خروجی: JSX.
+ */
 export default function ThreadPane({
   storeId,
   convId,
@@ -115,6 +143,13 @@ export default function ThreadPane({
   const current = useRef(convId);
   current.current = convId;
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * ورودی: silent = true.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setData، setError.
+   * وابسته به: [storeId, convId].
+   */
   const load = useCallback(
     async (silent = true) => {
       try {
@@ -156,6 +191,12 @@ export default function ThreadPane({
     }
   }, [data?.thread.length]);
 
+  /**
+   * تابع «act»: act.
+   * ورودی: fn: () => Promise<unknown>، done?: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setNotice.
+   */
   const act = async (fn: () => Promise<unknown>, done?: string) => {
     setBusy(true);
     setError(null);
@@ -171,6 +212,12 @@ export default function ThreadPane({
     }
   };
 
+  /**
+   * تابع «send»: ارسال.
+   * ورودی: text: string، mode: "reply" | "note"، cannedId?: number.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setNotice، setDraft.
+   */
   const send = async (text: string, mode: "reply" | "note", cannedId?: number) => {
     setBusy(true);
     setError(null);
@@ -371,6 +418,13 @@ export default function ThreadPane({
   );
 }
 
+/**
+ * کامپوننت React «TagsRow»: ردیفِ برچسب.
+ * ورودی‌ها (props): tags، canWrite، onChange.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Icon.
+ * خروجی: JSX.
+ */
 function TagsRow({ tags, canWrite, onChange }: { tags: string[]; canWrite: boolean; onChange: (tags: string[]) => void }) {
   const [text, setText] = useState("");
   if (!canWrite && tags.length === 0) return null;
@@ -406,6 +460,13 @@ function TagsRow({ tags, canWrite, onChange }: { tags: string[]; canWrite: boole
   );
 }
 
+/**
+ * کامپوننت React «FollowForm»: فرمِ پیگیری.
+ * ورودی‌ها (props): onSave، onCancel.
+ * هوک‌ها: useState×3.
+ * زیرکامپوننت‌ها: Select، Button.
+ * خروجی: JSX.
+ */
 function FollowForm({
   onSave,
   onCancel,

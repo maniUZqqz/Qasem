@@ -1,4 +1,14 @@
 /**
+ * منطقِ خالصِ «زمان‌بندیِ دانلود» (بازه‌ها به وقتِ تهران).
+ * نمادهای اصلی: type WhenMode، type WhenChoice، type DownloadMode، type DownloadSettings،
+ * TEHRAN_OFFSET_MS، DEFAULT_WINDOW، DEFAULT_AT، DEFAULT_WHEN، ….
+ * وابسته به: features/tools/compute/queue/model.ts.
+ * استفاده می‌شود در: features/ai/AiPriorityCard.tsx، features/audio/NodeAudioCard.tsx،
+ * features/tools/compute/DownloadSchedule.tsx، features/tools/compute/DownloadWhen.tsx و 3 فایل
+ * دیگر.
+ */
+
+/**
  * منطقِ خالصِ «زمان‌بندیِ دانلود» (بدونِ React و DOM، تا بدونِ مرورگر آزمون شود): کارتِ تنظیمِ کلی، انتخابگرِ زمانِ هر دانلود
  * (`DownloadWhen`) و برچسبِ «زمان‌بندی‌شده — شروع امروز ۰۲:۰۰».
  *
@@ -8,27 +18,66 @@
  */
 import { toFa } from "./queue/model";
 
+/**
+ * نوع «WhenMode»: یکی از "default"، "now"، "at"، "window".
+ */
 export type WhenMode = "default" | "now" | "at" | "window";
 /** انتخابِ کاربر برای یک دانلود؛ `time` فقط وقتی mode = "at" است («HH:MM») */
 export type WhenChoice = { mode: WhenMode; time: string };
+
+/**
+ * نوع «DownloadMode»: یکی از "now"، "window".
+ */
 export type DownloadMode = "now" | "window";
 /** تنظیمِ کلیِ دانلودها (همان POST /compute/settings/): همین الان یا فقط در بازهٔ شبانه */
 export type DownloadSettings = { mode: DownloadMode; start: string; end: string };
 
+/**
+ * ثابت «TEHRAN_OFFSET_MS»: میلی‌ثانیهٔ جابه‌جاییِ تهران.
+ */
 export const TEHRAN_OFFSET_MS = (3 * 60 + 30) * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * ثابت «DEFAULT_WINDOW»: پنجرهٔ پیش‌فرض.
+ * کلیدها: start، end.
+ */
 export const DEFAULT_WINDOW = { start: "02:00", end: "07:00" } as const;
+
+/**
+ * ثابتِ رشته‌ای «DEFAULT_AT»: at پیش‌فرض.
+ */
 export const DEFAULT_AT = "03:00";
+
+/**
+ * ثابت «DEFAULT_WHEN»: when پیش‌فرض.
+ * کلیدها: mode، time.
+ */
 export const DEFAULT_WHEN: WhenChoice = { mode: "default", time: DEFAULT_AT };
+
+/**
+ * ثابت «DEFAULT_SETTINGS»: تنظیماتِ پیش‌فرض.
+ * کلیدها: mode، start، end.
+ */
 export const DEFAULT_SETTINGS: DownloadSettings = { mode: "now", start: DEFAULT_WINDOW.start, end: DEFAULT_WINDOW.end };
 
 const FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
 const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
 
+/**
+ * تابع «asciiDigits»: ascii رقم.
+ * ورودی: text: string.
+ * خروجی: string.
+ */
 function asciiDigits(text: string): string {
   return text.replace(/[۰-۹]/g, (d) => String(FA_DIGITS.indexOf(d))).replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d)));
 }
 
+/**
+ * تابع «pad»: پُرکردن.
+ * ورودی: n: number.
+ * خروجی: نتیجهٔ String(n).padStart().
+ */
 const pad = (n: number) => String(n).padStart(2, "0");
 
 // ───────────────────────────── ساعت و بازه
@@ -43,6 +92,11 @@ export function normalizeClock(text: string | null | undefined): string | null {
   return `${pad(h)}:${pad(min)}`;
 }
 
+/**
+ * تابع «minuteOf»: minute .
+ * ورودی: hhmm: string.
+ * خروجی: number.
+ */
 const minuteOf = (hhmm: string): number => {
   const [h, m] = hhmm.split(":").map(Number);
   return h * 60 + m;
@@ -58,6 +112,11 @@ export function parseWindow(text: string | null | undefined): { start: string; e
   return { start, end };
 }
 
+/**
+ * تابع «joinWindow»: join پنجره.
+ * ورودی: start: string، end: string.
+ * خروجی: string | null.
+ */
 export function joinWindow(start: string, end: string): string | null {
   const s = normalizeClock(start);
   const e = normalizeClock(end);
@@ -178,6 +237,11 @@ export function settingsBody(s: DownloadSettings): { download_mode: DownloadMode
   return { download_mode: s.mode, download_window: joined };
 }
 
+/**
+ * تابع «sameSettings»: تنظیماتِ یکسان.
+ * ورودی: a: DownloadSettings، b: DownloadSettings.
+ * خروجی: boolean.
+ */
 export function sameSettings(a: DownloadSettings, b: DownloadSettings): boolean {
   return a.mode === b.mode && (a.mode === "now" || (normalizeClock(a.start) === normalizeClock(b.start) && normalizeClock(a.end) === normalizeClock(b.end)));
 }
@@ -198,6 +262,9 @@ export const IMMEDIATE_NOTE =
 
 // ───────────────────────────── انتخابگرِ زمانِ یک دانلود
 
+/**
+ * ثابت «WHEN_OPTIONS»: when گزینه — آرایه با 4 عنصر.
+ */
 export const WHEN_OPTIONS: { mode: WhenMode; label: string }[] = [
   { mode: "default", label: "طبقِ تنظیمِ کلی" },
   { mode: "now", label: "الان" },
@@ -205,10 +272,20 @@ export const WHEN_OPTIONS: { mode: WhenMode; label: string }[] = [
   { mode: "window", label: "در بازهٔ شبانه (طبقِ تنظیمات)" },
 ];
 
+/**
+ * تابع «whenValid»: when valid.
+ * ورودی: c: WhenChoice.
+ * خروجی: boolean.
+ */
 export function whenValid(c: WhenChoice): boolean {
   return c.mode !== "at" || normalizeClock(c.time) !== null;
 }
 
+/**
+ * تابع «whenError»: when خطا.
+ * ورودی: c: WhenChoice.
+ * خروجی: string.
+ */
 export function whenError(c: WhenChoice): string {
   return whenValid(c) ? "" : "ساعت را مثل ۰۳:۳۰ بنویسید.";
 }

@@ -1,3 +1,14 @@
+/**
+ * قالب‌بندیِ تاریخِ جلالی، «چند وقت پیش»، عدد و حجم برای صفحه‌های رشد.
+ * نمادهای اصلی: faDate()، faDateTime()، faAgo()، num()، bytes()، type Tone، statusTone()، jobTone()،
+ * ….
+ * وابسته به: components/ui.tsx، features/growth/types.ts.
+ * استفاده می‌شود در: features/growth/components/bits.tsx،
+ * features/growth/components/dashboard/Bars.tsx،
+ * features/growth/components/dashboard/ExtraBlocks.tsx،
+ * features/growth/components/discovery/CsvMappingStep.tsx و 32 فایل دیگر.
+ */
+
 import { fa } from "../../components/ui";
 import type { SourceInfo } from "./types";
 
@@ -35,14 +46,27 @@ export function faAgo(iso: string | null | undefined): string {
   return days <= 20 ? `${fa(days)} روز پیش` : faDate(iso);
 }
 
+/**
+ * تابع «num»: عدد.
+ * ورودی: n: number | string.
+ * خروجی: نتیجهٔ fa(Number(n).toLocaleString("…().
+ */
 export const num = (n: number | string) => fa(Number(n).toLocaleString("en-US")).replace(/,/g, "٬");
 
+/**
+ * تابع «bytes»: بایت.
+ * ورودی: n: number.
+ * خروجی: string.
+ */
 export function bytes(n: number): string {
   if (n < 1024) return `${fa(n)} بایت`;
   if (n < 1024 * 1024) return `${fa(Math.round(n / 1024))} کیلوبایت`;
   return `${fa((n / (1024 * 1024)).toFixed(1))} مگابایت`;
 }
 
+/**
+ * نوع «Tone»: یکی از "neutral"، "brand"، "ok"، "warn"، "bad"، "info".
+ */
 export type Tone = "neutral" | "brand" | "ok" | "warn" | "bad" | "info";
 
 /** The badge colour of a lead status. */

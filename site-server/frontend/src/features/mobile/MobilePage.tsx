@@ -1,3 +1,10 @@
+/**
+ * پنلِ «دستگاه‌های موبایل» (NM-Mobile اندروید): جفت‌شدن، صفِ پیامک و لغو، تماس‌ها و رضایت.
+ * نمادهای اصلی: default MobilePage().
+ * وابسته به: api/client.ts، components/ui.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -41,6 +48,11 @@ const TABS: { key: Tab; label: string }[] = [
 
 type Dict = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
+/**
+ * تابع «when»: when.
+ * ورودی: iso?: string | null.
+ * خروجی: string.
+ */
 function when(iso?: string | null): string {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -48,14 +60,32 @@ function when(iso?: string | null): string {
   return d.toLocaleString("fa-IR", { dateStyle: "short", timeStyle: "short" });
 }
 
+/**
+ * تابع «num»: عدد.
+ * ورودی: v: unknown.
+ * خروجی: string.
+ */
 function num(v: unknown): string {
   return v === null || v === undefined || v === "" ? "ثبت نشده" : fa(Number(v).toLocaleString("en-US")).replace(/,/g, "٬");
 }
 
+/**
+ * هوک React «useLoad»: بارگذاری.
+ * ورودی: path: string، deps?: unknown[].
+ * خروجی: شیء {data, error, loading, reload, setData}.
+ * درونِ آن: useState، useCallback، useEffect.
+ * اثر جانبی: فراخوانی GET (نشانی پویا)؛ تغییر state: setLoading، setData، setError.
+ */
 function useLoad<T = Dict>(path: string, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  /**
+   * تابعِ پایدار (useCallback) «reload»: بارگذاری مجدد.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET (نشانی پویا)؛ تغییر state: setLoading، setData، setError.
+   * وابسته به: [path, ...deps].
+   */
   const reload = useCallback(async () => {
     setLoading(true);
     try {
@@ -75,10 +105,23 @@ function useLoad<T = Dict>(path: string, deps: unknown[] = []) {
   return { data, error, loading, reload, setData };
 }
 
+/**
+ * هوک React «useAction»: اقدام.
+ * خروجی: شیء {busy, error, done, run}.
+ * درونِ آن: useState، useCallback.
+ * اثر جانبی: تغییر state: setBusy، setError، setDone.
+ */
 function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  /**
+   * تابعِ پایدار (useCallback) «run»: اجرای.
+   * ورودی: fn: () => Promise<unknown>، ok = "انجام شد.".
+   * خروجی: Promise ⇐ مقدارِ r یا مقدارِ undefined.
+   * اثر جانبی: تغییر state: setBusy، setError، setDone.
+   * وابسته به: [].
+   */
   const run = useCallback(async (fn: () => Promise<unknown>, ok = "انجام شد.") => {
     setBusy(true);
     setError(null);
@@ -97,6 +140,13 @@ function useAction() {
   return { busy, error, done, run };
 }
 
+/**
+ * کامپوننت React «MobilePage»: صفحهٔ موبایل.
+ * بدونِ props.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: PageHeader، DevicesTab، SmsTab، CallsTab، PricesTab، LookupTab، SettingsTab.
+ * خروجی: JSX.
+ */
 export default function MobilePage() {
   const [tab, setTab] = useState<Tab>("devices");
   return (
@@ -130,6 +180,15 @@ export default function MobilePage() {
 
 /* ------------------------------------------------------------------ devices */
 
+/**
+ * کامپوننت React «DevicesTab»: تبِ دستگاه.
+ * بدونِ props.
+ * هوک‌ها: useEffect×1؛ هوک‌های دیگر: useLoad، useAction.
+ * زیرکامپوننت‌ها: ErrorBox، Card، SectionTitle، Stat، Alert، Spinner، Table، Badge و 1 مورد دیگر.
+ * اثر جانبی: فراخوانی PATCH {…}/admin/devices/{…}/، POST {…}/admin/devices/{…}/revoke/؛ زمان‌بندی
+ * (setInterval).
+ * خروجی: JSX.
+ */
 function DevicesTab() {
   const overview = useLoad("/mobile/admin/overview/");
   const devices = useLoad<{ results: Dict[] }>(`${M}/admin/devices/`);
@@ -269,6 +328,15 @@ const STATE_TONE: Record<string, "ok" | "warn" | "bad" | "info" | "neutral"> = {
   BLOCKED: "warn",
 };
 
+/**
+ * کامپوننت React «SmsTab»: تبِ پیامک.
+ * بدونِ props.
+ * هوک‌ها: useState×4؛ هوک‌های دیگر: useLoad، useAction.
+ * زیرکامپوننت‌ها: Alert، ErrorBox، Card، SectionTitle، Field، Input، Select، TextArea و 4 مورد دیگر.
+ * اثر جانبی: فراخوانی POST {…}/sms/queue/، POST {…}/sms/{…}/cancel/، POST {…}/admin/optouts/ و 3
+ * مورد دیگر.
+ * خروجی: JSX.
+ */
 function SmsTab() {
   const [state, setState] = useState("");
   const list = useLoad<{ count: number; results: Dict[] }>(`${M}/sms/queue/?limit=40${state ? `&state=${state}` : ""}`, [state]);
@@ -481,6 +549,13 @@ const CALL_STATUS: Record<string, { label: string; tone: "ok" | "warn" | "bad" |
 };
 const DIRECTION: Record<string, string> = { in: "ورودی", out: "خروجی", missed: "بی‌پاسخ", rejected: "ردشده" };
 
+/**
+ * کامپوننت React «CallsTab»: تبِ calls.
+ * بدونِ props.
+ * هوک‌ها: useState×3؛ هوک‌های دیگر: useLoad.
+ * زیرکامپوننت‌ها: Alert، ErrorBox، Card، SectionTitle، Input، Select، Spinner، Table و 3 مورد دیگر.
+ * خروجی: JSX.
+ */
 function CallsTab() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
@@ -584,6 +659,15 @@ function CallsTab() {
   );
 }
 
+/**
+ * کامپوننت React «CallDetail»: جزئیاتِ فراخوانی.
+ * ورودی‌ها (props): uid، onChanged.
+ * هوک‌ها: useState×1، useRef×1، useEffect×2؛ هوک‌های دیگر: useLoad، useAction.
+ * زیرکامپوننت‌ها: Card، Spinner، ErrorBox، SectionTitle، Button، Badge، Alert، ProfileList.
+ * اثر جانبی: فراخوانی GET {…}/calls/{…}/audio/، POST {…}/calls/{…}/reprocess/؛ زمان‌بندی
+ * (setTimeout)؛ ساخت blob URL.
+ * خروجی: JSX.
+ */
 function CallDetail({ uid, onChanged }: { uid: string; onChanged: () => void }) {
   const d = useLoad(`${M}/calls/${uid}/`, [uid]);
   const act = useAction();
@@ -601,6 +685,11 @@ function CallDetail({ uid, onChanged }: { uid: string; onChanged: () => void }) 
     const t = setTimeout(() => void d.reload(), 4000);
     return () => clearTimeout(t);
   }, [c, d]);
+  /**
+   * تابع «loadAudio»: بارگذاریِ صدا.
+   * خروجی: نتیجهٔ act.run().
+   * اثر جانبی: فراخوانی GET {…}/calls/{…}/audio/؛ تغییر state: setAudioUrl؛ ساخت blob URL.
+   */
   const loadAudio = () =>
     act.run(async () => {
       const r = await api.get(`${M}/calls/${uid}/audio/`, { responseType: "blob" });
@@ -611,6 +700,11 @@ function CallDetail({ uid, onChanged }: { uid: string; onChanged: () => void }) 
     }, "");
   if (d.loading && !c) return <Card><Spinner /></Card>;
   if (!c) return <ErrorBox message={d.error} />;
+  /**
+   * تابع «list»: فهرست.
+   * ورودی: title: string، items?: string[].
+   * خروجی: JSX یا null.
+   */
   const list = (title: string, items?: string[]) =>
     items && items.length ? (
       <div>
@@ -683,6 +777,12 @@ function CallDetail({ uid, onChanged }: { uid: string; onChanged: () => void }) 
   );
 }
 
+/**
+ * کامپوننت React «ProfileList»: فهرستِ نمایه.
+ * ورودی‌ها (props): rows.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 function ProfileList({ rows }: { rows: Dict[] }) {
   return (
     <div className="grid gap-2">
@@ -706,6 +806,13 @@ function ProfileList({ rows }: { rows: Dict[] }) {
 
 /* ------------------------------------------------------------------ prices */
 
+/**
+ * کامپوننت React «PricesTab»: تبِ prices.
+ * بدونِ props.
+ * هوک‌ها: useState×2؛ هوک‌های دیگر: useLoad.
+ * زیرکامپوننت‌ها: Alert، Card، Input، Button، ErrorBox، Spinner، PriceRow.
+ * خروجی: JSX.
+ */
 function PricesTab() {
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
@@ -728,6 +835,14 @@ function PricesTab() {
   );
 }
 
+/**
+ * کامپوننت React «PriceRow»: ردیفِ قیمت.
+ * ورودی‌ها (props): p، onSaved.
+ * هوک‌ها: useMemo×1، useState×1، useEffect×1؛ هوک‌های دیگر: useAction.
+ * زیرکامپوننت‌ها: Field، Input، Badge، Button، Spinner، ErrorBox.
+ * اثر جانبی: فراخوانی PATCH {…}/admin/products/{…}/pricing/.
+ * خروجی: JSX.
+ */
 function PriceRow({ p, onSaved }: { p: Dict; onSaved: () => void }) {
   const init = useMemo(
     () => ({
@@ -742,6 +857,12 @@ function PriceRow({ p, onSaved }: { p: Dict; onSaved: () => void }) {
   const [f, setF] = useState<Dict>(init);
   const act = useAction();
   useEffect(() => setF(init), [init]);
+  /**
+   * تابع «field»: فیلد.
+   * ورودی: key: string، label: string.
+   * خروجی: JSX.
+   * اثر جانبی: تغییر state: setF.
+   */
   const field = (key: string, label: string) => (
     <Field label={label}>
       <Input dir="ltr" inputMode="decimal" value={f[key] ?? ""} onChange={(e) => setF({ ...f, [key]: e.target.value })} placeholder="ثبت نشده" />
@@ -790,6 +911,14 @@ function PriceRow({ p, onSaved }: { p: Dict; onSaved: () => void }) {
 
 /* ------------------------------------------------------------------ lookup */
 
+/**
+ * کامپوننت React «LookupTab»: جست‌وجویِ تب.
+ * بدونِ props.
+ * هوک‌ها: useState×1؛ هوک‌های دیگر: useLoad، useAction.
+ * زیرکامپوننت‌ها: Alert، ErrorBox، Card، SectionTitle، Spinner، Badge، Button، Input و 1 مورد دیگر.
+ * اثر جانبی: فراخوانی POST {…}/admin/lookups/telegram/، PATCH {…}/admin/settings/.
+ * خروجی: JSX.
+ */
 function LookupTab() {
   const s = useLoad("/mobile/admin/settings/");
   const tg = useLoad("/mobile/admin/lookups/telegram/");
@@ -799,6 +928,12 @@ function LookupTab() {
   const platforms: Record<string, boolean> = s.data?.lookup_platforms ?? {};
   const labels: Record<string, string> = s.data?.lookup_labels ?? {};
   const methods: Record<string, string> = s.data?.lookup_methods ?? {};
+  /**
+   * تابع «tgCall»: tg فراخوانی.
+   * ورودی: action: string، extra?: Dict.
+   * خروجی: نتیجهٔ act.run().
+   * اثر جانبی: فراخوانی POST {…}/admin/lookups/telegram/.
+   */
   const tgCall = (action: string, extra: Dict = {}) =>
     act.run(async () => {
       await api.post(`${M}/admin/lookups/telegram/`, { action, ...extra });
@@ -972,6 +1107,14 @@ const NUMBERS: [string, string][] = [
   ["lookup_burst_numbers_per_hour", "حداکثر شمارهٔ متفاوت در ساعت (ضدِ جستجوی فهرستی)"],
 ];
 
+/**
+ * کامپوننت React «SettingsTab»: تبِ تنظیمات.
+ * بدونِ props.
+ * هوک‌ها: useState×1، useEffect×1؛ هوک‌های دیگر: useLoad، useAction.
+ * زیرکامپوننت‌ها: ErrorBox، Card، SectionTitle، Spinner، Field، Input، Button، Table و 1 مورد دیگر.
+ * اثر جانبی: فراخوانی PATCH {…}/admin/settings/.
+ * خروجی: JSX.
+ */
 function SettingsTab() {
   const s = useLoad("/mobile/admin/settings/");
   const log = useLoad<{ count: number; results: Dict[] }>(`${M}/admin/actions-log/?limit=60`);
@@ -980,6 +1123,11 @@ function SettingsTab() {
   useEffect(() => {
     if (s.data) setDraft(s.data);
   }, [s.data]);
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: نتیجهٔ act.run().
+   * اثر جانبی: فراخوانی PATCH {…}/admin/settings/.
+   */
   const save = () =>
     act.run(async () => {
       const body: Dict = {};

@@ -1,3 +1,10 @@
+/**
+ * کتابخانهٔ موسیقیِ آزادِ قابل‌استفاده برای فروشگاه (§7).
+ * نمادهای اصلی: default MusicLibrary().
+ * وابسته به: api/client.ts، components/ui.tsx.
+ * استفاده می‌شود در: features/content/SubtitleMusicPanel.tsx.
+ */
+
 import { useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -61,6 +68,12 @@ export default function MusicLibrary({
   const [taking, setTaking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * تابع «search»: جست‌وجوی.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/music-library/?q={…}؛ تغییر state: setBusy، setError،
+   * setTracks، setAbout و 1 مورد دیگر.
+   */
   async function search() {
     setBusy(true);
     setError(null);
@@ -79,6 +92,12 @@ export default function MusicLibrary({
     }
   }
 
+  /**
+   * تابع «take»: برداشتن.
+   * ورودی: track: Track.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/music-library/؛ تغییر state: setTaking، setError.
+   */
   async function take(track: Track) {
     setTaking(track.id);
     setError(null);

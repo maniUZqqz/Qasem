@@ -1,3 +1,11 @@
+/**
+ * صحنه‌های شخصیت (ژست‌ها/پس‌زمینه‌ها) و ساختِ صحنهٔ تازه.
+ * نمادهای اصلی: default ScenesPage().
+ * وابسته به: api/client.ts، components/ui.tsx، features/brandchar/api.ts،
+ * features/brandchar/BrandCharLayout.tsx، features/brandchar/common.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -7,6 +15,15 @@ import { Claim, DEFAULT_SCENE, Preview, RenderItem, Scene, TemplateRow, bcApi, c
 import { useBrandChar } from "./BrandCharLayout";
 import { CharPicker, Chips, Section, useNotice } from "./common";
 
+/**
+ * کامپوننت React «ScenesPage»: صفحهٔ scenes.
+ * بدونِ props.
+ * هوک‌ها: useState×16، useMemo×2، useEffect×3، useCallback×1؛ هوک‌های دیگر: useBrandChar،
+ * useNavigate، useNotice.
+ * زیرکامپوننت‌ها: Alert، Section، CharPicker، ErrorBox، Chips، Select، Input، Spinner و 3 مورد دیگر.
+ * اثر جانبی: زمان‌بندی (setTimeout)؛ ناوبری (navigate).
+ * خروجی: JSX.
+ */
 export default function ScenesPage() {
   const { id, ov, sel, select } = useBrandChar();
   const nav = useNavigate();
@@ -49,6 +66,11 @@ export default function ScenesPage() {
     bcApi.templates(id).then((r) => setTpls(r.items)).catch(() => setTpls([]));
   }, [id, sel?.id, ov.persona.version, ov.persona.updated_at]);
 
+  /**
+   * تابعِ پایدار (useCallback) «body»: بدنه.
+   * خروجی: Record<string, unknown>.
+   * وابسته به: [scene, bubbleText, bubbleKind, captionText, captionPos, al….
+   */
   const body = useCallback((): Record<string, unknown> => ({
     size: scene.size, pose: scene.pose, expression: scene.expression, background: scene.background, position: scene.position, flip: scene.flip, prop: scene.prop,
     bubble: bubbleText.trim() ? { text: bubbleText, kind: bubbleKind } : null,
@@ -80,10 +102,27 @@ export default function ScenesPage() {
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!sel || cid === null) return <Alert tone="info">اول در «استودیوی شخصیت» یک شخصیت بسازید.</Alert>;
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: k: K، v: Scene[K].
+   * خروجی: نتیجهٔ setScene().
+   * اثر جانبی: تغییر state: setScene.
+   */
   const set = <K extends keyof Scene>(k: K, v: Scene[K]) => setScene((s) => ({ ...s, [k]: v }));
   const size = ov.options.sizes.find((s) => s.key === scene.size);
   const poseList = tag ? ov.options.pose_tags.find((t) => t.key === tag)?.poses ?? [] : ov.options.poses.map((p) => p.key);
+  /**
+   * تابع «poseLabel»: برچسبِ ژست.
+   * ورودی: k: string.
+   * خروجی: مقدارِ ov.options.poses.find((p) => … یا مقدارِ k.
+   */
   const poseLabel = (k: string) => ov.options.poses.find((p) => p.key === k)?.fa ?? k;
+  /**
+   * تابع «act»: act.
+   * ورودی: label: string، fn: () => Promise<void>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setClaims.
+   */
   const act = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
     setClaims(null);
@@ -97,16 +136,33 @@ export default function ScenesPage() {
       setBusy(null);
     }
   };
+  /**
+   * تابع «render»: رندر.
+   * خروجی: نتیجهٔ act().
+   * اثر جانبی: تغییر state: setDone.
+   */
   const render = () => act("render", async () => {
     const r = await bcApi.render(id, cid, body());
     setDone((d) => [r, ...d.filter((x) => x.id !== r.id)].slice(0, 12));
     n.ok(r.cached ? "همین تصویر از قبل ساخته شده بود (از کَش)." : "تصویر ساخته و در کتابخانهٔ ادیتورِ عکس ثبت شد.");
   });
+  /**
+   * تابع «sticker»: sticker.
+   * ورودی: crop: "full" | "bust".
+   * خروجی: نتیجهٔ act().
+   * اثر جانبی: تغییر state: setDone.
+   */
   const sticker = (crop: "full" | "bust") => act("sticker", async () => {
     const r = await bcApi.sticker(id, cid, { pose: scene.pose, expression: scene.expression, prop: scene.prop, flip: scene.flip, crop });
     setDone((d) => [r, ...d.filter((x) => x.id !== r.id)].slice(0, 12));
     n.ok("استیکرِ شفاف ساخته شد.");
   });
+  /**
+   * تابع «renderTemplate»: رندرِ قالب.
+   * ورودی: t: TemplateRow.
+   * خروجی: نتیجهٔ act().
+   * اثر جانبی: تغییر state: setTplOut.
+   */
   const renderTemplate = (t: TemplateRow) => act(`tpl-${t.id}`, async () => {
     const o = tplText[t.id] ?? {};
     const r = await bcApi.renderTemplate(id, t.id, { character: cid, ...(o.bubble !== undefined ? { bubble_text: o.bubble } : {}), ...(o.caption !== undefined ? { caption_text: o.caption } : {}), allow_claims: allowClaims });

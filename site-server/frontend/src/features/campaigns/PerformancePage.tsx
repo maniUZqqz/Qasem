@@ -1,3 +1,11 @@
+/**
+ * عملکردِ کمپین‌ها/پست‌ها (`/stores/{id}/performance/`) و ثبتِ اعدادِ دستی.
+ * نمادهای اصلی: default PerformancePage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/charts.tsx، components/ui.tsx،
+ * features/campaigns/CampaignsLayout.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -54,12 +62,26 @@ type Report = {
   checked?: number;
 };
 
+/**
+ * کامپوننت React «PerformancePage»: performance صفحه.
+ * بدونِ props.
+ * هوک‌ها: useState×3، useCallback×1، useEffect×1؛ هوک‌های دیگر: useCampaigns.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Button، Icon، Alert، StatRow، StatTile، Card و 4 مورد دیگر.
+ * اثر جانبی: فراخوانی GET /stores/{…}/performance/، POST /stores/{…}/performance/.
+ * خروجی: JSX.
+ */
 export default function PerformancePage() {
   const { storeId } = useCampaigns();
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/performance/؛ تغییر state: setReport، setError.
+   * وابسته به: [storeId].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get<Report>(`/stores/${storeId}/performance/`);
@@ -74,6 +96,12 @@ export default function PerformancePage() {
     void load();
   }, [load]);
 
+  /**
+   * تابع «refresh»: تازه‌سازی.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/performance/؛ تغییر state: setRefreshing، setError،
+   * setReport.
+   */
   const refresh = async () => {
     setRefreshing(true);
     setError(null);

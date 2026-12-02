@@ -1,3 +1,15 @@
+/**
+ * اجزای کوچکِ مشترکِ رشد: نشانِ وضعیت، نشانِ کار، چیپِ برچسب، `LoadState`، `Kbd`.
+ * نمادهای اصلی: StatusBadge()، JobBadge()، TagChips()، LoadState()، Kbd()، copyText()، CopyButton()،
+ * InfoRow()، ….
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/format.ts،
+ * features/growth/types.ts.
+ * استفاده می‌شود در: features/growth/components/discovery/AutoDiscovery.tsx،
+ * features/growth/components/discovery/DuplicateDialog.tsx،
+ * features/growth/components/discovery/JobPanel.tsx،
+ * features/growth/components/discovery/JobReport.tsx و 22 فایل دیگر.
+ */
+
 import { ReactNode, useState } from "react";
 
 import Icon from "../../../components/Icon";
@@ -11,10 +23,22 @@ export function StatusBadge({ status, label }: { status: string; label: string }
   return <Badge tone={statusTone(status)}>{label}</Badge>;
 }
 
+/**
+ * کامپوننت React «JobBadge»: نشانِ کار.
+ * ورودی‌ها (props): status، label.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 export function JobBadge({ status, label }: { status: string; label: string }) {
   return <Badge tone={jobTone(status)}>{label}</Badge>;
 }
 
+/**
+ * کامپوننت React «TagChips»: چیپِ برچسب.
+ * ورودی‌ها (props): tags، max=.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 export function TagChips({ tags, max = 4 }: { tags: Tag[]; max?: number }) {
   if (!tags.length) return <span style={{ color: "var(--text-3)" }}>—</span>;
   return (
@@ -99,8 +123,21 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
+/**
+ * کامپوننت React «CopyButton»: رونوشتِ دکمه.
+ * ورودی‌ها (props): text، label=، size=.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Button، Icon.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 export function CopyButton({ text, label = "کپی", size = "sm" }: { text: string; label?: string; size?: "sm" }) {
   const [state, setState] = useState<"idle" | "ok" | "fail">("idle");
+  /**
+   * تابع «click»: click.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setState؛ زمان‌بندی (setTimeout).
+   */
   const click = async () => {
     setState((await copyText(text)) ? "ok" : "fail");
     setTimeout(() => setState("idle"), 2000);

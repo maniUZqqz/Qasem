@@ -1,3 +1,11 @@
+/**
+ * فرمِ پارامترهای یک ابزارِ ویدیو از روی فهرستِ ابزارهای سرور (`ToolForm`، `OpList`).
+ * نمادهای اصلی: default ToolForm()، OpList().
+ * وابسته به: components/ui.tsx، features/content/ToolPicker.tsx، features/content/video/api.ts.
+ * استفاده می‌شود در: features/content/video/VideoModes.tsx،
+ * features/content/video/manual/EffectsTab.tsx.
+ */
+
 import { useState } from "react";
 
 import { Badge, Button, fa } from "../../../components/ui";
@@ -14,6 +22,11 @@ export default function ToolForm({
   values: Record<string, Param>;
   onChange: (next: Record<string, Param>) => void;
 }) {
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: name: string، v: Param.
+   * خروجی: نتیجهٔ onChange().
+   */
   const set = (name: string, v: Param) => onChange({ ...values, [name]: v });
   if (tool.params.length === 0) {
     return <p className="text-xs" style={{ color: "var(--text-3)" }}>تنظیمی ندارد.</p>;
@@ -27,6 +40,11 @@ export default function ToolForm({
   );
 }
 
+/**
+ * کامپوننت React «Field»: فیلد.
+ * ورودی‌ها (props): p، value، onChange.
+ * خروجی: JSX.
+ */
 function Field({ p, value, onChange }: { p: ToolParam; value: Param; onChange: (v: Param) => void }) {
   const title = p.title + (p.kind === "seconds" ? " (ثانیه)" : "");
   if (p.kind === "choice") {
@@ -92,6 +110,11 @@ export function OpList({
   testId?: string;
 }) {
   const [openAt, setOpenAt] = useState<number | null>(null);
+  /**
+   * تابع «update»: به‌روزرسانی.
+   * ورودی: i: number، next: EditableOp.
+   * خروجی: نتیجهٔ onChange().
+   */
   const update = (i: number, next: EditableOp) => onChange(ops.map((o, j) => (j === i ? next : o)));
   return (
     <div className="flex flex-col gap-2" data-testid={testId}>

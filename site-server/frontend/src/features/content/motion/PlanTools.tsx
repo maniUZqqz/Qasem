@@ -1,3 +1,10 @@
+/**
+ * ابزارهای طرح: تاریخچه، چت‌ویرایش، پنلِ کنترلِ کیفیت و صدا.
+ * نمادهای اصلی: HistoryBar()، type ChatLine، ChatEdit()، QaPanel()، SoundPanel()، PlanJson().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/content/motion/api.ts.
+ * استفاده می‌شود در: features/content/motion/MotionStudioPage.tsx.
+ */
+
 import { useState } from "react";
 
 import Icon from "../../../components/Icon";
@@ -8,6 +15,13 @@ import { AudioCfg, Critique, CritiqueRound, Finding, HistoryRow, Library, PlanDT
 
 const SRC_FA: Record<string, string> = { user: "ویرایش", ai: "هوش مصنوعی", chat: "چت", patch: "تغییر", qa: "کنترلِ کیفیت", critique: "نقدِ تصویری", audio: "صدا", import: "ورود", undo: "برگشت" };
 
+/**
+ * کامپوننت React «HistoryBar»: نوارِ تاریخچه.
+ * ورودی‌ها (props): plan، busy، onUndo، onRedo، onRestore.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Button، Icon، Badge.
+ * خروجی: JSX.
+ */
 export function HistoryBar({ plan, busy, onUndo, onRedo, onRestore }: { plan: PlanDTO | null; busy: boolean; onUndo: () => void; onRedo: () => void; onRestore: (n: number) => void }) {
   const [open, setOpen] = useState(false);
   const rows: HistoryRow[] = plan?.history ?? [];
@@ -43,10 +57,27 @@ export function HistoryBar({ plan, busy, onUndo, onRedo, onRestore }: { plan: Pl
 
 const SUGGEST = ["تیتر بزرگ‌تر شود", "رنگِ صحنهٔ دوم گرم‌تر", "صحنهٔ سوم ۱٫۵ ثانیه طولانی‌تر", "زیرنویس اضافه کن", "گوینده اضافه کن", "دوربین نزدیک‌تر شود"];
 
+/**
+ * نوع داده «ChatLine».
+ * فیلدها (6): q، say، source، applied، message، changes?.
+ */
 export type ChatLine = { q: string; say: string; source: "ai" | "rules"; applied: boolean; message: string; changes?: string[] };
 
+/**
+ * کامپوننت React «ChatEdit»: ویرایشِ گفتگو.
+ * ورودی‌ها (props): lines، busy، disabled، onSend.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Input، Button، Icon، Badge.
+ * خروجی: JSX.
+ */
 export function ChatEdit({ lines, busy, disabled, onSend }: { lines: ChatLine[]; busy: boolean; disabled: boolean; onSend: (t: string) => Promise<void> }) {
   const [text, setText] = useState("");
+  /**
+   * تابع «send»: ارسال.
+   * ورودی: t: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setText.
+   */
   const send = async (t: string) => {
     if (!t.trim() || busy) return;
     await onSend(t.trim());
@@ -92,6 +123,11 @@ export function ChatEdit({ lines, busy, disabled, onSend }: { lines: ChatLine[];
 const SEV_TONE = { error: "bad", warn: "warn", info: "info" } as const;
 const SEV_FA = { error: "خطا", warn: "هشدار", info: "پیشنهاد" } as const;
 
+/**
+ * کامپوننت React «Shots»: shots.
+ * ورودی‌ها (props): shots، title.
+ * خروجی: JSX.
+ */
 function Shots({ shots, title }: { shots: { scene: number; frame: number; image_url?: string }[]; title: string }) {
   const got = shots.filter((s) => s.image_url);
   if (!got.length) return null;
@@ -111,6 +147,12 @@ function Shots({ shots, title }: { shots: { scene: number; frame: number; image_
   );
 }
 
+/**
+ * کامپوننت React «FindingRow»: ردیفِ یافته.
+ * ورودی‌ها (props): f.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 function FindingRow({ f }: { f: Finding }) {
   return (
     <div className="flex items-start gap-2 text-xs leading-6">
@@ -148,6 +190,13 @@ function QaProgressBar({ qa }: { qa: QaReport | undefined }) {
   );
 }
 
+/**
+ * کامپوننت React «QaPanel»: پنلِ پرسش و پاسخ.
+ * ورودی‌ها (props): qa، critique، busy، hasPlan، onQa، onCritique.
+ * زیرکامپوننت‌ها: Button، Icon، QaProgressBar، Alert، SectionTitle، Card، Badge، FindingRow و 1 مورد
+ * دیگر.
+ * خروجی: JSX.
+ */
 export function QaPanel({ qa, critique, busy, hasPlan, onQa, onCritique }: { qa: QaReport | undefined; critique: Critique | undefined; busy: boolean; hasPlan: boolean; onQa: () => void; onCritique: () => void }) {
   const running = qa?.state === "running";
   const rounds = qa?.rounds ?? [];
@@ -247,10 +296,21 @@ export function QaPanel({ qa, critique, busy, hasPlan, onQa, onCritique }: { qa:
 
 // ───────────────────────────────────────────── صدا، زیرنویس و پلتفرم
 
+/**
+ * کامپوننت React «SoundPanel»: پنلِ صدا.
+ * ورودی‌ها (props): spec، lib، sound، onChange.
+ * زیرکامپوننت‌ها: Icon، Field، Select.
+ * خروجی: JSX.
+ */
 export function SoundPanel({ spec, lib, sound, onChange }: { spec: Spec; lib: Library; sound: SoundInfo | null; onChange: (patch: Partial<Spec>) => void }) {
   const audio: AudioCfg = spec.audio ?? {};
   const voice = audio.voice;
   const music = audio.music;
+  /**
+   * تابع «setAudio»: تنظیمِ صدا.
+   * ورودی: a: Partial<AudioCfg>.
+   * خروجی: بدون مقدار.
+   */
   const setAudio = (a: Partial<AudioCfg>) => {
     const next = { ...audio, ...a } as AudioCfg;
     if (!next.voice?.on) delete next.voice;
@@ -342,10 +402,22 @@ export function SoundPanel({ spec, lib, sound, onChange }: { spec: Spec; lib: Li
   );
 }
 
+/**
+ * کامپوننت React «PlanJson»: JSON برنامه.
+ * ورودی‌ها (props): spec، onApply.
+ * هوک‌ها: useState×2.
+ * زیرکامپوننت‌ها: Alert، Button، Icon.
+ * خروجی: JSX.
+ */
 export function PlanJson({ spec, onApply }: { spec: Spec; onApply: (s: Spec) => Promise<string | null> }) {
   const [text, setText] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const shown = text ?? JSON.stringify(spec, null, 2);
+  /**
+   * تابع «apply»: اعمال.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setErr، setText.
+   */
   const apply = async () => {
     try {
       const parsed = JSON.parse(shown);

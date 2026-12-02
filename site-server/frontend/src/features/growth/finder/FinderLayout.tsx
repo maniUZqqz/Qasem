@@ -1,3 +1,14 @@
+/**
+ * قابِ «مشتری‌یاب» و Context ِ `useFinder` (انواعِ کسب‌وکار، پیش‌تنظیم‌ها، منبع‌ها، مراحل، وضعیتِ
+ * نود).
+ * نمادهای اصلی: FinderProvider()، useFinder()، default FinderLayout().
+ * وابسته به: components/Icon.tsx، features/panel/FlagsContext.tsx، features/growth/api.ts،
+ * features/growth/finder/types.ts.
+ * استفاده می‌شود در: features/growth/finder/components/LeadPanel.tsx،
+ * features/growth/finder/components/MissionForm.tsx، features/growth/finder/index.tsx،
+ * features/growth/finder/pages/DraftsPage.tsx و 2 فایل دیگر.
+ */
+
 import { createContext, useContext, useMemo } from "react";
 import type { ReactNode } from "react";
 import { NavLink, Outlet } from "react-router-dom";
@@ -33,6 +44,12 @@ export function FinderProvider({ children }: { children: ReactNode }) {
   return <FinderContext.Provider value={value}>{children}</FinderContext.Provider>;
 }
 
+/**
+ * هوک React «useFinder»: یابنده.
+ * خروجی: FinderValue.
+ * درونِ آن: useContext.
+ * اثر جانبی: خطا پرتاب می‌کند (throw).
+ */
 export function useFinder(): FinderValue {
   const ctx = useContext(FinderContext);
   if (!ctx) throw new Error("useFinder must be used inside FinderProvider");

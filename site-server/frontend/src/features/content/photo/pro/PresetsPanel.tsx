@@ -1,3 +1,11 @@
+/**
+ * پنلِ پیش‌تنظیم‌ها و کلیپ‌بوردِ کپی/چسباندنِ تنظیمات.
+ * نمادهای اصلی: default PresetsPanel().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/photo/api.ts،
+ * features/content/photo/pro/panelTypes.ts، features/content/photo/pro/types.ts و 1 فایل دیگر.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import { errorMessage } from "../../../../api/client";
@@ -24,6 +32,12 @@ const OVERLAY_TYPES = ["image", "text", "shape", "adjust", "group"];
 
 // crop_format = قابِ شبکه‌ها / مربعِ فروشگاه (جای kit_square ِ قدیمی)؛ پنجرهٔ «سوژه» و جای دوربین (view) مالِ همین عکس‌اند و در پریست نمی‌مانند
 const toolOk = (k: string) => k === "look" || k === "auto_tone" || k === "crop_format" || k.startsWith("kit_");
+
+/**
+ * تابع «pickTools»: انتخابِ ابزار.
+ * ورودی: tools: Record<string, Params>.
+ * خروجی: Record<string, Params>.
+ */
 const pickTools = (tools: Record<string, Params>): Record<string, Params> =>
   Object.fromEntries(
     Object.entries(tools)
@@ -31,6 +45,11 @@ const pickTools = (tools: Record<string, Params>): Record<string, Params> =>
       .map(([k, v]) => [k, k === "crop_format" ? { ...v, window: [], view: [] } : v]),
   );
 
+/**
+ * تابع «isOverlay»: بررسیِ اینکه پوشش برقرار است یا نه (boolean).
+ * ورودی: l: unknown.
+ * خروجی: l is Layer.
+ */
 const isOverlay = (l: unknown): l is Layer =>
   typeof l === "object" && l !== null && OVERLAY_TYPES.includes(String((l as { type?: unknown }).type));
 
@@ -55,6 +74,11 @@ const freshLayers = (ls: unknown[] | undefined): Layer[] => {
   });
 };
 
+/**
+ * تابع «clone»: کلون.
+ * ورودی: v: T.
+ * خروجی: T.
+ */
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 /** کوچک‌نماها یکی‌یکی و با فاصله ساخته می‌شوند تا مرورگر/کارتِ گرافیک نفس بکشد */
@@ -75,6 +99,11 @@ function useThumbs(
     let timer = 0;
     let i = 0;
     const list = itemsRef.current;
+    /**
+     * تابع «step»: گام.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setThumbs؛ زمان‌بندی (setTimeout).
+     */
     const step = () => {
       if (stop || i >= list.length) return;
       const it = list[i++];
@@ -91,10 +120,22 @@ function useThumbs(
   return thumbs;
 }
 
+/**
+ * کامپوننت React «Msg»: msg.
+ * ورودی‌ها (props): m.
+ * خروجی: JSX.
+ */
 function Msg({ m }: { m: { tone: "ok" | "bad" | "warn"; text: string } | null }) {
   return m ? <p className={`pn-msg ${m.tone}`} role="status">{m.text}</p> : null;
 }
 
+/**
+ * کامپوننت React «PresetsPanel»: پنلِ پیش‌تنظیم.
+ * ورودی‌ها (props): props (شیء).
+ * هوک‌ها: useState×14، useEffect×2؛ هوک‌های دیگر: useThumbs.
+ * زیرکامپوننت‌ها: Spinner، Msg.
+ * خروجی: JSX.
+ */
 export default function PresetsPanel(props: PresetsPanelProps) {
   const { storeId, state, hist, kit, assets, currentAssetId, nodeOn } = props;
 
@@ -132,6 +173,11 @@ export default function PresetsPanel(props: PresetsPanelProps) {
     };
   }, [storeId]);
 
+  /**
+   * تابع «dataOf»: داده.
+   * ورودی: p: Preset.
+   * خروجی: PresetData.
+   */
   const dataOf = (p: Preset): PresetData => (p.data ?? {}) as PresetData;
   const personalItems = (presets ?? []).map((p) => ({
     key: `p${p.id}:${p.updated_at}`,
@@ -139,6 +185,11 @@ export default function PresetsPanel(props: PresetsPanelProps) {
   }));
   const personalThumbs = useThumbs(personalItems, props.makeThumb, props.thumbVersion, 104);
 
+  /**
+   * تابع «currentData»: current داده.
+   * ورودی: layers: boolean.
+   * خروجی: Record<string, unknown>.
+   */
   const currentData = (layers: boolean): Record<string, unknown> =>
     clone({
       adjust: state.adjust,
@@ -151,6 +202,11 @@ export default function PresetsPanel(props: PresetsPanelProps) {
 
   const overlayCount = overlayLayers(state.layers).length;
 
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setMsg، setSaving، setPresets، setName.
+   */
   const save = async () => {
     const n = name.trim();
     if (!n) {
@@ -171,6 +227,11 @@ export default function PresetsPanel(props: PresetsPanelProps) {
     }
   };
 
+  /**
+   * تابع «applyData»: اعمالِ داده.
+   * ورودی: label: string، d: PresetData.
+   * خروجی: نتیجهٔ hist.apply().
+   */
   const applyData = (label: string, d: PresetData) =>
     hist.apply(label, (s): ProState => {
       const tools = { ...s.tools };
@@ -185,15 +246,32 @@ export default function PresetsPanel(props: PresetsPanelProps) {
       };
     });
 
+  /**
+   * تابع «applyPersonal»: اعمالِ personal.
+   * ورودی: p: Preset.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setMsg.
+   */
   const applyPersonal = (p: Preset) => {
     applyData(`پریست: ${p.name}`, dataOf(p));
     setMsg({ tone: "ok", text: `«${p.name}» روی این عکس اعمال شد.` });
   };
 
+  /**
+   * تابع «startEdit»: شروعِ ویرایش.
+   * ورودی: p: Preset.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setEditing، setEditName.
+   */
   const startEdit = (p: Preset) => {
     setEditing(p.id);
     setEditName(p.name);
   };
+  /**
+   * تابع «commitEdit»: ثبتِ ویرایش.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setEditing، setPresets، setMsg.
+   */
   const commitEdit = async () => {
     const id = editing;
     setEditing(null);
@@ -207,6 +285,12 @@ export default function PresetsPanel(props: PresetsPanelProps) {
       setMsg({ tone: "bad", text: errorMessage(e) });
     }
   };
+  /**
+   * تابع «remove»: حذف.
+   * ورودی: p: Preset.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setPresets، setBatchPreset، setMsg.
+   */
   const remove = async (p: Preset) => {
     if (!window.confirm(`پریستِ «${p.name}» حذف شود؟`)) return;
     try {
@@ -227,6 +311,12 @@ export default function PresetsPanel(props: PresetsPanelProps) {
     if (batchPreset === "" && presets && presets.length) setBatchPreset(presets[0].id);
   }, [presets, batchPreset]);
 
+  /**
+   * تابع «toggleAsset»: تغییر وضعیتِ دارایی.
+   * ورودی: id: number.
+   * خروجی: نتیجهٔ setSel().
+   * اثر جانبی: تغییر state: setSel.
+   */
   const toggleAsset = (id: number) =>
     setSel((s) => {
       const n = new Set(s);
@@ -235,6 +325,11 @@ export default function PresetsPanel(props: PresetsPanelProps) {
       return n;
     });
 
+  /**
+   * تابع «runBatch»: اجرایِ دسته.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBatchBusy، setBatchMsg.
+   */
   const runBatch = async () => {
     if (batchPreset === "" || sel.size === 0) return;
     setBatchBusy(true);
@@ -254,6 +349,11 @@ export default function PresetsPanel(props: PresetsPanelProps) {
   // ───────────────────────── کپی / چسباندنِ تنظیمات
   const [clipLayers, setClipLayers] = useState(false);
   const [clipMsg, setClipMsg] = useState<{ tone: "ok" | "bad" | "warn"; text: string } | null>(null);
+  /**
+   * تابع «copy»: رونوشت.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setClipMsg.
+   */
   const copy = () => {
     try {
       window.localStorage.setItem(CLIP_KEY, JSON.stringify(currentData(clipLayers)));
@@ -262,6 +362,11 @@ export default function PresetsPanel(props: PresetsPanelProps) {
       setClipMsg({ tone: "bad", text: "کپی ممکن نشد (مرورگر ذخیره‌سازی را نمی‌دهد)." });
     }
   };
+  /**
+   * تابع «paste»: paste.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setClipMsg.
+   */
   const paste = () => {
     let raw: string | null = null;
     try {

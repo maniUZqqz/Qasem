@@ -1,3 +1,10 @@
+/**
+ * کارتِ اعضای تیمِ فروشگاه (دعوت، نقش، حذف) از `/stores/{id}/members/`.
+ * نمادهای اصلی: default MembersCard().
+ * وابسته به: api/client.ts، components/ui.tsx.
+ * استفاده می‌شود در: features/stores/StoreTeamPage.tsx.
+ */
+
 import { FormEvent, useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../api/client";
@@ -33,6 +40,12 @@ export default function MembersCard({ storeId }: { storeId: string | number }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/members/؛ تغییر state: setPayload، setHidden.
+   * وابسته به: [storeId].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get(`/stores/${storeId}/members/`);
@@ -46,6 +59,12 @@ export default function MembersCard({ storeId }: { storeId: string | number }) {
     load();
   }, [load]);
 
+  /**
+   * تابع «add»: افزودن.
+   * ورودی: event: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/members/؛ تغییر state: setBusy، setError، setIdentifier.
+   */
   async function add(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -61,6 +80,12 @@ export default function MembersCard({ storeId }: { storeId: string | number }) {
     }
   }
 
+  /**
+   * تابع «changeRole»: نقشِ تغییر.
+   * ورودی: member: Member، next: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /stores/{…}/members/{…}/؛ تغییر state: setError.
+   */
   async function changeRole(member: Member, next: string) {
     setError(null);
     try {
@@ -71,6 +96,12 @@ export default function MembersCard({ storeId }: { storeId: string | number }) {
     }
   }
 
+  /**
+   * تابع «remove»: حذف.
+   * ورودی: member: Member.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE /stores/{…}/members/{…}/؛ تغییر state: setError.
+   */
   async function remove(member: Member) {
     setError(null);
     try {

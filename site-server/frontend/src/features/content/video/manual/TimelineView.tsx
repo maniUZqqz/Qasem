@@ -1,3 +1,13 @@
+/**
+ * نمای تایم‌لاین: ترک‌ها، قطعه‌ها، کشیدن، برش، نشانگر.
+ * نمادهای اصلی: type Tool، ROW.
+ * وابسته به: components/ui.tsx، hooks/perfCount.ts، features/content/video/api.ts،
+ * features/content/video/manual/FadeHandles.tsx، features/content/video/manual/keyframes.ts و 7 فایل
+ * دیگر.
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx،
+ * features/content/video/registry/types.ts.
+ */
+
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
@@ -16,8 +26,14 @@ import TrimPreview, { FrameAt } from "./TrimPreview";
 import VolumeLine, { ClipActs } from "./VolumeLine";
 import "./timeline.css";
 
+/**
+ * نوع «Tool»: یکی از "select"، "razor"، "ripple"، "roll"، "slip"، "slide"، "rate"، "trackfwd".
+ */
 export type Tool = "select" | "razor" | "ripple" | "roll" | "slip" | "slide" | "rate" | "trackfwd";
 
+/**
+ * ثابتِ عددی «ROW» = 52: ردیف.
+ */
 export const ROW = 52;
 import { TRACK_SIZES, trackRow } from "./r6ops";
 const LANE = 22;
@@ -32,16 +48,32 @@ type Drag =
   | { kind: "marker"; id: string; sx: number; orig: Project; moved: boolean; t0: number }
   | { kind: "band"; sx: number; sy: number; x: number; y: number; additive: boolean; base: string[] };
 
+/**
+ * تابع «lanesOf»: lanes.
+ * ورودی: c: MediaClip | undefined.
+ * خروجی: { ch: KfChannel; keys: { t: number; v: number; e:….
+ */
 const lanesOf = (c: MediaClip | undefined): { ch: KfChannel; keys: { t: number; v: number; e: string }[] }[] =>
   c ? (Object.keys(c.kf ?? {}) as KfChannel[]).filter((ch) => (c.kf?.[ch]?.length ?? 0) > 0).map((ch) => ({ ch, keys: c.kf![ch]! })) : [];
 
 /** مشخصاتِ اشاره‌گر (و کلیدهای تغییردهنده) برای کشیدن؛ هم از pointermove می‌آید هم از تغییرِ Ctrl/Shift/Alt وسطِ کشیدن */
 type Ptr = { clientX: number; clientY: number; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean };
+
+/**
+ * تابع «ptrOf»: ptr .
+ * ورودی: e: PointerEvent.
+ * خروجی: Ptr.
+ */
 const ptrOf = (e: PointerEvent): Ptr => ({ clientX: e.clientX, clientY: e.clientY, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, altKey: e.altKey });
 
 /** چیزی که هنگامِ کشیدنِ لبه/قطعه نزدیکِ اشاره‌گر نشان داده می‌شود: متنِ راهنما + دو فریمِ پیش‌نمایشِ برش */
 type TrimUi = { x: number; y: number; top: number; text: string; out: FrameAt | null; inn: FrameAt | null };
 
+/**
+ * تابع «signedFrames»: فریمِ signed.
+ * ورودی: n: number.
+ * خروجی: string.
+ */
 const signedFrames = (n: number): string => (n === 0 ? "۰ فریم" : `${n > 0 ? "+" : "−"}${fa(Math.abs(n))} فریم`);
 
 /** فریم‌هایی که دو سوی برش دیده می‌شوند: آخرین فریمِ سمتِ چپ و اولین فریمِ سمتِ راست؛ همسایه فقط اگر به لبه چسبیده باشد */
@@ -53,7 +85,17 @@ function previewFrames(p: Project, id: string, side: "l" | "r", fps: number): { 
   if (!subj || !isMedia(subj.clip)) return { out: null, inn: null };
   const s = subj.clip;
   const eps = 1 / (fps > 0 ? fps : 30);
+  /**
+   * تابع «lastOf»: آخرین.
+   * ورودی: c: MediaClip.
+   * خروجی: FrameAt.
+   */
   const lastOf = (c: MediaClip): FrameAt => ({ ref: c.ref, t: srcTimeAt(c, Math.max(c.at, clipEnd(c) - eps)) });
+  /**
+   * تابع «firstOf»: first .
+   * ورودی: c: MediaClip.
+   * خروجی: FrameAt.
+   */
   const firstOf = (c: MediaClip): FrameAt => ({ ref: c.ref, t: srcTimeAt(c, c.at) });
   const others = subj.track.clips.filter((x): x is MediaClip => x.id !== s.id && isMedia(x) && x.kind !== "audio");
   if (side === "l") {
@@ -65,6 +107,13 @@ function previewFrames(p: Project, id: string, side: "l" | "r", fps: number): { 
 }
 
 // ─────────────────────────────────────────────────────────── موج و نوارِ تصویر
+/**
+ * کامپوننت React «Wave»: موج.
+ * ورودی‌ها (props): peaks، perSecond، clip، px، width، height.
+ * هوک‌ها: useRef×1، useEffect×1.
+ * اثر جانبی: کار با canvas.
+ * خروجی: JSX.
+ */
 function Wave({ peaks, perSecond, clip, px, width, height }: { peaks: number[]; perSecond: number; clip: MediaClip; px: number; width: number; height: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -96,6 +145,11 @@ function Wave({ peaks, perSecond, clip, px, width, height }: { peaks: number[]; 
   return <canvas ref={ref} className="tl-wave" style={{ width, height }} />;
 }
 
+/**
+ * کامپوننت React «Film»: film.
+ * ورودی‌ها (props): sprite، clip، px، width، height.
+ * خروجی: JSX.
+ */
 function Film({ sprite, clip, px, width, height }: { sprite: { url: string; count: number; interval: number; w: number; h: number }; clip: MediaClip; px: number; width: number; height: number }) {
   const tileW = Math.max(24, Math.round((sprite.w / sprite.h) * height));
   const n = Math.min(80, Math.ceil(width / tileW));
@@ -110,6 +164,11 @@ function Film({ sprite, clip, px, width, height }: { sprite: { url: string; coun
 }
 
 // ─────────────────────────────────────────────────────────── یک قطعه
+/**
+ * ورودی‌های (props) کامپوننت «Clip».
+ * فیلدها (20): clip، trackId، trackKind، trackMuted، trackLocked، selected، primary، px، tool،
+ * storeId، item، visible و 8 مورد دیگر.
+ */
 type ClipProps = {
   clip: AnyClip;
   /** ۱۴۰۵/۰۸/۲۳: فقط آنچه از ترک لازم است (نه خودِ شیءِ ترک که با هر تغییرِ یک قطعه نو می‌شود و memo ِ همهٔ قطعه‌های آن ترک را می‌شکست) */
@@ -136,6 +195,14 @@ type ClipProps = {
   onDown: (e: React.PointerEvent, c: AnyClip, trackId: string, mode: "move" | "l" | "r") => void;
 };
 
+/**
+ * کامپوننت React «ClipView»: نمای کلیپ.
+ * ورودی‌ها (props): clip، trackId، trackKind، trackMuted، trackLocked، selected، primary، px، tool،
+ * storeId و 10 مورد دیگر.
+ * هوک‌های دیگر: useWaveform، useFilmstrip.
+ * زیرکامپوننت‌ها: Film، Wave، FadeHandles، VolumeLine.
+ * خروجی: JSX.
+ */
 const ClipView = memo(function ClipView({ clip: c, trackId, trackKind, trackMuted, trackLocked, selected, primary, px, tool, storeId, item, visible, dragging, linked, trim, fps, volLine, offline, acts, onDown }: ClipProps) {
   countRender("ClipView");
   const w = Math.max(6, (clipEnd(c) - c.at) * px);
@@ -192,6 +259,11 @@ const Playhead = memo(function Playhead({ px, scroller }: { px: number; scroller
   const el = useRef<HTMLElement>(null);
   const pxRef = useRef(px);
   pxRef.current = px;
+  /**
+   * تابعِ پایدار (useCallback) «follow»: پیگیری.
+   * خروجی: بدون مقدار.
+   * وابسته به: [ph, scroller].
+   */
   const follow = useCallback(() => {
     const line = el.current;
     const box = scroller.current;
@@ -214,6 +286,11 @@ const Playhead = memo(function Playhead({ px, scroller }: { px: number; scroller
 });
 
 // ─────────────────────────────────────────────────────────── تایم‌لاین
+/**
+ * ورودی‌های (props) کامپوننت «ROW».
+ * فیلدها (22): project، selection، px، snapOn، tool، storeId، media، fps، onProject، onCommit،
+ * onSelect، onSeek و 10 مورد دیگر.
+ */
 type Props = {
   project: Project;
   selection: string[];
@@ -291,6 +368,11 @@ function TimelineViewBase(props: Props) {
     return out;
   }, [length, step]);
 
+  /**
+   * تابع «updateView»: به‌روزرسانیِ نما.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setView.
+   */
   const updateView = () => {
     const el = scroller.current;
     if (!el) return;
@@ -303,6 +385,11 @@ function TimelineViewBase(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [px, project.tracks.length]);
 
+  /**
+   * تابع «timeAt»: at زمان.
+   * ورودی: clientX: number.
+   * خروجی: نتیجهٔ Math.max().
+   */
   const timeAt = (clientX: number) => {
     const el = scroller.current!;
     const rect = el.getBoundingClientRect();
@@ -317,6 +404,11 @@ function TimelineViewBase(props: Props) {
     }
     return display.length - 1;
   };
+  /**
+   * تابع «displayRowAt»: display at ردیف.
+   * ورودی: clientY: number.
+   * خروجی: نتیجهٔ rowIndexAtY().
+   */
   const displayRowAt = (clientY: number) => {
     const rect = rows.current?.getBoundingClientRect();
     if (!rect) return -1;
@@ -328,6 +420,12 @@ function TimelineViewBase(props: Props) {
     if (!drag) return;
     const threshold = 9 / px;
     const fpsStep = 1 / fps;
+    /**
+     * رویدادگردان «onMove»: رویدادِ جابه‌جایی.
+     * ورودی: e: Ptr.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setDrag، setSnapAt، setTrimUi، setHint.
+     */
     const onMove = (e: Ptr) => {
       if (drag.kind === "band") {
         const el = scroller.current!;
@@ -448,10 +546,19 @@ function TimelineViewBase(props: Props) {
     // ۱۴۰۵/۰۸/۲۳: موسِ پرسرعت (تا ۱۰۰۰ رویداد در ثانیه) هر بار کلِ فضای کار را دوباره می‌ساخت؛ حالا حرکت‌ها در هر فریمِ صفحه یک‌بار (آخرین مکان) اعمال می‌شوند
     // و هنگامِ رها کردن، حرکتِ معلق همان لحظه اعمال می‌شود تا نتیجه با قبل یکی باشد.
     let pending = 0;
+    /**
+     * تابع «flush»: تخلیه.
+     * خروجی: بدون مقدار.
+     */
     const flush = () => {
       pending = 0;
       if (lastPtr.current) onMove(lastPtr.current);
     };
+    /**
+     * رویدادگردان «onUp»: رویدادِ up.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setDrag، setSnapAt، setHint، setTrimUi.
+     */
     const onUp = () => {
       if (pending) {
         cancelAnimationFrame(pending);
@@ -472,6 +579,12 @@ function TimelineViewBase(props: Props) {
       setTrimUi(null);
       lastPtr.current = null;
     };
+    /**
+     * رویدادگردان «onPtr»: رویدادِ ptr.
+     * ورودی: e: PointerEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: زمان‌بندی (requestAnimationFrame).
+     */
     const onPtr = (e: PointerEvent) => {
       lastPtr.current = ptrOf(e);
       if (!pending) pending = requestAnimationFrame(flush);
@@ -499,6 +612,12 @@ function TimelineViewBase(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drag, px, snapOn, display]);
 
+  /**
+   * تابع «down»: down.
+   * ورودی: e: React.PointerEvent، c: AnyClip، trackId: string، mode: "move" | "l" | "r".
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDrag.
+   */
   const down = (e: React.PointerEvent, c: AnyClip, trackId: string, mode: "move" | "l" | "r") => {
     e.stopPropagation();
     if (e.button !== 0) return;
@@ -553,6 +672,12 @@ function TimelineViewBase(props: Props) {
   // تابعِ پایدار برای ClipView (down هر بار نو می‌شود) تا memo ِ قطعه‌ها واقعاً کار کند
   const downRef = useRef(down);
   downRef.current = down;
+  /**
+   * تابعِ پایدار (useCallback) «onDownStable»: رویدادِ down stable.
+   * ورودی: e: React.PointerEvent، c: AnyClip، trackId: string، mode: "move" | "l" | "r".
+   * خروجی: نتیجهٔ downRef.current().
+   * وابسته به: [].
+   */
   const onDownStable = useCallback((e: React.PointerEvent, c: AnyClip, trackId: string, mode: "move" | "l" | "r") => downRef.current(e, c, trackId, mode), []);
 
   const gaps = useMemo(() => {
@@ -624,7 +749,17 @@ function TimelineViewBase(props: Props) {
             onPointerDown={(e) => {
               if (e.shiftKey) {
                 const a = timeAt(e.clientX);
+                /**
+                 * تابع «move»: جابه‌جایی.
+                 * ورودی: ev: PointerEvent.
+                 * خروجی: نتیجهٔ props.onInOut().
+                 */
                 const move = (ev: PointerEvent) => props.onInOut(Math.min(a, timeAt(ev.clientX)), Math.max(a, timeAt(ev.clientX)));
+                /**
+                 * تابع «up»: up.
+                 * خروجی: بدون مقدار.
+                 * اثر جانبی: حذف شنونده.
+                 */
                 const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
                 window.addEventListener("pointermove", move);
                 window.addEventListener("pointerup", up);
@@ -634,10 +769,21 @@ function TimelineViewBase(props: Props) {
               // جست‌وجوی کشیدنی: هر فریمِ صفحه یک‌بار (آخرین مکان)؛ رها کردن آخرین مکان را همان لحظه اعمال می‌کند
               let raf = 0;
               let lastX = e.clientX;
+              /**
+               * تابع «move»: جابه‌جایی.
+               * ورودی: ev: PointerEvent.
+               * خروجی: بدون مقدار.
+               * اثر جانبی: زمان‌بندی (requestAnimationFrame).
+               */
               const move = (ev: PointerEvent) => {
                 lastX = ev.clientX;
                 if (!raf) raf = requestAnimationFrame(() => { raf = 0; seekFrom(lastX); });
               };
+              /**
+               * تابع «up»: up.
+               * خروجی: بدون مقدار.
+               * اثر جانبی: حذف شنونده.
+               */
               const up = () => {
                 if (raf) { cancelAnimationFrame(raf); raf = 0; seekFrom(lastX); }
                 window.removeEventListener("pointermove", move);

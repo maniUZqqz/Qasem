@@ -1,3 +1,10 @@
+/**
+ * اجرای ابزارهای رایگان در مرورگر (کپشن، بیو، …) با `lib/tools/engine.ts`.
+ * نمادهای اصلی: default ToolRunner().
+ * وابسته به: lib/i18n.ts، lib/track.ts، lib/tools/engine.ts.
+ * استفاده می‌شود در: app/[locale]/tools/[slug]/page.tsx.
+ */
+
 "use client";
 
 import { useMemo, useState } from "react";
@@ -86,6 +93,13 @@ const T = {
 
 type Labels = { copy: string; copied: string };
 
+/**
+ * کامپوننت React «CopyBox»: رونوشتِ کادر.
+ * ورودی‌ها (props): text، label، t.
+ * هوک‌ها: useState×1.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 function CopyBox({ text, label, t }: { text: string; label: string; t: Labels }) {
   const [done, setDone] = useState(false);
   return (
@@ -116,6 +130,13 @@ function CopyBox({ text, label, t }: { text: string; label: string; t: Labels })
   );
 }
 
+/**
+ * کامپوننت React «ToolRunner»: runner ابزار.
+ * ورودی‌ها (props): slug، locale.
+ * هوک‌ها: useState×2، useMemo×1.
+ * زیرکامپوننت‌ها: Field، CopyBox.
+ * خروجی: JSX.
+ */
 export default function ToolRunner({
   slug,
   locale,
@@ -138,6 +159,12 @@ export default function ToolRunner({
     weeks: 4,
   });
 
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: k: keyof typeof f.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setF.
+   */
   const set = (k: keyof typeof f) => (v: string | number) =>
     setF((prev) => ({ ...prev, [k]: v }));
 
@@ -158,6 +185,11 @@ export default function ToolRunner({
       };
   }, [ran, slug, f, locale]);
 
+  /**
+   * تابع «run»: اجرای.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setRan.
+   */
   function run() {
     setRan(true);
     // Which tool people actually use is the whole point of the channel.
@@ -274,6 +306,11 @@ export default function ToolRunner({
   );
 }
 
+/**
+ * کامپوننت React «Field»: فیلد.
+ * ورودی‌ها (props): label، ph، v، on.
+ * خروجی: JSX.
+ */
 function Field({
   label,
   ph,

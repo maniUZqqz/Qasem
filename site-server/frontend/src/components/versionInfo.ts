@@ -13,6 +13,10 @@ export type VersionInfo = {
   name: string;
 };
 
+/**
+ * نوع داده «ChangelogEntry».
+ * فیلدها (4): version، date، summary، items.
+ */
 export type ChangelogEntry = {
   version: string;
   date: string;
@@ -23,8 +27,18 @@ export type ChangelogEntry = {
 const VERSION_RE = /^\d{1,3}\.\d{2,3}$/;
 const COMMIT_RE = /^[0-9a-f]{4,40}$/i;
 
+/**
+ * تابع «asText»: متنِ as.
+ * ورودی: v: unknown، max = 600.
+ * خروجی: string.
+ */
 const asText = (v: unknown, max = 600): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
+/**
+ * تابع «parseVersionInfo»: تجزیهٔ اطلاعاتِ نسخه.
+ * ورودی: raw: unknown.
+ * خروجی: VersionInfo | null.
+ */
 export function parseVersionInfo(raw: unknown): VersionInfo | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
@@ -60,6 +74,11 @@ export function tooltipFor(info: VersionInfo, locale = "fa-IR"): string {
   return parts.length ? parts.join(" · ") : `نسخهٔ ${info.version}`;
 }
 
+/**
+ * تابع «parseChangelog»: تجزیهٔ تاریخچهٔ تغییرات.
+ * ورودی: raw: unknown.
+ * خروجی: ChangelogEntry[].
+ */
 export function parseChangelog(raw: unknown): ChangelogEntry[] {
   if (!Array.isArray(raw)) return [];
   const out: ChangelogEntry[] = [];

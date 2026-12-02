@@ -1,3 +1,12 @@
+/**
+ * «بازتنظیمِ خودکارِ قاب»: سرور سوژه (چهره/حرکت) را ردیابی و قاب را تنظیم می‌کند.
+ * نمادهای اصلی: default AutoReframe().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/video/manual/controls.tsx،
+ * features/content/video/manual/model.ts، features/content/video/manual/reframeApi.ts.
+ * استفاده می‌شود در: features/content/video/manual/ClipInspector.tsx،
+ * features/content/video/manual/CropOverlay.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import { errorMessage } from "../../../../api/client";
@@ -32,6 +41,11 @@ export default function AutoReframe({
   const title = REFRAME_TARGETS.find((t) => t.key === target)?.title ?? target;
   const image = clip.kind === "image";
 
+  /**
+   * تابع «run»: اجرای.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setErr، setInfo؛ خطا پرتاب می‌کند (throw).
+   */
   async function run() {
     if (!storeId || busy) return;
     setBusy(true);

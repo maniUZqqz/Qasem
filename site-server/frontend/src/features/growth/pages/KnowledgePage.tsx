@@ -1,3 +1,11 @@
+/**
+ * «دانشِ محصول»: آنچه NM واقعاً ارائه می‌دهد، به زبانِ تیم (متن‌های پیش‌فرض از خودِ محصول).
+ * نمادهای اصلی: default KnowledgePage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/components/bits.tsx، features/growth/components/Modal.tsx و 3 فایل دیگر.
+ * استفاده می‌شود در: features/growth/index.tsx.
+ */
+
 import { FormEvent, useEffect, useState } from "react";
 
 import Icon from "../../../components/Icon";
@@ -25,6 +33,13 @@ const SECTION_HELP: Record<KnowledgeSection, string> = {
 type Draft = { section: KnowledgeSection; title: string; body: string; url: string; note: string; is_active: boolean };
 const EMPTY: Draft = { section: "feature", title: "", body: "", url: "", note: "", is_active: true };
 
+/**
+ * کامپوننت React «ItemDialog»: پنجرهٔ گفت‌وگوی آیتم.
+ * ورودی‌ها (props): open، item، section، product، onClose، onSaved.
+ * هوک‌ها: useState×2، useEffect×2؛ هوک‌های دیگر: useAction، useGet.
+ * زیرکامپوننت‌ها: Modal، Button، Field، Select، Input، Flash.
+ * خروجی: JSX.
+ */
 function ItemDialog({ open, item, section, product, onClose, onSaved }: { open: boolean; item: KnowledgeItem | null; section: KnowledgeSection; product: ProductKey; onClose: () => void; onSaved: () => void }) {
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [sections, setSections] = useState<{ key: KnowledgeSection; label: string }[]>([]);
@@ -42,7 +57,18 @@ function ItemDialog({ open, item, section, product, onClose, onSaved }: { open: 
     if (list.data) setSections(list.data.sections);
   }, [list.data]);
 
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: key: K، value: Draft[K].
+   * خروجی: نتیجهٔ setDraft().
+   * اثر جانبی: تغییر state: setDraft.
+   */
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
+  /**
+   * تابع «submit»: ارسال.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   */
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const body = { ...draft, title: draft.title.trim(), body: draft.body.trim(), url: draft.url.trim(), note: draft.note.trim(), ...(item ? {} : { product }) };
@@ -111,6 +137,12 @@ function ItemDialog({ open, item, section, product, onClose, onSaved }: { open: 
   );
 }
 
+/**
+ * کامپوننت React «ItemCard»: کارتِ آیتم.
+ * ورودی‌ها (props): item، onEdit، onDelete، onToggle، onReset.
+ * زیرکامپوننت‌ها: Badge، Button، Icon.
+ * خروجی: JSX.
+ */
 function ItemCard({ item, onEdit, onDelete, onToggle, onReset }: { item: KnowledgeItem; onEdit: () => void; onDelete: () => void; onToggle: () => void; onReset: () => void }) {
   return (
     <div
@@ -182,10 +214,21 @@ export default function KnowledgePage() {
   const data = list.data;
   const grouped = (data?.sections ?? []).map((s) => ({ ...s, items: (data?.items ?? []).filter((i) => i.section === s.key) }));
 
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: item: KnowledgeItem.
+   * خروجی: Promise.
+   */
   const toggle = async (item: KnowledgeItem) => {
     const done = await act.run(() => g.patch<KnowledgeItem>(`/knowledge/${item.id}/`, { is_active: !item.is_active }));
     if (done) list.reload();
   };
+  /**
+   * تابع «reset»: بازنشانی.
+   * ورودی: item: KnowledgeItem.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   const reset = async (item: KnowledgeItem) => {
     const done = await act.run(() => g.post<KnowledgeItem>(`/knowledge/${item.id}/reset/`));
     if (done) {
@@ -193,6 +236,11 @@ export default function KnowledgePage() {
       list.reload();
     }
   };
+  /**
+   * تابع «remove»: حذف.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setNotice، setDeleting.
+   */
   const remove = async () => {
     if (!deleting) return;
     const done = await act.run(() => g.del(`/knowledge/${deleting.id}/`));
@@ -202,6 +250,11 @@ export default function KnowledgePage() {
       list.reload();
     }
   };
+  /**
+   * تابع «restore»: بازیابی.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   const restore = async () => {
     const done = await act.run(() => g.post<{ knowledge: number; templates: number }>("/knowledge/restore-defaults/", { product }));
     if (done) {

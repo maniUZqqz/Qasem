@@ -1,3 +1,11 @@
+/**
+ * تنظیماتِ هوشِ مصنوعیِ سایت‌ساز: سرویس، نشانی، کلید، مدل.
+ * نمادهای اصلی: default AiSettingsPage().
+ * وابسته به: components/Icon.tsx، components/Layout.tsx، components/ui.tsx،
+ * features/tools/studio/api.ts، features/ai/AiPriorityCard.tsx و 2 فایل دیگر.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { FormEvent, useEffect, useState } from "react";
 
 import Icon from "../../../components/Icon";
@@ -31,6 +39,12 @@ export default function AiSettingsPage() {
   const [busy, setBusy] = useState<"save" | "test" | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
+  /**
+   * تابع «fill»: پُرکردن.
+   * ورودی: s: AiSettingsT.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setProvider، setModel، setBaseUrl، setTemperature و 4 مورد دیگر.
+   */
   function fill(s: AiSettingsT) {
     setProvider(s.provider);
     setModel(s.model);
@@ -54,6 +68,12 @@ export default function AiSettingsPage() {
 
   if (!data) return <Loading error={error} />;
 
+  /**
+   * تابع «save»: ذخیره.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/ai/settings/؛ تغییر state: setBusy، setError، setNotice، setData.
+   */
   async function save(e: FormEvent) {
     e.preventDefault();
     setBusy("save");
@@ -80,6 +100,11 @@ export default function AiSettingsPage() {
     }
   }
 
+  /**
+   * تابع «test»: آزمون.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/ai/settings/test/؛ تغییر state: setBusy، setError، setNotice.
+   */
   async function test() {
     setBusy("test");
     setError(null);

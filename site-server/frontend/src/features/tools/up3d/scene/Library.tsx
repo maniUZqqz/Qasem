@@ -1,3 +1,12 @@
+/**
+ * کتابخانهٔ دارایی‌ها و بسته‌ها؛ کشیدنِ کارت به نما.
+ * نمادهای اصلی: default Library().
+ * وابسته به: features/tools/up3d/api.ts، features/tools/up3d/editor/model.ts،
+ * features/tools/up3d/types.ts، features/tools/up3d/scene/model.ts،
+ * features/tools/up3d/scene/Viewport.tsx.
+ * استفاده می‌شود در: features/tools/up3d/scene/SceneEditorPage.tsx.
+ */
+
 import { DragEvent, useState } from "react";
 
 import { desc, fa, label, thumbUrl } from "../api";
@@ -26,6 +35,11 @@ const TABS: { id: Tab; fa: string; hint: string }[] = [
 const LIGHT_TYPES: LightType[] = ["point", "spot", "area", "sun"];
 const LIGHT_ICON: Record<LightType, string> = { point: "💡", spot: "🔦", area: "⬜", sun: "☀️" };
 
+/**
+ * کامپوننت React «Card»: کارت.
+ * ورودی‌ها (props): asset، kind، payload، onPick، meta، icon، active.
+ * خروجی: JSX.
+ */
 function Card({
   asset,
   kind,
@@ -44,6 +58,11 @@ function Card({
   active?: boolean;
 }) {
   const img = asset ? thumbUrl(kind, asset) : null;
+  /**
+   * رویدادگردان «onDragStart»: رویدادِ شروعِ کشیدن.
+   * ورودی: e: DragEvent<HTMLButtonElement>.
+   * خروجی: بدون مقدار.
+   */
   const onDragStart = (e: DragEvent<HTMLButtonElement>) => {
     e.dataTransfer.setData(DND_TYPE, JSON.stringify(payload));
     e.dataTransfer.setData("text/plain", payload.id);
@@ -67,6 +86,13 @@ function Card({
   );
 }
 
+/**
+ * کامپوننت React «Library»: کتابخانه.
+ * ورودی‌ها (props): cat، envId، lightingId، onAdd.
+ * هوک‌ها: useState×2.
+ * زیرکامپوننت‌ها: Card.
+ * خروجی: JSX.
+ */
 export default function Library({
   cat,
   envId,
@@ -81,6 +107,11 @@ export default function Library({
 }) {
   const [tab, setTab] = useState<Tab>("environment");
   const [q, setQ] = useState("");
+  /**
+   * تابع «match»: تطبیق.
+   * ورودی: a: Asset.
+   * خروجی: boolean یا نتیجهٔ label(a).includes() یا نتیجهٔ a.id.includes().
+   */
   const match = (a: Asset) => !q || label(a).includes(q) || a.id.includes(q.toLowerCase());
   const t = TABS.find((x) => x.id === tab)!;
   return (

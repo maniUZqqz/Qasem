@@ -1,3 +1,12 @@
+/**
+ * فیلدِ فرمِ دارای برچسب، راهنما و خطای فیلد؛ `groupErrors`.
+ * نمادهای اصلی: default FormField()، groupErrors().
+ * استفاده می‌شود در: features/growth/components/discovery/CsvMappingStep.tsx،
+ * features/growth/components/discovery/ManualForm.tsx،
+ * features/growth/components/leads/ContactsTab.tsx، features/growth/components/leads/DncDialog.tsx و
+ * 2 فایل دیگر.
+ */
+
 import { ReactNode } from "react";
 
 /** A labelled control with an optional hint and a field-level error (shown in red under the control). */

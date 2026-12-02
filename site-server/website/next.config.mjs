@@ -1,3 +1,9 @@
+/**
+ * پیکربندیِ Next.js: خروجیِ standalone برای Docker، rewrite ِ `/api/*` به Django (فقط در توسعه؛ در
+ * تولید nginx جلوتر است)، ریدایرکتِ نشانی‌های قدیمیِ `upmarket-vs-*` و تنظیمِ تصویر.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Standalone bundles the server plus only the dependencies it actually

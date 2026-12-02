@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ ویرایشگرِ ویدیو: فهرستِ ویدیوها و تدوینِ خودکار/با دستور/دستی (`/stores/{id}/videos/…`).
+ * نمادهای اصلی: default VideoEditorPage().
+ * وابسته به: api/client.ts، components/lazyPage.tsx، components/ModeSwitch.tsx،
+ * components/SubtitleSwitch.tsx، features/content/ToolPicker.tsx و 8 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
@@ -105,6 +113,13 @@ export default function VideoEditorPage() {
     return () => window.clearTimeout(t);
   }, [mode]);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/videos/؛ تغییر state: setVideos، setHabits، setTools، setError
+   * و 1 مورد دیگر.
+   * وابسته به: [id].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get(`/stores/${id}/videos/`);
@@ -126,6 +141,12 @@ export default function VideoEditorPage() {
     load();
   }, [load]);
 
+  /**
+   * تابع «upload»: آپلود.
+   * ورودی: file: File.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setNotice، setBusy.
+   */
   async function upload(file: File) {
     setError(null);
     setNotice(null);
@@ -167,6 +188,13 @@ export default function VideoEditorPage() {
     [id, runner],
   );
 
+  /**
+   * تابع «repurpose»: repurpose.
+   * ورودی: video: Video.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/videos/{…}/repurpose/؛ تغییر state: setBusy، setError،
+   * setNotice.
+   */
   async function repurpose(video: Video) {
     setBusy(true);
     setError(null);
@@ -181,6 +209,12 @@ export default function VideoEditorPage() {
     }
   }
 
+  /**
+   * تابع «loadSubtitles»: بارگذاریِ subtitles.
+   * ورودی: video: Video.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/videos/{…}/subtitles/؛ تغییر state: setSubs، setError.
+   */
   async function loadSubtitles(video: Video) {
     try {
       const { data } = await api.get(`/stores/${id}/videos/${video.id}/subtitles/`);
@@ -190,6 +224,12 @@ export default function VideoEditorPage() {
     }
   }
 
+  /**
+   * تابع «setSubtitleFlag»: تنظیمِ پرچمِ subtitle.
+   * ورودی: video: Video، key: "enabled" | "burned"، next: boolean | null.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /stores/{…}/videos/{…}/subtitles/؛ تغییر state: setSubs، setError.
+   */
   async function setSubtitleFlag(video: Video, key: "enabled" | "burned", next: boolean | null) {
     try {
       const { data } = await api.patch(`/stores/${id}/videos/${video.id}/subtitles/`, { [key]: next });
@@ -199,6 +239,13 @@ export default function VideoEditorPage() {
     }
   }
 
+  /**
+   * تابع «buildSubtitles»: ساختنِ subtitles.
+   * ورودی: video: Video.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/videos/{…}/subtitles/؛ تغییر state: setBusy، setError،
+   * setNotice.
+   */
   async function buildSubtitles(video: Video) {
     setBusy(true);
     setError(null);
@@ -213,6 +260,12 @@ export default function VideoEditorPage() {
     }
   }
 
+  /**
+   * تابع «remove»: حذف.
+   * ورودی: video: Video.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE /stores/{…}/videos/{…}/؛ تغییر state: setError.
+   */
   async function remove(video: Video) {
     if (!window.confirm(`«${video.title}» حذف شود؟
 

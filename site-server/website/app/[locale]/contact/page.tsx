@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ «تماس با ما» با `ContactForm`.
+ * نمادهای اصلی: generateStaticParams()، generateMetadata()، default Contact().
+ * وابسته به: components/ContactForm.tsx، components/JsonLd.tsx، components/SectionHead.tsx،
+ * lib/site.ts، lib/dict.ts و 3 فایل دیگر.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -10,12 +18,25 @@ import { alternatesFor, isLocale, LOCALES, type Locale } from "@/lib/i18n";
 import { breadcrumbs } from "@/lib/seo";
 import { COPY } from "./copy";
 
+/**
+ * ورودی‌های (props) کامپوننت «Contact».
+ * فیلدها (1): params.
+ */
 type Props = { params: Promise<{ locale: string }> };
 
+/**
+ * تابع «generateStaticParams»: تولیدِ پارامترِ ایستا.
+ * خروجی: نتیجهٔ LOCALES.map().
+ */
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
 }
 
+/**
+ * تابع «generateMetadata»: تولیدِ فراداده.
+ * ورودی: {params}: Props.
+ * خروجی: Promise ⇐ Promise<Metadata>.
+ */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
@@ -26,6 +47,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/**
+ * کامپوننت React «Contact»: مخاطب.
+ * ورودی‌ها (props): params.
+ * زیرکامپوننت‌ها: JsonLd، SectionHead، ContactForm.
+ * خروجی: JSX.
+ */
 export default async function Contact({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();

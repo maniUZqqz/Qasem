@@ -9,13 +9,35 @@
  */
 
 export type PackageState = "installed" | "missing" | "downloading" | "waiting_window" | "queued" | "unknown";
+
+/**
+ * نوع «LicenseClass»: یکی از "open"، "restricted"، "noncommercial".
+ */
 export type LicenseClass = "open" | "restricted" | "noncommercial";
+
+/**
+ * نوع «VramFit»: یکی از ""، "full"، "offload"، "tight".
+ */
 export type VramFit = "" | "full" | "offload" | "tight";
+
+/**
+ * نوع «AutoMode»: یکی از "default"، "on"، "off"، "never"، "manual".
+ */
 export type AutoMode = "default" | "on" | "off" | "never" | "manual";
 
 export type FeatureRef = { key: string; label: string; switch: boolean };
+
+/**
+ * نوع داده «NeedRef».
+ * فیلدها (4): key، title، installed، mb.
+ */
 export type NeedRef = { key: string; title: string; installed: boolean | null; mb: number };
 
+/**
+ * نوع داده «ModelPackage».
+ * فیلدها (28): key، title، title_en، note، optional، installed، state، queued_text، total_mb،
+ * missing_mb، in_comfyui، license? و 16 مورد دیگر.
+ */
 export type ModelPackage = {
   key: string;
   title: string;
@@ -47,8 +69,16 @@ export type ModelPackage = {
   auto?: { mode: AutoMode; state: string; text: string };
 };
 
+/**
+ * نوع داده «PackageGroup».
+ * فیلدها (4): key، title، note، packages.
+ */
 export type PackageGroup = { key: string; title: string; note: string; packages: ModelPackage[] };
 
+/**
+ * نوع داده «NodeAuto».
+ * فیلدها (7): enabled، reserve_gb، wanted، pending_mb، reported، states، why.
+ */
 export type NodeAuto = {
   enabled: boolean;
   reserve_gb: number;
@@ -59,6 +89,10 @@ export type NodeAuto = {
   why: Record<string, string>;
 };
 
+/**
+ * نوع داده «NodeModels».
+ * فیلدها (8): node، reported، running، progress، waiting، error، auto?، groups.
+ */
 export type NodeModels = {
   node: {
     id: number;
@@ -86,7 +120,17 @@ export type NodeModels = {
   groups: PackageGroup[];
 };
 
+/**
+ * نوع داده «OllamaModel».
+ * فیلدها (6): tag، label، size_mb، purpose، vision، installed.
+ */
 export type OllamaModel = { tag: string; label: string; size_mb: number; purpose: string; vision: boolean; installed: boolean | null };
+
+/**
+ * نوع داده «OllamaPull».
+ * فیلدها (10): uid، tag، label، state، final، percent، text، error، waiting_for_node،
+ * scheduled_text?.
+ */
 export type OllamaPull = {
   uid: string;
   tag: string;
@@ -99,6 +143,11 @@ export type OllamaPull = {
   waiting_for_node: boolean;
   scheduled_text?: string;
 };
+
+/**
+ * نوع داده «OllamaView».
+ * فیلدها (6): models، extra، pulls، pull_nodes، known، error?.
+ */
 export type OllamaView = {
   models: OllamaModel[];
   extra: OllamaModel[];
@@ -108,12 +157,31 @@ export type OllamaView = {
   error?: string;
 };
 
+/**
+ * نوع داده «AutoFeature».
+ * فیلدها (5): key، label، on، packages، size_mb.
+ */
 export type AutoFeature = { key: string; label: string; on: boolean; packages: { key: string; title: string }[]; size_mb: number };
+
+/**
+ * نوع داده «AutoSettings».
+ * فیلدها (5): enabled، reserve_gb، big_mb، features، wanted.
+ */
 export type AutoSettings = { enabled: boolean; reserve_gb: number; big_mb: number; features: AutoFeature[]; wanted: string[] };
 
+/**
+ * نوع داده «ModelsListing».
+ * فیلدها (4): nodes، ollama?، auto?، ollama_page.
+ */
 export type ModelsListing = { nodes: NodeModels[]; ollama?: OllamaView; auto?: AutoSettings; ollama_page: string };
 
 const FA = "۰۱۲۳۴۵۶۷۸۹";
+
+/**
+ * تابع «toFa»: فارسیِ to.
+ * ورودی: v: number | string.
+ * خروجی: string.
+ */
 export function toFa(v: number | string): string {
   return String(v).replace(/[0-9]/g, (d) => FA[Number(d)]);
 }
@@ -126,9 +194,17 @@ export function sizeText(mb: number | null | undefined): string {
   return `${toFa(gb >= 10 ? Math.round(gb) : Math.round(gb * 10) / 10).replace(".", "٫")} گیگابایت`;
 }
 
+/**
+ * نوع «Tone»: یکی از "ok"، "warn"، "info"، "brand"، "neutral"، "bad".
+ */
 export type Tone = "ok" | "warn" | "info" | "brand" | "neutral" | "bad";
 export type StateView = { label: string; tone: Tone };
 
+/**
+ * تابع «stateView»: نمای وضعیت.
+ * ورودی: p: Pick<ModelPackage, "state" | "que….
+ * خروجی: StateView.
+ */
 export function stateView(p: Pick<ModelPackage, "state" | "queued_text">): StateView {
   switch (p.state) {
     case "installed":
@@ -169,10 +245,20 @@ export function licenseView(p: Pick<ModelPackage, "license_class" | "license">):
   }
 }
 
+/**
+ * تابع «isOpen»: بررسیِ اینکه بازکردن برقرار است یا نه (boolean).
+ * ورودی: p: Pick<ModelPackage, "license_class….
+ * خروجی: boolean.
+ */
 export function isOpen(p: Pick<ModelPackage, "license_class">): boolean {
   return (p.license_class ?? "open") === "open";
 }
 
+/**
+ * تابع «vramView»: vram نما.
+ * ورودی: p: Pick<ModelPackage, "vram_fit" | "….
+ * خروجی: { label: string; tone: Tone } | null.
+ */
 export function vramView(p: Pick<ModelPackage, "vram_fit" | "vram_gb">): { label: string; tone: Tone } | null {
   switch (p.vram_fit) {
     case "full":
@@ -232,6 +318,11 @@ export function diskUsedPct(n: Pick<NodeModels["node"], "disk_free_mb" | "disk_t
   return Math.max(0, Math.min(100, Math.round(((total - n.disk_free_mb) / total) * 100)));
 }
 
+/**
+ * تابع «fitText»: جاگیریِ متن.
+ * ورودی: p: Pick<ModelPackage, "fits" | "down….
+ * خروجی: { label: string; tone: Tone } | null.
+ */
 export function fitText(p: Pick<ModelPackage, "fits" | "download_mb">): { label: string; tone: Tone } | null {
   if (p.fits === null || p.fits === undefined || !p.download_mb) return null;
   return p.fits ? { label: "جای دیسک هست", tone: "ok" } : { label: "جای دیسک کافی نیست", tone: "warn" };
@@ -253,6 +344,11 @@ export function bulkOk(p: ModelPackage): boolean {
   return selectable(p) && isOpen(p) && p.fits !== false;
 }
 
+/**
+ * تابع «missingIn»: in missing.
+ * ورودی: group: PackageGroup.
+ * خروجی: string[].
+ */
 export function missingIn(group: PackageGroup): string[] {
   return group.packages.filter((p) => bulkOk(p)).map((p) => p.key);
 }
@@ -333,6 +429,11 @@ export function needsNodeUpdate(m: NodeModels): boolean {
   return all.length > 0 && all.some((p) => p.state === "unknown") && all.some((p) => p.state !== "unknown");
 }
 
+/**
+ * تابع «countInstalled»: شمارشِ installed.
+ * ورودی: groups: PackageGroup[].
+ * خروجی: { installed: number; total: number }.
+ */
 export function countInstalled(groups: PackageGroup[]): { installed: number; total: number } {
   let installed = 0;
   let total = 0;
@@ -377,6 +478,11 @@ export function activePulls(o: Pick<OllamaView, "pulls"> | undefined): OllamaPul
   return (o?.pulls ?? []).filter((p) => !p.final);
 }
 
+/**
+ * تابع «ollamaState»: ollama وضعیت.
+ * ورودی: m: OllamaModel، active: OllamaPull | undefined.
+ * خروجی: StateView.
+ */
 export function ollamaState(m: OllamaModel, active: OllamaPull | undefined): StateView {
   if (active) {
     if (active.state === "QUEUED") return { label: active.scheduled_text || "در صفِ دانلود", tone: "info" };

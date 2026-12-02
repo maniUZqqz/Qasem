@@ -1,3 +1,12 @@
+/**
+ * پرچم‌های پنل (`GET /panel/flags/`): کدام دسته/صفحه/قابلیت برای کاربر روشن است؛ `FlagsProvider`،
+ * `useFlags`، `useFeature`، `Feature`، `PageGate`.
+ * نمادهای اصلی: type FlagsValue، FlagsProvider()، useFlags()، useFeature()، Feature()، PageGate().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/auth/AuthContext.tsx.
+ * استفاده می‌شود در: App.tsx، components/Layout.tsx، features/admin/AdminLayout.tsx،
+ * features/audio/AudioLayout.tsx و 20 فایل دیگر.
+ */
+
 import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -28,12 +37,21 @@ type Maps = {
 
 const EMPTY: Maps = { sections: {}, pages: {}, features: {} };
 
+/**
+ * تابع «toMaps»: نقشهٔ to.
+ * ورودی: data: FlagsResponse.
+ * خروجی: Maps.
+ */
 function toMaps(data: FlagsResponse): Maps {
   const sections: Record<string, boolean> = {};
   for (const s of data.sections ?? []) sections[s.key] = s.enabled;
   return { sections, pages: data.pages ?? {}, features: data.features ?? {} };
 }
 
+/**
+ * نوع داده «FlagsValue».
+ * فیلدها (4): loading، sectionEnabled، pageEnabled، featureEnabled.
+ */
 export type FlagsValue = {
   /** تا پرچم‌های این کاربر نرسیده‌اند. */
   loading: boolean;
@@ -44,6 +62,14 @@ export type FlagsValue = {
 
 const FlagsContext = createContext<FlagsValue | null>(null);
 
+/**
+ * کامپوننت React «FlagsProvider»: فراهم‌کنندهٔ پرچم.
+ * ورودی‌ها (props): children.
+ * هوک‌ها: useState×1، useEffect×1، useMemo×1؛ هوک‌های دیگر: useAuth.
+ * زیرکامپوننت‌ها: FlagsContext.Provider.
+ * اثر جانبی: فراخوانی GET /panel/flags/.
+ * خروجی: JSX.
+ */
 export function FlagsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -84,6 +110,12 @@ export function FlagsProvider({ children }: { children: ReactNode }) {
   return <FlagsContext.Provider value={value}>{children}</FlagsContext.Provider>;
 }
 
+/**
+ * هوک React «useFlags»: پرچم.
+ * خروجی: FlagsValue.
+ * درونِ آن: useContext.
+ * اثر جانبی: خطا پرتاب می‌کند (throw).
+ */
 export function useFlags(): FlagsValue {
   const ctx = useContext(FlagsContext);
   if (!ctx) throw new Error("useFlags must be used inside FlagsProvider");

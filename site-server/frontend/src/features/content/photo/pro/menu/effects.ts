@@ -1,4 +1,12 @@
 /**
+ * دستورهای «جعبهٔ فیلترها» برای منو و جست‌وجو (`effectCommands`).
+ * نمادهای اصلی: EFFECT_ROWS، effectCommands().
+ * وابسته به: features/content/photo/pro/menu/registry.ts.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx،
+ * frontend/tests/photo-r4-registry.test.ts.
+ */
+
+/**
  * دستورهای «جعبهٔ فیلترها» برای منو و جستجو. پارامترها و اجرا سمتِ سرور است (backend/apps/photoedit/effects.py)؛ فرمِ هر فیلتر از
  * `GET effects/` ساخته می‌شود. شناسه‌ها باید با سرور یکی باشد (آزمونِ tests_effects.py همین را وارسی می‌کند).
  */
@@ -6,6 +14,9 @@ import type { Command, MenuId } from "./registry";
 
 type Row = { id: string; menu: MenuId; group: string; title: string; en: string; syn: string[]; tip: string };
 
+/**
+ * ثابت «EFFECT_ROWS»: ردیفِ جلوه — آرایه با 65 عنصر.
+ */
 export const EFFECT_ROWS: Row[] = [
   // ── فیلتر ‹ محو
   { id: "gaussian_blur", menu: "filter", group: "محو", title: "محوِ گاوسی", en: "Gaussian blur", syn: ["بلور", "تار کردن", "نرم کردن", "blur", "soften", "defocus"], tip: "کلِ تصویر یا ناحیهٔ انتخاب‌شده را نرم و تار می‌کند" },
@@ -86,6 +97,10 @@ export const EFFECT_ROWS: Row[] = [
   { id: "remove_object", menu: "edit", group: "ترمیم", title: "حذفِ شیء (پرکردنِ سبک)", en: "Remove object / Inpaint", syn: ["پاک کردن", "حذف لکه", "حذف شیء", "inpaint", "content aware fill", "heal selection", "remove"], tip: "ناحیهٔ انتخاب‌شده را از اطراف پر می‌کند (برای لکه و خطِ نازک)" },
 ];
 
+/**
+ * تابع «effectCommands»: دستورِ جلوه.
+ * خروجی: Command[].
+ */
 export function effectCommands(): Command[] {
   return EFFECT_ROWS.map((r) => ({
     id: `fx.${r.id}`,

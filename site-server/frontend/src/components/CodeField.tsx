@@ -1,3 +1,10 @@
+/**
+ * فیلدِ ورودیِ کدِ تخفیف/معرف با بررسیِ زنده (`/codes/check/`).
+ * نمادهای اصلی: default CodeField().
+ * وابسته به: components/Icon.tsx، components/ui.tsx.
+ * استفاده می‌شود در: features/auth/RegisterPage.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 
@@ -26,6 +33,14 @@ import { Field, Input } from "./ui";
 
 type Check = { valid: boolean; message: string; kind?: string; discount_percent?: number };
 
+/**
+ * کامپوننت React «CodeField»: فیلدِ کد.
+ * ورودی‌ها (props): value، onChange، label=.
+ * هوک‌ها: useState×2، useRef×1، useEffect×1.
+ * زیرکامپوننت‌ها: Field، Input، Icon.
+ * اثر جانبی: فراخوانی POST /api/v1/codes/check/؛ زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 export default function CodeField({
   value,
   onChange,

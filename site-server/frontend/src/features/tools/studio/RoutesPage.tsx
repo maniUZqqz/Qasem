@@ -1,3 +1,11 @@
+/**
+ * نقشهٔ کاملِ نشانی‌های سایت و افزودنِ نشانی.
+ * نمادهای اصلی: default RoutesPage().
+ * وابسته به: components/ui.tsx، features/tools/studio/api.ts، features/tools/studio/common.tsx،
+ * features/tools/studio/shell.tsx، features/tools/studio/types.ts.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -7,6 +15,12 @@ import { confirmDo, Help, Loading, Mono, SectionHead } from "./common";
 import { useProject } from "./shell";
 import type { RouteRow, RoutesResp } from "./types";
 
+/**
+ * کامپوننت React «SourceBadge»: نشانِ منبع.
+ * ورودی‌ها (props): r.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 function SourceBadge({ r }: { r: RouteRow }) {
   if (r.source === "core") return <Badge>پایه</Badge>;
   if (r.source === "cart") return <Badge tone="brand">سبدِ خرید</Badge>;
@@ -28,6 +42,12 @@ export default function RoutesPage() {
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /studio/projects/{…}/routes/؛ تغییر state: setData، setError.
+   * وابسته به: [slug].
+   */
   const load = useCallback(async () => {
     try {
       const { data: d } = await api.get<RoutesResp>(`/studio/projects/${slug}/routes/`);
@@ -42,6 +62,13 @@ export default function RoutesPage() {
     void load();
   }, [load]);
 
+  /**
+   * تابع «add»: افزودن.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/routes/؛ تغییر state: setBusy، setFormError،
+   * setPattern، setName و 2 مورد دیگر.
+   */
   async function add(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -67,6 +94,12 @@ export default function RoutesPage() {
     }
   }
 
+  /**
+   * تابع «remove»: حذف.
+   * ورودی: r: RouteRow.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE /studio/projects/{…}/routes/{…}/.
+   */
   async function remove(r: RouteRow) {
     if (!r.route_id || !confirmDo(`نشانیِ /${r.pattern} حذف شود؟`)) return;
     try {

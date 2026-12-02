@@ -1,3 +1,11 @@
+/**
+ * «مشتریان» صندوق: فهرست و پروفایلِ مشتریِ یکپارچه از همهٔ کانال‌ها.
+ * نمادهای اصلی: default CrmPage().
+ * وابسته به: api/client.ts، components/ui.tsx، features/inbox/api.ts، features/inbox/format.ts،
+ * features/inbox/InboxLayout.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -20,12 +28,28 @@ const OPS: Record<string, { key: string; label: string }[]> = {
   text: [{ key: "contains", label: "شامل" }, { key: "eq", label: "برابر" }],
 };
 
+/**
+ * کامپوننت React «RuleBuilder»: rule سازنده.
+ * ورودی‌ها (props): value، fields، onChange، disabled.
+ * زیرکامپوننت‌ها: Select، Input، Button.
+ * خروجی: JSX.
+ */
 function RuleBuilder({
   value, fields, onChange, disabled,
 }: { value: SegmentRules; fields: SegmentField[]; onChange: (v: SegmentRules) => void; disabled?: boolean }) {
   const rules = value.rules;
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: i: number، patchRule: Partial<SegmentRule>.
+   * خروجی: نتیجهٔ onChange().
+   */
   const set = (i: number, patchRule: Partial<SegmentRule>) =>
     onChange({ ...value, rules: rules.map((r, j) => (j === i ? { ...r, ...patchRule } : r)) });
+  /**
+   * تابع «kindOf»: نوع.
+   * ورودی: field: string.
+   * خروجی: مقدارِ fields.find((f) => f.key === … یا string.
+   */
   const kindOf = (field: string) => fields.find((f) => f.key === field)?.kind ?? "num";
   return (
     <div className="grid gap-2 *:min-w-0">
@@ -73,6 +97,14 @@ function RuleBuilder({
   );
 }
 
+/**
+ * کامپوننت React «Segments»: segments.
+ * ورودی‌ها (props): storeId، canWrite.
+ * هوک‌ها: useState×5، useCallback×1، useEffect×2.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Card، Badge، Button، SectionTitle، Field، Input و 1 مورد دیگر.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 function Segments({ storeId, canWrite }: { storeId: string; canWrite: boolean }) {
   const [data, setData] = useState<{ segments: Segment[]; total_contacts: number; fields: SegmentField[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,6 +112,12 @@ function Segments({ storeId, canWrite }: { storeId: string; canWrite: boolean })
   const [rules, setRules] = useState<SegmentRules>({ match: "all", rules: [{ field: "orders_count", op: "gte", value: 1 }] });
   const [count, setCount] = useState<number | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setData، setError.
+   * وابسته به: [storeId].
+   */
   const load = useCallback(async () => {
     try {
       setData(await get(storeId, "segments/"));
@@ -104,6 +142,11 @@ function Segments({ storeId, canWrite }: { storeId: string; canWrite: boolean })
 
   if (!data) return <div className="py-6 text-center">{error ? <ErrorBox message={error} /> : <Spinner />}</div>;
 
+  /**
+   * تابع «create»: ساختن.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setName، setError.
+   */
   const create = async () => {
     try {
       await post(storeId, "segments/", { name, rules });
@@ -154,6 +197,13 @@ function Segments({ storeId, canWrite }: { storeId: string; canWrite: boolean })
   );
 }
 
+/**
+ * کامپوننت React «ContactDrawer»: drawer مخاطب.
+ * ورودی‌ها (props): storeId، id، canWrite، onClose، onSaved.
+ * هوک‌ها: useState×4، useEffect×1.
+ * زیرکامپوننت‌ها: Card، ErrorBox، Spinner، Button، Badge، Field، Input، Link.
+ * خروجی: JSX.
+ */
 function ContactDrawer({ storeId, id, canWrite, onClose, onSaved }: { storeId: string; id: number; canWrite: boolean; onClose: () => void; onSaved: () => void }) {
   const [data, setData] = useState<ContactPanel | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -163,6 +213,11 @@ function ContactDrawer({ storeId, id, canWrite, onClose, onSaved }: { storeId: s
     get<ContactPanel>(storeId, `contacts/${id}/`).then((c) => { setData(c); setTags(c.tags.join("، ")); setNotes(c.notes); }).catch((e) => setError(errorMessage(e)));
   }, [storeId, id]);
   if (!data) return <Card>{error ? <ErrorBox message={error} /> : <Spinner />}</Card>;
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setData، setError.
+   */
   const save = async () => {
     try {
       const res = await patch<ContactPanel>(storeId, `contacts/${id}/`, { tags: tags.split(/[،,\n]/).map((t) => t.trim()).filter(Boolean), notes });
@@ -210,6 +265,14 @@ function ContactDrawer({ storeId, id, canWrite, onClose, onSaved }: { storeId: s
   );
 }
 
+/**
+ * کامپوننت React «Contacts»: contacts.
+ * ورودی‌ها (props): storeId، canWrite.
+ * هوک‌ها: useState×9، useCallback×1، useEffect×2.
+ * زیرکامپوننت‌ها: Field، Input، Select، ErrorBox، ContactDrawer، Card، Spinner، Badge و 2 مورد دیگر.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 function Contacts({ storeId, canWrite }: { storeId: string; canWrite: boolean }) {
   const [rows, setRows] = useState<{ contacts: ContactRow[]; total: number; test_total?: number } | null>(null);
   const [tests, setTests] = useState(false);
@@ -221,6 +284,12 @@ function Contacts({ storeId, canWrite }: { storeId: string; canWrite: boolean })
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState({ name: "", phone: "" });
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setRows، setError.
+   * وابسته به: [storeId, q, segment, tag, tests].
+   */
   const load = useCallback(async () => {
     try {
       const params: Record<string, unknown> = { q, limit: 100 };
@@ -242,6 +311,11 @@ function Contacts({ storeId, canWrite }: { storeId: string; canWrite: boolean })
     get<{ segments: Segment[] }>(storeId, "segments/").then((r) => setSegments(r.segments)).catch(() => undefined);
   }, [storeId]);
 
+  /**
+   * تابع «add»: افزودن.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setAdding، setError.
+   */
   const add = async () => {
     try {
       await post(storeId, "contacts/", adding);
@@ -319,6 +393,13 @@ function Contacts({ storeId, canWrite }: { storeId: string; canWrite: boolean })
   );
 }
 
+/**
+ * کامپوننت React «CrmPage»: صفحهٔ CRM.
+ * بدونِ props.
+ * هوک‌ها: useState×1؛ هوک‌های دیگر: useInbox.
+ * زیرکامپوننت‌ها: Contacts، Segments.
+ * خروجی: JSX.
+ */
 export default function CrmPage() {
   const { storeId, me } = useInbox();
   const [tab, setTab] = useState<"contacts" | "segments">("contacts");

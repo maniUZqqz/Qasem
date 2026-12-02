@@ -1,3 +1,11 @@
+/**
+ * پنلِ تحلیلِ بازار برای محصول (`/products/{id}/market-analysis/`).
+ * نمادهای اصلی: default MarketPanel().
+ * وابسته به: api/client.ts، components/fmt.tsx، components/JobProgress.tsx، components/ui.tsx،
+ * hooks/useJobRunner.ts و 2 فایل دیگر.
+ * استفاده می‌شود در: features/products/tabs.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -23,6 +31,11 @@ const CONFIDENCE_LABEL: Record<MarketResearch["confidence"], string> = {
   HIGH: "اطمینان بالا",
 };
 
+/**
+ * کامپوننت React «ListSection»: فهرستِ بخش.
+ * ورودی‌ها (props): title، items.
+ * خروجی: JSX.
+ */
 function ListSection({ title, items }: { title: string; items?: string[] }) {
   if (!items?.length) return null;
   return (
@@ -37,6 +50,11 @@ function ListSection({ title, items }: { title: string; items?: string[] }) {
   );
 }
 
+/**
+ * کامپوننت React «CompetitorCard»: کارتِ رقیب.
+ * ورودی‌ها (props): competitor.
+ * خروجی: JSX.
+ */
 function CompetitorCard({ competitor }: { competitor: CompetitorInfo }) {
   const facts: [string, string][] = [
     ["برند", competitor.brand],
@@ -91,6 +109,15 @@ function CompetitorCard({ competitor }: { competitor: CompetitorInfo }) {
   );
 }
 
+/**
+ * کامپوننت React «MarketPanel»: پنلِ بازار.
+ * ورودی‌ها (props): productId، digital=.
+ * هوک‌ها: useState×2، useCallback×1، useEffect×2؛ هوک‌های دیگر: useJobRunner.
+ * زیرکامپوننت‌ها: Card، SectionTitle، ErrorBox، Field، TextArea، Button، JobProgress، Chip و 3 مورد
+ * دیگر.
+ * اثر جانبی: فراخوانی GET /products/{…}/market-analysis/، POST /products/{…}/market-analysis/.
+ * خروجی: JSX.
+ */
 export default function MarketPanel({
   productId,
   digital = false,
@@ -102,6 +129,12 @@ export default function MarketPanel({
   const [research, setResearch] = useState<MarketResearch | null>(null);
   const [notes, setNotes] = useState("");
 
+  /**
+   * تابعِ پایدار (useCallback) «fetchResearch»: واکشیِ research.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /products/{…}/market-analysis/؛ تغییر state: setResearch.
+   * وابسته به: [productId].
+   */
   const fetchResearch = useCallback(async () => {
     try {
       const { data } = await api.get<MarketResearch | null>(
@@ -125,6 +158,11 @@ export default function MarketPanel({
     void resume({ type: "market_analysis", productId });
   }, [resume, productId]);
 
+  /**
+   * تابع «analyze»: تحلیل.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /products/{…}/market-analysis/.
+   */
   const analyze = async () => {
     begin();
     try {

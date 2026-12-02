@@ -1,3 +1,11 @@
+/**
+ * ویرایشِ درجای متن و عکسِ قالب‌های کدی (پروژهٔ واردشده).
+ * نمادهای اصلی: default QuickEditPage().
+ * وابسته به: components/ui.tsx، features/tools/studio/api.ts، features/tools/studio/common.tsx،
+ * features/tools/studio/shell.tsx.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -47,6 +55,12 @@ export default function QuickEditPage() {
       .catch((err) => setError(studioError(err)));
   }, [url]);
 
+  /**
+   * تابعِ پایدار (useCallback) «wire»: wire.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setCount؛ ثبت شنونده (addEventListener).
+   * وابسته به: [data].
+   */
   const wire = useCallback(() => {
     const doc = frame.current?.contentDocument;
     if (!doc || !data) return;
@@ -87,6 +101,12 @@ export default function QuickEditPage() {
     doc.addEventListener("submit", (e) => e.preventDefault());
   }, [data]);
 
+  /**
+   * تابع «pickImage»: انتخابِ تصویر.
+   * ورودی: file: File | undefined.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/quick-edit/upload/؛ تغییر state: setError، setCount.
+   */
   async function pickImage(file: File | undefined) {
     const img = imgTarget.current;
     if (!file || !img) return;
@@ -104,6 +124,11 @@ export default function QuickEditPage() {
     }
   }
 
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST (نشانی پویا)؛ تغییر state: setBusy، setError، setCount، setData.
+   */
   async function save() {
     if (!data) return;
     setBusy(true);

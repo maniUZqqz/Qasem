@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ «پرسش‌های متداول» (از ادمین/`lib/faq.ts`) با JSON-LD.
+ * نمادهای اصلی: generateStaticParams()، generateMetadata()، default FAQ().
+ * وابسته به: components/JsonLd.tsx، components/SectionHead.tsx، lib/faq.ts، lib/site.ts، lib/i18n.ts
+ * و 1 فایل دیگر.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -8,8 +16,16 @@ import { getSite } from "@/lib/site";
 import { alternatesFor, isLocale, LOCALES, type Locale } from "@/lib/i18n";
 import { breadcrumbs, faqPage } from "@/lib/seo";
 
+/**
+ * ورودی‌های (props) کامپوننت «COPY».
+ * فیلدها (1): params.
+ */
 type Props = { params: Promise<{ locale: string }> };
 
+/**
+ * تابع «generateStaticParams»: تولیدِ پارامترِ ایستا.
+ * خروجی: نتیجهٔ LOCALES.map().
+ */
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
 }
@@ -31,6 +47,11 @@ const COPY = {
   },
 } as const;
 
+/**
+ * تابع «generateMetadata»: تولیدِ فراداده.
+ * ورودی: {params}: Props.
+ * خروجی: Promise ⇐ Promise<Metadata>.
+ */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
@@ -41,6 +62,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/**
+ * کامپوننت React «FAQ»: پرسش‌های متداول.
+ * ورودی‌ها (props): params.
+ * زیرکامپوننت‌ها: JsonLd، SectionHead.
+ * خروجی: JSX.
+ */
 export default async function FAQ({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();

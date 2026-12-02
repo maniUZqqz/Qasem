@@ -1,3 +1,12 @@
+/**
+ * کشوی «رندر» داخلِ ویرایشگرِ آزاد.
+ * نمادهای اصلی: default RenderDrawer().
+ * وابسته به: components/ui.tsx، features/tools/up3d/api.ts،
+ * features/tools/up3d/editor/BottomPanels.tsx، features/tools/up3d/editor/SidePanels.tsx،
+ * features/tools/up3d/editor/QualityPanel.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: features/tools/up3d/scene/SceneEditorPage.tsx.
+ */
+
 import { Dispatch, SetStateAction } from "react";
 
 import { Alert } from "../../../../components/ui";

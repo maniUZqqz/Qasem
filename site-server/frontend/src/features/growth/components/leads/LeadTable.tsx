@@ -1,3 +1,11 @@
+/**
+ * جدولِ لیدها (≥۶۴۰px) و فهرستِ کارتیِ موبایل؛ انتخاب با صفحه است.
+ * نمادهای اصلی: default LeadTable().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/format.ts،
+ * features/growth/types.ts، features/growth/components/bits.tsx.
+ * استفاده می‌شود در: features/growth/pages/LeadsPage.tsx.
+ */
+
 import { Link } from "react-router-dom";
 
 import Icon from "../../../../components/Icon";
@@ -8,16 +16,32 @@ import { ReachBadge, StatusBadge, TagChips } from "../bits";
 
 const SORTABLE: Record<string, string> = { name: "business_name", city: "city", category: "category", status: "status", created: "created_at" };
 
+/**
+ * تابع «instagramHandle»: دستگیرهٔ اینستاگرام.
+ * ورودی: url: string.
+ * خروجی: string.
+ */
 function instagramHandle(url: string): string {
   return "@" + url.replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/\/$/, "");
 }
 
 const ltr = { direction: "ltr", textAlign: "left", unicodeBidi: "plaintext" } as const;
 
+/**
+ * کامپوننت React «Dash»: dash.
+ * بدونِ props.
+ * خروجی: JSX.
+ */
 function Dash() {
   return <span style={{ color: "var(--text-3)" }}>—</span>;
 }
 
+/**
+ * کامپوننت React «SortHeader»: مرتب‌سازیِ سربرگ.
+ * ورودی‌ها (props): label، field، ordering، onSort.
+ * زیرکامپوننت‌ها: Icon.
+ * خروجی: JSX.
+ */
 function SortHeader({ label, field, ordering, onSort }: { label: string; field: string; ordering: string; onSort: (field: string) => void }) {
   const active = ordering === field || ordering === `-${field}`;
   const desc = ordering === `-${field}`;

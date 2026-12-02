@@ -1,3 +1,11 @@
+/**
+ * گرافِ کلیدفریم (`KeyframeGraph`) و چسباندنِ کلیدها.
+ * نمادهای اصلی: default KeyframeGraph().
+ * وابسته به: components/ui.tsx، features/content/video/manual/keyframes.ts،
+ * features/content/video/manual/model.ts، features/content/video/registry/types.ts.
+ * استفاده می‌شود در: features/content/video/registry/r4-panels.tsx.
+ */
+
 import { useMemo, useRef, useState } from "react";
 
 import { fa } from "../../../../components/ui";
@@ -13,7 +21,18 @@ const CHANNELS = Object.keys(KF_TITLE) as KfChannel[];
 /** کلیدهای کپی‌شده (در حافظهٔ همین صفحه): کانال + کلیدها با زمانِ نسبت به شروعِ قطعه */
 let copied: { ch: KfChannel; keys: Key[] } | null = null;
 
+/**
+ * تابع «r3»: r3.
+ * ورودی: x: number.
+ * خروجی: number.
+ */
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
+
+/**
+ * تابع «r4»: r4.
+ * ورودی: x: number.
+ * خروجی: number.
+ */
 const r4 = (x: number) => Math.round(x * 10000) / 10000;
 
 /**
@@ -42,9 +61,29 @@ export default function KeyframeGraph({ api }: PanelProps) {
     return [Math.max(lo0, a - pad), Math.min(hi0, b + pad)];
   }, [keys, dflt, lo0, hi0]);
 
+  /**
+   * تابع «X»: x.
+   * ورودی: t: number.
+   * خروجی: بدون مقدار.
+   */
   const X = (t: number) => PAD.l + (t / len) * (W - PAD.l - PAD.r);
+  /**
+   * تابع «Y»: y.
+   * ورودی: v: number.
+   * خروجی: بدون مقدار.
+   */
   const Y = (v: number) => PAD.t + (1 - (v - vmin) / Math.max(1e-9, vmax - vmin)) * (H - PAD.t - PAD.b);
+  /**
+   * تابع «tOf»: t .
+   * ورودی: px: number.
+   * خروجی: نتیجهٔ Math.max().
+   */
   const tOf = (px: number) => Math.max(0, Math.min(len, ((px - PAD.l) / (W - PAD.l - PAD.r)) * len));
+  /**
+   * تابع «vOf»: v .
+   * ورودی: py: number.
+   * خروجی: نتیجهٔ Math.max().
+   */
   const vOf = (py: number) => Math.max(lo0, Math.min(hi0, vmin + (1 - (py - PAD.t) / (H - PAD.t - PAD.b)) * (vmax - vmin)));
 
   const curve = useMemo(() => {
@@ -60,6 +99,11 @@ export default function KeyframeGraph({ api }: PanelProps) {
 
   if (!clip) return <p className="ws-hint" data-testid="graph-empty">اول یک ویدیو یا عکس را روی تایم‌لاین انتخاب کنید تا منحنیِ کلیدفریم‌هایش دیده شود.</p>;
 
+  /**
+   * تابع «write»: نوشتن.
+   * ورودی: next: Key[]، live: boolean، label = "ویرایشِ کلیدفریم".
+   * خروجی: بدون مقدار.
+   */
   const write = (next: Key[], live: boolean, label = "ویرایشِ کلیدفریم") => {
     const kf = { ...(clip.kf ?? {}) };
     if (next.length) kf[ch] = next;
@@ -69,17 +113,34 @@ export default function KeyframeGraph({ api }: PanelProps) {
     else api.apply(label, (p) => updateClip(p, clip.id, patch));
   };
 
+  /**
+   * تابع «local»: local.
+   * ورودی: e: React.PointerEvent | React.MouseE….
+   * خروجی: شیء {x, y}.
+   */
   const local = (e: React.PointerEvent | React.MouseEvent) => {
     const r = svg.current!.getBoundingClientRect();
     return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
   };
 
+  /**
+   * رویدادگردان «onDown»: رویدادِ down.
+   * ورودی: i: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSel.
+   */
   const onDown = (i: number) => (e: React.PointerEvent) => {
     e.stopPropagation();
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     drag.current = i;
     setSel(i);
   };
+  /**
+   * رویدادگردان «onMove»: رویدادِ جابه‌جایی.
+   * ورودی: e: React.PointerEvent.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSel.
+   */
   const onMove = (e: React.PointerEvent) => {
     const i = drag.current;
     if (i === null) return;
@@ -91,10 +152,20 @@ export default function KeyframeGraph({ api }: PanelProps) {
     write(next, true);
     setSel(next.indexOf(moved));
   };
+  /**
+   * رویدادگردان «onUp»: رویدادِ up.
+   * خروجی: بدون مقدار.
+   */
   const onUp = () => {
     if (drag.current !== null) api.end("حرکتِ کلیدفریم");
     drag.current = null;
   };
+  /**
+   * تابع «addAt»: افزودنِ at.
+   * ورودی: t: number، v?: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setKey، setSel.
+   */
   const addAt = (t: number, v?: number) => {
     const val = v ?? valueAt(keys, t, dflt);
     if (keys.length >= MAX_KEYS) { api.notice("به سقفِ کلیدها رسیدید."); return; }
@@ -104,6 +175,12 @@ export default function KeyframeGraph({ api }: PanelProps) {
   };
   const cur = Math.max(0, Math.min(len, api.time - clip.at));
   const s = sel !== null ? keys[sel] : undefined;
+  /**
+   * تابع «edit»: ویرایش.
+   * ورودی: patch: Partial<Key>.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSel.
+   */
   const edit = (patch: Partial<Key>) => {
     if (sel === null || !s) return;
     const moved: Key = { ...s, ...patch };

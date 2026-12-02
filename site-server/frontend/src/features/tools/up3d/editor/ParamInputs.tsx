@@ -1,3 +1,11 @@
+/**
+ * ورودی‌های یک دارایی از روی `params` ِ manifest ِ آن.
+ * نمادهای اصلی: default ParamInputs().
+ * وابسته به: components/ui.tsx، features/tools/up3d/types.ts، features/tools/up3d/editor/fields.tsx.
+ * استفاده می‌شود در: features/tools/up3d/editor/SceneSettings.tsx،
+ * features/tools/up3d/scene/SceneInspector.tsx.
+ */
+
 import { Field, Select } from "../../../../components/ui";
 import type { ParamSpec } from "../types";
 import { ColorInput, DraftInput, DraftNumber } from "./fields";

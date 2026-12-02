@@ -1,3 +1,12 @@
+/**
+ * فضای کارِ ادیتورِ حرفه‌ای عکس (فایلِ مرکزی): حالتِ پروژه، ابزارها، لایه‌ها، تاریخچه، ذخیره و
+ * خروجی.
+ * نمادهای اصلی: default ProWorkspace().
+ * وابسته به: components/Icon.tsx، components/Workspace.tsx، api/client.ts، components/ui.tsx،
+ * hooks/useHistory.ts و 52 فایل دیگر.
+ * استفاده می‌شود در: features/content/photo/PhotoEditorPage.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import Icon from "../../../../components/Icon";
@@ -71,6 +80,10 @@ import "./fonts.css";
 /** حافظهٔ «رونوشت/چسباندنِ لایه» (دورِ ۸): با عوض‌شدنِ عکس هم می‌ماند */
 let LAYER_CLIPBOARD: { layers: Layer[]; top: string } | null = null;
 
+/**
+ * نوع «Props» = PhotoWorkspaceProps & { storeLogo?: string | null; onOpenSettings?: (tab: "ai" |
+ * "brand")….
+ */
 type Props = PhotoWorkspaceProps & {
   storeLogo?: string | null;
   onOpenSettings?: (tab: "ai" | "brand") => void;
@@ -136,11 +149,27 @@ const KIT_TOOLS: { key: string; title: string }[] = [
   { key: "kit_sharpen", title: "شارپِ حرفه‌ای (کیت)" },
 ];
 
+/**
+ * تابع «defaultsOf»: پیش‌فرض.
+ * ورودی: t: Tool.
+ * خروجی: Params.
+ */
 const defaultsOf = (t: Tool): Params => Object.fromEntries(t.params.map((p) => [p.key, p.default]));
+
+/**
+ * تابع «chip»: چیپ.
+ * ورودی: on: boolean.
+ * خروجی: string.
+ */
 const chip = (on: boolean) => `ws-chip ${on ? "is-on" : ""}`;
 const EXTRA_KEYS = ["auto_tone", "color", "look", "kit_preset"];
 const EXACT_TOOLS = new Set(["kit_auto", "kit_adjust", "kit_heal", "kit_denoise", "kit_sharpen"]);
 
+/**
+ * کامپوننت React «ToolIcon»: آیکونِ ابزار.
+ * ورودی‌ها (props): t.
+ * خروجی: JSX.
+ */
 function ToolIcon({ t }: { t: ToolDef }) {
   return (
     <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={t.dashed ? "3 2.4" : undefined}>
@@ -174,6 +203,11 @@ function normalizeLoaded(raw: Record<string, unknown>): { data: ProState; legacy
   return { data: withBase(data), legacy };
 }
 
+/**
+ * تابع «loadImg»: بارگذاریِ img.
+ * ورودی: url: string.
+ * خروجی: نمونهٔ Promise.
+ */
 const loadImg = (url: string) =>
   new Promise<HTMLImageElement>((resolve, reject) => {
     const i = new Image();
@@ -183,6 +217,16 @@ const loadImg = (url: string) =>
     i.src = url;
   });
 
+/**
+ * کامپوننت React «ProWorkspace»: فضای کارِ حرفه‌ای.
+ * ورودی‌ها (props): props (شیء).
+ * هوک‌ها: useMemo×12، useRef×25، useState×64، useCallback×5، useEffect×19؛ هوک‌های دیگر: useHistory.
+ * زیرکامپوننت‌ها: CropBar، FrameCard، Badge، OperationForm، Icon، CurveEditor، SectionBody،
+ * LayersPanel و 29 مورد دیگر.
+ * اثر جانبی: فراخوانی GET (نشانی پویا)؛ زمان‌بندی (setTimeout)؛ کار با canvas؛ دسترسی به DOM؛ ساخت
+ * blob URL؛ زمان‌بندی (requestAnimationFrame)؛ خطا پرتاب می‌کند (throw).
+ * خروجی: JSX.
+ */
 export default function ProWorkspace(props: Props) {
   const { asset, kit, tools, nodeOn, storeId } = props;
   const initial = useMemo(() => (props.startFrom ? withBase(proStateFromOperations(props.startFrom)) : defaultProState()), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -199,6 +243,12 @@ export default function ProWorkspace(props: Props) {
   /** قلم (Pen): مسیرِ در حالِ ساخت؛ مایع‌سازی: نقشهٔ جابه‌جاییِ پروژه (فضای عکس) */
   const pen = useMemo(() => new PenPath(), []);
   const [, setPenVer] = useState(0);
+  /**
+   * تابعِ پایدار (useCallback) «bumpPen»: افزایشِ قلم.
+   * خروجی: نتیجهٔ setPenVer().
+   * اثر جانبی: تغییر state: setPenVer.
+   * وابسته به: [].
+   */
   const bumpPen = useCallback(() => setPenVer((v) => v + 1), []);
   const liquify = useMemo(() => {
     const s = new LiquifyStore();
@@ -239,6 +289,12 @@ export default function ProWorkspace(props: Props) {
       return false;
     }
   });
+  /**
+   * تابع «setMoreTools»: تنظیمِ ابزارِ more.
+   * ورودی: v: boolean.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setMoreToolsState.
+   */
   const setMoreTools = (v: boolean) => {
     setMoreToolsState(v);
     try {
@@ -256,6 +312,12 @@ export default function ProWorkspace(props: Props) {
       return false;
     }
   });
+  /**
+   * تابع «setMenuOn»: تنظیمِ on منو.
+   * ورودی: v: boolean.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setMenuOnRaw.
+   */
   const setMenuOn = (v: boolean) => {
     setMenuOnRaw(v);
     try {
@@ -331,7 +393,21 @@ export default function ProWorkspace(props: Props) {
 
   const allAssets = useMemo(() => [...props.assets, ...extraAssets.filter((e) => !props.assets.some((a) => a.id === e.id))], [props.assets, extraAssets]);
   const src = asset.has_alpha ? asset.url : asset.preview;
+  /**
+   * تابعِ پایدار (useCallback) «setOpts»: تنظیمِ گزینه.
+   * ورودی: p: Partial<ToolOpts>.
+   * خروجی: نتیجهٔ setOptsState().
+   * اثر جانبی: تغییر state: setOptsState.
+   * وابسته به: [].
+   */
   const setOpts = useCallback((p: Partial<ToolOpts>) => setOptsState((o) => ({ ...o, ...p })), []);
+  /**
+   * تابعِ پایدار (useCallback) «setTool»: تنظیمِ ابزار.
+   * ورودی: t: ToolId.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setToolState، setPanelOpen.
+   * وابسته به: [].
+   */
   const setTool = useCallback((t: ToolId) => {
     setToolState(t);
     setPanelOpen(true);
@@ -402,6 +478,12 @@ export default function ProWorkspace(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asset.id]);
 
+  /**
+   * تابعِ پایدار (useCallback) «saveProject»: ذخیرهٔ پروژه.
+   * خروجی: Promise ⇐ Promise<boolean>.
+   * اثر جانبی: تغییر state: setSaveMsg؛ خطا پرتاب می‌کند (throw).
+   * وابسته به: [masks, paints, storeId, liquify].
+   */
   const saveProject = useCallback(async (): Promise<boolean> => {
     const pr = projRef.current;
     if (!pr || saving.current) return !!pr;
@@ -573,6 +655,11 @@ export default function ProWorkspace(props: Props) {
   }, [devKey, nodeOn, asset.id]);
 
   // ───────────────────────── لغزنده‌ها
+  /**
+   * تابع «liveAdjust»: تنظیمِ زنده.
+   * ورودی: key: string، v: number.
+   * خروجی: بدون مقدار.
+   */
   const liveAdjust = (key: string, v: number) => {
     const def = kit.params.find((p) => p.key === key)?.default ?? 0;
     hist.live((s) => {
@@ -582,12 +669,22 @@ export default function ProWorkspace(props: Props) {
       return { ...s, adjust: a };
     });
   };
+  /**
+   * تابع «resetKeys»: بازنشانیِ کلید.
+   * ورودی: keys: string[]، label: string.
+   * خروجی: نتیجهٔ hist.apply().
+   */
   const resetKeys = (keys: string[], label: string) =>
     hist.apply(label, (s) => {
       const a = { ...s.adjust };
       keys.forEach((k) => delete a[k]);
       return { ...s, adjust: a };
     });
+  /**
+   * تابع «setTools»: تنظیمِ ابزار.
+   * ورودی: label: string، key: string، params: Params | null.
+   * خروجی: نتیجهٔ hist.apply().
+   */
   const setTools = (label: string, key: string, params: Params | null) =>
     hist.apply(label, (s) => {
       const t = { ...s.tools };
@@ -595,6 +692,11 @@ export default function ProWorkspace(props: Props) {
       else delete t[key];
       return { ...s, tools: t };
     });
+  /**
+   * تابع «liveTools»: ابزارِ زنده.
+   * ورودی: key: string، params: Params.
+   * خروجی: نتیجهٔ hist.live().
+   */
   const liveTools = (key: string, params: Params) => hist.live((s) => ({ ...s, tools: { ...s.tools, [key]: params } }));
 
   // اندازهٔ عکس پس از پرسپکتیو/چرخش/صاف‌کردن (برای نسبتِ برش) و قابِ نهایی (اندازهٔ بوم) — محاسبهٔ خالص، مستقل از نما
@@ -610,6 +712,12 @@ export default function ProWorkspace(props: Props) {
     const r = a.ratio === 0 ? Wt / Ht : a.ratio;
     return flipAspect && a.ratio !== 0 && a.ratio !== 1 ? 1 / r : r;
   }, [aspectKey, flipAspect, Wt, Ht]);
+  /**
+   * تابع «chooseAspect»: انتخابِ نسبت تصویر.
+   * ورودی: key: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setAspectKey.
+   */
   const chooseAspect = (key: string) => {
     setAspectKey(key);
     const a = ASPECTS.find((x) => x.key === key)!;
@@ -618,6 +726,11 @@ export default function ProWorkspace(props: Props) {
     const r = flipAspect && a.ratio !== 0 && a.ratio !== 1 ? 1 / r0 : r0;
     hist.apply(`برش ${a.title}`, (s) => ({ ...s, crop: aspectRect(r, Wt, Ht) }));
   };
+  /**
+   * تابع «rotate»: چرخش.
+   * ورودی: delta: number.
+   * خروجی: نتیجهٔ hist.apply().
+   */
   const rotate = (delta: number) =>
     hist.apply("چرخش", (s) => ({ ...s, turn: ((((s.turn + delta) % 360) + 360) % 360) as ProState["turn"], crop: { ...FULL } }));
 
@@ -626,6 +739,10 @@ export default function ProWorkspace(props: Props) {
   const cropSnap = useRef<{ crop: ProState["crop"]; turn: ProState["turn"]; straighten: number; flipH: boolean; flipV: boolean; frame: Params | null } | null>(null);
   const storeFrameJson = JSON.stringify(STORE_FRAME);
   const storeFrameOn = !!state.tools.crop_format && JSON.stringify(state.tools.crop_format) === storeFrameJson;
+  /**
+   * تابع «toggleStoreFrame»: تغییر وضعیتِ فریمِ فروشگاه.
+   * خروجی: نتیجهٔ hist.apply().
+   */
   const toggleStoreFrame = () =>
     hist.apply(storeFrameOn ? "برداشتنِ قابِ فروشگاه" : "قابِ فروشگاه", (s) => {
       const t = { ...s.tools };
@@ -633,12 +750,22 @@ export default function ProWorkspace(props: Props) {
       else t.crop_format = STORE_FRAME;
       return { ...s, tools: t };
     });
+  /**
+   * تابع «applyCrop»: اعمالِ برش.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setAutoMsg، setTool، setStatus.
+   */
   const applyCrop = () => {
     cropSnap.current = null;
     setAutoMsg("");
     setTool("move");
     setStatus("برش اعمال شد؛ هر وقت خواستید با ابزارِ برش (C) دوباره عوضش کنید");
   };
+  /**
+   * تابع «cancelCrop»: لغوی برش.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setAutoMsg، setTool.
+   */
   const cancelCrop = () => {
     const snap = cropSnap.current;
     cropSnap.current = null;
@@ -657,6 +784,11 @@ export default function ProWorkspace(props: Props) {
     }
     setTool("move");
   };
+  /**
+   * تابع «autoStraighten»: straighten خودکار.
+   * خروجی: نتیجهٔ setAutoMsg() یا بدون مقدار.
+   * اثر جانبی: تغییر state: setAutoMsg.
+   */
   const autoStraighten = () => {
     const eng = stage?.engine;
     const d = eng?.baseCpu;
@@ -734,8 +866,19 @@ export default function ProWorkspace(props: Props) {
   });
 
   // ───────────────────────── لایه‌ها
+  /**
+   * تابع «patch»: اصلاح.
+   * ورودی: id: string، p: Partial<Layer>، label: string.
+   * خروجی: نتیجهٔ hist.apply().
+   */
   const patch = (id: string, p: Partial<Layer>, label: string) =>
     hist.apply(label, (s) => ({ ...s, layers: s.layers.map((l) => (l.id === id ? ({ ...l, ...p } as Layer) : l)) }));
+  /**
+   * تابع «addLayer»: افزودنِ لایه.
+   * ورودی: l: Layer، label: string، after?: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setActiveId.
+   */
   const addLayer = (l: Layer, label: string, after?: string) => {
     hist.apply(label, (s) => {
       if (!after) return { ...s, layers: [...s.layers, l] };
@@ -748,6 +891,11 @@ export default function ProWorkspace(props: Props) {
   };
   const activeLayer = state.layers.find((l) => l.id === activeId) ?? null;
 
+  /**
+   * تابع «imgUrl»: img نشانی.
+   * ورودی: id: number.
+   * خروجی: مقدارِ a.url یا مقدارِ a.preview یا null.
+   */
   const imgUrl = (id: number) => {
     const a = allAssets.find((x) => x.id === id);
     return a ? (a.has_alpha ? a.url : a.preview || a.url) : null;
@@ -865,6 +1013,11 @@ export default function ProWorkspace(props: Props) {
       const upper = st.layers[i];
       const sibs = siblingsOf(st.layers, id);
       const lower = sibs[sibs.findIndex((l) => l.id === id) - 1]; // نزدیک‌ترین هم‌خواهرِ پایین‌تر (در همان گروه)
+      /**
+       * تابع «ok»: موفق.
+       * ورودی: l?: Layer.
+       * خروجی: boolean.
+       */
       const ok = (l?: Layer) => l && (l.type === "image" || l.type === "text" || l.type === "shape");
       const api = stageRef.current;
       if (!api || !ok(upper) || !ok(lower)) return null;
@@ -1036,6 +1189,11 @@ export default function ProWorkspace(props: Props) {
       const ys = poly.map((p) => p[1]);
       const cxp = (Math.min(...xs) + Math.max(...xs)) / 2;
       const cyp = (Math.min(...ys) + Math.max(...ys)) / 2;
+      /**
+       * تابع «r5»: r5.
+       * ورودی: v: number.
+       * خروجی: number.
+       */
       const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
       // نقطه‌ها: کسری از پهنای بوم، نسبت به مرکزِ جعبهٔ مسیر (y هم بر پهنا تقسیم می‌شود)؛ دستگیره‌ها هم
       const tp = {
@@ -1069,11 +1227,22 @@ export default function ProWorkspace(props: Props) {
     setTab("layers");
     setStatus("با قلم روی جاهایی که می‌خواهید اثر کند نقاشی کنید؛ لغزنده‌ها در زبانهٔ «لایه‌ها»");
   };
+  /**
+   * تابع «localGradient»: local گرادیان.
+   * ورودی: kind: "linear" | "radial".
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setOpts، setTool، setTab.
+   */
   const localGradient = (kind: "linear" | "radial") => {
     setOpts({ gradKind: kind });
     setTool("gradient");
     setTab("layers");
   };
+  /**
+   * تابع «adjustFromSelection»: تنظیم از انتخاب.
+   * خروجی: نتیجهٔ setNotice().
+   * اثر جانبی: تغییر state: setNotice، setSelVer، setTab.
+   */
   const adjustFromSelection = () => {
     if (!selection.active) return setNotice({ tone: "info", text: "اول ناحیه‌ای را انتخاب کنید." });
     const mid = nid();
@@ -1086,7 +1255,16 @@ export default function ProWorkspace(props: Props) {
   };
 
   // ───────────────────────── انتخاب (selection)
+  /**
+   * تابع «bumpSel»: افزایشِ انتخاب.
+   * خروجی: نتیجهٔ setSelVer().
+   * اثر جانبی: تغییر state: setSelVer.
+   */
   const bumpSel = () => setSelVer((v) => v + 1);
+  /**
+   * تابع «selInvert»: invert انتخاب.
+   * خروجی: بدون مقدار.
+   */
   const selInvert = () => {
     if (!selection.active) {
       selection.paint((c) => c.rect(0, 0, selection.w, selection.h), "new");
@@ -1094,25 +1272,49 @@ export default function ProWorkspace(props: Props) {
     bumpSel();
     stage?.redraw();
   };
+  /**
+   * تابع «selAll»: همهٔ انتخاب.
+   * خروجی: بدون مقدار.
+   */
   const selAll = () => {
     selection.paint((c) => c.rect(0, 0, selection.w, selection.h), "new");
     bumpSel();
     stage?.redraw();
   };
+  /**
+   * تابع «selClear»: پاک‌سازیِ انتخاب.
+   * خروجی: بدون مقدار.
+   */
   const selClear = () => {
     lastSel.current = selection.snapshot() ?? lastSel.current;
     selection.clear();
     bumpSel();
     stage?.redraw();
   };
+  /**
+   * تابع «selFeather»: feather انتخاب.
+   * ورودی: px: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setOpts.
+   */
   const selFeather = (px: number) => {
     setOpts({ feather: px });
   };
+  /**
+   * تابع «selApplyFeather»: feather اعمالِ انتخاب.
+   * خروجی: بدون مقدار.
+   */
   const selApplyFeather = () => {
     selection.feather(opts.feather);
     bumpSel();
     stage?.redraw();
   };
+  /**
+   * تابع «pickSubject»: انتخابِ سوژه.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusyOp، setStatus، setNotice؛ زمان‌بندی (setTimeout)؛ خطا پرتاب می‌کند
+   * (throw).
+   */
   const pickSubject = async () => {
     setBusyOp("انتخابِ سوژه…");
     try {
@@ -1136,7 +1338,18 @@ export default function ProWorkspace(props: Props) {
   };
 
   // ───────────────────────── قلم (Pen): مسیر ⇒ انتخاب / ماسک / لایهٔ شکل
+  /**
+   * تابع «selModeOf»: حالتِ انتخاب.
+   * ورودی: e: { shiftKey: boolean; altKey: bool….
+   * خروجی: "new" | "add" | "sub".
+   */
   const selModeOf = (e: { shiftKey: boolean; altKey: boolean }): "new" | "add" | "sub" => (e.altKey ? "sub" : e.shiftKey ? "add" : "new");
+  /**
+   * تابع «penToSel»: قلم به انتخاب.
+   * ورودی: mode: "new" | "add" | "sub".
+   * خروجی: boolean.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   const penToSel = (mode: "new" | "add" | "sub"): boolean => {
     if (!penToSelection(pen, selection, mode)) {
       setNotice({ tone: "info", text: "برای انتخاب/ماسک، مسیر دست‌کم ۳ نقطه می‌خواهد." });
@@ -1149,6 +1362,11 @@ export default function ProWorkspace(props: Props) {
     stage?.redraw();
     return true;
   };
+  /**
+   * تابع «penMask»: ماسکِ قلم.
+   * خروجی: نتیجهٔ setNotice() یا بدون مقدار.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   const penMask = () => {
     if (!activeId) return setNotice({ tone: "info", text: "اول یک لایه را انتخاب کنید." });
     if (!penToSel("new")) return;
@@ -1157,6 +1375,11 @@ export default function ProWorkspace(props: Props) {
     bumpSel();
     stage?.redraw();
   };
+  /**
+   * تابع «penShape»: شکلِ قلم.
+   * خروجی: نتیجهٔ setNotice().
+   * اثر جانبی: تغییر state: setNotice، setTool، setTab.
+   */
   const penShape = () => {
     const fr = stage?.frame() ?? frameSpec;
     const r = penToShape(pen, fr.Wf, fr.Hf);
@@ -1173,6 +1396,11 @@ export default function ProWorkspace(props: Props) {
     setTool("move");
     setTab("layers");
   };
+  /**
+   * تابع «penKey»: کلیدِ قلم.
+   * ورودی: key: string.
+   * خروجی: boolean.
+   */
   const penKey = (key: string): boolean => {
     if (!pen.active) return false;
     if (key === "Enter") pen.finish();
@@ -1184,10 +1412,18 @@ export default function ProWorkspace(props: Props) {
   };
 
   // ───────────────────────── لایهٔ نقاشی، سطلِ رنگ، قطره‌چکان، عکس‌های لحظه‌ای (نوبت ۵)
+  /**
+   * تابع «paintSize»: رسمِ اندازه.
+   * خروجی: شیء {w, h}.
+   */
   const paintSize = () => {
     const sp = stage?.frame() ?? frameSpec;
     return { w: Math.max(2, Math.min(2048, Math.round(paints.w > 1 ? paints.w : sp.Wf))), h: Math.max(2, Math.min(2048, Math.round(paints.h > 1 ? paints.h : sp.Hf))) };
   };
+  /**
+   * تابع «newPaintLayer»: لایهٔ نقاشیِ جدید.
+   * خروجی: { layerId: string; paintId: string }.
+   */
   const newPaintLayer = (): { layerId: string; paintId: string } => {
     if (paints.w <= 1) {
       const z = paintSize();
@@ -1199,6 +1435,11 @@ export default function ProWorkspace(props: Props) {
     addLayer(l, "لایهٔ نقاشی");
     return { layerId: l.id, paintId: pid };
   };
+  /**
+   * تابع «ensurePaint»: اطمینان ازِ نقاشی.
+   * خروجی: { layerId: string; paintId: string } | null.
+   * اثر جانبی: تغییر state: setStatus.
+   */
   const ensurePaint = (): { layerId: string; paintId: string } | null => {
     const st = stateRef.current;
     const act = st.layers.find((l) => l.id === activeIdRef.current) ?? null;
@@ -1207,6 +1448,11 @@ export default function ProWorkspace(props: Props) {
     setStatus("یک لایهٔ نقاشیِ تازه ساخته شد؛ همهٔ نقاشی‌ها روی آن می‌نشیند");
     return r;
   };
+  /**
+   * تابع «commitPaint»: ثبتِ نقاشی.
+   * ورودی: layerId: string، paintId: string، label: string.
+   * خروجی: بدون مقدار.
+   */
   const commitPaint = (layerId: string, paintId: string, label: string) => {
     paints.touch(paintId);
     const rev = (paints.revs.get(paintId) ?? 0) + 1;
@@ -1217,6 +1463,12 @@ export default function ProWorkspace(props: Props) {
     }));
     stage?.redraw();
   };
+  /**
+   * تابع «pushRecent»: افزودنِ اخیر.
+   * ورودی: c: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setRecent.
+   */
   const pushRecent = (c: string) => {
     setRecent((r) => {
       const next = [c, ...r.filter((x) => x !== c)].slice(0, 10);
@@ -1228,6 +1480,12 @@ export default function ProWorkspace(props: Props) {
       return next;
     });
   };
+  /**
+   * تابع «setColor»: تنظیمِ رنگ.
+   * ورودی: c: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setOpts.
+   */
   const setColor = (c: string) => {
     const n = normColor(c, opts.color);
     setOpts({ color: n });
@@ -1243,6 +1501,12 @@ export default function ProWorkspace(props: Props) {
     x.drawImage(cv, 0, 0, w, h);
     return x.getImageData(0, 0, w, h);
   };
+  /**
+   * رویدادگردان «onPickColor»: رویدادِ انتخابِ رنگ.
+   * ورودی: nx: number، ny: number.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setColor، setStatus، setNotice؛ کار با canvas.
+   */
   const onPickColor = async (nx: number, ny: number) => {
     try {
       const { cv, w, h } = await gfCanvas();
@@ -1254,6 +1518,12 @@ export default function ProWorkspace(props: Props) {
       setNotice({ tone: "bad", text: e instanceof Error ? e.message : "رنگ برداشته نشد." });
     }
   };
+  /**
+   * رویدادگردان «onBucket»: رویدادِ bucket.
+   * ورودی: nx: number، ny: number.
+   * خروجی: Promise ⇐ نتیجهٔ setNotice() یا بدون مقدار.
+   * اثر جانبی: تغییر state: setBusyOp، setNotice؛ کار با canvas.
+   */
   const onBucket = async (nx: number, ny: number) => {
     const pl = ensurePaint();
     if (!pl) return;
@@ -1278,6 +1548,11 @@ export default function ProWorkspace(props: Props) {
       setBusyOp("");
     }
   };
+  /**
+   * تابع «fillPaintLayer»: لایهٔ نقاشیِ پُرکردن.
+   * خروجی: نتیجهٔ setNotice() یا بدون مقدار.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   const fillPaintLayer = () => {
     const act = stateRef.current.layers.find((l) => l.id === activeIdRef.current) ?? null;
     if (!isPaintLayer(act)) return setNotice({ tone: "info", text: "اول یک لایهٔ نقاشی را انتخاب کنید (منوی لایه ‹ لایهٔ نقاشیِ تازه)." });
@@ -1287,6 +1562,11 @@ export default function ProWorkspace(props: Props) {
     else fillAll(ent.canvas, opts.color, opts.flow);
     commitPaint(act.id, act.src.id, "پرکردنِ لایه با رنگ");
   };
+  /**
+   * تابع «clearPaintLayer»: پاک‌سازیِ لایهٔ نقاشی.
+   * خروجی: نتیجهٔ setNotice() یا بدون مقدار.
+   * اثر جانبی: تغییر state: setNotice؛ کار با canvas.
+   */
   const clearPaintLayer = () => {
     const act = stateRef.current.layers.find((l) => l.id === activeIdRef.current) ?? null;
     if (!isPaintLayer(act)) return setNotice({ tone: "info", text: "اول یک لایهٔ نقاشی را انتخاب کنید." });
@@ -1324,6 +1604,12 @@ export default function ProWorkspace(props: Props) {
     cv.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(full.data), full.w, full.h), 0, 0);
     return cv;
   };
+  /**
+   * تابع «takeSnapshot»: برداشتنِ عکس لحظه‌ای.
+   * ورودی: name?: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setSnaps، setSnapName، setStatus؛ دسترسی به DOM؛ کار با canvas.
+   */
   const takeSnapshot = async (name?: string) => {
     const st = JSON.parse(JSON.stringify(stateRef.current)) as ProState;
     let thumb = "";
@@ -1345,6 +1631,11 @@ export default function ProWorkspace(props: Props) {
     setSnapName("");
     setStatus(`«${n}» گرفته شد؛ از زبانهٔ تاریخچه به آن برمی‌گردید`);
   };
+  /**
+   * تابع «restoreSnapshot»: بازیابیِ عکس لحظه‌ای.
+   * ورودی: id: string.
+   * خروجی: بدون مقدار.
+   */
   const restoreSnapshot = (id: string) => {
     const s = snaps.find((x) => x.id === id);
     if (!s) return;
@@ -1376,10 +1667,20 @@ export default function ProWorkspace(props: Props) {
       live = false;
     };
   }, [storeId]);
+  /**
+   * تابع «brushData»: brush داده.
+   * خروجی: شیء {kind, size, hardness, flow, spacing, scatter, tip}.
+   */
   const brushData = () => ({
     kind: opts.brushKind, size: opts.size, hardness: opts.hardness, flow: opts.flow, spacing: opts.brushSpacing, scatter: opts.brushScatter,
     tip: tipRef.current ? tipRef.current.toDataURL("image/png") : null,
   });
+  /**
+   * تابع «applyBrush»: اعمالِ brush.
+   * ورودی: p: Preset.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setOpts، setTipVer، setTool، setStatus؛ دسترسی به DOM؛ کار با canvas.
+   */
   const applyBrush = (p: Preset) => {
     const d = (p.data ?? {}) as { kind?: ToolOpts["brushKind"]; size?: number; hardness?: number; flow?: number; spacing?: number; scatter?: number; tip?: string | null };
     setOpts({ brushKind: d.kind ?? "soft", size: d.size ?? opts.size, hardness: d.hardness ?? opts.hardness, flow: d.flow ?? 1, brushSpacing: d.spacing ?? 0.14, brushScatter: d.scatter ?? 0, brushPreset: String(p.id) });
@@ -1401,6 +1702,12 @@ export default function ProWorkspace(props: Props) {
     setTool("paint");
     setStatus(`قلمِ «${p.name}» انتخاب شد`);
   };
+  /**
+   * تابع «saveBrush»: ذخیرهٔ brush.
+   * ورودی: name: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBrushes، setOpts، setBrushName، setStatus و 1 مورد دیگر.
+   */
   const saveBrush = async (name: string) => {
     const nm = name.trim();
     if (!nm) return;
@@ -1414,6 +1721,12 @@ export default function ProWorkspace(props: Props) {
       setNotice({ tone: "bad", text: e instanceof Error ? e.message : "قلم ذخیره نشد." });
     }
   };
+  /**
+   * تابع «removeBrush»: حذفِ brush.
+   * ورودی: p: Preset.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBrushes، setOpts، setNotice.
+   */
   const removeBrush = async (p: Preset) => {
     try {
       await proApi.removePreset(storeId, p.id);
@@ -1423,6 +1736,12 @@ export default function ProWorkspace(props: Props) {
       setNotice({ tone: "bad", text: e instanceof Error ? e.message : "حذف نشد." });
     }
   };
+  /**
+   * تابع «brushFromImage»: brush تصویرِ from.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setOpts، setTipVer، setTool، setStatus و 1 مورد دیگر؛ دسترسی به DOM؛ ساخت
+   * blob URL.
+   */
   const brushFromImage = () => {
     const inp = document.createElement("input");
     inp.type = "file";
@@ -1448,6 +1767,11 @@ export default function ProWorkspace(props: Props) {
     };
     inp.click();
   };
+  /**
+   * تابع «clearTip»: پاک‌سازیِ نکته.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setTipVer، setOpts.
+   */
   const clearTip = () => {
     tipRef.current = null;
     setTipVer((v) => v + 1);
@@ -1500,6 +1824,12 @@ export default function ProWorkspace(props: Props) {
   }, [tool, opts.histSrc, snaps, stage, projectReady]);
 
   // ───────────────────────── پرکردنِ هوشمند: ترکیبِ فعلی + انتخاب ⇒ سرور ⇒ لایهٔ تصویریِ تازه
+  /**
+   * تابع «gfCanvas»: gf بوم.
+   * خروجی: Promise ⇐ Promise<{ cv: HTMLCanvasElement; w: number; h: nu….
+   * اثر جانبی: زمان‌بندی (requestAnimationFrame)؛ زمان‌بندی (setTimeout)؛ دسترسی به DOM؛ کار با
+   * canvas؛ خطا پرتاب می‌کند (throw).
+   */
   const gfCanvas = async (): Promise<{ cv: HTMLCanvasElement; w: number; h: number }> => {
     stage?.redraw();
     // دو فریمِ رسم؛ اگر مرورگر فریم نداد (تبِ پس‌زمینه / بارِ سنگین) بعد از ۵۰۰ میلی‌ثانیه همان‌طور ادامه می‌دهیم تا فیلتر و پرکردنِ هوشمند گیر نکنند
@@ -1512,6 +1842,12 @@ export default function ProWorkspace(props: Props) {
     cv.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(full.data), full.w, full.h), 0, 0);
     return { cv, w: full.w, h: full.h };
   };
+  /**
+   * تابع «gfSized»: gf sized.
+   * ورودی: src: HTMLCanvasElement، bg: string | null.
+   * خروجی: مقدارِ out.
+   * اثر جانبی: دسترسی به DOM؛ کار با canvas.
+   */
   const gfSized = (src: HTMLCanvasElement, bg: string | null) => {
     const k = Math.min(1, 2048 / Math.max(src.width, src.height));
     const out = document.createElement("canvas");
@@ -1526,11 +1862,25 @@ export default function ProWorkspace(props: Props) {
     x.drawImage(src, 0, 0, out.width, out.height);
     return out;
   };
+  /**
+   * تابع «toPng»: png to.
+   * ورودی: cv: HTMLCanvasElement.
+   * خروجی: نمونهٔ Promise.
+   */
   const toPng = (cv: HTMLCanvasElement) => new Promise<Blob>((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("ساختِ تصویر شکست خورد."))), "image/png"));
+  /**
+   * تابع «gfGetImage»: gf تصویرِ دریافت.
+   * خروجی: Promise ⇐ Promise<Blob>.
+   */
   const gfGetImage = async (): Promise<Blob> => {
     const { cv } = await gfCanvas();
     return toPng(gfSized(cv, "#ffffff")); // بومِ شفاف (حاشیهٔ «جا دادن») روی سفید می‌نشیند؛ نشانِ انتخاب در این تصویر نیست
   };
+  /**
+   * تابع «gfGetMask»: gf ماسکِ دریافت.
+   * خروجی: Promise ⇐ Promise<Blob | null>.
+   * اثر جانبی: کار با canvas.
+   */
   const gfGetMask = async (): Promise<Blob | null> => {
     if (!selection.active || !selection.canvas) return null;
     const cv = gfSized(selection.canvas, "#000000");
@@ -1539,6 +1889,12 @@ export default function ProWorkspace(props: Props) {
     for (let i = 0; i < d.length; i += 4) if (d[i] > 127) { any = true; break; }
     return any ? toPng(cv) : null;
   };
+  /**
+   * تابع «gfDone»: gf done.
+   * ورودی: res: GenFillResult.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setExtraAssets.
+   */
   const gfDone = (res: GenFillResult) => {
     setExtraAssets((e) => (e.some((a) => a.id === res.asset.id) ? e : [...e, res.asset]));
     const l = makeImage({ kind: "asset", asset: res.asset.id }, "پرکردن هوشمند");
@@ -1550,6 +1906,11 @@ export default function ProWorkspace(props: Props) {
     bumpSel();
     stage?.redraw();
   };
+  /**
+   * تابع «gfJob»: gf کار.
+   * ورودی: job: string | null.
+   * خروجی: بدون مقدار.
+   */
   const gfJob = (job: string | null) => {
     try {
       if (job) window.localStorage.setItem(gfKey, job);
@@ -1558,15 +1919,31 @@ export default function ProWorkspace(props: Props) {
       /* حافظهٔ مرورگر در دسترس نیست؛ فقط ادامه پس از بازکردنِ دوبارهٔ صفحه کار نمی‌کند */
     }
   };
+  /**
+   * تابع «openGenFill»: بازکردنِ پُرکردنِ تولید.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setGfOpen، setPanelOpen.
+   */
   const openGenFill = () => {
     setGfOpen(true);
     setPanelOpen(true);
   };
 
+  /**
+   * رویدادگردان «onWb»: رویدادِ تعادل سفیدی.
+   * ورودی: nx: number، ny: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setStatus، setTool.
+   */
   const onWb = (nx: number, ny: number) => {
     const c = stage?.engine.sampleBase(nx, ny, 3);
     if (!c) return;
     const { temperature, tint } = neutralizeToTempTint(c[0], c[1], c[2]);
+    /**
+     * تابع «cl»: cl.
+     * ورودی: v: number.
+     * خروجی: نتیجهٔ Math.max().
+     */
     const cl = (v: number) => Math.max(-100, Math.min(100, Math.round(v)));
     hist.apply("تعادلِ سفیدی", (s) => ({ ...s, adjust: { ...s.adjust, temperature: cl(temperature), tint: cl(tint) } }));
     setStatus(`تعادلِ سفیدی: دما ${fa(cl(temperature))}، ته‌رنگ ${fa(cl(tint))}`);
@@ -1574,6 +1951,11 @@ export default function ProWorkspace(props: Props) {
   };
 
   // ───────────────────────── فیلترهای کیت
+  /**
+   * تابع «applyKitPreset»: اعمالِ پیش‌تنظیمِ کیت.
+   * ورودی: key: string.
+   * خروجی: بدون مقدار.
+   */
   const applyKitPreset = (key: string) => {
     const pr = kit.presets.find((p) => p.key === key);
     if (!pr?.recipe) return;
@@ -1588,6 +1970,12 @@ export default function ProWorkspace(props: Props) {
       return next;
     });
   };
+  /**
+   * تابعِ پایدار (useCallback) «makeThumb»: ساختنِ بندانگشتی.
+   * ورودی: recipe: { adjust: Record<string, number>;…، size: number.
+   * خروجی: نتیجهٔ stage?.thumbnail() یا null.
+   * وابسته به: [stage].
+   */
   const makeThumb = useCallback(
     (recipe: { adjust: Record<string, number>; curve: Record<string, [number, number][]> }, size: number) => stage?.thumbnail(recipe.adjust, recipe.curve, size) ?? null,
     [stage],
@@ -1596,6 +1984,10 @@ export default function ProWorkspace(props: Props) {
     if (stage) setThumbVersion((v) => v + 1);
   }, [stage, asset.id]);
 
+  /**
+   * تابع «quickAuto»: خودکارِ سریع.
+   * خروجی: بدون مقدار.
+   */
   const quickAuto = () => {
     const eng = stage?.engine;
     if (!eng?.baseCpu) return;
@@ -1606,6 +1998,11 @@ export default function ProWorkspace(props: Props) {
       hist8[Math.round(0.299 * d.data[i] + 0.587 * d.data[i + 1] + 0.114 * d.data[i + 2])]++;
       n++;
     }
+    /**
+     * تابع «pct»: درصد.
+     * ورودی: p: number.
+     * خروجی: مقدارِ i یا number.
+     */
     const pct = (p: number) => {
       let acc = 0;
       for (let i = 0; i < 256; i++) {
@@ -1618,6 +2015,11 @@ export default function ProWorkspace(props: Props) {
     const hi = pct(0.995);
     const med = pct(0.5);
     const out: Adjust = {};
+    /**
+     * تابع «clampN»: محدودسازیِ n.
+     * ورودی: v: number، a: number، b: number.
+     * خروجی: نتیجهٔ Math.max().
+     */
     const clampN = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
     const ev = clampN(Math.log2((0.46 * 255) / Math.max(20, med)) * 0.6, -1.5, 1.5);
     if (Math.abs(ev) > 0.08) out.exposure = Math.round(ev * 100) / 100;
@@ -1628,6 +2030,12 @@ export default function ProWorkspace(props: Props) {
   };
 
   // ───────────────────────── ساخت
+  /**
+   * تابع «build»: ساختن.
+   * ورودی: quick: boolean.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBuildMsg، setTab.
+   */
   async function build(quick: boolean) {
     setBuildMsg(null);
     try {
@@ -1649,6 +2057,12 @@ export default function ProWorkspace(props: Props) {
   actionsRef.current = actions;
   const hostRef = useRef<Host | null>(null);
   useEffect(() => {
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: نتیجهٔ setHelp() یا نتیجهٔ setCompare() یا نتیجهٔ setZoomCmd() یا بدون مقدار.
+     * اثر جانبی: تغییر state: setTool، setHelp، setCompare، setZoomCmd و 1 مورد دیگر.
+     */
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t instanceof HTMLInputElement && t.type !== "range" && t.type !== "checkbox") return;
@@ -1722,6 +2136,12 @@ export default function ProWorkspace(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hist.undo, hist.redo, stage]);
   useEffect(() => {
+    /**
+     * رویدادگردان «onK»: رویدادِ k.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setPalOpen.
+     */
     const onK = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -1757,6 +2177,11 @@ export default function ProWorkspace(props: Props) {
   // ویدئو) به defaultPrevented نگاه نمی‌کند ⇒ اینجا در فازِ capture می‌گیریم و انتشار را قطع می‌کنیم. بی مسیرِ در حالِ ساخت
   // هیچ کاری نمی‌کنیم و Esc مثلِ قبل تمام‌صفحه را می‌بندد.
   useEffect(() => {
+    /**
+     * رویدادگردان «onEsc»: رویدادِ esc.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const onEsc = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (toolRef.current !== "pen" && toolRef.current !== "crop") return;
@@ -2199,12 +2624,23 @@ export default function ProWorkspace(props: Props) {
   );
 
   // ───────────────────────── مسیرِ قلم: ویرایش، ذخیره و بارگذاری؛ کانال‌ها (نوبت ۷)
+  /**
+   * تابع «savePath»: ذخیرهٔ مسیر.
+   * خروجی: نتیجهٔ setNotice().
+   * اثر جانبی: تغییر state: setNotice، setSavedPaths، setStatus.
+   */
   const savePath = () => {
     if (pen.pts.length < 2) return setNotice({ tone: "info", text: "اول با ابزارِ قلم یک مسیر (دست‌کم ۲ نقطه) بکشید." });
     const n = savedPaths.length + 1;
     setSavedPaths((l) => [...l, { id: nid(), name: `مسیر ${fa(n)}`, path: pen.toShapePath(), frameKey: stage?.frame()?.key ?? "" }].slice(-20));
     setStatus("مسیر در پنلِ «مسیرها» (زبانهٔ لایه‌ها) نگه داشته شد");
   };
+  /**
+   * تابع «loadPath»: بارگذاریِ مسیر.
+   * ورودی: id: string.
+   * خروجی: boolean.
+   * اثر جانبی: تغییر state: setTool، setStatus.
+   */
   const loadPath = (id: string): boolean => {
     const s = savedPaths.find((x) => x.id === id);
     if (!s) return false;
@@ -2215,6 +2651,12 @@ export default function ProWorkspace(props: Props) {
     setStatus(s.frameKey && now && s.frameKey !== now ? "مسیر بارگذاری شد؛ ولی قابِ تصویر از زمانِ ذخیره عوض شده و ممکن است جابه‌جا بیفتد" : `«${s.name}» بارگذاری شد؛ نقطه‌ها را بکشید یا روی مسیر کلیک کنید تا نقطه بیفزایید`);
     return true;
   };
+  /**
+   * تابع «pathOp»: عملیاتِ مسیر.
+   * ورودی: op: "toSelection" | "toMask" | "toSha….
+   * خروجی: نتیجهٔ savePath() یا نتیجهٔ penMask() یا نتیجهٔ penShape() یا بدون مقدار.
+   * اثر جانبی: تغییر state: setStatus.
+   */
   const pathOp = (op: "toSelection" | "toMask" | "toShape" | "close" | "addAnchors" | "deleteAnchor" | "smooth" | "reverse" | "save") => {
     if (op === "save") return savePath();
     if (op === "toSelection") {
@@ -2242,11 +2684,23 @@ export default function ProWorkspace(props: Props) {
       bumpPen();
     } else setStatus("اول روی یک نقطه کلیک کنید (یا آخرین نقطه را بسازید)");
   };
+  /**
+   * تابع «channelSource»: منبعِ کانال.
+   * خروجی: Promise ⇐ شیء {data, w, h}.
+   * اثر جانبی: کار با canvas.
+   */
   const channelSource = async () => {
     const { cv, w, h } = await gfCanvas();
     const d = cv.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, w, h);
     return { data: d.data, w, h };
   };
+  /**
+   * تابع «channelLoad»: بارگذاریِ کانال.
+   * ورودی: ch: "r" | "g" | "b" | "a" | "l"، invert: boolean، mode: "new" | "add" | "sub"، src: { data:
+   * Uint8ClampedArray; w: num….
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setChanOpen، setStatus؛ دسترسی به DOM؛ کار با canvas.
+   */
   const channelLoad = (ch: "r" | "g" | "b" | "a" | "l", invert: boolean, mode: "new" | "add" | "sub", src: { data: Uint8ClampedArray; w: number; h: number }) => {
     const c = channelCanvas(src.data, src.w, src.h, ch, invert);
     const t = document.createElement("canvas");
@@ -2289,6 +2743,11 @@ export default function ProWorkspace(props: Props) {
     const label = hist.entries[hist.index].label;
     setRec((r) => (r ? { steps: d.ops.length ? [...r.steps, { label, ops: d.ops }].slice(0, ACTION_MAX_STEPS) : r.steps, skipped: r.skipped + d.skipped } : r));
   }, [hist.entries, hist.index, rec]);
+  /**
+   * تابع «actionRecord»: ضبطِ اقدام.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPendingAct، setRec، setTab، setPanelOpen و 1 مورد دیگر.
+   */
   const actionRecord = () => {
     recCtx.current.added = new Map();
     recCtx.current.last = hist.entries[hist.index]?.state ?? null;
@@ -2298,6 +2757,11 @@ export default function ProWorkspace(props: Props) {
     setPanelOpen(true);
     setStatus("ضبط شروع شد؛ حالا کارهایتان را انجام دهید و در پایان «پایان و ذخیره» را بزنید");
   };
+  /**
+   * تابع «actionStop»: توقفِ اقدام.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setRec، setNotice، setPendingAct، setTab و 2 مورد دیگر.
+   */
   const actionStop = () => {
     if (!rec) return;
     if (!rec.steps.length) {
@@ -2311,6 +2775,12 @@ export default function ProWorkspace(props: Props) {
     setPanelOpen(true);
     setStatus("ضبط تمام شد؛ یک نام بدهید و «ذخیره» را بزنید");
   };
+  /**
+   * تابع «actionSave»: ذخیرهٔ اقدام.
+   * ورودی: name: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setActBusy، setActErr، setSavedActs، setPendingAct و 1 مورد دیگر.
+   */
   const actionSave = async (name: string) => {
     if (!pendingAct) return;
     setActBusy(true);
@@ -2326,12 +2796,24 @@ export default function ProWorkspace(props: Props) {
       setActBusy(false);
     }
   };
+  /**
+   * تابع «actionPlayP»: p play اقدام.
+   * ورودی: p: Preset.
+   * خروجی: نتیجهٔ setNotice().
+   * اثر جانبی: تغییر state: setNotice، setStatus.
+   */
   const actionPlayP = (p: Preset) => {
     const data = parseAction(p.data);
     if (!data || !data.steps.length) return setNotice({ tone: "warn", text: "این اکشن گامی ندارد." });
     hist.apply(`اکشن: ${p.name}`, (s) => playAction(s, data));
     setStatus(`اکشنِ «${p.name}» اجرا شد (${fa(data.steps.length)} گام)؛ با یک برگشت یک‌جا برمی‌گردد`);
   };
+  /**
+   * تابع «actionRemove»: حذفِ اقدام.
+   * ورودی: p: Preset.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setActBusy، setSavedActs، setActErr.
+   */
   const actionRemove = async (p: Preset) => {
     setActBusy(true);
     try {
@@ -2415,6 +2897,12 @@ export default function ProWorkspace(props: Props) {
     </div>
   );
 
+  /**
+   * تابع «applyExportPreset»: اعمالِ پیش‌تنظیمِ خروجی.
+   * ورودی: pr: (typeof EXPORT_PRESETS)[number].
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setBuildMsg، setStatus.
+   */
   const applyExportPreset = (pr: (typeof EXPORT_PRESETS)[number]) => {
     hist.apply(`خروجی: ${pr.title}`, (s) => {
       const t = { ...s.tools };
@@ -2523,6 +3011,12 @@ export default function ProWorkspace(props: Props) {
     </div>
   );
 
+  /**
+   * تابع «zoomBtn»: بزرگ‌نماییِ دکمه.
+   * ورودی: kind: "fit" | "100" | "in" | "out"، label: string، title: string.
+   * خروجی: JSX.
+   * اثر جانبی: تغییر state: setZoomCmd.
+   */
   const zoomBtn = (kind: "fit" | "100" | "in" | "out", label: string, title: string) => (
     <button type="button" className="ws-btn" title={title} onClick={() => setZoomCmd({ id: Date.now() + Math.random(), kind })} data-zoom={kind}>
       {label}
@@ -2576,6 +3070,12 @@ export default function ProWorkspace(props: Props) {
     }
     return toPng(cv);
   };
+  /**
+   * تابع «fxApplied»: applied جلوه.
+   * ورودی: r: FxResult.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setFxOpen، setExtraAssets، setNotice، setTab و 2 مورد دیگر.
+   */
   const fxApplied = (r: FxResult) => {
     setFxOpen(null);
     setExtraAssets((e) => (e.some((a) => a.id === r.asset.id) ? e : [...e, r.asset]));
@@ -2821,6 +3321,12 @@ export default function ProWorkspace(props: Props) {
     }
   };
   // ───────────────────────── دورِ ۸: شکل‌های آماده، تخت‌کردن، رونوشت/چسباندن، برچسب/پیوند، تبدیل به تصویر، ماسکِ متن، متن داخلِ شکل، تبدیلِ انتخاب
+  /**
+   * تابع «addLibShape»: افزودنِ شکلِ lib.
+   * ورودی: id: string، o: { sides: number; inner: number }.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setShapeOpen، setTool، setTab.
+   */
   const addLibShape = (id: string, o: { sides: number; inner: number }) => {
     const b = buildShape(id, o);
     const def = SHAPES.find((s) => s.id === id);
@@ -2853,6 +3359,11 @@ export default function ProWorkspace(props: Props) {
       setBusyOp("");
     }
   };
+  /**
+   * تابع «copyLayer»: رونوشتِ لایه.
+   * خروجی: نتیجهٔ setNotice().
+   * اثر جانبی: تغییر state: setNotice، setStatus.
+   */
   const copyLayer = () => {
     const st = stateRef.current;
     const l = st.layers.find((x) => x.id === activeIdRef.current);
@@ -2861,6 +3372,11 @@ export default function ProWorkspace(props: Props) {
     LAYER_CLIPBOARD = { layers: clones, top: map.get(l.id)! };
     setStatus(`«${l.name}» رونوشت شد؛ از منوی لایه ‹ چسباندنِ لایه (در همین عکس یا عکسِ دیگر)`);
   };
+  /**
+   * تابع «pasteLayer»: paste لایه.
+   * خروجی: نتیجهٔ setNotice().
+   * اثر جانبی: تغییر state: setNotice، setActiveId، setTab.
+   */
   const pasteLayer = () => {
     const clip = LAYER_CLIPBOARD;
     if (!clip || !clip.layers.length) return setNotice({ tone: "info", text: "چیزی رونوشت نشده است؛ اول یک لایه را رونوشت کنید." });
@@ -2904,12 +3420,23 @@ export default function ProWorkspace(props: Props) {
     setTab("layers");
     if (dropped) setNotice({ tone: "info", text: "لایه‌ی نقاشی‌ایِ زیرمجموعه فقط در همان عکس چسبانده می‌شود و کنار گذاشته شد." });
   };
+  /**
+   * تابع «setLabelOf»: تنظیمِ برچسب.
+   * ورودی: c: LayerLabel | null.
+   * خروجی: نتیجهٔ setNotice().
+   * اثر جانبی: تغییر state: setNotice.
+   */
   const setLabelOf = (c: LayerLabel | null) => {
     const id = activeIdRef.current;
     const l = stateRef.current.layers.find((x) => x.id === id);
     if (!id || !l) return setNotice({ tone: "info", text: "اول یک لایه را انتخاب کنید." });
     hist.apply(c ? "برچسبِ رنگیِ لایه" : "برداشتنِ برچسب", (s) => ({ ...s, layers: s.layers.map((x) => (x.id === id ? ({ ...x, label: c ?? undefined } as Layer) : x)) }));
   };
+  /**
+   * تابع «linkWithBelow»: پیوند با below.
+   * خروجی: نتیجهٔ setNotice().
+   * اثر جانبی: تغییر state: setNotice، setStatus.
+   */
   const linkWithBelow = () => {
     const id = activeIdRef.current;
     const st = stateRef.current;
@@ -2921,6 +3448,11 @@ export default function ProWorkspace(props: Props) {
     hist.apply("پیوندِ لایه‌ها", (s) => ({ ...s, layers: s.layers.map((l) => (l.id === id || l.id === below.id ? ({ ...l, link: lk } as Layer) : l)) }));
     setStatus("دو لایه پیوند شدند؛ کشیدنِ یکی هر دو را با هم می‌برد");
   };
+  /**
+   * تابع «unlinkLayer»: unlink لایه.
+   * خروجی: نتیجهٔ setNotice().
+   * اثر جانبی: تغییر state: setNotice.
+   */
   const unlinkLayer = () => {
     const id = activeIdRef.current;
     const l = stateRef.current.layers.find((x) => x.id === id) as (Layer & { link?: string }) | undefined;
@@ -3053,12 +3585,22 @@ export default function ProWorkspace(props: Props) {
       setBusyOp("");
     }
   };
+  /**
+   * تابع «openXform»: بازکردنِ تبدیل.
+   * خروجی: نتیجهٔ setNotice().
+   * اثر جانبی: تغییر state: setNotice، setXformOpen.
+   */
   const openXform = () => {
     const snap = selection.snapshot();
     if (!snap) return setNotice({ tone: "info", text: "اول ناحیه‌ای را انتخاب کنید." });
     xformBase.current = snap;
     setXformOpen(true);
   };
+  /**
+   * تابع «previewXform»: پیش‌نمایشِ تبدیل.
+   * ورودی: t: SelXform.
+   * خروجی: بدون مقدار.
+   */
   const previewXform = (t: SelXform) => {
     const base = xformBase.current;
     if (!base) return;
@@ -3069,6 +3611,11 @@ export default function ProWorkspace(props: Props) {
       stage?.redraw();
     }
   };
+  /**
+   * تابع «cancelXform»: لغوی تبدیل.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setXformOpen.
+   */
   const cancelXform = () => {
     const base = xformBase.current;
     if (base) selection.setCanvas(base);
@@ -3077,6 +3624,12 @@ export default function ProWorkspace(props: Props) {
     bumpSel();
     stage?.redraw();
   };
+  /**
+   * تابع «applyXform»: اعمالِ تبدیل.
+   * ورودی: t: SelXform.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setXformOpen، setStatus.
+   */
   const applyXform = (t: SelXform) => {
     previewXform(t);
     xformBase.current = null;
@@ -3132,6 +3685,12 @@ export default function ProWorkspace(props: Props) {
       setBusyOp("");
     }
   };
+  /**
+   * تابع «runCmd»: اجرایِ cmd.
+   * ورودی: c: Command.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   const runCmd = (c: Command) => {
     pushRecent(c.id);
     try {
@@ -3389,11 +3948,22 @@ export default function ProWorkspace(props: Props) {
 }
 
 // ───────────────────────── پرسپکتیو با دو لغزنده (مثلِ Transform ِ لایت‌روم)
+/**
+ * تابع «perspSlider»: persp لغزنده.
+ * ورودی: q: Quad | null، axis: "v" | "h".
+ * خروجی: number.
+ */
 function perspSlider(q: Quad | null, axis: "v" | "h"): number {
   if (!q) return 0;
   if (axis === "v") return Math.round(((q.tl[0] > 0 ? q.tl[0] : -q.bl[0]) / 0.25) * 100);
   return Math.round(((q.tl[1] > 0 ? q.tl[1] : -q.tr[1]) / 0.25) * 100);
 }
+
+/**
+ * تابع «quadFromSliders»: چهارضلعی از لغزنده.
+ * ورودی: v: number، h: number.
+ * خروجی: Quad | null.
+ */
 function quadFromSliders(v: number, h: number): Quad | null {
   if (!v && !h) return null;
   const a = (v / 100) * 0.25;

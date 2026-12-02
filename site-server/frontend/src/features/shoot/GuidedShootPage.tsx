@@ -1,3 +1,11 @@
+/**
+ * «فیلم‌برداریِ هدایت‌شده»: محصول ⇐ تحلیل ⇐ برنامه ⇐ عکاسی ⇐ تدوینِ خودکار ⇐ ویدیو و پوستر.
+ * نمادهای اصلی: default GuidedShootPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/shoot/CaptureFlow.tsx،
+ * features/shoot/OutputsPanel.tsx و 2 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
@@ -21,6 +29,14 @@ const STEPS: { key: Step; label: string }[] = [
   { key: "edit", label: "تدوین" },
 ];
 
+/**
+ * کامپوننت React «GuidedShootPage»: صفحهٔ عکاسیِ guided.
+ * بدونِ props.
+ * هوک‌ها: useState×6، useCallback×1، useEffect×3؛ هوک‌های دیگر: useParams، useSearchParams.
+ * زیرکامپوننت‌ها: Alert، Spinner، PageHeader، Card، EmptyState، Link، Icon، Button و 4 مورد دیگر.
+ * اثر جانبی: فراخوانی GET (نشانی پویا)؛ زمان‌بندی (setInterval).
+ * خروجی: JSX.
+ */
 export default function GuidedShootPage() {
   const { id = "" } = useParams<{ id: string }>();
   const [params, setParams] = useSearchParams();
@@ -33,6 +49,12 @@ export default function GuidedShootPage() {
   const sessionId = Number(params.get("session") || 0);
   const live = liveSupport();
 
+  /**
+   * تابعِ پایدار (useCallback) «loadOverview»: بارگذاریِ نمای کلی.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setOverview، setError.
+   * وابسته به: [id].
+   */
   const loadOverview = useCallback(async () => {
     try {
       setOverview(await shootApi.overview(id));
@@ -79,12 +101,24 @@ export default function GuidedShootPage() {
     return () => window.clearInterval(t);
   }, [busyServer, id, session?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /**
+   * تابع «open»: بازکردن.
+   * ورودی: s: Session.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSession، setStep، setParams.
+   */
   const open = (s: Session) => {
     setSession(s);
     setStep("plan");
     setParams({ session: String(s.id) });
   };
 
+  /**
+   * تابع «start»: شروع.
+   * ورودی: productId: number.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   const start = async (productId: number) => {
     setBusy(true);
     setError(null);
@@ -97,6 +131,12 @@ export default function GuidedShootPage() {
     }
   };
 
+  /**
+   * تابع «removeSession»: حذفِ نشست.
+   * ورودی: s: Session.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError.
+   */
   const removeSession = async (s: Session) => {
     if (!window.confirm(`جلسهٔ «${s.product.name}» و همهٔ عکس‌ها و فیلم‌هایش پاک شود؟`)) return;
     try {
@@ -107,6 +147,11 @@ export default function GuidedShootPage() {
     }
   };
 
+  /**
+   * تابع «makeVoice»: ساختنِ صدا.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setSession، setError.
+   */
   const makeVoice = async () => {
     if (!session) return;
     try {

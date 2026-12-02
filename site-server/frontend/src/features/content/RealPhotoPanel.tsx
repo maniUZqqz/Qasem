@@ -1,3 +1,11 @@
+/**
+ * «عکسِ واقعی را آخرِ ویدیو بگذار» (`/stores/{id}/video-scripts/{id}/real-photo/`).
+ * نمادهای اصلی: default RealPhotoPanel().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/JobProgress.tsx، components/ui.tsx،
+ * hooks/useJobRunner.ts.
+ * استفاده می‌شود در: features/content/VideoStudioPanel.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -33,6 +41,15 @@ type State = {
   video: string | null;
 };
 
+/**
+ * کامپوننت React «RealPhotoPanel»: real پنلِ عکس.
+ * ورودی‌ها (props): storeId، scriptId.
+ * هوک‌ها: useState×3، useCallback×1، useEffect×1؛ هوک‌های دیگر: useJobRunner.
+ * زیرکامپوننت‌ها: Card، SectionTitle، ErrorBox، Alert، Button، Icon، JobProgress.
+ * اثر جانبی: فراخوانی GET /stores/{…}/video-scripts/{…}/real-photo/، POST
+ * /stores/{…}/video-scripts/{…}/real-photo/.
+ * خروجی: JSX.
+ */
 export default function RealPhotoPanel({
   storeId,
   scriptId,
@@ -44,6 +61,13 @@ export default function RealPhotoPanel({
   const [error, setError] = useState<string | null>(null);
   const [prefer, setPrefer] = useState<"owner" | "product">("owner");
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/video-scripts/{…}/real-photo/؛ تغییر state: setState،
+   * setError.
+   * وابسته به: [storeId, scriptId].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get<State>(
@@ -61,6 +85,11 @@ export default function RealPhotoPanel({
     void load();
   }, [load]);
 
+  /**
+   * تابع «append»: افزودن.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/video-scripts/{…}/real-photo/؛ تغییر state: setError.
+   */
   const append = async () => {
     setError(null);
     runner.begin();

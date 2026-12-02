@@ -1,3 +1,10 @@
+/**
+ * انتخابِ «زبانِ گفتار» (فارسی/English/تشخیصِ خودکار).
+ * نمادهای اصلی: type SpeechLang، SPEECH_LANGS، speechLang()، default SpeechLanguagePicker().
+ * استفاده می‌شود در: features/content/video/VideoModes.tsx، features/content/video/autoedit/api.ts،
+ * features/content/video/manual/CaptionsPanel.tsx، frontend/tests/video-pickers.test.tsx.
+ */
+
 import type { ChangeEvent } from "react";
 
 /**
@@ -7,16 +14,29 @@ import type { ChangeEvent } from "react";
  */
 export type SpeechLang = "fa" | "en" | "auto";
 
+/**
+ * ثابت «SPEECH_LANGS»: langs گفتار — آرایه با 3 عنصر.
+ */
 export const SPEECH_LANGS: { key: SpeechLang; label: string }[] = [
   { key: "fa", label: "فارسی" },
   { key: "en", label: "English (انگلیسی)" },
   { key: "auto", label: "تشخیصِ خودکارِ زبان" },
 ];
 
+/**
+ * تابع «speechLang»: زبانِ گفتار.
+ * ورودی: v: string.
+ * خروجی: SpeechLang.
+ */
 export function speechLang(v: string): SpeechLang {
   return v === "en" || v === "auto" ? v : "fa";
 }
 
+/**
+ * کامپوننت React «SpeechLanguagePicker»: انتخابگرِ زبانِ گفتار.
+ * ورودی‌ها (props): value، onChange، testId=.
+ * خروجی: JSX.
+ */
 export default function SpeechLanguagePicker({ value, onChange, testId = "speech-language" }: { value: SpeechLang; onChange: (l: SpeechLang) => void; testId?: string }) {
   return (
     <label className="flex flex-wrap items-center gap-2 text-sm" style={{ color: "var(--text-2)" }}>

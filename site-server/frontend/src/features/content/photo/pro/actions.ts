@@ -1,3 +1,12 @@
+/**
+ * منطقِ اکشن‌های ضبط‌شدنی (گام‌ها، لایهٔ قابل‌حمل، سقفِ گام).
+ * نمادهای اصلی: type ActionOp، type ActionStep، type ActionData، ACTION_MAX_STEPS، portableLayer()،
+ * type DiffResult، diffStates()، applyOps()، ….
+ * وابسته به: features/content/photo/pro/types.ts.
+ * استفاده می‌شود در: features/content/photo/pro/ActionsCard.tsx،
+ * features/content/photo/pro/ProWorkspace.tsx، frontend/tests/photo-r6-actions.test.ts.
+ */
+
 import type { Layer, ProState } from "./types";
 import { nid } from "./types";
 
@@ -21,6 +30,9 @@ export type ActionOp =
 export type ActionStep = { label: string; ops: ActionOp[] };
 export type ActionData = { steps: ActionStep[] };
 
+/**
+ * ثابتِ عددی «ACTION_MAX_STEPS» = 80: گامِ بیشینهٔ اقدام.
+ */
 export const ACTION_MAX_STEPS = 80;
 
 /** لایه‌هایی که بی‌پیکسلِ این عکس‌اند و روی هر عکسی می‌نشینند */
@@ -28,7 +40,18 @@ const PORTABLE = new Set(["text", "shape", "adjust"]);
 const RESERVED_KEYS = new Set(["layers", "fv", "liquify"]);
 const NO_PATCH = new Set(["id", "type", "src", "parent", "path"]);
 
+/**
+ * تابع «clone»: کلون.
+ * ورودی: v: T.
+ * خروجی: T.
+ */
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+/**
+ * تابع «same»: یکسان.
+ * ورودی: a: unknown، b: unknown.
+ * خروجی: boolean.
+ */
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** لایه‌ای که می‌شود در اکشن گذاشت؟ (ماسکِ نقاشی‌شده و لایهٔ فرزندِ گروه نه) */
@@ -38,6 +61,11 @@ export function portableLayer(l: Layer): boolean {
   return PORTABLE.has(l.type);
 }
 
+/**
+ * تابع «stripLayer»: لایهٔ نوار.
+ * ورودی: l: Layer.
+ * خروجی: Record<string, unknown>.
+ */
 function stripLayer(l: Layer): Record<string, unknown> {
   const c = clone(l) as unknown as Record<string, unknown>;
   const m = c.mask as { type?: string } | null | undefined;

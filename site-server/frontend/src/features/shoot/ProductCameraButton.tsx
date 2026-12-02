@@ -1,3 +1,11 @@
+/**
+ * دکمهٔ «عکس‌برداری با دوربین» در تعریفِ محصول.
+ * نمادهای اصلی: default ProductCameraButton().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/shoot/CaptureFlow.tsx،
+ * features/shoot/Portal.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: features/products/ProductDetailsPage.tsx.
+ */
+
 import { useEffect, useState } from "react";
 
 import { errorMessage } from "../../api/client";
@@ -37,6 +45,14 @@ export default function ProductCameraButton({
   );
 }
 
+/**
+ * کامپوننت React «Sheet»: sheet.
+ * ورودی‌ها (props): product، onClose، onSaved.
+ * هوک‌ها: useState×4، useEffect×3.
+ * زیرکامپوننت‌ها: Button، Icon، Alert، Spinner، Card، CaptureFlow.
+ * اثر جانبی: فراخوانی GET (نشانی پویا)؛ زمان‌بندی (setInterval).
+ * خروجی: JSX.
+ */
 function Sheet({
   product,
   onClose,
@@ -80,6 +96,11 @@ function Sheet({
     session?.takes.some((t) => t.shot === s.key && t.accepted && !t.saved_image_id),
   ).length;
 
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setSaving، setError، setSession، setSaved.
+   */
   const save = async () => {
     if (!session) return;
     setSaving(true);

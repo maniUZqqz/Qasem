@@ -1,8 +1,20 @@
+/**
+ * صفحهٔ catch-all که هر نشانیِ ناشناخته را به ۴۰۴ِ برنددار تبدیل می‌کند (بدونِ آن، نشانیِ نامطابق
+ * ۴۰۴ِ خامِ Next می‌داد).
+ * نمادهای اصلی: generateMetadata()، default Unmatched().
+ * وابسته به: lib/i18n.ts.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { isLocale } from "@/lib/i18n";
 
+/**
+ * ورودی‌های (props) کامپوننت «Unmatched».
+ * فیلدها (1): params.
+ */
 type Props = { params: Promise<{ locale: string; rest: string[] }> };
 
 /**
@@ -22,6 +34,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/**
+ * تابع «Unmatched»: unmatched.
+ * خروجی: بدون مقدار.
+ */
 export default function Unmatched() {
   notFound();
 }

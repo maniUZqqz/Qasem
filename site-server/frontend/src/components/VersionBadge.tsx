@@ -1,3 +1,10 @@
+/**
+ * نشانِ نسخهٔ نرم‌افزار (از `/api/v1/version/`) با راهنمای ساختِ آخرین نسخه.
+ * نمادهای اصلی: loadVersion()، default VersionBadge().
+ * وابسته به: ./version-badge.css، components/versionInfo.ts.
+ * استفاده می‌شود در: App.tsx، features/marketing/BugReportButton.tsx.
+ */
+
 import axios from "axios";
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
@@ -30,6 +37,11 @@ const TTL_MS = 10 * 60 * 1000;
 let memory: VersionInfo | null = null;
 let inflight: Promise<VersionInfo | null> | null = null;
 
+/**
+ * تابع «readStored»: خواندنِ stored.
+ * خروجی: VersionInfo | null.
+ * اثر جانبی: sessionStorage.خواندن.
+ */
 function readStored(): VersionInfo | null {
   try {
     const raw = sessionStorage.getItem(STORE_KEY);
@@ -42,6 +54,12 @@ function readStored(): VersionInfo | null {
   }
 }
 
+/**
+ * تابع «writeStored»: نوشتنِ stored.
+ * ورودی: info: VersionInfo.
+ * خروجی: بدون مقدار.
+ * اثر جانبی: sessionStorage.نوشتن.
+ */
 function writeStored(info: VersionInfo) {
   try {
     sessionStorage.setItem(STORE_KEY, JSON.stringify({ at: Date.now(), info }));
@@ -77,6 +95,12 @@ export function loadVersion(): Promise<VersionInfo | null> {
   return inflight;
 }
 
+/**
+ * کامپوننت React «VersionBadge»: نشانِ نسخه.
+ * بدونِ props.
+ * هوک‌ها: useState×1، useEffect×1؛ هوک‌های دیگر: useLocation.
+ * خروجی: JSX.
+ */
 export default function VersionBadge() {
   const [info, setInfo] = useState<VersionInfo | null>(memory);
   // فیلم‌برداریِ هدایت‌شده یک نوارِ ثابتِ پایین دارد؛ قرص بالاتر می‌نشیند (version-badge.css)

@@ -1,4 +1,11 @@
 /**
+ * گزارشِ تبدیلِ ثبت‌نام (signup) به همان نقطهٔ بازاریابیِ سایتِ عمومی و پذیرشِ نشستِ بازدیدکننده از
+ * نشانی.
+ * نمادهای اصلی: adoptSessionFromUrl()، trackSignup().
+ * استفاده می‌شود در: features/auth/RegisterPage.tsx.
+ */
+
+/**
  * Signup conversion, reported to the same first-party endpoint the public site
  * uses.
  *
@@ -26,6 +33,12 @@ export function adoptSessionFromUrl(search: string): void {
   }
 }
 
+/**
+ * تابع «trackSignup»: ردیابیِ signup.
+ * ورودی: name: "signup_started" | "signup_comple….
+ * خروجی: void.
+ * اثر جانبی: فراخوانی fetch (نشانی پویا)؛ sessionStorage.خواندن.
+ */
 export function trackSignup(name: "signup_started" | "signup_completed"): void {
   let session = "";
   try {

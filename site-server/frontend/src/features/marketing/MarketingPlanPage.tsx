@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ «برنامهٔ بازاریابی»: وضعیتِ هر قلم، تصمیم‌ها و اجرا (`/stores/{id}/marketing-plan/`).
+ * نمادهای اصلی: default MarketingPlanPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/fmt.tsx، components/ui.tsx،
+ * features/marketing/api.ts و 1 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -48,6 +56,12 @@ const WEEKS: { key: 0 | 1 | 2; label: string }[] = [
   { key: 2, label: "هفتهٔ ۲" },
 ];
 
+/**
+ * کامپوننت React «RefRow»: ردیفِ ارجاع.
+ * ورودی‌ها (props): r.
+ * زیرکامپوننت‌ها: Link، Badge.
+ * خروجی: JSX.
+ */
 function RefRow({ r }: { r: PlanRef }) {
   const st = REF_STATE[r.state] ?? { label: r.state || "—", tone: "neutral" as Tone };
   const inner = <span className="mp-ref-label">{r.label || r.type}</span>;
@@ -66,6 +80,14 @@ function RefRow({ r }: { r: PlanRef }) {
   );
 }
 
+/**
+ * کامپوننت React «ItemCard»: کارتِ آیتم.
+ * ورودی‌ها (props): item، storeId، open، onToggle، onChanged.
+ * هوک‌ها: useState×5، useEffect×1.
+ * زیرکامپوننت‌ها: Badge، Alert، ErrorBox، RefRow، TextArea، Link، Button.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 function ItemCard({
   item,
   storeId,
@@ -89,6 +111,12 @@ function ItemCard({
     if (!editing) setText(item.draft);
   }, [item.draft, editing]);
 
+  /**
+   * تابع «act»: act.
+   * ورودی: fn: () => Promise<PlanItem>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setErr.
+   */
   const act = async (fn: () => Promise<PlanItem>) => {
     setBusy(true);
     setErr(null);
@@ -100,7 +128,17 @@ function ItemCard({
       setBusy(false);
     }
   };
+  /**
+   * تابع «decide»: decide.
+   * ورودی: d: Decision.
+   * خروجی: نتیجهٔ act().
+   */
   const decide = (d: Decision) => act(() => patchItem(storeId, item.id, { decision: d }));
+  /**
+   * تابع «copy»: رونوشت.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setCopied، setErr؛ زمان‌بندی (setTimeout).
+   */
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(item.draft);
@@ -240,6 +278,12 @@ function ItemCard({
   );
 }
 
+/**
+ * کامپوننت React «Counters»: counters.
+ * ورودی‌ها (props): plan.
+ * زیرکامپوننت‌ها: Stat.
+ * خروجی: JSX.
+ */
 function Counters({ plan }: { plan: Plan }) {
   const c = plan.counts;
   return (
@@ -254,6 +298,15 @@ function Counters({ plan }: { plan: Plan }) {
   );
 }
 
+/**
+ * کامپوننت React «MarketingPlanPage»: صفحهٔ برنامهٔ marketing.
+ * بدونِ props.
+ * هوک‌ها: useState×8، useRef×1، useCallback×1، useEffect×2، useMemo×3؛ هوک‌های دیگر: useParams.
+ * زیرکامپوننت‌ها: Spinner، PageHeader، Button، Icon، ErrorBox، Alert، Card، SectionTitle و 4 مورد
+ * دیگر.
+ * اثر جانبی: زمان‌بندی (setInterval)؛ زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 export default function MarketingPlanPage() {
   const { id = "" } = useParams<{ id: string }>();
   const [data, setData] = useState<PlanResponse | null>(null);
@@ -266,6 +319,12 @@ export default function MarketingPlanPage() {
   const [openKeys, setOpenKeys] = useState<Set<string>>(new Set());
   const alive = useRef(true);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setData، setError.
+   * وابسته به: [id].
+   */
   const load = useCallback(async () => {
     try {
       const r = await loadPlan(id);
@@ -295,6 +354,12 @@ export default function MarketingPlanPage() {
     return () => window.clearInterval(t);
   }, [active, load]);
 
+  /**
+   * تابع «act»: act.
+   * ورودی: action: "create" | "run" | "create_run" |…، note?: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setData، setNotice؛ زمان‌بندی (setTimeout).
+   */
   const act = async (action: "create" | "run" | "create_run" | "restart" | "refresh", note?: string) => {
     setBusy(true);
     setError(null);
@@ -310,6 +375,12 @@ export default function MarketingPlanPage() {
     }
   };
 
+  /**
+   * تابع «replaceItem»: جایگزینیِ آیتم.
+   * ورودی: item: PlanItem.
+   * خروجی: نتیجهٔ setData().
+   * اثر جانبی: تغییر state: setData.
+   */
   const replaceItem = (item: PlanItem) =>
     setData((d) => (d && d.plan ? { plan: { ...d.plan, items: d.plan.items.map((x) => (x.id === item.id ? item : x)) } } : d));
 
@@ -324,6 +395,12 @@ export default function MarketingPlanPage() {
     return Array.from(by.entries()).sort((a, b) => a[0] - b[0]);
   }, [visible]);
 
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: k: string.
+   * خروجی: نتیجهٔ setOpenKeys().
+   * اثر جانبی: تغییر state: setOpenKeys.
+   */
   const toggle = (k: string) =>
     setOpenKeys((s) => {
       const n = new Set(s);

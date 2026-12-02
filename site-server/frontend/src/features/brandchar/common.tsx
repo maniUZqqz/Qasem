@@ -1,11 +1,32 @@
+/**
+ * اجزای مشترکِ صفحه‌های شخصیتِ برند: فیلدِ رنگ، چیپ‌ها، ویرایشگرِ فهرست، انتخابِ شخصیت و پیام‌های
+ * موقت.
+ * نمادهای اصلی: hexOk()، ColourField()، Chips()، ListEditor()، CharPicker()، Section()، useNotice()،
+ * fmtDate().
+ * وابسته به: api/client.ts، components/ui.tsx، features/brandchar/api.ts.
+ * استفاده می‌شود در: features/brandchar/CharacterEditor.tsx، features/brandchar/ExportPage.tsx،
+ * features/brandchar/GalleryPage.tsx، features/brandchar/OverviewPage.tsx و 3 فایل دیگر.
+ */
+
 import { ReactNode, useEffect, useRef, useState } from "react";
 
 import { errorMessage } from "../../api/client";
 import { Input } from "../../components/ui";
 import { Character, Option } from "./api";
 
+/**
+ * تابع «hexOk»: موفقِ هگز.
+ * ورودی: v: string.
+ * خروجی: نتیجهٔ /^#[0-9a-f]{6}$/i.test().
+ */
 export const hexOk = (v: string) => /^#[0-9a-f]{6}$/i.test(v);
 
+/**
+ * کامپوننت React «ColourField»: فیلدِ رنگ.
+ * ورودی‌ها (props): label، value، disabled، swatches، onChange.
+ * زیرکامپوننت‌ها: Input.
+ * خروجی: JSX.
+ */
 export function ColourField({ label, value, disabled, swatches, onChange }: { label: string; value: string; disabled?: boolean; swatches?: string[]; onChange: (v: string) => void }) {
   return (
     <div className="bc-colour">
@@ -25,6 +46,11 @@ export function ColourField({ label, value, disabled, swatches, onChange }: { la
   );
 }
 
+/**
+ * کامپوننت React «Chips»: چیپ.
+ * ورودی‌ها (props): options، value، disabled، onChange، label.
+ * خروجی: JSX.
+ */
 export function Chips({ options, value, disabled, onChange, label }: { options: Option[]; value: string; disabled?: boolean; onChange: (v: string) => void; label?: string }) {
   return (
     <div className="bc-chips" role="group" aria-label={label}>
@@ -37,8 +63,20 @@ export function Chips({ options, value, disabled, onChange, label }: { options: 
   );
 }
 
+/**
+ * کامپوننت React «ListEditor»: فهرستِ ویرایشگر.
+ * ورودی‌ها (props): items، max، maxLen، placeholder، onChange، disabled.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Input.
+ * خروجی: JSX.
+ */
 export function ListEditor({ items, max, maxLen, placeholder, onChange, disabled }: { items: string[]; max: number; maxLen: number; placeholder: string; onChange: (v: string[]) => void; disabled?: boolean }) {
   const [text, setText] = useState("");
+  /**
+   * تابع «add»: افزودن.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setText.
+   */
   const add = () => {
     const t = text.trim().slice(0, maxLen);
     if (!t || items.includes(t) || items.length >= max) return;
@@ -80,6 +118,11 @@ export function ListEditor({ items, max, maxLen, placeholder, onChange, disabled
   );
 }
 
+/**
+ * کامپوننت React «CharPicker»: انتخابگرِ شخصیت.
+ * ورودی‌ها (props): chars، value، onChange، onAdd، addLabel=، disabled.
+ * خروجی: JSX.
+ */
 export function CharPicker({ chars, value, onChange, onAdd, addLabel = "شخصیتِ تازه", disabled }: { chars: Character[]; value: number | null; onChange: (id: number) => void; onAdd?: () => void; addLabel?: string; disabled?: boolean }) {
   return (
     <div className="bc-charlist" role="group" aria-label="شخصیت‌های برند">
@@ -104,6 +147,11 @@ export function CharPicker({ chars, value, onChange, onAdd, addLabel = "شخصی
   );
 }
 
+/**
+ * کامپوننت React «Section»: بخش.
+ * ورودی‌ها (props): title، hint، children، action، id.
+ * خروجی: JSX.
+ */
 export function Section({ title, hint, children, action, id }: { title: string; hint?: string; children: ReactNode; action?: ReactNode; id?: string }) {
   return (
     <section className="bc-card" id={id}>
@@ -127,12 +175,24 @@ export function useNotice() {
   useEffect(() => () => {
     if (timer.current) window.clearTimeout(timer.current);
   }, []);
+  /**
+   * تابع «ok»: موفق.
+   * ورودی: m: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setError، setNotice؛ زمان‌بندی (setTimeout).
+   */
   const ok = (m: string) => {
     setError(null);
     setNotice(m);
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setNotice(null), 5000);
   };
+  /**
+   * تابع «fail»: شکست.
+   * ورودی: e: unknown.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setNotice، setError.
+   */
   const fail = (e: unknown) => {
     setNotice(null);
     setError(errorMessage(e));
@@ -140,6 +200,11 @@ export function useNotice() {
   return { notice, error, ok, fail, clear: () => { setNotice(null); setError(null); } };
 }
 
+/**
+ * تابع «fmtDate»: تاریخِ قالب‌بندی.
+ * ورودی: s?: string | null.
+ * خروجی: string یا نتیجهٔ new Date(s).toLocaleString() یا مقدارِ s.
+ */
 export const fmtDate = (s?: string | null) => {
   if (!s) return "";
   try {

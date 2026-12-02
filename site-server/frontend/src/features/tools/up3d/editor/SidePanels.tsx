@@ -1,3 +1,12 @@
+/**
+ * بخشِ «خروجی‌ها»: پیش‌نمایش، خروجی‌ها و کارهای پروژه.
+ * نمادهای اصلی: PreviewPanel()، ExportActions()، ProjectJobs().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/up3d/api.ts،
+ * features/tools/up3d/shared.tsx، features/tools/up3d/types.ts.
+ * استفاده می‌شود در: features/tools/up3d/ProjectPage.tsx،
+ * features/tools/up3d/scene/RenderDrawer.tsx.
+ */
+
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -11,6 +20,13 @@ import type { Job, Project } from "../types";
 
 type PvTab = "video" | "samples" | "three";
 
+/**
+ * کامپوننت React «PreviewPanel»: پیش‌نمایشِ پنل.
+ * ورودی‌ها (props): proj.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: ButtonTabs، Link، Icon، Muted.
+ * خروجی: JSX.
+ */
 export function PreviewPanel({ proj }: { proj: Project }) {
   const [tab, setTab] = useState<PvTab>("video");
   const vids = proj.jobs.filter((j) => j.kind === "render" && j.state === "COMPLETED" && j.files["final.mp4"]);
@@ -122,6 +138,12 @@ export function ExportActions({ onExport, onContact }: { onExport: (format: stri
   );
 }
 
+/**
+ * کامپوننت React «ProjectJobs»: کارِ پروژه.
+ * ورودی‌ها (props): jobs، onCancel، onAllowCpu.
+ * زیرکامپوننت‌ها: Muted، JobLine، Button، WaitingAlert.
+ * خروجی: JSX.
+ */
 export function ProjectJobs({ jobs, onCancel, onAllowCpu }: { jobs: Job[]; onCancel: (id: number) => void; onAllowCpu: (id: number) => void }) {
   const list = jobs.slice(0, 8);
   if (list.length === 0) return <Muted>هنوز کاری نیست.</Muted>;

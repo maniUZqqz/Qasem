@@ -1,3 +1,11 @@
+/**
+ * ساعتِ ویرایشگر بیرون از state ِ React (`Clock`، `useClockTime`، `useClockPlaying`).
+ * نمادهای اصلی: class Clock، useClockTime()، useClockPlaying().
+ * استفاده می‌شود در: features/tools/up3d/scene/SceneEditorPage.tsx،
+ * features/tools/up3d/scene/SceneTimeline.tsx، features/tools/up3d/scene/Viewport.tsx،
+ * features/tools/up3d/scene/objects.tsx.
+ */
+
 import { useSyncExternalStore } from "react";
 
 /**
@@ -31,10 +39,22 @@ export class Clock {
   getPlaying = () => this.playing;
 }
 
+/**
+ * هوک React «useClockTime»: زمانِ ساعت.
+ * ورودی: clock: Clock.
+ * خروجی: number.
+ * درونِ آن: useSyncExternalStore.
+ */
 export function useClockTime(clock: Clock): number {
   return useSyncExternalStore(clock.subscribe, clock.getT);
 }
 
+/**
+ * هوک React «useClockPlaying»: playing ساعت.
+ * ورودی: clock: Clock.
+ * خروجی: boolean.
+ * درونِ آن: useSyncExternalStore.
+ */
 export function useClockPlaying(clock: Clock): boolean {
   return useSyncExternalStore(clock.subscribe, clock.getPlaying);
 }

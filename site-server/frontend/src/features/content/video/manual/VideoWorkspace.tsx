@@ -1,3 +1,12 @@
+/**
+ * فضای کارِ اصلیِ ویرایشگرِ دستیِ ویدیو: حالتِ پروژه، تایم‌لاین، مانیتور، بازرس، ذخیره و رندر (فایلِ
+ * مرکزی).
+ * نمادهای اصلی: default VideoWorkspace().
+ * وابسته به: api/client.ts، components/Workspace.tsx، components/ui.tsx، hooks/perfCount.ts،
+ * hooks/useEvent.ts و 45 فایل دیگر.
+ * استفاده می‌شود در: features/content/VideoEditorPage.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type RefObject } from "react";
 
 import { api, errorMessage } from "../../../../api/client";
@@ -60,6 +69,11 @@ import { directorApi } from "../director/api";
 import type { FlagName } from "../registry/types";
 import "./workspace.css";
 
+/**
+ * ورودی‌های (props) کامپوننت «TOOLS».
+ * فیلدها (7): storeId، tools، startRef?، onStartConsumed?، startProject?، onProjectOpened?،
+ * onGoDirector?.
+ */
 type Props = {
   storeId: string;
   tools: ToolInfo[];
@@ -105,6 +119,11 @@ function ScopesLive({ monitor }: { monitor: RefObject<MonitorHandle> }) {
   useEffect(() => {
     let last = 0;
     let timer = 0;
+    /**
+     * تابع «fire»: fire.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setVer.
+     */
     const fire = () => {
       timer = 0;
       last = performance.now();
@@ -121,10 +140,28 @@ function ScopesLive({ monitor }: { monitor: RefObject<MonitorHandle> }) {
       window.clearTimeout(timer);
     };
   }, [monitor]);
+  /**
+   * تابعِ پایدار (useCallback) «getFrame»: دریافتِ فریم.
+   * خروجی: نتیجهٔ monitor.current?.getFrame() یا null.
+   * وابسته به: [monitor].
+   */
   const getFrame = useCallback(() => monitor.current?.getFrame(360) ?? null, [monitor]);   // اسکوپ‌ها در کادرِ کوچک کشیده می‌شوند؛ فریمِ ۳۶۰ پیکسلی کافی است
   return <Scopes getFrame={getFrame} version={ver} />;
 }
 
+/**
+ * کامپوننت React «VideoWorkspace»: فضای کارِ ویدیو.
+ * ورودی‌ها (props): storeId، tools، startRef، onStartConsumed، startProject، onProjectOpened،
+ * onGoDirector.
+ * هوک‌ها: useState×51، useMemo×22، useRef×17، useEffect×16، useCallback×13؛ هوک‌های دیگر:
+ * useHistory، useDuckSpans، useJobRunner، useVideoUpload، useEvent و 2 مورد دیگر.
+ * زیرکامپوننت‌ها: PointOverlay، RegionOverlay، BezierLive، UploadProgress، Badge، ExactPreview،
+ * ScopesLive، PlayheadContext.Provider و 12 مورد دیگر.
+ * اثر جانبی: فراخوانی POST /stores/{…}/editor/projects/{…}/versions/، GET /jobs/{…}/؛
+ * localStorage.خواندن[nm.video.menubar]، localStorage.نوشتن[nm.video.menubar]؛ ثبت شنونده
+ * (addEventListener)؛ حذف شنونده؛ زمان‌بندی (setTimeout)؛ دسترسی به DOM؛ خطا پرتاب می‌کند (throw).
+ * خروجی: JSX.
+ */
 export default function VideoWorkspace({ storeId, tools, startRef, onStartConsumed, startProject, onProjectOpened, onGoDirector }: Props) {
   countRender("Workspace");
   const hist = useHistory<Project>(emptyProject());
@@ -193,6 +230,11 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
   const [searchOpen, setSearchOpen] = useState(false);
   const [editorSettings, setEditorSettings] = useState<{ ai_default: boolean; draft_days: number } | null>(null);
   useEffect(() => {
+    /**
+     * تابع «load»: بارگذاری.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setEditorSettings.
+     */
     const load = () => void directorApi.settings(storeId).then((v) => setEditorSettings({ ai_default: v.ai_default, draft_days: v.draft_days })).catch(() => undefined);
     load();
     window.addEventListener("nm-editor-settings-changed", load);
@@ -219,6 +261,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
   const duckSpans = useDuckSpans(storeId, project);
 
   // ───────────── بستهٔ رسانه
+  /**
+   * تابعِ پایدار (useCallback) «loadBin»: بارگذاریِ سطل رسانه.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBin، setNotice، setBinLoading.
+   * وابسته به: [storeId].
+   */
   const loadBin = useCallback(async () => {
     try {
       setBin(await videoApi.bin(storeId));
@@ -313,6 +361,13 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
   const hasClips = root.tracks.some((t) => t.clips.length > 0);
   const saveRef = useRef<{ key: string; title: string }>({ key: "", title: "" });
   saveRef.current = { key: dataKey, title };
+  /**
+   * تابعِ پایدار (useCallback) «saveNow»: ذخیرهٔ now.
+   * خروجی: Promise ⇐ Promise<number | null>.
+   * اثر جانبی: فراخوانی POST /stores/{…}/editor/projects/{…}/versions/؛ تغییر state: setSaving،
+   * setProjectId، setProjects، setCheck و 1 مورد دیگر.
+   * وابسته به: [storeId].
+   */
   const saveNow = useCallback(async (): Promise<number | null> => {
     const { key, title: tt } = saveRef.current;
     const data = JSON.parse(key);
@@ -349,6 +404,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     return () => window.clearTimeout(t);
   }, [dataKey, title, ready, hasClips, saveNow]);
 
+  /**
+   * تابع «openProject»: بازکردنِ پروژه.
+   * ورودی: id: number | null.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setPlaying، setSelection، setTime، setExact و 5 مورد دیگر.
+   */
   async function openProject(id: number | null) {
     setPlaying(false);
     setSelection([]);
@@ -386,6 +447,11 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, startProject]);
 
+  /**
+   * تابع «deleteProject»: حذفِ پروژه.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setProjects.
+   */
   async function deleteProject() {
     if (!projectId || !window.confirm("این پروژه حذف شود؟ (فایل‌های رندرشده هم می‌روند)")) return;
     await videoApi.deleteProject(storeId, projectId);
@@ -394,13 +460,31 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
   }
 
   // ───────────── زمان و پخش (پخش را خودِ مانیتور می‌گرداند)
+  /**
+   * تابعِ پایدار (useCallback) «seek»: جست‌وجو در زمانِ.
+   * ورودی: t: number.
+   * خروجی: نتیجهٔ setTime().
+   * اثر جانبی: تغییر state: setTime.
+   * وابسته به: [].
+   */
   const seek = useCallback((t: number) => setTime(Math.max(0, Math.min(Math.max(totalRef.current, 0.0001) + 20, t))), []);
+  /**
+   * تابع «togglePlay»: تغییر وضعیتِ play.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setRate، setTime، setPlaying.
+   */
   const togglePlay = () => {
     void engine.resume();
     if (!playing && rate < 0 && ph.get() <= 0) setRate(1);
     if (!playing && ph.get() >= totalRef.current - 0.01 && rate > 0) setTime(0);
     setPlaying((p) => !p);
   };
+  /**
+   * تابع «step»: گام.
+   * ورودی: frames: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPlaying.
+   */
   const step = (frames: number) => {
     setPlaying(false);
     seek(ph.get() + frames * (1 / (project.format.fps || 30)));
@@ -409,6 +493,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
   // ───────────── ویرایش
   const primaryId = selection[selection.length - 1] ?? null;
   const selected = useMemo(() => findClip(project, primaryId), [project, primaryId]);
+  /**
+   * تابعِ پایدار (useCallback) «aspectOf»: نسبت تصویر.
+   * ورودی: ref: string.
+   * خروجی: number.
+   * وابسته به: [media].
+   */
   const aspectOf = useCallback((ref: string) => {
     const it = media[ref];
     return it && it.width && it.height ? it.width / it.height : 0;
@@ -427,10 +517,20 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
   const rippleOn = root.auto_ripple !== false;
   const linkedSel = !!selected && selected.clip.type === "media" && !!selected.clip.link && project.tracks.flatMap((t) => t.clips).filter((c) => isMedia(c) && c.link === (selected.clip as MediaClip).link).length > 1;
 
+  /**
+   * تابع «trackFor»: ردیابیِ for.
+   * ورودی: kind: "video" | "audio" | "text".
+   * خروجی: نتیجهٔ project.tracks.find().
+   */
   function trackFor(kind: "video" | "audio" | "text") {
     return project.tracks.find((t) => t.kind === kind && !t.locked);
   }
 
+  /**
+   * تابع «addFromBin»: افزودنِ سطل رسانهٔ from.
+   * ورودی: item: MediaItem، trackId?: string، at?: number.
+   * خروجی: بدون مقدار.
+   */
   function addFromBin(item: MediaItem, trackId?: string, at?: number) {
     if (item.ref.startsWith("sticker:") && !trackId) {
       addSticker(item);
@@ -460,6 +560,11 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     setTab("text");
   }
 
+  /**
+   * تابع «splitHere»: تقسیمِ here.
+   * ورودی: at = ph.get().
+   * خروجی: بدون مقدار.
+   */
   function splitHere(at = ph.get()) {
     const t = at;
     apply("تقسیم", (pr) => {
@@ -468,6 +573,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     });
   }
 
+  /**
+   * تابع «removeSelected»: حذفِ selected.
+   * ورودی: ripple: boolean.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSelection.
+   */
   function removeSelected(ripple: boolean) {
     if (!selection.length) return;
     const ids = selection;
@@ -475,12 +586,22 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     setSelection([]);
   }
 
+  /**
+   * تابع «nudge»: nudge.
+   * ورودی: frames: number.
+   * خروجی: بدون مقدار.
+   */
   function nudge(frames: number) {
     if (!selection.length) return;
     const d = frames / (project.format.fps || 30);
     apply("جابه‌جاییِ فریمی", (pr) => moveClips(pr, withLinked(pr, selection), d));
   }
 
+  /**
+   * تابع «trimToPlayhead»: کوتاه‌سازیِ نشانگر پخشِ to.
+   * ورودی: side: "l" | "r".
+   * خروجی: بدون مقدار.
+   */
   function trimToPlayhead(side: "l" | "r") {
     const ids = selection.length ? selection : project.tracks.flatMap((t) => t.clips.filter((c) => ph.get() > c.at && ph.get() < clipEnd(c)).map((c) => c.id));
     if (!ids.length) return;
@@ -491,11 +612,21 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     });
   }
 
+  /**
+   * تابع «copyClips»: رونوشتِ کلیپ.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setClipsBoard، setNotice.
+   */
   function copyClips() {
     if (!selection.length) return;
     setClipsBoard(selection.map((id) => findClip(project, id)).filter((f): f is NonNullable<typeof f> => !!f).map((f) => ({ clip: f.clip, kind: f.track.kind })));
     setNotice(`${selection.length} قطعه کپی شد (Ctrl+V = چسباندن در سرِ پخش).`);
   }
+  /**
+   * تابع «pasteClips»: paste کلیپ.
+   * ورودی: prep?: (p: Project) => Project، label = "چسباندن".
+   * خروجی: بدون مقدار.
+   */
   function pasteClips(prep?: (p: Project) => Project, label = "چسباندن") {
     if (!clipsBoard.length) return;
     const t0 = Math.min(...clipsBoard.map((x) => x.clip.at));
@@ -517,6 +648,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     });
   }
 
+  /**
+   * تابع «importSubtitles»: درون‌ریزیِ subtitles.
+   * ورودی: ref: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   async function importSubtitles(ref: string) {
     try {
       const lines = await videoApi.subtitles(storeId, ref);
@@ -542,6 +679,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     }
   }
 
+  /**
+   * تابع «insertCaptions»: درجِ زیرنویس.
+   * ورودی: clips: Partial<TextClip>[].
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   function insertCaptions(clips: Partial<TextClip>[]) {
     if (!clips.length) return;
     apply("زیرنویسِ خودکار", (pr) => {
@@ -551,6 +694,11 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     setNotice(`${clips.length} خط زیرنویس روی ترکِ «زیرنویس» آمد؛ هر خط را می‌شود ویرایش و سبکش را عوض کرد.`);
   }
 
+  /**
+   * تابع «addBeatMarkers»: افزودنِ نشانگرِ ضرب.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBeatsBusy، setNotice.
+   */
   async function addBeatMarkers() {
     const c = selected && selected.clip.type === "media" ? selected.clip : null;
     if (!c) return;
@@ -571,6 +719,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     }
   }
 
+  /**
+   * تابع «jlCut»: jl برش.
+   * ورودی: kind: "J" | "L".
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   function jlCut(kind: "J" | "L") {
     if (!selected || selected.clip.type !== "media") return;
     const r = jlCutOp(project, selected.clip.id, kind);
@@ -582,6 +736,11 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     if (r.movedToTrack) setNotice("صدای درازشده با قطعهٔ همسایه‌اش روی یک ترک هم‌زمان می‌شد؛ به یک ترکِ صدای دیگر رفت.");
   }
 
+  /**
+   * تابع «uploadVideo»: آپلودِ ویدیو.
+   * ورودی: file: File.
+   * خروجی: Promise.
+   */
   async function uploadVideo(file: File) {
     const res = await upl.start(file);
     if (!res) return;
@@ -594,6 +753,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     }
   }
 
+  /**
+   * تابع «buildProxy»: ساختنِ پراکسی.
+   * ورودی: item: MediaItem.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setProxyBusy، setNotice.
+   */
   async function buildProxy(item: MediaItem) {
     setProxyBusy(item.ref);
     try {
@@ -611,6 +776,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     }
   }
 
+  /**
+   * تابع «doRender»: do رندر.
+   * ورودی: q: "draft" | "final"، override?: Record<string, unknown>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setRenderStarting، setNotice.
+   */
   async function doRender(q: "draft" | "final", override?: Record<string, unknown>) {
     setRenderStarting(true);
     try {
@@ -678,6 +849,11 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
   const latestView = useRef(project);
   latestView.current = project;
   const replacing = useRef(false);
+  /**
+   * تابع «renderReplaceSelected»: رندرِ selected جایگزینی.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setNotice؛ زمان‌بندی (setTimeout).
+   */
   async function renderReplaceSelected() {
     if (replacing.current) { setNotice("یک «رندر و جایگزینی» در حال انجام است؛ کمی صبر کنید."); return; }
     const spec = replaceSpec(project, selection);
@@ -710,6 +886,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
   }
 
   // ───────────── ابزارهای ویژه: LUT، مات، ردیاب، توالیِ تودرتو، مولتی‌کم، شکل و استیکر
+  /**
+   * تابعِ پایدار (useCallback) «loadLuts»: بارگذاریِ LUT.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setLuts.
+   * وابسته به: [storeId].
+   */
   const loadLuts = useCallback(async () => {
     try {
       setLuts(await videoApi.luts(storeId));
@@ -717,6 +899,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
       /* بعداً دوباره */
     }
   }, [storeId]);
+  /**
+   * تابعِ پایدار (useCallback) «loadMattes»: بارگذاریِ mattes.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setMattes.
+   * وابسته به: [storeId].
+   */
   const loadMattes = useCallback(async () => {
     try {
       setMattes(await videoApi.mattes(storeId));
@@ -742,6 +930,11 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
   // LUT هایی که پروژه (و توالی‌هایش) به کار برده؛ متنشان یک بار خوانده می‌شود
   const usedLuts = useMemo(() => {
     const keys = new Set<string>();
+    /**
+     * تابع «visit»: visit.
+     * ورودی: tracks: Project["tracks"].
+     * خروجی: نتیجهٔ tracks.forEach().
+     */
     const visit = (tracks: Project["tracks"]) => tracks.forEach((t) => t.clips.forEach((c) => { if (isMedia(c) && c.lut) keys.add(c.lut.key); }));
     visit(committed.tracks);
     Object.values(committed.sequences ?? {}).forEach((q) => visit(q.tracks));
@@ -757,6 +950,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
   }, [usedLuts, lutData, storeId]);
   const matteMeta = useMemo(() => Object.fromEntries(mattes.map((m) => [m.key, { url: m.url, s0: m.s0 }])), [mattes]);
 
+  /**
+   * تابع «importLut»: درون‌ریزیِ LUT.
+   * ورودی: file: File.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setLutBusy، setNotice.
+   */
   async function importLut(file: File) {
     setLutBusy(true);
     try {
@@ -769,9 +968,20 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
       setLutBusy(false);
     }
   }
+  /**
+   * تابع «deleteLut»: حذفِ LUT.
+   * ورودی: key: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   async function deleteLut(key: string) {
     try {
       await videoApi.deleteLut(storeId, key);
+      /**
+       * تابع «strip»: نوار.
+       * ورودی: tracks: Project["tracks"].
+       * خروجی: نتیجهٔ tracks.map().
+       */
       const strip = (tracks: Project["tracks"]) => tracks.map((t) => ({ ...t, clips: t.clips.map((c) => (isMedia(c) && c.lut?.key === key ? ({ ...c, lut: undefined } as MediaClip) : c)) }));
       applyRoot("حذفِ LUT", (r) => ({ ...r, tracks: strip(r.tracks), sequences: Object.fromEntries(Object.entries(r.sequences ?? {}).map(([k, q]) => [k, { ...q, tracks: strip(q.tracks) }])) }));
       await loadLuts();
@@ -780,6 +990,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     }
   }
 
+  /**
+   * تابع «jobResult»: نتیجهٔ کار.
+   * ورودی: id: number | null.
+   * خروجی: Promise ⇐ Promise<T | null>.
+   * اثر جانبی: فراخوانی GET /jobs/{…}/.
+   */
   const jobResult = async <T,>(id: number | null): Promise<T | null> => {
     if (id === null) return null;
     const { data } = await api.get<Job>(`/jobs/${id}/`);
@@ -809,6 +1025,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     }
   }, [trackRunner.error]);
 
+  /**
+   * تابع «startTrack»: شروعِ ترک.
+   * ورودی: opts: { fps: number; seconds: number }.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setTrackErr، setTrackMsg، setPickRegion.
+   */
   async function startTrack(opts: { fps: number; seconds: number }) {
     const c = selected && isMedia(selected.clip) ? selected.clip : null;
     if (!c || c.kind !== "video" || !region) return;
@@ -838,6 +1060,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
       setTrackMsg(null);
     }
   }
+  /**
+   * تابع «attachSelected»: پیوستِ selected.
+   * ورودی: trackerId: string، mask: boolean.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   function attachSelected(trackerId: string, mask: boolean) {
     if (!selected) return;
     const r = attachTo(project, { clipId: selected.clip.id, mask }, trackerId, ph.get(), aspectOf);
@@ -868,6 +1096,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
       setMatteMsg(null);
     }
   }, [matteRunner.error]);
+  /**
+   * تابع «makeMatte»: ساختنِ مات.
+   * ورودی: fps: number.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setMatteErr، setMatteMsg.
+   */
   async function makeMatte(fps: number) {
     const c = selected && isMedia(selected.clip) ? selected.clip : null;
     if (!c || c.kind !== "video") return;
@@ -904,6 +1138,10 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
       setSyncBusy(false);
     }
   }, [syncRunner.error]);
+  /**
+   * تابع «selectedVideos»: videos selected.
+   * خروجی: MediaClip[].
+   */
   const selectedVideos = (): MediaClip[] => {
     const seen = new Set<string>();
     const out: MediaClip[] = [];
@@ -916,6 +1154,11 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     }
     return out;
   };
+  /**
+   * تابع «syncAngles»: همگام‌سازیِ angles.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setSyncErr، setSyncRows، setSyncBusy.
+   */
   async function syncAngles() {
     const vids = selectedVideos();
     if (vids.length < 2) return;
@@ -933,6 +1176,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
       setSyncBusy(false);
     }
   }
+  /**
+   * تابع «makeMulticam»: ساختنِ چنددوربینه.
+   * ورودی: useSync: boolean.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setNotice، setSelection، setSyncRows.
+   */
   function makeMulticam(useSync: boolean) {
     const vids = selectedVideos();
     if (vids.length < 2) return;
@@ -957,6 +1206,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     const seq = sid ? root.sequences?.[sid] : undefined;
     return sid && seq?.multicam ? { sid, clip: selected.clip, info: seq.multicam } : null;
   })();
+  /**
+   * تابع «cutToAngle»: برش به زاویه.
+   * ورودی: angle: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setAngleAt، setNotice.
+   */
   function cutToAngle(angle: number) {
     if (!multicamSel) return;
     const tn = srcTimeAt(multicamSel.clip, Math.max(multicamSel.clip.at, Math.min(clipEnd(multicamSel.clip), ph.get())));
@@ -973,6 +1228,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     setSelection([r.clipId]);
     setNotice("توالیِ تودرتو ساخته شد؛ «باز کردن برای ویرایش» داخلش می‌برد.");
   }
+  /**
+   * تابع «openSeq»: بازکردنِ دنباله.
+   * ورودی: id: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPlaying، setPath، setSelection، setTime و 1 مورد دیگر.
+   */
   function openSeq(id: string) {
     setPlaying(false);
     setPath((p) => [...p, id]);
@@ -980,6 +1241,11 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     setTime(0);
     setExact(null);
   }
+  /**
+   * تابع «closeSeq»: بستنِ دنباله.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPlaying، setPath، setSelection، setTime.
+   */
   function closeSeq() {
     setPlaying(false);
     setPath((p) => p.slice(0, -1));
@@ -1035,10 +1301,20 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     const tid = tr.id;
     return { ...q, tracks: q.tracks.map((t) => (t.id === tid ? { ...t, clips: [...t.clips, clip].sort((a, b) => a.at - b.at) } : t)) };
   }
+  /**
+   * تابع «overlayBox»: کادرِ پوشش.
+   * خروجی: شیء {width, height, x, y}.
+   */
   function overlayBox() {
     const bw = 0.4;
     return { width: bw, height: Math.min(0.9, (bw * project.format.width) / project.format.height), x: 0.3, y: 0.3 };
   }
+  /**
+   * تابع «addShape»: افزودنِ شکل.
+   * ورودی: kind: ShapeKind.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSelection، setTab.
+   */
   function addShape(kind: ShapeKind) {
     const box = overlayBox();
     const id = uid();
@@ -1050,6 +1326,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     setSelection([id]);
     setTab("clip");
   }
+  /**
+   * تابع «addSticker»: افزودنِ sticker.
+   * ورودی: item: MediaItem.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSelection، setTab.
+   */
   function addSticker(item: MediaItem) {
     const box = overlayBox();
     const id = uid();
@@ -1078,6 +1360,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
   // ۱۴۰۵/۰۸/۲۳: قبلاً این effect وابستگی نداشت و با هر رندر گوشی را برمی‌داشت و دوباره می‌گذاشت. حالا یک بار مشترک می‌شود و هر بار آخرین closure را صدا می‌زند.
   const onKeyRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
   onKeyRef.current = (() => {
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setHelp، setClipboard، setNotice، setSelection و 5 مورد دیگر.
+     */
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return;
@@ -1141,6 +1429,11 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
   })();
   useEffect(() => {
     countRender("keydownSubscribe");
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: نتیجهٔ onKeyRef.current().
+     */
     const onKey = (e: KeyboardEvent) => onKeyRef.current(e);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -1149,10 +1442,20 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
   const hasSubtitleSource = !!selected && selected.clip.type === "media" && selected.clip.kind === "video" && /^(video|edited|script):/.test(selected.clip.ref);
   const proxyNeeded = selected && selected.clip.type === "media" && media[selected.clip.ref]?.proxy === "needed";
 
+  /**
+   * تابع «tlButton»: tl دکمه.
+   * ورودی: label: string، title: string، onClick: () => void، extra?: { disabled?: boolean; on?:
+   * boolea….
+   * خروجی: JSX.
+   */
   const tlButton = (label: string, title: string, onClick: () => void, extra: { disabled?: boolean; on?: boolean; test?: string; cls?: string } = {}) => (
     <button type="button" className={`ws-btn ${extra.cls ?? ""} ${extra.on ? "is-on" : ""}`} title={title} onClick={onClick} disabled={extra.disabled} data-testid={extra.test}>{label}</button>
   );
 
+  /**
+   * تابع «exactRange»: بازهٔ دقیق.
+   * خروجی: شیء {t0, t1}.
+   */
   const exactRange = () => {
     const io = project.inout;
     const a = io ? io.in : Math.max(0, ph.get() - 1);
@@ -1172,6 +1475,11 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
   });
 
   // ───────────── رنگِ خودکار و قطره‌چکانِ تعادلِ سفید
+  /**
+   * تابع «addAdjustmentLayer»: افزودنِ لایهٔ تنظیم.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSelection، setTab، setNotice.
+   */
   function addAdjustmentLayer() {
     const span = adjustmentSpan(project, ph.get());
     const made = addAdjustment(project, ph.get(), span);
@@ -1180,6 +1488,11 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     setTab("color");
     setNotice("لایهٔ تنظیم ساخته شد؛ هر رنگ یا افکتی که این‌جا بدهید روی همهٔ ترک‌های زیرِ آن اثر می‌کند.");
   }
+  /**
+   * تابع «autoColorSelected»: selected رنگِ خودکار.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   async function autoColorSelected() {
     const c = selected && selected.clip.type === "media" && selected.clip.kind !== "audio" && selected.clip.ref !== "shape" ? selected.clip : null;
     const item = c ? media[c.ref] : null;
@@ -1194,11 +1507,22 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
       setNotice(err instanceof Error ? err.message : errorMessage(err));
     }
   }
+  /**
+   * تابع «startWbPick»: شروعِ انتخابِ تعادل سفیدی.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setNotice، setPlaying، setPicker.
+   */
   function startWbPick() {
     if (!(selected && selected.clip.type === "media" && selected.clip.kind !== "audio")) { setNotice("اول یک ویدیو یا عکس را روی تایم‌لاین انتخاب کنید."); return; }
     setPlaying(false);
     setPicker("wb");
   }
+  /**
+   * تابع «finishWbPick»: finish انتخابِ تعادل سفیدی.
+   * ورودی: fx: number، fy: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPicker، setNotice.
+   */
   function finishWbPick(fx: number, fy: number) {
     setPicker(null);
     const c = selected && selected.clip.type === "media" ? selected.clip : null;
@@ -1210,6 +1534,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
   }
 
   // ───────────── تشخیصِ برش‌ها (Scene edit detection)
+  /**
+   * تابع «detectScenesOnSelection»: تشخیصِ scenes روی انتخاب.
+   * ورودی: sensitivity: "low" | "normal" | "high".
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   async function detectScenesOnSelection(sensitivity: "low" | "normal" | "high") {
     const c = selected && selected.clip.type === "media" && selected.clip.kind === "video" ? selected.clip : null;
     if (!c) { setNotice("اول یک ویدیو را روی تایم‌لاین انتخاب کنید."); return; }
@@ -1228,6 +1558,11 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
   }
 
   // ───────────── زیرنویس SRT و نسخهٔ دومِ پروژه
+  /**
+   * تابع «exportSrtFile»: خروجی‌گرفتن ازِ فایلِ SRT.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setNotice؛ دسترسی به DOM؛ ساخت blob URL؛ زمان‌بندی (setTimeout).
+   */
   function exportSrtFile() {
     const cues = cuesOf(project);
     if (!cues.length) { setNotice("زیرنویسی روی تایم‌لاین نیست."); return; }
@@ -1241,6 +1576,11 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     window.setTimeout(() => URL.revokeObjectURL(link.href), 3000);
     setNotice(`${cues.length} خط زیرنویس در فایلِ SRT ذخیره شد.`);
   }
+  /**
+   * تابع «importSrtFile»: درون‌ریزیِ فایلِ SRT.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setNotice؛ دسترسی به DOM.
+   */
   function importSrtFile() {
     const input = document.createElement("input");
     input.type = "file";
@@ -1256,6 +1596,11 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     };
     input.click();
   }
+  /**
+   * تابع «duplicateCurrentProject»: تکثیرِ پروژهٔ current.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setProjects، setNotice.
+   */
   async function duplicateCurrentProject() {
     const id = await saveNow();
     if (!id) return;
@@ -1274,8 +1619,19 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
   const kmRef = useRef(km);
   kmRef.current = km;
   const apiRef = useRef<WorkspaceApi>(null as unknown as WorkspaceApi);
+  /**
+   * تابعِ پایدار (useCallback) «getApi»: دریافتِ API.
+   * خروجی: مقدارِ apiRef.current.
+   * وابسته به: [].
+   */
   const getApi = useCallback(() => apiRef.current, []);
   const flags: Record<FlagName, boolean> = { snap: snapOn, scopes: scopesOpen, volLine, autoRipple: rippleOn, crop: cropMode, menubar, loop: loopOn };
+  /**
+   * تابع «toggleFlag»: تغییر وضعیتِ پرچم.
+   * ورودی: f: FlagName.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSnapOn، setScopesOpen، setVolLine، setCropMode و 2 مورد دیگر.
+   */
   function toggleFlag(f: FlagName) {
     if (f === "snap") setSnapOn((v) => !v);
     else if (f === "scopes") setScopesOpen((v) => !v);
@@ -1290,6 +1646,11 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     if (inTab) setTab(inTab);
     const css = target.startsWith("[") ? target : `[data-testid="${target}"]`;
     let tries = 0;
+    /**
+     * تابع «attempt»: تلاش.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setNotice؛ دسترسی به DOM؛ زمان‌بندی (setTimeout).
+     */
     const attempt = () => {
       const el = document.querySelector<HTMLElement>(css);
       if (el) {
@@ -1308,26 +1669,54 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     };
     window.setTimeout(attempt, inTab ? 70 : 0);
   }
+  /**
+   * تابع «revealSection»: reveal بخش.
+   * ورودی: t: InspectorTab، section?: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setTab؛ زمان‌بندی (setTimeout)؛ ارسال رویداد DOM.
+   */
   function revealSection(t: InspectorTab, section?: string) {
     setTab(t);
     if (!section) return;
     for (const ms of [90, 280, 700]) window.setTimeout(() => window.dispatchEvent(new CustomEvent("nm-open-section", { detail: { testId: section } })), ms);
   }
+  /**
+   * تابع «shuttle»: shuttle.
+   * ورودی: r: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setRate، setPlaying.
+   */
   function shuttle(r: number) {
     void engine.resume();
     setRate((cur) => (playing && Math.sign(cur) === Math.sign(r) && Math.abs(cur) < 4 ? cur * 2 : r));
     setPlaying(true);
   }
+  /**
+   * تابع «gotoEdit»: goto ویرایش.
+   * ورودی: dir: -1 | 1.
+   * خروجی: بدون مقدار.
+   */
   function gotoEdit(dir: -1 | 1) {
     const pts = Array.from(new Set([0, ...project.tracks.flatMap((tr) => tr.clips.flatMap((c) => [c.at, clipEnd(c)])), ...(project.markers ?? []).map((m) => m.t)])).sort((a, b) => a - b);
     const next = dir < 0 ? [...pts].reverse().find((x) => x < ph.get() - 0.02) : pts.find((x) => x > ph.get() + 0.02);
     if (next !== undefined) seek(next);
   }
+  /**
+   * تابع «copyAttributes»: رونوشتِ attributes.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setClipboard، setNotice.
+   */
   function copyAttributes() {
     if (selected?.clip.type !== "media") return;
     setClipboard(copyAttrs(selected.clip, ["transform", "color", "effects", "audio", "chroma", "blend"]));
     setNotice("ویژگی‌های قطعه کپی شد.");
   }
+  /**
+   * تابع «workspaceLayout»: چیدمانِ فضای کار.
+   * ورودی: name: "edit" | "color" | "audio" | "gra….
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setTab، setScopesOpen، setVolLine، setNotice.
+   */
   function workspaceLayout(name: "edit" | "color" | "audio" | "graphics" | "export") {
     const titles = { edit: "تدوین", color: "رنگ", audio: "صدا", graphics: "گرافیک و زیرنویس", export: "خروجی" };
     setTab(({ edit: "clip", color: "color", audio: "audio", graphics: "text", export: "out" } as const)[name]);
@@ -1400,6 +1789,12 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
     goDirector: onGoDirector ?? null,
   };
   apiRef.current = wsApi;
+  /**
+   * تابعِ پایدار (useCallback) «runFeature»: اجرایِ ویژگی.
+   * ورودی: f: FeatureDef.
+   * خروجی: بدون مقدار.
+   * وابسته به: [].
+   */
   const runFeature = useCallback((f: FeatureDef) => {
     const a = apiRef.current;
     const why = f.when ? f.when(a) : null;
@@ -1417,6 +1812,11 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
   }, []);
   // میان‌برهای تازه و تغییرداده‌شده (کلیدِ فیزیکی ⇒ روی صفحه‌کلیدِ فارسی هم کار می‌کند). فاز capture تا پیش از کدِ قدیمی بیاید.
   useEffect(() => {
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (isKeyCapture()) return;
       const combo = comboOf(e);
@@ -1457,7 +1857,19 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
   const onMonitorStep = useEvent((frames: number) => step(frames));
   const onMonitorRate = useEvent((r: number) => { void engine.resume(); setRate(r); setPlaying(true); });
   const startExact = useEvent(() => { setPlaying(false); setExact(exactRange()); });
+  /**
+   * تابعِ پایدار (useCallback) «closeExact»: بستنِ دقیق.
+   * خروجی: نتیجهٔ setExact().
+   * اثر جانبی: تغییر state: setExact.
+   * وابسته به: [].
+   */
   const closeExact = useCallback(() => setExact(null), []);
+  /**
+   * تابعِ پایدار (useCallback) «toggleScopes»: تغییر وضعیتِ scopes.
+   * خروجی: نتیجهٔ setScopesOpen().
+   * اثر جانبی: تغییر state: setScopesOpen.
+   * وابسته به: [].
+   */
   const toggleScopes = useCallback(() => setScopesOpen((v) => !v), []);
   const proxyHint = useMemo(() => (proxyNeeded ? <span className="vw-proxy-note">این قطعه سنگین است؛ در «رسانه‌ها» پیش‌نمایشِ سبک بسازید</span> : null), [proxyNeeded]);
   const exactBadge = useMemo(() => <Badge tone={exact ? "ok" : "neutral"}>{exact ? "پیش‌نمایشِ دقیق (سرور)" : "پیش‌نمایشِ فوری (تقریبی)"}</Badge>, [exact]);
@@ -1476,7 +1888,18 @@ export default function VideoWorkspace({ storeId, tools, startRef, onStartConsum
   ) : undefined), [exact, storeId, projectId, root, saveNow, closeExact]);
   const scopesFooter = useMemo(() => (scopesOpen ? <div className="vw-scopes" data-testid="scopes"><ScopesLive monitor={monitor} /></div> : undefined), [scopesOpen]);
 
+  /**
+   * تابعِ پایدار (useCallback) «thumbSource»: منبعِ بندانگشتی.
+   * خروجی: نتیجهٔ monitor.current?.getCanvas() یا null.
+   * وابسته به: [].
+   */
   const thumbSource = useCallback(() => monitor.current?.getCanvas() ?? null, []);
+  /**
+   * تابعِ پایدار (useCallback) «closePanel»: بستنِ پنل.
+   * خروجی: نتیجهٔ setPanel().
+   * اثر جانبی: تغییر state: setPanel.
+   * وابسته به: [].
+   */
   const closePanel = useCallback(() => setPanel(null), []);
   const insp = useStableFns({
     onOpenProject: (id: number | null) => void openProject(id),

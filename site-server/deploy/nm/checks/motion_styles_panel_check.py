@@ -38,17 +38,20 @@ OWNER_NAMES = [
 
 
 def login():
+    """با نامِ کاربری و رمزِ محیطی وارد API می‌شود و توکن‌های JWT را برمی‌گرداند."""
     req = urllib.request.Request(BASE + "/api/v1/auth/login/", data=json.dumps({"username": USER, "password": PASSWORD}).encode(), headers={"content-type": "application/json"})
     return json.load(urllib.request.urlopen(req, timeout=30))
 
 
 def attach(page, tag):
+    """شنوندهٔ خطاهای کنسول و pageerror را به صفحه وصل می‌کند و در فهرستِ problems می‌ریزد."""
     page.on("console", lambda m: problems.append(f"[{tag}] console.error: {m.text[:300]}") if m.type == "error" and "favicon" not in m.text else None)
     page.on("pageerror", lambda e: problems.append(f"[{tag}] pageerror: {str(e)[:300]}"))
     page.on("response", lambda r: problems.append(f"[{tag}] HTTP {r.status} {r.url[-90:]}") if r.status >= 400 and "favicon" not in r.url and "/thumb" not in r.url else None)
 
 
 def hscroll(page, tag):
+    """اگر صفحه اسکرولِ افقی داشته باشد (scrollWidth > innerWidth) یک ایراد ثبت می‌کند."""
     sw, iw = page.evaluate("[document.documentElement.scrollWidth, window.innerWidth]")
     if sw > iw + 1:
         problems.append(f"[{tag}] horizontal scroll {sw} > {iw}")
@@ -70,6 +73,7 @@ def gallery_names(page, size):
 
 
 def run(size, tokens, browser):
+    """آزمونِ کاملِ گالریِ سبک‌ها و ویرایشگرِ «سبکِ تازه» را در یک اندازهٔ صفحه (desktop/phone) اجرا می‌کند."""
     vp = {"desktop": {"width": 1280, "height": 900}, "phone": {"width": 390, "height": 844}}[size]
     ctx = browser.new_context(viewport=vp, locale="fa-IR", has_touch=(size == "phone"))
     ctx.add_init_script(f"try {{ localStorage.setItem('access', {json.dumps(tokens['access'])}); localStorage.setItem('refresh', {json.dumps(tokens['refresh'])}); }} catch (e) {{}}")

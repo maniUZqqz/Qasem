@@ -1,3 +1,11 @@
+/**
+ * تاریخچهٔ نسخه‌های پروژه (Git) و دیدنِ هر نسخه.
+ * نمادهای اصلی: default HistoryPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/studio/api.ts،
+ * features/tools/studio/common.tsx، features/tools/studio/shell.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 

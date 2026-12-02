@@ -1,3 +1,11 @@
+/**
+ * «ارسالِ گروهی» از صندوق پیام: ساخت و پایشِ پیام‌های همگانی.
+ * نمادهای اصلی: default BroadcastsPage().
+ * وابسته به: api/client.ts، components/ui.tsx، features/inbox/api.ts، features/inbox/format.ts،
+ * features/inbox/InboxLayout.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { errorMessage } from "../../api/client";
@@ -14,6 +22,12 @@ const STATUS_TONE: Record<string, "neutral" | "warn" | "ok" | "bad" | "info" | "
 
 type Info = { broadcasts: BroadcastRow[]; can_approve: boolean; sendable_channels: string[]; rates: Record<string, number> };
 
+/**
+ * کامپوننت React «Preview»: پیش‌نمایش.
+ * ورودی‌ها (props): data.
+ * زیرکامپوننت‌ها: Alert.
+ * خروجی: JSX.
+ */
 function Preview({ data }: { data: BroadcastPreview }) {
   return (
     <div className="grid gap-3 *:min-w-0">
@@ -38,6 +52,13 @@ function Preview({ data }: { data: BroadcastPreview }) {
   );
 }
 
+/**
+ * کامپوننت React «Editor»: ویرایشگر.
+ * ورودی‌ها (props): storeId، info، segments، onDone، existing.
+ * هوک‌ها: useState×10.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Field، Input، Select، ErrorBox، Preview، Button.
+ * خروجی: JSX.
+ */
 function Editor({ storeId, info, segments, onDone, existing }: { storeId: string; info: Info; segments: Segment[]; onDone: () => void; existing?: BroadcastRow }) {
   const [name, setName] = useState(existing?.name ?? "");
   const [text, setText] = useState(existing?.text ?? "");
@@ -52,12 +73,21 @@ function Editor({ storeId, info, segments, onDone, existing }: { storeId: string
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  /**
+   * تابع «body»: بدنه.
+   * خروجی: شیء {name, text, channels, dedupe, segment_id, scheduled_at}.
+   */
   const body = () => ({
     name, text, channels, dedupe,
     segment_id: segmentId ? Number(segmentId) : null,
     scheduled_at: when ? new Date(when).toISOString() : null,
   });
 
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise ⇐ Promise<BroadcastRow | null>.
+   * اثر جانبی: تغییر state: setSaved، setError.
+   */
   const save = async (): Promise<BroadcastRow | null> => {
     try {
       const row = saved ? await patch<BroadcastRow>(storeId, `broadcasts/${saved.id}/`, body()) : await post<BroadcastRow>(storeId, "broadcasts/", body());
@@ -70,6 +100,11 @@ function Editor({ storeId, info, segments, onDone, existing }: { storeId: string
     }
   };
 
+  /**
+   * تابع «doPreview»: do پیش‌نمایش.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setPreview، setError.
+   */
   const doPreview = async () => {
     setBusy(true);
     const row = await save();
@@ -83,6 +118,11 @@ function Editor({ storeId, info, segments, onDone, existing }: { storeId: string
     setBusy(false);
   };
 
+  /**
+   * تابع «submit»: ارسال.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   const submit = async () => {
     setBusy(true);
     const row = await save();
@@ -141,6 +181,13 @@ function Editor({ storeId, info, segments, onDone, existing }: { storeId: string
   );
 }
 
+/**
+ * کامپوننت React «Detail»: جزئیات.
+ * ورودی‌ها (props): storeId، row، canApprove، onChanged.
+ * هوک‌ها: useState×4، useEffect×1.
+ * زیرکامپوننت‌ها: Preview، Alert، ErrorBox، Button، Input.
+ * خروجی: JSX.
+ */
 function Detail({ storeId, row, canApprove, onChanged }: { storeId: string; row: BroadcastRow; canApprove: boolean; onChanged: () => void }) {
   const [detail, setDetail] = useState<BroadcastRow | null>(null);
   const [preview, setPreview] = useState<BroadcastPreview | null>(null);
@@ -150,6 +197,12 @@ function Detail({ storeId, row, canApprove, onChanged }: { storeId: string; row:
     get<BroadcastRow>(storeId, `broadcasts/${row.id}/`).then(setDetail).catch((e) => setError(errorMessage(e)));
     if (row.status === "PENDING" || row.status === "DRAFT") get<BroadcastPreview>(storeId, `broadcasts/${row.id}/preview/`).then(setPreview).catch(() => undefined);
   }, [storeId, row.id, row.status]);
+  /**
+   * تابع «act»: act.
+   * ورودی: action: string، extra?: unknown.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError.
+   */
   const act = async (action: string, extra?: unknown) => {
     try {
       await post(storeId, `broadcasts/${row.id}/${action}/`, extra);
@@ -159,6 +212,11 @@ function Detail({ storeId, row, canApprove, onChanged }: { storeId: string; row:
     }
   };
   const stats = detail?.stats ?? row.stats;
+  /**
+   * تابع «n»: n.
+   * ورودی: k: string.
+   * خروجی: مقدارِ stats[k] یا number.
+   */
   const n = (k: string) => (typeof stats[k] === "number" ? (stats[k] as number) : 0);
   return (
     <div className="grid gap-3 p-3 *:min-w-0" style={{ background: "var(--surface-2)", borderRadius: 12 }}>
@@ -206,9 +264,21 @@ function Detail({ storeId, row, canApprove, onChanged }: { storeId: string; row:
   );
 }
 
+/**
+ * کامپوننت React «RateLimits»: limits نرخ.
+ * ورودی‌ها (props): storeId، rates، canEdit، onSaved.
+ * هوک‌ها: useState×2.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Field، Input، Button.
+ * خروجی: JSX.
+ */
 function RateLimits({ storeId, rates, canEdit, onSaved }: { storeId: string; rates: Record<string, number>; canEdit: boolean; onSaved: () => void }) {
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(rates).map(([k, v]) => [k, String(v)])));
   const [note, setNote] = useState<string | null>(null);
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setNote.
+   */
   const save = async () => {
     const body = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, toInt(v, 0)]));
     await patch(storeId, "settings/", { rate_limits: body });
@@ -233,6 +303,14 @@ function RateLimits({ storeId, rates, canEdit, onSaved }: { storeId: string; rat
   );
 }
 
+/**
+ * کامپوننت React «BroadcastsPage»: صفحهٔ broadcasts.
+ * بدونِ props.
+ * هوک‌ها: useState×5، useCallback×1، useEffect×1؛ هوک‌های دیگر: useInbox.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Alert، Button، Editor، RateLimits، Card، Badge و 1 مورد دیگر.
+ * اثر جانبی: زمان‌بندی (setInterval).
+ * خروجی: JSX.
+ */
 export default function BroadcastsPage() {
   const { storeId, me } = useInbox();
   const [info, setInfo] = useState<Info | null>(null);
@@ -241,6 +319,12 @@ export default function BroadcastsPage() {
   const [creating, setCreating] = useState<BroadcastRow | "new" | null>(null);
   const [open, setOpen] = useState<number | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setInfo، setError.
+   * وابسته به: [storeId].
+   */
   const load = useCallback(async () => {
     try {
       setInfo(await get<Info>(storeId, "broadcasts/"));

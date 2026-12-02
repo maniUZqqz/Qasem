@@ -1,3 +1,10 @@
+/**
+ * پنجرهٔ جایگزینیِ فیلمِ قطعه با رسانهٔ همنوع.
+ * نمادهای اصلی: default ReplacePanel().
+ * وابسته به: features/content/video/manual/r4ops.ts، features/content/video/registry/types.ts.
+ * استفاده می‌شود در: features/content/video/registry/r4-panels.tsx.
+ */
+
 import { useMemo, useState } from "react";
 
 import { replaceSource } from "../manual/r4ops";
@@ -12,6 +19,10 @@ export default function ReplacePanel({ api, onClose }: PanelProps) {
   }, [api.bin, sel?.kind, sel?.ref]);
   const [ref, setRef] = useState("");
   if (!sel) return <p className="ws-hint" data-testid="replace-empty">اول یک ویدیو، عکس یا صدا را روی تایم‌لاین انتخاب کنید.</p>;
+  /**
+   * تابع «go»: go.
+   * خروجی: بدون مقدار.
+   */
   const go = () => {
     const item = items.find((i) => i.ref === (ref || items[0]?.ref));
     if (!item) { api.notice("رسانهٔ دیگری از همین نوع نیست."); return; }

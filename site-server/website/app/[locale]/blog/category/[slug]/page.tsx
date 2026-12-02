@@ -1,3 +1,11 @@
+/**
+ * فهرستِ مقاله‌های یک دسته (فقط فارسی).
+ * نمادهای اصلی: generateStaticParams()، generateMetadata()، default CategoryPage().
+ * وابسته به: components/JsonLd.tsx، components/SectionHead.tsx، lib/blog.ts، lib/plans.ts،
+ * lib/seo.ts و 1 فایل دیگر.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,6 +17,10 @@ import { fa } from "@/lib/plans";
 import { breadcrumbs } from "@/lib/seo";
 import { alternatesFor, DEFAULT_LOCALE } from "@/lib/i18n";
 
+/**
+ * ورودی‌های (props) کامپوننت «CategoryPage».
+ * فیلدها (1): params.
+ */
 type Props = { params: Promise<{ locale: string; slug: string }> };
 
 /** Like the articles themselves, category pages exist under the Persian
@@ -20,6 +32,11 @@ export async function generateStaticParams() {
   }));
 }
 
+/**
+ * تابع «generateMetadata»: تولیدِ فراداده.
+ * ورودی: {params}: Props.
+ * خروجی: Promise ⇐ Promise<Metadata>.
+ */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const name = decodeURIComponent(slug);
@@ -30,6 +47,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/**
+ * کامپوننت React «CategoryPage»: صفحهٔ دسته.
+ * ورودی‌ها (props): params.
+ * زیرکامپوننت‌ها: SectionHead، Link، JsonLd.
+ * خروجی: JSX.
+ */
 export default async function CategoryPage({ params }: Props) {
   const { slug } = await params;
   const name = decodeURIComponent(slug);

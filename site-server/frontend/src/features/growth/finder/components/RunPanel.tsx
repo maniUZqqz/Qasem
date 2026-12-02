@@ -1,3 +1,11 @@
+/**
+ * یک اجرا به‌صورت زنده: شش مرحله، پیشرفت، یافته‌ها، دفتر و کنترل‌ها (مکث/ازسرگیری/لغو).
+ * نمادهای اصلی: default RunPanel().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/format.ts، features/growth/finder/types.ts و 1 فایل دیگر.
+ * استفاده می‌شود در: features/growth/finder/pages/MissionsPage.tsx.
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import Icon from "../../../../components/Icon";
@@ -9,8 +17,19 @@ import { Meterbar, SOURCE_LABEL, TASK_STATUS_LABEL } from "./bits";
 
 const STAGES = ["plan", "discover", "dedupe", "enrich", "finalize", "done"];
 const STAGE_FA: Record<string, string> = { plan: "برنامه", discover: "پیدا کردن", dedupe: "یکی‌کردن", enrich: "تکمیل", finalize: "ساختنِ لید", done: "پایان" };
+
+/**
+ * تابع «ACTIVE»: فعال.
+ * ورودی: r: { status: string }.
+ * خروجی: boolean.
+ */
 const ACTIVE = (r: { status: string }) => r.status === "queued" || r.status === "running";
 
+/**
+ * تابع «statusTone»: لحنِ وضعیت.
+ * ورودی: run: RunSummary.
+ * خروجی: "ok" | "bad" | "info" | "warn" | "neutral".
+ */
 function statusTone(run: RunSummary): "ok" | "bad" | "info" | "warn" | "neutral" {
   if (run.paused) return "warn";
   if (run.status === "completed") return run.tasks.waiting_node ? "info" : "ok";
@@ -41,6 +60,12 @@ export default function RunPanel({ runId, onChanged }: { runId: number; onChange
     if (el && stick.current) el.scrollTop = el.scrollHeight;
   }, [run?.logs.length]);
 
+  /**
+   * تابع «act»: act.
+   * ورودی: action: "pause" | "resume" | "cancel" | "….
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setNotice.
+   */
   const act = async (action: "pause" | "resume" | "cancel" | "sync-node") => {
     setBusy(true);
     setNotice(null);

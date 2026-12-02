@@ -1,3 +1,11 @@
+/**
+ * راهنمای آزمونِ بخش‌ها برای مالک.
+ * نمادهای اصلی: default TestGuidePage().
+ * وابسته به: api/client.ts، components/fmt.tsx، components/ui.tsx، features/auth/AuthContext.tsx،
+ * features/marketing/api.ts و 1 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -8,8 +16,19 @@ import { useAuth } from "../auth/AuthContext";
 import { type BugReport, type GuideResponse, type GuideSection, loadBugs, loadGuide, openBugReport, setBugState } from "./api";
 import "./marketing.css";
 
+/**
+ * تابع «KEY»: کلید.
+ * ورودی: id: string.
+ * خروجی: string.
+ */
 const KEY = (id: string) => `nm-guide-tested-${id}`;
 
+/**
+ * تابع «readTested»: خواندنِ tested.
+ * ورودی: id: string.
+ * خروجی: Set<string>.
+ * اثر جانبی: localStorage.خواندن.
+ */
 function readTested(id: string): Set<string> {
   try {
     const raw = localStorage.getItem(KEY(id));
@@ -19,6 +38,12 @@ function readTested(id: string): Set<string> {
   }
 }
 
+/**
+ * تابع «writeTested»: نوشتنِ tested.
+ * ورودی: id: string، s: Set<string>.
+ * خروجی: بدون مقدار.
+ * اثر جانبی: localStorage.نوشتن.
+ */
 function writeTested(id: string, s: Set<string>) {
   try {
     localStorage.setItem(KEY(id), JSON.stringify(Array.from(s)));
@@ -27,6 +52,12 @@ function writeTested(id: string, s: Set<string>) {
   }
 }
 
+/**
+ * کامپوننت React «SectionCard»: کارتِ بخش.
+ * ورودی‌ها (props): s، open، tested، onToggle، onTested.
+ * زیرکامپوننت‌ها: Badge، Link، Button.
+ * خروجی: JSX.
+ */
 function SectionCard({
   s,
   open,
@@ -103,6 +134,14 @@ function SectionCard({
   );
 }
 
+/**
+ * کامپوننت React «TestGuidePage»: صفحهٔ راهنمای آزمون.
+ * بدونِ props.
+ * هوک‌ها: useState×7، useCallback×1، useEffect×1، useMemo×3؛ هوک‌های دیگر: useParams، useAuth.
+ * زیرکامپوننت‌ها: Spinner، PageHeader، Link، ErrorBox، Card، Alert، EmptyState، SectionCard و 2 مورد
+ * دیگر.
+ * خروجی: JSX.
+ */
 export default function TestGuidePage() {
   const { id = "" } = useParams<{ id: string }>();
   const { user } = useAuth();
@@ -114,6 +153,12 @@ export default function TestGuidePage() {
   const [onlyTodo, setOnlyTodo] = useState(false);
   const [phase, setPhase] = useState<number | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setData، setBugs، setError.
+   * وابسته به: [id].
+   */
   const load = useCallback(async () => {
     try {
       setData(await loadGuide(id));
@@ -129,6 +174,12 @@ export default function TestGuidePage() {
     void load();
   }, [id, load]);
 
+  /**
+   * تابع «mark»: علامت‌گذاری.
+   * ورودی: key: string، v: boolean.
+   * خروجی: نتیجهٔ setTested().
+   * اثر جانبی: تغییر state: setTested.
+   */
   const mark = (key: string, v: boolean) =>
     setTested((s) => {
       const n = new Set(s);
@@ -137,6 +188,12 @@ export default function TestGuidePage() {
       writeTested(id, n);
       return n;
     });
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: key: string.
+   * خروجی: نتیجهٔ setOpen().
+   * اثر جانبی: تغییر state: setOpen.
+   */
   const toggle = (key: string) =>
     setOpen((s) => {
       const n = new Set(s);

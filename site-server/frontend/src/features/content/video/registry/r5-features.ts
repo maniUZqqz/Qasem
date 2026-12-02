@@ -1,11 +1,42 @@
+/**
+ * ویژگی‌های دورِ ۵ (رنگِ خودکار، قفلِ همگامی، ویرایش با متن …) `R5_FEATURES`.
+ * نمادهای اصلی: R5_FEATURES.
+ * وابسته به: features/content/video/manual/model.ts، features/content/video/manual/r5ops.ts،
+ * features/content/video/registry/core-edit.ts، features/content/video/registry/types.ts.
+ * استفاده می‌شود در: features/content/video/registry/new-features.ts.
+ */
+
 import type { Project } from "../manual/model";
 import { verticalText } from "../manual/r5ops";
 import { F } from "./core-edit";
 import { FeatureDef, needClips, needText, needVisual } from "./types";
 
+/**
+ * تابع «selTrackOf»: ترکِ انتخاب.
+ * ورودی: a: Parameters<FeatureDef["run"]>[0].
+ * خروجی: مقدارِ a.selected!.track.
+ */
 const selTrackOf = (a: Parameters<FeatureDef["run"]>[0]) => a.selected!.track;
+
+/**
+ * تابع «needTrack»: بررسیِ اینکه ترک برقرار است یا نه (boolean).
+ * ورودی: a: Parameters<NonNullable<FeatureDef….
+ * خروجی: string | null.
+ */
 const needTrack = (a: Parameters<NonNullable<FeatureDef["when"]>>[0]): string | null => (a.selected ? null : "اول یک قطعه را روی تایم‌لاین انتخاب کنید (ترکِ آن کار می‌کند)");
+
+/**
+ * تابع «toggleSync»: تغییر وضعیتِ همگام‌سازی.
+ * ورودی: p: Project، id: string.
+ * خروجی: Project.
+ */
 const toggleSync = (p: Project, id: string): Project => ({ ...p, tracks: p.tracks.map((t) => (t.id === id ? { ...t, sync: !t.sync } : t)) });
+
+/**
+ * تابع «syncAll»: همگام‌سازیِ همه.
+ * ورودی: p: Project.
+ * خروجی: Project.
+ */
 const syncAll = (p: Project): Project => {
   const on = !p.tracks.filter((t) => t.kind !== "text").every((t) => t.sync);
   return { ...p, tracks: p.tracks.map((t) => (t.kind === "text" ? t : { ...t, sync: on })) };

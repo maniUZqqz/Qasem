@@ -1,3 +1,11 @@
+/**
+ * «حالتِ AI»: انتخابِ سبکِ طراحی و سنجاق‌کردنِ قطعه‌ها برای پیشنهادِ هوش مصنوعی.
+ * نمادهای اصلی: type DesignValue، default DesignPicker().
+ * وابسته به: features/tools/studio/api.ts، features/tools/studio/C21stBrowser.tsx،
+ * features/tools/studio/common.tsx.
+ * استفاده می‌شود در: features/tools/studio/AiBox.tsx، features/tools/studio/AiHomePage.tsx.
+ */
+
 import { useState } from "react";
 
 import { api, studioError } from "./api";
@@ -20,6 +28,11 @@ export default function DesignPicker({ value, onChange }: { value: DesignValue; 
   const [error, setError] = useState<string | null>(null);
   const [find, setFind] = useState("");
 
+  /**
+   * تابع «load»: بارگذاری.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: فراخوانی GET /studio/ai/design-options/؛ تغییر state: setOpts، setError.
+   */
   function load() {
     if (opts) return;
     api

@@ -1,3 +1,10 @@
+/**
+ * «تبدیلِ انتخاب»: مقیاس، چرخش و جابه‌جاییِ خودِ ناحیه.
+ * نمادهای اصلی: default SelXformDialog().
+ * وابسته به: components/ui.tsx، features/content/photo/pro/selxform.ts، ../../designer/designer.css.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import { fa } from "../../../../../components/ui";
@@ -16,6 +23,11 @@ export default function SelXformDialog({ w, h, onPreview, onApply, onCancel }: {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     root.current?.focus();
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -25,6 +37,12 @@ export default function SelXformDialog({ w, h, onPreview, onApply, onCancel }: {
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [onCancel]);
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: p: Partial<SelXform>.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setT.
+   */
   const set = (p: Partial<SelXform>) => {
     const n = { ...t, ...p };
     if (lock && ("sx" in p || "sy" in p)) {
@@ -34,6 +52,12 @@ export default function SelXformDialog({ w, h, onPreview, onApply, onCancel }: {
     setT(n);
     onPreview(n);
   };
+  /**
+   * تابع «row»: ردیف.
+   * ورودی: label: string، k: keyof SelXform، min: number، max: number، step: number، shown: (v:
+   * number) => string و 1 مورد دیگر.
+   * خروجی: JSX.
+   */
   const row = (label: string, k: keyof SelXform, min: number, max: number, step: number, shown: (v: number) => string, id: string) => (
     <label className="fx-row">
       <span>{label}</span>

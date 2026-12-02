@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ گفتگوی فروش با مشتریان (فهرستِ گفتگوها و پیام‌ها، `/conversations/{id}/messages/`).
+ * نمادهای اصلی: default ChatPage().
+ * وابسته به: features/brandchar/AgentVoice.tsx، components/Icon.tsx، api/client.ts،
+ * components/fmt.tsx، components/ui.tsx و 2 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { AgentAvatar, AgentVoiceBanner, useBrandAgent } from "../brandchar/AgentVoice";
@@ -37,6 +45,17 @@ const STATE_LABEL: Record<ConversationState, string> = {
   RESOLVED: "بسته‌شده",
 };
 
+/**
+ * کامپوننت React «ChatPage»: صفحهٔ گفتگو.
+ * بدونِ props.
+ * هوک‌ها: useState×14، useRef×3، useEffect×5؛ هوک‌های دیگر: useParams، useBrandAgent،
+ * useSearchParams.
+ * زیرکامپوننت‌ها: Link، Icon، Chip، Button، ErrorBox، Card، AgentVoiceBanner، AgentAvatar و 3 مورد
+ * دیگر.
+ * اثر جانبی: فراخوانی GET /stores/{…}/، GET /conversations/{…}/messages/، POST
+ * /conversations/{…}/handoff/ و 2 مورد دیگر؛ زمان‌بندی (setInterval).
+ * خروجی: JSX.
+ */
 export default function ChatPage() {
   const { id } = useParams<{ id: string }>();
   const brandAgent = useBrandAgent(id);
@@ -82,6 +101,13 @@ export default function ChatPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  /**
+   * تابع «openConversation»: بازکردنِ گفتگو.
+   * ورودی: conversation: ConversationInfo.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /conversations/{…}/messages/؛ تغییر state: setLoadingConversation،
+   * setError، setBubbles، setConversationId و 3 مورد دیگر.
+   */
   const openConversation = async (conversation: ConversationInfo) => {
     setLoadingConversation(true);
     setError(null);
@@ -133,6 +159,11 @@ export default function ChatPage() {
     return () => window.clearInterval(timer);
   }, [busy]);
 
+  /**
+   * تابع «newConversation»: گفتگوی جدید.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setBubbles، setConversationId، setState، setError و 1 مورد دیگر.
+   */
   const newConversation = () => {
     setBubbles([]);
     setConversationId(null);
@@ -183,6 +214,13 @@ export default function ChatPage() {
     }
   };
 
+  /**
+   * تابع «uploadReceipt»: آپلودِ receipt.
+   * ورودی: e: ChangeEvent<HTMLInputElement>.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /orders/{…}/receipt/؛ تغییر state: setUploading، setError، setOpenOrders،
+   * setBubbles.
+   */
   const uploadReceipt = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !payableOrder) return;
@@ -210,6 +248,13 @@ export default function ChatPage() {
     }
   };
 
+  /**
+   * تابع «send»: ارسال.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/chat/؛ تغییر state: setInput، setError، setBubbles، setBusy و
+   * 3 مورد دیگر.
+   */
   const send = async (e: FormEvent) => {
     e.preventDefault();
     const text = input.trim();

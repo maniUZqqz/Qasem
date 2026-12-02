@@ -1,3 +1,12 @@
+/**
+ * تبِ «صدا» برای یک قطعه: بلندی (dB + کلیدفریم)، پن، محوشدن، EQ و کمپرسور.
+ * نمادهای اصلی: default AudioPanel().
+ * وابسته به: components/ui.tsx، features/content/video/manual/controls.tsx،
+ * features/content/video/manual/keyframes.ts، features/content/video/manual/model.ts،
+ * features/content/video/manual/AudioAdvanced.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: features/content/video/manual/Inspector.tsx.
+ */
+
 import { fa } from "../../../../components/ui";
 import { Chips, Section, Slider, Toggle } from "./controls";
 import { keyNear, removeKey, setKey } from "./keyframes";
@@ -19,9 +28,32 @@ const EQ_OPTIONS = [
 const MIN_DB = -60;
 const MAX_DB = 9.5; // ≈ ۳ برابر (سقفِ سرور)
 
+/**
+ * تابع «clamp»: محدودسازی.
+ * ورودی: x: number، lo: number، hi: number.
+ * خروجی: نتیجهٔ Math.max().
+ */
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+
+/**
+ * تابع «linToDb»: خطی به پایگاه‌داده.
+ * ورودی: lin: number.
+ * خروجی: مقدارِ MIN_DB یا نتیجهٔ clamp().
+ */
 const linToDb = (lin: number) => (lin <= 0.001 ? MIN_DB : clamp(20 * Math.log10(lin), MIN_DB, MAX_DB));
+
+/**
+ * تابع «dbToLin»: پایگاه‌داده به خطی.
+ * ورودی: db: number.
+ * خروجی: number یا نتیجهٔ clamp().
+ */
 const dbToLin = (db: number) => (db <= MIN_DB + 0.5 ? 0 : clamp(Math.pow(10, db / 20), 0, 3));
+
+/**
+ * تابع «fmtDb»: پایگاه‌دادهٔ قالب‌بندی.
+ * ورودی: db: number.
+ * خروجی: string.
+ */
 const fmtDb = (db: number) => (db <= MIN_DB + 0.01 ? "−∞" : `${db < 0 ? "−" : db > 0 ? "+" : ""}${fa(Math.abs(Math.round(db * 10) / 10))} dB`);
 
 /** تب «صدا» برای یک قطعه: بلندی (dB + کلیدفریم)، پن، محوشدن، EQ، کمپرسور، تقویتِ گفتار، حذفِ نویز، یکسان‌سازی، جداکردنِ صدا و ضرب‌ها */
@@ -45,11 +77,22 @@ export default function AudioPanel({
   const db = linToDb(propAt(clip, "volume", playhead));
   const len = clipLength(clip);
 
+  /**
+   * تابع «setVolume»: تنظیمِ volume.
+   * ورودی: v: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setKey.
+   */
   const setVolume = (v: number) => {
     const lin = dbToLin(v);
     if (keys && keys.length > 0) onLive({ kf: { ...clip.kf, volume: setKey(keys, local, lin, "volume") } });
     else onLive({ volume: lin });
   };
+  /**
+   * تابع «toggleKey»: تغییر وضعیتِ کلید.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setKey.
+   */
   const toggleKey = () => {
     const lin = dbToLin(db);
     if (here) {
@@ -63,6 +106,11 @@ export default function AudioPanel({
       onApply("کلیدفریمِ بلندی", { kf: { ...clip.kf, volume: setKey(keys, local, lin, "volume") } });
     }
   };
+  /**
+   * تابع «setAudio»: تنظیمِ صدا.
+   * ورودی: patch: Partial<NonNullable<MediaClip["au….
+   * خروجی: شیء {audio}.
+   */
   const setAudio = (patch: Partial<NonNullable<MediaClip["audio"]>>) => ({ audio: { ...audio, ...patch } });
 
   const pan = audio.pan ?? 0;

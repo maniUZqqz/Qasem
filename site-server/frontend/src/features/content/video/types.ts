@@ -1,6 +1,18 @@
+/**
+ * نوع‌های ویرایشِ ویدیو (`Video`، `Mode`، `EditOutcome`).
+ * نمادهای اصلی: type EditOutcome، type Video، type Mode.
+ * وابسته به: components/BeforeAfter.tsx، features/content/video/api.ts.
+ * استفاده می‌شود در: features/content/VideoEditorPage.tsx، features/content/video/VideoModes.tsx.
+ */
+
 import type { Effect, Measurements } from "../../../components/BeforeAfter";
 import type { Finding, PlanOp } from "./api";
 
+/**
+ * نوع داده «EditOutcome».
+ * فیلدها (14): mode?، instruction?، kept?، improved?، note?، rounds?، summary?، operations?،
+ * refusals?، before?، after?، effects? و 2 مورد دیگر.
+ */
 export type EditOutcome = {
   mode?: string;
   instruction?: string;
@@ -34,6 +46,11 @@ export type EditOutcome = {
   } | null;
 };
 
+/**
+ * نوع داده «Video».
+ * فیلدها (11): id، title، state، duration، has_audio، facts، findings، video_url، edited_url،
+ * edit_outcome?، error.
+ */
 export type Video = {
   id: number;
   title: string;

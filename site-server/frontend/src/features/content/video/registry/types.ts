@@ -1,3 +1,14 @@
+/**
+ * «ثبتِ ویژگی‌ها»: نوعِ `FeatureDef`، منوها، `WorkspaceApi`.
+ * نمادهای اصلی: type MenuId، MENUS، type FlagName، type WorkspaceApi، type FeatureDef، type
+ * PanelProps، type PanelDef، needClip()، ….
+ * وابسته به: features/content/video/api.ts، features/content/video/manual/Inspector.tsx،
+ * features/content/video/manual/model.ts، features/content/video/manual/TimelineView.tsx.
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx،
+ * features/content/video/registry/CommandPalette.tsx، features/content/video/registry/MenuBar.tsx،
+ * features/content/video/registry/PanelHost.tsx و 27 فایل دیگر.
+ */
+
 import type { ComponentType } from "react";
 
 import type { Bin, MediaItem } from "../api";
@@ -159,6 +170,11 @@ export type WorkspaceApi = {
   goDirector: (() => void) | null;
 };
 
+/**
+ * نوع داده «FeatureDef».
+ * فیلدها (13): id، menu، group، title، en?، words?، tip، keys?، legacy?، inInputs?، when?، on? و 1
+ * مورد دیگر.
+ */
 export type FeatureDef = {
   /** شناسهٔ پایدار («clip.split»)؛ ذخیرهٔ میان‌بر و «اخیراً» با همین است */
   id: string;
@@ -186,6 +202,10 @@ export type FeatureDef = {
   run: (a: WorkspaceApi) => void | Promise<void>;
 };
 
+/**
+ * ورودی‌های (props) کامپوننت «Panel».
+ * فیلدها (3): api، props?، onClose.
+ */
 export type PanelProps = { api: WorkspaceApi; props?: Record<string, unknown>; onClose: () => void };
 
 /** پنجرهٔ شناورِ ناقفل (مثلِ مانیتورِ منبع، نشانگرها، تاریخچه) که یک ویژگی با `api.openPanel(id)` باز می‌کند */
@@ -197,14 +217,55 @@ export type PanelDef = {
 };
 
 // ───────── کمک‌های کوچک برای شرط‌های رایج
+/**
+ * تابع «needClip»: بررسیِ اینکه کلیپ برقرار است یا نه (boolean).
+ * ورودی: a: WorkspaceApi.
+ * خروجی: string | null.
+ */
 export const needClip = (a: WorkspaceApi): string | null => (a.selected ? null : "اول یک قطعه را روی تایم‌لاین انتخاب کنید");
+
+/**
+ * تابع «needMedia»: بررسیِ اینکه رسانه برقرار است یا نه (boolean).
+ * ورودی: a: WorkspaceApi.
+ * خروجی: string | null.
+ */
 export const needMedia = (a: WorkspaceApi): string | null =>
   a.selected && a.selected.clip.type === "media" ? null : "اول یک ویدیو، عکس یا صدا را روی تایم‌لاین انتخاب کنید";
+
+/**
+ * تابع «needVisual»: بررسیِ اینکه دیداری برقرار است یا نه (boolean).
+ * ورودی: a: WorkspaceApi.
+ * خروجی: string | null.
+ */
 export const needVisual = (a: WorkspaceApi): string | null =>
   a.selected && a.selected.clip.type === "media" && a.selected.track.kind === "video" ? null : "اول یک ویدیو یا عکس را روی تایم‌لاین انتخاب کنید";
+
+/**
+ * تابع «needVideo»: بررسیِ اینکه ویدیو برقرار است یا نه (boolean).
+ * ورودی: a: WorkspaceApi.
+ * خروجی: string | null.
+ */
 export const needVideo = (a: WorkspaceApi): string | null =>
   a.selected && a.selected.clip.type === "media" && a.selected.clip.kind === "video" ? null : "اول یک ویدیو را روی تایم‌لاین انتخاب کنید";
+
+/**
+ * تابع «needText»: بررسیِ اینکه متن برقرار است یا نه (boolean).
+ * ورودی: a: WorkspaceApi.
+ * خروجی: string | null.
+ */
 export const needText = (a: WorkspaceApi): string | null =>
   a.selected && a.selected.clip.type === "text" ? null : "اول یک متن را روی تایم‌لاین انتخاب کنید";
+
+/**
+ * تابع «needSelection»: بررسیِ اینکه انتخاب برقرار است یا نه (boolean).
+ * ورودی: a: WorkspaceApi.
+ * خروجی: string | null.
+ */
 export const needSelection = (a: WorkspaceApi): string | null => (a.selection.length ? null : "اول چیزی را روی تایم‌لاین انتخاب کنید");
+
+/**
+ * تابع «needClips»: بررسیِ اینکه کلیپ برقرار است یا نه (boolean).
+ * ورودی: a: WorkspaceApi.
+ * خروجی: string | null.
+ */
 export const needClips = (a: WorkspaceApi): string | null => (a.hasClips ? null : "پروژه هنوز قطعه‌ای ندارد");

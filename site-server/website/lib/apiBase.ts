@@ -1,4 +1,10 @@
 /**
+ * نشانیِ Django برای سرورِ Next (فقط سمتِ سرور، `internalApiBase`).
+ * نمادهای اصلی: internalApiBase().
+ * استفاده می‌شود در: lib/api.ts، lib/plans.ts، lib/version.ts.
+ */
+
+/**
  * The address the Next.js SERVER uses to reach Django (pricing, blog, version,
  * the `/api/*` rewrite in next.config.mjs). Server-side only: never import this
  * from a "use client" file. See lib/publicApi.ts for the browser's side and for

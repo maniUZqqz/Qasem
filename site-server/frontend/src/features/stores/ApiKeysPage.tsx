@@ -1,3 +1,10 @@
+/**
+ * کلیدهای API ِ فروشگاه و مصرف (`/stores/{id}/api-keys/`) با نمونهٔ cURL قابل‌کپی.
+ * نمادهای اصلی: default ApiKeysPage().
+ * وابسته به: api/client.ts، components/ui.tsx، components/fmt.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -62,6 +69,11 @@ type Call = {
   at: string;
 };
 
+/**
+ * تابع «when»: when.
+ * ورودی: value: string | null.
+ * خروجی: string.
+ */
 function when(value: string | null): string {
   if (!value) return "—";
   return new Date(value).toLocaleString("fa-IR", {
@@ -109,6 +121,12 @@ export default function ApiKeysPage() {
   const [error, setError] = useState<string | null>(null);
   const [openDoc, setOpenDoc] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/api-keys/؛ تغییر state: setData، setError.
+   * وابسته به: [id].
+   */
   const load = useCallback(async () => {
     try {
       const { data: body } = await api.get(`/stores/${id}/api-keys/`);
@@ -122,6 +140,11 @@ export default function ApiKeysPage() {
     load();
   }, [load]);
 
+  /**
+   * تابع «loadCalls»: بارگذاریِ calls.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/api-usage/؛ تغییر state: setCalls، setFailedCount، setError.
+   */
   async function loadCalls() {
     try {
       const { data: body } = await api.get(`/stores/${id}/api-usage/`);
@@ -132,6 +155,12 @@ export default function ApiKeysPage() {
     }
   }
 
+  /**
+   * تابع «create»: ساختن.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/api-keys/؛ تغییر state: setBusy، setError، setSecret،
+   * setWarning و 1 مورد دیگر.
+   */
   async function create() {
     if (!name.trim()) return;
     setBusy(true);
@@ -152,6 +181,12 @@ export default function ApiKeysPage() {
     }
   }
 
+  /**
+   * تابع «revoke»: ابطال.
+   * ورودی: key: Key.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE /stores/{…}/api-keys/{…}/؛ تغییر state: setError.
+   */
   async function revoke(key: Key) {
     // Irreversible for anything using it, so it gets a confirmation naming the
     // key — "کلید ۳" is not enough to know what breaks.
@@ -168,6 +203,12 @@ export default function ApiKeysPage() {
     }
   }
 
+  /**
+   * تابع «copy»: رونوشت.
+   * ورودی: text: string، label: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setCopied؛ زمان‌بندی (setTimeout).
+   */
   async function copy(text: string, label: string) {
     try {
       await navigator.clipboard.writeText(text);

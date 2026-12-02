@@ -1,3 +1,11 @@
+/**
+ * فهرستِ گام‌های یک ویرایش (روشن/خاموش، دلیل، تنظیمات، حذف).
+ * نمادهای اصلی: default StepList().
+ * وابسته به: components/ui.tsx، features/content/photo/api.ts،
+ * features/content/photo/OperationForm.tsx.
+ * استفاده می‌شود در: features/content/photo/ModePanels.tsx، features/content/photo/ResultCard.tsx.
+ */
+
 import { useState } from "react";
 
 import { Badge, Button, Select } from "../../../components/ui";
@@ -29,8 +37,19 @@ export default function StepList({
 }) {
   const [openAt, setOpenAt] = useState<number | null>(null);
 
+  /**
+   * تابع «update»: به‌روزرسانی.
+   * ورودی: i: number، next: Operation.
+   * خروجی: نتیجهٔ onChange().
+   */
   const update = (i: number, next: Operation) => onChange(steps.map((s, j) => (j === i ? next : s)));
 
+  /**
+   * تابع «add»: افزودن.
+   * ورودی: key: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setOpenAt.
+   */
   const add = (key: string) => {
     const t = tools[key];
     if (!t) return;

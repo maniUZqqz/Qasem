@@ -1,3 +1,11 @@
+/**
+ * بازرسِ «جلوه‌های لایه» (سایه، درخشش، دورخط) و `GroupInspector`.
+ * نمادهای اصلی: DEFAULT_SHADOW، DEFAULT_STROKE، DEFAULT_GLOW، FxBlock()، GroupInspector().
+ * وابسته به: components/ui.tsx، features/content/photo/pro/panelTypes.ts،
+ * features/content/photo/pro/tree.ts، features/content/photo/pro/types.ts، ./panels.css.
+ * استفاده می‌شود در: features/content/photo/pro/LayerInspector.tsx.
+ */
+
 import { ReactNode, useCallback, useEffect, useRef } from "react";
 
 import { Select, fa } from "../../../../components/ui";
@@ -12,10 +20,29 @@ import "./panels.css";
 
 const round = (v: number, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
 
+/**
+ * ثابت «DEFAULT_SHADOW»: سایهٔ پیش‌فرض.
+ * کلیدها: color، opacity، blur، dx، dy.
+ */
 export const DEFAULT_SHADOW: FxShadow = { color: "#000000", opacity: 0.5, blur: 0.012, dx: 0.01, dy: 0.01 };
+
+/**
+ * ثابت «DEFAULT_STROKE»: خط دورِ پیش‌فرض.
+ * کلیدها: color، w، opacity.
+ */
 export const DEFAULT_STROKE: FxStroke = { color: "#ffffff", w: 0.004, opacity: 1 };
+
+/**
+ * ثابت «DEFAULT_GLOW»: درخششِ پیش‌فرض.
+ * کلیدها: color، opacity، blur، size.
+ */
 export const DEFAULT_GLOW: FxGlow = { color: "#ffd479", opacity: 0.8, blur: 0.02, size: 0.006 };
 
+/**
+ * کامپوننت React «Num»: عدد.
+ * ورودی‌ها (props): label، value، min، max، step، onLive، onEnd، fmt، testId.
+ * خروجی: JSX.
+ */
 function Num({
   label, value, min, max, step, onLive, onEnd, fmt, testId,
 }: {
@@ -35,6 +62,11 @@ function Num({
   );
 }
 
+/**
+ * کامپوننت React «ColorRow»: ردیفِ رنگ.
+ * ورودی‌ها (props): label، value، onLive، onEnd، testId.
+ * خروجی: JSX.
+ */
 function ColorRow({ label, value, onLive, onEnd, testId }: { label: string; value: string; onLive: (v: string) => void; onEnd: () => void; testId?: string }) {
   return (
     <div className="pn-colorrow">
@@ -45,6 +77,11 @@ function ColorRow({ label, value, onLive, onEnd, testId }: { label: string; valu
   );
 }
 
+/**
+ * کامپوننت React «Sub»: زیر.
+ * ورودی‌ها (props): title، children، right.
+ * خروجی: JSX.
+ */
 function Sub({ title, children, right }: { title: string; children?: ReactNode; right?: ReactNode }) {
   return (
     <div className="pn-sub">
@@ -57,6 +94,11 @@ function Sub({ title, children, right }: { title: string; children?: ReactNode; 
   );
 }
 
+/**
+ * کامپوننت React «Check»: بررسی.
+ * ورودی‌ها (props): checked، onChange، children، testId.
+ * خروجی: JSX.
+ */
 function Check({ checked, onChange, children, testId }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode; testId?: string }) {
   return (
     <label className="pn-check">
@@ -72,6 +114,11 @@ function useIdleEnd(hist: Hist, ms = 600) {
   const pending = useRef<string | null>(null);
   const histRef = useRef(hist);
   histRef.current = hist;
+  /**
+   * تابعِ پایدار (useCallback) «flush»: تخلیه.
+   * خروجی: بدون مقدار.
+   * وابسته به: [].
+   */
   const flush = useCallback(() => {
     window.clearTimeout(timer.current);
     if (pending.current !== null) {
@@ -80,6 +127,13 @@ function useIdleEnd(hist: Hist, ms = 600) {
       histRef.current.end(label);
     }
   }, []);
+  /**
+   * تابعِ پایدار (useCallback) «schedule»: زمان‌بندی.
+   * ورودی: label: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: زمان‌بندی (setTimeout).
+   * وابسته به: [flush, ms].
+   */
   const schedule = useCallback((label: string) => {
     pending.current = label;
     window.clearTimeout(timer.current);
@@ -89,6 +143,11 @@ function useIdleEnd(hist: Hist, ms = 600) {
   return { schedule, flush };
 }
 
+/**
+ * تابع «pct»: درصد.
+ * ورودی: v: number.
+ * خروجی: string.
+ */
 const pct = (v: number) => `${fa(round(v, 1))}٪`;
 
 type FxHost = ImageLayer | TextLayer | ShapeLayer;
@@ -99,12 +158,27 @@ export function FxBlock({ layer, hist }: { layer: FxHost; hist: Hist }) {
   const id = layer.id;
   const idle = useIdleEnd(hist);
   const fx: LayerFx = layer.fx ?? EMPTY;
+  /**
+   * تابع «put»: put.
+   * ورودی: next: LayerFx.
+   * خروجی: بدون مقدار.
+   */
   const put = (next: LayerFx) => (s: ProState): ProState => ({
     ...s,
     layers: s.layers.map((l) => (l.id === id && (l.type === "image" || l.type === "text" || l.type === "shape")
       ? ({ ...l, fx: next.shadow || next.stroke || next.glow ? next : null } as Layer) : l)),
   });
+  /**
+   * تابع «live»: زنده.
+   * ورودی: next: LayerFx.
+   * خروجی: نتیجهٔ hist.live().
+   */
   const live = (next: LayerFx) => hist.live(put(next));
+  /**
+   * تابع «apply»: اعمال.
+   * ورودی: label: string، next: LayerFx.
+   * خروجی: نتیجهٔ hist.apply().
+   */
   const apply = (label: string, next: LayerFx) => hist.apply(label, put(next));
   const sh = fx.shadow;
   const st = fx.stroke;
@@ -164,6 +238,11 @@ export function GroupInspector({ layer, state, hist, actions }: { layer: GroupLa
   const id = layer.id;
   const idle = useIdleEnd(hist);
   const kids = descendantIds(state.layers, id).length;
+  /**
+   * تابع «map»: نگاشت.
+   * ورودی: fn: (l: GroupLayer) => GroupLayer.
+   * خروجی: بدون مقدار.
+   */
   const map = (fn: (l: GroupLayer) => GroupLayer) => (s: ProState): ProState => ({
     ...s, layers: s.layers.map((l) => (l.id === id && l.type === "group" ? fn(l) : l)),
   });

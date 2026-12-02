@@ -1,3 +1,12 @@
+/**
+ * پیشرفتِ زندهٔ یک کارِ استخراجِ مشخصاتِ تماس (هر ۲ ثانیه).
+ * نمادهای اصلی: default ExtractionProgress().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/types.ts، features/growth/components/bits.tsx.
+ * استفاده می‌شود در: features/growth/components/extraction/ExtractionTab.tsx،
+ * features/growth/pages/LeadsPage.tsx.
+ */
+
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -36,6 +45,12 @@ export default function ExtractionProgress({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job?.status, running]);
 
+  /**
+   * تابع «act»: act.
+   * ورودی: path: "cancel" | "resume".
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setActionError، setPoll.
+   */
   const act = async (path: "cancel" | "resume") => {
     setBusy(true);
     setActionError(null);

@@ -1,3 +1,11 @@
+/**
+ * «ورودی‌های اخیر»: همهٔ ورودی‌های CSV و کشفِ خودکار؛ هر کدام قابلِ بازکردن.
+ * نمادهای اصلی: default RecentJobs().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/format.ts، features/growth/types.ts و 2 فایل دیگر.
+ * استفاده می‌شود در: features/growth/pages/DiscoveryPage.tsx.
+ */
+
 import { useEffect, useState } from "react";
 
 import Icon from "../../../../components/Icon";

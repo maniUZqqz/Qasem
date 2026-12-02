@@ -1,4 +1,13 @@
 /**
+ * پنجرهٔ «پیش از انتشار»: یافته‌های متنِ نمونه/پیوندِ خالی و … قبل از انتشارِ زنده.
+ * نمادهای اصلی: type PublishCheckProps، PublishCheckDialog().
+ * وابسته به: features/tools/studio/builder/panels.tsx،
+ * features/tools/studio/builder/publishFindings.ts.
+ * استفاده می‌شود در: features/tools/studio/builder/Builder.tsx،
+ * frontend/tests/site-publish-check.test.tsx.
+ */
+
+/**
  * پنجرهٔ «پیش از انتشار»: «انتشار» سایت را همان لحظه روی اینترنت می‌برد؛ پس اگر هنوز متنِ نمونه، شمارهٔ ساختگی، دکمهٔ بی‌مقصد
  * یا تصویرِ انتخاب‌نشده هست، اول فهرستش را می‌بیند و باید با چشمِ باز تأیید کند.
  */
@@ -7,6 +16,10 @@ import { Finding, groupFindings } from "./publishFindings";
 
 const nf = new Intl.NumberFormat("fa-IR");
 
+/**
+ * ورودی‌های (props) کامپوننت «PublishCheck».
+ * فیلدها (8): findings، labelOf، here، busy?، onGo، onPublish، onSaveOnly، onClose.
+ */
 export type PublishCheckProps = {
   findings: Finding[];
   labelOf: (type: string) => string;
@@ -19,6 +32,12 @@ export type PublishCheckProps = {
   onClose: () => void;
 };
 
+/**
+ * کامپوننت React «PublishCheckDialog»: انتشارِ پنجرهٔ گفت‌وگوی بررسی.
+ * ورودی‌ها (props): findings، labelOf، here، busy، onGo، onPublish، onSaveOnly، onClose.
+ * زیرکامپوننت‌ها: Modal.
+ * خروجی: JSX.
+ */
 export function PublishCheckDialog({ findings, labelOf, here, busy, onGo, onPublish, onSaveOnly, onClose }: PublishCheckProps) {
   const groups = groupFindings(findings);
   return (

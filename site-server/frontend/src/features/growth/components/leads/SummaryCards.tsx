@@ -1,3 +1,11 @@
+/**
+ * ستونِ کناریِ صفحهٔ لید: تاریخ‌ها، منشأ و همهٔ «منبع»ها.
+ * نمادهای اصلی: default SummaryCards().
+ * وابسته به: components/ui.tsx، features/growth/format.ts، features/growth/types.ts،
+ * features/growth/components/bits.tsx.
+ * استفاده می‌شود در: features/growth/pages/LeadDetailPage.tsx.
+ */
+
 import { Link } from "react-router-dom";
 
 import { Card, SectionTitle } from "../../../../components/ui";

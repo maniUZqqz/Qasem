@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ «انتشار روی اینترنت» در پروژه.
+ * نمادهای اصلی: default HostingPage().
+ * وابسته به: components/ui.tsx، features/tools/studio/shell.tsx، features/tools/studio/common.tsx،
+ * features/tools/studio/hosting/HostingPanel.tsx.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { Card } from "../../../../components/ui";
 import { useProject } from "../shell";
 import { SectionHead } from "../common";

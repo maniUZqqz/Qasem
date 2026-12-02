@@ -1,3 +1,14 @@
+/**
+ * کمکی‌های صفحه‌های پیام‌رسانی (`O`، `asList`، `fieldErrorsOf`، `useSettings`).
+ * نمادهای اصلی: O، asList()، countOf()، fieldErrorsOf()، useSettings()، fetchItems()،
+ * useDebounced()، useAction().
+ * وابسته به: features/growth/api.ts، features/growth/types.ts، features/growth/outreach/types.ts.
+ * استفاده می‌شود در: features/growth/components/discovery/AutoDiscovery.tsx،
+ * features/growth/components/discovery/ProviderDialog.tsx،
+ * features/growth/components/outreach/AiWriterPanel.tsx،
+ * features/growth/components/outreach/ItemsPanel.tsx و 13 فایل دیگر.
+ */
+
 import { useEffect, useMemo, useState } from "react";
 
 import { g, problem, useGet, type ApiProblem } from "../api";
@@ -14,6 +25,11 @@ export function asList<T>(data: Paged<T> | T[] | null | undefined): T[] {
   return Array.isArray(data) ? data : data.results ?? [];
 }
 
+/**
+ * تابع «countOf»: شمارشِ .
+ * ورودی: data: Paged<T> | T[] | null | undefined.
+ * خروجی: number.
+ */
 export function countOf<T>(data: Paged<T> | T[] | null | undefined): number {
   if (!data) return 0;
   return Array.isArray(data) ? data.length : data.count ?? data.results?.length ?? 0;
@@ -32,6 +48,11 @@ export function fieldErrorsOf(p: ApiProblem | null): Record<string, string> {
   return out;
 }
 
+/**
+ * هوک React «useSettings»: تنظیمات.
+ * خروجی: نتیجهٔ useGet().
+ * درونِ آن: useGet.
+ */
 export function useSettings() {
   return useGet<GrowthSettings>("/settings/");
 }

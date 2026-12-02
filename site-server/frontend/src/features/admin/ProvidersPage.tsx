@@ -1,3 +1,10 @@
+/**
+ * صفحهٔ سرویس‌دهنده‌های هوش مصنوعی: سلامتِ هر کدام و آزمونِ اتصال (`/ai/providers/health/`).
+ * نمادهای اصلی: default ProvidersPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، features/ai/AiPriorityCard.tsx، components/ui.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -58,12 +65,27 @@ type HealthRow = {
   detail: string;
 };
 
+/**
+ * کامپوننت React «ProvidersPage»: صفحهٔ providers.
+ * بدونِ props.
+ * هوک‌ها: useState×4، useCallback×1، useEffect×1.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Alert، Link، AiPriorityCard، Card، SectionTitle، Table و 4 مورد
+ * دیگر.
+ * اثر جانبی: فراخوانی GET /ai/status/، POST /ai/providers/health/.
+ * خروجی: JSX.
+ */
 export default function ProvidersPage() {
   const [status, setStatus] = useState<Status | null>(null);
   const [health, setHealth] = useState<HealthRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /ai/status/؛ تغییر state: setStatus، setError.
+   * وابسته به: [].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get<Status>("/ai/status/");
@@ -78,6 +100,11 @@ export default function ProvidersPage() {
     void load();
   }, [load]);
 
+  /**
+   * تابع «probe»: probe.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /ai/providers/health/؛ تغییر state: setChecking، setError، setHealth.
+   */
   const probe = async () => {
     setChecking(true);
     setError(null);

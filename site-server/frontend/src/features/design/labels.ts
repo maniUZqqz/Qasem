@@ -1,3 +1,10 @@
+/**
+ * برچسب‌های فارسیِ نوعِ گره‌ها و مسیرِ سایت‌ساز.
+ * نمادهای اصلی: nodeLabel()، siteBuilderPath().
+ * وابسته به: features/design/api.ts.
+ * استفاده می‌شود در: features/design/UiEditor.tsx، frontend/tests/design-labels.test.ts.
+ */
+
 import type { BlockCatalog, SiteInfo } from "./api";
 
 type Node = Record<string, any>;

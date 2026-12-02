@@ -1,3 +1,11 @@
+/**
+ * فهرستِ وبلاگ و دسته‌ها (مقاله‌ها فقط فارسی‌اند).
+ * نمادهای اصلی: generateStaticParams()، generateMetadata()، default Blog().
+ * وابسته به: components/SectionHead.tsx، components/JsonLd.tsx، lib/blog.ts، lib/i18n.ts،
+ * lib/plans.ts و 1 فایل دیگر.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,8 +17,16 @@ import { alternatesFor, DEFAULT_LOCALE, isLocale, localePath, LOCALES, type Loca
 import { num } from "@/lib/plans";
 import { breadcrumbs } from "@/lib/seo";
 
+/**
+ * ورودی‌های (props) کامپوننت «COPY».
+ * فیلدها (1): params.
+ */
 type Props = { params: Promise<{ locale: string }> };
 
+/**
+ * تابع «generateStaticParams»: تولیدِ پارامترِ ایستا.
+ * خروجی: نتیجهٔ LOCALES.map().
+ */
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
 }
@@ -42,6 +58,11 @@ const COPY = {
   },
 } as const;
 
+/**
+ * تابع «generateMetadata»: تولیدِ فراداده.
+ * ورودی: {params}: Props.
+ * خروجی: Promise ⇐ Promise<Metadata>.
+ */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
@@ -55,6 +76,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/**
+ * کامپوننت React «Blog»: blog.
+ * ورودی‌ها (props): params.
+ * زیرکامپوننت‌ها: JsonLd، SectionHead، Link.
+ * خروجی: JSX.
+ */
 export default async function Blog({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();

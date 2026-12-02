@@ -1,3 +1,11 @@
+/**
+ * «کارهای چندعکسی»: شیتِ تماس، ادغامِ HDR، پانوراما.
+ * نمادهای اصلی: type MultiMode، default MultiDialog().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/photo/api.ts،
+ * ../../designer/designer.css.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { errorMessage } from "../../../../../api/client";
@@ -30,6 +38,14 @@ const SIZES: { id: string; w: number; h: number; label: string }[] = [
   { id: "thumb", w: 400, h: 400, label: "بندانگشتی ۴۰۰×۴۰۰" },
 ];
 
+/**
+ * کامپوننت React «MultiDialog»: پنجرهٔ گفت‌وگوی چندگانه.
+ * ورودی‌ها (props): storeId، mode، assets، currentId، onClose، onOpenAsset، onNotice.
+ * هوک‌ها: useState×16، useRef×2، useEffect×2، useMemo×3.
+ * اثر جانبی: ثبت شنونده (addEventListener)؛ حذف شنونده؛ ساخت blob URL؛ دسترسی به DOM؛ زمان‌بندی
+ * (setTimeout).
+ * خروجی: JSX.
+ */
 export default function MultiDialog({ storeId, mode, assets, currentId, onClose, onOpenAsset, onNotice }: {
   storeId: string; mode: MultiMode; assets: Asset[]; currentId: number;
   onClose: () => void; onOpenAsset: (a: Asset) => void; onNotice: (text: string, tone?: "info" | "bad") => void;
@@ -56,6 +72,11 @@ export default function MultiDialog({ storeId, mode, assets, currentId, onClose,
 
   useEffect(() => {
     root.current?.focus();
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !busy) {
         e.stopPropagation();
@@ -80,6 +101,12 @@ export default function MultiDialog({ storeId, mode, assets, currentId, onClose,
   }, [mode, storeId]);
 
   const shown = useMemo(() => assets.slice(0, 200), [assets]);
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: id: number.
+   * خروجی: نتیجهٔ setSel().
+   * اثر جانبی: تغییر state: setSel.
+   */
   const toggle = (id: number) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= m.max ? s : [...s, id]));
   const customSizes = useMemo(() => {
     const out: { w: number; h: number }[] = [];
@@ -93,6 +120,12 @@ export default function MultiDialog({ storeId, mode, assets, currentId, onClose,
 
   const ready = sel.length >= m.min && sel.length <= m.max && !busy && (mode !== "action" || actId > 0) && (mode !== "proc" || sizes.length > 0);
 
+  /**
+   * تابع «run»: اجرای.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setErr، setBusy، setProg؛ ساخت blob URL؛ دسترسی به DOM؛ زمان‌بندی
+   * (setTimeout).
+   */
   const run = async () => {
     if (!ready) return;
     setErr("");

@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ یک ابزارِ رایگان (اجرا در مرورگرِ بازدیدکننده).
+ * نمادهای اصلی: generateStaticParams()، generateMetadata()، default ToolPage().
+ * وابسته به: components/JsonLd.tsx، components/SectionHead.tsx، components/tools/ToolRunner.tsx،
+ * lib/site.ts، lib/dict.ts و 3 فایل دیگر.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,8 +19,16 @@ import { alternatesFor, isLocale, localePath, LOCALES, type Locale } from "@/lib
 import { breadcrumbs } from "@/lib/seo";
 import { getTool, toolSlugs, toolsFor } from "@/lib/tools/meta";
 
+/**
+ * ورودی‌های (props) کامپوننت «COPY».
+ * فیلدها (1): params.
+ */
 type Props = { params: Promise<{ locale: string; slug: string }> };
 
+/**
+ * تابع «generateStaticParams»: تولیدِ پارامترِ ایستا.
+ * خروجی: نتیجهٔ LOCALES.flatMap().
+ */
 export function generateStaticParams() {
   return LOCALES.flatMap((locale) => toolSlugs.map((slug) => ({ locale, slug })));
 }
@@ -38,6 +54,11 @@ const COPY = {
   },
 } as const;
 
+/**
+ * تابع «generateMetadata»: تولیدِ فراداده.
+ * ورودی: {params}: Props.
+ * خروجی: Promise ⇐ Promise<Metadata>.
+ */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
   if (!isLocale(locale)) return {};
@@ -50,6 +71,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/**
+ * کامپوننت React «ToolPage»: صفحهٔ ابزار.
+ * ورودی‌ها (props): params.
+ * زیرکامپوننت‌ها: JsonLd، SectionHead، ToolRunner، Link.
+ * خروجی: JSX.
+ */
 export default async function ToolPage({ params }: Props) {
   const { locale, slug } = await params;
   if (!isLocale(locale)) notFound();

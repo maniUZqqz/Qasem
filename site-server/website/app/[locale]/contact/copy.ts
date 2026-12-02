@@ -1,3 +1,13 @@
+/**
+ * متنِ صفحهٔ «تماس با ما» (دو زبان).
+ * نمادهای اصلی: COPY.
+ * استفاده می‌شود در: app/[locale]/contact/page.tsx.
+ */
+
+/**
+ * ثابت «COPY»: رونوشت.
+ * کلیدها: fa، en.
+ */
 export const COPY = {
   fa: {
     metaTitle: "تماس با ما",

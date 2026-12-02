@@ -1,9 +1,21 @@
 /**
+ * ترجمهٔ زیرنویس: خط‌های زیرنویس و زبان‌های مقصد.
+ * نمادهای اصلی: TRANSLATE_LANGS، type Line، type Translated، MAX_LINES، captionLines()، langTitle()،
+ * applyTranslation()، resultItems().
+ * وابسته به: features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/registry/r5-translatepanel.tsx،
+ * frontend/tests/video-r5-translate.test.ts.
+ */
+
+/**
  * ترجمهٔ زیرنویس (تابع‌های خالص): خط‌های زیرنویسِ تایم‌لاین → فهرستِ {id, text} برای سرور → ترجمه روی یک ترکِ تازه یا جای متنِ قبلی.
  * سرور: POST editor/captions/translate/ (services/editing/translate.py). آزمون: tests/video-r5-translate.test.ts.
  */
 import { AnyClip, Project, TextClip, addTrack, updateClip, updateTrack, uid } from "./model";
 
+/**
+ * ثابت «TRANSLATE_LANGS»: langs ترجمه — آرایه با 12 عنصر.
+ */
 export const TRANSLATE_LANGS: { key: string; title: string; rtl: boolean }[] = [
   { key: "en", title: "انگلیسی", rtl: false }, { key: "fa", title: "فارسی", rtl: true }, { key: "ar", title: "عربی", rtl: true }, { key: "tr", title: "ترکی استانبولی", rtl: false },
   { key: "ru", title: "روسی", rtl: false }, { key: "de", title: "آلمانی", rtl: false }, { key: "fr", title: "فرانسوی", rtl: false }, { key: "es", title: "اسپانیایی", rtl: false },
@@ -11,8 +23,17 @@ export const TRANSLATE_LANGS: { key: string; title: string; rtl: boolean }[] = [
 ];
 export type Line = { id: string; text: string };
 export type Translated = { id: string; text: string };
+
+/**
+ * ثابتِ عددی «MAX_LINES» = 300: خطِ بیشینه.
+ */
 export const MAX_LINES = 300;
 
+/**
+ * تابع «isText»: بررسیِ اینکه متن برقرار است یا نه (boolean).
+ * ورودی: c: AnyClip.
+ * خروجی: c is TextClip.
+ */
 const isText = (c: AnyClip): c is TextClip => c.type === "text";
 
 /** خط‌های زیرنویس: ترک‌های «زیرنویس»، و اگر نبود همهٔ متن‌ها؛ به ترتیبِ زمان */
@@ -22,6 +43,11 @@ export function captionLines(p: Project): Line[] {
   return pool.filter((c) => c.text.trim()).sort((a, b) => a.at - b.at).map((c) => ({ id: c.id, text: c.text }));
 }
 
+/**
+ * تابع «langTitle»: عنوانِ زبان.
+ * ورودی: key: string.
+ * خروجی: مقدارِ TRANSLATE_LANGS.find((l) => l… یا مقدارِ key.
+ */
 export const langTitle = (key: string) => TRANSLATE_LANGS.find((l) => l.key === key)?.title ?? key;
 
 /** ترجمه را به پروژه می‌آورد. "new" = ترکِ تازه (اصل می‌ماند)، "replace" = متنِ همان قطعه‌ها عوض می‌شود. */

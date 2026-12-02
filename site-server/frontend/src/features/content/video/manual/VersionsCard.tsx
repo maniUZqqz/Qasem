@@ -1,3 +1,10 @@
+/**
+ * «نسخه‌های ذخیره‌شده»: نقطهٔ بازگشتِ پروژه.
+ * نمادهای اصلی: default VersionsCard().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/Inspector.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../../../api/client";
@@ -13,6 +20,12 @@ export default function VersionsCard({ storeId, projectId, root, onRestored }: {
   const [msg, setMsg] = useState<string | null>(null);
   const url = `/stores/${storeId}/editor/projects/${projectId}/versions/`;
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET (نشانی پویا)؛ تغییر state: setRows، setMsg.
+   * وابسته به: [projectId, url].
+   */
   const load = useCallback(async () => {
     if (!projectId) return;
     try {
@@ -29,6 +42,11 @@ export default function VersionsCard({ storeId, projectId, root, onRestored }: {
 
   if (!projectId) return <p className="ws-hint" data-testid="versions-none">پروژه بعد از اولین تغییر ذخیره می‌شود؛ بعد از آن می‌توانید نقطهٔ بازگشت بسازید.</p>;
 
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST (نشانی پویا)؛ تغییر state: setBusy، setMsg.
+   */
   async function save() {
     setBusy(true);
     setMsg(null);
@@ -42,6 +60,12 @@ export default function VersionsCard({ storeId, projectId, root, onRestored }: {
       setBusy(false);
     }
   }
+  /**
+   * تابع «restore»: بازیابی.
+   * ورودی: name: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST {…}{…}/؛ تغییر state: setBusy، setMsg.
+   */
   async function restore(name: string) {
     if (!window.confirm("پروژه به این نسخه برمی‌گردد (حالتِ فعلی هم به‌عنوان یک نسخه نگه داشته می‌شود). ادامه؟")) return;
     setBusy(true);

@@ -1,3 +1,12 @@
+/**
+ * چیپِ «جواب از: لوکال/متیس» که نشان می‌دهد کدام مسیرِ هوش مصنوعی نتیجه را ساخته (answer_info
+ * بک‌اند) و آیا به پشتیبان افتاده است.
+ * نمادهای اصلی: type AiAnswer، default AnswerChip().
+ * وابسته به: components/ui.tsx.
+ * استفاده می‌شود در: features/ai/IntelligencePanel.tsx، features/ai/MarketPanel.tsx،
+ * features/customers/ChatPage.tsx.
+ */
+
 import { Badge } from "../../components/ui";
 
 /** «جواب از: لوکال (qwq:32b)» / «متیس (پشتیبان)» — کدام مسیرِ هوش مصنوعی این نتیجه را ساخت (apps.ai.AIRequest.answer_info). */
@@ -9,6 +18,12 @@ export type AiAnswer = {
   label: string;
 };
 
+/**
+ * کامپوننت React «AnswerChip»: answer چیپ.
+ * ورودی‌ها (props): answer.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 export default function AnswerChip({ answer }: { answer?: AiAnswer | null }) {
   if (!answer || !answer.label) return null;
   return (

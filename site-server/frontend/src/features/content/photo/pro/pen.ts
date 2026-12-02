@@ -1,3 +1,13 @@
+/**
+ * ابزارِ قلم: مسیرِ بزیه روی بومِ نهایی و تبدیل به شکل/انتخاب (`PenPath`).
+ * نمادهای اصلی: PEN_MAX، class PenPath، flattenPx()، penToShape()، penToSelection()، penSvgD().
+ * وابسته به: features/content/photo/pro/gl/pathraster.ts، features/content/photo/pro/session.ts،
+ * features/content/photo/pro/types.ts.
+ * استفاده می‌شود در: features/content/photo/pro/PathsCard.tsx،
+ * features/content/photo/pro/ProWorkspace.tsx، features/content/photo/pro/Stage.tsx،
+ * features/content/photo/pro/gl/raster.ts و 1 فایل دیگر.
+ */
+
 import { tracePath } from "./gl/pathraster";
 import type { Selection } from "./session";
 import type { PathPt, Pt2, ShapePath } from "./types";
@@ -10,6 +20,11 @@ import type { PathPt, Pt2, ShapePath } from "./types";
  */
 export const PEN_MAX = 200;
 
+/**
+ * کلاس «PenPath»: مسیرِ قلم.
+ * متدها: touch، clear، load، finish، add، removeLast، removeAt، removeSelected، segPoint،
+ * nearestSegment و 7 مورد دیگر.
+ */
 export class PenPath {
   pts: PathPt[] = [];
   closed = false;
@@ -20,14 +35,26 @@ export class PenPath {
   /** نقطهٔ انتخاب‌شده (آخرین نقطه‌ای که ساخته یا کلیک شد)؛ Delete همین را برمی‌دارد */
   sel: number | null = null;
 
+  /**
+   * متدِ PenPath.active: فعال.
+   * خروجی: boolean.
+   */
   get active(): boolean {
     return this.pts.length > 0;
   }
 
+  /**
+   * متدِ PenPath.touch: touch.
+   * خروجی: void.
+   */
   touch(): void {
     this.ver++;
   }
 
+  /**
+   * متدِ PenPath.clear: پاک‌سازی.
+   * خروجی: void.
+   */
   clear(): void {
     this.pts = [];
     this.closed = false;
@@ -50,11 +77,20 @@ export class PenPath {
     return this.closed || this.done;
   }
 
+  /**
+   * متدِ PenPath.finish: finish.
+   * خروجی: void.
+   */
   finish(): void {
     if (this.pts.length >= 2) this.done = true;
     this.touch();
   }
 
+  /**
+   * متدِ PenPath.add: افزودن.
+   * ورودی: x: number، y: number.
+   * خروجی: number.
+   */
   add(x: number, y: number): number {
     this.pts.push({ x, y, hi: null, ho: null });
     this.done = false;
@@ -63,6 +99,10 @@ export class PenPath {
     return this.pts.length - 1;
   }
 
+  /**
+   * متدِ PenPath.removeLast: حذفِ آخرین.
+   * خروجی: void.
+   */
   removeLast(): void {
     this.done = false;
     if (this.closed) this.closed = false; // اول بازش کن
@@ -143,6 +183,11 @@ export class PenPath {
     t = Math.max(0.001, Math.min(0.999, t));
     const a = this.pts[seg];
     const b = this.pts[(seg + 1) % n];
+    /**
+     * تابع «lerp»: lerp.
+     * ورودی: p: Pt2، q: Pt2.
+     * خروجی: Pt2.
+     */
     const lerp = (p: Pt2, q: Pt2): Pt2 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
     const P0: Pt2 = [a.x, a.y];
     const P1: Pt2 = [a.x + (a.ho ? a.ho[0] : 0), a.y + (a.ho ? a.ho[1] : 0)];
@@ -155,6 +200,11 @@ export class PenPath {
     const P123 = lerp(P12, P23);
     const M = lerp(P012, P123);
     const straight = !a.ho && !b.hi;
+    /**
+     * تابع «off»: off.
+     * ورودی: p: Pt2، q: Pt2.
+     * خروجی: Pt2 | null.
+     */
     const off = (p: Pt2, q: Pt2): Pt2 | null => (Math.hypot(q[0] - p[0], q[1] - p[1]) < 1e-9 ? null : [q[0] - p[0], q[1] - p[1]]);
     const mid: PathPt = { x: +M[0].toFixed(6), y: +M[1].toFixed(6), hi: straight ? null : off(M, P012), ho: straight ? null : off(M, P123) };
     if (!straight) {
@@ -186,6 +236,10 @@ export class PenPath {
     this.touch();
   }
 
+  /**
+   * متدِ PenPath.close: بستن.
+   * خروجی: void.
+   */
   close(): void {
     if (this.pts.length >= 3) this.closed = true;
     this.touch();
@@ -227,6 +281,10 @@ export class PenPath {
     return Math.abs(ax * by - ay * bx) / (la * lb) < 0.02 && ax * bx + ay * by < 0;
   }
 
+  /**
+   * متدِ PenPath.toShapePath: مسیرِ شکلِ to.
+   * خروجی: ShapePath.
+   */
   toShapePath(): ShapePath {
     return { closed: this.closed, pts: this.pts.map((p) => ({ x: p.x, y: p.y, hi: p.hi ? [p.hi[0], p.hi[1]] : null, ho: p.ho ? [p.ho[0], p.ho[1]] : null })) };
   }
@@ -268,7 +326,18 @@ export function flattenPx(path: ShapePath, wpx: number, hpx: number): Pt2[] {
   return out;
 }
 
+/**
+ * تابع «r5»: r5.
+ * ورودی: v: number.
+ * خروجی: number.
+ */
 const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
+
+/**
+ * تابع «clamp»: محدودسازی.
+ * ورودی: v: number، a: number، b: number.
+ * خروجی: نتیجهٔ Math.max().
+ */
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /**
@@ -291,6 +360,11 @@ export function penToShape(pen: PenPath, Wc: number, Hc: number): { path: ShapeP
   }
   const bw = Math.max(1, x1 - x0);
   const bh = Math.max(1, y1 - y0);
+  /**
+   * تابع «h»: h.
+   * ورودی: v: Pt2 | null.
+   * خروجی: Pt2 | null.
+   */
   const h = (v: Pt2 | null): Pt2 | null => (v ? [r5(clamp((v[0] * Wc) / bw, -3, 3)), r5(clamp((v[1] * Hc) / bh, -3, 3))] : null);
   const pts: PathPt[] = pen.pts.map((p) => ({
     x: r5(clamp((p.x * Wc - x0) / bw, -2, 3)),
@@ -317,7 +391,17 @@ export function penSvgD(pen: PenPath, sc: (nx: number, ny: number) => [number, n
   const pts = pen.pts;
   const n = pts.length;
   if (!n) return "";
+  /**
+   * تابع «P»: p.
+   * ورودی: p: PathPt.
+   * خروجی: [number, number].
+   */
   const P = (p: PathPt): [number, number] => sc(p.x, p.y);
+  /**
+   * تابع «H»: h.
+   * ورودی: p: PathPt، h: Pt2 | null.
+   * خروجی: [number, number].
+   */
   const H = (p: PathPt, h: Pt2 | null): [number, number] => (h ? sc(p.x + h[0], p.y + h[1]) : P(p));
   let d = `M${P(pts[0]).join(",")}`;
   const closed = pen.closed && n > 1;

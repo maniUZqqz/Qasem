@@ -1,3 +1,12 @@
+/**
+ * صفحهٔ «تلفظ»: آزمونِ پیش/پس، واژه‌نامهٔ مشترک و فروشگاهی، تنظیماتِ لایهٔ تلفظِ فارسی پیش از موتورِ
+ * صدا.
+ * نمادهای اصلی: default PronunciationPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/audio/useAuthAudio.ts،
+ * features/audio/AudioLayout.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -39,10 +48,23 @@ const TAB_LABELS = [
 ] as const;
 type Tab = (typeof TAB_LABELS)[number]["key"];
 
+/**
+ * تابع «pct»: درصد.
+ * ورودی: x: number | null | undefined.
+ * خروجی: string.
+ */
 const pct = (x: number | null | undefined) => (x == null ? "—" : `${fa((x * 100).toFixed(1))}٪`);
 
 type Ctx = { storeId: string; ov: Overview; reload: () => Promise<void>; setError: (m: string | null) => void };
 
+/**
+ * کامپوننت React «PronunciationPage»: pronunciation صفحه.
+ * بدونِ props.
+ * هوک‌ها: useState×5، useCallback×1، useEffect×2؛ هوک‌های دیگر: useAudio.
+ * زیرکامپوننت‌ها: Spinner، Header، TestTab، LexiconTab، ProblemsTab، EvalTab، SamplesTab.
+ * اثر جانبی: زمان‌بندی (setInterval).
+ * خروجی: JSX.
+ */
 export default function PronunciationPage() {
   const { storeId, setError } = useAudio();
   const [ov, setOv] = useState<Overview | null>(null);
@@ -52,6 +74,12 @@ export default function PronunciationPage() {
   const [testRes, setTestRes] = useState<Preview | null>(null);
   const [testDepth, setTestDepth] = useState<Depth | "">("");
 
+  /**
+   * تابعِ پایدار (useCallback) «reload»: بارگذاری مجدد.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setOv، setError.
+   * وابسته به: [storeId, setError].
+   */
   const reload = useCallback(async () => {
     try {
       setOv(await loadOverview(storeId));
@@ -102,8 +130,20 @@ export default function PronunciationPage() {
 
 // ───────────────────────────────────────────────────────────── بالای صفحه: روشن/خاموش و عمقِ هر موتور
 
+/**
+ * کامپوننت React «Header»: سربرگ.
+ * ورودی‌ها (props): storeId، ov، reload، setError.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Badge، Field، Select.
+ * خروجی: JSX.
+ */
 function Header({ storeId, ov, reload, setError }: Ctx) {
   const s = ov.settings;
+  /**
+   * تابع «patch»: اصلاح.
+   * ورودی: body: Parameters<typeof saveSettings>[1].
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError.
+   */
   const patch = async (body: Parameters<typeof saveSettings>[1]) => {
     try {
       await saveSettings(storeId, body);
@@ -170,6 +210,14 @@ function Header({ storeId, ov, reload, setError }: Ctx) {
 
 type Playing = { state: "idle" | "loading" | "queued" | "error"; msg?: string };
 
+/**
+ * کامپوننت React «ListenButton»: دکمهٔ گوش‌دادن.
+ * ورودی‌ها (props): storeId، text، engine، variant، disabled، depth.
+ * هوک‌ها: useState×1، useRef×1، useEffect×1، useCallback×1؛ هوک‌های دیگر: useAuthAudio.
+ * زیرکامپوننت‌ها: Button، Spinner، Icon.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 function ListenButton({ storeId, text, engine, variant, disabled, depth }: {
   storeId: string; text: string; engine: EngineKey; variant: "before" | "after"; disabled?: boolean; depth?: Depth | "";
 }) {
@@ -178,6 +226,13 @@ function ListenButton({ storeId, text, engine, variant, disabled, depth }: {
   const timer = useRef<number | null>(null);
   useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
 
+  /**
+   * تابعِ پایدار (useCallback) «poll»: پایش دوره‌ای.
+   * ورودی: token: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setSt؛ زمان‌بندی (setTimeout).
+   * وابسته به: [storeId, audio].
+   */
   const poll = useCallback(async (token: string) => {
     try {
       const r = await listenResult(storeId, token);
@@ -195,6 +250,11 @@ function ListenButton({ storeId, text, engine, variant, disabled, depth }: {
     }
   }, [storeId, audio]);
 
+  /**
+   * تابع «go»: go.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setSt.
+   */
   const go = async () => {
     setSt({ state: "loading" });
     try {
@@ -225,9 +285,21 @@ function ListenButton({ storeId, text, engine, variant, disabled, depth }: {
   );
 }
 
+/**
+ * کامپوننت React «WordFix»: fix کلمه.
+ * ورودی‌ها (props): storeId، row، onSaved، setError.
+ * هوک‌ها: useState×2.
+ * زیرکامپوننت‌ها: Button، Icon، Input.
+ * خروجی: JSX.
+ */
 function WordFix({ storeId, row, onSaved, setError }: { storeId: string; row: WordRow; onSaved: () => void; setError: (m: string | null) => void }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(row.heard_as || row.text);
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setOpen، setError.
+   */
   const save = async () => {
     try {
       await saveEntry(storeId, { word: row.text, respelling: text });
@@ -254,9 +326,24 @@ type TestState = {
   depth: Depth | ""; setDepth: (v: Depth | "") => void;
 };
 
+/**
+ * کامپوننت React «TestTab»: تبِ آزمون.
+ * ورودی‌ها (props): storeId، ov، reload، setError، text، setText، res، setRes، depth، setDepth.
+ * هوک‌ها: useState×1، useCallback×1، useEffect×1.
+ * زیرکامپوننت‌ها: Card، SectionTitle، TextArea، Button، Select، Alert، EngineCard، EmptyState و 4
+ * مورد دیگر.
+ * خروجی: JSX.
+ */
 function TestTab({ storeId, ov, reload, setError, text, setText, res, setRes, depth, setDepth }: Ctx & TestState) {
   const [busy, setBusy] = useState(false);
 
+  /**
+   * تابعِ پایدار (useCallback) «run»: اجرای.
+   * ورودی: d?: Depth | "".
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setRes.
+   * وابسته به: [storeId, text, depth, setError, setRes].
+   */
   const run = useCallback(async (d: Depth | "" = depth) => {
     setBusy(true);
     setError(null);
@@ -380,6 +467,12 @@ function TestTab({ storeId, ov, reload, setError, text, setText, res, setRes, de
   );
 }
 
+/**
+ * کامپوننت React «EngineCard»: کارتِ موتور.
+ * ورودی‌ها (props): engine، storeId، text، res، depth.
+ * زیرکامپوننت‌ها: Badge، Alert، ListenButton.
+ * خروجی: JSX.
+ */
 function EngineCard({ engine, storeId, text, res, depth }: { engine: EngineInfo; storeId: string; text: string; res: Preview; depth: Depth | "" }) {
   const info = res.engines[engine.key];
   const after = info?.ipa || info?.text;
@@ -417,6 +510,14 @@ function EngineCard({ engine, storeId, text, res, depth }: { engine: EngineInfo;
 
 // ───────────────────────────────────────────────────────────── واژه‌نامه
 
+/**
+ * کامپوننت React «LexiconTab»: lexicon تب.
+ * ورودی‌ها (props): storeId، ov، reload، setError.
+ * هوک‌ها: useState×8، useCallback×1، useEffect×2.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Link، Field، Input، Button، Spinner، EmptyState و 3 مورد دیگر.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 function LexiconTab({ storeId, ov, reload, setError }: Ctx) {
   const [rows, setRows] = useState<Entry[] | null>(null);
   const [scope, setScope] = useState<"store" | "global">("store");
@@ -427,6 +528,12 @@ function LexiconTab({ storeId, ov, reload, setError }: Ctx) {
   const [convErr, setConvErr] = useState<string | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setRows، setError.
+   * وابسته به: [storeId, scope, setError].
+   */
   const load = useCallback(async () => {
     try {
       setRows(await loadLexicon(storeId, scope));
@@ -445,7 +552,17 @@ function LexiconTab({ storeId, ov, reload, setError }: Ctx) {
     return () => window.clearTimeout(t);
   }, [resp, storeId]);
 
+  /**
+   * تابع «reset»: بازنشانی.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setWord، setResp، setNote، setEditing.
+   */
   const reset = () => { setWord(""); setResp(""); setNote(""); setEditing(null); };
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError.
+   */
   const save = async () => {
     try {
       await saveEntry(storeId, { word, respelling: resp, note, scope }, editing ?? undefined);
@@ -535,6 +652,14 @@ function LexiconTab({ storeId, ov, reload, setError }: Ctx) {
   );
 }
 
+/**
+ * کامپوننت React «SharedList»: فهرستِ مشترک.
+ * ورودی‌ها (props): storeId، total، setError.
+ * هوک‌ها: useState×3، useEffect×1.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Input، Select، Spinner، Table.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 function SharedList({ storeId, total, setError }: { storeId: string; total: number; setError: (m: string | null) => void }) {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
@@ -583,8 +708,21 @@ function SharedList({ storeId, total, setError }: { storeId: string; total: numb
 
 // ───────────────────────────────────────────────────────────── مشکل‌دار
 
+/**
+ * کامپوننت React «ProblemRow»: ردیفِ مشکل.
+ * ورودی‌ها (props): p، storeId، onChange، setError.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Badge، Input، Button، Icon.
+ * خروجی: JSX.
+ */
 function ProblemRow({ p, storeId, onChange, setError }: { p: Problem; storeId: string; onChange: () => void; setError: (m: string | null) => void }) {
   const [resp, setResp] = useState("");
+  /**
+   * تابع «act»: act.
+   * ورودی: fn: () => Promise<unknown>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError.
+   */
   const act = async (fn: () => Promise<unknown>) => {
     try { await fn(); onChange(); } catch (err) { setError(errorMessage(err)); }
   };
@@ -609,14 +747,31 @@ function ProblemRow({ p, storeId, onChange, setError }: { p: Problem; storeId: s
   );
 }
 
+/**
+ * کامپوننت React «ProblemsTab»: تبِ problems.
+ * ورودی‌ها (props): storeId، reload، setError.
+ * هوک‌ها: useState×3، useCallback×1، useEffect×1.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Input، Button، Icon، Spinner، EmptyState، Table و 1 مورد دیگر.
+ * خروجی: JSX.
+ */
 function ProblemsTab({ storeId, reload, setError }: Ctx) {
   const [rows, setRows] = useState<Problem[] | null>(null);
   const [all, setAll] = useState(false);
   const [word, setWord] = useState("");
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setRows، setError.
+   * وابسته به: [storeId, all, setError].
+   */
   const load = useCallback(async () => {
     try { setRows(await loadProblems(storeId, all ? "all" : "open")); } catch (err) { setError(errorMessage(err)); }
   }, [storeId, all, setError]);
   useEffect(() => { void load(); }, [load]);
+  /**
+   * تابع «changed»: changed.
+   * خروجی: بدون مقدار.
+   */
   const changed = () => { void load(); void reload(); };
   return (
     <Card>
@@ -649,6 +804,11 @@ function ProblemsTab({ storeId, reload, setError }: Ctx) {
 
 const STATE_TONE = { waiting: "warn", running: "info", done: "ok", failed: "bad" } as const;
 
+/**
+ * کامپوننت React «Delta»: delta.
+ * ورودی‌ها (props): d.
+ * خروجی: JSX.
+ */
 function Delta({ d }: { d?: number }) {
   if (d == null) return <>—</>;
   const better = d < 0;
@@ -705,11 +865,24 @@ function EzafeCheck({ storeId, setError }: { storeId: string; setError: (m: stri
   );
 }
 
+/**
+ * کامپوننت React «EvalTab»: تبِ ارزیابی.
+ * ورودی‌ها (props): storeId، ov، reload، setError.
+ * هوک‌ها: useState×2، useMemo×1.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Alert، Table، Badge، Delta، Button، Spinner و 3 مورد دیگر.
+ * خروجی: JSX.
+ */
 function EvalTab({ storeId, ov, reload, setError }: Ctx) {
   const [open, setOpen] = useState<EvalRun | null>(null);
   const [starting, setStarting] = useState<string | null>(null);
   const tagName = useMemo(() => ov.tags, [ov.tags]);
 
+  /**
+   * تابع «start»: شروع.
+   * ورودی: engine: EngineKey، sample: "quick" | "full".
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setStarting، setError.
+   */
   const start = async (engine: EngineKey, sample: "quick" | "full") => {
     setStarting(`${engine}-${sample}`);
     setError(null);
@@ -722,6 +895,12 @@ function EvalTab({ storeId, ov, reload, setError }: Ctx) {
       setStarting(null);
     }
   };
+  /**
+   * تابع «show»: نمایش.
+   * ورودی: r: EvalRun.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setOpen، setError.
+   */
   const show = async (r: EvalRun) => {
     try { setOpen(await loadRun(storeId, r.id)); } catch (err) { setError(errorMessage(err)); }
   };
@@ -819,6 +998,12 @@ function EvalTab({ storeId, ov, reload, setError }: Ctx) {
   );
 }
 
+/**
+ * کامپوننت React «RunDetails»: اجرایِ جزئیات.
+ * ورودی‌ها (props): run، tags، onClose.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Button، Badge، Delta، Table.
+ * خروجی: JSX.
+ */
 function RunDetails({ run, tags, onClose }: { run: EvalRun; tags: Record<string, string>; onClose: () => void }) {
   const s = run.summary;
   const rows = run.rows ?? [];
@@ -890,6 +1075,13 @@ function RunDetails({ run, tags, onClose }: { run: EvalRun; tags: Record<string,
 
 // ───────────────────────────────────────────────────────────── نمونه‌های آماده: پیش و پس، با صدای واقعیِ سرور
 
+/**
+ * کامپوننت React «SamplesTab»: تبِ نمونه.
+ * ورودی‌ها (props): storeId، setError.
+ * هوک‌ها: useState×2، useEffect×1؛ هوک‌های دیگر: useAuthAudio.
+ * زیرکامپوننت‌ها: Spinner، EmptyState، Card، SectionTitle، Badge، Button، Icon.
+ * خروجی: JSX.
+ */
 function SamplesTab({ storeId, setError }: Ctx) {
   const audio = useAuthAudio();
   const [sets, setSets] = useState<SampleSet[] | null>(null);
@@ -901,6 +1093,12 @@ function SamplesTab({ storeId, setError }: Ctx) {
     return () => { alive = false; };
   }, [storeId, setError]);
 
+  /**
+   * تابع «play»: پخش.
+   * ورودی: url: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusyUrl، setError.
+   */
   const play = async (url: string) => {
     setBusyUrl(url);
     try {

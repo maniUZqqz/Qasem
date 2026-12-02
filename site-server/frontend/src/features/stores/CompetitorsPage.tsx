@@ -1,3 +1,10 @@
+/**
+ * رقبا و قیمت‌ها: ورودِ دستی یا «یافتنِ خودکارِ رقبا».
+ * نمادهای اصلی: default CompetitorsPage().
+ * وابسته به: api/client.ts، components/NumberField.tsx، components/ui.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -160,6 +167,11 @@ const LLM_RELATION: Record<string, string> = {
   unrelated: "نامرتبط",
 };
 
+/**
+ * تابع «percent»: درصد.
+ * ورودی: score: number.
+ * خروجی: string.
+ */
 function percent(score: number) {
   return `${fa(Math.round(score * 100))}٪`;
 }
@@ -189,6 +201,12 @@ export default function CompetitorsPage() {
   const [discovery, setDiscovery] = useState<Discovery | null>(null);
   const [discovering, setDiscovering] = useState(false);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/competitors/؛ تغییر state: setRows، setError.
+   * وابسته به: [id].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get(`/stores/${id}/competitors/`);
@@ -211,6 +229,13 @@ export default function CompetitorsPage() {
     return () => window.clearTimeout(timer);
   }, [crawling, rows, load]);
 
+  /**
+   * تابع «add»: افزودن.
+   * ورودی: event: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/competitors/؛ تغییر state: setBusy، setError، setName،
+   * setWebsite.
+   */
   async function add(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -227,6 +252,12 @@ export default function CompetitorsPage() {
     }
   }
 
+  /**
+   * تابع «remove»: حذف.
+   * ورودی: competitor: Competitor.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE /stores/{…}/competitors/{…}/؛ تغییر state: setError.
+   */
   async function remove(competitor: Competitor) {
     setError(null);
     try {
@@ -237,6 +268,12 @@ export default function CompetitorsPage() {
     }
   }
 
+  /**
+   * تابع «discover»: discover.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/competitors/discover/؛ تغییر state: setDiscovering، setError،
+   * setNotice، setDiscovery.
+   */
   async function discover() {
     setDiscovering(true);
     setError(null);
@@ -251,6 +288,13 @@ export default function CompetitorsPage() {
     }
   }
 
+  /**
+   * تابع «addSuggestion»: افزودنِ پیشنهاد.
+   * ورودی: suggestion: Suggestion.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/competitors/discover/add/؛ تغییر state: setError، setNotice،
+   * setDiscovery.
+   */
   async function addSuggestion(suggestion: Suggestion) {
     setError(null);
     try {
@@ -457,6 +501,15 @@ export default function CompetitorsPage() {
   );
 }
 
+/**
+ * کامپوننت React «CompetitorCard»: کارتِ رقیب.
+ * ورودی‌ها (props): storeId، competitor، onChanged، onError، onRemove.
+ * هوک‌ها: useState×3.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Badge، Input، Button، Alert، Table، AddCompetitorProduct.
+ * اثر جانبی: فراخوانی POST /stores/{…}/competitors/{…}/crawl/، POST
+ * /stores/{…}/competitors/{…}/match/، PATCH /stores/{…}/competitors/{…}/products/{…}/.
+ * خروجی: JSX.
+ */
 function CompetitorCard({
   storeId,
   competitor,
@@ -481,6 +534,11 @@ function CompetitorCard({
     (p) => p.matches || (p.match && p.match.verdict !== "different"),
   );
 
+  /**
+   * تابع «startCrawl»: شروعِ crawl.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/competitors/{…}/crawl/؛ تغییر state: setWorking.
+   */
   async function startCrawl() {
     setWorking(true);
     onError(null);
@@ -496,6 +554,11 @@ function CompetitorCard({
     }
   }
 
+  /**
+   * تابع «rematch»: rematch.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/competitors/{…}/match/؛ تغییر state: setWorking.
+   */
   async function rematch() {
     setWorking(true);
     onError(null);
@@ -509,6 +572,12 @@ function CompetitorCard({
     }
   }
 
+  /**
+   * تابع «setMatch»: تنظیمِ تطبیق.
+   * ورودی: product: CompetitorProduct، target: number | null.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /stores/{…}/competitors/{…}/products/{…}/.
+   */
   async function setMatch(product: CompetitorProduct, target: number | null) {
     onError(null);
     try {
@@ -804,6 +873,14 @@ function CompetitorCard({
   );
 }
 
+/**
+ * کامپوننت React «AddCompetitorProduct»: افزودنِ محصولِ رقیب.
+ * ورودی‌ها (props): storeId، competitorId، onAdded.
+ * هوک‌ها: useState×4.
+ * زیرکامپوننت‌ها: Input، NumberField، Button، Alert.
+ * اثر جانبی: فراخوانی POST /stores/{…}/competitors/{…}/products/.
+ * خروجی: JSX.
+ */
 function AddCompetitorProduct({
   storeId,
   competitorId,
@@ -818,6 +895,13 @@ function AddCompetitorProduct({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * تابع «submit»: ارسال.
+   * ورودی: event: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/competitors/{…}/products/؛ تغییر state: setBusy، setError،
+   * setName، setPrice.
+   */
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);

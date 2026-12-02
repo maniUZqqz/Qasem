@@ -1,3 +1,13 @@
+/**
+ * پنل‌های حالتِ «خودکار» و «با دستور» (`PhotoAutoPanel`، `PhotoPromptPanel`) برای عکس‌های
+ * انتخاب‌شده.
+ * نمادهای اصلی: PhotoAutoPanel()، PhotoPromptPanel().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/photo/api.ts،
+ * features/content/photo/designer/labels.ts، features/content/photo/OfflineChoiceDialog.tsx و 2 فایل
+ * دیگر.
+ * استفاده می‌شود در: features/content/photo/PhotoEditorPage.tsx.
+ */
+
 import { useEffect, useMemo, useState, type MutableRefObject } from "react";
 
 import { errorMessage } from "../../../api/client";
@@ -35,6 +45,15 @@ function needsInput(ops: Operation[]): boolean {
 
 // ═══════════════════════════════════════════════════════════════════ خودکار
 
+/**
+ * کامپوننت React «PhotoAutoPanel»: پنلِ خودکارِ عکس.
+ * ورودی‌ها (props): storeId، data، tools، selected، nodeOn، busy، run، latest، asset، openManual? و
+ * 1 مورد دیگر.
+ * هوک‌ها: useState×4، useMemo×1، useEffect×1.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Button، Spinner، GoLibrary، Alert، StepList، ResultCard.
+ * اثر جانبی: localStorage.خواندن[nm.photo.review]، localStorage.نوشتن[nm.photo.review].
+ * خروجی: JSX.
+ */
 export function PhotoAutoPanel(p: Common) {
   const [reviewFirst, setReviewFirst] = useState<boolean>(() => {
     try {
@@ -54,6 +73,12 @@ export function PhotoAutoPanel(p: Common) {
     setReview(null);
   }, [p.selected.join(",")]);
 
+  /**
+   * تابع «remember»: remember.
+   * ورودی: v: boolean.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setReviewFirst؛ localStorage.نوشتن[nm.photo.review].
+   */
   function remember(v: boolean) {
     setReviewFirst(v);
     try {
@@ -63,6 +88,12 @@ export function PhotoAutoPanel(p: Common) {
     }
   }
 
+  /**
+   * تابع «go»: go.
+   * ورودی: recipe: string، title: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setLoading، setReview.
+   */
   async function go(recipe: string, title: string) {
     if (noSel) return;
     setError(null);
@@ -84,6 +115,11 @@ export function PhotoAutoPanel(p: Common) {
     }
   }
 
+  /**
+   * تابع «applyReview»: اعمالِ بازبینی.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setReview.
+   */
   async function applyReview() {
     if (!review) return;
     setError(null);
@@ -196,6 +232,15 @@ function SmartRoute({ decision, nodeOn }: { decision: SmartDecision | null; node
   );
 }
 
+/**
+ * کامپوننت React «PhotoPromptPanel»: پنلِ پرامپتِ عکس.
+ * ورودی‌ها (props): storeId، data، tools، selected، nodeOn، busy، run، latest، asset، openManual? و
+ * 1 مورد دیگر.
+ * هوک‌ها: useState×5، useEffect×1.
+ * زیرکامپوننت‌ها: Card، OfflineChoiceDialog، SectionTitle، TextArea، Button، GoLibrary، SmartRoute،
+ * Alert و 1 مورد دیگر.
+ * خروجی: JSX.
+ */
 export function PhotoPromptPanel(p: Common) {
   const [goal, setGoal] = useState("");
   const [follow, setFollow] = useState("");
@@ -223,6 +268,12 @@ export function PhotoPromptPanel(p: Common) {
 
   // سرورِ پردازش خاموش و انتخابی ذخیره نشده ⇒ سرور 409 می‌دهد و این پنجره از کاربر می‌پرسد (هر دو راه ممکن است)
   const [askOps, setAskOps] = useState<{ ops: Operation[]; refine: boolean } | null>(null);
+  /**
+   * تابع «send»: ارسال.
+   * ورودی: ops: Operation[]، refine: boolean، extra?: OfflineChoice.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setAskOps، setError، setFollow.
+   */
   async function send(ops: Operation[], refine: boolean, extra?: OfflineChoice) {
     const err = await p.run("smart", ops, undefined, extra);
     if (err === NEEDS_CHOICE) {
@@ -233,6 +284,11 @@ export function PhotoPromptPanel(p: Common) {
     else if (refine) setFollow("");
   }
 
+  /**
+   * تابع «ask»: ask.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError.
+   */
   async function ask() {
     setError(null);
     await send([
@@ -241,6 +297,11 @@ export function PhotoPromptPanel(p: Common) {
     ], false);
   }
 
+  /**
+   * تابع «refine»: refine.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError.
+   */
   async function refine() {
     if (!lastSmart || !follow.trim()) return;
     setError(null);

@@ -1,3 +1,11 @@
+/**
+ * صفِ کارِ دستی: یک لید در هر نوبت، پیامِ بزرگ و میانبرِ کلیدی با کدِ فیزیکیِ کلید.
+ * نمادهای اصلی: default ManualQueue().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/format.ts، features/growth/outreach/api.ts و 6 فایل دیگر.
+ * استفاده می‌شود در: features/growth/pages/CampaignPage.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -48,6 +56,12 @@ export default function ManualQueue({ campaign, onChanged }: { campaign: Campaig
   const [suppressNote, setSuppressNote] = useState("");
   const act = useAction();
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setLoadError، setItems، setIndex، setHandled و 1 مورد دیگر.
+   * وابسته به: [campaign.id, campaign.mode].
+   */
   const load = useCallback(async () => {
     setLoadError(null);
     try {
@@ -77,12 +91,22 @@ export default function ManualQueue({ campaign, onChanged }: { campaign: Campaig
   }, [current?.id]);
 
   // ------------------------------------------------------------------ actions
+  /**
+   * تابع «copy»: رونوشت.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setFlash.
+   */
   const copy = async () => {
     if (!current) return;
     const ok = await copyText(current.rendered_text);
     setFlash(ok ? { tone: "ok", text: "متنِ پیام کپی شد." } : { tone: "bad", text: "کپی نشد؛ متن را دستی انتخاب و کپی کنید." });
   };
 
+  /**
+   * تابع «openPage»: بازکردنِ صفحه.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setFlash؛ باز کردن پنجرهٔ تازه.
+   */
   const openPage = () => {
     if (!current) return;
     if (!openUrl) {
@@ -99,12 +123,23 @@ export default function ManualQueue({ campaign, onChanged }: { campaign: Campaig
     );
   };
 
+  /**
+   * تابع «removeCurrent»: حذفِ current.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setItems، setHandled.
+   */
   const removeCurrent = () => {
     setItems((list) => (list ? list.filter((i) => i.id !== current?.id) : list));
     setHandled((h) => h + 1);
     onChanged();
   };
 
+  /**
+   * تابع «outcome»: پیامد.
+   * ورودی: kind: ManualOutcome، noteText?: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setNote، setFlash.
+   */
   const outcome = async (kind: ManualOutcome, noteText?: string) => {
     if (!current || act.busy) return;
     const done = await act.run(() => g.post(`/outreach/campaigns/${campaign.id}/items/${current.id}/outcome/`, { outcome: kind, note: (noteText ?? note).trim() }));
@@ -115,6 +150,11 @@ export default function ManualQueue({ campaign, onChanged }: { campaign: Campaig
     }
   };
 
+  /**
+   * تابع «doSuppress»: do suppress.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setSuppress، setSuppressNote، setFlash.
+   */
   const doSuppress = async () => {
     if (!current || !leadId) return;
     const done = await act.run(async () => {
@@ -129,6 +169,11 @@ export default function ManualQueue({ campaign, onChanged }: { campaign: Campaig
     }
   };
 
+  /**
+   * تابع «saveEdit»: ذخیرهٔ ویرایش.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setItems، setEditing، setFlash.
+   */
   const saveEdit = async () => {
     if (!current) return;
     const updated = await act.run(() => g.patch<OutreachItem>(`/outreach/campaigns/${campaign.id}/items/${current.id}/`, { rendered_text: draft }));
@@ -139,6 +184,12 @@ export default function ManualQueue({ campaign, onChanged }: { campaign: Campaig
     }
   };
 
+  /**
+   * تابع «go»: go.
+   * ورودی: delta: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setIndex.
+   */
   const go = (delta: number) => {
     if (!items || items.length === 0) return;
     setIndex(Math.max(0, Math.min(items.length - 1, position + delta)));
@@ -166,6 +217,11 @@ export default function ManualQueue({ campaign, onChanged }: { campaign: Campaig
   const blocked = useRef(false);
   blocked.current = help || suppress;
   useEffect(() => {
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || blocked.current) return;
       const el = e.target as HTMLElement | null;

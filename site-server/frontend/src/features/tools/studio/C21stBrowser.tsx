@@ -1,3 +1,12 @@
+/**
+ * مرورگرِ کاتالوگِ 21st.dev (فهرستِ عمومی با رعایتِ robots) و نشانِ ایستا/تعاملی.
+ * نمادهای اصلی: type C21Item، STATIC_BADGE، InteractBadge()، default C21stBrowser().
+ * وابسته به: features/tools/studio/api.ts، features/tools/studio/builder/types.ts، ./c21st.css.
+ * استفاده می‌شود در: features/design/C21Panel.tsx، features/tools/studio/DesignPicker.tsx،
+ * features/tools/studio/DesignSourcesPage.tsx، features/tools/studio/builder/designKit.tsx و 1 فایل
+ * دیگر.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, studioError } from "./api";
@@ -71,6 +80,9 @@ type Listing = {
 type Live = { html: string; base_css: string; page_css: string; license: string; author: string; library: string; url: string; source: { repo?: string; license?: string; path?: string }; texts: number; images: number; interact?: string; interact_note?: string };
 type FreeLive = { doc: string; interact?: string; interact_note?: string };
 
+/**
+ * ثابتِ رشته‌ای «STATIC_BADGE»: نشانِ ایستا.
+ */
 export const STATIC_BADGE = "ثابت (بدونِ حرکت)";
 const WORKS_BADGE = "تعاملی";
 
@@ -81,6 +93,11 @@ export function InteractBadge({ state }: { state?: string }) {
   return null;
 }
 
+/**
+ * تابع «fa»: فارسی.
+ * ورودی: n: number.
+ * خروجی: نتیجهٔ n.toLocaleString().
+ */
 const fa = (n: number) => n.toLocaleString("fa-IR");
 
 /** تصویرِ پیش‌نمایش: API با توکنِ ورود کار می‌کند و <img> نمی‌تواند توکن بفرستد؛ پس با axios به‌صورتِ blob می‌گیریم (فقط وقتی کارت دیده شد). */
@@ -122,6 +139,16 @@ function PreviewImg({ id }: { id: string }) {
   );
 }
 
+/**
+ * کامپوننت React «C21stBrowser»: مرورگرِ c21st.
+ * ورودی‌ها (props): mode، picked=، onPick، onAddNearest، onAddC21، slug، theme.
+ * هوک‌ها: useState×14، useRef×1، useCallback×1، useEffect×4.
+ * زیرکامپوننت‌ها: PreviewImg، InteractBadge.
+ * اثر جانبی: فراخوانی GET /studio/c21st/، GET /studio/c21st/preview/{…}/، GET
+ * /studio/projects/{…}/builder/c21/{…}/previe… و 5 مورد دیگر؛ زمان‌بندی (setTimeout)؛ زمان‌بندی
+ * (setInterval).
+ * خروجی: JSX.
+ */
 export default function C21stBrowser({
   mode,
   picked = [],
@@ -155,6 +182,12 @@ export default function C21stBrowser({
   const [free, setFree] = useState<FreeLive | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: فراخوانی GET /studio/c21st/؛ تغییر state: setData، setError.
+   * وابسته به: [q, cat, usable, insertable, kind, page].
+   */
   const load = useCallback(() => {
     api
       .get<Listing>("/studio/c21st/", { params: { q, cat, usable: usable ? 1 : 0, insertable: insertable ? 1 : 0, kind: insertable ? kind : "", page, size: 12 } })
@@ -213,6 +246,12 @@ export default function C21stBrowser({
     };
   }, [open, slug, theme?.style]);
 
+  /**
+   * تابع «act»: act.
+   * ورودی: name: string، fn: () => Promise<string | void>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setMsg.
+   */
   async function act(name: string, fn: () => Promise<string | void>) {
     setBusy(name);
     setMsg(null);
@@ -228,6 +267,11 @@ export default function C21stBrowser({
   }
 
   const max = data?.max_ai_refs ?? 3;
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: id: string.
+   * خروجی: بدون مقدار.
+   */
   const toggle = (id: string) => {
     if (!onPick) return;
     if (picked.includes(id)) onPick(picked.filter((x) => x !== id));

@@ -1,3 +1,9 @@
+/**
+ * قرصِ روشن/خاموش برای چیپ‌های فیلتر.
+ * نمادهای اصلی: default ToggleChip().
+ * استفاده می‌شود در: features/growth/components/leads/LeadFiltersPanel.tsx.
+ */
+
 import { ReactNode } from "react";
 
 /** A pill that switches on and off (filter chips). */

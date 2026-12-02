@@ -1,3 +1,11 @@
+/**
+ * کارگرهای رندر: فهرست، افزودن، فعال/غیرفعال و فایلِ راه‌اندازی.
+ * نمادهای اصلی: default WorkersPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/up3d/api.ts،
+ * features/tools/up3d/shared.tsx، features/tools/up3d/types.ts.
+ * استفاده می‌شود در: features/tools/up3d/index.tsx.
+ */
+
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -19,6 +27,13 @@ const PROFILE_OPTIONS: { id: string; name: string }[] = [
   { id: "preview", name: "پیش‌نمایش" },
 ];
 
+/**
+ * کامپوننت React «WorkersPage»: صفحهٔ workers.
+ * بدونِ props.
+ * هوک‌ها: useState×10، useCallback×1، useEffect×1؛ هوک‌های دیگر: useToast.
+ * زیرکامپوننت‌ها: PageHeader، Muted، ErrorBox، Card، Link، Table، Badge، Advanced و 6 مورد دیگر.
+ * خروجی: JSX.
+ */
 export default function WorkersPage() {
   const toast = useToast();
   const [workers, setWorkers] = useState<Worker[] | null>(null);
@@ -32,6 +47,12 @@ export default function WorkersPage() {
   const [blenderZip, setBlenderZip] = useState("");
   const [nodeBusy, setNodeBusy] = useState<number | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setWorkers، setServer، setNodes، setBlenderZip و 1 مورد دیگر.
+   * وابسته به: [].
+   */
   const load = useCallback(async () => {
     try {
       const r = await up3d.workers();
@@ -49,6 +70,12 @@ export default function WorkersPage() {
     void load();
   }, [load]);
 
+  /**
+   * تابع «add»: افزودن.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setName، setProfiles.
+   */
   const add = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -65,6 +92,11 @@ export default function WorkersPage() {
     }
   };
 
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: w: Worker.
+   * خروجی: Promise.
+   */
   const toggle = async (w: Worker) => {
     try {
       await up3d.toggleWorker(w.id);
@@ -74,6 +106,11 @@ export default function WorkersPage() {
     }
   };
 
+  /**
+   * تابع «bat»: bat.
+   * ورودی: w: Worker.
+   * خروجی: Promise.
+   */
   const bat = async (w: Worker) => {
     try {
       await up3d.downloadBat(w);
@@ -82,6 +119,10 @@ export default function WorkersPage() {
     }
   };
 
+  /**
+   * تابع «bundle»: bundle.
+   * خروجی: Promise.
+   */
   const bundle = async () => {
     try {
       await up3d.downloadBundle();
@@ -90,6 +131,12 @@ export default function WorkersPage() {
     }
   };
 
+  /**
+   * تابع «setNode3d»: تنظیمِ node3d.
+   * ورودی: n: GpuNode، on: boolean | null.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setNodeBusy.
+   */
   const setNode3d = async (n: GpuNode, on: boolean | null) => {
     setNodeBusy(n.id);
     try {
@@ -111,6 +158,12 @@ export default function WorkersPage() {
     }
   };
 
+  /**
+   * تابع «reveal»: reveal.
+   * ورودی: id: number.
+   * خروجی: نتیجهٔ setShown().
+   * اثر جانبی: تغییر state: setShown.
+   */
   const reveal = (id: number) =>
     setShown((prev) => {
       const next = new Set(prev);
@@ -118,6 +171,11 @@ export default function WorkersPage() {
       return next;
     });
 
+  /**
+   * تابع «gpuText»: متنِ GPU.
+   * ورودی: w: Worker.
+   * خروجی: نتیجهٔ g.join() یا مقدارِ g یا string.
+   */
   const gpuText = (w: Worker) => {
     const g = w.capabilities.gpu;
     return Array.isArray(g) ? g.join(", ") : typeof g === "string" ? g : "";

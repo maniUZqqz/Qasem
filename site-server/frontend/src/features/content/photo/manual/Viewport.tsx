@@ -1,12 +1,27 @@
+/**
+ * نمای عکسِ کاری با زوم، برش و ابزارها.
+ * نمادهای اصلی: type ToolId، type ZoomCmd، default Viewport()، nextCrop().
+ * وابسته به: features/content/photo/manual/engine.ts، features/content/photo/manual/model.ts.
+ * استفاده می‌شود در: features/content/photo/manual/PhotoWorkspace.tsx،
+ * features/content/photo/pro/Stage.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Adjust, Curve, imageDataFrom, process } from "./engine";
 import { EditState, FULL, Rect, Spot, transformedSize } from "./model";
 
+/**
+ * نوع «ToolId»: یکی از "hand"، "crop"، "straighten"، "heal"، "text"، "logo"، "watermark"،
+ * "background" و 4 مورد دیگر.
+ */
 export type ToolId =
   | "hand" | "crop" | "straighten" | "heal" | "text" | "logo" | "watermark" | "background" | "square" | "upscale"
   | "denoise" | "sharpen";
 
+/**
+ * نوع «ZoomCmd» = { id: number; kind: "fit" | "100" | "in" | "out" } | null.
+ */
 export type ZoomCmd = { id: number; kind: "fit" | "100" | "in" | "out" } | null;
 
 type Override = { url: string; w: number; h: number } | null;
@@ -14,6 +29,11 @@ type Override = { url: string; w: number; h: number } | null;
 const WORK = 1280;
 const DRAFT = 560;
 
+/**
+ * ورودی‌های (props) کامپوننت «WORK».
+ * فیلدها (14): src، origW، origH، state، tool، compare، override، aspect، spotR، zoomCmd، onCrop،
+ * onSpots و 2 مورد دیگر.
+ */
 type Props = {
   /** عکسِ کاری (۱۶۰۰ پیکسلی یا خودِ PNG شفاف) و اندازهٔ اصلی */
   src: string;
@@ -35,6 +55,11 @@ type Props = {
 
 type Handle = "move" | "n" | "s" | "e" | "w" | "nw" | "ne" | "sw" | "se";
 
+/**
+ * تابع «loadImage»: بارگذاریِ تصویر.
+ * ورودی: url: string.
+ * خروجی: Promise<HTMLImageElement>.
+ */
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -107,6 +132,12 @@ export default function Viewport(p: Props) {
     const b = base.current;
     if (!b) return;
     if (!adjCanvas.current) adjCanvas.current = document.createElement("canvas");
+    /**
+     * تابع «put»: put.
+     * ورودی: img: ImageData.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setAdjVersion؛ کار با canvas.
+     */
     const put = (img: ImageData) => {
       const c = adjCanvas.current!;
       if (c.width !== img.width || c.height !== img.height) {
@@ -160,7 +191,18 @@ export default function Viewport(p: Props) {
   const cy = box.h / 2 + view.y;
   const fcx = frame.x0 + frame.w / 2;
   const fcy = frame.y0 + frame.h / 2;
+  /**
+   * تابعِ پایدار (useCallback) «toScreen»: screen to.
+   * ورودی: ux: number، uy: number.
+   * خروجی: [number, number].
+   * وابسته به: [cx, cy, s, fcx, fcy].
+   */
   const toScreen = useCallback((ux: number, uy: number): [number, number] => [cx + s * (ux - fcx), cy + s * (uy - fcy)], [cx, cy, s, fcx, fcy]);
+  /**
+   * تابع «toUnit»: واحدِ to.
+   * ورودی: sx: number، sy: number.
+   * خروجی: [number, number].
+   */
   const toUnit = (sx: number, sy: number): [number, number] => [(sx - cx) / s + fcx, (sy - cy) / s + fcy];
 
   // ------------------------------------------------------------ کشیدن روی بوم
@@ -179,6 +221,11 @@ export default function Viewport(p: Props) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingQuality = "high";
 
+    /**
+     * تابع «paint»: رسم.
+     * ورودی: image: CanvasImageSource، iw: number، ih: number، clipRight?: number.
+     * خروجی: بدون مقدار.
+     */
     const paint = (image: CanvasImageSource, iw: number, ih: number, clipRight?: number) => {
       ctx.save();
       ctx.translate(cx, cy);
@@ -217,12 +264,22 @@ export default function Viewport(p: Props) {
 
   // ------------------------------------------------------------ ورودی‌ها
   useEffect(() => {
+    /**
+     * تابع «down»: down.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const down = (e: KeyboardEvent) => {
       if (e.code === "Space" && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)) {
         spaceDown.current = true;
         if (wrap.current) wrap.current.style.cursor = "grab";
       }
     };
+    /**
+     * تابع «up»: up.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const up = (e: KeyboardEvent) => {
       if (e.code === "Space") {
         spaceDown.current = false;
@@ -237,11 +294,22 @@ export default function Viewport(p: Props) {
     };
   }, []);
 
+  /**
+   * تابع «local»: local.
+   * ورودی: e: { clientX: number; clientY: numbe….
+   * خروجی: [number, number].
+   */
   const local = (e: { clientX: number; clientY: number }): [number, number] => {
     const r = wrap.current!.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top];
   };
 
+  /**
+   * رویدادگردان «onWheel»: رویدادِ چرخ.
+   * ورودی: e: React.WheelEvent.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setView.
+   */
   const onWheel = (e: React.WheelEvent) => {
     const [mx, my] = local(e);
     const old = sRef.current;
@@ -258,6 +326,11 @@ export default function Viewport(p: Props) {
     return { x0, y0, x1, y1 };
   })();
 
+  /**
+   * تابع «beginCrop»: begin برش.
+   * ورودی: e: React.PointerEvent، handle: Handle.
+   * خروجی: بدون مقدار.
+   */
   const beginCrop = (e: React.PointerEvent, handle: Handle) => {
     e.stopPropagation();
     const [sx, sy] = local(e);
@@ -265,6 +338,11 @@ export default function Viewport(p: Props) {
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
   };
 
+  /**
+   * رویدادگردان «onPointerDown»: رویدادِ pointer down.
+   * ورودی: e: React.PointerEvent.
+   * خروجی: بدون مقدار.
+   */
   const onPointerDown = (e: React.PointerEvent) => {
     const [sx, sy] = local(e);
     if (p.compare === "split" && Math.abs(toScreen(frame.x0 + frame.w * split, 0)[0] - sx) < 14) {
@@ -292,6 +370,12 @@ export default function Viewport(p: Props) {
     }
   };
 
+  /**
+   * رویدادگردان «onPointerMove»: رویدادِ pointer جابه‌جایی.
+   * ورودی: e: React.PointerEvent.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setView، setSplit.
+   */
   const onPointerMove = (e: React.PointerEvent) => {
     const d = drag.current;
     if (!d) return;
@@ -308,6 +392,10 @@ export default function Viewport(p: Props) {
     }
   };
 
+  /**
+   * رویدادگردان «onPointerUp»: رویدادِ pointer up.
+   * خروجی: بدون مقدار.
+   */
   const onPointerUp = () => {
     const d = drag.current;
     drag.current = null;

@@ -1,3 +1,11 @@
+/**
+ * پنلِ «پرکردنِ مولد» (Generative Fill) با ترجمهٔ پرامپتِ فارسی.
+ * نمادهای اصلی: type GenFillPanelProps، default GenFillPanel().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/photo/api.ts،
+ * features/content/photo/pro/genfill.ts، ./genfill.css.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { errorMessage } from "../../../../api/client";
@@ -6,6 +14,11 @@ import type { GenFillPreview, GenFillResult, GenFillStatus, GenFillTranslation }
 import { GenFillError, cancelGenFill, hasPersian, isAbort, previewTranslation, runGenFill, sendEnglishPrompt, validEnglish } from "./genfill";
 import "./genfill.css";
 
+/**
+ * ورودی‌های (props) کامپوننت «GenFillPanel».
+ * فیلدها (9): storeId، assetId، getImage، getMask، onResult، disabled?، onBusyChange?، onJobChange?،
+ * resumeJob?.
+ */
 export type GenFillPanelProps = {
   storeId: string;
   /** عکسِ کتابخانه‌ای که پروژه به آن تعلق دارد */
@@ -42,6 +55,15 @@ const transLabel = (t: Pick<GenFillTranslation, "source" | "label">): string => 
   return t.label && t.source !== "user" ? `${base} (${t.label})` : base;
 };
 
+/**
+ * کامپوننت React «GenFillPanel»: تولیدِ پنلِ پُرکردن.
+ * ورودی‌ها (props): storeId، assetId، getImage، getMask، onResult، disabled?، onBusyChange?،
+ * onJobChange?، resumeJob?.
+ * هوک‌ها: useState×12، useRef×4، useEffect×5، useCallback×1.
+ * زیرکامپوننت‌ها: Spinner.
+ * اثر جانبی: زمان‌بندی (setInterval)؛ زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 export default function GenFillPanel(props: GenFillPanelProps) {
   const { storeId, assetId, onResult, disabled, onBusyChange, onJobChange, resumeJob } = props;
   const [prompt, setPrompt] = useState("");
@@ -115,6 +137,13 @@ export default function GenFillPanel(props: GenFillPanelProps) {
     };
   }, [prompt, persian, storeId, retry]);
 
+  /**
+   * تابعِ پایدار (useCallback) «track»: ردیابی.
+   * ورودی: args: { image: Blob; mask: Blob; prompt…، resume?: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setPhase، setDone، setError، setStatus و 1 مورد دیگر.
+   * وابسته به: [storeId, assetId, prompt].
+   */
   const track = useCallback(
     async (args: { image: Blob; mask: Blob; promptEn: string } | null, resume?: string) => {
       const ctrl = new AbortController();
@@ -157,6 +186,11 @@ export default function GenFillPanel(props: GenFillPanelProps) {
     [storeId, assetId, prompt],
   );
 
+  /**
+   * تابع «run»: اجرای.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setDone، setNote، setPhase.
+   */
   const run = async () => {
     if (busy || disabled) return;
     setError(null);
@@ -205,6 +239,11 @@ export default function GenFillPanel(props: GenFillPanelProps) {
     }
   }, [resumeJob, track]);
 
+  /**
+   * تابع «cancel»: لغو.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPhase، setStatus.
+   */
   const cancel = () => {
     const job = jobRef.current;
     abortRef.current?.abort();

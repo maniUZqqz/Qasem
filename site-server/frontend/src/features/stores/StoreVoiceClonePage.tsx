@@ -1,3 +1,11 @@
+/**
+ * کلونِ صدا: رضایت ⇐ خواندنِ جمله‌ها (ضبط/فایل) ⇐ ساختِ صدای فروشگاه.
+ * نمادهای اصلی: default StoreVoiceClonePage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/audio/useAuthAudio.ts،
+ * features/stores/VoiceTabs.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 
@@ -133,10 +141,20 @@ const STATUS_TONE: Record<ClonedVoiceT["status"], "neutral" | "info" | "ok" | "b
 
 type Level = { db: number; peak: number; seconds: number; clipped: number };
 
+/**
+ * تابع «encodeWav»: کدگذاریِ wav.
+ * ورودی: chunks: Float32Array[]، rate: number.
+ * خروجی: Blob.
+ */
 function encodeWav(chunks: Float32Array[], rate: number): Blob {
   const length = chunks.reduce((n, c) => n + c.length, 0);
   const buffer = new ArrayBuffer(44 + length * 2);
   const view = new DataView(buffer);
+  /**
+   * تابع «text»: متن.
+   * ورودی: offset: number، s: string.
+   * خروجی: بدون مقدار.
+   */
   const text = (offset: number, s: string) => {
     for (let i = 0; i < s.length; i += 1) view.setUint8(offset + i, s.charCodeAt(i));
   };
@@ -171,6 +189,13 @@ type Mic = {
   proc: ScriptProcessorNode;
 };
 
+/**
+ * هوک React «useRecorder»: recorder.
+ * ورودی: maxSeconds: number.
+ * خروجی: شیء {start, stop, release, ensure, level, open}.
+ * درونِ آن: useRef، useState، useCallback، useEffect.
+ * اثر جانبی: تغییر state: setOpen؛ زمان‌بندی (setTimeout)؛ خطا پرتاب می‌کند (throw).
+ */
 function useRecorder(maxSeconds: number) {
   const mic = useRef<Mic | null>(null);
   const active = useRef(false);
@@ -179,6 +204,12 @@ function useRecorder(maxSeconds: number) {
   const onLimit = useRef<(() => void) | null>(null);
   const [open, setOpen] = useState(false);
 
+  /**
+   * تابعِ پایدار (useCallback) «ensure»: اطمینان از.
+   * خروجی: Promise ⇐ Promise<Mic>.
+   * اثر جانبی: تغییر state: setOpen؛ زمان‌بندی (setTimeout)؛ خطا پرتاب می‌کند (throw).
+   * وابسته به: [maxSeconds].
+   */
   const ensure = useCallback(async (): Promise<Mic> => {
     if (mic.current) {
       if (mic.current.ctx.state === "suspended") await mic.current.ctx.resume();
@@ -230,6 +261,12 @@ function useRecorder(maxSeconds: number) {
     return mic.current;
   }, [maxSeconds]);
 
+  /**
+   * تابعِ پایدار (useCallback) «start»: شروع.
+   * ورودی: limit: () => void.
+   * خروجی: Promise.
+   * وابسته به: [ensure].
+   */
   const start = useCallback(
     async (limit: () => void) => {
       await ensure();
@@ -241,6 +278,11 @@ function useRecorder(maxSeconds: number) {
     [ensure],
   );
 
+  /**
+   * تابعِ پایدار (useCallback) «stop»: توقف.
+   * خروجی: { blob: Blob; seconds: number; peak: number; clip….
+   * وابسته به: [].
+   */
   const stop = useCallback((): { blob: Blob; seconds: number; peak: number; clipped: number } | null => {
     if (!active.current || !mic.current) return null;
     active.current = false;
@@ -251,6 +293,12 @@ function useRecorder(maxSeconds: number) {
     return { blob, seconds: take.seconds, peak: take.peak, clipped: take.clipped };
   }, []);
 
+  /**
+   * تابعِ پایدار (useCallback) «release»: release.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setOpen.
+   * وابسته به: [].
+   */
   const release = useCallback(() => {
     active.current = false;
     const m = mic.current;
@@ -309,6 +357,15 @@ function LevelMeter({ level, recording, maxSeconds }: { level: React.MutableRefO
 
 // ───────────────────────────────────────────── page
 
+/**
+ * کامپوننت React «StoreVoiceClonePage»: صفحهٔ کلونِ صدای فروشگاه.
+ * بدونِ props.
+ * هوک‌ها: useState×3، useCallback×3، useEffect×3؛ هوک‌های دیگر: useOutletContext، useSearchParams.
+ * زیرکامپوننت‌ها: VoiceTabs، Spinner، Alert، NodeStatus، Card، SectionTitle، Button، Icon و 3 مورد
+ * دیگر.
+ * اثر جانبی: فراخوانی GET (نشانی پویا)، GET {…}{…}/؛ زمان‌بندی (setInterval).
+ * خروجی: JSX.
+ */
 export default function StoreVoiceClonePage() {
   // under the store (StoreLayout) or under «صدا» (AudioLayout): both give these four
   const { storeId, store, setError, setNotice, inAudioSection } = useOutletContext<{
@@ -325,6 +382,13 @@ export default function StoreVoiceClonePage() {
   const selectedId = Number(params.get("voice") || 0) || null;
   const base = `/stores/${storeId}/voice/clones/`;
 
+  /**
+   * تابعِ پایدار (useCallback) «select»: انتخاب.
+   * ورودی: id: number | null.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setParams.
+   * وابسته به: [params, setParams].
+   */
   const select = useCallback(
     (id: number | null) => {
       const next = new URLSearchParams(params);
@@ -335,6 +399,12 @@ export default function StoreVoiceClonePage() {
     [params, setParams],
   );
 
+  /**
+   * تابعِ پایدار (useCallback) «loadList»: بارگذاریِ فهرست.
+   * خروجی: Promise ⇐ مقدارِ data یا null.
+   * اثر جانبی: فراخوانی GET (نشانی پویا)؛ تغییر state: setList، setError.
+   * وابسته به: [base, setError].
+   */
   const loadList = useCallback(async () => {
     try {
       const { data } = await api.get<CloneList>(base);
@@ -346,6 +416,13 @@ export default function StoreVoiceClonePage() {
     }
   }, [base, setError]);
 
+  /**
+   * تابعِ پایدار (useCallback) «loadVoice»: بارگذاریِ صدا.
+   * ورودی: id: number.
+   * خروجی: Promise ⇐ مقدارِ data یا null.
+   * اثر جانبی: فراخوانی GET {…}{…}/؛ تغییر state: setVoice، setError.
+   * وابسته به: [base, setError].
+   */
   const loadVoice = useCallback(
     async (id: number) => {
       try {
@@ -503,6 +580,12 @@ export default function StoreVoiceClonePage() {
   );
 }
 
+/**
+ * کامپوننت React «NodeStatus»: وضعیتِ نود.
+ * ورودی‌ها (props): nodes.
+ * زیرکامپوننت‌ها: Badge، Alert.
+ * خروجی: JSX.
+ */
 function NodeStatus({ nodes }: { nodes: CloneList["nodes"] }) {
   if (nodes.online) {
     const on = nodes.nodes.filter((n) => n.online);
@@ -527,6 +610,14 @@ function NodeStatus({ nodes }: { nodes: CloneList["nodes"] }) {
   );
 }
 
+/**
+ * کامپوننت React «NewVoiceForm»: فرمِ صدای جدید.
+ * ورودی‌ها (props): list، storeName، base، onCancel، onCreated، setError.
+ * هوک‌ها: useState×5.
+ * زیرکامپوننت‌ها: Field، Input، Button، Icon.
+ * اثر جانبی: فراخوانی POST (نشانی پویا).
+ * خروجی: JSX.
+ */
 function NewVoiceForm({
   list,
   storeName,
@@ -552,6 +643,11 @@ function NewVoiceForm({
     .replace("{purpose}", purpose.trim() || list.default_purpose)
     .replace("{store}", storeName);
 
+  /**
+   * تابع «submit»: ارسال.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST (نشانی پویا)؛ تغییر state: setSaving، setError.
+   */
   const submit = async () => {
     setSaving(true);
     setError(null);
@@ -604,6 +700,17 @@ function NewVoiceForm({
   );
 }
 
+/**
+ * کامپوننت React «VoiceWorkspace»: فضای کارِ صدا.
+ * ورودی‌ها (props): voice، setVoice، list، base، storeId، reloadList، reloadVoice، onDeleted،
+ * setError، setNotice.
+ * هوک‌ها: useMemo×2، useState×6، useRef×3، useCallback×4، useEffect×1؛ هوک‌های دیگر: useRecorder،
+ * useAuthAudio.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Button، Icon، Badge، Meter، Alert، LevelMeter و 6 مورد دیگر.
+ * اثر جانبی: فراخوانی POST {…}clips/، DELETE {…}clips/{…}/، DELETE (نشانی پویا)؛ ثبت شنونده
+ * (addEventListener)؛ حذف شنونده.
+ * خروجی: JSX.
+ */
 function VoiceWorkspace({
   voice,
   setVoice,
@@ -650,6 +757,12 @@ function VoiceWorkspace({
     ? Math.max(...customClips.map((c) => c.index)) + 1
     : limits.custom_index_base;
 
+  /**
+   * تابعِ پایدار (useCallback) «nextAfter»: after بعدی.
+   * ورودی: index: number، accepted: Set<number>.
+   * خروجی: مقدارِ after?.index یا مقدارِ list.script.find((s) => !acce… یا مقدارِ index.
+   * وابسته به: [list.script].
+   */
   const nextAfter = useCallback(
     (index: number, accepted: Set<number>) => {
       const after = list.script.find((s) => s.index > index && !accepted.has(s.index));
@@ -658,6 +771,14 @@ function VoiceWorkspace({
     [list.script],
   );
 
+  /**
+   * تابعِ پایدار (useCallback) «upload»: آپلود.
+   * ورودی: index: number، text: string، file: Blob، name: string، source: "record" | "upload".
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST {…}clips/؛ تغییر state: setUploadingIndex، setError، setLastResult،
+   * setCustomText و 1 مورد دیگر.
+   * وابسته به: [url, reloadVoice, autoNext, limits.custom_index_base, next….
+   */
   const upload = useCallback(
     async (index: number, text: string, file: Blob, name: string, source: "record" | "upload") => {
       setUploadingIndex(index);
@@ -686,6 +807,12 @@ function VoiceWorkspace({
     [url, reloadVoice, autoNext, limits.custom_index_base, nextAfter, setError],
   );
 
+  /**
+   * تابعِ پایدار (useCallback) «stopRecording»: توقفِ ضبط.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setRecordingIndex، setLastResult.
+   * وابسته به: [recordingIndex, recorder, list.script, clips, customText, ….
+   */
   const stopRecording = useCallback(() => {
     const index = recordingIndex;
     const take = recorder.stop();
@@ -703,6 +830,13 @@ function VoiceWorkspace({
   const stopRef = useRef(stopRecording);
   stopRef.current = stopRecording;
 
+  /**
+   * تابعِ پایدار (useCallback) «startRecording»: شروعِ ضبط.
+   * ورودی: index: number.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setRecordingIndex.
+   * وابسته به: [recordingIndex, recorder, setError].
+   */
   const startRecording = useCallback(
     async (index: number) => {
       if (recordingIndex !== null) return;
@@ -719,6 +853,11 @@ function VoiceWorkspace({
 
   // Space = start/stop on the current sentence (not while typing)
   useEffect(() => {
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== "Space" || locked || !canRecord) return;
       const target = e.target as HTMLElement | null;
@@ -731,11 +870,22 @@ function VoiceWorkspace({
     return () => window.removeEventListener("keydown", onKey);
   }, [current, recordingIndex, uploadingIndex, locked, canRecord, startRecording]);
 
+  /**
+   * تابع «pickFile»: انتخابِ فایل.
+   * ورودی: index: number، text: string.
+   * خروجی: بدون مقدار.
+   */
   const pickFile = (index: number, text: string) => {
     fileTarget.current = { index, text };
     fileInput.current?.click();
   };
 
+  /**
+   * رویدادگردان «onFile»: رویدادِ فایل.
+   * ورودی: e: React.ChangeEvent<HTMLInputElemen….
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setError.
+   */
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -748,6 +898,12 @@ function VoiceWorkspace({
     void upload(target.index, target.text, file, file.name, "upload");
   };
 
+  /**
+   * تابع «removeClip»: حذفِ کلیپ.
+   * ورودی: index: number.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE {…}clips/{…}/؛ تغییر state: setVoice، setError.
+   */
   const removeClip = async (index: number) => {
     try {
       const { data } = await api.delete<ClonedVoiceT>(`${url}clips/${index}/`);
@@ -1043,6 +1199,11 @@ function VoiceWorkspace({
   );
 }
 
+/**
+ * کامپوننت React «ClipVerdict»: حکمِ کلیپ.
+ * ورودی‌ها (props): clip، last.
+ * خروجی: JSX.
+ */
 function ClipVerdict({ clip, last }: { clip?: CloneClip; last?: string }) {
   if (!clip && !last) return null;
   const node = clip?.node ?? {};
@@ -1068,6 +1229,13 @@ function ClipVerdict({ clip, last }: { clip?: CloneClip; last?: string }) {
   );
 }
 
+/**
+ * کامپوننت React «ClipRow»: ردیفِ کلیپ.
+ * ورودی‌ها (props): index، text، clip، active، locked، uploading، onSelect، onPlay، onFile،
+ * onDelete.
+ * زیرکامپوننت‌ها: Spinner، Badge، Button، Icon.
+ * خروجی: JSX.
+ */
 function ClipRow({
   index,
   text,
@@ -1135,6 +1303,14 @@ function ClipRow({
   );
 }
 
+/**
+ * کامپوننت React «BuildCard»: ساختنِ کارت.
+ * ورودی‌ها (props): voice، setVoice، list، url، enough، reloadList، setError.
+ * هوک‌ها: useState×2.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Spinner، Meter، Alert، Badge، Button، Icon.
+ * اثر جانبی: فراخوانی PATCH (نشانی پویا)، POST {…}build/.
+ * خروجی: JSX.
+ */
 function BuildCard({
   voice,
   setVoice,
@@ -1157,6 +1333,12 @@ function BuildCard({
   const build = voice.build;
   const building = voice.status === "BUILDING";
 
+  /**
+   * تابع «switchEngine»: switch موتور.
+   * ورودی: engine: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH (نشانی پویا)؛ تغییر state: setError، setVoice.
+   */
   const switchEngine = async (engine: string) => {
     setError(null);
     try {
@@ -1167,6 +1349,11 @@ function BuildCard({
     }
   };
 
+  /**
+   * تابع «start»: شروع.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST {…}build/؛ تغییر state: setStarting، setError، setVoice، setConsent.
+   */
   const start = async () => {
     setStarting(true);
     setError(null);
@@ -1255,6 +1442,14 @@ function BuildCard({
   );
 }
 
+/**
+ * کامپوننت React «ReadyCard»: کارتِ آماده.
+ * ورودی‌ها (props): voice، setVoice، url، storeId، audio، reloadList، setError، setNotice.
+ * هوک‌ها: useState×6، useEffect×1.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Badge، Button، Icon، Field، TextArea، Spinner و 2 مورد دیگر.
+ * اثر جانبی: فراخوانی GET {…}test/{…}/، POST {…}test/، POST {…}use/؛ زمان‌بندی (setInterval).
+ * خروجی: JSX.
+ */
 function ReadyCard({
   voice,
   setVoice,
@@ -1300,6 +1495,11 @@ function ReadyCard({
     return () => window.clearInterval(id);
   }, [job, url, audio, setError]);
 
+  /**
+   * تابع «speak»: speak.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST {…}test/؛ تغییر state: setError، setResult، setSpoken، setJob.
+   */
   const speak = async () => {
     setError(null);
     setResult(null);
@@ -1313,6 +1513,12 @@ function ReadyCard({
     }
   };
 
+  /**
+   * تابع «loadSample»: بارگذاریِ نمونه.
+   * ورودی: kind: "preview" | "reference".
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setSamples، setError.
+   */
   const loadSample = async (kind: "preview" | "reference") => {
     try {
       const src = await audio.load(`${url}sample/?kind=${kind}`);
@@ -1322,6 +1528,12 @@ function ReadyCard({
     }
   };
 
+  /**
+   * تابع «setUse»: تنظیمِ use.
+   * ورودی: use: boolean.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST {…}use/؛ تغییر state: setUsing، setVoice، setNotice، setError.
+   */
   const setUse = async (use: boolean) => {
     setUsing(true);
     try {

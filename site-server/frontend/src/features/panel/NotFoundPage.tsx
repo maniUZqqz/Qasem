@@ -1,3 +1,11 @@
+/**
+ * مسیرِ «پیدا نشد» و `LegacyRedirect` برای آدرس‌های قدیمیِ پنل.
+ * نمادهای اصلی: LegacyRedirect()، default NotFoundRoute().
+ * وابسته به: components/Layout.tsx، components/ui.tsx، features/auth/AuthContext.tsx،
+ * features/panel/FlagsContext.tsx، features/panel/NotFoundCard.tsx و 3 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { Navigate, generatePath, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import Layout from "../../components/Layout";

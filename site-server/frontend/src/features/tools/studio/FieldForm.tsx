@@ -1,3 +1,11 @@
+/**
+ * فرمِ مشترکِ افزودن/ویرایشِ فیلد (`FieldForm`، `emptyField`، `fromField`).
+ * نمادهای اصلی: type FieldFormState، emptyField()، fromField()، default FieldForm().
+ * وابسته به: components/ui.tsx، features/tools/studio/common.tsx، features/tools/studio/types.ts.
+ * استفاده می‌شود در: features/tools/studio/FieldEditPage.tsx،
+ * features/tools/studio/ModelEditPage.tsx.
+ */
+
 import { Field, Input, Select, TextArea } from "../../../components/ui";
 import { Check } from "./common";
 import type { FieldT, ModelOption, Pair } from "./types";
@@ -36,6 +44,10 @@ const DEFAULT_OK = new Set([
   "BooleanField", "DateField", "DateTimeField", "TimeField", "EmailField", "URLField", "SlugField", "UUIDField", "JSONField",
 ]);
 
+/**
+ * تابع «emptyField»: فیلدِ خالی.
+ * خروجی: FieldFormState.
+ */
 export function emptyField(): FieldFormState {
   return {
     name: "",
@@ -58,6 +70,11 @@ export function emptyField(): FieldFormState {
   };
 }
 
+/**
+ * تابع «fromField»: فیلدِ from.
+ * ورودی: f: FieldT.
+ * خروجی: FieldFormState.
+ */
 export function fromField(f: FieldT): FieldFormState {
   return {
     name: f.name,
@@ -80,6 +97,12 @@ export function fromField(f: FieldT): FieldFormState {
   };
 }
 
+/**
+ * کامپوننت React «FieldForm»: فرمِ فیلد.
+ * ورودی‌ها (props): value، onChange، fieldTypes، onDelete، allModels، disabled، errors=.
+ * زیرکامپوننت‌ها: Field، Input، Select، TextArea، Check.
+ * خروجی: JSX.
+ */
 export default function FieldForm({
   value,
   onChange,
@@ -98,6 +121,11 @@ export default function FieldForm({
   errors?: Record<string, string>;
 }) {
   const t = value.field_type;
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: k: K، v: FieldFormState[K].
+   * خروجی: نتیجهٔ onChange().
+   */
   const set = <K extends keyof FieldFormState>(k: K, v: FieldFormState[K]) => onChange({ ...value, [k]: v });
 
   return (

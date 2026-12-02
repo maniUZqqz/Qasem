@@ -1,4 +1,12 @@
 /**
+ * متن‌های بازاریابی در دو زبان (هر ادعایی که سایت می‌کند اینجاست؛ قیمت‌ها از بک‌اند).
+ * نمادهای اصلی: siteFor()، siteBase، sitemapPages، TEAM_COST، contentFor().
+ * وابسته به: lib/i18n.ts.
+ * استفاده می‌شود در: app/[locale]/about/page.tsx، app/[locale]/blog/[slug]/opengraph-image.tsx،
+ * app/[locale]/blog/[slug]/page.tsx، app/[locale]/features/page.tsx و 11 فایل دیگر.
+ */
+
+/**
  * Marketing copy, in both languages.
  *
  * Everything the site *claims* lives here; everything it *prices* comes from
@@ -70,6 +78,11 @@ const site: Localized<Site> = {
   },
 };
 
+/**
+ * تابع «siteFor»: for سایت.
+ * ورودی: locale: Locale.
+ * خروجی: Site.
+ */
 export function siteFor(locale: Locale): Site {
   return site[locale];
 }
@@ -97,6 +110,9 @@ export const sitemapPages = [
   "/compare",
 ];
 
+/**
+ * ثابتِ عددی «TEAM_COST» = 40000000: cost تیم.
+ */
 export const TEAM_COST = 40_000_000;
 
 // --------------------------------------------------------------------------
@@ -742,6 +758,11 @@ const en: Content = {
 
 const CONTENT: Localized<Content> = { fa, en };
 
+/**
+ * تابع «contentFor»: for محتوا.
+ * ورودی: locale: Locale.
+ * خروجی: Content.
+ */
 export function contentFor(locale: Locale): Content {
   return CONTENT[locale];
 }

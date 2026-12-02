@@ -1,9 +1,25 @@
+/**
+ * پیش‌نمایشِ زندهٔ ویدیو (Remotion Player) داخلِ iframe ِ سندباکس.
+ * نمادهای اصلی: type PlayerMeta، type PlayerMessage، type PlayerHandle.
+ * وابسته به: components/ui.tsx، features/content/motion/api.ts.
+ * استفاده می‌شود در: features/content/motion/MotionStudioPage.tsx،
+ * features/content/motion/StyleEditor.tsx.
+ */
+
 import { useEffect, useImperativeHandle, useRef, useState, forwardRef } from "react";
 
 import { Spinner } from "../../../components/ui";
 import { PLAYER_URL } from "./api";
 
+/**
+ * نوع داده «PlayerMeta».
+ * فیلدها (4): width، height، fps، durationInFrames.
+ */
 export type PlayerMeta = { width: number; height: number; fps: number; durationInFrames: number };
+
+/**
+ * نوع «PlayerMessage» = | { type: "template"; spec: unknown } | { type: "code"; code: string }.
+ */
 export type PlayerMessage =
   | { type: "template"; spec: unknown }
   | { type: "code"; code: string };
@@ -24,6 +40,11 @@ const PlayerFrame = forwardRef<
   const pending = useRef<PlayerMessage | null>(null);
   const [meta, setMeta] = useState<PlayerMeta | null>(null);
 
+  /**
+   * تابع «post»: پست.
+   * ورودی: m: PlayerMessage.
+   * خروجی: بدون مقدار.
+   */
   const post = (m: PlayerMessage) => {
     const w = frame.current?.contentWindow;
     if (!w) return;
@@ -38,6 +59,12 @@ const PlayerFrame = forwardRef<
   }));
 
   useEffect(() => {
+    /**
+     * رویدادگردان «onMsg»: رویدادِ msg.
+     * ورودی: ev: MessageEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setReady، setMeta.
+     */
     const onMsg = (ev: MessageEvent) => {
       if (ev.source !== frame.current?.contentWindow) return;
       const d = ev.data as { type?: string; [k: string]: unknown };

@@ -1,3 +1,11 @@
+/**
+ * «بانکِ ایده»: ایده‌های آمادهٔ فارسی در ۸ دسته با جایگذاریِ محصول.
+ * نمادهای اصلی: default IdeasPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/QueuedAi.tsx،
+ * features/panel/FlagsContext.tsx، components/ui.tsx و 2 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -23,11 +31,21 @@ const ORIGIN_FA: Record<string, string> = { user: "نوشتهٔ شما", duplica
 const VIA_FA: Record<string, string> = { ai: "هوش مصنوعی", mixed: "هوش مصنوعی + فرمول", formula: "فرمول‌های آماده" };
 const EMPTY_DRAFT: IdeaDraft = { category: "tips", format: "photo", channel: "instagram", title: "", logline: "", hook: "", shoot: "", cta: "", tags: "" };
 
+/**
+ * تابع «tomorrowISO»: tomorrow ISO.
+ * خروجی: string.
+ */
 function tomorrowISO(): string {
   const d = new Date(Date.now() + 86_400_000);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/**
+ * تابع «safeGet»: دریافتِ ایمن.
+ * ورودی: key: string.
+ * خروجی: string.
+ * اثر جانبی: localStorage.خواندن.
+ */
 function safeGet(key: string): string {
   try {
     return localStorage.getItem(key) ?? "";
@@ -35,6 +53,13 @@ function safeGet(key: string): string {
     return "";
   }
 }
+
+/**
+ * تابع «safeSet»: تنظیمِ ایمن.
+ * ورودی: key: string، value: string.
+ * خروجی: بدون مقدار.
+ * اثر جانبی: localStorage.نوشتن.
+ */
 function safeSet(key: string, value: string) {
   try {
     localStorage.setItem(key, value);
@@ -43,6 +68,15 @@ function safeSet(key: string, value: string) {
   }
 }
 
+/**
+ * کامپوننت React «IdeasPage»: صفحهٔ ایده.
+ * بدونِ props.
+ * هوک‌ها: useState×21، useRef×1، useCallback×1، useEffect×1، useMemo×1؛ هوک‌های دیگر: useParams،
+ * useNavigate، useFlags، useQueuedAi.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، PageHeader، Button، Icon، Alert، Card، Badge و 8 مورد دیگر.
+ * اثر جانبی: زمان‌بندی (setTimeout)؛ دسترسی به DOM؛ ناوبری (navigate).
+ * خروجی: JSX.
+ */
 export default function IdeasPage() {
   const { id = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -81,6 +115,12 @@ export default function IdeasPage() {
   });
   const topRef = useRef<HTMLDivElement>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setOv، setLoadError.
+   * وابسته به: [id, product].
+   */
   const load = useCallback(async () => {
     try {
       setOv(await ideasApi.overview(id, product));
@@ -111,6 +151,11 @@ export default function IdeasPage() {
     [ov, showHidden, category, fmt, channel, tag, onlyFav, onlyMine, onlyData, text],
   );
   const filtered = !!(text || category || fmt || channel || tag || onlyFav || onlyMine || onlyData);
+  /**
+   * تابع «clearAll»: پاک‌سازیِ همه.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setText، setCategory، setFmt، setChannel و 4 مورد دیگر.
+   */
   const clearAll = () => {
     setText("");
     setCategory("");
@@ -122,6 +167,12 @@ export default function IdeasPage() {
     setOnlyData(false);
   };
 
+  /**
+   * تابع «run»: اجرای.
+   * ورودی: key: string، job: () => Promise<T>.
+   * خروجی: Promise ⇐ Promise<T | undefined>.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   async function run<T>(key: string, job: () => Promise<T>): Promise<T | undefined> {
     setBusy(key);
     setError(null);
@@ -135,12 +186,22 @@ export default function IdeasPage() {
     }
   }
 
+  /**
+   * تابع «mark»: علامت‌گذاری.
+   * ورودی: i: Idea، patch: { favorite?: boolean; hidden?: bo….
+   * خروجی: نتیجهٔ run().
+   */
   const mark = (i: Idea, patch: { favorite?: boolean; hidden?: boolean }) =>
     run(`mark-${i.key}`, async () => {
       await ideasApi.mark(id, i.key, patch);
       await load();
     });
 
+  /**
+   * تابع «surprise»: surprise.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setOpen؛ زمان‌بندی (setTimeout)؛ دسترسی به DOM.
+   */
   const surprise = () => {
     if (!list.length) return;
     const pick = list[Math.floor(Math.random() * list.length)];
@@ -148,6 +209,12 @@ export default function IdeasPage() {
     window.setTimeout(() => document.getElementById(`idea-${pick.key}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 60);
   };
 
+  /**
+   * تابع «duplicate»: تکثیر.
+   * ورودی: i: Idea.
+   * خروجی: نتیجهٔ run().
+   * اثر جانبی: تغییر state: setNotice، setEditing.
+   */
   const duplicate = (i: Idea) =>
     run(`dup-${i.key}`, async () => {
       const made = await ideasApi.duplicate(id, i.key);
@@ -157,6 +224,11 @@ export default function IdeasPage() {
       topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
 
+  /**
+   * تابع «remove»: حذف.
+   * ورودی: i: Idea.
+   * خروجی: نتیجهٔ run().
+   */
   const remove = (i: Idea) =>
     run(`del-${i.key}`, async () => {
       if (!window.confirm(`«${i.filled.title}» پاک شود؟`)) return;
@@ -164,6 +236,11 @@ export default function IdeasPage() {
       await load();
     });
 
+  /**
+   * تابع «saveDraft»: ذخیرهٔ پیش‌نویس.
+   * خروجی: نتیجهٔ run().
+   * اثر جانبی: تغییر state: setEditing، setNotice.
+   */
   const saveDraft = () =>
     run("save", async () => {
       if (!editing) return;
@@ -174,6 +251,12 @@ export default function IdeasPage() {
       await load();
     });
 
+  /**
+   * تابع «goStudio»: go استودیو.
+   * ورودی: i: Idea، tab: string.
+   * خروجی: Promise.
+   * اثر جانبی: ناوبری (navigate).
+   */
   async function goStudio(i: Idea, tab: string) {
     const r = await run(`studio-${i.key}`, () => ideasApi.startStudio(id, i.key, product));
     if (!r) return;
@@ -183,6 +266,12 @@ export default function IdeasPage() {
     navigate(`/stores/${id}/studio?${q.toString()}`);
   }
 
+  /**
+   * تابع «goThumbnail»: go thumbnail.
+   * ورودی: i: Idea.
+   * خروجی: Promise.
+   * اثر جانبی: ناوبری (navigate).
+   */
   async function goThumbnail(i: Idea) {
     const r = await run(`thumb-${i.key}`, () => ideasApi.startThumbnail(id, i.key));
     if (!r) return;
@@ -420,12 +509,24 @@ export default function IdeasPage() {
   );
 }
 
+/**
+ * تابع «draftOf»: پیش‌نویس.
+ * ورودی: i: Idea.
+ * خروجی: IdeaDraft.
+ */
 function draftOf(i: Idea): IdeaDraft {
   return { category: i.category, format: i.format, channel: i.channel, title: i.title, logline: i.logline, hook: i.hook, shoot: i.shoot, cta: i.cta, tags: i.tags.join("، ") };
 }
 
 /* ───────────────────────────────────────────── ایده بساز */
 
+/**
+ * کامپوننت React «Generator»: generator.
+ * ورودی‌ها (props): storeId، ov، product، defaultCategory، busy، result، onRun.
+ * هوک‌ها: useState×7.
+ * زیرکامپوننت‌ها: Card، Icon، Field، Select، Input، TextArea، Button، Alert.
+ * خروجی: JSX.
+ */
 function Generator({
   storeId, ov, product, defaultCategory, busy, result, onRun,
 }: {
@@ -505,6 +606,13 @@ function Generator({
 
 /* ───────────────────────────────────────────── یک کارت */
 
+/**
+ * کامپوننت React «IdeaCard»: کارتِ ایده.
+ * ورودی‌ها (props): idea، isOpen، isFresh، starting، busy، ov، storeId، product، canStart، onToggle
+ * و 9 مورد دیگر.
+ * زیرکامپوننت‌ها: Badge، Icon، Alert، Button، StartPanel.
+ * خروجی: JSX.
+ */
 function IdeaCard(props: {
   idea: Idea;
   isOpen: boolean;
@@ -586,6 +694,13 @@ function IdeaCard(props: {
   );
 }
 
+/**
+ * کامپوننت React «StartPanel»: شروعِ پنل.
+ * ورودی‌ها (props): idea، ov، storeId، product، busy، onStudio، onThumbnail، onPlanned.
+ * هوک‌ها: useState×4.
+ * زیرکامپوننت‌ها: Icon، Button، Field، Select، Input، Link.
+ * خروجی: JSX.
+ */
 function StartPanel({ idea: i, ov, storeId, product, busy, onStudio, onThumbnail, onPlanned }: Parameters<typeof IdeaCard>[0]) {
   const [campaign, setCampaign] = useState<string>(ov.campaigns[0] ? String(ov.campaigns[0].id) : "");
   const [planProduct, setPlanProduct] = useState<string>(product ? String(product) : ov.products[0] ? String(ov.products[0].id) : "");

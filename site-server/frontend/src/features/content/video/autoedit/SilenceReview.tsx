@@ -1,3 +1,12 @@
+/**
+ * «این مکث را سناریو خواسته؟» — بازبینیِ مکث‌ها.
+ * نمادهای اصلی: default SilenceReview().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/video/autoedit/api.ts،
+ * features/content/video/autoedit/logic.ts.
+ * استفاده می‌شود در: features/content/video/VideoModes.tsx،
+ * features/content/video/director/VideoDirector.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { errorMessage } from "../../../../api/client";
@@ -50,11 +59,23 @@ export default function SilenceReview({
     };
   }, [storeId, refId]);
 
+  /**
+   * تابعِ پایدار (useCallback) «stop»: توقف.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPlaying.
+   * وابسته به: [].
+   */
   const stop = useCallback(() => {
     video.current?.pause();
     setPlaying(null);
   }, []);
 
+  /**
+   * تابع «play»: پخش.
+   * ورودی: q: SilenceRow.
+   * خروجی: نتیجهٔ stop() یا بدون مقدار.
+   * اثر جانبی: تغییر state: setPlaying.
+   */
   function play(q: SilenceRow) {
     const el = video.current;
     if (!el || !data) return;
@@ -66,11 +87,20 @@ export default function SilenceReview({
     void el.play().then(() => setPlaying(q.id)).catch(() => setPlaying(null));
   }
 
+  /**
+   * رویدادگردان «onTime»: رویدادِ زمان.
+   * خروجی: بدون مقدار.
+   */
   function onTime() {
     const el = video.current;
     if (el && playing && el.currentTime >= stopAt.current) stop();
   }
 
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setSaving، setError.
+   */
   async function save() {
     if (!data) return;
     setSaving(true);

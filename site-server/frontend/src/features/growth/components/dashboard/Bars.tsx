@@ -1,3 +1,10 @@
+/**
+ * میله‌های افقیِ داشبورد (`HBars`) متناسب با بزرگ‌ترین مقدار.
+ * نمادهای اصلی: type BarItem، default HBars().
+ * وابسته به: features/growth/format.ts.
+ * استفاده می‌شود در: features/growth/pages/DashboardPage.tsx.
+ */
+
 import { num } from "../../format";
 
 export type BarItem = { key: string; label: string; count: number };

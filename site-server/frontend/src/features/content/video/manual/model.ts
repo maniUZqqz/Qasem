@@ -1,3 +1,13 @@
+/**
+ * مدلِ پروژهٔ تایم‌لاین — همان JSON ای که سرور رندر می‌کند: ترک‌ها، قطعه‌ها، افکت‌ها، ماسک، …
+ * نمادهای اصلی: type Params، type Effect، type Blend، type Crop، type BezierPt، type Mask، type
+ * ShapeKind، type ShapeSpec، ….
+ * وابسته به: features/content/video/api.ts، features/content/video/manual/keyframes.ts.
+ * استفاده می‌شود در: features/content/video/manual/AudioAdvanced.tsx،
+ * features/content/video/manual/AudioEngine.ts، features/content/video/manual/AudioPanel.tsx،
+ * features/content/video/manual/AutoReframe.tsx و 68 فایل دیگر.
+ */
+
 import type { MediaItem } from "../api";
 import {
   Kf, KfChannel, Key, RAMP_STEPS, RampKey, rampSpeeds, sliceKeys, sliceRamp, shiftKeys, valueAt,
@@ -13,10 +23,24 @@ export type { Easing } from "./keyframes";
 export type Params = Record<string, number | string | boolean>;
 export type Effect = { tool: string; params: Params };
 
+/**
+ * نوع «Blend»: یکی از "normal"، "multiply"، "screen"، "overlay"، "add"، "softlight"، "lighten"،
+ * "darken" و 1 مورد دیگر.
+ */
 export type Blend = "normal" | "multiply" | "screen" | "overlay" | "add" | "softlight" | "lighten" | "darken" | "difference";
+
+/**
+ * نوع داده «Crop».
+ * فیلدها (4): l?، r?، t?، b?.
+ */
 export type Crop = { l?: number; r?: number; t?: number; b?: number };
 /** نقطهٔ ماسکِ آزاد: لنگر (x,y) و دو دستگیره (ورودی ix,iy / خروجی ox,oy) به‌صورتِ جابه‌جایی از لنگر؛ همه کسری از جعبهٔ قطعه */
 export type BezierPt = { x: number; y: number; ix: number; iy: number; ox: number; oy: number };
+
+/**
+ * نوع داده «Mask».
+ * فیلدها (11): shape، cx، cy، w، h، feather، invert، points?، kx?، ky?، follow?.
+ */
 export type Mask = {
   shape: "none" | "rect" | "ellipse" | "bezier"; cx: number; cy: number; w: number; h: number; feather: number; invert: boolean;
   /** ماسکِ آزاد (bezier) */
@@ -26,14 +50,36 @@ export type Mask = {
   /** وصل به ردیاب (برای ماسک: مرکزِ ماسک همیشه به اندازهٔ bx,by از نقطهٔ ردیابی‌شده می‌ماند) */
   follow?: Follow;
 };
+
+/**
+ * نوع «ShapeKind»: یکی از "rect"، "rounded"، "ellipse"، "triangle"، "star"، "polygon"، "heart"،
+ * "arrow" و 1 مورد دیگر.
+ */
 export type ShapeKind = "rect" | "rounded" | "ellipse" | "triangle" | "star" | "polygon" | "heart" | "arrow" | "burst";
+
+/**
+ * نوع داده «ShapeSpec».
+ * فیلدها (10): shape، fill، fill2?، angle?، fill_opacity?، stroke?، stroke_w?، radius?، points?،
+ * inner?.
+ */
 export type ShapeSpec = {
   shape: ShapeKind; fill: string; fill2?: string; angle?: number; fill_opacity?: number; stroke?: string; stroke_w?: number;
   radius?: number; points?: number; inner?: number;
 };
 /** وصل‌بودن به یک ردیاب: همیشه به اندازهٔ (bx,by) (کسری از قاب) از نقطهٔ ردیابی‌شده فاصله دارد؛ کلیدها از مسیر پخته می‌شوند */
 export type Follow = { tracker: string; bx: number; by: number };
+
+/**
+ * نوع داده «Chroma».
+ * فیلدها (5): on، color، similarity، blend، spill.
+ */
 export type Chroma = { on: boolean; color: string; similarity: number; blend: number; spill: number };
+
+/**
+ * نوع داده «ClipAudio».
+ * فیلدها (13): pan?، eq?، comp?، enhance?، denoise?، normalize?، denoise_ai?، bands?، cdetail?،
+ * pitch?، echo?، reverb? و 1 مورد دیگر.
+ */
 export type ClipAudio = {
   pan?: number; eq?: string; comp?: number; enhance?: boolean; denoise?: boolean; normalize?: boolean; denoise_ai?: boolean;
   /** EQ پارامتریک: فرکانس (Hz)، بهره (dB)، پهنا (Q) — تا ۵ باند */
@@ -56,8 +102,21 @@ export type ClipAudio = {
 export type Reframe = { w: number; h: number; cx: number; cy: number; kx?: Key[]; ky?: Key[] };
 export type TransitionSpec = { kind: string; duration: number };
 
+/**
+ * نوع «Rgb» = [number, number, number].
+ */
 export type Rgb = [number, number, number];
+
+/**
+ * نوع «HslKey»: یکی از "red"، "yellow"، "green"، "cyan"، "blue"، "magenta".
+ */
 export type HslKey = "red" | "yellow" | "green" | "cyan" | "blue" | "magenta";
+
+/**
+ * نوع داده «ColorParams».
+ * فیلدها (20): exposure?، contrast?، highlights?، shadows?، whites?، blacks?، temperature?، tint?،
+ * saturation?، vibrance?، wheels?، curves? و 8 مورد دیگر.
+ */
 export type ColorParams = {
   exposure?: number; contrast?: number; highlights?: number; shadows?: number; whites?: number; blacks?: number;
   temperature?: number; tint?: number; saturation?: number; vibrance?: number;
@@ -68,6 +127,10 @@ export type ColorParams = {
   sharpen?: number; denoise?: number; vignette?: number; grain?: number; blur?: number;
 };
 
+/**
+ * نوع داده «MediaClip».
+ * فیلدها (53): id، type، ref، label، kind، at، start، end، src، opacity، x، y و 41 مورد دیگر.
+ */
 export type MediaClip = {
   id: string;
   type: "media";
@@ -125,6 +188,10 @@ export type MediaClip = {
   track_matte?: TrackMatte;
 };
 
+/**
+ * نوع داده «Luma».
+ * فیلدها (4): on، mode، tolerance، softness.
+ */
 export type Luma = { on: boolean; mode: "dark" | "bright"; tolerance: number; softness: number };
 export type Lens = { k1: number; k2: number };
 export type Anchor = { x: number; y: number };
@@ -134,9 +201,18 @@ export type Interpret = { par?: number; deinterlace?: boolean; fps?: { from: num
 export type MediaMeta = { tags: string[]; note: string };
 export type TrackMatte = { mode: "luma" | "alpha"; invert: boolean };
 
+/**
+ * نوع «TextAnimIn»: یکی از "none"، "fade"، "slide_up"، "slide_down"، "slide_left"، "slide_right"،
+ * "pop"، "zoom" و 2 مورد دیگر.
+ */
 export type TextAnimIn = "none" | "fade" | "slide_up" | "slide_down" | "slide_left" | "slide_right" | "pop" | "zoom" | "typewriter" | "blur";
 export type TextWord = { w: string; s: number; e: number };
 
+/**
+ * نوع داده «TextClip».
+ * فیلدها (38): id، type، text، at، duration، position، size، color، box، opacity، label، text2? و 26
+ * مورد دیگر.
+ */
 export type TextClip = {
   id: string;
   type: "text";
@@ -161,10 +237,21 @@ export type TextClip = {
   follow?: Follow;
 };
 
+/**
+ * نوع «AnyClip» = MediaClip | TextClip.
+ */
 export type AnyClip = MediaClip | TextClip;
 
+/**
+ * نوع «TrackRole»: یکی از ""، "speech"، "music"، "sfx"، "ambience".
+ */
 export type TrackRole = "" | "speech" | "music" | "sfx" | "ambience";
 
+/**
+ * نوع داده «Track».
+ * فیلدها (15): id، kind، name، muted، locked، hidden?، solo?، gain_db?، pan?، role?، caption?،
+ * target? و 3 مورد دیگر.
+ */
 export type Track = {
   id: string;
   kind: "video" | "audio" | "text";
@@ -187,13 +274,31 @@ export type Track = {
 };
 
 export type ProgramOp = { id: string; tool: string; params: Params };
+
+/**
+ * نوع داده «Marker».
+ * فیلدها (5): id، t، label، color، kind.
+ */
 export type Marker = { id: string; t: number; label: string; color: string; kind: "marker" | "beat" | "chapter" };
+
+/**
+ * نوع داده «Ducking».
+ * فیلدها (5): on، amount_db، threshold، attack_ms، release_ms.
+ */
 export type Ducking = { on: boolean; amount_db: number; threshold: number; attack_ms: number; release_ms: number };
 /** بلندیِ نهاییِ خروجی برای شبکه‌های اجتماعی: loudnorm روی مستر (target = LUFS، tp = سقفِ اوج به dB) */
 export type Loudness = { on: boolean; target: number; tp: number };
 export type Master = { gain_db: number; limiter: boolean; loudness?: Loudness };
+
+/**
+ * نوع داده «ExportBlock».
+ * فیلدها (8): preset?، codec?، fps?، height?، quality?، audio_kbps?، where?، target_mb?.
+ */
 export type ExportBlock = { preset?: string; codec?: "h264" | "h265" | "prores" | "prores4444"; fps?: number | null; height?: number | null; quality?: "high" | "medium" | "small"; audio_kbps?: number; where?: "auto" | "server"; target_mb?: number | null };
 
+/**
+ * نوع «ExportWhere»: یکی از "auto"، "server".
+ */
 export type ExportWhere = "auto" | "server";
 export type MulticamInfo = {
   angles: { ref: string; label: string; offset: number; duration: number; has_audio: boolean }[];
@@ -203,6 +308,11 @@ export type MulticamInfo = {
 };
 /** توالیِ تودرتو: همان ترک‌های یک پروژه؛ یک قطعه با ref = "seq:<id>" آن را مثلِ یک ویدیو پخش می‌کند */
 export type Sequence = { name: string; tracks: Track[]; format?: { width: number; height: number; fps: number; preset: string }; multicam?: MulticamInfo };
+
+/**
+ * نوع داده «TrackerSample».
+ * فیلدها (5): s، x، y، scale، rot.
+ */
 export type TrackerSample = { s: number; x: number; y: number; scale: number; rot: number };
 /** ردیابِ حرکت: مسیرِ یک نقطه/ناحیه در یک ویدیو (ثانیهٔ «منبع»، مرکز به‌صورتِ کسری از قابِ منبع) */
 export type Tracker = {
@@ -210,6 +320,11 @@ export type Tracker = {
   s0: number; s1: number; lost_at: number | null; engine: string; samples: TrackerSample[];
 };
 
+/**
+ * نوع داده «Project».
+ * فیلدها (13): format، tracks، global_ops، markers?، inout?، master?، ducking?، export?، sequences?،
+ * trackers?، auto_ripple?، media_meta? و 1 مورد دیگر.
+ */
 export type Project = {
   format: { width: number; height: number; fps: number; preset: string };
   tracks: Track[];
@@ -229,10 +344,27 @@ export type Project = {
   default_transition?: { kind: string; duration: number };
 };
 
+/**
+ * ثابت «DEFAULT_DUCKING»: ducking پیش‌فرض.
+ * کلیدها: on، amount_db، threshold، attack_ms، release_ms.
+ */
 export const DEFAULT_DUCKING: Ducking = { on: true, amount_db: 12, threshold: 0.04, attack_ms: 40, release_ms: 500 };
+
+/**
+ * ثابت «DEFAULT_MASTER»: master پیش‌فرض.
+ * کلیدها: gain_db، limiter.
+ */
 export const DEFAULT_MASTER: Master = { gain_db: 0, limiter: true };
+
+/**
+ * ثابت «SOCIAL_LOUDNESS»: بلندی صدای اجتماعی.
+ * کلیدها: on، target، tp.
+ */
 export const SOCIAL_LOUDNESS: Loudness = { on: true, target: -14, tp: -1 };
 
+/**
+ * ثابت «FORMATS»: قالب — آرایه با 6 عنصر.
+ */
 export const FORMATS: { key: string; title: string; width: number; height: number }[] = [
   { key: "reel", title: "ریلز / استوری ۹:۱۶", width: 1080, height: 1920 },
   { key: "feed", title: "پستِ عمودی ۴:۵", width: 1080, height: 1350 },
@@ -243,8 +375,18 @@ export const FORMATS: { key: string; title: string; width: number; height: numbe
 ];
 
 let counter = 0;
+
+/**
+ * تابع «uid»: شناسهٔ یکتا.
+ * ورودی: p = "c".
+ * خروجی: string.
+ */
 export const uid = (p = "c") => `${p}${Date.now().toString(36)}${(counter++).toString(36)}`;
 
+/**
+ * تابع «emptyProject»: پروژهٔ خالی.
+ * خروجی: Project.
+ */
 export const emptyProject = (): Project => ({
   format: { width: 1080, height: 1920, fps: 30, preset: "reel" },
   // ترتیبِ آرایه = ترتیبِ لایه‌ها از پایین به بالا (سرور: اندیسِ بزرگ‌تر رویِ کوچک‌تر)؛ تایم‌لاین ترک‌های تصویر/متن را وارونه نشان می‌دهد.
@@ -266,6 +408,11 @@ export function clipSpeeds(c: MediaClip): number[] {
   return c.ramp && c.ramp.length >= 2 && c.kind !== "image" && !c.freeze ? rampSpeeds(c.ramp) : [c.speed || 1];
 }
 
+/**
+ * تابع «clipLength»: طولِ کلیپ.
+ * ورودی: c: AnyClip.
+ * خروجی: number.
+ */
 export function clipLength(c: AnyClip): number {
   if (c.type === "text") return c.duration;
   if (c.freeze || c.kind === "image") return Math.max(0.04, c.end - c.start);
@@ -275,8 +422,26 @@ export function clipLength(c: AnyClip): number {
   const step = span / sp.length;
   return Math.max(0.04, sp.reduce((s, v) => s + step / v, 0));
 }
+
+/**
+ * تابع «clipEnd»: پایانِ کلیپ.
+ * ورودی: c: AnyClip.
+ * خروجی: number.
+ */
 export const clipEnd = (c: AnyClip): number => c.at + clipLength(c);
+
+/**
+ * تابع «projectLength»: طولِ پروژه.
+ * ورودی: p: Project.
+ * خروجی: number.
+ */
 export const projectLength = (p: Project): number => Math.max(0, ...p.tracks.flatMap((t) => t.clips.map(clipEnd)));
+
+/**
+ * تابع «trackEnd»: ردیابیِ پایان.
+ * ورودی: t: Track.
+ * خروجی: number.
+ */
 export const trackEnd = (t: Track): number => Math.max(0, ...t.clips.map(clipEnd));
 
 /** ثانیه‌ای از «منبع» که در لحظهٔ `t` (تایم‌لاین) دیده می‌شود */
@@ -324,6 +489,11 @@ export function propAt(c: MediaClip, ch: KfChannel, t: number): number {
   return valueAt(c.kf?.[ch], t - c.at, base[ch]);
 }
 
+/**
+ * تابع «findClip»: یافتنِ کلیپ.
+ * ورودی: p: Project، id: string | null.
+ * خروجی: { track: Track; clip: AnyClip } | null.
+ */
 export function findClip(p: Project, id: string | null): { track: Track; clip: AnyClip } | null {
   if (!id) return null;
   for (const track of p.tracks) {
@@ -333,11 +503,32 @@ export function findClip(p: Project, id: string | null): { track: Track; clip: A
   return null;
 }
 
+/**
+ * تابع «isMedia»: بررسیِ اینکه رسانه برقرار است یا نه (boolean).
+ * ورودی: c: AnyClip | undefined | null.
+ * خروجی: c is MediaClip.
+ */
 export const isMedia = (c: AnyClip | undefined | null): c is MediaClip => !!c && c.type === "media";
 
+/**
+ * تابع «map»: نگاشت.
+ * ورودی: p: Project، fn: (t: Track) => Track.
+ * خروجی: Project.
+ */
 const map = (p: Project, fn: (t: Track) => Track): Project => ({ ...p, tracks: p.tracks.map(fn) });
+
+/**
+ * تابع «sortClips»: مرتب‌سازیِ کلیپ.
+ * ورودی: cs: AnyClip[].
+ * خروجی: نتیجهٔ [...cs].sort().
+ */
 const sortClips = (cs: AnyClip[]) => [...cs].sort((a, b) => a.at - b.at);
 
+/**
+ * تابع «updateClip»: به‌روزرسانیِ کلیپ.
+ * ورودی: p: Project، id: string، patch: Partial<MediaClip> | Partial<Text….
+ * خروجی: Project.
+ */
 export function updateClip(p: Project, id: string, patch: Partial<MediaClip> | Partial<TextClip>): Project {
   return map(p, (t) => ({ ...t, clips: t.clips.map((c) => (c.id === id ? ({ ...c, ...patch } as AnyClip) : c)) }));
 }
@@ -346,6 +537,12 @@ export function updateClips(p: Project, ids: string[], patch: Partial<MediaClip>
   const set = new Set(ids);
   return map(p, (t) => ({ ...t, clips: t.clips.map((c) => (set.has(c.id) ? ({ ...c, ...patch } as AnyClip) : c)) }));
 }
+
+/**
+ * تابع «updateTrack»: به‌روزرسانیِ ترک.
+ * ورودی: p: Project، id: string، patch: Partial<Track>.
+ * خروجی: Project.
+ */
 export function updateTrack(p: Project, id: string, patch: Partial<Track>): Project {
   return map(p, (t) => (t.id === id ? { ...t, ...patch } : t));
 }
@@ -366,6 +563,11 @@ export function freeSpot(t: Track, at: number, len: number, ignore?: string): nu
   return null;
 }
 
+/**
+ * تابع «newMediaClip»: کلیپِ رسانهٔ جدید.
+ * ورودی: item: MediaItem، at: number.
+ * خروجی: MediaClip.
+ */
 export function newMediaClip(item: MediaItem, at: number): MediaClip {
   const dur = item.kind === "image" ? 5 : Math.max(0.5, item.duration || 5);
   return {
@@ -375,6 +577,11 @@ export function newMediaClip(item: MediaItem, at: number): MediaClip {
   };
 }
 
+/**
+ * تابع «addMedia»: افزودنِ رسانه.
+ * ورودی: p: Project، trackId: string، item: MediaItem، at: number.
+ * خروجی: Project.
+ */
 export function addMedia(p: Project, trackId: string, item: MediaItem, at: number): Project {
   const track = p.tracks.find((t) => t.id === trackId);
   if (!track) return p;
@@ -385,10 +592,21 @@ export function addMedia(p: Project, trackId: string, item: MediaItem, at: numbe
   return map(p, (t) => (t.id === trackId ? { ...t, clips: sortClips([...t.clips, clip]) } : t));
 }
 
+/**
+ * تابع «newTextClip»: کلیپِ متنِ جدید.
+ * ورودی: text: string، at: number، duration = 2.5.
+ * خروجی: TextClip.
+ */
 export function newTextClip(text: string, at: number, duration = 2.5): TextClip {
   return { id: uid(), type: "text", text, at, duration, position: "bottom", size: 6, color: "#ffffff", box: true, opacity: 1, label: text.slice(0, 20) };
 }
 
+/**
+ * تابع «addText»: افزودنِ متن.
+ * ورودی: p: Project، trackId: string، text: string، at: number، duration = 2.5، extra?:
+ * Partial<TextClip>.
+ * خروجی: Project.
+ */
 export function addText(p: Project, trackId: string, text: string, at: number, duration = 2.5, extra: Partial<TextClip> = {}): Project {
   const track = p.tracks.find((t) => t.id === trackId);
   if (!track) return p;
@@ -414,6 +632,11 @@ export function addTextClips(p: Project, trackId: string | null, clips: Partial<
   return map(next, (t) => (t.id === tid ? { ...t, clips: sortClips([...t.clips, ...made]) } : t));
 }
 
+/**
+ * تابع «addTrack»: افزودنِ ترک.
+ * ورودی: p: Project، kind: Track["kind"]، role?: TrackRole.
+ * خروجی: Project.
+ */
 export function addTrack(p: Project, kind: Track["kind"], role: TrackRole = ""): Project {
   const n = p.tracks.filter((t) => t.kind === kind).length + 1;
   const name = { video: `تصویر ${n}`, audio: `صدا ${n}`, text: `متن ${n}` }[kind];
@@ -427,6 +650,11 @@ export function addTrack(p: Project, kind: Track["kind"], role: TrackRole = ""):
   return { ...p, tracks: [...p.tracks.slice(0, at), track, ...p.tracks.slice(at)] };
 }
 
+/**
+ * تابع «removeTrack»: حذفِ ترک.
+ * ورودی: p: Project، id: string.
+ * خروجی: Project.
+ */
 export function removeTrack(p: Project, id: string): Project {
   const t = p.tracks.find((x) => x.id === id);
   if (!t || (p.tracks.filter((x) => x.kind === t.kind).length <= 1 && t.kind === "video")) return p;
@@ -437,6 +665,11 @@ export function removeTrack(p: Project, id: string): Project {
 export const mainVideoTrack = (p: Project): Track | undefined => p.tracks.find((t) => t.kind === "video");
 
 // ───────────── گروهِ پیوندی (صدا/تصویرِ جداشده)
+/**
+ * تابع «withLinked»: linked with.
+ * ورودی: p: Project، ids: string[].
+ * خروجی: string[].
+ */
 export function withLinked(p: Project, ids: string[]): string[] {
   const links = new Set<string>();
   const all = p.tracks.flatMap((t) => t.clips);
@@ -470,11 +703,21 @@ export function extractAudio(p: Project, id: string): Project {
   return map(next, (t) => (t.id === tid ? { ...t, clips: sortClips([...t.clips, a]) } : t));
 }
 
+/**
+ * تابع «unlinkClips»: unlink کلیپ.
+ * ورودی: p: Project، ids: string[].
+ * خروجی: Project.
+ */
 export function unlinkClips(p: Project, ids: string[]): Project {
   const set = new Set(withLinked(p, ids));
   return map(p, (t) => ({ ...t, clips: t.clips.map((c) => (set.has(c.id) && c.type === "media" ? { ...c, link: undefined } : c)) }));
 }
 
+/**
+ * تابع «linkClips»: کلیپِ پیوند.
+ * ورودی: p: Project، ids: string[].
+ * خروجی: Project.
+ */
 export function linkClips(p: Project, ids: string[]): Project {
   const link = uid("L");
   const set = new Set(ids);
@@ -663,6 +906,11 @@ export function rateStretch(p: Project, id: string, newLen: number): Project {
 }
 
 // ───────────── تقسیم، حذف، تکرار
+/**
+ * تابع «sliceKf»: برشِ کی‌فریم.
+ * ورودی: kf: Kf | undefined، t0: number، t1: number.
+ * خروجی: Kf | undefined.
+ */
 const sliceKf = (kf: Kf | undefined, t0: number, t1: number): Kf | undefined => {
   if (!kf) return kf;
   const out: Kf = {};
@@ -751,6 +999,12 @@ export function deleteClips(p: Project, ids: string[], ripple: boolean): Project
   }
   return next;
 }
+
+/**
+ * تابع «deleteClip»: حذفِ کلیپ.
+ * ورودی: p: Project، id: string، ripple: boolean.
+ * خروجی: Project.
+ */
 export const deleteClip = (p: Project, id: string, ripple: boolean): Project => deleteClips(p, [id], ripple);
 
 /** «بازه‌ای را بردار»: همهٔ ترک‌های بازِ [a,b) از قطعه‌ها خالی و (اگر ripple) بسته می‌شود */
@@ -779,6 +1033,11 @@ export function liftRange(p: Project, a: number, b: number, ripple: boolean): Pr
   return q;
 }
 
+/**
+ * تابع «duplicateClips»: تکثیرِ کلیپ.
+ * ورودی: p: Project، ids: string[].
+ * خروجی: Project.
+ */
 export function duplicateClips(p: Project, ids: string[]): Project {
   const set = new Set(withLinked(p, ids));
   let q = p;
@@ -796,6 +1055,12 @@ export function duplicateClips(p: Project, ids: string[]): Project {
   }
   return q;
 }
+
+/**
+ * تابع «duplicateClip»: تکثیرِ کلیپ.
+ * ورودی: p: Project، id: string.
+ * خروجی: Project.
+ */
 export const duplicateClip = (p: Project, id: string): Project => duplicateClips(p, [id]);
 
 /** Alt+کشیدن: نسخه‌ای از قطعه در همان جا بگذار و نسخهٔ تازه را برگردان (برای کشیدن) */
@@ -824,7 +1089,14 @@ export function freezeFrameAt(p: Project, id: string, t: number, hold = 2): Proj
 }
 
 // ───────────── کپی/پیستِ ویژگی‌ها
+/**
+ * نوع «AttrGroup»: یکی از "transform"، "color"، "effects"، "audio"، "chroma"، "blend"، "speed".
+ */
 export type AttrGroup = "transform" | "color" | "effects" | "audio" | "chroma" | "blend" | "speed";
+
+/**
+ * ثابت «ATTR_GROUPS»: گروهٔ ویژگی — آرایه با 7 عنصر.
+ */
 export const ATTR_GROUPS: { key: AttrGroup; title: string }[] = [
   { key: "transform", title: "جابه‌جایی / اندازه / چرخش / شفافیت / برش" },
   { key: "color", title: "رنگ (Lumetri)" },
@@ -835,8 +1107,16 @@ export const ATTR_GROUPS: { key: AttrGroup; title: string }[] = [
   { key: "speed", title: "سرعت" },
 ];
 
+/**
+ * نوع «AttrClip» = Partial<MediaClip>.
+ */
 export type AttrClip = Partial<MediaClip>;
 
+/**
+ * تابع «copyAttrs»: رونوشتِ attrs.
+ * ورودی: c: MediaClip، groups: AttrGroup[].
+ * خروجی: AttrClip.
+ */
 export function copyAttrs(c: MediaClip, groups: AttrGroup[]): AttrClip {
   const out: AttrClip = {};
   if (groups.includes("transform")) Object.assign(out, { opacity: c.opacity, rot: c.rot, scale: c.scale, px: c.px, py: c.py, flip_h: c.flip_h, flip_v: c.flip_v, crop: c.crop, mask: c.mask,
@@ -854,18 +1134,40 @@ export function copyAttrs(c: MediaClip, groups: AttrGroup[]): AttrClip {
   return out;
 }
 
+/**
+ * تابع «pasteAttrs»: paste attrs.
+ * ورودی: p: Project، ids: string[]، attrs: AttrClip.
+ * خروجی: Project.
+ */
 export function pasteAttrs(p: Project, ids: string[], attrs: AttrClip): Project {
   const set = new Set(ids);
   return map(p, (t) => ({ ...t, clips: t.clips.map((c) => (set.has(c.id) && c.type === "media" ? ({ ...c, ...JSON.parse(JSON.stringify(attrs)) } as MediaClip) : c)) }));
 }
 
 // ───────────── نشانگرها
+/**
+ * تابع «addMarker»: افزودنِ نشانگر.
+ * ورودی: p: Project، t: number، label = ""، kind?: Marker["kind"].
+ * خروجی: Project.
+ */
 export function addMarker(p: Project, t: number, label = "", kind: Marker["kind"] = "marker"): Project {
   const color = kind === "beat" ? "#38bdf8" : kind === "chapter" ? "#a78bfa" : "#facc15";
   const ms = (p.markers ?? []).filter((m) => Math.abs(m.t - t) > 0.04);
   return { ...p, markers: [...ms, { id: uid("m"), t: Math.max(0, t), label, color, kind }].sort((a, b) => a.t - b.t).slice(0, 400) };
 }
+
+/**
+ * تابع «removeMarker»: حذفِ نشانگر.
+ * ورودی: p: Project، id: string.
+ * خروجی: Project.
+ */
 export const removeMarker = (p: Project, id: string): Project => ({ ...p, markers: (p.markers ?? []).filter((m) => m.id !== id) });
+
+/**
+ * تابع «clearMarkers»: پاک‌سازیِ نشانگر.
+ * ورودی: p: Project، kind?: Marker["kind"].
+ * خروجی: Project.
+ */
 export const clearMarkers = (p: Project, kind?: Marker["kind"]): Project => ({ ...p, markers: (p.markers ?? []).filter((m) => (kind ? m.kind !== kind : false)) });
 
 // ───────────── چسبیدن (snap)
@@ -879,6 +1181,11 @@ export function snapPoints(p: Project, playhead: number, ignore?: string | Set<s
   return pts;
 }
 
+/**
+ * تابع «snap»: چسباندن.
+ * ورودی: value: number، points: number[]، threshold: number.
+ * خروجی: number.
+ */
 export function snap(value: number, points: number[], threshold: number): number {
   let best = value;
   let d = threshold;
@@ -898,6 +1205,11 @@ export function timecode(sec: number, fps = 30): string {
   const m = Math.floor(s / 60);
   const r = Math.floor(s % 60);
   const f = Math.floor((s - Math.floor(s)) * fps);
+  /**
+   * تابع «two»: two.
+   * ورودی: n: number.
+   * خروجی: نتیجهٔ String(n).padStart().
+   */
   const two = (n: number) => String(n).padStart(2, "0");
   return `${two(m)}:${two(r)}.${two(f)}`;
 }
@@ -910,6 +1222,11 @@ export function toApi(p: Project) {
   };
 }
 
+/**
+ * تابع «fromApi»: API from.
+ * ورودی: data: unknown.
+ * خروجی: Project.
+ */
 export function fromApi(data: unknown): Project {
   const d = (data ?? {}) as Partial<Project>;
   const base = emptyProject();
@@ -929,6 +1246,11 @@ export function fromApi(data: unknown): Project {
 }
 
 // ───────────── ابزارهای برشِ فریمی و خطِ بلندی (تایم‌لاین)
+/**
+ * تابع «clampN»: محدودسازیِ n.
+ * ورودی: x: number، lo: number، hi: number.
+ * خروجی: نتیجهٔ Math.max().
+ */
 const clampN = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 
 /** زمان را به نزدیک‌ترین فریم گرد می‌کند (۱/fps). */
@@ -983,6 +1305,10 @@ export function nudgeEdge(p: Project, ids: string[], side: "pos" | "l" | "r", fr
 
 /** پایین‌ترین بلندیِ خط (−∞ = بی‌صدا) و بالاترینِ آن (بالای قطعه = +۶ dB)؛ همان MIN_DB ِ پنلِ صدا. */
 export const VOL_MIN_DB = -60;
+
+/**
+ * ثابتِ عددی «VOL_TOP_DB» = 6: پایگاه‌دادهٔ top حجم صدا.
+ */
 export const VOL_TOP_DB = 6;
 /** نقطه‌های (dB، کسرِ ارتفاع از بالا) که خطِ بلندی از آن‌ها می‌گذرد؛ ۰ dB حدودِ ۶۵٪ ارتفاع از پایین است. */
 const VOL_STOPS: [number, number][] = [[6, 0], [0, 0.35], [-6, 0.5], [-12, 0.62], [-24, 0.8], [-48, 0.95], [-60, 1]];

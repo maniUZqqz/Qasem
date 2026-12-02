@@ -1,3 +1,11 @@
+/**
+ * ساخت/ویرایشِ قالبِ پیام با دکمه‌های جاینگهدار و پیش‌نمایشِ زنده.
+ * نمادهای اصلی: default TemplateEditor().
+ * وابسته به: components/ui.tsx، features/growth/api.ts، features/growth/outreach/api.ts،
+ * features/growth/outreach/labels.ts، features/growth/outreach/types.ts و 5 فایل دیگر.
+ * استفاده می‌شود در: features/growth/pages/TemplatesPage.tsx.
+ */
+
 import { FormEvent, useEffect, useRef, useState } from "react";
 
 import { Alert, Badge, Button, Field, Input, Select, Spinner } from "../../../../components/ui";
@@ -13,6 +21,11 @@ import { Flash } from "./shared";
 
 const EMPTY: TemplateInput = { name: "", subject: "", body: "", language: "fa", is_active: true, channel: "any" };
 
+/**
+ * کامپوننت React «ErrorText»: متنِ خطا.
+ * ورودی‌ها (props): text.
+ * خروجی: JSX.
+ */
 function ErrorText({ text }: { text?: string }) {
   if (!text) return null;
   return (
@@ -93,8 +106,20 @@ export default function TemplateEditor({
   }, [open, body, subject, leadId, channelNow]);
 
   const errors = fieldErrorsOf(save.error);
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: key: K، value: TemplateInput[K].
+   * خروجی: نتیجهٔ setForm().
+   * اثر جانبی: تغییر state: setForm.
+   */
   const set = <K extends keyof TemplateInput>(key: K, value: TemplateInput[K]) => setForm((f) => ({ ...f, [key]: value }));
 
+  /**
+   * تابع «insert»: درج.
+   * ورودی: token: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: زمان‌بندی (requestAnimationFrame).
+   */
   const insert = (token: string) => {
     const el = bodyRef.current;
     const start = el?.selectionStart ?? form.body.length;
@@ -108,6 +133,11 @@ export default function TemplateEditor({
     });
   };
 
+  /**
+   * تابع «submit»: ارسال.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   */
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const payload: TemplateInput = { ...form, name: form.name.trim(), subject: form.subject.trim(), body: form.body.trim() };

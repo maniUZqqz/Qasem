@@ -1,3 +1,11 @@
+/**
+ * پنجرهٔ «رفتن به زمانِ دقیق» («۱:۲۳»، ثانیه …).
+ * نمادهای اصلی: default GotoPanel().
+ * وابسته به: components/ui.tsx، features/content/video/manual/model.ts،
+ * features/content/video/manual/r4ops.ts، features/content/video/registry/types.ts.
+ * استفاده می‌شود در: features/content/video/registry/r4-panels.tsx.
+ */
+
 import { useState } from "react";
 
 import { fa } from "../../../../components/ui";
@@ -10,6 +18,11 @@ export default function GotoPanel({ api, onClose }: PanelProps) {
   const [text, setText] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const len = projectLength(api.project);
+  /**
+   * تابع «go»: go.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setErr.
+   */
   const go = () => {
     const v = parseTime(text);
     if (v === null) {

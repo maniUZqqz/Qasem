@@ -1,3 +1,13 @@
+/**
+ * لایهٔ میان‌برها: تبدیلِ رویدادِ صفحه‌کلید به ترکیبِ نرمال، مستقل از زبانِ صفحه‌کلید.
+ * نمادهای اصلی: baseKey()، comboOf()، latinKey()، normalizeCombo()، prettyCombo()، type
+ * KeyOverrides، loadOverrides()، saveOverrides()، ….
+ * وابسته به: features/content/video/registry/types.ts.
+ * استفاده می‌شود در: features/content/video/registry/CommandPalette.tsx،
+ * features/content/video/registry/MenuBar.tsx، features/content/video/registry/index.ts،
+ * features/content/video/registry/keystore.ts و 2 فایل دیگر.
+ */
+
 import type { FeatureDef } from "./types";
 
 /**
@@ -32,6 +42,11 @@ export function baseKey(e: Pick<KeyboardEvent, "code" | "key">): string {
   return NAMED.has(k) ? k : k === " " ? "Space" : "";
 }
 
+/**
+ * تابع «comboOf»: ترکیب کلید.
+ * ورودی: e: Pick<KeyboardEvent, "code" | "key….
+ * خروجی: string.
+ */
 export function comboOf(e: Pick<KeyboardEvent, "code" | "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">): string {
   const key = baseKey(e);
   if (!key) return "";
@@ -79,7 +94,17 @@ export function prettyCombo(c: string): string {
 
 // ───────── ذخیره
 const KEY = "nm.video.keys";
+
+/**
+ * نوع «KeyOverrides» = Record<string, string>.
+ */
 export type KeyOverrides = Record<string, string>;
+
+/**
+ * تابع «loadOverrides»: بارگذاریِ بازنویسی.
+ * خروجی: KeyOverrides.
+ * اثر جانبی: localStorage.خواندن.
+ */
 export function loadOverrides(): KeyOverrides {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || "{}");
@@ -90,6 +115,13 @@ export function loadOverrides(): KeyOverrides {
     return {};
   }
 }
+
+/**
+ * تابع «saveOverrides»: ذخیرهٔ بازنویسی.
+ * ورودی: o: KeyOverrides.
+ * خروجی: void.
+ * اثر جانبی: localStorage.نوشتن.
+ */
 export function saveOverrides(o: KeyOverrides): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(o));
@@ -98,6 +130,10 @@ export function saveOverrides(o: KeyOverrides): void {
   }
 }
 
+/**
+ * نوع داده «Keymap».
+ * فیلدها (4): byCombo، suppressed، effective، owner.
+ */
 export type Keymap = {
   /** ترکیب ⇒ ویژگی (فقط آن‌هایی که این لایه اجرا می‌کند: تازه‌ها و تغییرداده‌شده‌ها) */
   byCombo: Map<string, FeatureDef>;
@@ -109,6 +145,11 @@ export type Keymap = {
   owner: (combo: string, exceptId?: string) => FeatureDef | undefined;
 };
 
+/**
+ * تابع «buildKeymap»: ساختنِ نقشهٔ کلید.
+ * ورودی: features: FeatureDef[]، overrides: KeyOverrides.
+ * خروجی: Keymap.
+ */
 export function buildKeymap(features: FeatureDef[], overrides: KeyOverrides): Keymap {
   const byCombo = new Map<string, FeatureDef>();
   const suppressed = new Set<string>();

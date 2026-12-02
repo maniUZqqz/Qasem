@@ -1,3 +1,11 @@
+/**
+ * «سبک‌ها»: سبکِ لایه و سبکِ حرف/پاراگراف.
+ * نمادهای اصلی: default StyleDialog().
+ * وابسته به: features/content/photo/api.ts، features/content/photo/pro/types.ts،
+ * features/content/photo/pro/styleLib.ts، ../../designer/designer.css.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import { Preset, proApi } from "../../api";
@@ -27,6 +35,11 @@ export default function StyleDialog({ storeId, layer, onApply, onClose, onNotice
     root.current?.focus();
     let live = true;
     proApi.presets(storeId).then((l) => live && setSaved(l.filter((p) => p.kind === "style"))).catch(() => live && setSaved([]));
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -40,6 +53,11 @@ export default function StyleDialog({ storeId, layer, onApply, onClose, onNotice
     };
   }, [storeId, onClose]);
 
+  /**
+   * تابع «apply»: اعمال.
+   * ورودی: s: StyleData، title: string.
+   * خروجی: نتیجهٔ onNotice().
+   */
   const apply = (s: StyleData, title: string) => {
     const patch = styleToPatch(layer, s);
     if (!patch) return onNotice(`سبکِ «${title}» به این لایه نمی‌خورد (نوعِ لایه: ${layer ? TARGET_FA[layer.type] ?? layer.type : "—"}؛ سبک برای ${TARGET_FA[s.target]}).`, "info");
@@ -47,6 +65,11 @@ export default function StyleDialog({ storeId, layer, onApply, onClose, onNotice
     onClose();
   };
 
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setSaved، setName.
+   */
   const save = async () => {
     const nm = name.trim();
     if (!nm || !cap || busy) return;
@@ -63,6 +86,12 @@ export default function StyleDialog({ storeId, layer, onApply, onClose, onNotice
     }
   };
 
+  /**
+   * تابع «remove»: حذف.
+   * ورودی: p: Preset.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setSaved.
+   */
   const remove = async (p: Preset) => {
     try {
       await proApi.removePreset(storeId, p.id);

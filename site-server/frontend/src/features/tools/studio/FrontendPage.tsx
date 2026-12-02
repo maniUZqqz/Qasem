@@ -1,3 +1,11 @@
+/**
+ * فرانتِ سه‌بخشی: صفحه‌ها و بخش‌های مشترک.
+ * نمادهای اصلی: default FrontendPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/studio/api.ts،
+ * features/tools/studio/common.tsx، features/tools/studio/visualEntry.tsx و 2 فایل دیگر.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -27,6 +35,12 @@ export default function FrontendPage() {
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /studio/projects/{…}/frontend/؛ تغییر state: setData، setError.
+   * وابسته به: [slug].
+   */
   const load = useCallback(async () => {
     try {
       const { data: d } = await api.get<FrontendResp>(`/studio/projects/${slug}/frontend/`);
@@ -41,6 +55,13 @@ export default function FrontendPage() {
     void load();
   }, [load]);
 
+  /**
+   * تابع «addPage»: افزودنِ صفحه.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/pages/؛ تغییر state: setBusy، setFormError؛ ناوبری
+   * (navigate).
+   */
   async function addPage(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -56,6 +77,12 @@ export default function FrontendPage() {
     }
   }
 
+  /**
+   * تابع «removePage»: حذفِ صفحه.
+   * ورودی: pg: PageT.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE /studio/projects/{…}/pages/{…}/.
+   */
   async function removePage(pg: PageT) {
     if (!confirmDo(`صفحهٔ «${pg.title}» حذف شود؟`)) return;
     try {

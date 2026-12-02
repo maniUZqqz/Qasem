@@ -1,3 +1,11 @@
+/**
+ * اقلامِ یک کمپین: فیلترِ وضعیت، جست‌وجو، انتخاب، تأیید/لغو/حذفِ دسته‌ای و بازبینی.
+ * نمادهای اصلی: default ItemsPanel().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/format.ts، features/growth/outreach/api.ts و 9 فایل دیگر.
+ * استفاده می‌شود در: features/growth/pages/CampaignPage.tsx.
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -19,6 +27,12 @@ import { Flash, ItemStatusBadge, Ltr } from "./shared";
 const PAGE_SIZE = 25;
 const UNSENDABLE = ["sent", "sending", "handed_off"];
 
+/**
+ * کامپوننت React «ApprovalCell»: سلولِ تأیید.
+ * ورودی‌ها (props): item.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 function ApprovalCell({ item }: { item: OutreachItem }) {
   const a = item.approval;
   if (item.status === "approved" && a?.valid) return <Badge tone="ok">تأییدِ معتبر</Badge>;
@@ -26,6 +40,12 @@ function ApprovalCell({ item }: { item: OutreachItem }) {
   return <span style={{ color: "var(--text-3)" }}>—</span>;
 }
 
+/**
+ * کامپوننت React «AttemptCell»: سلولِ تلاش.
+ * ورودی‌ها (props): item.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 function AttemptCell({ item }: { item: OutreachItem }) {
   const a = item.attempt;
   if (!a) return <span style={{ color: "var(--text-3)" }}>—</span>;
@@ -115,6 +135,12 @@ export default function ItemsPanel({
   const tabs = useMemo(() => COUNTER_ORDER.filter((s) => (counts[s] ?? 0) > 0), [counts]);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
 
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: id: number.
+   * خروجی: نتیجهٔ setSelected().
+   * اثر جانبی: تغییر state: setSelected.
+   */
   const toggle = (id: number) =>
     setSelected((prev) => {
       const next = new Set(prev);
@@ -123,6 +149,11 @@ export default function ItemsPanel({
       return next;
     });
   const allOnPage = rows.length > 0 && rows.every((r) => selected.has(r.id));
+  /**
+   * تابع «toggleAll»: تغییر وضعیتِ همه.
+   * خروجی: نتیجهٔ setSelected().
+   * اثر جانبی: تغییر state: setSelected.
+   */
   const toggleAll = () => setSelected(allOnPage ? new Set() : new Set(rows.map((r) => r.id)));
 
   const picked = rows.filter((r) => selected.has(r.id));
@@ -130,6 +161,12 @@ export default function ItemsPanel({
   const pickedApproved = picked.filter((r) => r.status === "approved");
   const pickedRemovable = picked.filter((r) => !UNSENDABLE.includes(r.status));
 
+  /**
+   * تابع «afterApprove»: after approve.
+   * ورودی: r: ApproveResult.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setResult، setNote، setSelected.
+   */
   const afterApprove = (r: ApproveResult) => {
     setResult(r);
     setNote(null);
@@ -138,15 +175,29 @@ export default function ItemsPanel({
     list.reload();
   };
 
+  /**
+   * تابع «approveSelected»: تأییدِ selected.
+   * خروجی: Promise.
+   */
   const approveSelected = async () => {
     const r = await act.run(() => g.post<ApproveResult>(`/outreach/campaigns/${campaign.id}/approve/`, { item_ids: pickedReady.map((i) => i.id) }));
     if (r) afterApprove(r);
   };
+  /**
+   * تابع «approveAll»: تأییدِ همه.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setAskAll.
+   */
   const approveAll = async () => {
     const r = await act.run(() => g.post<ApproveResult>(`/outreach/campaigns/${campaign.id}/approve/`, { all_ready: true }));
     setAskAll(false);
     if (r) afterApprove(r);
   };
+  /**
+   * تابع «revokeSelected»: ابطالِ selected.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setResult، setNote، setSelected.
+   */
   const revokeSelected = async () => {
     const r = await act.run(() => g.post(`/outreach/campaigns/${campaign.id}/revoke/`, { item_ids: pickedApproved.map((i) => i.id) }));
     if (r !== undefined) {
@@ -157,6 +208,11 @@ export default function ItemsPanel({
       list.reload();
     }
   };
+  /**
+   * تابع «removeSelected»: حذفِ selected.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setAskRemove، setResult، setNote، setSelected.
+   */
   const removeSelected = async () => {
     const r = await act.run(() => g.post(`/outreach/campaigns/${campaign.id}/remove-items/`, { item_ids: pickedRemovable.map((i) => i.id) }));
     setAskRemove(false);

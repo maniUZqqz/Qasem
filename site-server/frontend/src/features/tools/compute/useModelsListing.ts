@@ -1,3 +1,11 @@
+/**
+ * هوکِ `GET /compute/models/`: بسته‌های هر سرور + مدل‌های Ollama + تنظیمِ دانلودِ خودکار در یک
+ * درخواست.
+ * نمادهای اصلی: useModelsListing().
+ * وابسته به: api/client.ts، features/tools/compute/nodeModels.ts.
+ * استفاده می‌شود در: features/tools/compute/ModelsPage.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../../api/client";
@@ -11,6 +19,12 @@ export function useModelsListing() {
   const [data, setData] = useState<ModelsListing | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /compute/models/؛ تغییر state: setData، setError.
+   * وابسته به: [].
+   */
   const load = useCallback(async () => {
     try {
       const { data: d } = await api.get<ModelsListing>("/compute/models/");

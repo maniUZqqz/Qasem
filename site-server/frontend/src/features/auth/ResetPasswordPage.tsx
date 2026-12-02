@@ -1,3 +1,10 @@
+/**
+ * صفحهٔ تعیینِ رمزِ تازه با توکنِ ایمیل (بررسی و تأیید).
+ * نمادهای اصلی: default ResetPasswordPage().
+ * وابسته به: api/client.ts، components/ui.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
@@ -48,6 +55,13 @@ export default function ResetPasswordPage() {
     };
   }, [uid, token]);
 
+  /**
+   * تابع «submit»: ارسال.
+   * ورودی: event: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /auth/password-reset/confirm/؛ تغییر state: setError، setBusy، setDone؛
+   * زمان‌بندی (setTimeout)؛ ناوبری (navigate).
+   */
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (password !== again) {

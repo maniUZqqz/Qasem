@@ -1,3 +1,12 @@
+/**
+ * جدولِ پیش‌نمایشِ ادغام فیلد‌به‌فیلد؛ بدونِ تیکِ «جایگزین شود» چیزی بازنویسی نمی‌شود.
+ * نمادهای اصلی: default MergePreviewTable().
+ * وابسته به: components/ui.tsx، features/growth/MetaContext.tsx، features/growth/types.ts.
+ * استفاده می‌شود در: features/growth/components/discovery/DuplicateDialog.tsx،
+ * features/growth/components/discovery/JobReport.tsx،
+ * features/growth/components/discovery/ResolveDialogs.tsx.
+ */
+
 import { Badge } from "../../../../components/ui";
 import { useMeta } from "../../MetaContext";
 import type { MergePreview } from "../../types";

@@ -1,3 +1,10 @@
+/**
+ * تقویمِ محتوا/انتشارِ کمپین‌ها (جلالی).
+ * نمادهای اصلی: default CalendarPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/campaigns/CampaignsLayout.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -79,6 +86,14 @@ const STATUS_TONE: Record<string, "neutral" | "info" | "ok" | "bad" | "warn"> = 
   MISSED: "warn",
 };
 
+/**
+ * کامپوننت React «CalendarPage»: صفحهٔ تقویم.
+ * بدونِ props.
+ * هوک‌ها: useState×1، useMemo×1؛ هوک‌های دیگر: useCampaigns، useNavigate.
+ * زیرکامپوننت‌ها: Alert، Card، Icon، Badge، EmptyState.
+ * اثر جانبی: ناوبری (navigate)؛ دسترسی به DOM.
+ * خروجی: JSX.
+ */
 export default function CalendarPage() {
   const { storeId, scheduled, planned } = useCampaigns();
   const navigate = useNavigate();

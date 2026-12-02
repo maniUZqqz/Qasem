@@ -1,3 +1,11 @@
+/**
+ * «روی چه دستگاهی اجرا شد؟» (GPU/CPU و علتِ آن) برای کارهای پردازشی.
+ * نمادهای اصلی: hasDevice()، DeviceChip()، default DeviceInfo().
+ * وابسته به: components/ui.tsx، features/tools/compute/selftest/model.ts،
+ * features/tools/compute/queue/model.ts.
+ * استفاده می‌شود در: features/tools/compute/queue/index.tsx.
+ */
+
 import { Badge, fa } from "../../../../components/ui";
 import { DEVICE_FA, deviceTone, mbText } from "../selftest/model";
 import type { GpuSummary, QueueJob } from "./model";
@@ -22,6 +30,11 @@ export function DeviceChip({ job }: { job: QueueJob }) {
   );
 }
 
+/**
+ * کامپوننت React «Spark»: spark.
+ * ورودی‌ها (props): series.
+ * خروجی: JSX.
+ */
 function Spark({ series }: { series: NonNullable<GpuSummary["series"]> }) {
   const pts = series.filter((p) => p[1] !== null && p[1] !== undefined);
   if (pts.length < 2) return null;

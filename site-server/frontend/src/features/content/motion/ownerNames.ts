@@ -1,9 +1,22 @@
 /**
+ * نام‌هایی که مالک برای سبک‌های موشن نوشته ⇒ شناسهٔ سبک (`ownerLabel`، `styleMatches`).
+ * نمادهای اصلی: OWNER_NAMES، ownerLabel()، styleMatches().
+ * وابسته به: features/content/motion/api.ts.
+ * استفاده می‌شود در: features/content/motion/StyleGallery.tsx،
+ * frontend/tests/motion-owner-names.test.ts، frontend/tests/motion-style-editor.test.ts.
+ */
+
+/**
  * نام‌هایی که مالک در فهرستِ سبک‌های موشن نوشته (انگلیسی و فارسی) ⇒ شناسهٔ سبک. جست‌وجو با همین نام‌ها هم سبک را پیدا می‌کند؛
  * برای «Disney»، «Cartoon Network»، «Photorealistic CGI»، «Lego Style»، «Dan Koe Style» و … که نامِ کارتِ سبک چیزِ دیگری است.
  */
 import type { StyleDef } from "./api";
 
+/**
+ * ثابت «OWNER_NAMES»: names مالک.
+ * کلیدها: "pixel-art"، chalkboard، "glow-sketch"، "ps2-style"، "comic-art"، "flat-vector"،
+ * "dan-koe-style"، "cgi-motion"، "lego-bricks"، "zackd-inspired" و 43 مورد دیگر.
+ */
 export const OWNER_NAMES: Record<string, string[]> = {
   "pixel-art": ["Pixel Art", "پیکسل‌آرت"],
   chalkboard: ["ChalkBoard Style", "Chalkboard", "تخته"],
@@ -60,6 +73,11 @@ export const OWNER_NAMES: Record<string, string[]> = {
   vaporwave: ["Vaporwave", "وپرویو"],
 };
 
+/**
+ * تابع «norm»: norm.
+ * ورودی: s: string.
+ * خروجی: نتیجهٔ s.toLowerCase().replace().
+ */
 const norm = (s: string) => s.toLowerCase().replace(/[‌\-_\s]+/g, "");
 
 /** نامِ مالک برای یک سبک (اگر در نامِ انگلیسیِ کارت نیست) تا کنارِ نامِ کارت نشان داده شود. */

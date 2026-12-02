@@ -1,3 +1,11 @@
+/**
+ * تأییدِ قطعه‌های ساخته‌شده (ویدیو) پیش از ادامه و تغییرِ حالتِ کار (`/jobs/{id}/approve/`,
+ * `/mode/`).
+ * نمادهای اصلی: default SegmentApproval().
+ * وابسته به: api/client.ts، types.ts، components/BeforeAfter.tsx، components/ui.tsx.
+ * استفاده می‌شود در: features/content/VideoStudioPanel.tsx.
+ */
+
 import { useState } from "react";
 
 import { api, errorMessage } from "../api/client";
@@ -42,6 +50,15 @@ const VERDICT_LABEL: Record<string, { label: string; tone: "ok" | "warn" | "bad"
   REGENERATE: { label: "ضعیف", tone: "bad" },
 };
 
+/**
+ * کامپوننت React «SegmentApproval»: تأییدِ قطعه.
+ * ورودی‌ها (props): job، onResumed، onStopped.
+ * هوک‌ها: useState×6.
+ * زیرکامپوننت‌ها: Alert، Badge، BeforeAfter، Button.
+ * اثر جانبی: فراخوانی POST /jobs/{…}/approve/، PATCH /jobs/{…}/mode/، POST /jobs/{…}/regenerate/ و 1
+ * مورد دیگر.
+ * خروجی: JSX.
+ */
 export default function SegmentApproval({
   job,
   onResumed,
@@ -65,6 +82,11 @@ export default function SegmentApproval({
   const remaining = Math.max(0, total - done);
   const verdict = quality?.verdict ? VERDICT_LABEL[quality.verdict] : null;
 
+  /**
+   * تابع «approve»: تأیید.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /jobs/{…}/approve/؛ تغییر state: setBusy، setError.
+   */
   async function approve() {
     setBusy("approve");
     setError(null);
@@ -78,6 +100,12 @@ export default function SegmentApproval({
     }
   }
 
+  /**
+   * تابع «continueWithoutAsking»: continue asking without.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /jobs/{…}/mode/، POST /jobs/{…}/approve/؛ تغییر state: setBusy،
+   * setError.
+   */
   async function continueWithoutAsking() {
     setBusy("auto");
     setError(null);
@@ -92,6 +120,11 @@ export default function SegmentApproval({
     }
   }
 
+  /**
+   * تابع «regenerate»: regenerate.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /jobs/{…}/regenerate/؛ تغییر state: setBusy، setError، setAskingWhy.
+   */
   async function regenerate() {
     setBusy("regenerate");
     setError(null);
@@ -114,6 +147,11 @@ export default function SegmentApproval({
     }
   }
 
+  /**
+   * تابع «reject»: رد.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /jobs/{…}/reject/؛ تغییر state: setBusy، setError، setRefunded.
+   */
   async function reject() {
     setBusy("reject");
     setError(null);

@@ -1,3 +1,13 @@
+/**
+ * فهرستِ منوی پنل — تنها منبعِ حقیقتِ دسته‌ها و صفحه‌ها (کلیدها با backend/apps/panel/registry.py
+ * یکی است).
+ * نمادهای اصلی: type SectionKey، type PanelSection، type PanelPage، SECTIONS، DASHBOARD، PAGES،
+ * pageHref().
+ * وابسته به: components/Icon.tsx.
+ * استفاده می‌شود در: components/Layout.tsx، features/panel/notFound.ts، features/panel/tabTitle.ts،
+ * frontend/tests/domain-card.test.tsx و 1 فایل دیگر.
+ */
+
 import type { IconName } from "../../components/Icon";
 
 /**
@@ -26,6 +36,10 @@ export type SectionKey =
   | "admin"
   | "tools";
 
+/**
+ * نوع داده «PanelSection».
+ * فیلدها (5): key، title، storeScoped?، staffOnly?، menu?.
+ */
 export type PanelSection = {
   key: SectionKey;
   /** سرِ گروه در سایدبار — و کلیدِ ذخیره‌ی باز/بسته در localStorage «nav-groups». */
@@ -38,6 +52,10 @@ export type PanelSection = {
   menu?: false;
 };
 
+/**
+ * نوع داده «PanelPage».
+ * فیلدها (9): key، section، label، icon، to، end?، staffOnly?، menu?، external?.
+ */
 export type PanelPage = {
   key: string;
   section: SectionKey;
@@ -53,6 +71,9 @@ export type PanelPage = {
   external?: true;
 };
 
+/**
+ * ثابت «SECTIONS»: بخش — آرایه با 13 عنصر.
+ */
 export const SECTIONS: PanelSection[] = [
   { key: "home", title: "خانه", menu: false },
   { key: "store", title: "فروشگاه", storeScoped: true },
@@ -69,6 +90,10 @@ export const SECTIONS: PanelSection[] = [
   { key: "tools", title: "ابزارها", staffOnly: true },
 ];
 
+/**
+ * ثابت «DASHBOARD»: داشبورد.
+ * کلیدها: key، section، label، icon، to، end.
+ */
 export const DASHBOARD: PanelPage = {
   key: "dashboard",
   section: "home",
@@ -78,6 +103,9 @@ export const DASHBOARD: PanelPage = {
   end: true,
 };
 
+/**
+ * ثابت «PAGES»: صفحه — آرایه با 101 عنصر.
+ */
 export const PAGES: PanelPage[] = [
   DASHBOARD,
 

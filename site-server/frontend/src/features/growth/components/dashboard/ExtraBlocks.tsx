@@ -1,3 +1,10 @@
+/**
+ * بلوک‌های افزودهٔ داشبورد که ماژول‌های دیگر (`dashboard.extra.<name>`) می‌دهند.
+ * نمادهای اصلی: default ExtraBlocks().
+ * وابسته به: components/ui.tsx، features/growth/format.ts، features/growth/types.ts.
+ * استفاده می‌شود در: features/growth/pages/DashboardPage.tsx.
+ */
+
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -13,8 +20,18 @@ import type { Dashboard } from "../../types";
 
 type Block = Record<string, unknown> | undefined;
 
+/**
+ * تابع «n»: n.
+ * ورودی: value: unknown.
+ * خروجی: number.
+ */
 const n = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? value : 0);
 
+/**
+ * کامپوننت React «Row»: ردیف.
+ * ورودی‌ها (props): label، value، testId.
+ * خروجی: JSX.
+ */
 function Row({ label, value, testId }: { label: string; value: ReactNode; testId?: string }) {
   return (
     <div className="flex items-center justify-between gap-3 py-1.5 text-sm" data-testid={testId}>
@@ -26,6 +43,11 @@ function Row({ label, value, testId }: { label: string; value: ReactNode; testId
   );
 }
 
+/**
+ * کامپوننت React «Broken»: broken.
+ * بدونِ props.
+ * خروجی: JSX.
+ */
 function Broken() {
   return (
     <p className="text-sm" style={{ color: "var(--warn)" }}>
@@ -34,6 +56,12 @@ function Broken() {
   );
 }
 
+/**
+ * کامپوننت React «ExtractionCard»: کارتِ استخراج.
+ * ورودی‌ها (props): block.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Link، Broken، Row.
+ * خروجی: JSX.
+ */
 function ExtractionCard({ block }: { block: Block }) {
   const last = (block?.last_job ?? null) as Record<string, unknown> | null;
   return (
@@ -62,6 +90,12 @@ function ExtractionCard({ block }: { block: Block }) {
   );
 }
 
+/**
+ * کامپوننت React «OutreachCard»: کارتِ ارتباط‌گیری.
+ * ورودی‌ها (props): block.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Link، Broken، Row.
+ * خروجی: JSX.
+ */
 function OutreachCard({ block }: { block: Block }) {
   const cap = n(block?.daily_cap);
   return (
@@ -82,6 +116,12 @@ function OutreachCard({ block }: { block: Block }) {
   );
 }
 
+/**
+ * کامپوننت React «ComplianceCard»: compliance کارت.
+ * ورودی‌ها (props): block.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Link، Broken، Row، Badge.
+ * خروجی: JSX.
+ */
 function ComplianceCard({ block }: { block: Block }) {
   return (
     <Card>
@@ -106,7 +146,18 @@ function ComplianceCard({ block }: { block: Block }) {
   );
 }
 
+/**
+ * کامپوننت React «ExtraBlocks»: blocks اضافی.
+ * ورودی‌ها (props): extra.
+ * زیرکامپوننت‌ها: ExtractionCard، OutreachCard، ComplianceCard.
+ * خروجی: JSX.
+ */
 export default function ExtraBlocks({ extra }: { extra: Dashboard["extra"] }) {
+  /**
+   * تابع «has»: has.
+   * ورودی: key: string.
+   * خروجی: نتیجهٔ Object.prototype.hasOwnProper…().
+   */
   const has = (key: string) => Object.prototype.hasOwnProperty.call(extra ?? {}, key);
   if (!has("extraction") && !has("outreach") && !has("compliance")) return null;
   return (

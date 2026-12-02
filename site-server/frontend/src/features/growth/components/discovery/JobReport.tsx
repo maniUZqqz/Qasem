@@ -1,3 +1,11 @@
+/**
+ * گزارشِ ردیف‌به‌ردیفِ پایانِ یک ورودِ CSV.
+ * نمادهای اصلی: default JobReport().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/MetaContext.tsx، features/growth/types.ts و 5 فایل دیگر.
+ * استفاده می‌شود در: features/growth/components/discovery/JobPanel.tsx.
+ */
+
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -47,16 +55,32 @@ export default function JobReport({ job, onChanged }: { job: DiscoveryJob; onCha
 
   const decided = job.merged_count + job.skipped_count;
   const nothing = job.error_count === 0 && job.duplicate_count === 0 && decided === 0;
+  /**
+   * تابع «changeTab»: تبِ تغییر.
+   * ورودی: next: Tab.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setTab، setPage، setMessage.
+   */
   const changeTab = (next: Tab) => {
     setTab(next);
     setPage(1);
     setMessage(null);
   };
+  /**
+   * تابع «refresh»: تازه‌سازی.
+   * خروجی: بدون مقدار.
+   */
   const refresh = () => {
     rows.reload();
     onChanged();
   };
 
+  /**
+   * تابع «resolveRow»: تعیینِ ردیف.
+   * ورودی: action: "merge" | "skip"، row: JobRow، target?: number، overwrite?: string[].
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setRowBusy، setRowError، setOpenRow، setMessage.
+   */
   const resolveRow = async (action: "merge" | "skip", row: JobRow, target?: number, overwrite: string[] = []) => {
     setRowBusy(true);
     setRowError(null);
@@ -77,6 +101,12 @@ export default function JobReport({ job, onChanged }: { job: DiscoveryJob; onCha
     }
   };
 
+  /**
+   * تابع «resolveAll»: تعیینِ همه.
+   * ورودی: action: "merge" | "skip"، overwrite?: string[].
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBulkBusy، setBulkError، setBulkOpen، setSkipAllOpen و 1 مورد دیگر.
+   */
   const resolveAll = async (action: "merge" | "skip", overwrite: string[] = []) => {
     setBulkBusy(true);
     setBulkError(null);
@@ -104,6 +134,11 @@ export default function JobReport({ job, onChanged }: { job: DiscoveryJob; onCha
     }
   };
 
+  /**
+   * تابع «downloadErrors»: دانلودِ خطا.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setDownloadError.
+   */
   const downloadErrors = async () => {
     setDownloadError(null);
     try {

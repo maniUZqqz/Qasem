@@ -1,3 +1,11 @@
+/**
+ * «پیگیری‌ها»: یادآورهای گفتگوهای نیازمندِ پیگیری.
+ * نمادهای اصلی: default FollowUpsPage().
+ * وابسته به: api/client.ts، components/ui.tsx، features/inbox/api.ts، features/inbox/format.ts،
+ * features/inbox/InboxLayout.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -9,6 +17,13 @@ import { useInbox } from "./InboxLayout";
 
 const TONE: Record<string, "neutral" | "ok" | "warn" | "bad"> = { PENDING: "warn", SENT: "ok", CANCELLED: "neutral", FAILED: "bad" };
 
+/**
+ * کامپوننت React «FollowUpsPage»: صفحهٔ ups پیگیری.
+ * بدونِ props.
+ * هوک‌ها: useState×7، useCallback×1، useEffect×1؛ هوک‌های دیگر: useInbox.
+ * زیرکامپوننت‌ها: Select، ErrorBox، Spinner، Card، Badge، Link، Button.
+ * خروجی: JSX.
+ */
 export default function FollowUpsPage() {
   const { storeId, me } = useInbox();
   const [status, setStatus] = useState("PENDING");
@@ -19,6 +34,12 @@ export default function FollowUpsPage() {
   const [testTotal, setTestTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setRows، setTestTotal، setError.
+   * وابسته به: [storeId, status, kind, mine, tests].
+   */
   const load = useCallback(async () => {
     try {
       const params: Record<string, string> = {};

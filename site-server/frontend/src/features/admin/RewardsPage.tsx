@@ -1,3 +1,10 @@
+/**
+ * صفحهٔ پاداش‌ها و معرفی‌ها (`/marketing/rewards/`).
+ * نمادهای اصلی: default RewardsPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -49,8 +56,21 @@ const TONE: Record<string, "warn" | "info" | "ok" | "neutral"> = {
   VOID: "neutral",
 };
 
+/**
+ * تابع «when»: when.
+ * ورودی: iso: string.
+ * خروجی: نتیجهٔ new Date(iso).toLocaleDateStr…().
+ */
 const when = (iso: string) => new Date(iso).toLocaleDateString("fa-IR");
 
+/**
+ * کامپوننت React «RewardsPage»: صفحهٔ rewards.
+ * بدونِ props.
+ * هوک‌ها: useState×5، useCallback×1، useEffect×1.
+ * زیرکامپوننت‌ها: ErrorBox، Alert، Spinner، Card، EmptyState، Table، Badge، Button و 1 مورد دیگر.
+ * اثر جانبی: فراخوانی GET /marketing/rewards/?state={…}، POST /marketing/rewards/.
+ * خروجی: JSX.
+ */
 export default function RewardsPage() {
   const [state, setState] = useState<string>("PENDING");
   const [rows, setRows] = useState<Reward[] | null>(null);
@@ -58,6 +78,12 @@ export default function RewardsPage() {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /marketing/rewards/?state={…}؛ تغییر state: setRows، setTotal، setError.
+   * وابسته به: [state].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get<{ rewards: Reward[]; total_toman: number }>(
@@ -75,6 +101,12 @@ export default function RewardsPage() {
     void load();
   }, [load]);
 
+  /**
+   * تابع «act»: act.
+   * ورودی: id: number، action: "approve" | "pay" | "void".
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /marketing/rewards/؛ تغییر state: setBusyId، setError.
+   */
   const act = async (id: number, action: "approve" | "pay" | "void") => {
     if (action === "pay" && !window.confirm("تأیید می‌کنید که این مبلغ واقعاً پرداخت شده؟")) {
       return;

@@ -1,3 +1,11 @@
+/**
+ * زبانهٔ «استخراج» لید: اجرای استخراج‌گر روی سایتِ خودِ لید و نمایشِ یافته‌ها با مدرک و اطمینان.
+ * نمادهای اصلی: default ExtractionTab().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/format.ts، features/growth/types.ts و 3 فایل دیگر.
+ * استفاده می‌شود در: features/growth/pages/LeadDetailPage.tsx.
+ */
+
 import { useState } from "react";
 
 import Icon from "../../../../components/Icon";
@@ -10,8 +18,20 @@ import ExtractionProgress from "./ExtractionProgress";
 import { FIELD_LABEL, PAGE_KIND_LABEL, REASON_LABEL, ROBOTS_LABEL, startExtraction } from "./api";
 
 const ltr = { direction: "ltr", textAlign: "left", unicodeBidi: "plaintext" } as const;
+
+/**
+ * تابع «runTone»: اجرایِ لحن.
+ * ورودی: s: string.
+ * خروجی: string.
+ */
 const runTone = (s: string) => (s === "done" ? "ok" : s === "failed" ? "bad" : s === "skipped" ? "neutral" : "brand");
 
+/**
+ * کامپوننت React «RunCard»: اجرایِ کارت.
+ * ورودی‌ها (props): run.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 function RunCard({ run }: { run: ExtractionRunInfo }) {
   return (
     <div className="space-y-3" data-testid="extract-run" data-run-id={run.id}>
@@ -137,6 +157,11 @@ export default function ExtractionTab({ lead, onChanged }: { lead: LeadDetail; o
   const [force, setForce] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * تابع «start»: شروع.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setStarting، setError، setJobId.
+   */
   const start = async () => {
     setStarting(true);
     setError(null);

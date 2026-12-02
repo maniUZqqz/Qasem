@@ -1,3 +1,12 @@
+/**
+ * صحنهٔ نمایشِ ادیتورِ حرفه‌ای: بومِ WebGL، ابزارها و رویدادهای ماوس/لمس (فایلِ بزرگ).
+ * نمادهای اصلی: type StageApi، frameInputOf()، default Stage().
+ * وابسته به: features/content/photo/api.ts، features/content/photo/manual/model.ts،
+ * features/content/photo/manual/Viewport.tsx، features/content/photo/pro/frame.ts،
+ * features/content/photo/pro/geo.ts و 10 فایل دیگر.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Asset } from "../api";
@@ -19,6 +28,10 @@ import {
   AdjustLayer, Layer, ProState, Pt2, Quad, RetouchLayer, Stroke, isPaintLayer, makeAdjust, makeRedeye, makeRetouch, makeText,
 } from "./types";
 
+/**
+ * نوع داده «StageApi».
+ * فیلدها (9): engine، geo، frame، smartWindow، warpToCanvas، redraw، layerSize، thumbnail، readFull.
+ */
 export type StageApi = {
   engine: ProEngine;
   /** نمای فعلی: در حالتِ «بوم» بومِ نهایی (Wo/Ho = اندازهٔ واقعیِ بوم)، در حالتِ «عکس» (ابزارهای هندسه) خودِ عکس */
@@ -35,6 +48,11 @@ export type StageApi = {
   readFull: () => { data: Uint8ClampedArray; w: number; h: number } | null;
 };
 
+/**
+ * ورودی‌های (props) کامپوننت «SNAP_PX».
+ * فیلدها (40): src، origW، origH، hasAlpha?، state، hist، tool، opts، setOpts، activeId،
+ * setActiveId، masks و 28 مورد دیگر.
+ */
 type Props = {
   src: string;
   origW: number;
@@ -113,6 +131,11 @@ const SEL_TOOLS = new Set<ToolId>(["marquee", "ellipse", "lasso", "subject", "ge
 const CURSOR_TOOLS = new Set<ToolId>(["brush", "clone", "heal", "liquify", "genfill", "redeye", "paint", "pencil", "eraser", "history", "blur", "sharpen", "smudge", "dodge", "burn", "sponge"]);
 const CROSS_TOOLS = ["brush", "clone", "heal", "spot", "gradient", "marquee", "ellipse", "lasso", "wb", "subject", "text", "pen", "redeye", "liquify", "genfill", "paint", "pencil", "eraser", "bucket", "history", "picker", "blur", "sharpen", "smudge", "dodge", "burn", "sponge"];
 
+/**
+ * تابع «rad»: شعاع.
+ * ورودی: d: number.
+ * خروجی: number.
+ */
 const rad = (d: number) => (d * Math.PI) / 180;
 
 /** مختصات لایه ⇐ ۴ گوشه در سندِ نرمال (۰..۱) */
@@ -131,6 +154,11 @@ function corners(l: Layer, size: { w: number; h: number }, Wo: number, Ho: numbe
   return out;
 }
 
+/**
+ * تابع «lineIntersectionPoint»: نقطهٔ intersection خط.
+ * ورودی: p: Pt2، c: Pt2[].
+ * خروجی: boolean.
+ */
 const lineIntersectionPoint = (p: Pt2, c: Pt2[]) => {
   // p داخلِ چهارضلعیِ محدبِ c؟
   let sign = 0;
@@ -151,6 +179,16 @@ export const frameInputOf = (s: ProState): FrameInput => ({
   turn: s.turn, straighten: s.straighten, flipH: s.flipH, flipV: s.flipV, crop: s.crop, persp: s.persp, tools: s.tools,
 });
 
+/**
+ * کامپوننت React «Stage»: مرحله.
+ * ورودی‌ها (props): src، origW، origH، hasAlpha?، state، hist، tool، opts، setOpts، activeId و 30
+ * مورد دیگر.
+ * هوک‌ها: useRef×19، useState×14، useEffect×13، useCallback×1، useMemo×3.
+ * زیرکامپوننت‌ها: GridLines.
+ * اثر جانبی: ثبت شنونده (addEventListener)؛ حذف شنونده؛ زمان‌بندی (setTimeout)؛ زمان‌بندی
+ * (requestAnimationFrame)؛ ساختن ResizeObserver؛ کار با canvas.
+ * خروجی: JSX.
+ */
 export default function Stage(p: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -205,9 +243,19 @@ export default function Stage(p: Props) {
       if (eng) eng.ok = false;
       setGlLost(true);
     };
+    /**
+     * رویدادگردان «onRestored»: رویدادِ restored.
+     * خروجی: نتیجهٔ setEngineKey().
+     * اثر جانبی: تغییر state: setEngineKey.
+     */
     const onRestored = () => setEngineKey((k) => k + 1);
     cv.addEventListener("webglcontextlost", onLost);
     cv.addEventListener("webglcontextrestored", onRestored);
+    /**
+     * تابع «teardown»: teardown.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: حذف شنونده.
+     */
     const teardown = () => {
       cv.removeEventListener("webglcontextlost", onLost);
       cv.removeEventListener("webglcontextrestored", onRestored);
@@ -275,6 +323,12 @@ export default function Stage(p: Props) {
     setEngineKey((k) => k + 1);
   };
 
+  /**
+   * تابعِ پایدار (useCallback) «schedule»: زمان‌بندی.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: زمان‌بندی (requestAnimationFrame).
+   * وابسته به: [].
+   */
   const schedule = useCallback(() => {
     if (raf.current) return;
     raf.current = requestAnimationFrame(() => {
@@ -290,6 +344,12 @@ export default function Stage(p: Props) {
     if (!eng) return;
     let stop = false;
     setLoadErr(null);
+    /**
+     * تابع «apply»: اعمال.
+     * ورودی: img: HTMLImageElement.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setReady، setGlLost، setGlWaited.
+     */
     const apply = (img: HTMLImageElement) => {
       if (stop || !eng.ok) return; // بافت در این فاصله دوباره رفت ⇒ پس از بازگشت، افکت از نو اجرا می‌شود
       eng.setBase(img, PW, PH, WORK_MAX, !!p.hasAlpha);
@@ -443,6 +503,10 @@ export default function Stage(p: Props) {
   }, [Math.round(geo.s * 100)]);
 
   // ───────────────────────── رندر و نمایش
+  /**
+   * تابع «frame»: فریم.
+   * خروجی: بدون مقدار.
+   */
   const frame = () => {
     const eng = engineRef.current;
     const cv = canvas.current;
@@ -506,6 +570,11 @@ export default function Stage(p: Props) {
 
   // ───────────────────────── ورودی‌ها
   useEffect(() => {
+    /**
+     * تابع «down»: down.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const down = (e: KeyboardEvent) => {
       const t = e.target;
       if (e.code === "Space" && !(t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement)) {
@@ -513,6 +582,11 @@ export default function Stage(p: Props) {
         if (wrap.current) wrap.current.style.cursor = "grab";
       }
     };
+    /**
+     * تابع «up»: up.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const up = (e: KeyboardEvent) => {
       if (e.code === "Space") {
         spaceDown.current = false;
@@ -527,13 +601,33 @@ export default function Stage(p: Props) {
     };
   }, []);
 
+  /**
+   * تابع «local»: local.
+   * ورودی: e: { clientX: number; clientY: numbe….
+   * خروجی: [number, number].
+   */
   const local = (e: { clientX: number; clientY: number }): [number, number] => {
     const r = wrap.current!.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top];
   };
+  /**
+   * تابع «docPt»: نقطهٔ سند.
+   * ورودی: sx: number، sy: number.
+   * خروجی: Pt2.
+   */
   const docPt = (sx: number, sy: number): Pt2 => geoRef.current!.toDoc(sx, sy);
+  /**
+   * تابع «eng»: eng.
+   * خروجی: مقدارِ engineRef.current.
+   */
   const eng = () => engineRef.current;
 
+  /**
+   * رویدادگردان «onWheel»: رویدادِ چرخ.
+   * ورودی: e: React.WheelEvent.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setView.
+   */
   const onWheel = (e: React.WheelEvent) => {
     const [mx, my] = local(e);
     const g = geoRef.current!;
@@ -545,8 +639,23 @@ export default function Stage(p: Props) {
     });
   };
 
+  /**
+   * تابع «layerById»: لایه بر اساس شناسه.
+   * ورودی: id: string.
+   * خروجی: نتیجهٔ stateRef.current.layers.find() یا null.
+   */
   const layerById = (id: string) => stateRef.current.layers.find((l) => l.id === id) ?? null;
+  /**
+   * تابع «patchLayer»: لایهٔ اصلاح.
+   * ورودی: id: string، patch: Partial<Layer>، commit?: string.
+   * خروجی: بدون مقدار.
+   */
   const patchLayer = (id: string, patch: Partial<Layer>, commit?: string) => {
+    /**
+     * تابع «f»: f.
+     * ورودی: s: ProState.
+     * خروجی: ProState.
+     */
     const f = (s: ProState): ProState => ({ ...s, layers: s.layers.map((l) => (l.id === id ? ({ ...l, ...patch } as Layer) : l)) });
     if (commit) p.hist.apply(commit, f);
     else p.hist.live(f);
@@ -573,6 +682,11 @@ export default function Stage(p: Props) {
     return null;
   };
 
+  /**
+   * تابع «effLocked»: locked جلوه.
+   * ورودی: l: Layer.
+   * خروجی: نتیجهٔ effectivelyLocked().
+   */
   const effLocked = (l: Layer) => effectivelyLocked(stateRef.current.layers, l);
 
   /** کادرِ محیطیِ لایه‌های دیدنیِ یک گروه (فضای سندِ نرمال) برای کادرِ خط‌چین و چسبیدن به خط‌های راهنما */
@@ -618,6 +732,11 @@ export default function Stage(p: Props) {
     return [dx + ox, dy + oy];
   };
 
+  /**
+   * رویدادگردان «handlePoints»: رویدادِ نقطه.
+   * ورودی: l: Layer.
+   * خروجی: null یا شیء {scr, topMid, botMid, rotH, cen, left, right}.
+   */
   const handlePoints = (l: Layer) => {
     const e = eng();
     const g = geoRef.current;
@@ -627,6 +746,11 @@ export default function Stage(p: Props) {
     const c = corners(l, sz, Wo, Ho);
     if (c.length !== 4) return null;
     const scr = c.map((q) => g.toScreen(q[0], q[1]));
+    /**
+     * تابع «mid»: mid.
+     * ورودی: a: [number, number]، b: [number, number].
+     * خروجی: [number, number].
+     */
     const mid = (a: [number, number], b: [number, number]): [number, number] => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     const topMid = mid(scr[0], scr[1]);
     const botMid = mid(scr[2], scr[3]);
@@ -639,6 +763,12 @@ export default function Stage(p: Props) {
     return { scr, topMid, botMid, rotH, cen, left: mid(scr[0], scr[3]), right: mid(scr[1], scr[2]) };
   };
 
+  /**
+   * تابع «snapMove»: چسباندنِ جابه‌جایی.
+   * ورودی: l: Layer، cx: number، cy: number.
+   * خروجی: [number, number].
+   * اثر جانبی: تغییر state: setGuides.
+   */
   const snapMove = (l: Layer, cx: number, cy: number): [number, number] => {
     const e = eng();
     const g = geoRef.current;
@@ -667,6 +797,11 @@ export default function Stage(p: Props) {
   };
 
   // ───────────────────────── مداد و ماسک
+  /**
+   * تابع «ensureMask»: اطمینان ازِ ماسک.
+   * ورودی: id: string.
+   * خروجی: string | null.
+   */
   const ensureMask = (id: string): string | null => {
     const l = layerById(id);
     if (!l) return null;
@@ -685,6 +820,12 @@ export default function Stage(p: Props) {
     return mid;
   };
 
+  /**
+   * تابع «stampTo»: stamp to.
+   * ورودی: mid: string، a: [number, number]، b: [number, number]، white: boolean.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: کار با canvas.
+   */
   const stampTo = (mid: string, a: [number, number], b: [number, number], white: boolean) => {
     const e = p.masks.get(mid);
     if (!e) return;
@@ -698,6 +839,11 @@ export default function Stage(p: Props) {
   };
 
   // ───────────────────────── اشاره‌گر
+  /**
+   * تابع «beginDrag»: begin کشیدن.
+   * ورودی: e: React.PointerEvent، d: Drag.
+   * خروجی: بدون مقدار.
+   */
   const beginDrag = (e: React.PointerEvent, d: Drag) => {
     drag.current = d;
     (wrap.current as Element).setPointerCapture?.(e.pointerId);
@@ -772,11 +918,22 @@ export default function Stage(p: Props) {
     schedule();
   };
 
+  /**
+   * تابع «penNear»: نزدیکِ قلم.
+   * ورودی: q: Pt2، sx: number، sy: number، rad: number.
+   * خروجی: boolean.
+   */
   const penNear = (q: Pt2, sx: number, sy: number, rad: number) => {
     const s = geoRef.current!.toScreen(q[0], q[1]);
     return Math.hypot(s[0] - sx, s[1] - sy) <= rad;
   };
 
+  /**
+   * رویدادگردان «onPointerDown»: رویدادِ pointer down.
+   * ورودی: e: React.PointerEvent.
+   * خروجی: نتیجهٔ p.onStatus() یا بدون مقدار.
+   * اثر جانبی: تغییر state: setCloneSrc؛ زمان‌بندی (setInterval).
+   */
   const onPointerDown = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest("[data-nodrag]")) return;
     const [sx, sy] = local(e);
@@ -802,6 +959,11 @@ export default function Stage(p: Props) {
         if (act && act.visible && !effLocked(act)) {
           const hp = handlePoints(act);
           if (hp) {
+            /**
+             * تابع «near»: نزدیک.
+             * ورودی: q: [number, number].
+             * خروجی: boolean.
+             */
             const near = (q: [number, number]) => Math.hypot(q[0] - sx, q[1] - sy) < 12;
             if (near(hp.rotH)) {
               const a0 = Math.atan2((pt[1] - (act as { cy: number }).cy) * (Ho / Wo), pt[0] - (act as { cx: number }).cx);
@@ -1154,6 +1316,11 @@ export default function Stage(p: Props) {
   const gradHandleHit = (l: Layer, sx: number, sy: number, begin: (e: React.PointerEvent, d: Drag) => void, e: React.PointerEvent): boolean => {
     const g = geoRef.current!;
     if (!l.mask) return false;
+    /**
+     * تابع «near»: نزدیک.
+     * ورودی: q: Pt2.
+     * خروجی: boolean.
+     */
     const near = (q: Pt2) => {
       const s = g.toScreen(q[0], q[1]);
       return Math.hypot(s[0] - sx, s[1] - sy) < 13;
@@ -1168,6 +1335,12 @@ export default function Stage(p: Props) {
     return false;
   };
 
+  /**
+   * رویدادگردان «onPointerMove»: رویدادِ pointer جابه‌جایی.
+   * ورودی: e: React.PointerEvent.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setCursor، setView، setSplit.
+   */
   const onPointerMove = (e: React.PointerEvent) => {
     const [sx, sy] = local(e);
     const g = geoRef.current!;
@@ -1194,6 +1367,11 @@ export default function Stage(p: Props) {
       }
       case "cropnew": {
         const [tx, ty] = g.screenToT(sx, sy);
+        /**
+         * تابع «c01»: c01.
+         * ورودی: v: number.
+         * خروجی: نتیجهٔ Math.max().
+         */
         const c01 = (v: number) => Math.max(0, Math.min(1, v));
         let x2 = c01(tx / g.Wt);
         let y2 = c01(ty / g.Ht);
@@ -1411,6 +1589,11 @@ export default function Stage(p: Props) {
     }
   };
 
+  /**
+   * تابع «updateSelection»: به‌روزرسانیِ انتخاب.
+   * ورودی: d: Extract<Drag, { k: "sel" }>، square: boolean.
+   * خروجی: بدون مقدار.
+   */
   const updateSelection = (d: Extract<Drag, { k: "sel" }>, square: boolean) => {
     const sel = p.selection;
     const W = sel.w;
@@ -1436,6 +1619,11 @@ export default function Stage(p: Props) {
     schedule();
   };
 
+  /**
+   * رویدادگردان «onPointerUp»: رویدادِ pointer up.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setGuides.
+   */
   const onPointerUp = () => {
     const d = drag.current;
     drag.current = null;
@@ -1521,11 +1709,21 @@ export default function Stage(p: Props) {
   };
 
   // ───────────────────────── دستگیره‌های DOM (برش و پرسپکتیو)
+  /**
+   * تابع «beginCrop»: begin برش.
+   * ورودی: e: React.PointerEvent، handle: Handle.
+   * خروجی: بدون مقدار.
+   */
   const beginCrop = (e: React.PointerEvent, handle: Handle) => {
     e.stopPropagation();
     const [sx, sy] = local(e);
     beginDrag(e, { k: "crop", handle, sx, sy, rect: { ...p.state.crop } });
   };
+  /**
+   * تابع «beginQuad»: begin چهارضلعی.
+   * ورودی: e: React.PointerEvent، corner: keyof Quad.
+   * خروجی: بدون مقدار.
+   */
   const beginQuad = (e: React.PointerEvent, corner: keyof Quad) => {
     e.stopPropagation();
     beginDrag(e, { k: "quad", corner });
@@ -1546,6 +1744,11 @@ export default function Stage(p: Props) {
   const grid = p.opts.grid !== "off" || p.tool === "straighten";
   const gridKind = p.tool === "straighten" ? "fine" : p.opts.grid;
   const q = p.state.persp ?? { tl: [0, 0], tr: [1, 0], br: [1, 1], bl: [0, 1] } as Quad;
+  /**
+   * تابع «sc»: sc.
+   * ورودی: pt: Pt2.
+   * خروجی: نتیجهٔ geo.toScreen().
+   */
   const sc = (pt: Pt2) => geo.toScreen(pt[0], pt[1]);
   const gm = act?.mask && (act.mask.type === "linear" || act.mask.type === "radial") && (p.tool === "move" || p.tool === "gradient") ? act.mask : null;
 
@@ -1689,11 +1892,26 @@ export default function Stage(p: Props) {
   );
 }
 
+/**
+ * کامپوننت React «GridLines»: خطِ شبکه.
+ * ورودی‌ها (props): kind، fr.
+ * خروجی: JSX.
+ */
 function GridLines({ kind, fr }: { kind: string; fr: { x0: number; y0: number; x1: number; y1: number } }) {
   const w = fr.x1 - fr.x0;
   const h = fr.y1 - fr.y0;
   const lines: [number, number, number, number][] = [];
+  /**
+   * تابع «v»: v.
+   * ورودی: f: number.
+   * خروجی: نتیجهٔ lines.push().
+   */
   const v = (f: number) => lines.push([fr.x0 + w * f, fr.y0, fr.x0 + w * f, fr.y1]);
+  /**
+   * تابع «hz»: hz.
+   * ورودی: f: number.
+   * خروجی: نتیجهٔ lines.push().
+   */
   const hz = (f: number) => lines.push([fr.x0, fr.y0 + h * f, fr.x1, fr.y0 + h * f]);
   if (kind === "thirds") [1 / 3, 2 / 3].forEach((f) => { v(f); hz(f); });
   else if (kind === "golden") [0.382, 0.618].forEach((f) => { v(f); hz(f); });
@@ -1702,6 +1920,12 @@ function GridLines({ kind, fr }: { kind: string; fr: { x0: number; y0: number; x
   return <g>{lines.map((l, i) => <line key={i} className="pv-gridline" x1={l[0]} y1={l[1]} x2={l[2]} y2={l[3]} />)}</g>;
 }
 
+/**
+ * تابع «cloneCanvas»: کلونِ بوم.
+ * ورودی: c: HTMLCanvasElement.
+ * خروجی: HTMLCanvasElement.
+ * اثر جانبی: دسترسی به DOM؛ کار با canvas.
+ */
 function cloneCanvas(c: HTMLCanvasElement): HTMLCanvasElement {
   const n = document.createElement("canvas");
   n.width = c.width;
@@ -1710,6 +1934,11 @@ function cloneCanvas(c: HTMLCanvasElement): HTMLCanvasElement {
   return n;
 }
 
+/**
+ * تابع «histogram»: histogram.
+ * ورودی: data: Uint8ClampedArray.
+ * خروجی: شیء {r, g, b, l, clipLo, clipHi}.
+ */
 function histogram(data: Uint8ClampedArray) {
   const r = new Uint32Array(256);
   const g = new Uint32Array(256);

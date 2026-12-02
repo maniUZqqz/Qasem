@@ -1,8 +1,20 @@
+/**
+ * «جستجوی ابزار» (Ctrl+K) با نام فارسی/انگلیسی.
+ * نمادهای اصلی: pushRecent()، default CommandPalette().
+ * وابسته به: features/content/photo/pro/menu/registry.ts، ./menu.css.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MENUS, searchCommands, type Command, type Host } from "./registry";
 import "./menu.css";
 
 const RECENT_KEY = "nm.photo.recent";
+
+/**
+ * تابع «readRecent»: خواندنِ اخیر.
+ * خروجی: string[].
+ */
 const readRecent = (): string[] => {
   try {
     const v = JSON.parse(window.localStorage.getItem(RECENT_KEY) || "[]");
@@ -11,6 +23,12 @@ const readRecent = (): string[] => {
     return [];
   }
 };
+
+/**
+ * تابع «pushRecent»: افزودنِ اخیر.
+ * ورودی: id: string.
+ * خروجی: بدون مقدار.
+ */
 export const pushRecent = (id: string) => {
   try {
     const r = [id, ...readRecent().filter((x) => x !== id)].slice(0, 8);
@@ -47,12 +65,23 @@ export default function CommandPalette({ cmds, host, run, onClose }: { cmds: Com
     listRef.current?.querySelector<HTMLElement>(`[data-i="${cur}"]`)?.scrollIntoView({ block: "nearest" });
   }, [cur]);
 
+  /**
+   * تابع «go»: go.
+   * ورودی: c: Command، reason: string | null.
+   * خروجی: بدون مقدار.
+   */
   const go = (c: Command, reason: string | null) => {
     if (reason) return;
     onClose();
     run(c);
   };
 
+  /**
+   * رویدادگردان «onKey»: رویدادِ کلید.
+   * ورودی: e: React.KeyboardEvent.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setCur.
+   */
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
       e.preventDefault();

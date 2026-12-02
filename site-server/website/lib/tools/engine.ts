@@ -1,4 +1,12 @@
 /**
+ * موتورِ ابزارهای رایگان؛ کاملاً در مرورگر (بدونِ مدل) — `generateCaption`، بیو و …
+ * نمادهای اصلی: type ToneKey، type CaptionInput، type CaptionOutput، generateCaption()، type
+ * BioInput، generateBios()، type CalendarInput، type CalendarDay، ….
+ * وابسته به: lib/i18n.ts.
+ * استفاده می‌شود در: components/tools/ToolRunner.tsx.
+ */
+
+/**
  * Free tool engines.
  *
  * These run entirely in the visitor's browser. No model call, no server round
@@ -21,10 +29,18 @@
  */
 import type { Locale } from "../i18n";
 
+/**
+ * نوع «ToneKey»: یکی از "friendly"، "professional"، "playful"، "calm".
+ */
 export type ToneKey = "friendly" | "professional" | "playful" | "calm";
 
 /* ------------------------------------------------------------------ shared */
 
+/**
+ * تابع «pick»: انتخاب.
+ * ورودی: list: readonly T[]، seed: number.
+ * خروجی: T.
+ */
 function pick<T>(list: readonly T[], seed: number): T {
   // Math.abs, because a signed shift on a large seed goes negative, and a
   // negative modulo indexes past the start of the array -> undefined.
@@ -39,12 +55,21 @@ function seedOf(text: string): number {
   return h;
 }
 
+/**
+ * تابع «clean»: پاک‌سازی.
+ * ورودی: s: string.
+ * خروجی: string.
+ */
 function clean(s: string): string {
   return s.trim().replace(/\s+/g, " ");
 }
 
 /* ------------------------------------------------- 1. caption generator */
 
+/**
+ * نوع داده «CaptionInput».
+ * فیلدها (5): product، audience، benefit، tone، cta.
+ */
 export type CaptionInput = {
   product: string;
   audience: string;
@@ -53,6 +78,10 @@ export type CaptionInput = {
   cta: string;
 };
 
+/**
+ * نوع داده «CaptionOutput».
+ * فیلدها (4): short، medium، long، hashtags.
+ */
 export type CaptionOutput = {
   short: string;
   medium: string;
@@ -80,6 +109,11 @@ const BRIDGES: Record<Locale, readonly string[]> = {
   en: ["For", "Made for", "Built for"],
 };
 
+/**
+ * تابع «generateCaption»: تولیدِ زیرنویس.
+ * ورودی: input: CaptionInput، locale: Locale.
+ * خروجی: CaptionOutput.
+ */
 export function generateCaption(input: CaptionInput, locale: Locale): CaptionOutput {
   const product = clean(input.product) || (locale === "fa" ? "محصول شما" : "your product");
   const audience = clean(input.audience);
@@ -150,6 +184,11 @@ export function generateCaption(input: CaptionInput, locale: Locale): CaptionOut
   return { short, medium, long, hashtags: hashtagsFor(product, audience, "en") };
 }
 
+/**
+ * تابع «hashtagsFor»: for hashtags.
+ * ورودی: product: string، audience: string، locale: Locale.
+ * خروجی: string[].
+ */
 function hashtagsFor(product: string, audience: string, locale: Locale): string[] {
   const base =
     locale === "fa"
@@ -166,6 +205,10 @@ function hashtagsFor(product: string, audience: string, locale: Locale): string[
 
 /* ----------------------------------------------------- 2. bio generator */
 
+/**
+ * نوع داده «BioInput».
+ * فیلدها (4): business، offer، city، cta.
+ */
 export type BioInput = {
   business: string;
   offer: string;
@@ -173,6 +216,11 @@ export type BioInput = {
   cta: string;
 };
 
+/**
+ * تابع «generateBios»: تولیدِ bios.
+ * ورودی: input: BioInput، locale: Locale.
+ * خروجی: string[].
+ */
 export function generateBios(input: BioInput, locale: Locale): string[] {
   const business = clean(input.business) || (locale === "fa" ? "کسب‌وکار شما" : "Your business");
   const offer = clean(input.offer);
@@ -236,6 +284,11 @@ const POST_TYPES: Record<Locale, readonly PostType[]> = {
   ],
 };
 
+/**
+ * تابع «generateCalendar»: تولیدِ تقویم.
+ * ورودی: input: CalendarInput، locale: Locale.
+ * خروجی: CalendarDay[].
+ */
 export function generateCalendar(input: CalendarInput, locale: Locale): CalendarDay[] {
   const perWeek = Math.min(Math.max(input.postsPerWeek || 3, 1), 7);
   const weeks = Math.min(Math.max(input.weeks || 4, 1), 8);

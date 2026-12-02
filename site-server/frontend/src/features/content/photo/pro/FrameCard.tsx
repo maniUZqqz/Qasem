@@ -1,3 +1,11 @@
+/**
+ * کارتِ «قابِ مربعِ فروشگاه (سفید)»: مربعِ ۲۰۰۰ با زمینهٔ سفید و حاشیه (`STORE_FRAME`).
+ * نمادهای اصلی: STORE_FRAME، default FrameCard().
+ * وابسته به: components/ui.tsx، features/content/photo/api.ts، features/content/photo/pro/frame.ts،
+ * features/content/photo/pro/panelTypes.ts، features/content/photo/pro/types.ts.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { Select, fa } from "../../../../components/ui";
 import type { Params, Tool } from "../api";
 import { CF_DEFAULT, CropFormat, FrameSpec, cropFormatOpParams, normalizeCropFormat } from "./frame";
@@ -19,8 +27,17 @@ const FALLBACK_FORMATS: [string, string][] = [
 const FOCUS: [string, string][] = [["smart", "خودکار"], ["center", "وسط"], ["top", "بالا"], ["bottom", "پایین"], ["left", "چپ"], ["right", "راست"]];
 const FILL: [string, string][] = [["blur", "محوِ خودِ عکس"], ["white", "سفید"], ["black", "سیاه"], ["color", "رنگِ دلخواه"], ["transparent", "شفاف"]];
 
+/**
+ * تابع «chip»: چیپ.
+ * ورودی: on: boolean.
+ * خروجی: string.
+ */
 const chip = (on: boolean) => `ws-chip ${on ? "is-on" : ""}`;
 
+/**
+ * ورودی‌های (props) کامپوننت «STORE_FRAME».
+ * فیلدها (5): state، hist، tool?، spec، photoSize.
+ */
 type Props = {
   state: ProState;
   hist: Hist;
@@ -43,6 +60,11 @@ export default function FrameCard({ state, hist, tool, spec, photoSize }: Props)
   // جای دستیِ دوربین (view) با عوض‌شدنِ قالب/روش/«جای کالا» پاک می‌شود؛ با عوض‌شدنِ اندازه/حاشیه/زمینه می‌ماند (keepView)
   const make = (patch: Partial<CropFormat>, keepView = false): Params =>
     cropFormatOpParams(normalizeCropFormat({ ...(cf ?? CF_DEFAULT), ...patch, window: [], view: patch.view ?? (keepView ? cf?.view ?? [] : []) }));
+  /**
+   * تابع «setTools»: تنظیمِ ابزار.
+   * ورودی: label: string، params: Params | null، extra?: (s: ProState) => ProState.
+   * خروجی: نتیجهٔ hist.apply().
+   */
   const setTools = (label: string, params: Params | null, extra?: (s: ProState) => ProState) =>
     hist.apply(label, (s) => {
       const t = { ...s.tools };
@@ -51,9 +73,26 @@ export default function FrameCard({ state, hist, tool, spec, photoSize }: Props)
       else delete t.crop_format;
       return extra ? extra({ ...s, tools: t }) : { ...s, tools: t };
     });
+  /**
+   * تابع «live»: زنده.
+   * ورودی: params: Params.
+   * خروجی: نتیجهٔ hist.live().
+   */
   const live = (params: Params) => hist.live((s) => ({ ...s, tools: { ...s.tools, crop_format: params } }));
 
+  /**
+   * تابع «pickFormat»: انتخابِ قالب.
+   * ورودی: v: string.
+   * خروجی: نتیجهٔ setTools().
+   * اثر جانبی: تغییر state: setTools.
+   */
   const pickFormat = (v: string) => (v === "none" ? setTools("بدونِ قاب", null) : setTools("قاب: " + (formats.find((f) => f[0] === v)?.[1] ?? v), make({ format: v })));
+  /**
+   * تابع «pickFill»: انتخابِ پُرکردن.
+   * ورودی: v: string.
+   * خروجی: نتیجهٔ setTools().
+   * اثر جانبی: تغییر state: setTools.
+   */
   const pickFill = (v: string) =>
     setTools("پرکردنِ قاب", make({ fill: v as CropFormat["fill"] }, true), v === "transparent" ? (s) => (s.out.format === "jpeg" ? { ...s, out: { ...s.out, format: "png" } } : s) : undefined);
 

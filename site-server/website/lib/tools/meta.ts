@@ -1,4 +1,12 @@
 /**
+ * فهرستِ ابزارها (`toolsFor`، `getTool`، `toolSlugs`).
+ * نمادهای اصلی: type ToolMeta، toolsFor()، getTool()، toolSlugs.
+ * وابسته به: lib/i18n.ts.
+ * استفاده می‌شود در: app/[locale]/tools/[slug]/page.tsx، app/[locale]/tools/page.tsx،
+ * app/sitemap.ts.
+ */
+
+/**
  * Tool catalogue.
  *
  * Three tools, built properly, rather than the seven the spec sketches. Each
@@ -12,6 +20,10 @@
  */
 import type { Locale } from "../i18n";
 
+/**
+ * نوع داده «ToolMeta».
+ * فیلدها (9): slug، icon، title، lead، metaDesc، intro، honesty، upsell، tips.
+ */
 export type ToolMeta = {
   slug: string;
   icon: string;
@@ -156,12 +168,25 @@ const en: ToolMeta[] = [
 
 const TOOLS: Record<Locale, ToolMeta[]> = { fa, en };
 
+/**
+ * تابع «toolsFor»: for ابزار.
+ * ورودی: locale: Locale.
+ * خروجی: ToolMeta[].
+ */
 export function toolsFor(locale: Locale): ToolMeta[] {
   return TOOLS[locale];
 }
 
+/**
+ * تابع «getTool»: دریافتِ ابزار.
+ * ورودی: slug: string، locale: Locale.
+ * خروجی: ToolMeta | undefined.
+ */
 export function getTool(slug: string, locale: Locale): ToolMeta | undefined {
   return TOOLS[locale].find((t) => t.slug === slug);
 }
 
+/**
+ * ثابت «toolSlugs»: slug ابزار — مقدارِ fa.map(…).
+ */
 export const toolSlugs = fa.map((t) => t.slug);

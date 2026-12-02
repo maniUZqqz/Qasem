@@ -1,9 +1,22 @@
+/**
+ * ویژگی‌های ویرایشِ دورِ ۴: مانیتورِ منبع، درج/رویه‌گذاری، بستنِ فاصله، …
+ * نمادهای اصلی: EDIT_FEATURES.
+ * وابسته به: features/content/video/manual/model.ts، features/content/video/manual/r4ops.ts،
+ * features/content/video/registry/core-edit.ts، features/content/video/registry/types.ts.
+ * استفاده می‌شود در: features/content/video/registry/new-features.ts.
+ */
+
 import { clipEnd, srcTimeAt, updateTrack } from "../manual/model";
 import { closeGapAt, cuesOf, idsBefore } from "../manual/r4ops";
 import { F } from "./core-edit";
 import { MediaClip } from "../manual/model";
 import { FeatureDef, needClip, needClips, needMedia, needVideo } from "./types";
 
+/**
+ * تابع «hasSound»: بررسیِ اینکه صدا برقرار است یا نه (boolean).
+ * ورودی: a: Parameters<NonNullable<FeatureDef….
+ * خروجی: string | null.
+ */
 const hasSound = (a: Parameters<NonNullable<FeatureDef["when"]>>[0]): string | null =>
   needMedia(a) ?? ((a.selected!.clip as MediaClip).kind === "image" ? "عکس صدا ندارد" : null);
 

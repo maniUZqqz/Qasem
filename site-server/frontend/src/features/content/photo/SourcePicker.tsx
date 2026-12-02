@@ -1,3 +1,10 @@
+/**
+ * انتخابِ عکس از فروشگاه ⇐ کتابخانهٔ ادیتور (رونوشتِ ثابت).
+ * نمادهای اصلی: default SourcePicker().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/photo/api.ts.
+ * استفاده می‌شود در: features/content/photo/PhotoEditorPage.tsx.
+ */
+
 import { useEffect, useState } from "react";
 
 import { errorMessage } from "../../../api/client";
@@ -25,9 +32,20 @@ export default function SourcePicker({
     photoApi.sources(storeId).then(setSources).catch((e) => setError(errorMessage(e)));
   }, [storeId]);
 
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: ref: string.
+   * خروجی: نتیجهٔ setPicked().
+   * اثر جانبی: تغییر state: setPicked.
+   */
   const toggle = (ref: string) =>
     setPicked((cur) => (cur.includes(ref) ? cur.filter((r) => r !== ref) : [...cur, ref]));
 
+  /**
+   * تابع «add»: افزودن.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   async function add() {
     setBusy(true);
     setError(null);
@@ -41,6 +59,11 @@ export default function SourcePicker({
     }
   }
 
+  /**
+   * تابع «tile»: کاشی.
+   * ورودی: ref: string، url: string، caption: string، imported: boolean.
+   * خروجی: JSX.
+   */
   const tile = (ref: string, url: string, caption: string, imported: boolean) => (
     <button
       key={ref}

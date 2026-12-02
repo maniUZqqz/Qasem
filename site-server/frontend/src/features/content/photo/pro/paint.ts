@@ -1,4 +1,13 @@
 /**
+ * لایهٔ نقاشی و خانوادهٔ قلم‌مو (نوع‌ها، حالتِ ضربه، رنگ).
+ * نمادهای اصلی: type BrushKind، type StrokeMode، type BrushOpts، normColor()، hexRgb()، rgbHex()،
+ * class PaintStore، tipFromImage()، ….
+ * وابسته به: features/content/photo/pro/gl/engine.ts، features/content/photo/pro/gl/raster.ts.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx،
+ * features/content/photo/pro/Stage.tsx، frontend/tests/photo-r5-paint.test.ts.
+ */
+
+/**
  * لایهٔ نقاشی و خانوادهٔ قلم‌مو (نوبت ۵): قلم، مداد، پاک‌کن، سطلِ رنگ، قلمِ تاریخچه.
  *
  * هر لایهٔ نقاشی یک ImageLayer با `src = {kind:"paint", id, rev}` است؛ پیکسل‌هایش یک بومِ RGBA هم‌اندازهٔ بوم‌اند که در PaintStore می‌ماند
@@ -10,17 +19,42 @@
 import type { MaskEntry } from "./gl/engine";
 import { newCanvas } from "./gl/raster";
 
+/**
+ * نوع «BrushKind»: یکی از "soft"، "hard"، "spray".
+ */
 export type BrushKind = "soft" | "hard" | "spray";
+
+/**
+ * نوع «StrokeMode»: یکی از "paint"، "pencil"، "erase"، "history"، "smudge".
+ */
 export type StrokeMode = "paint" | "pencil" | "erase" | "history" | "smudge";
 /** spacing: فاصلهٔ نقطه‌ها (کسری از قطر)، scatter: پخش (کسری از قطر)، tip: نوکِ تصویری (آلفا) — قلم‌موی دلخواه (دورِ ۸) */
 export type BrushOpts = { color: string; size: number; hardness: number; opacity: number; kind: BrushKind; spacing?: number; scatter?: number; tip?: HTMLCanvasElement | null };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/**
+ * تابع «normColor»: norm رنگ.
+ * ورودی: c: string، fallback = "#e11d48".
+ * خروجی: string.
+ */
 export const normColor = (c: string, fallback = "#e11d48"): string => (HEX.test(c) ? c.toLowerCase() : fallback);
+
+/**
+ * تابع «hexRgb»: RGB هگز.
+ * ورودی: c: string.
+ * خروجی: [number, number, number].
+ */
 export function hexRgb(c: string): [number, number, number] {
   const h = normColor(c);
   return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 }
+
+/**
+ * تابع «rgbHex»: هگزِ RGB.
+ * ورودی: r: number، g: number، b: number.
+ * خروجی: string.
+ */
 export const rgbHex = (r: number, g: number, b: number): string =>
   "#" + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
 
@@ -29,6 +63,10 @@ export const rgbHex = (r: number, g: number, b: number): string =>
 const MAX_SNAPS_PER_LAYER = 14;
 const SNAP_BUDGET = 192 * 1024 * 1024;
 
+/**
+ * کلاس «PaintStore»: رسمِ فروشگاه.
+ * متدها: setSize، has، get، key، create، touch، put، evict، drop، snapshot و 7 مورد دیگر.
+ */
 export class PaintStore {
   map = new Map<string, MaskEntry>();
   revs = new Map<string, number>();
@@ -40,23 +78,48 @@ export class PaintStore {
   w = 1;
   h = 1;
 
+  /**
+   * متدِ PaintStore.setSize: تنظیمِ اندازه.
+   * ورودی: w: number، h: number.
+   * خروجی: بدون مقدار.
+   */
   setSize(w: number, h: number) {
     this.w = w;
     this.h = h;
   }
 
+  /**
+   * متدِ PaintStore.has: has.
+   * ورودی: id: string.
+   * خروجی: نتیجهٔ this.map.has().
+   */
   has(id: string) {
     return this.map.has(id);
   }
 
+  /**
+   * متدِ PaintStore.get: دریافت.
+   * ورودی: id: string.
+   * خروجی: نتیجهٔ this.map.get() یا null.
+   */
   get(id: string) {
     return this.map.get(id) ?? null;
   }
 
+  /**
+   * متدِ PaintStore.key: کلید.
+   * ورودی: id: string، rev: number.
+   * خروجی: string.
+   */
   private key(id: string, rev: number) {
     return `${id}@${rev}`;
   }
 
+  /**
+   * متدِ PaintStore.create: ساختن.
+   * ورودی: id: string.
+   * خروجی: HTMLCanvasElement.
+   */
   create(id: string): HTMLCanvasElement {
     const c = newCanvas(this.w, this.h);
     this.map.set(id, { canvas: c, ver: 1 });
@@ -66,6 +129,11 @@ export class PaintStore {
     return c;
   }
 
+  /**
+   * متدِ PaintStore.touch: touch.
+   * ورودی: id: string.
+   * خروجی: بدون مقدار.
+   */
   touch(id: string) {
     const e = this.map.get(id);
     if (e) {
@@ -74,6 +142,11 @@ export class PaintStore {
     }
   }
 
+  /**
+   * متدِ PaintStore.put: put.
+   * ورودی: k: string، data: Uint8ClampedArray | null.
+   * خروجی: بدون مقدار.
+   */
   private put(k: string, data: Uint8ClampedArray | null) {
     const old = this.snaps.get(k);
     if (old) this.bytes -= old.length;
@@ -84,6 +157,11 @@ export class PaintStore {
     this.evict(k.split("@")[0]);
   }
 
+  /**
+   * متدِ PaintStore.evict: evict.
+   * ورودی: justId: string.
+   * خروجی: بدون مقدار.
+   */
   private evict(justId: string) {
     const mine = this.order.filter((k) => k.startsWith(justId + "@"));
     while (mine.length > MAX_SNAPS_PER_LAYER) this.drop(mine.shift()!);
@@ -94,6 +172,11 @@ export class PaintStore {
     }
   }
 
+  /**
+   * متدِ PaintStore.drop: رهاسازی.
+   * ورودی: k: string.
+   * خروجی: بدون مقدار.
+   */
   private drop(k: string) {
     const d = this.snaps.get(k);
     if (d) this.bytes -= d.length;
@@ -140,6 +223,12 @@ export class PaintStore {
     return c;
   }
 
+  /**
+   * متدِ PaintStore.loadUrl: بارگذاریِ نشانی.
+   * ورودی: id: string، url: string.
+   * خروجی: Promise<boolean>.
+   * اثر جانبی: کار با canvas.
+   */
   loadUrl(id: string, url: string): Promise<boolean> {
     return new Promise((resolve) => {
       const img = new Image();
@@ -157,6 +246,12 @@ export class PaintStore {
     });
   }
 
+  /**
+   * متدِ PaintStore.copy: رونوشت.
+   * ورودی: from: string، to: string.
+   * خروجی: boolean.
+   * اثر جانبی: کار با canvas.
+   */
   copy(from: string, to: string): boolean {
     const e = this.map.get(from);
     if (!e) return false;
@@ -169,11 +264,21 @@ export class PaintStore {
     return true;
   }
 
+  /**
+   * متدِ PaintStore.toBlob: Blob to.
+   * ورودی: id: string.
+   * خروجی: Promise<Blob | null>.
+   */
   toBlob(id: string): Promise<Blob | null> {
     const e = this.map.get(id);
     return new Promise((resolve) => (e ? e.canvas.toBlob((b) => resolve(b), "image/png") : resolve(null)));
   }
 
+  /**
+   * متدِ PaintStore.remove: حذف.
+   * ورودی: id: string.
+   * خروجی: بدون مقدار.
+   */
   remove(id: string) {
     this.map.delete(id);
     this.revs.delete(id);
@@ -278,6 +383,13 @@ export class StrokeSession {
   private H: number;
   changed = false;
 
+  /**
+   * متدِ StrokeSession.constructor: constructor.
+   * ورودی: target: HTMLCanvasElement، mode: StrokeMode، o: BrushOpts، source?: HTMLCanvasElement |
+   * null، clip?: HTMLCanvasElement | null.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: کار با canvas.
+   */
   constructor(
     readonly target: HTMLCanvasElement,
     readonly mode: StrokeMode,
@@ -309,6 +421,11 @@ export class StrokeSession {
     const R = this.radius;
     const d = this.carry!.width;
     const cx = this.carry!.getContext("2d")!;
+    /**
+     * تابع «under»: under.
+     * خروجی: HTMLCanvasElement.
+     * اثر جانبی: کار با canvas.
+     */
     const under = (): HTMLCanvasElement => {
       const u = newCanvas(d, d);
       const ux = u.getContext("2d")!;
@@ -345,6 +462,12 @@ export class StrokeSession {
     cx.restore();
   }
 
+  /**
+   * متدِ StrokeSession.dab: dab.
+   * ورودی: x: number، y: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: کار با canvas.
+   */
   private dab(x: number, y: number) {
     if (this.mode === "smudge") {
       this.smudgeDab(x, y);
@@ -402,6 +525,12 @@ export class StrokeSession {
     this.changed = true;
   }
 
+  /**
+   * متدِ StrokeSession.flush: تخلیه.
+   * ورودی: x0: number، y0: number، x1: number، y1: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: کار با canvas.
+   */
   private flush(x0: number, y0: number, x1: number, y1: number) {
     const x = Math.max(0, Math.floor(x0));
     const y = Math.max(0, Math.floor(y0));
@@ -513,6 +642,11 @@ export function floodMask(ref: { data: Uint8ClampedArray; width: number; height:
   const si = (y0 * w + x0) * 4;
   const sr = d[si], sg = d[si + 1], sb = d[si + 2], sa = d[si + 3];
   const lim = (Math.max(0, Math.min(100, tol)) * 255) / 100;
+  /**
+   * تابع «match»: تطبیق.
+   * ورودی: i: number.
+   * خروجی: boolean.
+   */
   const match = (i: number) => Math.abs(d[i] - sr) <= lim && Math.abs(d[i + 1] - sg) <= lim && Math.abs(d[i + 2] - sb) <= lim && Math.abs(d[i + 3] - sa) <= lim;
   const mask = new Uint8Array(w * h);
   let count = 0;
@@ -522,6 +656,11 @@ export function floodMask(ref: { data: Uint8ClampedArray; width: number; height:
   }
   const stack = new Int32Array(w * h + 1);
   let sp = 0;
+  /**
+   * تابع «push»: افزودن.
+   * ورودی: x: number، y: number.
+   * خروجی: بدون مقدار.
+   */
   const push = (x: number, y: number) => {
     const p = y * w + x;
     if (!mask[p] && match(p * 4)) {

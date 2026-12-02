@@ -1,3 +1,12 @@
+/**
+ * تحلیلِ رسانه برای تایم‌لاین: شکل‌موج، فیلم‌استریپ، ضرب، گفتار.
+ * نمادهای اصلی: useWaveform()، useFilmstrip()، fetchBeats()، fetchSpeech()، clipCarriesSound()،
+ * srcToTimeline()، speechRefs()، speechSpansForProject()، ….
+ * وابسته به: features/content/video/api.ts، features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/TimelineView.tsx،
+ * features/content/video/manual/VideoWorkspace.tsx.
+ */
+
 import { useEffect, useMemo, useState } from "react";
 
 import type { Beats, Filmstrip, Waveform } from "../api";
@@ -18,8 +27,17 @@ const FAIL_MEMORY_MS = 60_000;
 let running = 0;
 const waiting: (() => void)[] = [];
 
+/**
+ * تابع «limited»: limited.
+ * ورودی: job: () => Promise<T>.
+ * خروجی: Promise<T>.
+ */
 function limited<T>(job: () => Promise<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
+    /**
+     * تابع «start»: شروع.
+     * خروجی: بدون مقدار.
+     */
     const start = () => {
       running += 1;
       job().then(resolve, reject).finally(() => {
@@ -39,9 +57,25 @@ type Entry<T> = { value?: T; error?: Error; failedAt?: number; promise?: Promise
 function makeCache<T>(fetcher: (storeId: string, ref: string) => Promise<T>) {
   const entries = new Map<string, Entry<T>>();
   const listeners = new Map<string, Set<() => void>>();
+  /**
+   * تابع «keyOf»: کلید.
+   * ورودی: storeId: string، ref: string.
+   * خروجی: string.
+   */
   const keyOf = (storeId: string, ref: string) => `${storeId}|${ref}`;
+  /**
+   * تابع «notify»: اطلاع‌رسانی.
+   * ورودی: key: string.
+   * خروجی: نتیجهٔ listeners.get(key)?.forEach().
+   */
   const notify = (key: string) => listeners.get(key)?.forEach((cb) => cb());
 
+  /**
+   * تابع «load»: بارگذاری.
+   * ورودی: storeId: string، ref: string.
+   * خروجی: Promise<T>.
+   * اثر جانبی: خطا پرتاب می‌کند (throw).
+   */
   function load(storeId: string, ref: string): Promise<T> {
     const key = keyOf(storeId, ref);
     const hit = entries.get(key);
@@ -65,8 +99,18 @@ function makeCache<T>(fetcher: (storeId: string, ref: string) => Promise<T>) {
     return promise;
   }
 
+  /**
+   * تابع «peek»: peek.
+   * ورودی: storeId: string، ref: string.
+   * خروجی: T | null.
+   */
   const peek = (storeId: string, ref: string): T | null => entries.get(keyOf(storeId, ref))?.value ?? null;
 
+  /**
+   * تابع «subscribe»: اشتراک در.
+   * ورودی: storeId: string، ref: string، cb: () => void.
+   * خروجی: () => void.
+   */
   function subscribe(storeId: string, ref: string, cb: () => void): () => void {
     const key = keyOf(storeId, ref);
     const set = listeners.get(key) ?? new Set();
@@ -159,6 +203,11 @@ export function srcToTimeline(clip: MediaClip, t: number): number {
   return clip.at + (clip.reverse ? forward - cum : cum);
 }
 
+/**
+ * تابع «mergeSpans»: ادغامِ بازه.
+ * ورودی: spans: [number, number][]، gap: number.
+ * خروجی: [number, number][].
+ */
 function mergeSpans(spans: [number, number][], gap: number): [number, number][] {
   const out: [number, number][] = [];
   const sorted = [...spans].sort((a, b) => a[0] - b[0] || a[1] - b[1]);

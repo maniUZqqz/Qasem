@@ -1,4 +1,10 @@
 /**
+ * تشخیصِ خودکارِ کجیِ افق از جهتِ غالبِ لبه‌ها (`detectTilt`).
+ * نمادهای اصلی: type Tilt، detectTilt().
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx، frontend/tests/photo-crop.test.ts.
+ */
+
+/**
  * تشخیصِ خودکارِ کجیِ افق (بی مدل و بی سرور): جهتِ غالبِ لبه‌ها با «تانسورِ ساختار» (گرادیانِ Sobel، میانگین‌گیری در یک همسایگیِ
  * بلندتر از یک پلهٔ لبهٔ کج) خوانده می‌شود؛ لبه‌های نزدیک به افقی یا عمودی در یک هیستوگرامِ زاویه (±۱۵ درجه) وزن‌دهی می‌شوند و قله‌اش
  * کجیِ صحنه است. (زاویهٔ هر پیکسلِ لبه به‌تنهایی کافی نیست: روی لبهٔ پله‌پلهٔ کج بیشترِ پیکسل‌ها «صفر درجه» می‌خوانند.)
@@ -36,6 +42,11 @@ function boxBlur(src: Float32Array, w: number, h: number, r: number): Float32Arr
   return out;
 }
 
+/**
+ * تابع «detectTilt»: تشخیصِ tilt.
+ * ورودی: img: { data: Uint8ClampedArray | Uint8….
+ * خروجی: Tilt.
+ */
 export function detectTilt(img: { data: Uint8ClampedArray | Uint8Array; width: number; height: number }): Tilt {
   const { data, width: w0, height: h0 } = img;
   const k = Math.max(1, Math.round(Math.max(w0, h0) / WORK));

@@ -1,3 +1,10 @@
+/**
+ * اجزای مشترکِ صدا: وضعیتِ موتور (`EngineStatus`)، انتخابِ صدا (`VoicePicker`) و `randomSeed`.
+ * نمادهای اصلی: EngineStatus()، VoicePicker()، randomSeed().
+ * وابسته به: components/ui.tsx، features/audio/api.ts.
+ * استفاده می‌شود در: features/audio/Studios.tsx.
+ */
+
 import { Alert, Badge } from "../../components/ui";
 import { AudioOverview, EngineKey, VoiceOption } from "./api";
 
@@ -109,6 +116,10 @@ export function VoicePicker({
   );
 }
 
+/**
+ * تابع «randomSeed»: random seed.
+ * خروجی: نتیجهٔ Math.floor().
+ */
 export function randomSeed() {
   return Math.floor(Math.random() * 2_000_000_000);
 }

@@ -1,3 +1,11 @@
+/**
+ * کارتِ «اکشن‌ها»: ضبط و پخشِ دنباله‌ای از گام‌های ویرایش (`RecState`).
+ * نمادهای اصلی: type RecState، default ActionsCard().
+ * وابسته به: components/ui.tsx، features/content/photo/api.ts،
+ * features/content/photo/pro/actions.ts.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useState } from "react";
 
 import { Spinner, fa } from "../../../../components/ui";
@@ -6,6 +14,10 @@ import { ActionStep, describeStep, parseAction } from "./actions";
 
 export type RecState = { steps: ActionStep[]; skipped: number };
 
+/**
+ * ورودی‌های (props) کامپوننت «ActionsCard».
+ * فیلدها (11): rec، pending، saved، err، busy، onStart، onStop، onDiscard، onSave، onPlay، onRemove.
+ */
 type Props = {
   /** ضبط روشن است */
   rec: RecState | null;

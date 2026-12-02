@@ -1,3 +1,11 @@
+/**
+ * بازرسِ قطعهٔ انتخاب‌شدهٔ خطِ زمان (حرکت، گفتار، دوربین، چهره، نگاه، نوشته).
+ * نمادهای اصلی: type ItemEditor، default Inspector().
+ * وابسته به: components/ui.tsx، features/tools/up3d/api.ts، features/tools/up3d/types.ts،
+ * features/tools/up3d/editor/fields.tsx، features/tools/up3d/editor/LookPanel.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: features/tools/up3d/ProjectPage.tsx.
+ */
+
 import { ReactNode } from "react";
 
 import { Button, Field, Select } from "../../../../components/ui";
@@ -21,6 +29,11 @@ export type ItemEditor = {
   changeItem: (track: Track, idx: number, fn: (it: Item, d: SceneDoc) => void) => void;
 };
 
+/**
+ * کامپوننت React «Opt»: opt.
+ * ورودی‌ها (props): list.
+ * خروجی: JSX.
+ */
 function Opt({ list }: { list: [string, string][] }) {
   return (
     <>
@@ -33,15 +46,32 @@ function Opt({ list }: { list: [string, string][] }) {
   );
 }
 
+/**
+ * کامپوننت React «Inspector»: بازرس.
+ * ورودی‌ها (props): ed.
+ * زیرکامپوننت‌ها: Field، DraftNumber، Select، Opt، Grid2، DraftInput، DraftTextArea، Details و 3
+ * مورد دیگر.
+ * خروجی: JSX.
+ */
 export default function Inspector({ ed }: { ed: ItemEditor }) {
   const { cat, doc, sel, issues } = ed;
   const tr = sel.track;
   const it = doc[tr][sel.idx];
   if (!it) return null;
   const total = docDuration(doc);
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: fn: (it: Item, d: SceneDoc) => void.
+   * خروجی: نتیجهٔ ed.changeItem().
+   */
   const set = (fn: (it: Item, d: SceneDoc) => void) => ed.changeItem(tr, sel.idx, fn);
   const env = byId(cat, "environment", doc.environment.id);
 
+  /**
+   * تابع «actorOpts»: گزینهٔ بازیگر.
+   * ورودی: allowNone = false.
+   * خروجی: [string, string][].
+   */
   const actorOpts = (allowNone = false): [string, string][] => {
     const list: [string, string][] = doc.actors.map((a): [string, string] => [a.id, `${a.id} — ${label(byId(cat, "character", a.character))}`]);
     if (allowNone) list.unshift(["", "راوی (بی‌بازیگر)"]);
@@ -53,6 +83,11 @@ export default function Inspector({ ed }: { ed: ItemEditor }) {
       <DraftNumber value={it.start} step={0.05} min={0} onCommit={(v) => set((x) => void (x.start = Math.max(0, v ?? 0)))} />
     </Field>
   );
+  /**
+   * تابع «durationField»: فیلدِ مدت.
+   * ورودی: minDur: number، hint?: string.
+   * خروجی: JSX.
+   */
   const durationField = (minDur: number, hint?: string) => (
     <Field label="مدت (ث)" hint={hint}>
       <DraftNumber
@@ -64,6 +99,11 @@ export default function Inspector({ ed }: { ed: ItemEditor }) {
     </Field>
   );
 
+  /**
+   * تابع «setParam»: تنظیمِ پارامتر.
+   * ورودی: k: string، v: unknown.
+   * خروجی: نتیجهٔ set().
+   */
   const setParam = (k: string, v: unknown) =>
     set((x) => {
       x.params = x.params || {};
@@ -193,6 +233,12 @@ export default function Inspector({ ed }: { ed: ItemEditor }) {
       ...doc.products.map((p): [string, string] => [p.id, `محصول: ${p.name || p.id}`]),
     ];
     const pr = it.params || {};
+    /**
+     * تابع «lens»: عدسی.
+     * ورودی: k: "lens" | "fstop" | "height".
+     * خروجی: JSX.
+     * اثر جانبی: تغییر state: setParam.
+     */
     const lens = (k: "lens" | "fstop" | "height") => (
       <DraftNumber
         value={typeof pr[k] === "number" ? (pr[k] as number) : null}

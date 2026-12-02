@@ -1,9 +1,21 @@
+/**
+ * کارتِ «صفحه پیدا نشد» (بدونِ هوکِ احراز هویت و قاب، برای آزمونِ ساده).
+ * نمادهای اصلی: NotFoundCard().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/panel/notFound.ts.
+ * استفاده می‌شود در: features/panel/NotFoundPage.tsx، frontend/tests/shell-notfound-title.test.tsx.
+ */
+
 import { Link } from "react-router-dom";
 
 import Icon from "../../components/Icon";
 import { Card } from "../../components/ui";
 import type { Suggestion } from "./notFound";
 
+/**
+ * تابع «linkBtn»: دکمهٔ پیوند.
+ * ورودی: primary: boolean.
+ * خروجی: string.
+ */
 const linkBtn = (primary: boolean) => `u-btn ${primary ? "u-btn-primary" : "u-btn-secondary"} no-underline`;
 
 /** خودِ کارتِ «پیدا نشد» — بدون هوکِ احراز هویت و بدون قاب، تا بی مرورگر رندر و آزموده شود. */

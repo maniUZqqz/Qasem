@@ -1,3 +1,11 @@
+/**
+ * «کشفِ خودکار»: یافتنِ کسب‌وکار از منبعِ آزاد (OpenStreetMap) یا فراهم‌کنندهٔ دارای کلید.
+ * نمادهای اصلی: default AutoDiscovery().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/outreach/api.ts، features/growth/types.ts و 3 فایل دیگر.
+ * استفاده می‌شود در: features/growth/pages/DiscoveryPage.tsx.
+ */
+
 import { useEffect, useMemo, useState } from "react";
 
 import Icon from "../../../../components/Icon";
@@ -52,6 +60,10 @@ export default function AutoDiscovery({ onJobChange }: { onJobChange: (id: numbe
   }
 
   const map = provider.kind === "map";
+  /**
+   * تابع «body»: بدنه.
+   * خروجی: شیء {provider, category, city, country, max_results, require_contact, extract_after}.
+   */
   const body = () => ({
     provider: provider.key,
     category: map ? category : query.trim(),
@@ -62,6 +74,11 @@ export default function AutoDiscovery({ onJobChange }: { onJobChange: (id: numbe
     extract_after: extractAfter,
   });
 
+  /**
+   * تابع «runCheck»: اجرایِ بررسی.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setChecking، setError، setCheck.
+   */
   const runCheck = async () => {
     setChecking(true);
     setError(null);
@@ -75,6 +92,11 @@ export default function AutoDiscovery({ onJobChange }: { onJobChange: (id: numbe
     }
   };
 
+  /**
+   * تابع «start»: شروع.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setStarting، setError.
+   */
   const start = async () => {
     setStarting(true);
     setError(null);

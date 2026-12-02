@@ -1,3 +1,11 @@
+/**
+ * کتابخانهٔ دارایی‌های سه‌بعدی (هر دسته یک تب).
+ * نمادهای اصلی: default AssetsPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/up3d/api.ts،
+ * features/tools/up3d/PacksPanel.tsx، features/tools/up3d/shared.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: features/tools/up3d/index.tsx.
+ */
+
 import { useState } from "react";
 
 import Icon from "../../../components/Icon";
@@ -22,6 +30,11 @@ const KINDS: { id: CatalogKind; name: string }[] = [
 
 const THUMBABLE: CatalogKind[] = ["character", "motion", "environment", "product", "lighting", "shot"];
 
+/**
+ * تابع «meta»: فراداده.
+ * ورودی: kind: CatalogKind، a: Asset.
+ * خروجی: string.
+ */
 function meta(kind: CatalogKind, a: Asset): string {
   switch (kind) {
     case "motion": {
@@ -62,6 +75,14 @@ function meta(kind: CatalogKind, a: Asset): string {
 
 type View = "library" | "packs";
 
+/**
+ * کامپوننت React «AssetsPage»: صفحهٔ دارایی.
+ * بدونِ props.
+ * هوک‌ها: useState×3؛ هوک‌های دیگر: useToast، useCatalog.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، PageHeader، ButtonTabs، PacksPanel، Button، Icon، Muted و 3
+ * مورد دیگر.
+ * خروجی: JSX.
+ */
 export default function AssetsPage() {
   const toast = useToast();
   const { cat, error, reload } = useCatalog();
@@ -69,6 +90,11 @@ export default function AssetsPage() {
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<View>("library");
 
+  /**
+   * تابع «makeThumbs»: ساختنِ thumbs.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy.
+   */
   const makeThumbs = async () => {
     setBusy(true);
     try {

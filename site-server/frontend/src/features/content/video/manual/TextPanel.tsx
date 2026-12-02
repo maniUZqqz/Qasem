@@ -1,3 +1,12 @@
+/**
+ * پنلِ متن/عنوان/زیرنویس و «اعمال روی همه».
+ * نمادهای اصلی: default TextPanel().
+ * وابسته به: components/ui.tsx، features/content/video/api.ts،
+ * features/content/video/manual/controls.tsx، features/content/video/manual/model.ts،
+ * features/content/video/manual/textRender.ts و 1 فایل دیگر.
+ * استفاده می‌شود در: features/content/video/manual/Inspector.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { fa } from "../../../../components/ui";
@@ -9,6 +18,10 @@ import "./text.css";
 
 type Titles = Catalogue["titles"];
 
+/**
+ * ورودی‌های (props) کامپوننت «POS_Y».
+ * فیلدها (8): clip، cat، playhead، onLive، onEnd، onApply، captionCount?، onApplyToCaptions?.
+ */
 type Props = {
   clip: TextClip;
   cat: Titles;
@@ -27,6 +40,12 @@ const POS_TITLE = { top: "بالا", middle: "وسط", bottom: "پایین" } as
 /** یک نمونهٔ کوچک از هر قالب، با همان drawText ِ مانیتور */
 function TemplateThumb({ template, title, active, onPick }: { template: string; title: string; active: boolean; onPick: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  /**
+   * تابعِ پایدار (useCallback) «paint»: رسم.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: کار با canvas.
+   * وابسته به: [template].
+   */
   const paint = useCallback(() => {
     const cv = ref.current;
     const ctx = cv?.getContext("2d");
@@ -65,6 +84,14 @@ function LiveNum({ value, onLive, onEnd, label, step = 0.05 }: { value: number; 
   );
 }
 
+/**
+ * کامپوننت React «TextPanel»: پنلِ متن.
+ * ورودی‌ها (props): clip، cat، playhead، onLive، onEnd، onApply، captionCount=، onApplyToCaptions.
+ * هوک‌ها: useRef×1، useEffect×1.
+ * زیرکامپوننت‌ها: Slider، Section، TemplateThumb، Toggle، ColorField، Chips، LiveNum، Num.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 export default function TextPanel({ clip, cat, playhead, onLive, onEnd, onApply, captionCount = 0, onApplyToCaptions }: Props) {
   const r = resolveText(clip);
   const font = FONT_CSS[r.font];
@@ -76,16 +103,36 @@ export default function TextPanel({ clip, cat, playhead, onLive, onEnd, onApply,
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => onEnd(label), 350);
   };
+  /**
+   * تابع «live»: زنده.
+   * ورودی: patch: Partial<TextClip>.
+   * خروجی: نتیجهٔ onLive().
+   */
   const live = (patch: Partial<TextClip>) => onLive(patch);
+  /**
+   * تابع «sl»: sl.
+   * ورودی: label: string، key: keyof TextClip، value: number، min: number، max: number، def: number و
+   * 3 مورد دیگر.
+   * خروجی: JSX.
+   */
   const sl = (label: string, key: keyof TextClip, value: number, min: number, max: number, def: number, step = 0.01, unit = "", digits = 2) => (
     <Slider label={label} value={value} min={min} max={max} step={step} def={def} unit={unit} digits={digits}
       onLive={(v) => live({ [key]: v } as Partial<TextClip>)} onEnd={() => onEnd(label)} />
   );
   const words: TextWord[] = clip.words ?? [];
+  /**
+   * تابع «setWords»: تنظیمِ words.
+   * ورودی: next: TextWord[].
+   * خروجی: نتیجهٔ live().
+   */
   const setWords = (next: TextWord[]) => live({ words: next });
   const tpl = cat.templates;
   const showText2 = !!(clip.text2 && clip.text2.length) || (clip.template && clip.template !== "plain");
 
+  /**
+   * تابع «makeWords»: ساختنِ words.
+   * خروجی: بدون مقدار.
+   */
   const makeWords = () => {
     const toks = clip.text.trim().split(/\s+/).filter(Boolean);
     if (!toks.length) return;

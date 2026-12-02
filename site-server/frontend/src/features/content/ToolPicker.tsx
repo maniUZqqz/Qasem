@@ -1,7 +1,19 @@
+/**
+ * افزودنِ دستیِ یک ابزارِ تدوین (حذفِ نویز، برش، واترمارک …) از فهرستِ ابزارهای سرور.
+ * نمادهای اصلی: type ToolParam، type ToolInfo، default ToolPicker().
+ * وابسته به: components/ui.tsx.
+ * استفاده می‌شود در: features/content/VideoEditorPage.tsx، features/content/video/ToolForm.tsx،
+ * features/content/video/VideoModes.tsx، features/content/video/api.ts و 3 فایل دیگر.
+ */
+
 import { useState } from "react";
 
 import { Button } from "../../components/ui";
 
+/**
+ * نوع داده «ToolParam».
+ * فیلدها (8): name، title، kind، default، min، max، choices، required.
+ */
 export type ToolParam = {
   name: string;
   title: string;
@@ -13,6 +25,10 @@ export type ToolParam = {
   required: boolean;
 };
 
+/**
+ * نوع داده «ToolInfo».
+ * فیلدها (5): key، title، kind، why، params.
+ */
 export type ToolInfo = {
   key: string;
   title: string;
@@ -46,6 +62,12 @@ export default function ToolPicker({
   const [values, setValues] = useState<Record<string, Value>>({});
   const tool = tools.find((t) => t.key === key);
 
+  /**
+   * تابع «choose»: انتخاب.
+   * ورودی: next: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setKey، setValues.
+   */
   const choose = (next: string) => {
     setKey(next);
     const chosen = tools.find((t) => t.key === next);

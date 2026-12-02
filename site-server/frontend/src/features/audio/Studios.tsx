@@ -1,3 +1,12 @@
+/**
+ * استودیوهای گفتار (SpeechStudio)، افکت (SfxStudio) و موسیقی (MusicStudio) با ساختنِ صدا روی نود.
+ * نمادهای اصلی: SpeechStudio()، SfxStudio()، MusicStudio().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/audio/AssetCard.tsx،
+ * features/audio/api.ts و 1 فایل دیگر.
+ * استفاده می‌شود در: features/audio/AudioPages.tsx، features/audio/VideoSoundPanel.tsx،
+ * features/content/regen/AudioPanel.tsx.
+ */
+
 import { useState } from "react";
 
 import { errorMessage } from "../../api/client";
@@ -17,16 +26,41 @@ type Common = {
   compact?: boolean;
 };
 
+/**
+ * هوک React «useResults»: نتیجه.
+ * ورودی: onCreated?: (a: AudioAsset) => void.
+ * خروجی: شیء {results, add, drop}.
+ * درونِ آن: useState.
+ * اثر جانبی: تغییر state: setResults.
+ */
 function useResults(onCreated?: (a: AudioAsset) => void) {
   const [results, setResults] = useState<AudioAsset[]>([]);
+  /**
+   * تابع «add»: افزودن.
+   * ورودی: a: AudioAsset.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setResults.
+   */
   const add = (a: AudioAsset) => {
     setResults((r) => [a, ...r.filter((x) => x.id !== a.id)].slice(0, 6));
     onCreated?.(a);
   };
+  /**
+   * تابع «drop»: رهاسازی.
+   * ورودی: id: number.
+   * خروجی: نتیجهٔ setResults().
+   * اثر جانبی: تغییر state: setResults.
+   */
   const drop = (id: number) => setResults((r) => r.filter((x) => x.id !== id));
   return { results, add, drop };
 }
 
+/**
+ * کامپوننت React «Results»: نتیجه.
+ * ورودی‌ها (props): storeId، results، drop، setError، onCreated، compact.
+ * زیرکامپوننت‌ها: AssetCard.
+ * خروجی: JSX.
+ */
 function Results({ storeId, results, drop, setError, onCreated, compact }: {
   storeId: string | number;
   results: AudioAsset[];
@@ -56,6 +90,12 @@ export function SpeechStudio({ storeId, overview, setError, onCreated, compact }
   const { results, add, drop } = useResults(onCreated);
   const chosen = overview.voices.find((v) => v.id === voice);
 
+  /**
+   * تابع «make»: ساختن.
+   * ورودی: variation = false.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   const make = async (variation = false) => {
     setBusy(true);
     setError(null);
@@ -116,6 +156,12 @@ export function SfxStudio({ storeId, overview, setError, onCreated, compact }: C
   const beds = overview.sfx_presets.filter((p) => p.kind === "bed");
   const spots = overview.sfx_presets.filter((p) => p.kind !== "bed");
 
+  /**
+   * تابع «make»: ساختن.
+   * ورودی: variation = false.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   const make = async (variation = false) => {
     setBusy(true);
     setError(null);
@@ -131,6 +177,12 @@ export function SfxStudio({ storeId, overview, setError, onCreated, compact }: C
     }
   };
 
+  /**
+   * تابع «chip»: چیپ.
+   * ورودی: p: { key: string; label: string; pro….
+   * خروجی: JSX.
+   * اثر جانبی: تغییر state: setPreset، setDescription.
+   */
   const chip = (p: { key: string; label: string; prompt: string }) => (
     <button key={p.key} type="button" onClick={() => { setPreset(p.key); setDescription(""); }} title={p.prompt}
       className={`u-badge ${preset === p.key && !description ? "u-badge-brand" : "u-badge-neutral"}`}>
@@ -187,6 +239,12 @@ export function MusicStudio({ storeId, overview, setError, onCreated, compact }:
   const { results, add, drop } = useResults(onCreated);
   const ready = overview.status.engines.music.ready;
 
+  /**
+   * تابع «make»: ساختن.
+   * ورودی: variation = false.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   const make = async (variation = false) => {
     setBusy(true);
     setError(null);

@@ -1,3 +1,12 @@
+/**
+ * پنلِ یک ورودِ CSV: پیشرفتِ زنده (هر ۱٫۵ ثانیه)، لغو/ازسرگیری و گزارشِ ردیف‌به‌ردیف.
+ * نمادهای اصلی: default JobPanel().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/format.ts، features/growth/types.ts و 3 فایل دیگر.
+ * استفاده می‌شود در: features/growth/components/discovery/CsvWizard.tsx،
+ * features/growth/pages/DiscoveryPage.tsx.
+ */
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -12,6 +21,11 @@ import JobReport from "./JobReport";
 
 const POLL_MS = 1500;
 
+/**
+ * کامپوننت React «Counter»: شمارنده.
+ * ورودی‌ها (props): label، value، tone، testId.
+ * خروجی: JSX.
+ */
 function Counter({ label, value, tone, testId }: { label: string; value: number; tone?: string; testId: string }) {
   return (
     <div className="rounded-xl px-3 py-2" style={{ background: "var(--surface-2)", border: "1px solid var(--line)" }} data-testid={testId}>
@@ -41,6 +55,12 @@ export default function JobPanel({ jobId }: { jobId: number }) {
     setPoll(running ? POLL_MS : undefined);
   }, [running]);
 
+  /**
+   * تابع «act»: act.
+   * ورودی: path: "cancel" | "resume".
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setActionError، setCancelOpen، setPoll.
+   */
   const act = async (path: "cancel" | "resume") => {
     setBusy(true);
     setActionError(null);

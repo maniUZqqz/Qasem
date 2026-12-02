@@ -1,3 +1,11 @@
+/**
+ * کارتِ «زمان‌بندیِ دانلود»: تنظیمِ کلیِ زمانِ دانلودِ مدل‌ها (`/compute/settings/`).
+ * نمادهای اصلی: default DownloadScheduleCard().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx،
+ * features/tools/compute/schedule.ts.
+ * استفاده می‌شود در: features/tools/compute/index.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../../api/client";
@@ -33,6 +41,12 @@ export default function DownloadScheduleCard() {
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /compute/settings/؛ تغییر state: setSaved، setForm، setLoadError.
+   * وابسته به: [].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get("/compute/settings/");
@@ -49,6 +63,12 @@ export default function DownloadScheduleCard() {
     void load();
   }, [load]);
 
+  /**
+   * تابع «edit»: ویرایش.
+   * ورودی: next: Partial<DownloadSettings>.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setNote، setError، setForm.
+   */
   const edit = (next: Partial<DownloadSettings>) => {
     setNote(null);
     setError(null);
@@ -58,6 +78,12 @@ export default function DownloadScheduleCard() {
   const problem = settingsError(form);
   const changed = saved !== null && !sameSettings(saved, form);
 
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/settings/؛ تغییر state: setError، setBusy، setSaved، setForm و 1
+   * مورد دیگر.
+   */
   const save = async () => {
     const body = settingsBody(form);
     if (!body) {

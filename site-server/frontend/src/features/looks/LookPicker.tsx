@@ -1,3 +1,12 @@
+/**
+ * انتخابگرِ «سبک تصویر» (۱۱۶ سبکِ هنری و ۲۴ تمِ رنگی) برای تبلیغ بدونِ نوشتنِ پرامپتِ انگلیسی.
+ * نمادهای اصلی: useLooksIndex()، useLookCheck()، ThemeDots()، ThemeChips()، default LookPicker().
+ * وابسته به: api/client.ts، components/ui.tsx، features/looks/api.ts، features/looks/lookSearch.ts،
+ * ./looks.css.
+ * استفاده می‌شود در: features/brandchar/StudioPage.tsx، features/content/ImageStudioPanel.tsx،
+ * features/content/thumbs/ThumbnailMakerPage.tsx.
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { errorMessage } from "../../api/client";
@@ -30,6 +39,13 @@ type Props = {
 
 const AD_FIT_ALL = "";
 
+/**
+ * هوک React «useLooksIndex»: اندیسِ لوک.
+ * ورودی: enabled = true.
+ * خروجی: شیء {index, error}.
+ * درونِ آن: useState، useEffect.
+ * اثر جانبی: تغییر state: setIndex، setError.
+ */
 export function useLooksIndex(enabled = true) {
   const [index, setIndex] = useState<LooksIndex | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +83,11 @@ export function useLookCheck(look: string, kind: LookKind): { ok: boolean; messa
   return { ok: res.ok, message: res.message_fa ?? "" };
 }
 
+/**
+ * کامپوننت React «ThemeDots»: dots پوسته.
+ * ورودی‌ها (props): palette.
+ * خروجی: JSX.
+ */
 export function ThemeDots({ palette }: { palette: string[] }) {
   return (
     <span className="lk-dots" aria-hidden="true">
@@ -112,12 +133,26 @@ export function ThemeChips({
   );
 }
 
+/**
+ * کامپوننت React «Swatch»: swatch.
+ * ورودی‌ها (props): look.
+ * هوک‌ها: useState×1.
+ * خروجی: JSX.
+ */
 function Swatch({ look }: { look: LookEntry }) {
   const [broken, setBroken] = useState(false);
   const src = look.sample_url && !broken ? look.sample_url : look.preview_url;
   return <img src={src} alt="" loading="lazy" onError={() => setBroken(true)} />;
 }
 
+/**
+ * کامپوننت React «LookPicker»: انتخابگرِ ظاهر.
+ * ورودی‌ها (props): value، theme=، onChange، kind، storeId، allowTheme=، title=، hint.
+ * هوک‌ها: useState×7، useRef×1، useMemo×4، useEffect×2؛ هوک‌های دیگر: useLooksIndex.
+ * زیرکامپوننت‌ها: Button، Alert، ErrorBox، Spinner، Swatch، Badge، ThemeChips.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 export default function LookPicker({ value, theme = "", onChange, kind, storeId, allowTheme = false, title = "سبک تصویر", hint }: Props) {
   const [open, setOpen] = useState(false);
   const { index, error } = useLooksIndex(open || !!value || allowTheme);
@@ -157,6 +192,12 @@ export default function LookPicker({ value, theme = "", onChange, kind, storeId,
 
   const safeCount = useMemo(() => (index ? index.styles.filter((s) => s.product_safe).length : 0), [index]);
 
+  /**
+   * تابع «pick»: انتخاب.
+   * ورودی: s: LookEntry.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setNotice، setOpen.
+   */
   function pick(s: LookEntry) {
     const why = refusalFa(s, kind);
     if (why) {
@@ -168,6 +209,12 @@ export default function LookPicker({ value, theme = "", onChange, kind, storeId,
     setOpen(false);
   }
 
+  /**
+   * رویدادگردان «onKey»: رویدادِ کلید.
+   * ورودی: e: React.KeyboardEvent.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setOpen.
+   */
   function onKey(e: React.KeyboardEvent) {
     if (e.key === "Escape") {
       e.stopPropagation();

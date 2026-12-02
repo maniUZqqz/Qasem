@@ -1,3 +1,13 @@
+/**
+ * «چند سایز با یک کلیک» برای ریلز/استوری/پست/یوتیوب.
+ * نمادهای اصلی: SizeChips()، default SizesPanel().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/video/autoedit/api.ts،
+ * features/content/video/autoedit/CaptionMode.tsx، features/content/video/autoedit/logic.ts و 1 فایل
+ * دیگر.
+ * استفاده می‌شود در: features/content/video/VideoModes.tsx،
+ * features/content/video/director/VideoDirector.tsx.
+ */
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -44,6 +54,13 @@ export function SizeChips({ sizes, picked, onToggle }: { sizes: SizeInfo[]; pick
   );
 }
 
+/**
+ * کامپوننت React «SizesPanel»: پنلِ اندازه.
+ * ورودی‌ها (props): storeId، projectId.
+ * هوک‌ها: useState×7، useEffect×1.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، SizeChips، CaptionModePicker، Button، Alert، RenderLine، Link.
+ * خروجی: JSX.
+ */
 export default function SizesPanel({ storeId, projectId }: { storeId: string; projectId: number }) {
   const [sizes, setSizes] = useState<SizeInfo[] | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
@@ -62,6 +79,11 @@ export default function SizesPanel({ storeId, projectId }: { storeId: string; pr
       .catch((e) => setError(errorMessage(e)));
   }, [storeId]);
 
+  /**
+   * تابع «go»: go.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setMade، setSkipped.
+   */
   async function go() {
     setBusy(true);
     setError(null);

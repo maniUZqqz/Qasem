@@ -1,3 +1,12 @@
+/**
+ * «طراحیِ گروهی»: چند عکس + الگو/دستور + سبکِ برند ⇒ جدولِ نتیجه.
+ * نمادهای اصلی: default BatchPanel().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/photo/api.ts،
+ * features/content/photo/designer/api.ts، features/content/photo/designer/BrandForm.tsx و 3 فایل
+ * دیگر.
+ * استفاده می‌شود در: features/content/photo/PhotoEditorPage.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { errorMessage } from "../../../../api/client";
@@ -43,6 +52,11 @@ export default function BatchPanel({
   const [err, setErr] = useState<string | null>(null);
   const timer = useRef<number | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «loadRecent»: بارگذاریِ اخیر.
+   * خروجی: نتیجهٔ batchApi.list(storeId).then(s…().
+   * وابسته به: [storeId].
+   */
   const loadRecent = useCallback(() => batchApi.list(storeId).then(setRecent).catch(() => undefined), [storeId]);
   useEffect(() => {
     let live = true;
@@ -77,9 +91,20 @@ export default function BatchPanel({
   }, [batch?.state, batch, loadRecent]);
 
   const cap = useAi ? info?.limits.batch_ai ?? 12 : info?.limits.batch ?? 24;
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: id: number.
+   * خروجی: نتیجهٔ setPick().
+   * اثر جانبی: تغییر state: setPick.
+   */
   const toggle = (id: number) => setPick((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= cap ? p : [...p, id]));
   const usedFields = useMemo(() => new Set(recipe ? info?.recipes.find((r) => r.key === recipe)?.fields ?? [] : BATCH_COPY), [recipe, info]);
 
+  /**
+   * تابع «start»: شروع.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setErr، setBusy، setBatch، setOff.
+   */
   async function start() {
     setErr(null);
     setBusy("start");
@@ -97,6 +122,12 @@ export default function BatchPanel({
       setBusy("");
     }
   }
+  /**
+   * تابع «openBatch»: بازکردنِ دسته.
+   * ورودی: id: number.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET (نشانی پویا)؛ تغییر state: setErr، setBatch، setOff.
+   */
   async function openBatch(id: number) {
     setErr(null);
     try {
@@ -106,6 +137,11 @@ export default function BatchPanel({
       setErr(errorMessage(e));
     }
   }
+  /**
+   * تابع «zip»: zip.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setErr.
+   */
   async function zip() {
     if (!batch) return;
     setBusy("zip");
@@ -119,6 +155,12 @@ export default function BatchPanel({
       setBusy("");
     }
   }
+  /**
+   * تابع «edit»: ویرایش.
+   * ورودی: designId: number.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setErr.
+   */
   async function edit(designId: number) {
     setBusy("apply");
     setErr(null);
@@ -131,6 +173,11 @@ export default function BatchPanel({
       setBusy("");
     }
   }
+  /**
+   * تابع «remove»: حذف.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setErr، setBatch.
+   */
   async function remove() {
     if (!batch || !window.confirm("این طراحیِ گروهی و همهٔ پیش‌نمایش‌هایش پاک شود؟ (عکس‌های اصلیِ شما می‌مانند)")) return;
     await batchApi.remove(storeId, batch.id).catch((e) => setErr(errorMessage(e)));

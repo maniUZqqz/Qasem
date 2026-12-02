@@ -1,3 +1,11 @@
+/**
+ * قابِ صفحهٔ محصول با زبانه‌ها و هوکِ `useProduct`.
+ * نمادهای اصلی: useProduct()، default ProductLayout().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، types.ts،
+ * features/panel/FlagsContext.tsx.
+ * استفاده می‌شود در: App.tsx، features/products/ProductDetailsPage.tsx، features/products/tabs.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useNavigate, useOutletContext, useParams } from "react-router-dom";
 
@@ -44,6 +52,14 @@ const TABS: { key: string; to: string; label: string; icon: IconName; end?: bool
   { key: "product_advanced", to: "advanced", label: "حالت پیشرفته", icon: "settings" },
 ];
 
+/**
+ * کامپوننت React «ProductLayout»: چیدمانِ محصول.
+ * بدونِ props.
+ * هوک‌ها: useState×3، useCallback×1، useEffect×1؛ هوک‌های دیگر: useParams، useNavigate، useFlags.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Link، Icon، Badge، Button، NavLink، Outlet.
+ * اثر جانبی: فراخوانی GET /products/{…}/، DELETE /products/{…}/؛ ناوبری (navigate).
+ * خروجی: JSX.
+ */
 export default function ProductLayout() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -52,6 +68,12 @@ export default function ProductLayout() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  /**
+   * تابعِ پایدار (useCallback) «reload»: بارگذاری مجدد.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /products/{…}/؛ تغییر state: setProduct، setError.
+   * وابسته به: [id].
+   */
   const reload = useCallback(async () => {
     try {
       const { data } = await api.get<Product>(`/products/${id}/`);
@@ -66,6 +88,11 @@ export default function ProductLayout() {
     void reload();
   }, [reload]);
 
+  /**
+   * تابع «removeProduct»: حذفِ محصول.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE /products/{…}/؛ تغییر state: setBusy، setError؛ ناوبری (navigate).
+   */
   const removeProduct = async () => {
     if (!product) return;
     const confirmed = window.confirm(

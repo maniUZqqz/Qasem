@@ -1,3 +1,11 @@
+/**
+ * تبدیلِ خودِ ناحیهٔ انتخاب (`transformSelection`).
+ * نمادهای اصلی: type SelXform، IDENTITY_XFORM، selectionBox()، transformSelection().
+ * وابسته به: features/content/photo/pro/gl/raster.ts.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx،
+ * features/content/photo/pro/menu/SelXformDialog.tsx.
+ */
+
 import { newCanvas } from "./gl/raster";
 
 /**
@@ -6,6 +14,10 @@ import { newCanvas } from "./gl/raster";
  */
 export type SelXform = { sx: number; sy: number; rot: number; dx: number; dy: number };
 
+/**
+ * ثابت «IDENTITY_XFORM»: تبدیلِ هویت.
+ * کلیدها: sx، sy، rot، dx، dy.
+ */
 export const IDENTITY_XFORM: SelXform = { sx: 1, sy: 1, rot: 0, dx: 0, dy: 0 };
 
 /** جعبهٔ پیرامونِ ناحیهٔ انتخاب‌شده (روشنایی > ۱۲۸) یا null — روی نسخهٔ کوچک‌شده می‌شمارد ⇒ سریع */

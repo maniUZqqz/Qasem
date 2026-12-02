@@ -1,3 +1,12 @@
+/**
+ * چیدمانِ ریشه‌ای زبان‌دار (`<html lang dir>`، هدر، فوتر، تحلیل، اسکریپتِ تم)؛ `app/layout.tsx`
+ * عمداً وجود ندارد.
+ * نمادهای اصلی: generateStaticParams()، generateMetadata()، viewport، default LocaleLayout().
+ * وابسته به: ../globals.css، components/Analytics.tsx، components/Footer.tsx، components/Header.tsx،
+ * components/JsonLd.tsx و 5 فایل دیگر.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 
@@ -18,6 +27,10 @@ import { LOCALES, LOCALE_META, isLocale, alternatesFor } from "@/lib/i18n";
 import { getSite } from "@/lib/site";
 import { SITE_URL, organization, website } from "@/lib/seo";
 
+/**
+ * ورودی‌های (props) کامپوننت «LocaleLayout».
+ * فیلدها (2): children، params.
+ */
 type Props = {
   children: React.ReactNode;
   params: Promise<{ locale: string }>;
@@ -34,6 +47,11 @@ export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
 }
 
+/**
+ * تابع «generateMetadata»: تولیدِ فراداده.
+ * ورودی: {params}: Props.
+ * خروجی: Promise ⇐ Promise<Metadata>.
+ */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
@@ -76,6 +94,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/**
+ * ثابت «viewport»: نمای دید.
+ * کلیدها: themeColor، colorScheme.
+ */
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
@@ -90,6 +112,12 @@ const themeBoot = `
 if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);
 }catch(e){}})();`;
 
+/**
+ * کامپوننت React «LocaleLayout»: چیدمانِ زبان.
+ * ورودی‌ها (props): children، params.
+ * زیرکامپوننت‌ها: JsonLd، Analytics، PointerGlow، Header، Footer.
+ * خروجی: JSX.
+ */
 export default async function LocaleLayout({ children, params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();

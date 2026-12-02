@@ -1,4 +1,11 @@
 /**
+ * نسخهٔ نرم‌افزار برای نشانِ فوتر از `/api/v1/version/`.
+ * نمادهای اصلی: type SiteVersion، getVersion()، versionTitle().
+ * وابسته به: lib/apiBase.ts.
+ * استفاده می‌شود در: components/VersionBadge.tsx.
+ */
+
+/**
  * The software version, for the footer badge.
  *
  * One source of truth: the `VERSION` file at the project root, served by the
@@ -24,6 +31,11 @@ const BASE = process.env.NM_VERSION_API_BASE || internalApiBase();
 const VERSION_RE = /^\d{1,3}\.\d{2,3}$/;
 const COMMIT_RE = /^[0-9a-f]{4,40}$/i;
 
+/**
+ * تابع «getVersion»: دریافتِ نسخه.
+ * خروجی: Promise ⇐ Promise<SiteVersion | null>.
+ * اثر جانبی: فراخوانی fetch {…}/api/v1/version/؛ زمان‌بندی (setTimeout).
+ */
 export async function getVersion(): Promise<SiteVersion | null> {
   try {
     const controller = new AbortController();

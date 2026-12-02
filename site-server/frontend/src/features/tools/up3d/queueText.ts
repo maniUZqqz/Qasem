@@ -1,3 +1,11 @@
+/**
+ * متنِ «در صف بگذار» وقتی کارگرِ مناسب (GPU) آنلاین نیست.
+ * نمادهای اصلی: estimateText()، queueNote()، queuedText().
+ * وابسته به: features/tools/up3d/format.ts، features/tools/up3d/types.ts.
+ * استفاده می‌شود در: features/tools/up3d/editor/QualityPanel.tsx، features/tools/up3d/shared.tsx،
+ * frontend/tests/up3d-queue.test.ts.
+ */
+
 import { dur, faDigits as fa } from "./format";
 import type { Estimate, Job } from "./types";
 

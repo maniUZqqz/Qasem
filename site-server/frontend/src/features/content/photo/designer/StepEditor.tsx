@@ -1,3 +1,11 @@
+/**
+ * ویرایشِ یک مرحلهٔ طراحی (روشن/خاموش، دلیل، پارامترهای مهم).
+ * نمادهای اصلی: default StepEditor().
+ * وابسته به: components/ui.tsx، features/content/photo/api.ts،
+ * features/content/photo/designer/api.ts، features/content/photo/designer/labels.ts.
+ * استفاده می‌شود در: features/content/photo/designer/DesignerPanel.tsx.
+ */
+
 import { useState } from "react";
 
 import { Badge, Select, fa } from "../../../../components/ui";
@@ -6,8 +14,18 @@ import type { DParamSpec, DReport, DStep, DTool } from "./api";
 import { COLOR_FA, OPT_FA, PRIMARY, TOOL_ICON, paramText } from "./labels";
 
 const TOKENS = ["auto", "text", "text_dim", "accent", "accent_text", "plate", "bg_a", "bg_b", "white", "black"];
+
+/**
+ * تابع «isHex»: بررسیِ اینکه هگز برقرار است یا نه (boolean).
+ * ورودی: v: unknown.
+ * خروجی: v is string.
+ */
 const isHex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v);
 
+/**
+ * ورودی‌های (props) کامپوننت «TOKENS».
+ * فیلدها (6): step، tool، slots، fonts، report?، onChange.
+ */
 type Props = {
   step: DStep;
   tool: DTool | undefined;
@@ -24,6 +42,11 @@ export default function StepEditor({ step, tool, slots, fonts, report, onChange 
   const specs = tool?.params ?? [];
   const shown = specs.filter((p) => primary.includes(p.key));
   const rest = specs.filter((p) => !primary.includes(p.key) && !["adjust", "curve", "preset"].includes(p.type));
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: key: string، v: unknown.
+   * خروجی: نتیجهٔ onChange().
+   */
   const set = (key: string, v: unknown) => onChange({ ...step, params: { ...step.params, [key]: v } });
   const adjustN = Object.keys((step.params.adjust as Record<string, number>) ?? {}).length;
 
@@ -70,6 +93,12 @@ export default function StepEditor({ step, tool, slots, fonts, report, onChange 
   );
 }
 
+/**
+ * کامپوننت React «Field»: فیلد.
+ * ورودی‌ها (props): spec، value، slots، fonts، onChange.
+ * زیرکامپوننت‌ها: Select.
+ * خروجی: JSX.
+ */
 function Field({ spec, value, slots, fonts, onChange }: { spec: DParamSpec; value: unknown; slots: { key: string; title: string }[]; fonts: FontInfo[]; onChange: (v: unknown) => void }) {
   const wide = spec.type === "str";
   const label = <span>{spec.title}</span>;

@@ -1,4 +1,10 @@
 /**
+ * متنِ صفحهٔ اصلی (جدا از `dict.ts` چون در جای دیگر استفاده نمی‌شود).
+ * نمادهای اصلی: HOME.
+ * استفاده می‌شود در: app/[locale]/page.tsx.
+ */
+
+/**
  * Home page wording.
  *
  * Beside the page rather than in `dict.ts` because none of it is reused. The

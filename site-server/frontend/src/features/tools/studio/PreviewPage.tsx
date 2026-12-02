@@ -1,3 +1,11 @@
+/**
+ * پیش‌نمایشِ زندهٔ پروژه روی پورتِ جدا.
+ * نمادهای اصلی: default PreviewPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/studio/api.ts،
+ * features/tools/studio/common.tsx، features/tools/studio/shell.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import Icon from "../../../components/Icon";
@@ -16,6 +24,12 @@ export default function PreviewPage() {
   const [showLog, setShowLog] = useState(false);
   const [tick, setTick] = useState(0);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /studio/projects/{…}/preview/؛ تغییر state: setData، setError.
+   * وابسته به: [slug].
+   */
   const load = useCallback(async () => {
     try {
       const { data: d } = await api.get<PreviewResp>(`/studio/projects/${slug}/preview/`);
@@ -30,6 +44,13 @@ export default function PreviewPage() {
     void load();
   }, [load, buildCount]);
 
+  /**
+   * تابع «act»: act.
+   * ورودی: what: "start" | "stop".
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/preview/{…}/؛ تغییر state: setBusy، setData،
+   * setTick.
+   */
   async function act(what: "start" | "stop") {
     setBusy(true);
     try {

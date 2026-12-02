@@ -1,13 +1,35 @@
 /**
+ * شیبِ چندتوقفی: توقف‌ها، نرمال‌سازی و رنگ در نقطه.
+ * نمادهای اصلی: type Stop، MAX_STOPS، DEFAULT_STOPS، normStops()، colorAt()، cssGradient()،
+ * addStop()، removeStop()، ….
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx،
+ * features/content/photo/pro/menu/EffectDialog.tsx،
+ * features/content/photo/pro/menu/GradientStopsEditor.tsx، frontend/tests/photo-r8-misc.test.ts.
+ */
+
+/**
  * شیبِ چندتوقفی (دورِ ۸): فهرستِ [جایگاه ۰..۱، رنگِ #rrggbb]. همان قراردادِ backend/effects.py › _clean_stops و `_ramp`.
  * جزءِ مشترکِ «ویرایشگرِ توقف‌های شیب»، لایهٔ پرکنندهٔ شیب و «پرکردنِ لایهٔ نقاشی با شیب».
  */
 export type Stop = [number, string];
 
+/**
+ * ثابتِ عددی «MAX_STOPS» = 12: توقفِ بیشینه.
+ */
 export const MAX_STOPS = 12;
+
+/**
+ * ثابت «DEFAULT_STOPS»: توقفِ پیش‌فرض — آرایه با 3 عنصر.
+ */
 export const DEFAULT_STOPS: Stop[] = [[0, "#7c3aed"], [0.55, "#ec4899"], [1, "#f59e0b"]];
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/**
+ * تابع «clamp01»: clamp01.
+ * ورودی: v: number.
+ * خروجی: نتیجهٔ Math.min().
+ */
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 /** هر ورودی ⇒ فهرستِ معتبر: ۲ تا ۱۲ توقف، جایگاه‌ها در ۰..۱ و مرتب، رنگ‌ها شش‌رقمی */
@@ -26,7 +48,18 @@ export function normStops(raw: unknown): Stop[] {
   return out;
 }
 
+/**
+ * تابع «rgb»: RGB.
+ * ورودی: h: string.
+ * خروجی: [number, number, number].
+ */
 const rgb = (h: string): [number, number, number] => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+
+/**
+ * تابع «hex»: هگز.
+ * ورودی: c: number[].
+ * خروجی: string.
+ */
 const hex = (c: number[]) => "#" + c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("");
 
 /** رنگِ شیب در جایگاهِ t (درون‌یابیِ خطی میانِ توقف‌ها؛ بیرون از دو سر همان رنگِ سر) */

@@ -1,3 +1,10 @@
+/**
+ * اجزای صفحهٔ دامنه: دکمهٔ رونوشت، خطِ فرمان، کارتِ وضعیت، نتیجهٔ بررسی و گام‌ها.
+ * نمادهای اصلی: CopyButton()، CommandLine()، StatusCard()، CheckResultView()، StepsCard().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/domain/model.ts.
+ * استفاده می‌شود در: features/tools/domain/index.tsx، frontend/tests/domain-card.test.tsx.
+ */
+
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import Icon from "../../../components/Icon";
@@ -28,6 +35,11 @@ export function CopyButton({ text, label = "رونوشت" }: { text: string; lab
     },
     [],
   );
+  /**
+   * تابع «copy»: رونوشت.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setDone؛ دسترسی به DOM؛ زمان‌بندی (setTimeout).
+   */
   const copy = async () => {
     let ok = false;
     try {
@@ -85,6 +97,11 @@ export function CommandLine({ command, hint }: { command: string; hint?: string 
   );
 }
 
+/**
+ * کامپوننت React «Row»: ردیف.
+ * ورودی‌ها (props): label، children.
+ * خروجی: JSX.
+ */
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-1.5">
@@ -98,6 +115,11 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/**
+ * کامپوننت React «Ltr»: چپ‌به‌راست.
+ * ورودی‌ها (props): children.
+ * خروجی: JSX.
+ */
 const Ltr = ({ children }: { children: ReactNode }) => (
   <span dir="ltr" className="u-num" style={{ wordBreak: "break-all" }}>
     {children}

@@ -1,3 +1,11 @@
+/**
+ * زبانهٔ افکت‌های یک قطعه.
+ * نمادهای اصلی: type FxProps، default EffectsTab().
+ * وابسته به: components/ui.tsx، features/content/ToolPicker.tsx،
+ * features/content/video/ToolForm.tsx، features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/Inspector.tsx.
+ */
+
 import { useState } from "react";
 
 import { Button, fa } from "../../../../components/ui";
@@ -24,6 +32,10 @@ const WHERE: Record<string, string> = {
 };
 
 
+/**
+ * ورودی‌های (props) کامپوننت «Fx».
+ * فیلدها (6): project، selected، tools، edit، onSubtitles، hasSubtitleSource.
+ */
 export type FxProps = {
   project: Project;
   selected: { track: Track; clip: AnyClip } | null;
@@ -35,11 +47,24 @@ export type FxProps = {
 
 // ═══════════════════════════════════════════════════════════════ افکت‌ها
 
+/**
+ * کامپوننت React «EffectsTab»: تبِ effects.
+ * ورودی‌ها (props): project، selected، edit، tools، onSubtitles، hasSubtitleSource.
+ * هوک‌ها: useState×2.
+ * زیرکامپوننت‌ها: ToolForm، Button، FxRow.
+ * خروجی: JSX.
+ */
 export default function EffectsTab({ project, selected, edit, tools, onSubtitles, hasSubtitleSource }: FxProps) {
   const [key, setKey] = useState("");
   const [values, setValues] = useState<Params>({});
   const info = tools.find((t) => t.key === key);
   const clip = selected && selected.clip.type === "media" && selected.track.kind === "video" ? (selected.clip as MediaClip) : null;
+  /**
+   * تابع «choose»: انتخاب.
+   * ورودی: k: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setKey، setValues.
+   */
   const choose = (k: string) => {
     setKey(k);
     const t = tools.find((x) => x.key === k);
@@ -48,6 +73,10 @@ export default function EffectsTab({ project, selected, edit, tools, onSubtitles
   const canClip = !!clip && CLIP_TOOLS.includes(key);
   const canProgram = PROGRAM_TOOLS.includes(key);
 
+  /**
+   * تابع «addClipFx»: افزودنِ جلوهٔ کلیپ.
+   * خروجی: بدون مقدار.
+   */
   const addClipFx = () => {
     if (!clip || !info) return;
     const params = { ...values };
@@ -55,6 +84,10 @@ export default function EffectsTab({ project, selected, edit, tools, onSubtitles
     delete params.to_s;
     edit.apply(`افکت: ${info.title}`, (pr) => ({ ...pr, tracks: pr.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => (c.id === clip.id && c.type === "media" ? { ...c, effects: [...c.effects, { tool: key, params }] } : c)) })) }));
   };
+  /**
+   * تابع «addProgram»: افزودنِ program.
+   * خروجی: بدون مقدار.
+   */
   const addProgram = () => {
     if (!info) return;
     const op: ProgramOp = { id: uid("g"), tool: key, params: { ...values } };
@@ -120,6 +153,13 @@ export default function EffectsTab({ project, selected, edit, tools, onSubtitles
   );
 }
 
+/**
+ * کامپوننت React «FxRow»: ردیفِ جلوه.
+ * ورودی‌ها (props): tool، params، onParams، onRemove.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: ToolForm.
+ * خروجی: JSX.
+ */
 function FxRow({ tool, params, onParams, onRemove }: { tool?: ToolInfo; params: Params; onParams: (p: Params) => void; onRemove: () => void }) {
   const [open, setOpen] = useState(false);
   if (!tool) return null;

@@ -1,3 +1,12 @@
+/**
+ * تکه‌های مشترکِ صفحه‌های سایت‌ساز: `statusTone`، `Loading`، `SectionHead` و …
+ * نمادهای اصلی: type Tone، statusTone()، proposalTone()، Loading()، SectionHead()، Help()، Mono()،
+ * Muted()، ….
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/studio/types.ts.
+ * استفاده می‌شود در: features/tools/studio/AiHomePage.tsx، features/tools/studio/AiProposalPage.tsx،
+ * features/tools/studio/AiSettingsPage.tsx، features/tools/studio/AppDetailPage.tsx و 25 فایل دیگر.
+ */
+
 import { ReactNode, useState } from "react";
 
 import Icon from "../../../components/Icon";
@@ -12,10 +21,20 @@ import type { ProjectStatus, ProposalStatus, Shared } from "./types";
 
 export type Tone = "neutral" | "brand" | "ok" | "warn" | "bad" | "info";
 
+/**
+ * تابع «statusTone»: لحنِ وضعیت.
+ * ورودی: status: ProjectStatus.
+ * خروجی: Tone.
+ */
 export function statusTone(status: ProjectStatus): Tone {
   return status === "generated" ? "ok" : status === "error" ? "bad" : "warn";
 }
 
+/**
+ * تابع «proposalTone»: لحنِ پیشنهاد.
+ * ورودی: status: ProposalStatus.
+ * خروجی: Tone.
+ */
 export function proposalTone(status: ProposalStatus): Tone {
   if (status === "applied") return "ok";
   if (status === "failed") return "bad";
@@ -65,6 +84,11 @@ export function Help({ children, className = "" }: { children: ReactNode; classN
   );
 }
 
+/**
+ * کامپوننت React «Mono»: mono.
+ * ورودی‌ها (props): children، className=.
+ * خروجی: JSX.
+ */
 export function Mono({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <code dir="ltr" className={`font-mono text-xs ${className}`} style={{ unicodeBidi: "isolate" }}>
@@ -73,6 +97,11 @@ export function Mono({ children, className = "" }: { children: ReactNode; classN
   );
 }
 
+/**
+ * کامپوننت React «Muted»: بی‌صدا.
+ * ورودی‌ها (props): children، className=.
+ * خروجی: JSX.
+ */
 export function Muted({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <span className={`text-sm ${className}`} style={{ color: "var(--text-3)" }}>
@@ -226,6 +255,11 @@ export function Pre({
 /** Diff رنگی (+ سبز، − قرمز، @@ آبی) */
 export function DiffView({ text, maxHeight = 480 }: { text: string; maxHeight?: number | string }) {
   const lines = (text || "(بی‌تغییر)").split("\n");
+  /**
+   * تابع «color»: رنگ.
+   * ورودی: line: string.
+   * خروجی: string.
+   */
   const color = (line: string): string => {
     if (/^(\+\+\+|---)/.test(line)) return "var(--text-3)";
     if (line[0] === "+") return "var(--ok)";
@@ -304,6 +338,9 @@ export function CodeArea({
 
 /* ------------------------------------------------------------ پیش‌نمایش */
 
+/**
+ * ثابتِ رشته‌ای «FONT_LINK»: پیوندِ قلم.
+ */
 export const FONT_LINK =
   '<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">';
 

@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ «امشب: روشن کردنِ سرورِ پردازش» (فقط کارکنان): چه چیزی در صف مانده و راهنمای روشن‌کردن.
+ * نمادهای اصلی: default TonightPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، ../selftest/selftest.css،
+ * ./tonight.css.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -59,10 +67,20 @@ const PHASE_TONE: Record<Report["phase"], "ok" | "bad" | "warn" | "neutral" | "i
 const POLL_FAST = 5000;
 const POLL_SLOW = 20000;
 
+/**
+ * تابع «pct»: درصد.
+ * ورودی: p: number | null | undefined.
+ * خروجی: number.
+ */
 function pct(p: number | null | undefined): number {
   return Math.max(0, Math.min(100, Math.round((p ?? 0) * 100)));
 }
 
+/**
+ * کامپوننت React «Bar»: نوار.
+ * ورودی‌ها (props): value.
+ * خروجی: JSX.
+ */
 function Bar({ value }: { value: number | null | undefined }) {
   if (value === null || value === undefined) return null;
   return (
@@ -72,11 +90,24 @@ function Bar({ value }: { value: number | null | undefined }) {
   );
 }
 
+/**
+ * تابع «mb»: مگابایت.
+ * ورودی: bytes?: number.
+ * خروجی: string.
+ */
 function mb(bytes?: number): string {
   if (!bytes) return "";
   return bytes >= 1e9 ? `${fa((bytes / 1e9).toFixed(1).replace(".", "٫"))} گیگابایت` : `${fa(Math.round(bytes / 1e6))} مگابایت`;
 }
 
+/**
+ * کامپوننت React «TonightPage»: tonight صفحه.
+ * بدونِ props.
+ * هوک‌ها: useState×5، useRef×1، useEffect×3، useCallback×1.
+ * زیرکامپوننت‌ها: PageHeader، Link، Icon، Button، ErrorBox، Alert، Spinner، Card و 2 مورد دیگر.
+ * اثر جانبی: فراخوانی GET /compute/tonight/، POST /compute/tonight/retry/؛ زمان‌بندی (setInterval).
+ * خروجی: JSX.
+ */
 export default function TonightPage() {
   const [data, setData] = useState<Report | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -92,6 +123,12 @@ export default function TonightPage() {
     };
   }, []);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /compute/tonight/؛ تغییر state: setData، setErr.
+   * وابسته به: [].
+   */
   const load = useCallback(async () => {
     try {
       const { data: d } = await api.get<Report>("/compute/tonight/");
@@ -115,6 +152,12 @@ export default function TonightPage() {
     return () => window.clearInterval(t);
   }, [load, fast]);
 
+  /**
+   * تابع «retry»: تلاش مجدد برای.
+   * ورودی: what: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/tonight/retry/؛ تغییر state: setBusy، setNotice.
+   */
   async function retry(what: string) {
     setBusy(what);
     setNotice(null);
@@ -132,6 +175,11 @@ export default function TonightPage() {
   const node = data?.node;
   const bad = data?.steps.filter((s) => s.state === "fail").length ?? 0;
 
+  /**
+   * تابع «detailRows»: ردیفِ جزئیات.
+   * ورودی: step: Row.
+   * خروجی: Row[].
+   */
   function detailRows(step: Row): Row[] {
     if (step.key === "installs") return data?.installs ?? [];
     if (step.key === "selftests") return data?.tests ?? [];

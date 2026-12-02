@@ -40,6 +40,11 @@ export interface CleanNumber {
 /** جداکننده‌های هزارگان و فاصله‌های نامرئی که هنگام تایپ/چسباندن می‌آیند. */
 const SEPARATORS = /[,٬،_'’\s   ‌‎‏⁦-⁩]/g;
 
+/**
+ * تابع «cleanNumberInput»: ورودیِ عددِ پاک‌سازی.
+ * ورودی: raw: string، opts?: { decimals?: boolean; maxDigits?:….
+ * خروجی: CleanNumber.
+ */
 export function cleanNumberInput(
   raw: string,
   opts: { decimals?: boolean; maxDigits?: number } = {},
@@ -117,6 +122,11 @@ export const FIELD_LABEL_FA: Record<string, string> = {
   name: "نام",
 };
 
+/**
+ * تابع «fieldErrorSentence»: sentence خطای فیلد.
+ * ورودی: data: unknown.
+ * خروجی: string | null.
+ */
 export function fieldErrorSentence(data: unknown): string | null {
   if (!data || typeof data !== "object") return null;
   const body = data as Record<string, unknown>;

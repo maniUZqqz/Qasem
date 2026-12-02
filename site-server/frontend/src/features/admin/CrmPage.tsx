@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ CRM ِ مدیر: مشتریانِ سایت و وضعیتِ قیف (`/marketing/crm/`).
+ * نمادهای اصلی: default CrmPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/charts.tsx، components/ui.tsx،
+ * components/fmt.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -80,6 +88,12 @@ const STAGE_TONE: Record<string, "neutral" | "info" | "brand" | "ok" | "warn" | 
   LAPSED: "bad",
 };
 
+/**
+ * کامپوننت React «RiskList»: risk فهرست.
+ * ورودی‌ها (props): risks.
+ * زیرکامپوننت‌ها: Icon.
+ * خروجی: JSX.
+ */
 function RiskList({ risks }: { risks?: Risk[] }) {
   if (!risks?.length) return <span style={{ color: "var(--text-3)" }}>—</span>;
   return (
@@ -98,10 +112,25 @@ function RiskList({ risks }: { risks?: Risk[] }) {
   );
 }
 
+/**
+ * کامپوننت React «CrmPage»: صفحهٔ CRM.
+ * بدونِ props.
+ * هوک‌ها: useState×2، useCallback×1، useEffect×1.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، StatRow، StatTile، Card، SectionTitle، EmptyState، Table و 4
+ * مورد دیگر.
+ * اثر جانبی: فراخوانی GET /marketing/crm/.
+ * خروجی: JSX.
+ */
 export default function CrmPage() {
   const [board, setBoard] = useState<Board | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /marketing/crm/؛ تغییر state: setBoard، setError.
+   * وابسته به: [].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get<Board>("/marketing/crm/");

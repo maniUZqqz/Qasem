@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ «تولید محتوا» — اصلی‌ترین صفحه با چهار بخشِ تصویر، کپشن، ویدیو و …
+ * نمادهای اصلی: default ContentStudioPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، types.ts،
+ * features/panel/FlagsContext.tsx و 5 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
@@ -54,6 +62,14 @@ const TABS: TabDef[] = [
   { key: "automation", label: "اتوماسیون و زمان‌بندی", note: "چه چیزی، کِی، و با تأیید یا بدون آن" },
 ];
 
+/**
+ * کامپوننت React «ContentStudioPage»: صفحهٔ استودیوی محتوا.
+ * بدونِ props.
+ * هوک‌ها: useState×3، useCallback×1، useEffect×2، useMemo×1؛ هوک‌های دیگر: useParams،
+ * useSearchParams، useFlags.
+ * زیرکامپوننت‌ها: Spinner، PageHeader، Link، Button، Icon، ErrorBox، Alert، Card و 7 مورد دیگر.
+ * خروجی: JSX.
+ */
 export default function ContentStudioPage() {
   const { id } = useParams<{ id: string }>();
   const [params, setParams] = useSearchParams();
@@ -74,6 +90,12 @@ export default function ContentStudioPage() {
   // «از این ایده شروع کن» (بانکِ ایده): خلاصهٔ ایده در آدرس می‌آید و در کادرِ «هدف» پر می‌شود
   const brief = params.get("brief") ?? "";
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setLoading، setProducts، setError.
+   * وابسته به: [id].
+   */
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -105,6 +127,12 @@ export default function ContentStudioPage() {
     }
   }, [productId, products, tab, setParams, brief]);
 
+  /**
+   * تابع «go»: go.
+   * ورودی: next: Partial<{ tab: Tab; product: stri….
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setParams.
+   */
   const go = (next: Partial<{ tab: Tab; product: string }>) => {
     const product = next.product ?? productId;
     const t = next.tab ?? tab;

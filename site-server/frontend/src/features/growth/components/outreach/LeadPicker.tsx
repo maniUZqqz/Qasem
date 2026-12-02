@@ -1,3 +1,12 @@
+/**
+ * جست‌وجو و انتخابِ یک یا چند لید (`GET /growth/leads/?q=`).
+ * نمادهای اصلی: default LeadPicker().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/outreach/api.ts، features/growth/types.ts و 2 فایل دیگر.
+ * استفاده می‌شود در: features/growth/components/outreach/NewCampaignDialog.tsx،
+ * features/growth/components/outreach/TemplateEditor.tsx.
+ */
+
 import { useState } from "react";
 
 import Icon from "../../../../components/Icon";
@@ -27,8 +36,18 @@ export default function LeadPicker({
   const search = useDebounced(q.trim(), 350);
   const list = useGet<Paged<LeadRow> | LeadRow[]>("/leads/", { q: search || undefined, page_size: 8 });
   const rows = asList(list.data);
+  /**
+   * تابع «isSelected»: بررسیِ اینکه selected برقرار است یا نه (boolean).
+   * ورودی: id: number.
+   * خروجی: نتیجهٔ selected.some().
+   */
   const isSelected = (id: number) => selected.some((l) => l.id === id);
 
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: lead: LeadRow.
+   * خروجی: نتیجهٔ onChange().
+   */
   const toggle = (lead: LeadRow) => {
     if (!multi) return onChange([lead]);
     onChange(isSelected(lead.id) ? selected.filter((l) => l.id !== lead.id) : [...selected, lead]);

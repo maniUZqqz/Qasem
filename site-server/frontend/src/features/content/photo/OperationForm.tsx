@@ -1,3 +1,12 @@
+/**
+ * فرمِ پارامترهای یک کارِ ویرایش از روی فهرستِ ابزارها (catalog.py).
+ * نمادهای اصلی: default OperationForm().
+ * وابسته به: components/ui.tsx، features/content/photo/api.ts،
+ * features/content/photo/manual/CurveEditor.tsx، features/content/photo/manual/engine.ts.
+ * استفاده می‌شود در: features/content/photo/StepList.tsx،
+ * features/content/photo/manual/PhotoWorkspace.tsx، features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useState } from "react";
 
 import { Input, Select, fa } from "../../../components/ui";
@@ -22,6 +31,11 @@ export default function OperationForm({
   /** عکسِ تنها عکسِ انتخاب‌شده — برای علامت زدنِ لکه‌ها */
   spotImage: string | null;
 }) {
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: key: string، value: unknown.
+   * خروجی: نتیجهٔ onChange().
+   */
   const set = (key: string, value: unknown) => onChange({ ...params, [key]: value });
 
   if (tool.params.length === 0) {
@@ -48,6 +62,12 @@ export default function OperationForm({
   );
 }
 
+/**
+ * کامپوننت React «ParamField»: فیلدِ پارامتر.
+ * ورودی‌ها (props): spec، value، onChange، kit، spotImage.
+ * زیرکامپوننت‌ها: Input، Select، AdjustSliders، CurveEditor، SpotPicker.
+ * خروجی: JSX.
+ */
 function ParamField({
   spec,
   value,
@@ -182,6 +202,11 @@ function AdjustSliders({
   value: Record<string, number>;
   onChange: (v: Record<string, number>) => void;
 }) {
+  /**
+   * تابع «setOne»: تنظیمِ one.
+   * ورودی: key: string، v: number، def: number.
+   * خروجی: بدون مقدار.
+   */
   const setOne = (key: string, v: number, def: number) => {
     const next = { ...value };
     if (Math.abs(v - def) < 1e-9) delete next[key];
@@ -260,6 +285,11 @@ function SpotPicker({
     );
   }
   const r = value.length ? value[value.length - 1].r : 0.02;
+  /**
+   * تابع «widthPct»: width درصد.
+   * ورودی: s: Spot.
+   * خروجی: number.
+   */
   const widthPct = (s: Spot) => s.r * 200 * Math.min(1, 1 / aspect);
   return (
     <div className="flex flex-col gap-2">

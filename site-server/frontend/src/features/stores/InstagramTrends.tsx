@@ -1,3 +1,10 @@
+/**
+ * روندهای اینستاگرام: اسکن، موضوع‌ها و ذخیره در بانکِ ایده.
+ * نمادهای اصلی: default InstagramTrends().
+ * وابسته به: api/client.ts، components/QueuedAi.tsx، components/Icon.tsx، components/ui.tsx.
+ * استفاده می‌شود در: features/stores/TrendsPage.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -138,6 +145,11 @@ const SEED_STATUS: Record<string, string> = { ok: "خوانده شد", not_found
 
 /* ────────────────────────────── small helpers */
 
+/**
+ * تابع «compact»: compact.
+ * ورودی: n: number | null | undefined.
+ * خروجی: string.
+ */
 function compact(n: number | null | undefined): string {
   if (n === null || n === undefined) return "—";
   if (n >= 1_000_000) return `${fa((n / 1_000_000).toFixed(1).replace(/\.0$/, "").replace(".", "٫"))} میلیون`;
@@ -145,24 +157,48 @@ function compact(n: number | null | undefined): string {
   return fa(n);
 }
 
+/**
+ * تابع «ageText»: age متن.
+ * ورودی: hours: number.
+ * خروجی: string.
+ */
 function ageText(hours: number): string {
   if (hours < 1) return "کمتر از یک ساعت پیش";
   if (hours < 48) return `${fa(Math.round(hours))} ساعت پیش`;
   return `${fa(Math.round(hours / 24))} روز پیش`;
 }
 
+/**
+ * تابع «whenText»: when متن.
+ * ورودی: iso: string | null.
+ * خروجی: string.
+ */
 function whenText(iso: string | null): string {
   if (!iso) return "هنوز نه";
   const hours = (Date.now() - new Date(iso).getTime()) / 3_600_000;
   return hours < 0 ? "همین حالا" : ageText(hours);
 }
 
+/**
+ * تابع «scoreTone»: لحنِ امتیاز.
+ * ورودی: score: number.
+ * خروجی: "ok" | "warn" | "neutral".
+ */
 function scoreTone(score: number): "ok" | "warn" | "neutral" {
   return score >= 55 ? "ok" : score >= 30 ? "warn" : "neutral";
 }
 
 /* ────────────────────────────── the tab */
 
+/**
+ * کامپوننت React «InstagramTrends»: روندِ اینستاگرام.
+ * ورودی‌ها (props): storeId.
+ * هوک‌ها: useState×8، useRef×1، useCallback×1، useEffect×2؛ هوک‌های دیگر: useNavigate، useQueuedAi.
+ * زیرکامپوننت‌ها: Spinner، ErrorBox، Alert، Card، Badge، Button، Icon، SectionTitle و 4 مورد دیگر.
+ * اثر جانبی: فراخوانی GET {…}/، POST {…}/scan/، POST {…}/import/ و 4 مورد دیگر؛ زمان‌بندی
+ * (setInterval)؛ ناوبری (navigate).
+ * خروجی: JSX.
+ */
 export default function InstagramTrends({ storeId }: { storeId: string }) {
   const navigate = useNavigate();
   const [data, setData] = useState<Overview | null>(null);
@@ -184,6 +220,13 @@ export default function InstagramTrends({ storeId }: { storeId: string }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const base = `/stores/${storeId}/igtrends`;
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * ورودی: quiet = false.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET {…}/؛ تغییر state: setData، setError، setLoading.
+   * وابسته به: [base].
+   */
   const load = useCallback(
     async (quiet = false) => {
       try {
@@ -211,6 +254,12 @@ export default function InstagramTrends({ storeId }: { storeId: string }) {
     return () => window.clearInterval(timer);
   }, [waiting, load]);
 
+  /**
+   * تابع «run»: اجرای.
+   * ورودی: key: string، job: () => Promise<T>.
+   * خروجی: Promise ⇐ Promise<T | undefined>.
+   * اثر جانبی: تغییر state: setBusy، setError، setNotice.
+   */
   async function run<T>(key: string, job: () => Promise<T>): Promise<T | undefined> {
     setBusy(key);
     setError(null);
@@ -225,6 +274,11 @@ export default function InstagramTrends({ storeId }: { storeId: string }) {
     }
   }
 
+  /**
+   * تابع «scan»: scan.
+   * خروجی: نتیجهٔ run().
+   * اثر جانبی: فراخوانی POST {…}/scan/؛ تغییر state: setNotice.
+   */
   const scan = () =>
     run("scan", async () => {
       await api.post(`${base}/scan/`, {});
@@ -232,6 +286,12 @@ export default function InstagramTrends({ storeId }: { storeId: string }) {
       await load(true);
     });
 
+  /**
+   * تابع «importFiles»: درون‌ریزیِ فایل.
+   * ورودی: files: FileList | null.
+   * خروجی: نتیجهٔ run() یا بدون مقدار.
+   * اثر جانبی: فراخوانی POST {…}/import/؛ تغییر state: setProblems، setNotice.
+   */
   const importFiles = (files: FileList | null) => {
     if (!files || files.length === 0) return;
     return run("import", async () => {
@@ -245,6 +305,12 @@ export default function InstagramTrends({ storeId }: { storeId: string }) {
     });
   };
 
+  /**
+   * تابع «makeIdea»: ساختنِ ایده.
+   * ورودی: c: Cluster.
+   * خروجی: نتیجهٔ run().
+   * اثر جانبی: فراخوانی POST {…}/clusters/{…}/brief/؛ تغییر state: setBriefs، setNotice.
+   */
   const makeIdea = (c: Cluster) =>
     run(`idea-${c.id}`, async () => {
       const { data: r } = await api.post(`${base}/clusters/${c.id}/brief/`, {});
@@ -260,6 +326,12 @@ export default function InstagramTrends({ storeId }: { storeId: string }) {
       setNotice(r.message);
     });
 
+  /**
+   * تابع «build»: ساختن.
+   * ورودی: clusterId: number.
+   * خروجی: نتیجهٔ run() یا بدون مقدار.
+   * اثر جانبی: فراخوانی POST /stores/{…}/trends/ideas/{…}/use/؛ ناوبری (navigate).
+   */
   const build = (clusterId: number) => {
     const pack = briefs[clusterId];
     if (!pack) return;
@@ -269,6 +341,12 @@ export default function InstagramTrends({ storeId }: { storeId: string }) {
     });
   };
 
+  /**
+   * تابع «dismiss»: dismiss.
+   * ورودی: c: Cluster.
+   * خروجی: نتیجهٔ run().
+   * اثر جانبی: فراخوانی POST {…}/clusters/{…}/dismiss/.
+   */
   const dismiss = (c: Cluster) =>
     run(`dismiss-${c.id}`, async () => {
       await api.post(`${base}/clusters/${c.id}/dismiss/`, { dismissed: true });
@@ -489,6 +567,12 @@ export default function InstagramTrends({ storeId }: { storeId: string }) {
 
 /* ────────────────────────────── pieces */
 
+/**
+ * کامپوننت React «PostRow»: ردیفِ پست.
+ * ورودی‌ها (props): post.
+ * زیرکامپوننت‌ها: Card، Badge.
+ * خروجی: JSX.
+ */
 function PostRow({ post }: { post: Post }) {
   return (
     <Card>
@@ -521,6 +605,13 @@ function PostRow({ post }: { post: Post }) {
   );
 }
 
+/**
+ * کامپوننت React «ClusterCard»: cluster کارت.
+ * ورودی‌ها (props): cluster، pack، busy، canEdit، onIdea، onBuild، onSave، onDismiss.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Card، Badge، PostRow، BriefView، Button، Icon.
+ * خروجی: JSX.
+ */
 function ClusterCard({
   cluster: c,
   pack,
@@ -635,8 +726,21 @@ const HOOK_FA: Record<string, string> = {
   statement: "جملهٔ خبری",
 };
 
+/**
+ * کامپوننت React «BriefView»: نمای خلاصه.
+ * ورودی‌ها (props): brief.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Badge.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 function BriefView({ brief }: { brief: Brief }) {
   const [copied, setCopied] = useState(false);
+  /**
+   * تابع «copy»: رونوشت.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setCopied؛ زمان‌بندی (setTimeout).
+   */
   async function copy() {
     try {
       await navigator.clipboard.writeText(brief.caption);
@@ -691,12 +795,26 @@ function BriefView({ brief }: { brief: Brief }) {
   );
 }
 
+/**
+ * کامپوننت React «SeedsPanel»: پنلِ seeds.
+ * ورودی‌ها (props): base، data، onChange.
+ * هوک‌ها: useState×4.
+ * زیرکامپوننت‌ها: ErrorBox، Icon، Badge، Select، Input، Button.
+ * اثر جانبی: فراخوانی PATCH {…}/seeds/{…}/، DELETE {…}/seeds/{…}/، POST {…}/seeds/ و 2 مورد دیگر.
+ * خروجی: JSX.
+ */
 function SeedsPanel({ base, data, onChange }: { base: string; data: Overview; onChange: () => void }) {
   const [kind, setKind] = useState<Seed["kind"]>("account");
   const [value, setValue] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  /**
+   * تابع «act»: act.
+   * ورودی: job: () => Promise<unknown>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setSaving، setErr.
+   */
   async function act(job: () => Promise<unknown>) {
     setSaving(true);
     setErr(null);

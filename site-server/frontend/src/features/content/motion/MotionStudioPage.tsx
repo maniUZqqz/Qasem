@@ -1,3 +1,11 @@
+/**
+ * «استودیوی موشن»: طرح، قطعه‌ها، پیش‌نمایشِ زنده، چت‌ویرایش و کنترلِ کیفیت.
+ * نمادهای اصلی: default MotionStudioPage().
+ * وابسته به: features/brandchar/motionBridge.ts، components/Icon.tsx، components/ui.tsx،
+ * features/content/motion/api.ts، features/content/motion/PlanList.tsx و 7 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { takeBrandScene } from "../../brandchar/motionBridge";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -42,6 +50,12 @@ const MODES: { key: Mode; title: string; help: string; icon: "sparkle" | "bulb" 
   { key: "code", title: "کد (Remotion)", help: "کدِ ترکیب را ببینید و ویرایش کنید؛ پیش‌نمایشِ زنده و رندر به MP4", icon: "settings" },
 ];
 
+/**
+ * تابع «storeGet»: دریافتِ فروشگاه.
+ * ورودی: key: string، d: string.
+ * خروجی: string.
+ * اثر جانبی: localStorage.خواندن.
+ */
 function storeGet(key: string, d: string): string {
   try {
     return localStorage.getItem(key) ?? d;
@@ -49,6 +63,13 @@ function storeGet(key: string, d: string): string {
     return d;
   }
 }
+
+/**
+ * تابع «storeSet»: تنظیمِ فروشگاه.
+ * ورودی: key: string، v: string.
+ * خروجی: بدون مقدار.
+ * اثر جانبی: localStorage.نوشتن.
+ */
 function storeSet(key: string, v: string) {
   try {
     localStorage.setItem(key, v);
@@ -57,6 +78,12 @@ function storeSet(key: string, v: string) {
   }
 }
 
+/**
+ * کامپوننت React «NodeBanner»: بنرِ نود.
+ * ورودی‌ها (props): node، site، limits.
+ * زیرکامپوننت‌ها: Alert.
+ * خروجی: JSX.
+ */
 function NodeBanner({ node, site, limits }: { node: NodeInfo; site: Overview["site"]; limits: Overview["limits"] }) {
   const d = node.detail || {};
   if (node.state === "ready")
@@ -90,6 +117,17 @@ function NodeBanner({ node, site, limits }: { node: NodeInfo; site: Overview["si
   );
 }
 
+/**
+ * کامپوننت React «MotionStudioPage»: صفحهٔ استودیوی حرکت.
+ * بدونِ props.
+ * هوک‌ها: useState×41، useRef×6، useCallback×6، useEffect×7، useMemo×4؛ هوک‌های دیگر: useParams،
+ * useQueuedAi.
+ * زیرکامپوننت‌ها: PageHeader، ErrorBox، Spinner، Badge، NodeBanner، Alert، Icon، PlanList و 17 مورد
+ * دیگر.
+ * اثر جانبی: زمان‌بندی (setInterval)؛ زمان‌بندی (setTimeout)؛ دسترسی به DOM؛ ساخت blob URL؛
+ * زمان‌بندی (requestAnimationFrame).
+ * خروجی: JSX.
+ */
 export default function MotionStudioPage() {
   const { id = "" } = useParams<{ id: string }>();
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -144,6 +182,12 @@ export default function MotionStudioPage() {
   const [plansList, setPlansList] = useState<PlanRow[]>([]);
   const planKey = `nm.motion.plan.${id}`;
 
+  /**
+   * تابعِ پایدار (useCallback) «refreshPlans»: تازه‌سازیِ plans.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setPlansList.
+   * وابسته به: [id].
+   */
   const refreshPlans = useCallback(async () => {
     try {
       setPlansList(await motionApi.plans(id));
@@ -206,6 +250,11 @@ export default function MotionStudioPage() {
   useEffect(() => {
     if (!lib) return;
     const found = new Set<string>();
+    /**
+     * تابع «scan»: scan.
+     * ورودی: o: unknown.
+     * خروجی: void.
+     */
     const scan = (o: unknown): void => {
       if (!o || typeof o !== "object") return;
       for (const v of Object.values(o as Record<string, unknown>)) {
@@ -225,6 +274,12 @@ export default function MotionStudioPage() {
       .catch(() => undefined);
   }, [scenes, sources, id, lib]);
 
+  /**
+   * تابعِ پایدار (useCallback) «refresh»: تازه‌سازی.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setOv.
+   * وابسته به: [id].
+   */
   const refresh = useCallback(async () => {
     try {
       const o = await motionApi.overview(id);
@@ -377,16 +432,42 @@ export default function MotionStudioPage() {
     return () => window.clearTimeout(t);
   }, [code, mode, id]);
 
+  /**
+   * تابعِ پایدار (useCallback) «onPlayerError»: رویدادِ خطای پخش‌کننده.
+   * ورودی: m: string، line?: number.
+   * خروجی: نتیجهٔ setCodeErr().
+   * اثر جانبی: تغییر state: setCodeErr.
+   * وابسته به: [].
+   */
   const onPlayerError = useCallback((m: string, line?: number) => setCodeErr(`${m}${line ? ` (خطِ ${fa(line)})` : ""}`), []);
+  /**
+   * تابعِ پایدار (useCallback) «onMeta»: رویدادِ فراداده.
+   * ورودی: m: PlayerMeta.
+   * خروجی: نتیجهٔ setMeta().
+   * اثر جانبی: تغییر state: setMeta.
+   * وابسته به: [].
+   */
   const onMeta = useCallback((m: PlayerMeta) => setMeta(m), []);
 
   // ───────────────────────── actions
+  /**
+   * تابع «loadTemplate»: بارگذاریِ قالب.
+   * ورودی: tid: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setScenes.
+   */
   const loadTemplate = (tid: string) => {
     const t = (lib?.templates ?? catalog?.templates ?? []).find((x) => x.id === tid);
     if (!t || !lib) return;
     setScenes(t.scenes.map((s) => ({ ...(lib.components.find((c) => c.id === s)?.sample ?? { type: s, duration: 4 }) })) as Scene[]);
   };
 
+  /**
+   * تابع «upload»: آپلود.
+   * ورودی: f: File.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setSources، setNotice، setError.
+   */
   const upload = async (f: File) => {
     try {
       const r = await motionApi.upload(id, f);
@@ -411,6 +492,11 @@ export default function MotionStudioPage() {
     else setNotice("کدِ هوش مصنوعی رسید.");
   });
 
+  /**
+   * تابع «makeScript»: ساختنِ script.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setAiNote، setScenes و 2 مورد دیگر.
+   */
   const makeScript = async () => {
     setBusy(true);
     setError(null);
@@ -433,6 +519,11 @@ export default function MotionStudioPage() {
     }
   };
 
+  /**
+   * تابع «makeCode»: ساختنِ کد.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setNotice، setCode.
+   */
   const makeCode = async () => {
     setBusy(true);
     setError(null);
@@ -470,6 +561,12 @@ export default function MotionStudioPage() {
     return r.plan;
   };
 
+  /**
+   * تابع «openPlan»: بازکردنِ برنامه.
+   * ورودی: r: PlanRow.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setPlanBusy، setError، setChat.
+   */
   const openPlan = async (r: PlanRow) => {
     setPlanBusy(true);
     setError(null);
@@ -484,6 +581,12 @@ export default function MotionStudioPage() {
     }
   };
 
+  /**
+   * تابع «deletePlanRow»: حذفِ ردیفِ برنامه.
+   * ورودی: r: PlanRow.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setPlanBusy، setPlan، setError.
+   */
   const deletePlanRow = async (r: PlanRow) => {
     if (!window.confirm(`طرحِ «${r.title || "بی‌نام"}» پاک شود؟ (ویدیوهای رندرشده در تاریخچه و رسانه می‌مانند.)`)) return;
     setPlanBusy(true);
@@ -521,6 +624,12 @@ export default function MotionStudioPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  /**
+   * تابع «planCall»: فراخوانیِ برنامه.
+   * ورودی: fn: (p: PlanDTO) => Promise<PlanDTO |….
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setPlanBusy، setError.
+   */
   const planCall = async (fn: (p: PlanDTO) => Promise<PlanDTO | void>) => {
     setPlanBusy(true);
     setError(null);
@@ -535,6 +644,12 @@ export default function MotionStudioPage() {
     }
   };
 
+  /**
+   * رویدادگردان «onChat»: رویدادِ گفتگو.
+   * ورودی: text: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setChat.
+   */
   const onChat = async (text: string) => {
     await planCall(async (p) => {
       const r = await motionApi.chat(id, p.id, text);
@@ -543,6 +658,12 @@ export default function MotionStudioPage() {
     });
   };
 
+  /**
+   * تابع «applyJson»: اعمالِ JSON.
+   * ورودی: s: Spec.
+   * خروجی: Promise ⇐ Promise<string | null>.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   const applyJson = async (s: Spec): Promise<string | null> => {
     try {
       const p = await ensurePlan();
@@ -555,6 +676,12 @@ export default function MotionStudioPage() {
     }
   };
 
+  /**
+   * تابع «render»: رندر.
+   * ورودی: target: "node" | "site".
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setNotice، setOv.
+   */
   const render = async (target: "node" | "site") => {
     setBusy(true);
     setError(null);
@@ -588,6 +715,12 @@ export default function MotionStudioPage() {
     }
   };
 
+  /**
+   * تابع «act»: act.
+   * ورودی: r: RenderRow، a: "cancel" | "site" | "retry".
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError.
+   */
   const act = async (r: RenderRow, a: "cancel" | "site" | "retry") => {
     try {
       await motionApi.act(id, r.id, a);
@@ -596,6 +729,12 @@ export default function MotionStudioPage() {
       setError(errText(e));
     }
   };
+  /**
+   * تابع «del»: del.
+   * ورودی: r: RenderRow.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError.
+   */
   const del = async (r: RenderRow) => {
     if (!window.confirm("این مورد از تاریخچه پاک شود؟ (ویدیوی ساخته‌شده در رسانهٔ فروشگاه می‌ماند.)")) return;
     try {
@@ -605,6 +744,12 @@ export default function MotionStudioPage() {
       setError(errText(e));
     }
   };
+  /**
+   * تابع «reuse»: reuse.
+   * ورودی: r: RenderRow.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setMode، setCode، setPlan، setStyleId و 8 مورد دیگر.
+   */
   const reuse = async (r: RenderRow) => {
     try {
       const full = await motionApi.one(id, r.id, true);
@@ -630,10 +775,22 @@ export default function MotionStudioPage() {
     }
   };
 
+  /**
+   * تابع «changeMode»: حالتِ تغییر.
+   * ورودی: m: Mode.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setMode.
+   */
   const changeMode = (m: Mode) => {
     setMode(m);
     storeSet("nm.motion.mode", m);
   };
+  /**
+   * تابع «pickStyle»: انتخابِ سبک.
+   * ورودی: s: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setStyleId.
+   */
   const pickStyle = (s: string) => {
     setStyleId(s);
     storeSet("nm.motion.style", s);
@@ -641,6 +798,12 @@ export default function MotionStudioPage() {
 
   // ───────────────────────── «سبکِ تازه»
   const mergedCatalog = useMemo(() => (catalog ? { ...catalog, styles: [...customStyles, ...catalog.styles] } : null), [catalog, customStyles]);
+  /**
+   * تابعِ پایدار (useCallback) «reloadCustom»: بارگذاری مجددِ سفارشی.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setCustomStyles، setCanGlobal.
+   * وابسته به: [id].
+   */
   const reloadCustom = useCallback(async () => {
     try {
       const r = await customApi.list(id);
@@ -650,6 +813,12 @@ export default function MotionStudioPage() {
       /* فهرست بعداً دوباره خوانده می‌شود */
     }
   }, [id]);
+  /**
+   * تابع «openEditor»: بازکردنِ ویرایشگر.
+   * ورودی: editing: StyleDef | null، startFrom: StyleDef | null.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setStyleSchema، setEditor، setError.
+   */
   const openEditor = async (editing: StyleDef | null, startFrom: StyleDef | null) => {
     try {
       if (!styleSchema) setStyleSchema(await customApi.schema());
@@ -658,6 +827,12 @@ export default function MotionStudioPage() {
       setError(errText(e));
     }
   };
+  /**
+   * تابع «deleteCustom»: حذفِ سفارشی.
+   * ورودی: s: StyleDef.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError.
+   */
   const deleteCustom = async (s: StyleDef) => {
     if (!s.pk || !window.confirm(`سبکِ «${s.name_fa}» حذف شود؟`)) return;
     try {
@@ -668,6 +843,12 @@ export default function MotionStudioPage() {
       setError(errText(e));
     }
   };
+  /**
+   * تابع «exportCustom»: خروجی‌گرفتن ازِ سفارشی.
+   * ورودی: s: StyleDef.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError؛ دسترسی به DOM؛ ساخت blob URL؛ زمان‌بندی (setTimeout).
+   */
   const exportCustom = async (s: StyleDef) => {
     if (!s.pk) return;
     try {

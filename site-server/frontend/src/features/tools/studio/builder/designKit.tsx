@@ -1,3 +1,14 @@
+/**
+ * سبکِ طراحی و قطعه‌های آمادهٔ سایت‌ساز: `StylePicker`، `ComponentsPanel`.
+ * نمادهای اصلی: press()، StylePicker()، ComponentsPanel().
+ * وابسته به: features/tools/studio/api.ts، features/tools/studio/builder/doc.ts،
+ * features/tools/studio/C21stBrowser.tsx، features/tools/studio/builder/fields.tsx،
+ * features/tools/studio/builder/types.ts.
+ * استفاده می‌شود در: features/tools/studio/builder/panels.tsx،
+ * frontend/tests/browser/panel-harness.tsx، frontend/tests/site-design-kit.test.tsx،
+ * frontend/tests/site-style-library.test.tsx.
+ */
+
 /** سبکِ طراحی و قطعه‌های آماده در ویرایشگرِ دیداری: انتخابگرِ سبک (پوسته) و کتابخانهٔ قطعه‌ها (افزودن). */
 import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 
@@ -12,12 +23,22 @@ export function press(e: React.PointerEvent, go: (x: number, y: number) => void)
   if (e.pointerType === "touch" || e.button !== 0) return;
   const sx = e.clientX;
   const sy = e.clientY;
+  /**
+   * تابع «move»: جابه‌جایی.
+   * ورودی: ev: PointerEvent.
+   * خروجی: بدون مقدار.
+   */
   const move = (ev: PointerEvent) => {
     if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) > 6) {
       cleanup();
       go(ev.clientX, ev.clientY);
     }
   };
+  /**
+   * تابع «cleanup»: پاک‌سازی.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: حذف شنونده.
+   */
   const cleanup = () => {
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", cleanup);
@@ -45,6 +66,11 @@ function resolve(v: string | undefined, s: StyleT): string | undefined {
 
 const BTN_RADIUS: Record<string, number> = { round: 99, soft: 7, square: 2 };
 
+/**
+ * کامپوننت React «StyleThumb»: بندانگشتیِ سبک.
+ * ورودی‌ها (props): s.
+ * خروجی: JSX.
+ */
 function StyleThumb({ s }: { s: StyleT }) {
   const t = s.tokens;
   const c = s.theme.colors;
@@ -70,6 +96,14 @@ function StyleThumb({ s }: { s: StyleT }) {
   );
 }
 
+/**
+ * کامپوننت React «StylePicker»: انتخابگرِ سبک.
+ * ورودی‌ها (props): slug، theme، doc، target، pageId، options، onApply.
+ * هوک‌ها: useState×10، useRef×2، useMemo×2.
+ * زیرکامپوننت‌ها: StyleThumb.
+ * اثر جانبی: فراخوانی POST /studio/projects/{…}/builder/style/apply/.
+ * خروجی: JSX.
+ */
 export function StylePicker({
   slug,
   theme,
@@ -102,6 +136,11 @@ export function StylePicker({
   const docBefore = useRef<Doc | null>(null);
   const docAfter = useRef<string>("");
   const cur = styles.find((s) => s.key === pick);
+  /**
+   * تابع «fontName»: نامِ قلم.
+   * ورودی: k: string.
+   * خروجی: مقدارِ options.fonts.find((f) => f.v… یا مقدارِ k.
+   */
   const fontName = (k: string) => options.fonts.find((f) => f.value === k)?.label ?? k;
   const groups = useMemo(() => Array.from(new Set(styles.map((s) => s.group ?? "عمومی"))), [styles]);
   const shown = useMemo(() => {
@@ -114,6 +153,13 @@ export function StylePicker({
     );
   }, [styles, q, group, tone]);
 
+  /**
+   * تابع «apply»: اعمال.
+   * ورودی: style: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/builder/style/apply/؛ تغییر state: setBusy،
+   * setError، setDone.
+   */
   async function apply(style: string) {
     setBusy(true);
     setError(null);
@@ -145,6 +191,12 @@ export function StylePicker({
     }
   }
 
+  /**
+   * تابع «restore»: بازیابی.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/builder/style/apply/؛ تغییر state: setBusy،
+   * setError، setDone، setPick.
+   */
   async function restore() {
     setBusy(true);
     setError(null);
@@ -274,10 +326,23 @@ export function StylePicker({
 /* ─────────── قطعه‌های آماده ─────────── */
 type Preview = { key: string; html: string; base_css: string; page_css: string; title: string; src: CompMeta["src"] };
 
+/**
+ * تابع «originLabel»: برچسبِ مبدأ.
+ * ورودی: src: CompMeta["src"].
+ * خروجی: string.
+ */
 function originLabel(src: CompMeta["src"]): string {
   return src.origin === "adapted" ? `بازنویسی‌شده از ${src.library} · ${src.license}` : "طراحیِ خودمان";
 }
 
+/**
+ * کامپوننت React «ComponentsPanel»: پنلِ components.
+ * ورودی‌ها (props): catalog، target، theme، slug، onAdd، onDragStart، onAddC21.
+ * هوک‌ها: useState×6، useMemo×1، useEffect×1.
+ * زیرکامپوننت‌ها: C21stBrowser.
+ * اثر جانبی: فراخوانی GET /studio/projects/{…}/builder/components/{…}….
+ * خروجی: JSX.
+ */
 export function ComponentsPanel({
   catalog,
   target,

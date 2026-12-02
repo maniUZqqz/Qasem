@@ -1,3 +1,11 @@
+/**
+ * بازرسِ لایهٔ «قرمزیِ چشم».
+ * نمادهای اصلی: default RedeyeInspector().
+ * وابسته به: components/ui.tsx، features/content/photo/pro/panelTypes.ts،
+ * features/content/photo/pro/types.ts.
+ * استفاده می‌شود در: features/content/photo/pro/LayerInspector.tsx.
+ */
+
 import { fa } from "../../../../components/ui";
 import type { Hist } from "./panelTypes";
 import type { ProState, RedeyeLayer } from "./types";
@@ -5,9 +13,19 @@ import type { ProState, RedeyeLayer } from "./types";
 /** بازرسِ لایهٔ «قرمزیِ چشم»: فهرستِ چشم‌ها (حذف)، شدت و تیره‌کردن. افزودنِ چشم با ابزارِ «قرمزیِ چشم» (R) روی عکس. */
 export default function RedeyeInspector({ layer, hist }: { layer: RedeyeLayer; hist: Hist }) {
   const id = layer.id;
+  /**
+   * تابع «map»: نگاشت.
+   * ورودی: fn: (l: RedeyeLayer) => RedeyeLayer.
+   * خروجی: بدون مقدار.
+   */
   const map = (fn: (l: RedeyeLayer) => RedeyeLayer) => (s: ProState): ProState => ({
     ...s, layers: s.layers.map((l) => (l.id === id && l.type === "redeye" ? fn(l) : l)),
   });
+  /**
+   * تابع «slider»: لغزنده.
+   * ورودی: key: "amount" | "darken"، label: string، testId: string.
+   * خروجی: JSX.
+   */
   const slider = (key: "amount" | "darken", label: string, testId: string) => (
     <label className="ws-slider">
       <span className="ws-slider-head">

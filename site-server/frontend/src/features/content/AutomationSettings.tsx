@@ -1,3 +1,10 @@
+/**
+ * تنظیماتِ اتوماسیون و زمان‌بندیِ تولیدِ محتوا (`/stores/{id}/content-automation/`).
+ * نمادهای اصلی: default AutomationSettings().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، types.ts.
+ * استفاده می‌شود در: features/content/ContentStudioPage.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -75,6 +82,15 @@ type Payload = {
   products: { id: number; name: string }[];
 };
 
+/**
+ * کامپوننت React «AutomationSettings»: automation تنظیمات.
+ * ورودی‌ها (props): storeId، products.
+ * هوک‌ها: useState×5، useCallback×1، useEffect×1.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Alert، Card، SectionTitle، Field، Select، TextArea و 4 مورد
+ * دیگر.
+ * اثر جانبی: فراخوانی GET /stores/{…}/content-automation/، PATCH /stores/{…}/content-automation/.
+ * خروجی: JSX.
+ */
 export default function AutomationSettings({
   storeId,
   products,
@@ -89,6 +105,12 @@ export default function AutomationSettings({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/content-automation/؛ تغییر state: setData، setForm، setError.
+   * وابسته به: [storeId].
+   */
   const load = useCallback(async () => {
     try {
       const res = await api.get<Payload>(`/stores/${storeId}/content-automation/`);
@@ -106,11 +128,22 @@ export default function AutomationSettings({
 
   if (!data || !form) return error ? <ErrorBox message={error} /> : <Spinner />;
 
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: key: K، value: Settings[K].
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setForm، setSaved.
+   */
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => {
     setForm({ ...form, [key]: value });
     setSaved(false);
   };
 
+  /**
+   * تابع «toggleDay»: تغییر وضعیتِ روز.
+   * ورودی: day: number.
+   * خروجی: بدون مقدار.
+   */
   const toggleDay = (day: number) => {
     const days = form.publish_days.includes(day)
       ? form.publish_days.filter((d) => d !== day)
@@ -118,6 +151,11 @@ export default function AutomationSettings({
     set("publish_days", days);
   };
 
+  /**
+   * تابع «toggleProduct»: تغییر وضعیتِ محصول.
+   * ورودی: id: number.
+   * خروجی: بدون مقدار.
+   */
   const toggleProduct = (id: number) => {
     const ids = form.product_ids.includes(id)
       ? form.product_ids.filter((p) => p !== id)
@@ -125,6 +163,12 @@ export default function AutomationSettings({
     set("product_ids", ids);
   };
 
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /stores/{…}/content-automation/؛ تغییر state: setSaving، setError،
+   * setForm، setData و 1 مورد دیگر.
+   */
   const save = async () => {
     setSaving(true);
     setError(null);

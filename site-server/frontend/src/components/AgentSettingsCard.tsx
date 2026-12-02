@@ -1,3 +1,11 @@
+/**
+ * کارتِ تنظیماتِ عاملِ هوشمندِ فروشگاه (لحن، قوانین، روشن/خاموش) با GET/PATCH ِ
+ * `/stores/{id}/agent-settings/`.
+ * نمادهای اصلی: default AgentSettingsCard().
+ * وابسته به: api/client.ts، components/ui.tsx.
+ * استفاده می‌شود در: features/stores/StoreAgentPage.tsx.
+ */
+
 import { FormEvent, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../api/client";
@@ -52,6 +60,13 @@ export default function AgentSettingsCard({ storeId }: { storeId: string | numbe
     };
   }, [storeId]);
 
+  /**
+   * تابع «save»: ذخیره.
+   * ورودی: event: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /stores/{…}/agent-settings/؛ تغییر state: setBusy، setError، setSaved،
+   * setForm.
+   */
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!form) return;
@@ -71,6 +86,12 @@ export default function AgentSettingsCard({ storeId }: { storeId: string | numbe
 
   if (payload === null || form === null) return <Skeleton className="h-64" />;
 
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: key: K، value: Settings[K].
+   * خروجی: نتیجهٔ setForm().
+   * اثر جانبی: تغییر state: setForm.
+   */
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) =>
     setForm({ ...form, [key]: value });
 

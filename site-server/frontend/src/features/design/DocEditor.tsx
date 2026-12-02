@@ -1,3 +1,11 @@
+/**
+ * ویرایشگرِ سندِ طراحی (فرمِ فیلدهای هر نوعِ صفحه/اسلاید).
+ * نمادهای اصلی: default DocEditor().
+ * وابسته به: components/Icon.tsx، components/QueuedAi.tsx، components/ui.tsx،
+ * features/design/api.ts، features/design/ExportDialog.tsx و 4 فایل دیگر.
+ * استفاده می‌شود در: features/design/routes.tsx.
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -15,14 +23,37 @@ import "./design.css";
 
 const CATALOG_TYPE_FA: Record<string, string> = { cover: "جلد", toc: "فهرست", text: "متن", grid: "شبکه", hero: "ویژه", price_list: "قیمت", lookbook: "لوک‌بوک", steps: "گام‌ها", divider: "جداکننده", back: "پشتِ جلد" };
 
+/**
+ * کامپوننت React «SettingsForm»: فرمِ تنظیمات.
+ * ورودی‌ها (props): kind، settings، ov، apply.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Field، Input، Select.
+ * خروجی: JSX.
+ */
 function SettingsForm({ kind, settings, ov, apply }: { kind: Kind; settings: Record<string, any>; ov: Overview; apply: (set: Record<string, unknown>) => void }) {
   const [draft, setDraft] = useState<Record<string, string>>({});
+  /**
+   * تابع «txt»: txt.
+   * ورودی: k: string، label: string.
+   * خروجی: JSX.
+   * اثر جانبی: تغییر state: setDraft.
+   */
   const txt = (k: string, label: string) => (
     <Field label={label}>
       <Input value={draft[k] ?? settings[k] ?? ""} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} onBlur={(e) => { if (e.target.value !== (settings[k] ?? "")) apply({ [k]: e.target.value }); setDraft((d) => { const n = { ...d }; delete n[k]; return n; }); }} />
     </Field>
   );
+  /**
+   * تابع «chk»: chk.
+   * ورودی: k: string، label: string.
+   * خروجی: JSX.
+   */
   const chk = (k: string, label: string) => <label className="ds-check-row"><input type="checkbox" checked={!!settings[k]} onChange={(e) => apply({ [k]: e.target.checked })} /> {label}</label>;
+  /**
+   * تابع «fontSel»: انتخابِ قلم.
+   * ورودی: k: string، label: string.
+   * خروجی: JSX.
+   */
   const fontSel = (k: string, label: string) => (
     <Field label={label}>
       <Select value={settings[k] ?? ""} onChange={(e) => apply({ [k]: e.target.value })}>
@@ -73,12 +104,25 @@ function SettingsForm({ kind, settings, ov, apply }: { kind: Kind; settings: Rec
   );
 }
 
+/**
+ * کامپوننت React «AiBox»: کادرِ هوش مصنوعی.
+ * ورودی‌ها (props): storeId، docId، brief، ov، onDone.
+ * هوک‌ها: useState×3؛ هوک‌های دیگر: useQueuedAi.
+ * زیرکامپوننت‌ها: Card، Alert، Button، Spinner، Icon، ErrorBox.
+ * خروجی: JSX.
+ */
 function AiBox({ storeId, docId, brief, ov, onDone }: { storeId: string; docId: number; brief: string; ov: Overview; onDone: (m: string) => void }) {
   const [text, setText] = useState(brief);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   // «در صف تا روشن شدنِ سرورِ پردازش»: پیش‌نویسِ هوش مصنوعی خودکار می‌رسد و (اگر طرح در این فاصله ویرایش نشده) جای پیش‌نویسِ آماده می‌نشیند
   const qa = useQueuedAi<{ applied?: boolean; message?: string }>("deck-ai", `${storeId}:${docId}`, (r) => onDone(r?.message || "پیش‌نویسِ هوش مصنوعی رسید."));
+  /**
+   * تابع «run»: اجرای.
+   * ورودی: use_ai: boolean.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setErr.
+   */
   const run = async (use_ai: boolean) => {
     if (!window.confirm("اسلایدهای فعلی با پیش‌نویسِ تازه جایگزین می‌شوند. ادامه بدهم؟")) return;
     setBusy(true);
@@ -111,6 +155,15 @@ function AiBox({ storeId, docId, brief, ov, onDone }: { storeId: string; docId: 
 
 const TABS: [string, string][] = [["page", "صفحه"], ["element", "عنصر"], ["settings", "تنظیمات"], ["checks", "چک‌لیست"], ["ai", "پیش‌نویس"]];
 
+/**
+ * کامپوننت React «DocEditor»: ویرایشگرِ سند.
+ * ورودی‌ها (props): kind.
+ * هوک‌ها: useState×7، useRef×1، useEffect×2؛ هوک‌های دیگر: useParams، useNavigate، useOverview،
+ * useDocEditor، useWidth.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، PageHeader، Link، Button، Icon، Alert، Input و 11 مورد دیگر.
+ * اثر جانبی: باز کردن پنجرهٔ تازه.
+ * خروجی: JSX.
+ */
 export default function DocEditor({ kind }: { kind: "catalog" | "deck" }) {
   const { id = "", docId = "" } = useParams<{ id: string; docId: string }>();
   const nav = useNavigate();
@@ -142,12 +195,26 @@ export default function DocEditor({ kind }: { kind: "catalog" | "deck" }) {
   const el: El | undefined = page?.elements.find((e) => e.id === selEl);
   const defs = (kind === "catalog" ? CATALOG_FIELDS : DECK_FIELDS)[spec?.type ?? ""] ?? [];
   const typesList = kind === "catalog" ? ov?.catalog.page_types : ov?.deck.slide_types;
+  /**
+   * تابع «pageOps»: عملیاتِ صفحه.
+   * ورودی: extra: any[].
+   * خروجی: نتیجهٔ ed.apply().
+   */
   const pageOps = (extra: any[]) => ed.apply(extra);
+  /**
+   * تابع «opName»: نامِ عملیات.
+   * ورودی: n: string.
+   * خروجی: string.
+   */
   const opName = (n: string) => (kind === "catalog" ? `${n}_page` : `${n}_slide`);
   const pkey = kind === "catalog" ? "page" : "slide";
   const hasOverride = !!(spec?.overrides && selEl && spec.overrides[selEl]);
 
   const idx = specs.findIndex((s) => s.id === sel);
+  /**
+   * تابع «del»: del.
+   * خروجی: Promise.
+   */
   const del = async () => {
     if (!spec || !window.confirm("این صفحه حذف شود؟")) return;
     await pageOps([{ op: opName("delete"), [pkey]: spec.id }]);

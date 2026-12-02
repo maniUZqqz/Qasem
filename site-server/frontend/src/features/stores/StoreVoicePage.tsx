@@ -1,3 +1,11 @@
+/**
+ * صدا و گوینده: انتخابِ گوینده و موتورها برای فروشگاه (`/stores/{id}/voice/`).
+ * نمادهای اصلی: default StoreVoicePage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، types.ts،
+ * features/panel/FlagsContext.tsx و 2 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -50,6 +58,12 @@ export default function StoreVoicePage() {
   const [saving, setSaving] = useState(false);
   const { pageEnabled } = useFlags();
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/voice/؛ تغییر state: setData، setProfile، setRows، setError.
+   * وابسته به: [storeId, setError].
+   */
   const load = useCallback(async () => {
     try {
       const { data: payload } = await api.get<StoreVoice>(`/stores/${storeId}/voice/`);
@@ -79,11 +93,22 @@ export default function StoreVoicePage() {
   const filledRows = rows.filter((r) => r.written.trim() || r.spoken.trim());
   const clonedVoices = (data.cloned_voices ?? []).filter((v) => v.usable);
   const clonedChosen = clonedVoices.find((v) => v.id === profile.cloned_voice) ?? null;
+  /**
+   * تابع «norm»: norm.
+   * ورودی: p: VoiceProfileValues.
+   * خروجی: نتیجهٔ JSON.stringify().
+   */
   const norm = (p: VoiceProfileValues) => JSON.stringify({ ...p, cloned_voice: p.cloned_voice ?? null });
   const dirty =
     norm(profile) !== norm(data.profile) ||
     JSON.stringify(filledRows) !== JSON.stringify(data.pronunciations);
 
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /stores/{…}/voice/؛ تغییر state: setSaving، setError، setNotice، setData
+   * و 2 مورد دیگر.
+   */
   const save = async () => {
     setSaving(true);
     setError(null);
@@ -104,6 +129,13 @@ export default function StoreVoicePage() {
     }
   };
 
+  /**
+   * تابع «hear»: hear.
+   * ورودی: language: "fa" | "en"، sample?: string، tag?: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/voice/preview/؛ تغییر state: setHearing، setError،
+   * setPreview.
+   */
   const hear = async (language: "fa" | "en", sample?: string, tag?: string) => {
     setHearing(tag ?? language);
     setError(null);
@@ -123,6 +155,12 @@ export default function StoreVoicePage() {
     }
   };
 
+  /**
+   * تابع «addUnresolved»: افزودنِ unresolved.
+   * ورودی: word: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setRows.
+   */
   const addUnresolved = (word: string) => {
     if (rows.some((r) => r.written.toLowerCase() === word.toLowerCase())) return;
     setRows([...rows, { written: word, spoken: "" }]);
@@ -438,6 +476,12 @@ export default function StoreVoicePage() {
   );
 }
 
+/**
+ * کامپوننت React «SpeakerList»: speaker فهرست.
+ * ورودی‌ها (props): title، rows، error، female.
+ * زیرکامپوننت‌ها: Alert، Badge.
+ * خروجی: JSX.
+ */
 function SpeakerList({
   title,
   rows,

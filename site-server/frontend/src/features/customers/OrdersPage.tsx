@@ -1,3 +1,11 @@
+/**
+ * فهرستِ سفارش‌ها و تغییرِ وضعیتِ هر سفارش (`/orders/{id}/{action}/`).
+ * نمادهای اصلی: default OrdersPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، types.ts،
+ * features/customers/SalesLayout.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -25,6 +33,11 @@ const FILTERS = [
 
 type Filter = (typeof FILTERS)[number]["key"];
 
+/**
+ * تابع «when»: when.
+ * ورودی: iso: string.
+ * خروجی: نتیجهٔ new Date(iso).toLocaleString().
+ */
 const when = (iso: string) =>
   new Date(iso).toLocaleString("fa-IR", {
     month: "short",
@@ -33,10 +46,24 @@ const when = (iso: string) =>
     minute: "2-digit",
   });
 
+/**
+ * کامپوننت React «OrdersPage»: صفحهٔ orders.
+ * بدونِ props.
+ * هوک‌ها: useState×1؛ هوک‌های دیگر: useSales.
+ * زیرکامپوننت‌ها: Card، EmptyState، Badge، Button، Icon، Link.
+ * اثر جانبی: فراخوانی POST /orders/{…}/{…}/.
+ * خروجی: JSX.
+ */
 export default function OrdersPage() {
   const { orders, storeId, reload, busyId, setBusyId, setNotice, setError } = useSales();
   const [filter, setFilter] = useState<Filter>("action");
 
+  /**
+   * تابع «decide»: decide.
+   * ورودی: orderId: number، decision: "confirm" | "reject" | "cod" | "c….
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /orders/{…}/{…}/؛ تغییر state: setBusyId، setError، setNotice.
+   */
   const decide = async (
     orderId: number,
     decision: "confirm" | "reject" | "cod" | "cancel",

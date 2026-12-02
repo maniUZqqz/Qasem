@@ -1,3 +1,13 @@
+/**
+ * کلاینتِ API ِ بازسازیِ یک تکه (بک‌اند apps/regen).
+ * نمادهای اصلی: type Engine، type Source، type SeamInfo، type Seams، type Plan، type Version، type
+ * AudioSpec، type Waveform، ….
+ * وابسته به: api/client.ts.
+ * استفاده می‌شود در: features/content/regen/AudioPanel.tsx،
+ * features/content/regen/PieceRegenPage.tsx، features/content/regen/RangePicker.tsx،
+ * features/content/regen/TimeInput.tsx و 1 فایل دیگر.
+ */
+
 import { api } from "../../../api/client";
 
 /** «بازسازیِ یک تکه» — همان شکلِ backend/apps/regen/views.py */
@@ -15,6 +25,10 @@ export type Engine = {
   sec_per_frame: Record<string, number>;
 };
 
+/**
+ * نوع داده «Source».
+ * فیلدها (6): ref، kind، kind_label، title، url، created_at.
+ */
 export type Source = {
   ref: string;
   kind: string;
@@ -24,6 +38,11 @@ export type Source = {
   created_at: string | null;
 };
 
+/**
+ * نوع داده «SeamInfo».
+ * فیلدها (10): frame، diff، ratio، ssim، typical_ssim، motion، motion_around، motion_jump، verdict،
+ * label.
+ */
 export type SeamInfo = {
   frame: number;
   diff: number;
@@ -37,6 +56,10 @@ export type SeamInfo = {
   label: string;
 };
 
+/**
+ * نوع داده «Seams».
+ * فیلدها (7): normal_diff?، typical_ssim?، seams?، inner_max?، score?، verdict?، label?.
+ */
 export type Seams = {
   normal_diff?: number;
   typical_ssim?: number;
@@ -47,6 +70,11 @@ export type Seams = {
   label?: string;
 };
 
+/**
+ * نوع داده «Plan».
+ * فیلدها (20): start، end، count، before، after، has_start، has_end، span، fps، model_fps،
+ * effective_fps، speed و 8 مورد دیگر.
+ */
 export type Plan = {
   start: number;
   end: number;
@@ -70,6 +98,11 @@ export type Plan = {
   chunks: { length: number }[];
 };
 
+/**
+ * نوع داده «Version».
+ * فیلدها (39): id، number، state، state_label، active، progress، message، error، start، end،
+ * seconds، prompt و 27 مورد دیگر.
+ */
 export type Version = {
   id: number;
   number: number;
@@ -145,8 +178,17 @@ export type AudioSpec = {
   fade_ms?: number;
 };
 
+/**
+ * نوع داده «Waveform».
+ * فیلدها (4): from، to، has_audio، peaks.
+ */
 export type Waveform = { from: number; to: number; has_audio: boolean; peaks: number[] };
 
+/**
+ * نوع داده «Session».
+ * فیلدها (19): id، title، state، error، source_kind، source_label، source_ref، original_url،
+ * base_url، current، current_number، info و 7 مورد دیگر.
+ */
 export type Session = {
   id: number;
   title: string;
@@ -195,15 +237,43 @@ export type Estimate = {
   };
 };
 
+/**
+ * تابع «base»: پایه.
+ * ورودی: storeId: string.
+ * خروجی: string.
+ */
 const base = (storeId: string) => `/stores/${storeId}/regen`;
 
+/**
+ * ثابت «regenApi»: regen API.
+ * کلیدها: overview، open، upload، session، remove، frame، estimate، create، uploadAudio، waveform و
+ * 1 مورد دیگر.
+ */
 export const regenApi = {
+  /**
+   * متدِ شیء «regenApi.overview»: نمای کلی.
+   * ورودی: storeId: string.
+   * خروجی: نتیجهٔ api .get<{ sessions: Session[…().
+   * اثر جانبی: فراخوانی GET {…}/.
+   */
   overview: (storeId: string) =>
     api
       .get<{ sessions: Session[]; sources: Source[]; engines: Engine[]; max_seconds: number }>(`${base(storeId)}/`)
       .then((r) => r.data),
+  /**
+   * متدِ شیء «regenApi.open»: بازکردن.
+   * ورودی: storeId: string، source: string.
+   * خروجی: نتیجهٔ api.post<{ session: Session }…().
+   * اثر جانبی: فراخوانی POST {…}/sessions/.
+   */
   open: (storeId: string, source: string) =>
     api.post<{ session: Session }>(`${base(storeId)}/sessions/`, { source }).then((r) => r.data.session),
+  /**
+   * متدِ شیء «regenApi.upload»: آپلود.
+   * ورودی: storeId: string، file: File، onProgress?: (fraction: number) => void.
+   * خروجی: نتیجهٔ api .post<{ session: Session …().
+   * اثر جانبی: فراخوانی POST {…}/sessions/.
+   */
   upload: (storeId: string, file: File, onProgress?: (fraction: number) => void) => {
     const body = new FormData();
     body.append("file", file);
@@ -214,17 +284,53 @@ export const regenApi = {
       })
       .then((r) => r.data.session);
   },
+  /**
+   * متدِ شیء «regenApi.session»: نشست.
+   * ورودی: storeId: string، id: number | string.
+   * خروجی: نتیجهٔ api.get<{ session: Session; e…().
+   * اثر جانبی: فراخوانی GET {…}/sessions/{…}/.
+   */
   session: (storeId: string, id: number | string) =>
     api.get<{ session: Session; engines: Engine[] }>(`${base(storeId)}/sessions/${id}/`).then((r) => r.data),
+  /**
+   * متدِ شیء «regenApi.remove»: حذف.
+   * ورودی: storeId: string، id: number.
+   * خروجی: نتیجهٔ api.delete().
+   * اثر جانبی: فراخوانی DELETE {…}/sessions/{…}/.
+   */
   remove: (storeId: string, id: number) => api.delete(`${base(storeId)}/sessions/${id}/`),
+  /**
+   * متدِ شیء «regenApi.frame»: فریم.
+   * ورودی: storeId: string، id: number، n: number، width = 480.
+   * خروجی: نتیجهٔ api .get<Blob>(`${base(storeI…().
+   * اثر جانبی: فراخوانی GET {…}/sessions/{…}/frame/.
+   */
   frame: (storeId: string, id: number, n: number, width = 480) =>
     api
       .get<Blob>(`${base(storeId)}/sessions/${id}/frame/`, { params: { n, w: width }, responseType: "blob" })
       .then((r) => r.data),
+  /**
+   * متدِ شیء «regenApi.estimate»: برآورد.
+   * ورودی: storeId: string، id: number، params: Record<string, string | number>.
+   * خروجی: نتیجهٔ api.get<Estimate>(`${base(sto…().
+   * اثر جانبی: فراخوانی GET {…}/sessions/{…}/estimate/.
+   */
   estimate: (storeId: string, id: number, params: Record<string, string | number>) =>
     api.get<Estimate>(`${base(storeId)}/sessions/${id}/estimate/`, { params }).then((r) => r.data),
+  /**
+   * متدِ شیء «regenApi.create»: ساختن.
+   * ورودی: storeId: string، id: number، body: Record<string, unknown>.
+   * خروجی: نتیجهٔ api.post<{ version: Version }…().
+   * اثر جانبی: فراخوانی POST {…}/sessions/{…}/versions/.
+   */
   create: (storeId: string, id: number, body: Record<string, unknown>) =>
     api.post<{ version: Version }>(`${base(storeId)}/sessions/${id}/versions/`, body).then((r) => r.data.version),
+  /**
+   * متدِ شیء «regenApi.uploadAudio»: آپلودِ صدا.
+   * ورودی: storeId: string، id: number، file: File، onProgress?: (fraction: number) => void.
+   * خروجی: نتیجهٔ api .post<{ source: string; n…().
+   * اثر جانبی: فراخوانی POST {…}/sessions/{…}/audio/.
+   */
   uploadAudio: (storeId: string, id: number, file: File, onProgress?: (fraction: number) => void) => {
     const body = new FormData();
     body.append("file", file);
@@ -234,8 +340,20 @@ export const regenApi = {
       })
       .then((r) => r.data);
   },
+  /**
+   * متدِ شیء «regenApi.waveform»: شکل‌موج.
+   * ورودی: storeId: string، id: number، params: { from?: number; to?: number; n?:….
+   * خروجی: نتیجهٔ api.get<Waveform>(`${base(sto…().
+   * اثر جانبی: فراخوانی GET {…}/sessions/{…}/waveform/.
+   */
   waveform: (storeId: string, id: number, params: { from?: number; to?: number; n?: number }) =>
     api.get<Waveform>(`${base(storeId)}/sessions/${id}/waveform/`, { params }).then((r) => r.data),
+  /**
+   * متدِ شیء «regenApi.action»: اقدام.
+   * ورودی: storeId: string، versionId: number، action: "accept" | "discard" | "cancel" |….
+   * خروجی: نتیجهٔ api .post<{ version: Version;…().
+   * اثر جانبی: فراخوانی POST {…}/versions/{…}/{…}/.
+   */
   action: (storeId: string, versionId: number, action: "accept" | "discard" | "cancel" | "editor") =>
     api
       .post<{ version: Version; upload_id?: number }>(`${base(storeId)}/versions/${versionId}/${action}/`)
@@ -251,6 +369,11 @@ export function clock(seconds: number): string {
   return txt.replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]).replace(".", "٫");
 }
 
+/**
+ * تابع «minutes»: minutes.
+ * ورودی: seconds: number.
+ * خروجی: string.
+ */
 export function minutes(seconds: number): string {
   if (seconds < 90) return `${Math.max(1, Math.round(seconds))} ثانیه`.replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
   return `${Math.round(seconds / 60)} دقیقه`.replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);

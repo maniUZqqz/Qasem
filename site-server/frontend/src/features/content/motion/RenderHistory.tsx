@@ -1,3 +1,10 @@
+/**
+ * تاریخچهٔ رندرهای طرحِ موشن.
+ * نمادهای اصلی: default RenderHistory().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/content/motion/api.ts.
+ * استفاده می‌شود در: features/content/motion/MotionStudioPage.tsx.
+ */
+
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -15,11 +22,23 @@ const TONE: Record<RenderRow["state"], "neutral" | "info" | "warn" | "ok" | "bad
   CANCELLED: "neutral",
 };
 
+/**
+ * تابع «size»: اندازه.
+ * ورودی: bytes: number.
+ * خروجی: string.
+ */
 function size(bytes: number): string {
   if (!bytes) return "";
   return bytes > 1048576 ? `${fa((bytes / 1048576).toFixed(1))} مگابایت` : `${fa(Math.round(bytes / 1024))} کیلوبایت`;
 }
 
+/**
+ * کامپوننت React «Row»: ردیف.
+ * ورودی‌ها (props): r، storeId، onAct، onDelete، onReuse، nodeWaiting.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Card، Icon، Badge، Link، Button.
+ * خروجی: JSX.
+ */
 function Row({
   r,
   storeId,
@@ -137,6 +156,12 @@ function Row({
   );
 }
 
+/**
+ * کامپوننت React «RenderHistory»: رندرِ تاریخچه.
+ * ورودی‌ها (props): renders، storeId، onAct، onDelete، onReuse، nodeWaiting.
+ * زیرکامپوننت‌ها: EmptyState، Row.
+ * خروجی: JSX.
+ */
 export default function RenderHistory({
   renders,
   storeId,

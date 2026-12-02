@@ -1,3 +1,11 @@
+/**
+ * «منبع‌های طراحی»: مخزنِ ui-ux-pro-max-skill (MIT) و خطِ لولهٔ 21st.
+ * نمادهای اصلی: default DesignSourcesPage().
+ * وابسته به: features/tools/studio/api.ts، features/tools/studio/C21stBrowser.tsx،
+ * features/tools/studio/common.tsx، ./designsrc.css.
+ * استفاده می‌شود در: features/tools/studio/index.tsx، frontend/tests/browser/panel-harness.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, studioError } from "./api";
@@ -47,9 +55,25 @@ const CHIPS: Record<string, string[]> = { styles: ["type", "status", "rtl"], ux:
   app: ["category", "severity"], icons: ["category", "library"], google_fonts: ["category"], slides: ["file"], brand: ["file"], docs: ["skill"], motion: ["tier"], charts: ["a11y_grade"], fonts: ["category"], landing: [] , colors: []};
 const COLOR_KEYS: [string, string][] = [["primary", "اصلی"], ["secondary", "دوم"], ["accent", "تأکید"], ["background", "زمینه"], ["foreground", "متن"], ["card", "کارت"], ["muted", "کم‌رنگ"], ["border", "حاشیه"], ["destructive", "خطا"]];
 
+/**
+ * تابع «fa»: فارسی.
+ * ورودی: n: number.
+ * خروجی: نتیجهٔ n.toLocaleString().
+ */
 const fa = (n: number) => n.toLocaleString("fa-IR");
+
+/**
+ * تابع «str»: رشته.
+ * ورودی: v: unknown.
+ * خروجی: مقدارِ v یا string یا نتیجهٔ String().
+ */
 const str = (v: unknown) => (typeof v === "string" ? v : v === undefined || v === null ? "" : String(v));
 
+/**
+ * کامپوننت React «Swatches»: swatches.
+ * ورودی‌ها (props): row.
+ * خروجی: JSX.
+ */
 function Swatches({ row }: { row: Row }) {
   return (
     <div className="ds-swatches" dir="ltr">
@@ -66,6 +90,13 @@ function Swatches({ row }: { row: Row }) {
   );
 }
 
+/**
+ * کامپوننت React «DocText»: متنِ سند.
+ * ورودی‌ها (props): path.
+ * هوک‌ها: useState×2، useEffect×1.
+ * اثر جانبی: فراخوانی GET /studio/design-sources/docs/read/.
+ * خروجی: JSX.
+ */
 function DocText({ path }: { path: string }) {
   const [text, setText] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -80,6 +111,12 @@ function DocText({ path }: { path: string }) {
   return <pre className="ds-pre" dir="ltr">{text}</pre>;
 }
 
+/**
+ * کامپوننت React «Card»: کارت.
+ * ورودی‌ها (props): kind، row، open، onToggle.
+ * زیرکامپوننت‌ها: Swatches، DocText.
+ * خروجی: JSX.
+ */
 function Card({ kind, row, open, onToggle }: { kind: string; row: Row; open: boolean; onToggle: () => void }) {
   const title = str(row[TITLE[kind]]) || str(row.name) || "—";
   const site = row.site as { key: string; label: string; source: string; primary: string; bg: string; text: string } | null | undefined;
@@ -136,6 +173,14 @@ function Card({ kind, row, open, onToggle }: { kind: string; row: Row; open: boo
   );
 }
 
+/**
+ * کامپوننت React «C21Tab»: تبِ c21.
+ * بدونِ props.
+ * هوک‌ها: useState×2، useEffect×1.
+ * زیرکامپوننت‌ها: Loading، C21stBrowser.
+ * اثر جانبی: فراخوانی GET /studio/c21st/pipeline/.
+ * خروجی: JSX.
+ */
 function C21Tab() {
   const [data, setData] = useState<{ crawl: Record<string, unknown>; pipeline: Record<string, unknown> } | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -175,6 +220,15 @@ function C21Tab() {
   );
 }
 
+/**
+ * کامپوننت React «DesignSourcesPage»: صفحهٔ منبعِ طراحی.
+ * بدونِ props.
+ * هوک‌ها: useState×11، useRef×1، useEffect×2، useCallback×1.
+ * زیرکامپوننت‌ها: Loading، SectionHead، C21Tab، Card.
+ * اثر جانبی: فراخوانی GET /studio/design-sources/، GET /studio/design-sources/{…}/؛ زمان‌بندی
+ * (setTimeout).
+ * خروجی: JSX.
+ */
 export default function DesignSourcesPage() {
   const [index, setIndex] = useState<Index | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -193,6 +247,12 @@ export default function DesignSourcesPage() {
     api.get<Index>("/studio/design-sources/").then((r) => setIndex(r.data)).catch((e) => setError(studioError(e)));
   }, []);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: فراخوانی GET /studio/design-sources/{…}/؛ تغییر state: setBusy، setData، setError.
+   * وابسته به: [kind, q, page, filters, arabic, bundled].
+   */
   const load = useCallback(() => {
     if (kind === "c21st") return;
     setBusy(true);
@@ -215,6 +275,12 @@ export default function DesignSourcesPage() {
   }, [load, q]);
 
   if (!index) return <Loading error={error} />;
+  /**
+   * تابع «pick»: انتخاب.
+   * ورودی: k: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setKind، setQ، setFilters، setArabic و 4 مورد دیگر.
+   */
   const pick = (k: string) => {
     setKind(k);
     setQ("");

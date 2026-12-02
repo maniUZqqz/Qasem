@@ -1,3 +1,11 @@
+/**
+ * ویرایشِ برنامهٔ تحلیل‌شده؛ سرور هر تغییر را دوباره اعتبارسنجی می‌کند.
+ * نمادهای اصلی: default PlanEditor().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/shoot/Portal.tsx،
+ * features/shoot/ShotGuide.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: features/shoot/GuidedShootPage.tsx.
+ */
+
 import { useEffect, useState } from "react";
 
 import { errorMessage } from "../../api/client";
@@ -15,6 +23,11 @@ const SOURCE: Record<string, [string, "ok" | "info" | "brand"]> = {
   edited: ["ویرایش‌شده", "brand"],
 };
 
+/**
+ * تابع «move»: جابه‌جایی.
+ * ورودی: list: T[]، i: number، d: number.
+ * خروجی: T[].
+ */
 function move<T>(list: T[], i: number, d: number): T[] {
   const j = i + d;
   if (j < 0 || j >= list.length) return list;
@@ -23,6 +36,13 @@ function move<T>(list: T[], i: number, d: number): T[] {
   return out;
 }
 
+/**
+ * کامپوننت React «PlanEditor»: ویرایشگرِ برنامه.
+ * ورودی‌ها (props): storeId، session، overview، onSession، onStart.
+ * هوک‌ها: useState×5، useEffect×1.
+ * زیرکامپوننت‌ها: Card، Badge، Button، Icon، Spinner، Input، TextArea، ShotDiagram و 4 مورد دیگر.
+ * خروجی: JSX.
+ */
 export default function PlanEditor({
   storeId,
   session,
@@ -47,12 +67,28 @@ export default function PlanEditor({
     if (!dirty) setPlan(session.plan);
   }, [session.plan, dirty]);
 
+  /**
+   * تابع «edit»: ویرایش.
+   * ورودی: p: Plan.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPlan، setDirty.
+   */
   const edit = (p: Plan) => {
     setPlan(p);
     setDirty(true);
   };
+  /**
+   * تابع «setPhoto»: تنظیمِ عکس.
+   * ورودی: i: number، patch: Partial<PhotoShot>.
+   * خروجی: نتیجهٔ edit().
+   */
   const setPhoto = (i: number, patch: Partial<PhotoShot>) =>
     edit({ ...plan, photos: plan.photos.map((p, k) => (k === i ? { ...p, ...patch } : p)) });
+  /**
+   * تابع «setVideo»: تنظیمِ ویدیو.
+   * ورودی: i: number، patch: Partial<VideoShot>، regenerate = false.
+   * خروجی: نتیجهٔ edit().
+   */
   const setVideo = (i: number, patch: Partial<VideoShot>, regenerate = false) =>
     edit({
       ...plan,
@@ -60,6 +96,11 @@ export default function PlanEditor({
       video: plan.video.map((v, k) => (k === i ? { ...v, ...patch, ...(regenerate ? { instruction: "", cues: [] } : {}) } : v)),
     });
 
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise ⇐ Promise<boolean>.
+   * اثر جانبی: تغییر state: setBusy، setError، setNotes، setDirty و 1 مورد دیگر.
+   */
   const save = async (): Promise<boolean> => {
     setBusy(true);
     setError(null);
@@ -78,6 +119,11 @@ export default function PlanEditor({
     }
   };
 
+  /**
+   * تابع «reanalyze»: reanalyze.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setDirty.
+   */
   const reanalyze = async () => {
     setBusy(true);
     setError(null);

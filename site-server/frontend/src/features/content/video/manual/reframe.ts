@@ -1,4 +1,14 @@
 /**
+ * ریاضیِ «برشِ قاب» (Reframe): پنجره‌ای در خودِ منبع با کلیدِ مرکز.
+ * نمادهای اصلی: type Rect، MIN_REFRAME، reframeCenter()، reframeWindow()، setCenterKey()،
+ * hasReframeKeys()، type AspectKey، ASPECTS، ….
+ * وابسته به: features/content/video/manual/keyframes.ts، features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/ClipInspector.tsx،
+ * features/content/video/manual/Compositor.ts، features/content/video/manual/CropOverlay.tsx،
+ * features/content/video/manual/Monitor.tsx.
+ */
+
+/**
  * ریاضیِ «برشِ قاب» (Reframe): پنجره‌ای در خودِ منبع که پیش از جا دادن (fit) بریده می‌شود.
  * همه‌چیز در این‌جا خالص (بدون DOM) است تا Compositor، رابطِ برش و آزمون‌ها از یک منبع استفاده کنند؛
  * همان ریاضیِ سرور (ffmpeg crop با عبارتِ x/y در هر فریم).
@@ -14,8 +24,25 @@ export type Rect = { x: number; y: number; w: number; h: number };
 /** کوچک‌ترین اندازهٔ مجازِ پنجره (کسری از پهنا/ارتفاعِ منبع) */
 export const MIN_REFRAME = 0.05;
 
+/**
+ * تابع «clamp»: محدودسازی.
+ * ورودی: x: number، lo: number، hi: number.
+ * خروجی: نتیجهٔ Math.max().
+ */
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+
+/**
+ * تابع «fin»: fin.
+ * ورودی: x: number، d: number.
+ * خروجی: مقدارِ x یا مقدارِ d.
+ */
 const fin = (x: number, d: number) => (Number.isFinite(x) ? x : d);
+
+/**
+ * تابع «r4»: r4.
+ * ورودی: x: number.
+ * خروجی: number.
+ */
 const r4 = (x: number) => Math.round(x * 10000) / 10000;
 
 /**
@@ -50,10 +77,22 @@ export function setCenterKey(keys: Key[] | undefined, rel: number, v: number): K
   return setKey(keys, rel, v, "opacity", "ease_in_out");
 }
 
+/**
+ * تابع «hasReframeKeys»: بررسیِ اینکه کلیدِ بازکادربندی برقرار است یا نه (boolean).
+ * ورودی: rf: Reframe | undefined.
+ * خروجی: boolean.
+ */
 export const hasReframeKeys = (rf: Reframe | undefined): boolean => !!rf && (!!rf.kx?.length || !!rf.ky?.length);
 
 // ───────────── نسبت‌های آماده
+/**
+ * نوع «AspectKey»: یکی از "free"، "9x16"، "1x1"، "4x5"، "16x9"، "frame".
+ */
 export type AspectKey = "free" | "9x16" | "1x1" | "4x5" | "16x9" | "frame";
+
+/**
+ * ثابت «ASPECTS»: نسبت — آرایه با 6 عنصر.
+ */
 export const ASPECTS: { key: AspectKey; title: string; ratio: number | null }[] = [
   { key: "free", title: "آزاد", ratio: null },
   { key: "9x16", title: "۹:۱۶", ratio: 9 / 16 },
@@ -103,6 +142,9 @@ export function centredWindow(ratio: number, srcAspect: number, prev?: Reframe):
 }
 
 // ───────────── جابه‌جایی و تغییرِ اندازه
+/**
+ * نوع «Handle»: یکی از "tl"، "tr"، "bl"، "br"، "t"، "b"، "l"، "r" و 1 مورد دیگر.
+ */
 export type Handle = "tl" | "tr" | "bl" | "br" | "t" | "b" | "l" | "r" | "body";
 
 /** نگه‌داشتنِ مستطیل داخلِ منبع */

@@ -1,3 +1,11 @@
+/**
+ * «بک‌اندِ گرافیکی»: اپ‌ها و مدل‌های پروژه.
+ * نمادهای اصلی: default BackendPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/studio/api.ts،
+ * features/tools/studio/common.tsx، features/tools/studio/ErDiagram.tsx و 2 فایل دیگر.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
@@ -27,6 +35,12 @@ export default function BackendPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /studio/projects/{…}/backend/؛ تغییر state: setData، setError.
+   * وابسته به: [slug].
+   */
   const load = useCallback(async () => {
     try {
       const { data: d } = await api.get<BackendResp>(`/studio/projects/${slug}/backend/`);
@@ -41,6 +55,13 @@ export default function BackendPage() {
     void load();
   }, [load]);
 
+  /**
+   * تابع «addApp»: افزودنِ برنامه.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/apps/؛ تغییر state: setBusy، setFormError،
+   * setErrors؛ ناوبری (navigate).
+   */
   async function addApp(e: FormEvent) {
     e.preventDefault();
     setBusy(true);

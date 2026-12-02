@@ -1,3 +1,11 @@
+/**
+ * فهرستِ کمپین‌ها: ساخت، انتشار، لغو و عملیاتِ هر کمپین.
+ * نمادهای اصلی: default CampaignListPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، features/campaigns/CampaignBoard.tsx،
+ * components/ui.tsx، hooks/useJobRunner.ts و 1 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
@@ -49,6 +57,15 @@ const PLATFORMS = [
   { key: "linkedin", label: "لینکدین" },
 ];
 
+/**
+ * کامپوننت React «CampaignCard»: کارتِ کمپین.
+ * ورودی‌ها (props): campaign، onChanged، focusTaskId=.
+ * هوک‌ها: useState×6؛ هوک‌های دیگر: useJobRunner.
+ * زیرکامپوننت‌ها: Card، ErrorBox، Button، Icon، CampaignBoard.
+ * اثر جانبی: فراخوانی POST /campaigns/{…}/{…}/، POST /campaigns/{…}/publish/، POST
+ * /campaigns/{…}/schedule/.
+ * خروجی: JSX.
+ */
 function CampaignCard({
   campaign,
   onChanged,
@@ -72,6 +89,12 @@ function CampaignCard({
     (pj) => pj.status === "PENDING" && !!pj.scheduled_for,
   );
 
+  /**
+   * تابع «act»: act.
+   * ورودی: action: "approve" | "reject".
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /campaigns/{…}/{…}/؛ تغییر state: setError، setNotice.
+   */
   const act = async (action: "approve" | "reject") => {
     setError(null);
     setNotice(null);
@@ -95,6 +118,11 @@ function CampaignCard({
     }
   };
 
+  /**
+   * تابع «publish»: انتشار.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /campaigns/{…}/publish/؛ تغییر state: setError.
+   */
   const publish = async () => {
     setError(null);
     runner.begin();
@@ -353,6 +381,12 @@ export default function CampaignListPage() {
   const [captionId, setCaptionId] = useState<string>("");
   const [useScript, setUseScript] = useState(true);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setCampaigns، setProducts، setError.
+   * وابسته به: [storeId].
+   */
   const load = useCallback(async () => {
     try {
       const [campaignList, productList] = await Promise.all([
@@ -391,6 +425,13 @@ export default function CampaignListPage() {
       .catch(() => setScript(null));
   }, [productId]);
 
+  /**
+   * تابع «create»: ساختن.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /campaigns/؛ تغییر state: setBusy، setError، setShowForm، setName و 1
+   * مورد دیگر.
+   */
   const create = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);

@@ -1,3 +1,11 @@
+/**
+ * ترجمهٔ خطاهای API ِ محصول به پیامِ فارسی.
+ * نمادهای اصلی: productErrorMessage().
+ * وابسته به: api/client.ts، components/numberInput.ts.
+ * استفاده می‌شود در: features/products/ProductDetailsPage.tsx،
+ * features/stores/StoreProductsPage.tsx.
+ */
+
 import axios from "axios";
 
 import { errorMessage } from "../api/client";

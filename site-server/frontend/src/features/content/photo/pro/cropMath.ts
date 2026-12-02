@@ -1,5 +1,17 @@
+/**
+ * ریاضیِ تغییرِ اندازهٔ مستطیلِ برش با نسبتِ قفل.
+ * نمادهای اصلی: resizeCrop().
+ * وابسته به: features/content/photo/manual/model.ts.
+ * استفاده می‌شود در: features/content/photo/pro/CropBar.tsx، frontend/tests/photo-crop.test.ts.
+ */
+
 import type { Rect } from "../manual/model";
 
+/**
+ * تابع «clamp»: محدودسازی.
+ * ورودی: v: number، a: number، b: number.
+ * خروجی: نتیجهٔ Math.max().
+ */
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** مستطیلِ تازه با اندازهٔ پیکسلیِ خواسته، حولِ مرکزِ فعلی؛ با نسبتِ قفل‌شده هم‌نسبت می‌ماند و از عکس بیرون نمی‌زند */

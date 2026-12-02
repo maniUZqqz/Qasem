@@ -1,3 +1,10 @@
+/**
+ * قبل/بعد با لغزنده روی دو تصویر.
+ * نمادهای اصلی: default CompareSlider().
+ * استفاده می‌شود در: features/content/photo/PhotoEditorPage.tsx،
+ * features/content/photo/ResultCard.tsx.
+ */
+
 import { useState } from "react";
 
 /**

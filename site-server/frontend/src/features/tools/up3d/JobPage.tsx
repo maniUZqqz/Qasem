@@ -1,3 +1,11 @@
+/**
+ * جزئیاتِ یک کارِ رندر: مراحل، وضعیت، کارگرِ گیرنده، خروجی‌ها.
+ * نمادهای اصلی: default JobPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/up3d/api.ts،
+ * features/tools/up3d/editor/QualityPanel.tsx، features/tools/up3d/shared.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: features/tools/up3d/index.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -22,6 +30,13 @@ function lastStore(): string | null {
   }
 }
 
+/**
+ * کامپوننت React «JobPage»: صفحهٔ کار.
+ * بدونِ props.
+ * هوک‌ها: useState×2، useRef×2، useEffect×1؛ هوک‌های دیگر: useParams، useToast، usePoll.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Badge، Link، Icon، StateBadge، Button، JobSteps و 6 مورد دیگر.
+ * خروجی: JSX.
+ */
 export default function JobPage() {
   const { id } = useParams<{ id: string }>();
   const toast = useToast();
@@ -51,6 +66,11 @@ export default function JobPage() {
     if (el && stickRef.current) el.scrollTop = el.scrollHeight;
   }, [job?.log]);
 
+  /**
+   * تابع «cancel»: لغو.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setJob.
+   */
   const cancel = async () => {
     if (!job || !window.confirm("این کار لغو شود؟")) return;
     try {
@@ -61,6 +81,11 @@ export default function JobPage() {
       toast(errMsg(e), true);
     }
   };
+  /**
+   * تابع «allowCpu»: بررسیِ اینکه cpu برقرار است یا نه (boolean).
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setJob.
+   */
   const allowCpu = async () => {
     if (!job) return;
     try {

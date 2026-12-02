@@ -1,3 +1,13 @@
+/**
+ * «صداگذاریِ ساده»: بازرسِ سریعِ صدا که VideoWorkspace سیم‌کشی می‌کند.
+ * نمادهای اصلی: type SoundWiring، type SoundQuickProps، default SoundQuick().
+ * وابسته به: components/ui.tsx، features/content/video/api.ts،
+ * features/content/video/manual/MusicPicker.tsx، features/content/video/manual/model.ts،
+ * features/content/video/manual/soundOps.ts و 4 فایل دیگر.
+ * استفاده می‌شود در: features/content/video/manual/Inspector.tsx،
+ * features/content/video/manual/QuickTemplates.tsx.
+ */
+
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { Spinner } from "../../../../components/ui";
@@ -34,6 +44,10 @@ export type SoundWiring = {
   onNotice: (m: string) => void;
 };
 
+/**
+ * ورودی‌های (props) کامپوننت «SoundQuick».
+ * فیلدها (8): storeId، project، selected، edit، media، sound، onBeats?، beatsBusy?.
+ */
 export type SoundQuickProps = {
   storeId: string;
   project: Project;
@@ -109,6 +123,12 @@ export default function SoundQuick({ storeId, project, selected, edit, media, so
   }, []);
 
   // ───────────── اجرای ابزارهای سرور (یک گامِ برگشت)
+  /**
+   * تابع «run»: اجرای.
+   * ورودی: label: string، steps: DirectorStep[]، key: Exclude<Busy, null>.
+   * خروجی: Promise ⇐ Promise<ChooseOutcome>.
+   * اثر جانبی: تغییر state: setBusy، setResult.
+   */
   const run = async (label: string, steps: DirectorStep[], key: Exclude<Busy, null>): Promise<ChooseOutcome> => {
     if (busyRef.current) return { ok: false, message: "کارِ دیگری در حالِ انجام است؛ کمی صبر کنید." };
     busyRef.current = key;
@@ -150,12 +170,24 @@ export default function SoundQuick({ storeId, project, selected, edit, media, so
     }
   };
 
+  /**
+   * تابع «chooseMusic»: انتخابِ موسیقی.
+   * ورودی: c: MusicChoice.
+   * خروجی: Promise ⇐ Promise<ChooseOutcome>.
+   * اثر جانبی: تغییر state: setDialog.
+   */
   const chooseMusic = async (c: MusicChoice): Promise<ChooseOutcome> => {
     const ref = c.ref ? { ref: c.ref } : { query: c.query };
     const r = await run("موسیقیِ پس‌زمینه", [{ tool: "add_music", params: { ...ref, volume_db: MUSIC_START_DB, duck: true } }], "music");
     if (r.ok && alive.current) setDialog(null);
     return r;
   };
+  /**
+   * تابع «addVoice»: افزودنِ صدا.
+   * ورودی: ref: string، title: string.
+   * خروجی: Promise ⇐ Promise<ChooseOutcome>.
+   * اثر جانبی: تغییر state: setDialog.
+   */
   const addVoice = async (ref: string, title: string): Promise<ChooseOutcome> => {
     const r = await run(`گویندگی «${title}»`, [{ tool: "add_voiceover", params: { ref, at: Math.round(phStore.get() * 100) / 100 } }], "voice");
     if (r.ok && alive.current) setDialog(null);
@@ -166,6 +198,12 @@ export default function SoundQuick({ storeId, project, selected, edit, media, so
   const canBeats = !!sel && !!onBeats;
   const locked = nested || busy !== null;
 
+  /**
+   * تابع «duckChip»: چیپِ دوکینگ.
+   * ورودی: mode: "off" | "soft" | "strong"، title: string، tip: string.
+   * خروجی: JSX.
+   * اثر جانبی: تغییر state: setDuckMode.
+   */
   const duckChip = (mode: "off" | "soft" | "strong", title: string, tip: string) => (
     <button
       key={mode} type="button" className={`ws-chip sq-chip ${duck === mode ? "is-on" : ""}`} aria-pressed={duck === mode} title={tip}
@@ -175,6 +213,12 @@ export default function SoundQuick({ storeId, project, selected, edit, media, so
     </button>
   );
 
+  /**
+   * تابع «act»: act.
+   * ورودی: testId: string، emoji: string، label: string، tip: string، onClick: () => void، opts?: {
+   * disabled?: boolean; on?: boolea….
+   * خروجی: JSX.
+   */
   const act = (testId: string, emoji: string, label: string, tip: string, onClick: () => void, opts: { disabled?: boolean; on?: boolean; sub?: string; running?: boolean } = {}) => (
     <button
       type="button" className={`ws-btn sq-act ${opts.on ? "is-on" : ""}`} title={tip} disabled={opts.disabled} onClick={onClick} data-testid={testId}

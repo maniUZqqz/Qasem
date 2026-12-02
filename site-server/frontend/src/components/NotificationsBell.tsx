@@ -1,3 +1,10 @@
+/**
+ * زنگِ اعلان‌های هدر (`/notifications/`) با علامت‌زدنِ خوانده‌شده.
+ * نمادهای اصلی: default NotificationsBell().
+ * وابسته به: api/client.ts، types.ts، components/Icon.tsx.
+ * استفاده می‌شود در: components/Layout.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -23,6 +30,12 @@ export default function NotificationsBell() {
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /notifications/?unread=true؛ تغییر state: setItems، setUnread.
+   * وابسته به: [].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get<{ results: NotificationInfo[]; unread_count: number }>(
@@ -44,6 +57,12 @@ export default function NotificationsBell() {
   // close on outside click
   useEffect(() => {
     if (!open) return;
+    /**
+     * رویدادگردان «onClick»: رویدادِ click.
+     * ورودی: e: MouseEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setOpen.
+     */
     const onClick = (e: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
     };
@@ -51,6 +70,13 @@ export default function NotificationsBell() {
     return () => document.removeEventListener("mousedown", onClick);
   }, [open]);
 
+  /**
+   * تابع «openItem»: بازکردنِ آیتم.
+   * ورودی: item: NotificationInfo.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /notifications/{…}/read/؛ تغییر state: setOpen، setItems، setUnread؛
+   * ناوبری (navigate).
+   */
   const openItem = async (item: NotificationInfo) => {
     setOpen(false);
     setItems((prev) => prev.filter((n) => n.id !== item.id));
@@ -63,6 +89,11 @@ export default function NotificationsBell() {
     if (item.link) navigate(item.link);
   };
 
+  /**
+   * تابع «readAll»: خواندنِ همه.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /notifications/read-all/؛ تغییر state: setItems، setUnread.
+   */
   const readAll = async () => {
     setItems([]);
     setUnread(0);

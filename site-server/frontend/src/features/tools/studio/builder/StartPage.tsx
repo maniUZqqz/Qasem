@@ -1,3 +1,11 @@
+/**
+ * گامِ اولِ کاربرِ تازه‌کار: انتخابِ قالبِ شروع.
+ * نمادهای اصلی: default StartPage().
+ * وابسته به: features/tools/studio/api.ts، features/tools/studio/builder/doc.ts،
+ * features/tools/studio/builder/panels.tsx، features/tools/studio/builder/types.ts، ./builder.css.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 /** گامِ اولِ کاربرِ تازه‌کار: انتخابِ قالب؛ بعدش مستقیم داخلِ ویرایشگر. */
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -10,6 +18,16 @@ import "./builder.css";
 
 type CatalogResp = { catalog: Catalog; starters: StarterT[]; pages: PageRow[]; project: { name: string; has_cart: boolean } };
 
+/**
+ * کامپوننت React «StartPage»: شروعِ صفحه.
+ * بدونِ props.
+ * هوک‌ها: useState×3، useEffect×1؛ هوک‌های دیگر: useParams، useNavigate.
+ * زیرکامپوننت‌ها: StarterGrid.
+ * اثر جانبی: فراخوانی GET /studio/projects/{…}/builder/catalog/، POST
+ * /studio/projects/{…}/builder/pages/{…}/star…، POST /studio/projects/{…}/builder/pages/؛ ناوبری
+ * (navigate).
+ * خروجی: JSX.
+ */
 export default function StartPage() {
   const { slug = "" } = useParams<{ slug: string }>();
   const navigate = useNavigate();
@@ -23,6 +41,13 @@ export default function StartPage() {
       .catch((err) => setError(studioError(err)));
   }, [slug]);
 
+  /**
+   * تابع «pick»: انتخاب.
+   * ورودی: s: StarterT.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/builder/pages/{…}/star…، POST
+   * /studio/projects/{…}/builder/pages/؛ تغییر state: setBusy، setError؛ ناوبری (navigate).
+   */
   async function pick(s: StarterT) {
     if (!data) return;
     setBusy(true);

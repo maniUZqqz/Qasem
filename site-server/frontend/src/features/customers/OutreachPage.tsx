@@ -1,3 +1,11 @@
+/**
+ * ارتباط‌گیریِ فروش با مشتریانِ بالقوه (prospects) و پیام‌های پیشنهادی.
+ * نمادهای اصلی: default OutreachPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx،
+ * features/customers/CallPanel.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 
@@ -88,6 +96,16 @@ function forInput(iso: string | null): string {
   return iso ? iso.slice(0, 16) : "";
 }
 
+/**
+ * کامپوننت React «OutreachPage»: صفحهٔ ارتباط‌گیری.
+ * بدونِ props.
+ * هوک‌ها: useState×6، useCallback×1، useEffect×1؛ هوک‌های دیگر: useParams.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، PageHeader، Button، Icon، Stat، Card، SectionTitle و 8 مورد
+ * دیگر.
+ * اثر جانبی: فراخوانی GET /stores/{…}/prospects/، POST /stores/{…}/prospects/، PATCH
+ * /stores/{…}/prospects/{…}/ و 1 مورد دیگر.
+ * خروجی: JSX.
+ */
 export default function OutreachPage() {
   const { id } = useParams<{ id: string }>();
   const [data, setData] = useState<Payload | null>(null);
@@ -97,6 +115,12 @@ export default function OutreachPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/prospects/؛ تغییر state: setData، setError.
+   * وابسته به: [id].
+   */
   const load = useCallback(async () => {
     try {
       const { data: body } = await api.get<Payload>(`/stores/${id}/prospects/`);
@@ -113,6 +137,12 @@ export default function OutreachPage() {
 
   if (!data) return error ? <ErrorBox message={error} /> : <Spinner />;
 
+  /**
+   * تابع «add»: افزودن.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/prospects/؛ تغییر state: setBusy، setForm، setAdding،
+   * setError.
+   */
   const add = async () => {
     if (!form.company.trim()) return;
     setBusy(true);
@@ -131,6 +161,12 @@ export default function OutreachPage() {
     }
   };
 
+  /**
+   * تابع «patch»: اصلاح.
+   * ورودی: row: Prospect، changes: Partial<Prospect>.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /stores/{…}/prospects/{…}/؛ تغییر state: setBusy، setError.
+   */
   const patch = async (row: Prospect, changes: Partial<Prospect>) => {
     setBusy(true);
     try {
@@ -143,6 +179,12 @@ export default function OutreachPage() {
     }
   };
 
+  /**
+   * تابع «remove»: حذف.
+   * ورودی: row: Prospect.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE /stores/{…}/prospects/{…}/؛ تغییر state: setBusy، setError.
+   */
   const remove = async (row: Prospect) => {
     if (!window.confirm(`«${row.company}» از فهرست پاک شود؟`)) return;
     setBusy(true);
@@ -384,6 +426,13 @@ export default function OutreachPage() {
   );
 }
 
+/**
+ * کامپوننت React «EditRow»: ردیفِ ویرایش.
+ * ورودی‌ها (props): row، stages، busy، onSave.
+ * هوک‌ها: useState×5.
+ * زیرکامپوننت‌ها: Field، Input، Select، TextArea، Button، Icon.
+ * خروجی: JSX.
+ */
 function EditRow({
   row,
   stages,

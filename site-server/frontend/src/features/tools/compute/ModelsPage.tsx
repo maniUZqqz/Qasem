@@ -1,3 +1,13 @@
+/**
+ * صفحهٔ «دانلودِ مدل‌ها»: یک جا برای همهٔ مدل‌های هوش مصنوعیِ سرورِ پردازش، و کارتِ ورودیِ آن
+ * (`ModelsEntryCard`).
+ * نمادهای اصلی: default ModelsPage()، ModelsEntryCard().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/compute/AutoModelsCard.tsx،
+ * features/tools/compute/NodeModelsCard.tsx، features/tools/compute/OllamaModelsCard.tsx و 2 فایل
+ * دیگر.
+ * استفاده می‌شود در: App.tsx، features/tools/compute/index.tsx.
+ */
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -27,6 +37,12 @@ export default function ModelsPage() {
   }, [data]);
 
   const current = data?.nodes.find((n) => n.node.id === nodeId);
+  /**
+   * تابع «jump»: jump.
+   * ورودی: id: string.
+   * خروجی: نتیجهٔ document.getElementById(id)?.…().
+   * اثر جانبی: دسترسی به DOM.
+   */
   const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   return (

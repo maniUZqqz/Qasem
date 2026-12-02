@@ -1,5 +1,15 @@
+/**
+ * هیستوگرامِ زندهٔ RGB و روشنایی با نشانِ سوختگی.
+ * نمادهای اصلی: type HistData، default Histogram().
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useEffect, useRef } from "react";
 
+/**
+ * نوع داده «HistData».
+ * فیلدها (6): r، g، b، l، clipLo، clipHi.
+ */
 export type HistData = { r: Uint32Array; g: Uint32Array; b: Uint32Array; l: Uint32Array; clipLo: number; clipHi: number };
 
 /** هیستوگرامِ زندهٔ RGB + روشنایی، با نشانِ سوختگیِ تیره/روشن */
@@ -21,6 +31,11 @@ export default function Histogram({ data }: { data: HistData | null }) {
     if (!data) return;
     let max = 1;
     for (const arr of [data.r, data.g, data.b]) for (let i = 2; i < 254; i++) max = Math.max(max, arr[i]);
+    /**
+     * تابع «plot»: plot.
+     * ورودی: arr: Uint32Array، color: string، fill: boolean.
+     * خروجی: بدون مقدار.
+     */
     const plot = (arr: Uint32Array, color: string, fill: boolean) => {
       x.beginPath();
       x.moveTo(0, H);

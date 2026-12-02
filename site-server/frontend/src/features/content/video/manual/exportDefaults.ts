@@ -1,4 +1,12 @@
 /**
+ * تنظیماتِ پیش‌فرضِ خروجیِ «نهایی» که پنل می‌فرستد (`finalExport`).
+ * نمادهای اصلی: finalExport().
+ * وابسته به: features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx،
+ * frontend/tests/video-r5-exportdefaults.test.ts.
+ */
+
+/**
  * تنظیماتِ خروجیِ «نهایی» که پنل می‌فرستد: همیشه یک شیءِ کامل و درست، حتی وقتی در تبِ «خروجی» هیچ‌چیز تنظیم نشده یا فقط نیمی از آن پر است.
  * سرور هم خودش پیش‌فرض می‌گذارد (services/editing/export.py: default_spec)؛ این‌جا کاری می‌کنیم که پنل هیچ‌وقت حالتِ خراب نفرستد.
  * آزمون: tests/video-r5-exportdefaults.test.ts.
@@ -6,6 +14,12 @@
 import type { ExportBlock } from "./model";
 
 const FORMATS = ["mp4", "gif", "frame", "audio"] as const;
+
+/**
+ * تابع «finite»: finite.
+ * ورودی: v: unknown.
+ * خروجی: v is number.
+ */
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
 /** بلوکِ پروژه + تنظیمِ یک‌باره ⇒ شیءِ پاک‌شده؛ همیشه `format` دارد (پیش‌فرض mp4)؛ مقدارهای نامعتبر کنار گذاشته می‌شوند */

@@ -1,3 +1,12 @@
+/**
+ * قرار دادنِ لید در فهرستِ «تماس نگیر»؛ همهٔ شناسه‌های لید مسدود می‌شود.
+ * نمادهای اصلی: DNC_REASONS، default DncDialog().
+ * وابسته به: components/ui.tsx، features/growth/api.ts، features/growth/types.ts،
+ * features/growth/components/Modal.tsx، features/growth/components/leads/FormField.tsx.
+ * استفاده می‌شود در: features/growth/components/leads/LeadHeader.tsx،
+ * features/growth/finder/components/LeadPanel.tsx.
+ */
+
 import { useEffect, useState } from "react";
 
 import { Alert, Button, Select, TextArea } from "../../../../components/ui";
@@ -6,6 +15,9 @@ import type { DncReason } from "../../types";
 import Modal from "../Modal";
 import FormField from "./FormField";
 
+/**
+ * ثابت «DNC_REASONS»: dnc reasons — آرایه با 5 عنصر.
+ */
 export const DNC_REASONS: { value: DncReason; label: string }[] = [
   { value: "opt_out", label: "خودش خواست پیام نگیرد (لغو)" },
   { value: "asked_not_to_contact", label: "گفت تماس نگیرید" },
@@ -31,6 +43,11 @@ export default function DncDialog({ open, leadId, leadName, onClose, onDone }: {
     }
   }, [open]);
 
+  /**
+   * تابع «submit»: ارسال.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   const submit = async () => {
     setBusy(true);
     setError(null);

@@ -1,3 +1,12 @@
+/**
+ * «پیش‌نویسِ پیام‌ها»: متن‌های ساخته‌شده به لحنِ برند به‌ازای هر کسب‌وکار/کانال؛ تأیید چیزی
+ * نمی‌فرستد.
+ * نمادهای اصلی: default DraftsPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/components/Pagination.tsx، features/growth/format.ts و 2 فایل دیگر.
+ * استفاده می‌شود در: features/growth/finder/index.tsx.
+ */
+
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -13,6 +22,11 @@ type DraftList = Paged<Draft> & { counts: Record<string, number> };
 const STATUS_TONE: Record<string, "neutral" | "ok" | "info" | "warn" | "bad" | "brand"> = { draft: "neutral", approved: "ok", queued: "brand", sent_manual: "info", rejected: "bad", blocked: "bad" };
 const STATUS_LABEL: Record<string, string> = { draft: "پیش‌نویس", approved: "متن تأیید شد", queued: "در کمپین گذاشته شد", sent_manual: "دستی فرستاده شد", rejected: "ردشد", blocked: "مسدود (تماس نگیر)" };
 
+/**
+ * تابع «openLink»: بازکردنِ پیوند.
+ * ورودی: d: Draft.
+ * خروجی: string.
+ */
 function openLink(d: Draft): string {
   if (d.channel === "instagram_dm") return d.recipient;
   if (d.channel === "whatsapp") return `https://wa.me/${d.recipient.replace(/^\+/, "").replace(/^0/, "98")}`;
@@ -28,6 +42,11 @@ function openLink(d: Draft): string {
 export default function DraftsPage() {
   const { meta } = useFinder();
   const [sp, setSp] = useSearchParams();
+  /**
+   * تابع «get»: دریافت.
+   * ورودی: k: string.
+   * خروجی: نتیجهٔ sp.get() یا string.
+   */
   const get = (k: string) => sp.get(k) ?? "";
   const page = Number(get("page")) || 1;
   const params = { ...(get("mission") ? { mission: get("mission") } : {}), ...(get("status") ? { status: get("status") } : {}), ...(get("channel") ? { channel: get("channel") } : {}), page, page_size: 20 };
@@ -38,6 +57,12 @@ export default function DraftsPage() {
   const [busy, setBusy] = useState<number | "bulk" | null>(null);
   const [notice, setNotice] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
 
+  /**
+   * تابع «patch»: اصلاح.
+   * ورودی: changes: Record<string, string | null>.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSp.
+   */
   const patch = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(sp);
     Object.entries(changes).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)));
@@ -45,6 +70,12 @@ export default function DraftsPage() {
     setSp(next);
   };
 
+  /**
+   * تابع «call»: فراخوانی.
+   * ورودی: id: number | "bulk"، fn: () => Promise<string>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setNotice.
+   */
   const call = async (id: number | "bulk", fn: () => Promise<string>) => {
     setBusy(id);
     setNotice(null);
@@ -57,20 +88,43 @@ export default function DraftsPage() {
       setBusy(null);
     }
   };
+  /**
+   * تابع «act»: act.
+   * ورودی: d: Draft، action: string، ok: string.
+   * خروجی: نتیجهٔ call().
+   */
   const act = (d: Draft, action: string, ok: string) => call(d.id, async () => {
     await g.post(`/finder/drafts/${d.id}/${action}/`);
     return ok;
   });
+  /**
+   * تابع «save»: ذخیره.
+   * ورودی: d: Draft.
+   * خروجی: نتیجهٔ call().
+   * اثر جانبی: تغییر state: setEdits.
+   */
   const save = (d: Draft) => call(d.id, async () => {
     await g.patch(`/finder/drafts/${d.id}/`, edits[d.id]);
     setEdits(({ [d.id]: _gone, ...rest }) => (void _gone, rest));
     return "ذخیره شد؛ تأییدِ قبلی (اگر بود) برداشته شد.";
   });
+  /**
+   * تابع «bulk»: انبوه.
+   * ورودی: action: string، label: string.
+   * خروجی: نتیجهٔ call().
+   * اثر جانبی: تغییر state: setSelected.
+   */
   const bulk = (action: string, label: string) => call("bulk", async () => {
     const r = await g.post<{ done: number; failed: { id: number; text: string }[] }>("/finder/drafts/bulk/", { ids: selected, action });
     setSelected([]);
     return `${label}: ${fa(r.done)} مورد${r.failed.length ? `؛ ${fa(r.failed.length)} مورد نشد (${r.failed[0].text})` : ""}.`;
   });
+  /**
+   * تابع «copy»: رونوشت.
+   * ورودی: d: Draft.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   const copy = async (d: Draft) => {
     try {
       await navigator.clipboard.writeText((edits[d.id]?.body ?? d.body) || "");
@@ -82,6 +136,11 @@ export default function DraftsPage() {
 
   const rows = drafts.data?.results ?? [];
   const counts = drafts.data?.counts ?? {};
+  /**
+   * تابع «editable»: قابل‌ویرایش.
+   * ورودی: d: Draft.
+   * خروجی: نتیجهٔ ["draft", "approved", "reject…().
+   */
   const editable = (d: Draft) => ["draft", "approved", "rejected"].includes(d.status);
 
   return (

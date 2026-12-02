@@ -1,3 +1,11 @@
+/**
+ * پنلِ «کارهای فروشگاه‌ها که ناموفق یا لغو شدند» با تلاشِ دوباره (`/compute/store-jobs/`).
+ * نمادهای اصلی: default StoreJobsPanel().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx،
+ * features/tools/compute/queue/model.ts.
+ * استفاده می‌شود در: features/tools/compute/queue/index.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../../../api/client";
@@ -29,6 +37,13 @@ export default function StoreJobsPanel({ onChanged }: { onChanged?: () => void }
   const [busy, setBusy] = useState<number | "all-failed" | "all-cancelled" | null>(null);
   const [open, setOpen] = useState(true);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /compute/store-jobs/?state=bad&days=7&limit…؛ تغییر state: setData،
+   * setError.
+   * وابسته به: [].
+   */
   const load = useCallback(async () => {
     try {
       const { data: d } = await api.get<StoreJobsListing>("/compute/store-jobs/?state=bad&days=7&limit=50");
@@ -47,6 +62,13 @@ export default function StoreJobsPanel({ onChanged }: { onChanged?: () => void }
     return () => window.clearInterval(t);
   }, [load]);
 
+  /**
+   * تابع «retryOne»: تلاش مجدد برایِ one.
+   * ورودی: job: StoreJob.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/store-jobs/{…}/retry/؛ تغییر state: setBusy، setError،
+   * setNotice.
+   */
   const retryOne = async (job: StoreJob) => {
     setBusy(job.id);
     setError(null);
@@ -62,6 +84,13 @@ export default function StoreJobsPanel({ onChanged }: { onChanged?: () => void }
     }
   };
 
+  /**
+   * تابع «retryAll»: تلاش مجدد برایِ همه.
+   * ورودی: state: "failed" | "cancelled".
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/store-jobs/retry-all/؛ تغییر state: setBusy، setError،
+   * setNotice.
+   */
   const retryAll = async (state: "failed" | "cancelled") => {
     const n = state === "failed" ? data?.counts.FAILED ?? 0 : data?.counts.CANCELLED ?? 0;
     const what = state === "failed" ? "ناموفق" : "لغوشده";

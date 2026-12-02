@@ -88,6 +88,11 @@ export const mix = (a, b, t) => a + (b - a) * t;
 export const progress = (a, b, v) => (v - a) / (b - a || 1);
 export default motion;`;
 
+/**
+ * ثابت «SHIM_SOURCES»: shim منبع.
+ * کلیدها: 'lib/utils'، 'lib/cn'، 'utils/cn'، 'lib/classnames'، 'utils'، 'cn'، 'hooks/use-mobile'،
+ * 'hooks/use-media-query'، 'next/image'، 'next/link' و 14 مورد دیگر.
+ */
 export const SHIM_SOURCES = {
   'lib/utils': CN, 'lib/cn': CN, 'utils/cn': CN, 'lib/classnames': CN, 'utils': CN, 'cn': CN,
   'hooks/use-mobile': HOOKS, 'hooks/use-media-query': HOOKS,

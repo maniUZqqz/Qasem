@@ -1,3 +1,11 @@
+/**
+ * صف‌کردنِ کارِ استخراج برای چند لید و برچسب‌های فارسیِ دلیل‌ها/فیلدها.
+ * نمادهای اصلی: startExtraction()، REASON_LABEL، FIELD_LABEL، PAGE_KIND_LABEL، ROBOTS_LABEL.
+ * وابسته به: features/growth/api.ts، features/growth/types.ts.
+ * استفاده می‌شود در: features/growth/components/extraction/ExtractionTab.tsx،
+ * features/growth/pages/LeadsPage.tsx.
+ */
+
 import { g, problem } from "../../api";
 import type { ExtractionJobDetail } from "../../types";
 
@@ -22,6 +30,11 @@ export const REASON_LABEL: Record<string, string> = {
   invalid: "نامعتبر بود",
 };
 
+/**
+ * ثابت «FIELD_LABEL»: برچسبِ فیلد.
+ * کلیدها: phone، email، instagram، telegram، whatsapp، eitaa، bale، rubika، linkedin، contact_form و
+ * 5 مورد دیگر.
+ */
 export const FIELD_LABEL: Record<string, string> = {
   phone: "تلفن",
   email: "ایمیل",
@@ -40,6 +53,10 @@ export const FIELD_LABEL: Record<string, string> = {
   language: "زبان",
 };
 
+/**
+ * ثابت «PAGE_KIND_LABEL»: برچسبِ نوعِ صفحه.
+ * کلیدها: home، contact، about، support، guess، robots.
+ */
 export const PAGE_KIND_LABEL: Record<string, string> = {
   home: "صفحهٔ اصلی",
   contact: "تماس با ما",
@@ -49,6 +66,10 @@ export const PAGE_KIND_LABEL: Record<string, string> = {
   robots: "robots.txt",
 };
 
+/**
+ * ثابت «ROBOTS_LABEL»: برچسبِ robots.
+ * کلیدها: ok، none، disallow_all، unavailable، off.
+ */
 export const ROBOTS_LABEL: Record<string, string> = {
   ok: "robots.txt خوانده و رعایت شد",
   none: "سایت robots.txt ندارد",

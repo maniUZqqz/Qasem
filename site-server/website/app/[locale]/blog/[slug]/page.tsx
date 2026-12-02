@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ یک مقالهٔ وبلاگ (فقط فارسی) با JSON-LD و پیوندهای مرتبط.
+ * نمادهای اصلی: generateStaticParams()، generateMetadata()، default Post().
+ * وابسته به: components/JsonLd.tsx، lib/blog.ts، lib/content.ts، lib/i18n.ts، lib/plans.ts و 1 فایل
+ * دیگر.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,6 +17,10 @@ import { alternatesFor, DEFAULT_LOCALE } from "@/lib/i18n";
 import { fa } from "@/lib/plans";
 import { blogPosting, breadcrumbs } from "@/lib/seo";
 
+/**
+ * ورودی‌های (props) کامپوننت «Post».
+ * فیلدها (1): params.
+ */
 type Props = { params: Promise<{ locale: string; slug: string }> };
 
 /** Articles are written in Persian and have no English counterpart, so they
@@ -18,6 +30,11 @@ export async function generateStaticParams() {
   return (await getPosts()).map((p) => ({ locale: DEFAULT_LOCALE, slug: p.slug }));
 }
 
+/**
+ * تابع «generateMetadata»: تولیدِ فراداده.
+ * ورودی: {params}: Props.
+ * خروجی: Promise ⇐ Promise<Metadata>.
+ */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const post = await getPost(slug);
@@ -38,6 +55,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/**
+ * کامپوننت React «Post»: پست.
+ * ورودی‌ها (props): params.
+ * زیرکامپوننت‌ها: JsonLd، Link.
+ * خروجی: JSX.
+ */
 export default async function Post({ params }: Props) {
   const { slug } = await params;
   const post = await getPost(slug);

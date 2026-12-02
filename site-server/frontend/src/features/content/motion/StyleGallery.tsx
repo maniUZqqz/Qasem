@@ -1,3 +1,11 @@
+/**
+ * گالریِ سبک‌های موشن با اقدام‌های سفارشی.
+ * نمادهای اصلی: type CustomActions، default StyleGallery().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/content/motion/api.ts،
+ * features/content/motion/ownerNames.ts.
+ * استفاده می‌شود در: features/content/motion/MotionStudioPage.tsx.
+ */
+
 import { useMemo, useState } from "react";
 
 import Icon from "../../../components/Icon";
@@ -5,6 +13,11 @@ import { Input, fa } from "../../../components/ui";
 import { Catalog, StyleDef, thumbUrl } from "./api";
 import { ownerLabel, styleMatches } from "./ownerNames";
 
+/**
+ * کامپوننت React «Swatch»: swatch.
+ * ورودی‌ها (props): s.
+ * خروجی: JSX.
+ */
 function Swatch({ s }: { s: StyleDef }) {
   const p = s.palette;
   return (
@@ -19,6 +32,13 @@ function Swatch({ s }: { s: StyleDef }) {
   );
 }
 
+/**
+ * کامپوننت React «Card»: کارت.
+ * ورودی‌ها (props): s، active، onPick.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Swatch، Icon.
+ * خروجی: JSX.
+ */
 function Card({ s, active, onPick }: { s: StyleDef; active: boolean; onPick: () => void }) {
   const [broken, setBroken] = useState(false);
   return (
@@ -68,6 +88,10 @@ function Card({ s, active, onPick }: { s: StyleDef; active: boolean; onPick: () 
   );
 }
 
+/**
+ * نوع داده «CustomActions».
+ * فیلدها (6): onNew، onEdit، onDuplicate، onDelete، onExport، canGlobal.
+ */
 export type CustomActions = {
   onNew: () => void;
   onEdit: (s: StyleDef) => void;
@@ -77,6 +101,13 @@ export type CustomActions = {
   canGlobal: boolean;
 };
 
+/**
+ * کامپوننت React «StyleGallery»: gallery سبک.
+ * ورودی‌ها (props): catalog، value، onChange، compact=، custom.
+ * هوک‌ها: useState×2، useMemo×1.
+ * زیرکامپوننت‌ها: Input، Icon، Card.
+ * خروجی: JSX.
+ */
 export default function StyleGallery({
   catalog,
   value,
@@ -97,6 +128,11 @@ export default function StyleGallery({
   }, [catalog, group, q]);
   const current = catalog.styles.find((s) => s.id === value);
   const mine = catalog.styles.filter((s) => s.custom).length;
+  /**
+   * تابع «canEdit»: بررسیِ اینکه ویرایش برقرار است یا نه (boolean).
+   * ورودی: s: StyleDef.
+   * خروجی: boolean.
+   */
   const canEdit = (s: StyleDef) => !!s.custom && (s.scope !== "global" || !!custom?.canGlobal);
   return (
     <div>

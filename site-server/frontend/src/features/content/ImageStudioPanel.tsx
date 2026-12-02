@@ -1,3 +1,11 @@
+/**
+ * پنلِ استودیوی تصویرِ محصول (`/products/{id}/image-studio/`).
+ * نمادهای اصلی: default ImageStudioPanel().
+ * وابسته به: api/client.ts، components/JobProgress.tsx، components/ui.tsx، hooks/useJobRunner.ts،
+ * types.ts و 3 فایل دیگر.
+ * استفاده می‌شود در: features/content/ContentStudioPage.tsx، features/products/tabs.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -23,6 +31,15 @@ const KIND_LABEL: Record<string, string> = {
   ENHANCED: "بهبود عکس محصول",
 };
 
+/**
+ * کامپوننت React «ImageStudioPanel»: پنلِ استودیوی تصویر.
+ * ورودی‌ها (props): product، brief=.
+ * هوک‌ها: useState×7، useCallback×1، useEffect×2؛ هوک‌های دیگر: useLookCheck، useJobRunner.
+ * زیرکامپوننت‌ها: Card، SectionTitle، ErrorBox، BrandTemplatesCard، Field، Input، LookPicker، Button
+ * و 2 مورد دیگر.
+ * اثر جانبی: فراخوانی GET /products/{…}/image-studio/، POST /products/{…}/image-studio/.
+ * خروجی: JSX.
+ */
 export default function ImageStudioPanel({ product, brief = "" }: { product: Product; brief?: string }) {
   const [images, setImages] = useState<GeneratedImageInfo[]>([]);
   const [kind, setKind] = useState<string>("POSTER");
@@ -34,6 +51,12 @@ export default function ImageStudioPanel({ product, brief = "" }: { product: Pro
   const [lookTheme, setLookTheme] = useState("");
   const lookCheck = useLookCheck(look, kind as LookKind);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /products/{…}/image-studio/؛ تغییر state: setImages.
+   * وابسته به: [product.id].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get<GeneratedImageInfo[]>(
@@ -57,6 +80,11 @@ export default function ImageStudioPanel({ product, brief = "" }: { product: Pro
     void resume({ type: "image_generation", productId: product.id });
   }, [resume, product.id]);
 
+  /**
+   * تابع «generate»: تولید.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /products/{…}/image-studio/.
+   */
   const generate = async () => {
     // synchronous mode blocks inside this POST — light the progress box first
     // so the studio never looks frozen (beter.md v2 #4)

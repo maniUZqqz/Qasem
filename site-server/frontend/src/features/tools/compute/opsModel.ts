@@ -1,4 +1,12 @@
 /**
+ * منطقِ خالصِ نمایشِ «بکاپِ شبانه» و «آزمون‌های شبانهٔ سایت».
+ * نمادهای اصلی: type Tone، type BackupDb، type BackupStatus، type RedTest، type TestApp، type
+ * SiteTests، type OpsStatus، OPS_TEXT، ….
+ * وابسته به: features/tools/compute/report/model.ts.
+ * استفاده می‌شود در: features/tools/compute/OpsStatus.tsx، frontend/tests/ops-status.test.ts.
+ */
+
+/**
  * «بکاپِ شبانه» و «آزمون‌های شبانهٔ سایت» — منطقِ خالصِ نمایش (بدونِ React؛ آزمون: frontend/tests/ops-status.test.ts).
  *
  * داده از `GET /api/v1/compute/ops/` می‌آید (backend/apps/compute/ops_status.py): فایل‌هایی که اسکریپت‌های سرور
@@ -6,10 +14,22 @@
  */
 import { jalaliDateTime, relativeTime, toFa } from "./report/model";
 
+/**
+ * نوع «Tone»: یکی از "neutral"، "brand"، "ok"، "warn"، "bad"، "info".
+ */
 export type Tone = "neutral" | "brand" | "ok" | "warn" | "bad" | "info";
 
+/**
+ * نوع داده «BackupDb».
+ * فیلدها (5): file، size_mb، integrity، tables?، ok.
+ */
 export type BackupDb = { file: string; size_mb: number; integrity: string; tables?: number; ok: boolean };
 
+/**
+ * نوع داده «BackupStatus».
+ * فیلدها (18): present، state، ok?، at?، last_good_at?، age_hours?، size_mb?، folder?، databases?،
+ * restore_test_ok?، daily_kept?، weekly_kept? و 6 مورد دیگر.
+ */
 export type BackupStatus = {
   present: boolean;
   state: "ok" | "stale" | "failed" | "missing";
@@ -32,6 +52,12 @@ export type BackupStatus = {
 };
 
 export type RedTest = { id: string; kind: string; message: string };
+
+/**
+ * نوع داده «TestApp».
+ * فیلدها (12): app، ok، tests، failures، errors، skipped، seconds، crashed?، timeout?،
+ * lock_timeout?، tail?، red.
+ */
 export type TestApp = {
   app: string;
   ok: boolean;
@@ -46,6 +72,12 @@ export type TestApp = {
   tail?: string[];
   red: RedTest[];
 };
+
+/**
+ * نوع داده «SiteTests».
+ * فیلدها (12): present، state، current_version?، partial?، rerun?، running، started_at?،
+ * finished_at?، version?، age_hours?، totals?، apps?.
+ */
 export type SiteTests = {
   present: boolean;
   state: "green" | "red" | "missing" | "stale" | "outdated";
@@ -63,6 +95,11 @@ export type SiteTests = {
 
 export type OpsStatus = { backup: BackupStatus; tests: SiteTests };
 
+/**
+ * ثابت «OPS_TEXT»: متنِ عملیات.
+ * کلیدها: backupTitle، backupMissing، backupFailed، backupStale، testsTitle، testsSubtitle،
+ * testsMissing، testsGreen، testsRed، testsStale و 4 مورد دیگر.
+ */
 export const OPS_TEXT = {
   backupTitle: "آخرین بکاپ",
   backupMissing: "هنوز بکاپی گرفته نشده؛ بکاپِ شبانه هر شب حدودِ ساعت ۰۷:۲۰ به وقتِ تهران اجرا می‌شود.",
@@ -80,9 +117,21 @@ export const OPS_TEXT = {
   offsite: "نسخهٔ بیرونی (کپی روی کامپیوترِ دفتر) هنوز تنظیم نشده؛ این بکاپ‌ها روی همان دیسکِ سرورند.",
 } as const;
 
+/**
+ * ثابتِ عددی «BACKUP_STALE_HOURS» = 36: hours stale پشتیبان.
+ */
 export const BACKUP_STALE_HOURS = 36;
+
+/**
+ * ثابتِ عددی «TESTS_STALE_HOURS» = 48: hours stale آزمون.
+ */
 export const TESTS_STALE_HOURS = 48;
 
+/**
+ * تابع «mb»: مگابایت.
+ * ورودی: v: number | undefined.
+ * خروجی: string.
+ */
 function mb(v: number | undefined): string {
   if (typeof v !== "number" || !Number.isFinite(v)) return "—";
   if (v >= 1024) return `${toFa((v / 1024).toFixed(1).replace(/\.0$/, ""))} گیگابایت`;
@@ -120,6 +169,11 @@ export function backupView(b: BackupStatus | null | undefined, nowMs: number = D
   return { tone: "ok", headline: when, lines, badge: "سالم" };
 }
 
+/**
+ * تابع «testsView»: نمای آزمون.
+ * ورودی: t: SiteTests | null | undefined، nowMs?: number.
+ * خروجی: { tone: Tone; headline: string; badge: string; ti….
+ */
 export function testsView(t: SiteTests | null | undefined, nowMs: number = Date.now()): {
   tone: Tone;
   headline: string;

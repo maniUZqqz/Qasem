@@ -1,3 +1,11 @@
+/**
+ * روندها: وضعیتِ آخرین پرکردن، منطقه‌ها و گروه‌های روند (`/stores/{id}/trends/`).
+ * نمادهای اصلی: default TrendsPage().
+ * وابسته به: api/client.ts، components/fmt.tsx، components/QueuedAi.tsx، components/ui.tsx،
+ * features/stores/InstagramTrends.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
@@ -82,6 +90,11 @@ type Freshness = {
   auto: string;
 };
 
+/**
+ * تابع «agoText»: متنِ پیش.
+ * ورودی: hours: number | null.
+ * خروجی: string.
+ */
 function agoText(hours: number | null): string {
   if (hours === null) return "";
   if (hours < 1) return "کمتر از یک ساعت پیش";
@@ -265,6 +278,13 @@ function MarketTrends({ tabs }: { tabs: ReactNode }) {
     void load();
   });
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/trends/?regions={…}؛ تغییر state: setTrends، setIdeas،
+   * setSources، setRegions و 8 مورد دیگر.
+   * وابسته به: [id, picked].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get(`/stores/${id}/trends/?regions=${picked.join(",")}`);
@@ -299,6 +319,13 @@ function MarketTrends({ tabs }: { tabs: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [freshness, pollUntil, load]);
 
+  /**
+   * تابع «saveGroups»: ذخیرهٔ گروه.
+   * ورودی: next: string[] | null.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PUT /stores/{…}/trends/groups/؛ تغییر state: setGroupBusy، setGroupError،
+   * setGroups، setGroupsCustom.
+   */
   async function saveGroups(next: string[] | null) {
     setGroupBusy(true);
     setGroupError(null);
@@ -317,6 +344,12 @@ function MarketTrends({ tabs }: { tabs: ReactNode }) {
     }
   }
 
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: key: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPicked.
+   */
   function toggle(key: string) {
     setPicked((current) => {
       if (key === "ALL") return current.includes("ALL") ? ["IR"] : ["ALL"];
@@ -326,6 +359,11 @@ function MarketTrends({ tabs }: { tabs: ReactNode }) {
     });
   }
 
+  /**
+   * تابع «refresh»: تازه‌سازی.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/trends/؛ تغییر state: setBusy، setError، setNotice.
+   */
   async function refresh() {
     setBusy(true);
     setError(null);
@@ -342,6 +380,13 @@ function MarketTrends({ tabs }: { tabs: ReactNode }) {
     }
   }
 
+  /**
+   * تابع «askForIdeas»: ask ایدهٔ for.
+   * ورودی: trendId?: number.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/trends/ideas/؛ تغییر state: setBusy، setError، setNotice،
+   * setIdeas.
+   */
   async function askForIdeas(trendId?: number) {
     setBusy(true);
     setError(null);
@@ -362,6 +407,11 @@ function MarketTrends({ tabs }: { tabs: ReactNode }) {
     }
   }
 
+  /**
+   * تابع «rankWithModel»: رتبه‌بندیِ مدلِ with.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/trends/relevance/؛ تغییر state: setBusy، setError، setNotice.
+   */
   async function rankWithModel() {
     setBusy(true);
     setError(null);
@@ -418,6 +468,12 @@ function MarketTrends({ tabs }: { tabs: ReactNode }) {
     }
   }
 
+  /**
+   * تابع «dismiss»: dismiss.
+   * ورودی: idea: Idea.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/trends/ideas/{…}/dismiss/؛ تغییر state: setIdeas، setError.
+   */
   async function dismiss(idea: Idea) {
     try {
       await api.post(`/stores/${id}/trends/ideas/${idea.id}/dismiss/`);
@@ -637,6 +693,12 @@ function MarketTrends({ tabs }: { tabs: ReactNode }) {
   );
 }
 
+/**
+ * کامپوننت React «TrendCard»: trend کارت.
+ * ورودی‌ها (props): trend، busy، onIdea.
+ * زیرکامپوننت‌ها: Card، Badge، Button.
+ * خروجی: JSX.
+ */
 function TrendCard({ trend, busy, onIdea }: { trend: Trend; busy: boolean; onIdea: () => void }) {
   const rel = trend.relevance;
   const instagram = trend.region === "IG";
@@ -721,6 +783,12 @@ export default function TrendsPage() {
     }
   });
 
+  /**
+   * تابع «choose»: انتخاب.
+   * ورودی: next: TrendsTab.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setTab، setParams؛ localStorage.نوشتن[trends-tab].
+   */
   function choose(next: TrendsTab) {
     setTab(next);
     try {

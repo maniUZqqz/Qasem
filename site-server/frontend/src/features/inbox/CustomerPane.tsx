@@ -1,3 +1,11 @@
+/**
+ * پنلِ راستِ گفتگو: همهٔ آنچه دربارهٔ این مشتری از همهٔ کانال‌ها می‌دانیم.
+ * نمادهای اصلی: default CustomerPane().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/inbox/api.ts،
+ * features/inbox/format.ts.
+ * استفاده می‌شود در: features/inbox/InboxPage.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { errorMessage } from "../../api/client";
@@ -28,6 +36,12 @@ export default function CustomerPane({
   const [phone, setPhone] = useState("");
   const [saved, setSaved] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setData، setNotes، setName، setPhone و 1 مورد دیگر.
+   * وابسته به: [storeId, convId].
+   */
   const load = useCallback(async () => {
     try {
       const res = await get<ContactPanel>(storeId, `v2/${convId}/contact/`);
@@ -46,6 +60,13 @@ export default function CustomerPane({
     void load();
   }, [load]);
 
+  /**
+   * تابع «save»: ذخیره.
+   * ورودی: body: Record<string, unknown>، message = "ذخیره شد.".
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setData، setNotes، setName، setPhone و 2 مورد دیگر؛ زمان‌بندی
+   * (setTimeout).
+   */
   const save = async (body: Record<string, unknown>, message = "ذخیره شد.") => {
     if (!data) return;
     try {
@@ -66,6 +87,11 @@ export default function CustomerPane({
     return <div className="grid flex-1 place-items-center p-6 *:min-w-0">{error ? <ErrorBox message={error} /> : <Spinner />}</div>;
   }
 
+  /**
+   * تابع «addTag»: افزودنِ برچسب.
+   * خروجی: نتیجهٔ setTag().
+   * اثر جانبی: تغییر state: setTag.
+   */
   const addTag = () => {
     const t = tag.trim();
     if (!t || data.tags.includes(t)) return setTag("");

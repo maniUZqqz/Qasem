@@ -1,3 +1,11 @@
+/**
+ * صفحه‌های زیرِ «صدا»: گفتار، افکت، موسیقی و کتابخانه (روی `Studios.tsx`).
+ * نمادهای اصلی: AudioSpeechPage()، AudioSfxPage()، AudioMusicPage()، AudioLibraryPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/audio/AssetCard.tsx،
+ * features/audio/AudioLayout.tsx و 2 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -9,6 +17,12 @@ import { useAudio } from "./AudioLayout";
 import { AssetKind, AudioAsset, listAssets } from "./api";
 import { MusicStudio, SfxStudio, SpeechStudio } from "./Studios";
 
+/**
+ * کامپوننت React «Waiting»: انتظار.
+ * بدونِ props.
+ * زیرکامپوننت‌ها: Spinner.
+ * خروجی: JSX.
+ */
 function Waiting() {
   return (
     <div className="py-10 text-center">
@@ -17,6 +31,13 @@ function Waiting() {
   );
 }
 
+/**
+ * کامپوننت React «AudioSpeechPage»: صفحهٔ گفتارِ صدا.
+ * بدونِ props.
+ * هوک‌های دیگر: useAudio.
+ * زیرکامپوننت‌ها: Waiting، Card، SectionTitle، SpeechStudio.
+ * خروجی: JSX.
+ */
 export function AudioSpeechPage() {
   const { storeId, overview, setError } = useAudio();
   if (!overview) return <Waiting />;
@@ -32,6 +53,13 @@ export function AudioSpeechPage() {
   );
 }
 
+/**
+ * کامپوننت React «AudioSfxPage»: صفحهٔ افکت صوتیِ صدا.
+ * بدونِ props.
+ * هوک‌های دیگر: useAudio.
+ * زیرکامپوننت‌ها: Waiting، Card، SectionTitle، SfxStudio.
+ * خروجی: JSX.
+ */
 export function AudioSfxPage() {
   const { storeId, overview, setError } = useAudio();
   if (!overview) return <Waiting />;
@@ -47,6 +75,13 @@ export function AudioSfxPage() {
   );
 }
 
+/**
+ * کامپوننت React «AudioMusicPage»: صفحهٔ موسیقیِ صدا.
+ * بدونِ props.
+ * هوک‌های دیگر: useAudio.
+ * زیرکامپوننت‌ها: Waiting، Card، SectionTitle، MusicStudio.
+ * خروجی: JSX.
+ */
 export function AudioMusicPage() {
   const { storeId, overview, setError } = useAudio();
   if (!overview) return <Waiting />;
@@ -69,11 +104,24 @@ const FILTERS: { key: "" | AssetKind; label: string }[] = [
   { key: "MUSIC", label: "موسیقی" },
 ];
 
+/**
+ * کامپوننت React «AudioLibraryPage»: صفحهٔ کتابخانهٔ صدا.
+ * بدونِ props.
+ * هوک‌ها: useState×2، useCallback×1، useEffect×1؛ هوک‌های دیگر: useAudio.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Alert، Link، Waiting، EmptyState، AssetCard، Icon.
+ * خروجی: JSX.
+ */
 export function AudioLibraryPage() {
   const { storeId, setError } = useAudio();
   const [kind, setKind] = useState<"" | AssetKind>("");
   const [rows, setRows] = useState<AudioAsset[] | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setRows، setError.
+   * وابسته به: [storeId, kind, setError].
+   */
   const load = useCallback(async () => {
     try {
       setRows(await listAssets(storeId, { kind: kind || undefined, saved: true }));

@@ -1,3 +1,10 @@
+/**
+ * کارتِ معرفی و نسبت‌دهی (referral/attribution) فروشگاه.
+ * نمادهای اصلی: default ReferralCard().
+ * وابسته به: api/client.ts، components/ui.tsx.
+ * استفاده می‌شود در: features/billing/PlanPage.tsx، features/stores/StoreTeamPage.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../api/client";
@@ -37,6 +44,13 @@ export default function ReferralCard({ storeId }: { storeId: string | number }) 
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/referral/، GET /stores/{…}/attribution/؛ تغییر state:
+   * setOrigin، setReferral، setError.
+   * وابسته به: [storeId].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get(`/stores/${storeId}/referral/`);
@@ -54,6 +68,11 @@ export default function ReferralCard({ storeId }: { storeId: string | number }) 
     load();
   }, [load]);
 
+  /**
+   * تابع «create»: ساختن.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/referral/؛ تغییر state: setBusy، setError، setReferral.
+   */
   async function create() {
     setBusy(true);
     setError(null);
@@ -67,6 +86,11 @@ export default function ReferralCard({ storeId }: { storeId: string | number }) 
     }
   }
 
+  /**
+   * تابع «copy»: رونوشت.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setCopied؛ زمان‌بندی (setTimeout).
+   */
   async function copy() {
     if (!referral?.code) return;
     try {

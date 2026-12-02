@@ -1,3 +1,10 @@
+/**
+ * اجزای نمودار/جدولِ گزارش: `CopyButton`، `TimelineBar`، `LineChart`، `StatTable`.
+ * نمادهای اصلی: CopyButton()، TimelineBar()، LineChart()، type StatRow، StatTable().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/compute/report/model.ts.
+ * استفاده می‌شود در: features/tools/compute/report/index.tsx.
+ */
+
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import Icon from "../../../../components/Icon";
@@ -28,6 +35,11 @@ export function CopyButton({ text }: { text: string }) {
     },
     [],
   );
+  /**
+   * تابع «copy»: رونوشت.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setDone؛ دسترسی به DOM؛ زمان‌بندی (setTimeout).
+   */
   const copy = async () => {
     let ok = false;
     try {
@@ -179,6 +191,11 @@ export function StatTable({ rows, total, firstColumn }: { rows: StatRow[]; total
   );
 }
 
+/**
+ * کامپوننت React «StatCells»: cells آمار.
+ * ورودی‌ها (props): stat.
+ * خروجی: JSX.
+ */
 function StatCells({ stat }: { stat: JobStat }) {
   const open = stat.running + stat.waiting;
   return (

@@ -1,15 +1,37 @@
 /**
+ * ویرایش‌های دورِ ۶: برچسب و یادداشتِ رسانه.
+ * نمادهای اصلی: MAX_TAGS، MAX_NOTE، tagsFromText()، metaOf()، setMediaMeta()، metaHay()،
+ * INTERPRET_FPS، interpretSpeed()، ….
+ * وابسته به: features/content/video/api.ts، features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/TimelineView.tsx،
+ * features/content/video/manual/VideoWorkspace.tsx، features/content/video/manual/r5ops.ts،
+ * features/content/video/registry/r4-source.tsx و 4 فایل دیگر.
+ */
+
+/**
  * ویرایش‌های دورِ ششم (تابع‌های خالص): برچسب و یادداشتِ رسانه، تفسیرِ فیلم، رسانهٔ گم‌شده، Replace edit، بلندیِ ترک، گذارِ پیش‌فرض،
  * هم‌اندازه‌کردنِ موسیقی، غلتشِ متن و مسیرِ متن، نویزگیر و ترکیبِ فریم‌ها. بدونِ React؛ آزمون: tests/video-r6-ops.test.ts.
  */
 import type { MediaItem } from "../api";
 import { AnyClip, Denoise, Interpret, MediaClip, MediaMeta, Project, TextClip, Track, clipEnd, clipLength, findClip, isMedia, updateClip } from "./model";
 
+/**
+ * تابع «clamp»: محدودسازی.
+ * ورودی: v: number، lo: number، hi: number.
+ * خروجی: نتیجهٔ Math.min().
+ */
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : lo));
 const EPS = 0.02;
 
 // ───────────── برچسب و یادداشتِ رسانه
+/**
+ * ثابتِ عددی «MAX_TAGS» = 12: برچسبِ بیشینه.
+ */
 export const MAX_TAGS = 12;
+
+/**
+ * ثابتِ عددی «MAX_NOTE» = 300: یادداشتِ بیشینه.
+ */
 export const MAX_NOTE = 300;
 
 /** «محصول، بیرونی؛ نظرِ مشتری» ⇒ ["محصول", "بیرونی", "نظرِ مشتری"] (جداکننده: ویرگول فارسی/انگلیسی، نقطه‌ویرگول، خطِ تازه؛ بدونِ تکرار) */
@@ -23,6 +45,11 @@ export function tagsFromText(text: string): string[] {
   return out;
 }
 
+/**
+ * تابع «metaOf»: فراداده.
+ * ورودی: p: Project، ref: string.
+ * خروجی: MediaMeta.
+ */
 export const metaOf = (p: Project, ref: string): MediaMeta => p.media_meta?.[ref] ?? { tags: [], note: "" };
 
 /** برچسب/یادداشتِ یک رسانه را عوض می‌کند؛ خالی شد ⇒ از پروژه حذف می‌شود */
@@ -42,11 +69,19 @@ export function setMediaMeta(p: Project, ref: string, patch: Partial<MediaMeta>)
 export const metaHay = (m: MediaMeta | undefined): string => (m ? `${m.tags.join(" ")} ${m.note}` : "");
 
 // ───────────── تفسیرِ فیلم
+/**
+ * ثابت «INTERPRET_FPS»: تفسیرِ فریم بر ثانیه — آرایه با 8 عنصر.
+ */
 export const INTERPRET_FPS = [12, 15, 24, 25, 30, 48, 50, 60];
 
 /** فیلمی با فریم‌بر‌ثانیهٔ `native` که «مثلِ `to` fps» خوانده شود: سرعتش = to / native (۶۰ ← ۳۰ یعنی نیمه‌سرعت) */
 export const interpretSpeed = (native: number, to: number) => (native > 0 && to > 0 ? to / native : 1);
 
+/**
+ * تابع «shiftAfter»: after جابه‌جایی.
+ * ورودی: p: Project، trackId: string، from: number، delta: number، ignore: string.
+ * خروجی: Project.
+ */
 function shiftAfter(p: Project, trackId: string, from: number, delta: number, ignore: string): Project {
   if (Math.abs(delta) < 1e-4 || p.auto_ripple === false) return p;
   return { ...p, tracks: p.tracks.map((t) => (t.id !== trackId ? t : { ...t, clips: t.clips.map((c) => (c.id !== ignore && c.at >= from - EPS ? { ...c, at: Math.max(0, +(c.at + delta).toFixed(3)) } : c)) })) };
@@ -69,6 +104,11 @@ export function interpretFps(p: Project, id: string, native: number, to: number)
   return { project: q, speed, clamped: Math.abs(speed - want) > 1e-3 };
 }
 
+/**
+ * تابع «clearInterpretFps»: پاک‌سازیِ فریم بر ثانیهٔ تفسیر.
+ * ورودی: p: Project، id: string.
+ * خروجی: Project.
+ */
 export function clearInterpretFps(p: Project, id: string): Project {
   const hit = findClip(p, id);
   if (!hit || !isMedia(hit.clip) || !hit.clip.interpret?.fps) return p;
@@ -94,6 +134,11 @@ export function setInterpret(p: Project, id: string, patch: { par?: number; dein
 }
 
 // ───────────── نویزگیرِ تصویر و ترکیبِ فریم‌ها
+/**
+ * تابع «setDenoise»: تنظیمِ حذف نویز.
+ * ورودی: p: Project، id: string، patch: Partial<Denoise> | null.
+ * خروجی: Project.
+ */
 export function setDenoise(p: Project, id: string, patch: Partial<Denoise> | null): Project {
   const hit = findClip(p, id);
   if (!hit || !isMedia(hit.clip)) return p;
@@ -104,6 +149,11 @@ export function setDenoise(p: Project, id: string, patch: Partial<Denoise> | nul
   return updateClip(p, id, { denoise: { amount, mode: (patch.mode ?? cur.mode) === "strong" ? "strong" : "fast" } } as Partial<MediaClip>);
 }
 
+/**
+ * تابع «setFrames»: تنظیمِ فریم.
+ * ورودی: p: Project، id: string، mode: "blend" | "flow" | null.
+ * خروجی: Project.
+ */
 export function setFrames(p: Project, id: string, mode: "blend" | "flow" | null): Project {
   const hit = findClip(p, id);
   if (!hit || !isMedia(hit.clip)) return p;
@@ -118,12 +168,27 @@ export function isSlowed(c: MediaClip): boolean {
 }
 
 // ───────────── رسانهٔ گم‌شده (Offline)
+/**
+ * نوع داده «OfflineClip».
+ * فیلدها (4): id، label، ref، track.
+ */
 export type OfflineClip = { id: string; label: string; ref: string; track: string };
+
+/**
+ * تابع «NOT_A_FILE»: not فایل.
+ * ورودی: ref: string.
+ * خروجی: boolean یا نتیجهٔ ref.startsWith().
+ */
 const NOT_A_FILE = (ref: string) => ref === "shape" || ref === "adjust" || ref.startsWith("seq:");
 
 /** قطعه‌هایی که رسانه‌شان (ref) در رسانه‌های فروشگاه نیست؛ فقط وقتی فهرستِ رسانه‌ها بارگیری شده معنا دارد */
 export function offlineClips(p: Project, known: Set<string>): OfflineClip[] {
   const out: OfflineClip[] = [];
+  /**
+   * تابع «walk»: walk.
+   * ورودی: tracks: Track[].
+   * خروجی: بدون مقدار.
+   */
   const walk = (tracks: Track[]) => {
     for (const t of tracks) for (const c of t.clips) if (isMedia(c) && !NOT_A_FILE(c.ref) && c.ref && !known.has(c.ref)) out.push({ id: c.id, label: c.label, ref: c.ref, track: t.name });
   };
@@ -153,11 +218,34 @@ export function replaceEdit(p: Project, clipId: string, item: MediaItem, srcIn: 
 }
 
 // ───────────── بلندیِ ترک
+/**
+ * نوع «TrackSize» = NonNullable<Track["size"]>.
+ */
 export type TrackSize = NonNullable<Track["size"]>;
+
+/**
+ * ثابت «TRACK_ROW»: ردیابیِ ردیف.
+ * کلیدها: c، s، m، l.
+ */
 export const TRACK_ROW: Record<TrackSize, number> = { c: 24, s: 36, m: 52, l: 88 };
+
+/**
+ * ثابت «TRACK_SIZES»: ردیابیِ اندازه — آرایه با 4 عنصر.
+ */
 export const TRACK_SIZES: TrackSize[] = ["c", "s", "m", "l"];
+
+/**
+ * تابع «trackRow»: ردیابیِ ردیف.
+ * ورودی: t: Track.
+ * خروجی: number.
+ */
 export const trackRow = (t: Track): number => TRACK_ROW[t.size ?? "m"];
 
+/**
+ * تابع «setTrackSize»: تنظیمِ اندازهٔ ترک.
+ * ورودی: p: Project، id: string، size: TrackSize.
+ * خروجی: Project.
+ */
 export function setTrackSize(p: Project, id: string, size: TrackSize): Project {
   return { ...p, tracks: p.tracks.map((t) => (t.id === id ? { ...t, size: size === "m" ? undefined : size } : t)) };
 }
@@ -168,6 +256,12 @@ export function stepTrackSize(p: Project, id: string, dir: -1 | 1): Project {
   const i = TRACK_SIZES.indexOf(t.size ?? "m");
   return setTrackSize(p, id, TRACK_SIZES[clamp(i + dir, 0, TRACK_SIZES.length - 1)]);
 }
+
+/**
+ * تابع «setAllTrackSizes»: تنظیمِ اندازهٔ ترکِ همه.
+ * ورودی: p: Project، size: TrackSize.
+ * خروجی: Project.
+ */
 export const setAllTrackSizes = (p: Project, size: TrackSize): Project => ({ ...p, tracks: p.tracks.map((t) => ({ ...t, size: size === "m" ? undefined : size })) });
 
 // ───────────── گذارِ پیش‌فرض برای همهٔ برش‌ها
@@ -197,6 +291,11 @@ export function applyDefaultTransition(p: Project, o: { kind: string; duration: 
   };
 }
 
+/**
+ * تابع «removeAllTransitions»: حذفِ transitions همه.
+ * ورودی: p: Project.
+ * خروجی: { project: Project; count: number }.
+ */
 export function removeAllTransitions(p: Project): { project: Project; count: number } {
   let count = 0;
   const tracks = p.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => (isMedia(c) && c.transition ? (count++, { ...c, transition: null } as AnyClip) : c)) }));
@@ -229,7 +328,14 @@ export function retimeToLength(p: Project, clipId: string, target: number): { pr
 }
 
 // ───────────── غلتشِ متن و مسیرِ متن
+/**
+ * نوع «TextMotion»: یکی از "roll-up"، "roll-down"، "crawl-left"، "crawl-right"، "arc"، "wave".
+ */
 export type TextMotion = "roll-up" | "roll-down" | "crawl-left" | "crawl-right" | "arc" | "wave";
+
+/**
+ * ثابت «TEXT_MOTIONS»: motions متن — آرایه با 6 عنصر.
+ */
 export const TEXT_MOTIONS: { key: TextMotion; title: string; hint: string }[] = [
   { key: "roll-up", title: "غلتش به بالا (تیتراژ)", hint: "از پایینِ قاب شروع می‌شود و تا بالا می‌رود؛ مثلِ تیتراژِ پایانی" },
   { key: "roll-down", title: "غلتش به پایین", hint: "از بالا می‌آید و پایین می‌رود" },
@@ -242,6 +348,11 @@ export const TEXT_MOTIONS: { key: TextMotion; title: string; hint: string }[] = 
 /** نقطه‌های مسیر ({t، dx، dy}؛ t ثانیهٔ نسبت به شروعِ متن، dx/dy کسری از قاب) برای هر حرکت */
 export function motionPath(kind: TextMotion, duration: number): { t: number; dx: number; dy: number }[] {
   const d = Math.max(0.5, duration);
+  /**
+   * تابع «r»: r.
+   * ورودی: x: number.
+   * خروجی: بدون مقدار.
+   */
   const r = (x: number) => +x.toFixed(3);
   switch (kind) {
     case "roll-up": return [{ t: 0, dx: 0, dy: 0.75 }, { t: r(d), dx: 0, dy: -0.75 }];
@@ -253,6 +364,11 @@ export function motionPath(kind: TextMotion, duration: number): { t: number; dx:
   }
 }
 
+/**
+ * تابع «setTextMotion»: تنظیمِ حرکتِ متن.
+ * ورودی: p: Project، id: string، kind: TextMotion | null.
+ * خروجی: Project.
+ */
 export function setTextMotion(p: Project, id: string, kind: TextMotion | null): Project {
   const hit = findClip(p, id);
   if (!hit || hit.clip.type !== "text") return p;

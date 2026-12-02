@@ -1,3 +1,10 @@
+/**
+ * نمایشِ نتیجهٔ تبدیل: پیش‌نمایش، کد، امتیاز و بازبینی.
+ * نمادهای اصلی: default ResultView().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/tools/img2code/api.ts.
+ * استفاده می‌شود در: features/tools/img2code/ImageToCodePage.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -42,6 +49,12 @@ function useBlobUrl(storeId: string, id: number, name: string, fallback: string,
   return { url, failed };
 }
 
+/**
+ * کامپوننت React «Meter»: سنج.
+ * ورودی‌ها (props): score.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 function Meter({ score }: { score: Score }) {
   const num = typeof score.value === "number" && score.value <= 1 ? score.value : null;
   return (
@@ -89,6 +102,12 @@ function Flags({ lines, size, focus }: { lines: ReviewLine[]; size: [number, num
   );
 }
 
+/**
+ * کامپوننت React «ReviewList»: فهرستِ بازبینی.
+ * ورودی‌ها (props): lines، count، focus، onFocus.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 function ReviewList({ lines, count, focus, onFocus }: { lines: ReviewLine[]; count: number; focus: number | null; onFocus: (i: number) => void }) {
   return (
     <section className="i2c-review" data-testid="i2c-review" aria-label="خط‌های نیازمندِ بررسی">
@@ -113,6 +132,14 @@ function ReviewList({ lines, count, focus, onFocus }: { lines: ReviewLine[]; cou
   );
 }
 
+/**
+ * کامپوننت React «SideBySide»: کنار بر اساس کنار.
+ * ورودی‌ها (props): a، b، ratioA، ratioB، flags، size، focus.
+ * هوک‌ها: useRef×3، useEffect×1.
+ * زیرکامپوننت‌ها: Flags، Spinner.
+ * اثر جانبی: زمان‌بندی (requestAnimationFrame).
+ * خروجی: JSX.
+ */
 function SideBySide({ a, b, ratioA, ratioB, flags, size, focus }: { a: string; b: string | null; ratioA: number; ratioB: number; flags: ReviewLine[]; size: [number, number]; focus: number | null }) {
   const left = useRef<HTMLDivElement>(null);
   const right = useRef<HTMLDivElement>(null);
@@ -124,6 +151,12 @@ function SideBySide({ a, b, ratioA, ratioB, flags, size, focus }: { a: string; b
     if (!pane || !img) return;
     pane.scrollTo({ top: Math.max(0, (flags[focus].box[1] / size[1]) * img.clientHeight - 80), behavior: "smooth" });
   }, [focus, flags, size]);
+  /**
+   * تابع «sync»: همگام‌سازی.
+   * ورودی: from: HTMLDivElement | null، to: HTMLDivElement | null.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: زمان‌بندی (requestAnimationFrame).
+   */
   function sync(from: HTMLDivElement | null, to: HTMLDivElement | null) {
     if (!from || !to || lock.current) return;
     lock.current = true;
@@ -163,10 +196,24 @@ function SideBySide({ a, b, ratioA, ratioB, flags, size, focus }: { a: string; b
   );
 }
 
+/**
+ * کامپوننت React «Slider»: لغزنده.
+ * ورودی‌ها (props): a، b، ratio، flags، size، focus.
+ * هوک‌ها: useState×1، useRef×2، useCallback×1.
+ * زیرکامپوننت‌ها: Flags.
+ * خروجی: JSX.
+ */
 function Slider({ a, b, ratio, flags, size, focus }: { a: string; b: string; ratio: number; flags: ReviewLine[]; size: [number, number]; focus: number | null }) {
   const [pos, setPos] = useState(50);
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef(false);
+  /**
+   * تابعِ پایدار (useCallback) «move»: جابه‌جایی.
+   * ورودی: clientX: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPos.
+   * وابسته به: [].
+   */
   const move = useCallback((clientX: number) => {
     const r = box.current?.getBoundingClientRect();
     if (!r || r.width <= 0) return;
@@ -209,6 +256,14 @@ function Slider({ a, b, ratio, flags, size, focus }: { a: string; b: string; rat
   );
 }
 
+/**
+ * کامپوننت React «CodePane»: پنلِ کد.
+ * ورودی‌ها (props): storeId، item.
+ * هوک‌ها: useState×4، useEffect×1.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Button، Icon، Alert.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 function CodePane({ storeId, item }: { storeId: string; item: Item }) {
   const [code, setCode] = useState<Code | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -222,6 +277,11 @@ function CodePane({ storeId, item }: { storeId: string; item: Item }) {
     };
   }, [storeId, item.id]);
   const text = code ? code[tab] : "";
+  /**
+   * تابع «copy»: رونوشت.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setCopied، setError؛ زمان‌بندی (setTimeout).
+   */
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
@@ -264,6 +324,13 @@ function QualityBanner({ q, testId }: { q: Quality; testId: string }) {
   );
 }
 
+/**
+ * کامپوننت React «DraftDialog»: پنجرهٔ گفت‌وگوی پیش‌نویس.
+ * ورودی‌ها (props): storeId، item، onClose، onDone.
+ * هوک‌ها: useState×4، useEffect×1.
+ * زیرکامپوننت‌ها: QualityBanner، Spinner، ErrorBox، Button.
+ * خروجی: JSX.
+ */
 function DraftDialog({ storeId, item, onClose, onDone }: { storeId: string; item: Item; onClose: () => void; onDone: (r: DraftResult) => void }) {
   const [targets, setTargets] = useState<Target[] | null>(null);
   const [project, setProject] = useState("");
@@ -272,6 +339,11 @@ function DraftDialog({ storeId, item, onClose, onDone }: { storeId: string; item
   useEffect(() => {
     i2cApi.targets(storeId, item.id).then(setTargets).catch((e) => setError(errorMessage(e)));
   }, [storeId, item.id]);
+  /**
+   * تابع «go»: go.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   async function go() {
     setBusy(true);
     setError(null);
@@ -356,6 +428,12 @@ export default function ResultView({
   const ratioB = ratioA;
   const other: Mode = item.mode === "exact" ? "responsive" : "exact";
 
+  /**
+   * تابع «run»: اجرای.
+   * ورودی: key: string، fn: () => Promise<void>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   async function run(key: string, fn: () => Promise<void>) {
     setBusy(key);
     setError(null);

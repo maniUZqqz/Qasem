@@ -1,3 +1,12 @@
+/**
+ * بازرسِ لایهٔ انتخاب‌شده (تنظیمات، ماسک، ترکیب، لوگوی فروشگاه …).
+ * نمادهای اصلی: type LayerInspectorProps، default LayerInspector().
+ * وابسته به: components/ui.tsx، features/content/photo/api.ts،
+ * features/content/photo/manual/CurveEditor.tsx، features/content/photo/manual/engine.ts،
+ * features/content/photo/manual/model.ts و 7 فایل دیگر.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { Button, Select, fa } from "../../../../components/ui";
@@ -13,6 +22,11 @@ import { effectivelyLocked } from "./tree";
 import type { AdjustLayer, ImageLayer, Layer, ProState, RetouchLayer, ShapeLayer, TextLayer } from "./types";
 import "./panels.css";
 
+/**
+ * ورودی‌های (props) کامپوننت «LayerInspector».
+ * فیلدها (10): state، hist، layer، actions، fonts، kit، assets، storeLogo?، layerBox?،
+ * canvasAspect?.
+ */
 export type LayerInspectorProps = {
   state: ProState;
   hist: Hist;
@@ -35,6 +49,11 @@ const WEIGHT_NAME: Record<number, string> = {
   100: "نازکِ ویژه", 200: "بسیار نازک", 300: "نازک", 400: "معمولی", 500: "متوسط", 600: "نیمه‌ضخیم", 700: "ضخیم", 800: "فوق‌ضخیم", 900: "سیاه",
 };
 
+/**
+ * تابع «round»: دور.
+ * ورودی: v: number، d = 2.
+ * خروجی: number.
+ */
 const round = (v: number, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
 
 type EditApi<T extends Layer> = {
@@ -43,7 +62,17 @@ type EditApi<T extends Layer> = {
   end: (label: string) => void;
 };
 
+/**
+ * هوک React «useEdit»: ویرایش.
+ * ورودی: hist: Hist، id: string، type: T["type"]، tweak?: (patch: Partial<T>) => Partial<T>.
+ * خروجی: EditApi<T>.
+ */
 function useEdit<T extends Layer>(hist: Hist, id: string, type: T["type"], tweak?: (patch: Partial<T>) => Partial<T>): EditApi<T> {
+  /**
+   * تابع «map»: نگاشت.
+   * ورودی: patch: Partial<T>.
+   * خروجی: بدون مقدار.
+   */
   const map = (patch: Partial<T>) => (s: ProState): ProState => {
     const p = tweak ? tweak(patch) : patch;
     return { ...s, layers: s.layers.map((l) => (l.id === id && l.type === type ? ({ ...l, ...p } as Layer) : l)) };
@@ -84,6 +113,11 @@ function Num({
   );
 }
 
+/**
+ * کامپوننت React «Check»: بررسی.
+ * ورودی‌ها (props): checked، onChange، children، testId.
+ * خروجی: JSX.
+ */
 function Check({ checked, onChange, children, testId }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode; testId?: string }) {
   return (
     <label className="pn-check">
@@ -93,6 +127,11 @@ function Check({ checked, onChange, children, testId }: { checked: boolean; onCh
   );
 }
 
+/**
+ * کامپوننت React «ColorRow»: ردیفِ رنگ.
+ * ورودی‌ها (props): label، value، onLive، onEnd، testId.
+ * خروجی: JSX.
+ */
 function ColorRow({ label, value, onLive, onEnd, testId }: { label: string; value: string; onLive: (v: string) => void; onEnd: () => void; testId?: string }) {
   return (
     <div className="pn-colorrow">
@@ -103,6 +142,11 @@ function ColorRow({ label, value, onLive, onEnd, testId }: { label: string; valu
   );
 }
 
+/**
+ * کامپوننت React «Seg»: seg.
+ * ورودی‌ها (props): value، options، onPick، label.
+ * خروجی: JSX.
+ */
 function Seg<V extends string | number>({ value, options, onPick, label }: { value: V; options: { value: V; label: string }[]; onPick: (v: V) => void; label: string }) {
   return (
     <div className="pn-seg" role="group" aria-label={label}>
@@ -115,6 +159,11 @@ function Seg<V extends string | number>({ value, options, onPick, label }: { val
   );
 }
 
+/**
+ * کامپوننت React «Sub»: زیر.
+ * ورودی‌ها (props): title، children، right.
+ * خروجی: JSX.
+ */
 function Sub({ title, children, right }: { title: string; children: ReactNode; right?: ReactNode }) {
   return (
     <div className="pn-sub">
@@ -133,6 +182,11 @@ function useIdleEnd(hist: Hist, ms = 600) {
   const pending = useRef<string | null>(null);
   const histRef = useRef(hist);
   histRef.current = hist;
+  /**
+   * تابعِ پایدار (useCallback) «flush»: تخلیه.
+   * خروجی: بدون مقدار.
+   * وابسته به: [].
+   */
   const flush = useCallback(() => {
     window.clearTimeout(timer.current);
     if (pending.current !== null) {
@@ -141,6 +195,13 @@ function useIdleEnd(hist: Hist, ms = 600) {
       histRef.current.end(label);
     }
   }, []);
+  /**
+   * تابعِ پایدار (useCallback) «schedule»: زمان‌بندی.
+   * ورودی: label: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: زمان‌بندی (setTimeout).
+   * وابسته به: [flush, ms].
+   */
   const schedule = useCallback((label: string) => {
     pending.current = label;
     window.clearTimeout(timer.current);
@@ -152,6 +213,12 @@ function useIdleEnd(hist: Hist, ms = 600) {
 
 // ───────────────────────────── جابه‌جایی و هم‌ترازی (برای تصویر/متن/شکل)
 
+/**
+ * کامپوننت React «TransformBlock»: تبدیلِ بلوک.
+ * ورودی‌ها (props): layer، hist، layerBox، canvasAspect.
+ * زیرکامپوننت‌ها: Sub.
+ * خروجی: JSX.
+ */
 function TransformBlock({
   layer, hist, layerBox, canvasAspect,
 }: {
@@ -161,6 +228,11 @@ function TransformBlock({
   canvasAspect?: number;
 }) {
   const id = layer.id;
+  /**
+   * تابع «put»: put.
+   * ورودی: patch: { cx?: number; cy?: number }.
+   * خروجی: بدون مقدار.
+   */
   const put = (patch: { cx?: number; cy?: number }) => (s: ProState): ProState => ({
     ...s, layers: s.layers.map((l) => (l.id === id && (l.type === "image" || l.type === "text" || l.type === "shape") ? ({ ...l, ...patch } as Layer) : l)),
   });
@@ -169,7 +241,17 @@ function TransformBlock({
   const bw = box ? Math.abs(box.w * Math.cos(th)) + Math.abs(box.h * Math.sin(th)) : 0;
   const bh = box ? Math.abs(box.w * Math.sin(th)) + Math.abs(box.h * Math.cos(th)) : 0;
   const asp = canvasAspect && canvasAspect > 0 ? canvasAspect : 0;
+  /**
+   * تابع «clamp01»: clamp01.
+   * ورودی: v: number.
+   * خروجی: نتیجهٔ Math.max().
+   */
   const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+  /**
+   * تابع «num»: عدد.
+   * ورودی: key: "cx" | "cy"، label: string.
+   * خروجی: JSX.
+   */
   const num = (key: "cx" | "cy", label: string) => (
     <label className="ws-field" style={{ margin: 0 }}>
       <span>{label}</span>
@@ -181,6 +263,11 @@ function TransformBlock({
       />
     </label>
   );
+  /**
+   * تابع «go»: go.
+   * ورودی: label: string، patch: { cx?: number; cy?: number }، enabled = true.
+   * خروجی: JSX.
+   */
   const go = (label: string, patch: { cx?: number; cy?: number }, enabled = true) => (
     <button type="button" disabled={!enabled} onClick={() => hist.apply(label, put(patch))}>{label.replace("هم‌ترازی ", "")}</button>
   );
@@ -202,6 +289,12 @@ function TransformBlock({
   );
 }
 
+/**
+ * کامپوننت React «RotationSlider»: rotation لغزنده.
+ * ورودی‌ها (props): layer، ed.
+ * زیرکامپوننت‌ها: Num.
+ * خروجی: JSX.
+ */
 function RotationSlider<T extends TextLayer | ImageLayer | ShapeLayer>({ layer, ed }: { layer: T; ed: EditApi<T> }) {
   return (
     <Num
@@ -216,6 +309,13 @@ function RotationSlider<T extends TextLayer | ImageLayer | ShapeLayer>({ layer, 
 const LINE_KEYS = new Set(["text", "size", "weight", "font", "letter_spacing", "line_height", "width", "align", "dir", "caps", "vertical", "justify", "indent"]);
 const WARP_FA: [string, string][] = [["", "بدون خمیدگی"], ["arc", "قوس"], ["wave", "موج"], ["flag", "پرچم"], ["bulge", "برآمده"], ["rise", "شیب"]];
 
+/**
+ * کامپوننت React «TextInspector»: بازرسِ متن.
+ * ورودی‌ها (props): layer، hist، fonts، actions.
+ * هوک‌های دیگر: useEdit، useIdleEnd.
+ * زیرکامپوننت‌ها: Sub، Select، Num، ColorRow، Seg، RotationSlider، Check.
+ * خروجی: JSX.
+ */
 function TextInspector({ layer, hist, fonts, actions }: { layer: TextLayer; hist: Hist; fonts: FontInfo[]; actions: ProActions }) {
   const ed = useEdit<TextLayer>(hist, layer.id, "text", (p) => (Object.keys(p).some((k) => LINE_KEYS.has(k)) ? { ...p, lines: undefined } : p));
   const idle = useIdleEnd(hist);
@@ -338,6 +438,13 @@ function TextInspector({ layer, hist, fonts, actions }: { layer: TextLayer; hist
 
 // ───────────────────────────── شکل
 
+/**
+ * کامپوننت React «ShapeInspector»: بازرسِ شکل.
+ * ورودی‌ها (props): layer، hist.
+ * هوک‌های دیگر: useEdit، useIdleEnd.
+ * زیرکامپوننت‌ها: Sub، Seg، ColorRow، Num، Check، RotationSlider.
+ * خروجی: JSX.
+ */
 function ShapeInspector({ layer, hist }: { layer: ShapeLayer; hist: Hist }) {
   const ed = useEdit<ShapeLayer>(hist, layer.id, "shape");
   const idle = useIdleEnd(hist);
@@ -392,6 +499,13 @@ function ShapeInspector({ layer, hist }: { layer: ShapeLayer; hist: Hist }) {
 
 // ───────────────────────────── تصویر
 
+/**
+ * کامپوننت React «ImageInspector»: بازرسِ تصویر.
+ * ورودی‌ها (props): layer، hist، assets، storeLogo.
+ * هوک‌ها: useState×1؛ هوک‌های دیگر: useEdit.
+ * زیرکامپوننت‌ها: Sub، Num، RotationSlider.
+ * خروجی: JSX.
+ */
 function ImageInspector({ layer, hist, assets, storeLogo }: { layer: ImageLayer; hist: Hist; assets: Asset[]; storeLogo?: string | null }) {
   const ed = useEdit<ImageLayer>(hist, layer.id, "image");
   const [pick, setPick] = useState(false);
@@ -438,13 +552,35 @@ function ImageInspector({ layer, hist, assets, storeLogo }: { layer: ImageLayer;
 
 const ADJUST_SECTIONS = ["basic", "curves", "hsl", "grading", "detail"];
 
+/**
+ * کامپوننت React «AdjustInspector»: بازرسِ تنظیم.
+ * ورودی‌ها (props): layer، hist، kit.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: CurveEditor، SectionBody.
+ * خروجی: JSX.
+ */
 function AdjustInspector({ layer, hist, kit }: { layer: AdjustLayer; hist: Hist; kit: Kit }) {
   const [open, setOpen] = useState<Record<string, boolean>>({ basic: true });
   const id = layer.id;
+  /**
+   * تابع «def»: تعریف.
+   * ورودی: key: string.
+   * خروجی: مقدارِ kit.params.find((p) => p.key … یا number.
+   */
   const def = (key: string) => kit.params.find((p) => p.key === key)?.default ?? 0;
+  /**
+   * تابع «mapAdj»: adj نگاشت.
+   * ورودی: fn: (a: Adjust) => Adjust.
+   * خروجی: بدون مقدار.
+   */
   const mapAdj = (fn: (a: Adjust) => Adjust) => (s: ProState): ProState => ({
     ...s, layers: s.layers.map((l) => (l.id === id && l.type === "adjust" ? { ...l, adjust: fn(l.adjust) } : l)),
   });
+  /**
+   * تابع «live»: زنده.
+   * ورودی: key: string، v: number.
+   * خروجی: نتیجهٔ hist.live().
+   */
   const live = (key: string, v: number) =>
     hist.live(mapAdj((a) => {
       const n = { ...a };
@@ -452,6 +588,11 @@ function AdjustInspector({ layer, hist, kit }: { layer: AdjustLayer; hist: Hist;
       else n[key] = v;
       return n;
     }));
+  /**
+   * تابع «reset»: بازنشانی.
+   * ورودی: keys: string[]، label: string.
+   * خروجی: نتیجهٔ hist.apply().
+   */
   const reset = (keys: string[], label: string) =>
     hist.apply(label, mapAdj((a) => {
       const n = { ...a };
@@ -459,6 +600,11 @@ function AdjustInspector({ layer, hist, kit }: { layer: AdjustLayer; hist: Hist;
       return n;
     }));
   const hasCurve = !!(layer.curve.rgb || layer.curve.red || layer.curve.green || layer.curve.blue);
+  /**
+   * تابع «setCurve»: تنظیمِ منحنی.
+   * ورودی: c: Curve، commit: boolean.
+   * خروجی: بدون مقدار.
+   */
   const setCurve = (c: Curve, commit: boolean) => {
     hist.live((s) => ({ ...s, layers: s.layers.map((l) => (l.id === id && l.type === "adjust" ? { ...l, curve: c } : l)) }));
     if (commit) hist.end("منحنیِ لایه");
@@ -493,6 +639,12 @@ function AdjustInspector({ layer, hist, kit }: { layer: AdjustLayer; hist: Hist;
 
 // ───────────────────────────── روتوش
 
+/**
+ * کامپوننت React «RetouchInspector»: بازرسِ روتوش.
+ * ورودی‌ها (props): layer، hist.
+ * زیرکامپوننت‌ها: Sub، Button.
+ * خروجی: JSX.
+ */
 function RetouchInspector({ layer, hist }: { layer: RetouchLayer; hist: Hist }) {
   const id = layer.id;
   return (
@@ -508,6 +660,14 @@ function RetouchInspector({ layer, hist }: { layer: RetouchLayer; hist: Hist }) 
 
 // ───────────────────────────── ریشه
 
+/**
+ * کامپوننت React «LayerInspector»: بازرسِ لایه.
+ * ورودی‌ها (props): state، hist، layer، actions، fonts، kit، assets، storeLogo?، layerBox?،
+ * canvasAspect?.
+ * زیرکامپوننت‌ها: TextInspector، ShapeInspector، ImageInspector، AdjustInspector، RetouchInspector،
+ * RedeyeInspector، GroupInspector، FxBlock و 1 مورد دیگر.
+ * خروجی: JSX.
+ */
 export default function LayerInspector(props: LayerInspectorProps) {
   const { layer, hist, fonts, kit, assets, actions } = props;
   if (!layer) return <p className="pn-hint" data-testid="inspector-empty">یک لایه را انتخاب کنید تا ویژگی‌هایش این‌جا بیاید.</p>;

@@ -55,12 +55,39 @@ export function energyMap(rgba: Uint8ClampedArray, w: number, h: number, useAlph
 // ───────────── «کالا وسطِ قاب»: جعبهٔ کالا از همان نقشهٔ انرژی — بازتولیدِ عینِ ops._subject_box / subject_view_from_box
 // (همان ثابت‌ها؛ سرور فقط وقتی خودش تشخیص می‌دهد که مرورگر view نفرستاده باشد)
 
+/**
+ * ثابتِ عددی «SUBJECT_MIN_FRAC» = 0.004: کسرِ کمینهٔ سوژه.
+ */
 export const SUBJECT_MIN_FRAC = 0.004; // پیکسل‌های «سوژه» کمتر از این کسرِ کوچک‌نما ⇒ نویز ⇒ کلِ عکس
+
+/**
+ * ثابتِ عددی «SUBJECT_TRIM» = 0.003: برشِ سوژه.
+ */
 export const SUBJECT_TRIM = 0.003; // از هر سو این کسرِ جرم بریده می‌شود (لکهٔ تنها دور افتد)
+
+/**
+ * ثابتِ عددی «SUBJECT_ALPHA_MIN» = 32: کمینهٔ alpha سوژه.
+ */
 export const SUBJECT_ALPHA_MIN = 32; // آلفای کمتر از این «سوژه» نیست
+
+/**
+ * ثابتِ عددی «SUBJECT_ENERGY_MIN» = 12: کمینهٔ انرژیِ سوژه.
+ */
 export const SUBJECT_ENERGY_MIN = 12; // انرژیِ کمتر از این (نویزِ JPEG) هیچ‌وقت سوژه نیست
+
+/**
+ * ثابتِ عددی «SUBJECT_ENERGY_REL» = 0.2: نسبیِ انرژیِ سوژه.
+ */
 export const SUBJECT_ENERGY_REL = 0.2; // … و کمتر از این کسر از صدکِ ۹۹
+
+/**
+ * ثابتِ عددی «SUBJECT_ZOOM_MAX» = 6: بیشینهٔ بزرگ‌نماییِ سوژه.
+ */
 export const SUBJECT_ZOOM_MAX = 6;
+
+/**
+ * ثابتِ عددی «SUBJECT_ZOOM_MIN» = 1.08: کمینهٔ بزرگ‌نماییِ سوژه.
+ */
 export const SUBJECT_ZOOM_MIN = 1.08; // کمتر از این ⇒ کلِ عکس (همان جا دادنِ قدیمی)
 
 /** numpy.percentile (درون‌یابیِ خطی) روی آرایهٔ عددی */
@@ -72,6 +99,11 @@ export function percentile(v: Float32Array, q: number): number {
   return s[lo] + (s[hi] - s[lo]) * (pos - lo);
 }
 
+/**
+ * تابع «trimmedSpan»: بازهٔ trimmed.
+ * ورودی: counts: Float64Array، trim: number.
+ * خروجی: [number, number].
+ */
 function trimmedSpan(counts: Float64Array, trim: number): [number, number] {
   let acc = 0;
   let lo = 0;
@@ -123,7 +155,18 @@ export function subjectBox(m: EnergyMap, alpha: boolean): [number, number, numbe
   return x1 > x0 && y1 > y0 ? [x0, y0, x1, y1] : null;
 }
 
+/**
+ * تابع «r4»: r4.
+ * ورودی: x: number.
+ * خروجی: number.
+ */
 const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
+
+/**
+ * تابع «r5»: r5.
+ * ورودی: x: number.
+ * خروجی: number.
+ */
 const r5 = (x: number) => Math.round(x * 1e5) / 1e5;
 
 /**
@@ -148,6 +191,11 @@ export function subjectView(m: EnergyMap, alpha: boolean, imgW: number, imgH: nu
   return subjectViewFromBox(imgW, imgH, [box[0] / sx, box[1] / sy, box[2] / sx, box[3] / sy], tw, th);
 }
 
+/**
+ * تابع «bestWindow»: best پنجره.
+ * ورودی: sums: Float64Array، win: number.
+ * خروجی: number.
+ */
 function bestWindow(sums: Float64Array, win: number): number {
   const c = new Float64Array(sums.length + 1);
   for (let i = 0; i < sums.length; i++) c[i + 1] = c[i] + sums[i];

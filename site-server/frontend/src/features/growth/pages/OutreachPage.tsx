@@ -1,3 +1,12 @@
+/**
+ * «پیام‌رسانی»: فهرستِ کمپین‌ها؛ `?new=1&lead_ids=` پنجرهٔ کمپینِ تازه را باز می‌کند.
+ * نمادهای اصلی: default OutreachPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/components/bits.tsx، features/growth/components/outreach/NewCampaignDialog.tsx و 6
+ * فایل دیگر.
+ * استفاده می‌شود در: features/growth/index.tsx.
+ */
+
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
@@ -13,6 +22,11 @@ import { templateName } from "../outreach/labels";
 import type { Campaign } from "../outreach/types";
 import type { Paged } from "../types";
 
+/**
+ * کامپوننت React «Counters»: counters.
+ * ورودی‌ها (props): campaign.
+ * خروجی: JSX.
+ */
 function Counters({ campaign }: { campaign: Campaign }) {
   const c = campaign.counts;
   if (!c) return <span style={{ color: "var(--text-3)" }}>—</span>;
@@ -51,6 +65,11 @@ export default function OutreachPage() {
     if (params.get("new") === "1") setOpen(true);
   }, [params]);
 
+  /**
+   * تابع «closeDialog»: بستنِ پنجرهٔ گفت‌وگو.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setOpen، setParams.
+   */
   const closeDialog = () => {
     setOpen(false);
     if (params.has("new") || params.has("lead_ids")) setParams({}, { replace: true });

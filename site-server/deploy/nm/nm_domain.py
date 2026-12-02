@@ -62,7 +62,11 @@ class StepError(RuntimeError):
 
 # ───────────────────────────────────────────────────────────── مسیرها و ابزارکِ عمومی
 class Paths:
+    """مسیرها و تنظیماتِ محیطیِ ابزار: ریشهٔ NM، .env، داده، nginx، certbot و فایلِ حالتِ ذخیره‌شده (همه از
+    متغیرهای NM_*).
+    """
     def __init__(self) -> None:
+        """مسیرها را از متغیرهای محیطی (NM_ROOT، NM_CONF_ROOT و …) می‌خواند؛ پیش‌فرض‌ها همان نصبِ سرورِ سایت‌اند."""
         env = os.environ.get
         self.root = Path(env("NM_ROOT", "/var/www/NM/upmarket"))
         self.conf = Path(env("NM_CONF_ROOT", str(self.root)))
@@ -87,17 +91,21 @@ class Paths:
 
     def vhost_file(self, domain: str) -> Path:
         # «zz-» تا tamouz.studio پیش‌فرضِ 443 بماند (مثلِ zz-chagher.conf)
+        """مسیرِ فایلِ vhost ِ nginx برای یک دامنه (zz-nm-<domain>.conf)."""
         return self.vhost_dir / f"zz-nm-{domain}.conf"
 
     def selfsigned_dir(self, domain: str) -> Path:
+        """پوشهٔ گواهیِ خودامضای یک دامنه زیرِ پوشهٔ حالت."""
         return self.state_dir / "selfsigned" / domain
 
 
 def now_iso() -> str:
+    """زمانِ فعلی (UTC) به‌صورتِ ISO ِ ثانیه‌ای برای ثبت در state."""
     return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def sha256_text(text: str | bytes | None) -> str:
+    """sha256 ِ یک متن یا بایت برای مقایسهٔ محتوای فایل‌ها؛ ورودیِ None ⇒ رشتهٔ خالی."""
     if text is None:
         return ""
     data = text.encode("utf-8") if isinstance(text, str) else text
@@ -105,6 +113,7 @@ def sha256_text(text: str | bytes | None) -> str:
 
 
 def atomic_write(path: Path, text: str, mode: int | None = None) -> None:
+    """نوشتنِ اتمیِ فایل: اول فایلِ موقت، بعد rename؛ mode اختیاری (مثلاً 0o600). پوشهٔ والد ساخته می‌شود."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + f".tmp{os.getpid()}")
     tmp.write_text(text, encoding="utf-8")
@@ -116,6 +125,7 @@ def atomic_write(path: Path, text: str, mode: int | None = None) -> None:
 
 
 def read_text(path: Path) -> str | None:
+    """متنِ فایل را می‌خواند؛ اگر فایل نباشد None برمی‌گرداند."""
     try:
         return path.read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -124,11 +134,14 @@ def read_text(path: Path) -> str | None:
 
 # ───────────────────────────────────────────────────────────── گزارش‌دهی
 class Reporter:
+    """گزارش‌دهنده: هر گام و پیام را در ترمینال چاپ و (اگر مسیرِ لاگ داده شود) در nm-domain.log می‌نویسد."""
     def __init__(self, log: Path | None = None) -> None:
+        """گزارش‌دهنده را می‌سازد؛ log = مسیرِ فایلِ لاگ یا None (فقط ترمینال)."""
         self.log_path = log
         self.n = 0
 
     def _emit(self, text: str) -> None:
+        """یک خط را چاپ می‌کند و در فایلِ لاگ (اگر هست) می‌افزاید؛ خطای نوشتنِ لاگ نادیده گرفته می‌شود."""
         print(text, flush=True)
         if self.log_path:
             try:
@@ -139,19 +152,24 @@ class Reporter:
                 pass
 
     def step(self, title: str) -> None:
+        """شروعِ یک گامِ شماره‌دار: شمارنده را بالا می‌برد و عنوان را چاپ می‌کند."""
         self.n += 1
         self._emit(f"\n[{self.n}] {title}")
 
     def say(self, text: str) -> None:
+        """پیامِ معمولیِ زیرِ گامِ جاری."""
         self._emit(f"    {text}")
 
     def ok(self, text: str) -> None:
+        """پیامِ موفقیت (✓)."""
         self._emit(f"    ✓ {text}")
 
     def warn(self, text: str) -> None:
+        """پیامِ هشدار (⚠)."""
         self._emit(f"    ⚠ {text}")
 
     def bad(self, text: str) -> None:
+        """پیامِ شکست (✗)."""
         self._emit(f"    ✗ {text}")
 
 
@@ -159,6 +177,9 @@ class Run:
     """یک اجرا: فهرستِ «برگردان» (undo)، گزارش‌گر و پرچم‌ها."""
 
     def __init__(self, P: Paths, a: argparse.Namespace, rep: Reporter) -> None:
+        """یک اجرا را با مسیرها، آرگومان‌ها و گزارش‌دهنده می‌سازد؛ فهرستِ undo، پرچمِ dry-run و هشدارها را خالی
+        شروع می‌کند.
+        """
         self.P, self.a, self.rep = P, a, rep
         self.dry = bool(getattr(a, "dry_run", False))
         self.undo: list[tuple[str, callable]] = []
@@ -166,9 +187,11 @@ class Run:
         self.warnings: list[str] = []
 
     def on_undo(self, label: str, fn) -> None:
+        """یک عملِ «برگردان» (label + تابع) را ثبت می‌کند تا در صورتِ خطا به‌ترتیبِ معکوس اجرا شود."""
         self.undo.append((label, fn))
 
     def unwind(self) -> None:
+        """همهٔ عمل‌های برگردان را به‌ترتیبِ معکوس اجرا می‌کند؛ خطای یکی نباید بقیه را متوقف کند."""
         for label, fn in reversed(self.undo):
             try:
                 fn()
@@ -178,17 +201,20 @@ class Run:
         self.undo.clear()
 
     def checkpoint(self, name: str) -> None:
+        """نقطهٔ شکستِ آزمایشی: اگر NM_FAIL_AT برابرِ name باشد StepError پرتاب می‌کند (برای آزمونِ rollback)."""
         if os.environ.get("NM_FAIL_AT") == name:
             raise StepError(f"شکستِ آزمایشی پس از گامِ «{name}» (NM_FAIL_AT)")
 
 
 # ───────────────────────────────────────────────────────────── nginx
 def nginx_test(P: Paths) -> tuple[bool, str]:
+    """اجرای `nginx -t`؛ (موفق؟، خروجی) برمی‌گرداند."""
     rc, out = run([P.nginx, "-t"], timeout=60)
     return rc == 0, out.strip()
 
 
 def nginx_reload(P: Paths) -> tuple[bool, str]:
+    """اول `nginx -t` و فقط در صورتِ موفقیت `nginx -s reload`؛ (موفق؟، خروجی)."""
     ok, out = nginx_test(P)
     if not ok:
         return False, out
@@ -233,6 +259,7 @@ def nginx_syntax_check(P: Paths, vhost_text_template: str, rep: Reporter) -> boo
 
 # ───────────────────────────────────────────────────────────── وضعیت (state)
 def load_state(P: Paths) -> dict | None:
+    """فایلِ حالتِ ابزار (state.json) را می‌خواند؛ نبودن یا خراب‌بودن ⇒ None."""
     try:
         return json.loads(P.state_file.read_text(encoding="utf-8"))
     except (FileNotFoundError, ValueError):
@@ -240,11 +267,13 @@ def load_state(P: Paths) -> dict | None:
 
 
 def save_state(P: Paths, state: dict) -> None:
+    """حالتِ ابزار را اتمی و با مجوزِ 0o600 در state.json می‌نویسد."""
     atomic_write(P.state_file, json.dumps(state, ensure_ascii=False, indent=2) + "\n", 0o600)
 
 
 # ───────────────────────────────────────────────────────────── گواهی: صدور
 def _le_account_args(P: Paths, staging: bool, email: str | None) -> list[str]:
+    """آرگومان‌های certbot برای حسابِ Let's Encrypt (محیطِ staging یا اصلی، با ایمیلِ اختیاری)."""
     server_dir = P.le / "accounts" / ("acme-staging-v02.api.letsencrypt.org" if staging else "acme-v02.api.letsencrypt.org") / "directory"
     accounts = sorted([d for d in server_dir.glob("*") if d.is_dir()], key=lambda d: d.stat().st_mtime, reverse=True) if server_dir.is_dir() else []
     args: list[str] = []
@@ -258,6 +287,7 @@ def _le_account_args(P: Paths, staging: bool, email: str | None) -> list[str]:
 
 
 def explain_certbot_failure(out: str, names: list[str]) -> str:
+    """خروجیِ خطای certbot را به توضیحِ فارسیِ قابل‌فهم تبدیل می‌کند (سقفِ تعداد، DNS، دسترسی به پورت ۸۰ و …)."""
     low = out.lower()
     if "too many" in low or "rate limit" in low or "ratelimited" in low:
         m = re.search(r"retry after ([0-9: \-UTC]+)", out)
@@ -283,6 +313,7 @@ LE_STAGING_FA = "Let's Encrypt آزمایشی (staging)"
 
 
 def kind_of(info: dict) -> str:
+    """برچسبِ فارسیِ نوعِ گواهی: آزمایشی، خودامضا یا Let's Encrypt."""
     return "آزمایشی" if info["staging"] else ("خودامضا" if info["self_signed"] else LE_FA)
 
 
@@ -347,6 +378,7 @@ def ensure_cert(run_: Run, domain: str, names: list[str], ca: str) -> tuple[str,
 
 
 def ensure_renewal(run_: Run, domain: str, ca: str) -> None:
+    """تمدیدِ خودکارِ گواهی را برقرار می‌کند (هوکِ deploy که nginx را reload می‌کند)؛ برای خودامضا لازم نیست."""
     P, rep = run_.P, run_.rep
     if ca == "selfsigned":
         rep.say("گواهیِ خودامضا تمدید نمی‌خواهد (۱۰ سال).")
@@ -388,6 +420,9 @@ def ensure_renewal(run_: Run, domain: str, ca: str) -> None:
 
 # ───────────────────────────────────────────────────────────── سرویس‌ها و سایت
 def reload_services(run_: Run, restart_celery: bool = True) -> None:
+    """سرویس‌ها را بی‌وقفه بازنشانی می‌کند: nm-reload برای وب و راه‌اندازیِ دوبارهٔ celery؛ nm-celery-node فقط وقتی
+    کارِ سرورِ پردازش در جریان نباشد.
+    """
     P, rep = run_.P, run_.rep
     if P.no_services or run_.a.no_restart:
         rep.say("(سرویس‌ها دست نخوردند" + (" - حالتِ آزمون)" if P.no_services else " - --no-restart؛ بعداً: nm-reload)"))
@@ -412,6 +447,7 @@ def reload_services(run_: Run, restart_celery: bool = True) -> None:
 
 
 def _running_compute_jobs(P: Paths) -> int:
+    """تعدادِ کارهای پردازشیِ در حالِ اجرا (CLAIMED/RUNNING) را از دیتابیس (فقط‌خواندنی) می‌شمارد؛ خطا ⇒ ۰."""
     try:
         env = env_values(read_text(P.env_file) or "")
         db = Path(env.get("SQLITE_PATH") or P.data / "db.sqlite3")
@@ -565,6 +601,7 @@ def smoke(run_: Run, domain: str, aliases: list[str], ca: str, info: dict | None
     res: list[tuple[str, bool, str, bool]] = []
 
     def add(name: str, ok: bool, detail: str, critical: bool = True) -> None:
+        """یک نتیجهٔ بررسی را به فهرستِ نتایجِ smoke اضافه می‌کند (نام، موفق؟، توضیح، حیاتی؟)."""
         res.append((name, ok, detail, critical))
 
     try:
@@ -616,6 +653,7 @@ def smoke(run_: Run, domain: str, aliases: list[str], ca: str, info: dict | None
 
 
 def _django_report(P: Paths, domain: str) -> tuple[int, str]:
+    """دستورِ `manage.py nm_domain report` را اجرا می‌کند؛ (کدِ خروج، خروجی)."""
     env = {"PYTHONIOENCODING": "utf-8"}
     p = subprocess.run([P.python, "manage.py", "nm_domain", "report", "--domain", domain], cwd=str(P.conf / "backend"),
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=240, env={**os.environ, **env}, check=False)
@@ -623,6 +661,7 @@ def _django_report(P: Paths, domain: str) -> tuple[int, str]:
 
 
 def hooks_command(P: Paths, *extra: str) -> tuple[int, str]:
+    """دستورِ `manage.py nm_domain hooks` را (ثبتِ دوبارهٔ وب‌هوک‌ها و …) اجرا می‌کند؛ (کدِ خروج، خروجی)."""
     p = subprocess.run([P.python, "manage.py", "nm_domain", "hooks", *extra], cwd=str(P.conf / "backend"),
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300, env={**os.environ, "PYTHONIOENCODING": "utf-8"}, check=False)
     return p.returncode, p.stdout.decode("utf-8", "replace")
@@ -630,6 +669,7 @@ def hooks_command(P: Paths, *extra: str) -> tuple[int, str]:
 
 # ───────────────────────────────────────────────────────────── apply
 def preflight(P: Paths, rep: Reporter, ca: str) -> None:
+    """پیش‌نیازها را می‌سنجد (root، nginx، certbot، .env، دیسک، سلامتِ nginx -t)؛ ایراد ⇒ StepError."""
     if os.geteuid() != 0 and os.environ.get("NM_ALLOW_NONROOT") != "1":
         raise StepError("این ابزار باید با root اجرا شود (sudo -i).")
     if not Path(P.nginx).exists():
@@ -648,6 +688,9 @@ def preflight(P: Paths, rep: Reporter, ca: str) -> None:
 
 
 def cmd_apply(P: Paths, a: argparse.Namespace) -> int:
+    """فرمانِ اصلی: دامنه را با HTTPS روی NM می‌نشاند (DNS، گواهی، vhost، تنظیمِ .env و سایت، بازنشانی، smoke)؛ هر
+    خطا ⇒ rollback خودکار.
+    """
     rep = Reporter(None if a.dry_run else P.state_dir / "nm-domain.log")
     try:
         domain, aliases = normalize_domain(a.domain, a.www)
@@ -864,6 +907,7 @@ def install_vhost(run_: Run, target: Path, text: str, label: str) -> None:
     atomic_write(target, text, 0o644)
 
     def restore() -> None:
+        """فایلِ تغییرداده‌شده را به محتوای قبلی برمی‌گرداند (یا اگر نبود پاک می‌کند) و nginx را reload می‌کند."""
         if prev is None:
             target.unlink(missing_ok=True)
         else:
@@ -882,6 +926,7 @@ def install_vhost(run_: Run, target: Path, text: str, label: str) -> None:
 
 
 def done_msg(P: Paths, domain: str, aliases: list[str], ca: str, base: str, warnings: list[str]) -> None:
+    """پیامِ پایانیِ موفق: نشانی‌های پنل و سایت، هشدارها و گام‌های بعدی را چاپ می‌کند."""
     print("\n" + "─" * 60)
     print(f"✓ تمام شد. NM الان روی {base} هم کار می‌کند" + (f" (و {aliases[0]} به آن می‌رسد)" if aliases else "") + ".")
     print(f"  • پنل: {base}/panel/       • سایتِ عمومی: {base}/")
@@ -898,6 +943,7 @@ def done_msg(P: Paths, domain: str, aliases: list[str], ca: str, base: str, warn
 
 # ───────────────────────────────────────────────────────────── rollback
 def cmd_rollback(P: Paths, a: argparse.Namespace) -> int:
+    """فرمانِ `--rollback`: همهٔ تغییرها را از روی state برمی‌گرداند (و با --purge-cert گواهی را هم پاک می‌کند)."""
     rep = Reporter(P.state_dir / "nm-domain.log")
     state = load_state(P)
     if not state:
@@ -982,6 +1028,7 @@ def cmd_rollback(P: Paths, a: argparse.Namespace) -> int:
 
 # ───────────────────────────────────────────────────────────── status / check-dns
 def cmd_status(P: Paths, a: argparse.Namespace) -> int:
+    """فرمانِ `--status`: وضعیتِ فعلی (فقط IP یا دامنه، تاریخِ انقضای گواهی، …) به متن یا JSON."""
     state = load_state(P)
     out: dict = {"configured": bool(state), "server_ip": P.server_ip}
     if state:
@@ -1009,6 +1056,7 @@ def cmd_status(P: Paths, a: argparse.Namespace) -> int:
 
 
 def cmd_check_dns(P: Paths, a: argparse.Namespace) -> int:
+    """فرمانِ `--check-dns`: فقط DNS ِ دامنه را می‌سنجد و گزارش می‌دهد."""
     try:
         domain, aliases = normalize_domain(a.check_dns, a.www)
     except DomainError as exc:
@@ -1057,6 +1105,7 @@ def cmd_watch(P: Paths, a: argparse.Namespace) -> int:
 
 # ───────────────────────────────────────────────────────────── main
 def build_parser() -> argparse.ArgumentParser:
+    """پارسرِ آرگومان‌های خط فرمان (دامنه، --www، --dry-run، --rollback، --status، …)."""
     ap = argparse.ArgumentParser(prog="nm-domain.sh", description="NM را روی دامنه با HTTPS بنشان (ایده‌مپوتنت، با --dry-run و --rollback).")
     ap.add_argument("domain", nargs="?", help="مثل example.ir")
     ap.add_argument("--www", action="store_true", help="www.<دامنه> هم کار کند (به نشانیِ اصلی ریدایرکت می‌شود)")
@@ -1082,6 +1131,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """نقطهٔ ورود: آرگومان‌ها را می‌خواند و فرمان را اجرا می‌کند؛ اجرای هم‌زمان با قفلِ فایل جلوگیری می‌شود. کدِ
+    خروج را برمی‌گرداند.
+    """
     try:
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")

@@ -1,3 +1,12 @@
+/**
+ * خطِ بلندیِ روی قطعه‌های تایم‌لاین (دستگیره‌های بلندی/محو).
+ * نمادهای اصلی: type ClipActs، fmtDb().
+ * وابسته به: components/ui.tsx، features/content/video/manual/keyframes.ts،
+ * features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/FadeHandles.tsx،
+ * features/content/video/manual/TimelineView.tsx.
+ */
+
 import { memo, useMemo, useRef, useState } from "react";
 
 import { fa } from "../../../../components/ui";
@@ -18,12 +27,27 @@ export type ClipActs = {
   pick: (id: string) => void;
 };
 
+/**
+ * تابع «clamp»: محدودسازی.
+ * ورودی: x: number، lo: number، hi: number.
+ * خروجی: نتیجهٔ Math.max().
+ */
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 /** نیم‌ارتفاعِ نوارِ لمس‌پذیرِ دورِ خط (پیکسل): با انگشت کمی پهن‌تر */
 const HIT = typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches ? 9 : 6;
+
+/**
+ * تابع «fmtDb»: پایگاه‌دادهٔ قالب‌بندی.
+ * ورودی: db: number.
+ * خروجی: string.
+ */
 export const fmtDb = (db: number): string =>
   db <= VOL_MIN_DB + 0.01 ? "−∞" : `${db < 0 ? "−" : db > 0 ? "+" : ""}${fa(Math.abs(Math.round(db * 10) / 10)).replace(".", "٫")} dB`;
 
+/**
+ * ورودی‌های (props) کامپوننت «HIT».
+ * فیلدها (8): clip، w، h، px، fps، strong، interactive، acts.
+ */
 type Props = {
   clip: MediaClip;
   w: number;
@@ -60,6 +84,11 @@ const VolumeLine = memo(function VolumeLine({ clip, w, h, px, fps, strong, inter
     for (let i = 0; i <= n; i++) xs.add((i / n) * w);
     for (const k of keys) if (k.t * px >= 0 && k.t * px <= w) xs.add(k.t * px);
     const pts = [...xs].sort((a, b) => a - b).map((x) => [x, clamp(h * volToFrac(valueAt(keys, x / px, clip.volume)), 0.5, h - 0.5)] as const);
+    /**
+     * تابع «f»: f.
+     * ورودی: x: number، y: number.
+     * خروجی: string.
+     */
     const f = (x: number, y: number) => `${x.toFixed(1)},${y.toFixed(1)}`;
     return {
       points: pts.map(([x, y]) => f(x, y)).join(" "),
@@ -77,6 +106,12 @@ const VolumeLine = memo(function VolumeLine({ clip, w, h, px, fps, strong, inter
     return hit;
   };
 
+  /**
+   * تابع «addKey»: افزودنِ کلید.
+   * ورودی: localT: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setKey.
+   */
   const addKey = (localT: number) => {
     const orig = acts.base();
     const f = findClip(orig, clip.id);
@@ -88,6 +123,11 @@ const VolumeLine = memo(function VolumeLine({ clip, w, h, px, fps, strong, inter
     acts.commit("کلیدفریمِ بلندی");
   };
 
+  /**
+   * تابع «dropKey»: کلیدِ رهاسازی.
+   * ورودی: idx: number.
+   * خروجی: بدون مقدار.
+   */
   const dropKey = (idx: number) => {
     const orig = acts.base();
     const f = findClip(orig, clip.id);
@@ -105,7 +145,18 @@ const VolumeLine = memo(function VolumeLine({ clip, w, h, px, fps, strong, inter
     acts.commit("حذفِ کلیدفریمِ بلندی");
   };
 
+  /**
+   * تابع «watch»: watch.
+   * ورودی: move: (e: PointerEvent) => void، end: () => void.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: حذف شنونده؛ ثبت شنونده (addEventListener).
+   */
   const watch = (move: (e: PointerEvent) => void, end: () => void) => {
+    /**
+     * تابع «up»: up.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: حذف شنونده.
+     */
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
@@ -117,6 +168,12 @@ const VolumeLine = memo(function VolumeLine({ clip, w, h, px, fps, strong, inter
     window.addEventListener("pointercancel", up);
   };
 
+  /**
+   * رویدادگردان «onLineDown»: رویدادِ down خط.
+   * ورودی: e: React.PointerEvent.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setRead.
+   */
   const onLineDown = (e: React.PointerEvent) => {
     if (e.button !== 0 || !svg.current) return;
     const rect = svg.current.getBoundingClientRect();
@@ -149,6 +206,12 @@ const VolumeLine = memo(function VolumeLine({ clip, w, h, px, fps, strong, inter
     );
   };
 
+  /**
+   * رویدادگردان «onPointDown»: رویدادِ down نقطه.
+   * ورودی: e: React.PointerEvent، idx: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setRead.
+   */
   const onPointDown = (e: React.PointerEvent, idx: number) => {
     e.stopPropagation();
     if (e.button !== 0 || !svg.current) return;

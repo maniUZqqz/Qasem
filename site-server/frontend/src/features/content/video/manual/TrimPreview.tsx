@@ -1,3 +1,10 @@
+/**
+ * پیش‌نمایشِ فریمِ برش از زمانِ «منبع».
+ * نمادهای اصلی: type FrameAt، frameSource()، default TrimPreview().
+ * وابسته به: features/content/video/api.ts.
+ * استفاده می‌شود در: features/content/video/manual/TimelineView.tsx.
+ */
+
 import { RefObject, useEffect, useRef } from "react";
 
 import type { MediaItem } from "../api";
@@ -21,6 +28,12 @@ type Slot = { busy: boolean; want: Want | null; done: string; alive: boolean };
 const pool = new Map<string, HTMLVideoElement>();
 const images = new Map<string, HTMLImageElement>();
 
+/**
+ * تابع «videoFor»: for ویدیو.
+ * ورودی: slot: string، url: string.
+ * خروجی: HTMLVideoElement.
+ * اثر جانبی: دسترسی به DOM.
+ */
 function videoFor(slot: string, url: string): HTMLVideoElement {
   const key = `${slot}|${url}`;
   const hit = pool.get(key);
@@ -54,15 +67,28 @@ function videoFor(slot: string, url: string): HTMLVideoElement {
 function once(el: HTMLMediaElement, ev: string, ms: number): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     let timer = 0;
+    /**
+     * تابع «off»: off.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: حذف شنونده.
+     */
     const off = () => {
       window.clearTimeout(timer);
       el.removeEventListener(ev, onOk);
       el.removeEventListener("error", onErr);
     };
+    /**
+     * رویدادگردان «onOk»: رویدادِ موفق.
+     * خروجی: بدون مقدار.
+     */
     const onOk = () => {
       off();
       resolve();
     };
+    /**
+     * رویدادگردان «onErr»: رویدادِ err.
+     * خروجی: بدون مقدار.
+     */
     const onErr = () => {
       off();
       reject(new Error(ev));
@@ -73,6 +99,12 @@ function once(el: HTMLMediaElement, ev: string, ms: number): Promise<void> {
   });
 }
 
+/**
+ * تابع «draw»: رسم.
+ * ورودی: cv: HTMLCanvasElement | null، src: CanvasImageSource، sw: number، sh: number.
+ * خروجی: بدون مقدار.
+ * اثر جانبی: کار با canvas.
+ */
 function draw(cv: HTMLCanvasElement | null, src: CanvasImageSource, sw: number, sh: number) {
   if (!cv || !sw || !sh) return;
   const k = 240 / Math.max(sw, sh);
@@ -88,6 +120,11 @@ function draw(cv: HTMLCanvasElement | null, src: CanvasImageSource, sw: number, 
   cv.dataset.ready = "1";
 }
 
+/**
+ * تابع «grab»: grab.
+ * ورودی: slot: string، want: Want، cv: HTMLCanvasElement | null.
+ * خروجی: Promise ⇐ Promise<void>.
+ */
 async function grab(slot: string, want: Want, cv: HTMLCanvasElement | null): Promise<void> {
   if (want.image) {
     let img = images.get(want.url);
@@ -133,6 +170,13 @@ async function pump(slot: string, s: Slot, cv: RefObject<HTMLCanvasElement | nul
   }
 }
 
+/**
+ * هوک React «useFrame»: فریم.
+ * ورودی: at: FrameAt | null، media: Record<string, MediaItem>، cv: RefObject<HTMLCanvasElement |
+ * nul…، slot: string.
+ * خروجی: boolean.
+ * درونِ آن: useRef، useEffect.
+ */
 function useFrame(at: FrameAt | null, media: Record<string, MediaItem>, cv: RefObject<HTMLCanvasElement | null>, slot: string) {
   const src = at ? frameSource(media[at.ref], at.ref) : null;
   const key = at && src ? `${src.url}|${src.image ? 0 : at.t.toFixed(3)}` : "";

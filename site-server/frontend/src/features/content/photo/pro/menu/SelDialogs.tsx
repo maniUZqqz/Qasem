@@ -1,3 +1,10 @@
+/**
+ * پنجره‌های کوچکِ انتخاب: مقدار، بازهٔ رنگ، انتخابِ ذخیره‌شده.
+ * نمادهای اصلی: AmountDialog()، ColorRangeDialog()، SavedSelDialog().
+ * وابسته به: components/ui.tsx، features/content/photo/pro/selectionOps.ts، ./effects.css.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { fa } from "../../../../../components/ui";
@@ -10,6 +17,11 @@ export function AmountDialog({ title, hint, min, max, def, unit = "px", onApply,
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     root.current?.focus();
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -104,6 +116,12 @@ export function ColorRangeDialog({ getSource, onApply, onClose }: { getSource: (
     }
   }, [src, mask]);
 
+  /**
+   * تابع «pick»: انتخاب.
+   * ورودی: e: React.MouseEvent<HTMLCanvasElemen….
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSeed، setColor؛ کار با canvas.
+   */
   const pick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!src) return;
     const r = e.currentTarget.getBoundingClientRect();
@@ -116,6 +134,11 @@ export function ColorRangeDialog({ getSource, onApply, onClose }: { getSource: (
 
   useEffect(() => {
     root.current?.focus();
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -157,6 +180,11 @@ export function ColorRangeDialog({ getSource, onApply, onClose }: { getSource: (
 /** فهرستِ انتخاب‌های ذخیره‌شده (برای «بارگذاری»). */
 export function SavedSelDialog({ items, onLoad, onDelete, onClose }: { items: { id: string; name: string; thumb: string }[]; onLoad: (id: string) => void; onDelete: (id: string) => void; onClose: () => void }) {
   useEffect(() => {
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();

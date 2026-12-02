@@ -1,3 +1,11 @@
+/**
+ * «پروژه‌های دیگر» در تبِ خروجی.
+ * نمادهای اصلی: default ProjectPicker().
+ * وابسته به: features/content/video/api.ts، features/content/video/manual/projectLabel.ts.
+ * استفاده می‌شود در: features/content/video/manual/Inspector.tsx،
+ * frontend/tests/video-ui-trio.test.tsx.
+ */
+
 import type { ProjectRow } from "../api";
 import { projectOptionLabel } from "./projectLabel";
 

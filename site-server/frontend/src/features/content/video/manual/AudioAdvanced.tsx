@@ -1,3 +1,11 @@
+/**
+ * «صدای پیشرفته»: EQ پارامتریک (تا ۵ باند) و کمپرسورِ دقیق برای یک قطعه.
+ * نمادهای اصلی: default AudioAdvanced().
+ * وابسته به: components/ui.tsx، features/content/video/manual/controls.tsx،
+ * features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/AudioPanel.tsx.
+ */
+
 import { fa } from "../../../../components/ui";
 import { Section, Slider, Toggle } from "./controls";
 import type { ClipAudio, MediaClip } from "./model";
@@ -11,6 +19,12 @@ const DEF_REVERB = { on: true, room: "small" as const, mix: 0.35 };
 const ROOMS: { key: "small" | "bathroom" | "hall" | "cathedral"; title: string }[] = [
   { key: "small", title: "اتاقِ کوچک" }, { key: "bathroom", title: "حمام" }, { key: "hall", title: "سالن" }, { key: "cathedral", title: "کلیسا" },
 ];
+
+/**
+ * تابع «sign»: sign.
+ * ورودی: v: number.
+ * خروجی: string.
+ */
 const sign = (v: number) => (v < 0 ? "−" : v > 0 ? "+" : "");
 
 /**
@@ -29,12 +43,27 @@ export default function AudioAdvanced({
   const bands = audio.bands ?? [];
   const cd = audio.cdetail;
   const echo = audio.echo;
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: patch: Partial<ClipAudio>.
+   * خروجی: Partial<MediaClip>.
+   */
   const set = (patch: Partial<ClipAudio>): Partial<MediaClip> => {
     const next: ClipAudio = { ...audio, ...patch };
     for (const k of Object.keys(next) as (keyof ClipAudio)[]) if (next[k] === undefined) delete next[k];
     return { audio: next };
   };
+  /**
+   * تابع «setBands»: تنظیمِ باند.
+   * ورودی: b: Band[].
+   * خروجی: نتیجهٔ set().
+   */
   const setBands = (b: Band[]) => set({ bands: b.length ? b : undefined });
+  /**
+   * تابع «upd»: upd.
+   * ورودی: i: number، p: Partial<Band>.
+   * خروجی: نتیجهٔ bands.map().
+   */
   const upd = (i: number, p: Partial<Band>) => bands.map((x, j) => (j === i ? { ...x, ...p } : x));
   const reverb = audio.reverb;
   const dereverb = audio.dereverb;

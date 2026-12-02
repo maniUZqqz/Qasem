@@ -1,3 +1,12 @@
+/**
+ * کمک‌تابع‌های مشترکِ صفحه‌های سایت‌ساز: نشانیِ پایه، خطا، تاریخ.
+ * نمادهای اصلی: BASE، pUrl()، studioError()، fieldErrors()، fmtDate()، fmtShort()، truncate()،
+ * downloadZip()، ….
+ * وابسته به: api/client.ts.
+ * استفاده می‌شود در: features/tools/studio/AiBox.tsx، features/tools/studio/AiHomePage.tsx،
+ * features/tools/studio/AiProposalPage.tsx، features/tools/studio/AiSettingsPage.tsx و 32 فایل دیگر.
+ */
+
 import axios from "axios";
 
 import { api, errorMessage } from "../../../api/client";
@@ -13,10 +22,20 @@ import { api, errorMessage } from "../../../api/client";
 /** ریشهٔ مسیرهای این ابزار داخلِ روترِ پنل (basename خودِ روتر /panel است). */
 export const BASE = "/tools/studio";
 
+/**
+ * تابع «pUrl»: p نشانی.
+ * ورودی: slug: string، sub = "".
+ * خروجی: string.
+ */
 export function pUrl(slug: string, sub = ""): string {
   return `${BASE}/p/${slug}${sub ? `/${sub}` : ""}`;
 }
 
+/**
+ * تابع «studioError»: خطای استودیو.
+ * ورودی: err: unknown.
+ * خروجی: string.
+ */
 export function studioError(err: unknown): string {
   if (axios.isAxiosError(err)) {
     const data = err.response?.data as
@@ -57,6 +76,11 @@ export function fmtDate(iso: string | null | undefined, withTime = true): string
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
+  /**
+   * تابع «two»: two.
+   * ورودی: n: number.
+   * خروجی: نتیجهٔ String(n).padStart().
+   */
   const two = (n: number) => String(n).padStart(2, "0");
   const date = `${d.getFullYear()}/${two(d.getMonth() + 1)}/${two(d.getDate())}`;
   return withTime ? `${date} ${two(d.getHours())}:${two(d.getMinutes())}` : date;
@@ -67,10 +91,20 @@ export function fmtShort(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
+  /**
+   * تابع «two»: two.
+   * ورودی: n: number.
+   * خروجی: نتیجهٔ String(n).padStart().
+   */
   const two = (n: number) => String(n).padStart(2, "0");
   return `${two(d.getMonth() + 1)}/${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
+/**
+ * تابع «truncate»: کوتاه‌کردن.
+ * ورودی: s: string | null | undefined، n: number.
+ * خروجی: string.
+ */
 export function truncate(s: string | null | undefined, n: number): string {
   const t = s ?? "";
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;

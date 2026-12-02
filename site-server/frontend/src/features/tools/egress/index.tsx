@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ «پراکسی و VPN» (فقط کارکنان): پراکسیِ خروجیِ هر سرویس، آزمون و وضعیتِ سلامت (`/egress/…`).
+ * نمادهای اصلی: default EgressPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/tools/egress/model.ts،
+ * ./egress.css.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -44,11 +52,21 @@ type FormState = {
 
 const EMPTY_FORM: FormState = { id: null, name: "", url: "", username: "", password: "", clear_password: false, enabled: true, note: "", hasPassword: false };
 
+/**
+ * تابع «formOf»: فرم.
+ * ورودی: p: ProxyRow | null.
+ * خروجی: FormState.
+ */
 function formOf(p: ProxyRow | null): FormState {
   if (!p) return { ...EMPTY_FORM };
   return { id: p.id, name: p.name, url: p.address, username: p.username, password: "", clear_password: false, enabled: p.enabled, note: p.note, hasPassword: p.has_password };
 }
 
+/**
+ * تابع «bodyOf»: بدنه.
+ * ورودی: f: FormState.
+ * خروجی: Record<string, unknown>.
+ */
 function bodyOf(f: FormState): Record<string, unknown> {
   const body: Record<string, unknown> = { name: f.name.trim(), url: f.url.trim(), username: f.username.trim(), enabled: f.enabled, note: f.note.trim() };
   if (f.password) body.password = f.password;
@@ -56,10 +74,21 @@ function bodyOf(f: FormState): Record<string, unknown> {
   return body;
 }
 
+/**
+ * کامپوننت React «Ltr»: چپ‌به‌راست.
+ * ورودی‌ها (props): children.
+ * خروجی: JSX.
+ */
 function Ltr({ children }: { children: React.ReactNode }) {
   return <span dir="ltr" className="eg-ltr">{children}</span>;
 }
 
+/**
+ * کامپوننت React «TestPanel»: پنلِ آزمون.
+ * ورودی‌ها (props): title، result، testid=.
+ * زیرکامپوننت‌ها: Badge، Alert، Ltr، Table.
+ * خروجی: JSX.
+ */
 function TestPanel({ title, result, testid = "test-result" }: { title: string; result: TestResult; testid?: string }) {
   const failed = !result.ok;
   return (
@@ -104,6 +133,12 @@ function TestPanel({ title, result, testid = "test-result" }: { title: string; r
   );
 }
 
+/**
+ * کامپوننت React «HealthBadge»: نشانِ سلامت.
+ * ورودی‌ها (props): s.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 function HealthBadge({ s }: { s: ServiceRow }) {
   const h: Health = s.health;
   if (s.effective === "direct") {
@@ -115,6 +150,12 @@ function HealthBadge({ s }: { s: ServiceRow }) {
   return <Badge tone={stateTone(h.state)}>از پراکسی · {stateText(h.state)}</Badge>;
 }
 
+/**
+ * کامپوننت React «ProxyForm»: فرمِ پراکسی.
+ * ورودی‌ها (props): form، setForm، busy، onSave، onTest، onCancel، error، test.
+ * زیرکامپوننت‌ها: Card، Field، Input، ErrorBox، Button، TestPanel.
+ * خروجی: JSX.
+ */
 function ProxyForm({
   form,
   setForm,
@@ -134,6 +175,12 @@ function ProxyForm({
   error: string | null;
   test: TestResult | null;
 }) {
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: patch: Partial<FormState>.
+   * خروجی: نتیجهٔ setForm().
+   * اثر جانبی: تغییر state: setForm.
+   */
   const set = (patch: Partial<FormState>) => setForm({ ...form, ...patch });
   return (
     <Card>
@@ -197,6 +244,12 @@ function ProxyForm({
   );
 }
 
+/**
+ * کامپوننت React «ProxyCard»: کارتِ پراکسی.
+ * ورودی‌ها (props): p، busy، test، onEdit، onTest، onDelete، onToggle، onRouteAll.
+ * زیرکامپوننت‌ها: Card، Badge، Ltr، Button، TestPanel.
+ * خروجی: JSX.
+ */
 function ProxyCard({
   p,
   busy,
@@ -254,6 +307,15 @@ function ProxyCard({
   );
 }
 
+/**
+ * کامپوننت React «EgressPage»: صفحهٔ پراکسی خروجی.
+ * بدونِ props.
+ * هوک‌ها: useState×9، useRef×2، useEffect×4، useCallback×1؛ هوک‌های دیگر: useSearchParams.
+ * زیرکامپوننت‌ها: PageHeader، ErrorBox، Spinner، Button، Icon، Card، Badge، Alert و 7 مورد دیگر.
+ * اثر جانبی: فراخوانی GET /egress/overview/، PATCH /egress/proxies/{…}/، POST /egress/proxies/ و 8
+ * مورد دیگر؛ زمان‌بندی (setInterval)؛ دسترسی به DOM.
+ * خروجی: JSX.
+ */
 export default function EgressPage() {
   const [params] = useSearchParams();
   const focus = params.get("service") || "";
@@ -276,6 +338,12 @@ export default function EgressPage() {
     };
   }, []);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /egress/overview/؛ تغییر state: setData، setErr.
+   * وابسته به: [].
+   */
   const load = useCallback(async () => {
     try {
       const { data: d } = await api.get<Overview>("/egress/overview/");
@@ -307,6 +375,12 @@ export default function EgressPage() {
     }
   }, [data, focus]);
 
+  /**
+   * تابع «run»: اجرای.
+   * ورودی: key: string، fn: () => Promise<void>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setErr، setNotice.
+   */
   const run = async (key: string, fn: () => Promise<void>) => {
     setBusy(key);
     setErr(null);
@@ -320,6 +394,12 @@ export default function EgressPage() {
     }
   };
 
+  /**
+   * تابع «saveForm»: ذخیرهٔ فرم.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /egress/proxies/{…}/، POST /egress/proxies/؛ تغییر state: setBusy،
+   * setFormErr، setNotice، setForm و 1 مورد دیگر.
+   */
   const saveForm = async () => {
     if (!form) return;
     setBusy("save");
@@ -339,6 +419,12 @@ export default function EgressPage() {
     }
   };
 
+  /**
+   * تابع «testForm»: فرمِ آزمون.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /egress/proxies/test/؛ تغییر state: setBusy، setFormErr، setFormTest،
+   * setNotice.
+   */
   const testForm = async () => {
     if (!form) return;
     setBusy("test");
@@ -357,6 +443,12 @@ export default function EgressPage() {
     }
   };
 
+  /**
+   * تابع «testSaved»: saved آزمون.
+   * ورودی: p: ProxyRow.
+   * خروجی: نتیجهٔ run().
+   * اثر جانبی: فراخوانی POST /egress/proxies/{…}/test/؛ تغییر state: setTests.
+   */
   const testSaved = (p: ProxyRow) =>
     run(`test:${p.id}`, async () => {
       const { data: r } = await api.post<TestResult>(`/egress/proxies/${p.id}/test/`, {});
@@ -364,6 +456,12 @@ export default function EgressPage() {
       await load();
     });
 
+  /**
+   * تابع «removeProxy»: حذفِ پراکسی.
+   * ورودی: p: ProxyRow.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: فراخوانی DELETE /egress/proxies/{…}/؛ تغییر state: setNotice.
+   */
   const removeProxy = (p: ProxyRow) => {
     if (!window.confirm(`پراکسیِ «${p.name}» پاک شود؟ سرویس‌هایی که از آن می‌روند دوباره مستقیم می‌شوند.`)) return;
     void run(`del:${p.id}`, async () => {
@@ -373,6 +471,12 @@ export default function EgressPage() {
     });
   };
 
+  /**
+   * تابع «toggleProxy»: تغییر وضعیتِ پراکسی.
+   * ورودی: p: ProxyRow.
+   * خروجی: نتیجهٔ run().
+   * اثر جانبی: فراخوانی PATCH /egress/proxies/{…}/؛ تغییر state: setNotice.
+   */
   const toggleProxy = (p: ProxyRow) =>
     run(`toggle:${p.id}`, async () => {
       await api.patch(`/egress/proxies/${p.id}/`, { enabled: !p.enabled });
@@ -380,6 +484,12 @@ export default function EgressPage() {
       setNotice(p.enabled ? `«${p.name}» خاموش شد؛ سرویس‌هایش فعلاً مستقیم می‌روند.` : `«${p.name}» روشن شد.`);
     });
 
+  /**
+   * تابع «setRoutes»: تنظیمِ مسیر.
+   * ورودی: routes: Record<string, number | null>، message: string.
+   * خروجی: نتیجهٔ run().
+   * اثر جانبی: فراخوانی PUT /egress/routes/؛ تغییر state: setNotice.
+   */
   const setRoutes = (routes: Record<string, number | null>, message: string) =>
     run("routes", async () => {
       await api.put("/egress/routes/", { routes });
@@ -387,6 +497,12 @@ export default function EgressPage() {
       setNotice(message);
     });
 
+  /**
+   * تابع «routeAll»: همهٔ مسیر.
+   * ورودی: p: ProxyRow.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setRoutes.
+   */
   const routeAll = (p: ProxyRow) => {
     if (!data) return;
     const routes: Record<string, number | null> = {};
@@ -394,6 +510,11 @@ export default function EgressPage() {
     void setRoutes(routes, `همهٔ سرویس‌های جدول از پراکسیِ «${p.name}» می‌روند. حالا «آزمایشِ همه» را بزنید.`);
   };
 
+  /**
+   * تابع «allDirect»: direct همه.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setRoutes.
+   */
   const allDirect = () => {
     if (!data) return;
     const routes: Record<string, number | null> = {};
@@ -401,6 +522,12 @@ export default function EgressPage() {
     void setRoutes(routes, "همهٔ سرویس‌ها مستقیم شدند.");
   };
 
+  /**
+   * تابع «setMaster»: تنظیمِ master.
+   * ورودی: enabled: boolean.
+   * خروجی: نتیجهٔ run().
+   * اثر جانبی: فراخوانی PUT /egress/switch/؛ تغییر state: setNotice.
+   */
   const setMaster = (enabled: boolean) =>
     run("master", async () => {
       await api.put("/egress/switch/", { enabled });
@@ -408,6 +535,12 @@ export default function EgressPage() {
       setNotice(enabled ? "پراکسی روشن شد؛ مسیرهای ذخیره‌شده دوباره کار می‌کنند." : "پراکسی خاموش شد؛ همهٔ سرویس‌ها مستقیم می‌روند (جدولِ مسیرها نگه داشته شد).");
     });
 
+  /**
+   * تابع «testService»: سرویسِ آزمون.
+   * ورودی: s: ServiceRow.
+   * خروجی: نتیجهٔ run().
+   * اثر جانبی: فراخوانی POST /egress/services/{…}/test/؛ تغییر state: setNotice.
+   */
   const testService = (s: ServiceRow) =>
     run(`svc:${s.key}`, async () => {
       await api.post(`/egress/services/${s.key}/test/`, {});
@@ -415,6 +548,11 @@ export default function EgressPage() {
       setNotice(`«${s.title}» آزمایش شد.`);
     });
 
+  /**
+   * تابع «testAllRouted»: routed همهٔ آزمون.
+   * خروجی: نتیجهٔ run().
+   * اثر جانبی: فراخوانی POST /egress/check-routed/؛ تغییر state: setNotice.
+   */
   const testAllRouted = () =>
     run("all", async () => {
       await api.post("/egress/check-routed/", {});
@@ -422,6 +560,11 @@ export default function EgressPage() {
       setNotice("سرویس‌هایی که از پراکسی می‌روند آزمایش شدند.");
     });
 
+  /**
+   * تابع «testDirect»: direct آزمون.
+   * خروجی: نتیجهٔ run().
+   * اثر جانبی: فراخوانی POST /egress/test-direct/؛ تغییر state: setDirect.
+   */
   const testDirect = () =>
     run("direct", async () => {
       const { data: r } = await api.post<TestResult>("/egress/test-direct/", {});

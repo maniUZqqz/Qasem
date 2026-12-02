@@ -1,3 +1,11 @@
+/**
+ * پالتِ فرمان (Ctrl+K): جست‌وجوی ابزار و اجرای ویژگی.
+ * نمادهای اصلی: default CommandPalette().
+ * وابسته به: features/content/video/registry/keymap.ts، features/content/video/registry/search.ts،
+ * features/content/video/registry/types.ts، ./registry.css.
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx.
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -6,6 +14,10 @@ import { loadRecent, searchFeatures } from "./search";
 import { FeatureDef, MENUS, WorkspaceApi } from "./types";
 import "./registry.css";
 
+/**
+ * ورودی‌های (props) کامپوننت «SUGGEST».
+ * فیلدها (5): features، km، getApi، run، onClose.
+ */
 type Props = {
   features: FeatureDef[];
   km: Keymap;
@@ -20,6 +32,11 @@ const SUGGEST = [
   "gfx.captions", "file.export-presets", "edit.history", "win.shortcuts-edit",
 ];
 
+/**
+ * تابع «crumb»: crumb.
+ * ورودی: f: FeatureDef.
+ * خروجی: string.
+ */
 const crumb = (f: FeatureDef) => `${MENUS.find((m) => m.id === f.menu)?.title ?? ""} › ${f.group}`;
 
 /** جستجوی ابزار (Ctrl+K): هر ویژگی با نامِ فارسی، انگلیسی یا مترادف پیدا و اجرا می‌شود؛ میان‌برش کنارش نوشته شده است. */
@@ -55,6 +72,12 @@ export default function CommandPalette({ features, km, getApi, run, onClose }: P
     list.current?.querySelector<HTMLElement>(`[data-i="${idx}"]`)?.scrollIntoView({ block: "nearest" });
   }, [idx]);
 
+  /**
+   * تابع «choose»: انتخاب.
+   * ورودی: f: FeatureDef | undefined.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setMsg؛ زمان‌بندی (setTimeout).
+   */
   const choose = (f: FeatureDef | undefined) => {
     if (!f) return;
     const reason = f.when ? f.when(api) : null;
@@ -66,6 +89,12 @@ export default function CommandPalette({ features, km, getApi, run, onClose }: P
     window.setTimeout(() => run(f), 0);
   };
 
+  /**
+   * رویدادگردان «onKeyDown»: رویدادِ down کلید.
+   * ورودی: e: React.KeyboardEvent.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setIdx.
+   */
   const onKeyDown = (e: React.KeyboardEvent) => {
     e.stopPropagation();
     if (e.key === "Escape" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) {

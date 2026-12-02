@@ -1,3 +1,11 @@
+/**
+ * پنلِ رنگِ قطعه (Lumetri‌مانند): لغزنده‌ها، منحنی‌ها، LUT.
+ * نمادهای اصلی: default ColorPanel().
+ * وابسته به: components/ui.tsx، hooks/perfCount.ts، features/content/video/api.ts،
+ * features/content/video/manual/controls.tsx، features/content/video/manual/color.ts و 3 فایل دیگر.
+ * استفاده می‌شود در: features/content/video/manual/Inspector.tsx.
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { fa } from "../../../../components/ui";
@@ -12,6 +20,10 @@ import type { ColorParams, HslKey, MediaClip, Rgb } from "./model";
 import { usePlayheadStore } from "./playhead";
 import "./color.css";
 
+/**
+ * ورودی‌های (props) کامپوننت «BASIC_LIGHT».
+ * فیلدها (7): clip، cat، onLive، onEnd، onApply، onCompare?، thumbSource?.
+ */
 type Props = {
   clip: MediaClip;
   cat: Catalogue["color"];
@@ -31,10 +43,28 @@ const BASIC_LIGHT: SliderKey[] = ["exposure", "contrast", "highlights", "shadows
 const BASIC_COLOR: SliderKey[] = ["temperature", "tint", "saturation", "vibrance"];
 const FX_KEYS: SliderKey[] = ["sharpen", "denoise", "blur", "vignette", "grain"];
 const CURVE_COLOR: Record<CurveKey, string> = { m: "var(--text)", r: "#ef4444", g: "#22c55e", b: "#3b82f6" };
+
+/**
+ * تابع «nz»: nz.
+ * ورودی: v: number[].
+ * خروجی: نتیجهٔ v.some().
+ */
 const nz = (...v: number[]) => v.some((x) => Math.abs(x) > 1e-6);
 
+/**
+ * کامپوننت React «Dot»: dot.
+ * بدونِ props.
+ * خروجی: JSX.
+ */
 const Dot = () => <span className="ws-dot" aria-hidden />;
 
+/**
+ * کامپوننت React «ColorPanel»: پنلِ رنگ.
+ * ورودی‌ها (props): clip، cat، onLive، onEnd، onApply، onCompare، thumbSource.
+ * هوک‌ها: useMemo×3، useRef×1.
+ * زیرکامپوننت‌ها: Slider، Section، Dot، LookGrid، CurveEditor، ColorWheel، HslEditor.
+ * خروجی: JSX.
+ */
 export default function ColorPanel({ clip, cat, onLive, onEnd, onApply, onCompare, thumbSource }: Props) {
   countRender("ColorPanel");
   const looks = useMemo<LookDef[]>(() => cat.looks.map((l) => ({ key: l.key, title: l.title, params: l.params as ColorParams })), [cat.looks]);
@@ -47,13 +77,32 @@ export default function ColorPanel({ clip, cat, onLive, onEnd, onApply, onCompar
     return m;
   }, [cat.sliders]);
 
+  /**
+   * تابع «emit»: انتشار.
+   * ورودی: next: ColorParams.
+   * خروجی: بدون مقدار.
+   */
   const emit = (next: ColorParams) => {
     colorRef.current = next;
     onLive(compactColor(next) ?? {});
   };
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: patch: ColorParams.
+   * خروجی: نتیجهٔ emit().
+   */
   const set = (patch: ColorParams) => emit({ ...colorRef.current, ...patch });
+  /**
+   * تابع «latest»: latest.
+   * خروجی: نتیجهٔ cleanColor().
+   */
   const latest = () => cleanColor(colorRef.current);
 
+  /**
+   * تابع «slider»: لغزنده.
+   * ورودی: key: SliderKey.
+   * خروجی: JSX.
+   */
   const slider = (key: SliderKey) => {
     const m = meta[key] ?? { min: SLIDERS[key][0], max: SLIDERS[key][1], step: key === "exposure" ? 0.05 : 1, title: key };
     return (
@@ -156,6 +205,13 @@ export default function ColorPanel({ clip, cat, onLive, onEnd, onApply, onCompar
 }
 
 // ═══════════════════════════════════════════════════════════ حالت‌ها
+/**
+ * کامپوننت React «LookGrid»: شبکهٔ ظاهر.
+ * ورودی‌ها (props): looks، current، thumbSource، clipId، onPick.
+ * هوک‌ها: useState×3، useRef×1، useEffect×2؛ هوک‌های دیگر: usePlayheadStore.
+ * اثر جانبی: زمان‌بندی (setTimeout)؛ دسترسی به DOM؛ کار با canvas.
+ * خروجی: JSX.
+ */
 function LookGrid({ looks, current, thumbSource, clipId, onPick }: {
   looks: LookDef[]; current: string; thumbSource?: () => HTMLCanvasElement | null; clipId: string; onPick: (key: string) => void;
 }) {
@@ -214,6 +270,11 @@ function LookGrid({ looks, current, thumbSource, clipId, onPick }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tick, frameTick, clipId, looks, thumbSource, hasThumb]);
 
+  /**
+   * تابع «tile»: کاشی.
+   * ورودی: key: string، title: string.
+   * خروجی: JSX.
+   */
   const tile = (key: string, title: string) => (
     <button key={key || "none"} type="button" className={`cp-look ${current === key ? "is-on" : ""}`} aria-pressed={current === key} onClick={() => onPick(key)} data-look={key || "none"} title={title}>
       {hasThumb ? <canvas ref={(el) => { refs.current[key] = el; }} /> : <span className="cp-look-ph" aria-hidden />}
@@ -236,10 +297,34 @@ function LookGrid({ looks, current, thumbSource, clipId, onPick }: {
 const SZ = 200;
 const PAD = 10;
 const IN = SZ - 2 * PAD;
+
+/**
+ * تابع «cx»: cx.
+ * ورودی: x: number.
+ * خروجی: بدون مقدار.
+ */
 const cx = (x: number) => PAD + x * IN;
+
+/**
+ * تابع «cy»: cy.
+ * ورودی: y: number.
+ * خروجی: بدون مقدار.
+ */
 const cy = (y: number) => PAD + (1 - y) * IN;
+
+/**
+ * تابع «clamp01»: clamp01.
+ * ورودی: v: number.
+ * خروجی: نتیجهٔ Math.max().
+ */
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
+/**
+ * کامپوننت React «CurveEditor»: ویرایشگرِ منحنی.
+ * ورودی‌ها (props): curves، titles، onLive، onEnd، onReset.
+ * هوک‌ها: useState×2، useRef×1.
+ * خروجی: JSX.
+ */
 function CurveEditor({ curves, titles, onLive, onEnd, onReset }: {
   curves: FullColor["curves"]; titles: { key: string; title: string }[];
   onLive: (c: NonNullable<ColorParams["curves"]>) => void; onEnd: () => void; onReset: (ch: CurveKey) => void;
@@ -249,13 +334,28 @@ function CurveEditor({ curves, titles, onLive, onEnd, onReset }: {
   const svg = useRef<SVGSVGElement>(null);
   const pts: Curve = drag ? drag.pts : curves[ch];
 
+  /**
+   * تابع «emit»: انتشار.
+   * ورودی: p: Curve.
+   * خروجی: نتیجهٔ onLive().
+   */
   const emit = (p: Curve) => onLive({ ...curves, [ch]: p });
+  /**
+   * تابع «unit»: واحد.
+   * ورودی: e: React.PointerEvent | React.MouseE….
+   * خروجی: [number, number].
+   */
   const unit = (e: React.PointerEvent | React.MouseEvent): [number, number] => {
     const r = svg.current!.getBoundingClientRect();
     const sx = ((e.clientX - r.left) / r.width) * SZ;
     const sy = ((e.clientY - r.top) / r.height) * SZ;
     return [(sx - PAD) / IN, 1 - (sy - PAD) / IN];
   };
+  /**
+   * تابع «nearest»: نزدیک‌ترین.
+   * ورودی: ux: number، uy: number، list: Curve.
+   * خروجی: number.
+   */
   const nearest = (ux: number, uy: number, list: Curve): number => {
     let best = -1;
     let bd = 13;
@@ -266,6 +366,12 @@ function CurveEditor({ curves, titles, onLive, onEnd, onReset }: {
     return best;
   };
 
+  /**
+   * تابع «down»: down.
+   * ورودی: e: React.PointerEvent.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDrag.
+   */
   const down = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -285,6 +391,12 @@ function CurveEditor({ curves, titles, onLive, onEnd, onReset }: {
     }
     setDrag({ idx, pts: next, out: false });
   };
+  /**
+   * تابع «move»: جابه‌جایی.
+   * ورودی: e: React.PointerEvent.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDrag.
+   */
   const move = (e: React.PointerEvent) => {
     if (!drag) return;
     const [ux, uy] = unit(e);
@@ -297,6 +409,11 @@ function CurveEditor({ curves, titles, onLive, onEnd, onReset }: {
     setDrag({ idx: drag.idx, pts: next, out });
     emit(out ? next.filter((_, k) => k !== drag.idx) : next);
   };
+  /**
+   * تابع «up»: up.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDrag.
+   */
   const up = () => {
     if (!drag) return;
     const final = drag.out ? drag.pts.filter((_, k) => k !== drag.idx) : drag.pts;
@@ -304,6 +421,11 @@ function CurveEditor({ curves, titles, onLive, onEnd, onReset }: {
     emit(final);
     onEnd();
   };
+  /**
+   * تابع «dbl»: dbl.
+   * ورودی: e: React.MouseEvent.
+   * خروجی: بدون مقدار.
+   */
   const dbl = (e: React.MouseEvent) => {
     const [ux, uy] = unit(e);
     const i = nearest(ux, uy, pts);
@@ -359,6 +481,11 @@ function CurveEditor({ curves, titles, onLive, onEnd, onReset }: {
 const WHEEL_PX = 96;
 let wheelBitmap: ImageData | null = null;
 
+/**
+ * تابع «hsv»: hsv.
+ * ورودی: h: number، s: number، v: number.
+ * خروجی: [number, number, number].
+ */
 function hsv(h: number, s: number, v: number): [number, number, number] {
   const c = v * s;
   const hp = (((h % 360) + 360) % 360) / 60;
@@ -368,6 +495,13 @@ function hsv(h: number, s: number, v: number): [number, number, number] {
   return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
 }
 
+/**
+ * کامپوننت React «ColorWheel»: چرخِ رنگ.
+ * ورودی‌ها (props): title، value، onLive، onEnd، onReset.
+ * هوک‌ها: useRef×3، useEffect×1.
+ * اثر جانبی: کار با canvas.
+ * خروجی: JSX.
+ */
 function ColorWheel({ title, value, onLive, onEnd, onReset }: { title: string; value: Rgb; onLive: (v: Rgb) => void; onEnd: () => void; onReset: () => void }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const pad = useRef<HTMLDivElement>(null);
@@ -397,6 +531,11 @@ function ColorWheel({ title, value, onLive, onEnd, onReset }: { title: string; v
     ctx.putImageData(wheelBitmap, 0, 0);
   }, []);
 
+  /**
+   * تابع «read»: خواندن.
+   * ورودی: e: React.PointerEvent.
+   * خروجی: Rgb.
+   */
   const read = (e: React.PointerEvent): Rgb => {
     const r = pad.current!.getBoundingClientRect();
     let x = ((e.clientX - r.left) / r.width) * 2 - 1;
@@ -434,6 +573,13 @@ function ColorWheel({ title, value, onLive, onEnd, onReset }: { title: string; v
 }
 
 // ═══════════════════════════════════════════════════════════ HSL
+/**
+ * کامپوننت React «HslEditor»: ویرایشگرِ HSL.
+ * ورودی‌ها (props): full، swatches، onLive، onEnd.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Slider.
+ * خروجی: JSX.
+ */
 function HslEditor({ full, swatches, onLive, onEnd }: {
   full: FullColor; swatches: { key: string; title: string; color: string }[];
   onLive: (key: HslKey, v: { h: number; s: number; l: number }) => void; onEnd: () => void;

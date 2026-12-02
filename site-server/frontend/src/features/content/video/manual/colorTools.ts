@@ -1,4 +1,13 @@
 /**
+ * ابزارهای رنگِ خودکار: آمارِ فریم، تعادلِ سفیدی، تطبیقِ رنگ.
+ * نمادهای اصلی: type Px، type Rgb3، type FrameStats، frameStats()، wbGains()، solveWb()، type
+ * ColorPatch، AUTO_TARGET، ….
+ * وابسته به: features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx،
+ * features/content/video/registry/r5-color.tsx، frontend/tests/video-r5-color.test.ts.
+ */
+
+/**
  * ابزارهای رنگِ خودکار: «رنگِ خودکار»، «تطبیقِ رنگِ دو نما» و «قطره‌چکانِ تعادلِ سفید». هر سه از روی آمارِ یک فریم (میانگینِ رنگ، میانهٔ روشنایی، گسترهٔ تُن،
  * اشباع) چند لغزندهٔ همان رنگِ قطعه را پیشنهاد می‌دهند (نوردهی، کنتراست، دما، تینت، اشباع) — پس نتیجه قابلِ ویرایش و برگشت‌پذیر است و در پیش‌نمایش
  * و خروجی یکسان دیده می‌شود. بدونِ React و بدونِ مرورگر (آزمون: tests/video-r5-color.test.ts).
@@ -6,7 +15,16 @@
 import type { ColorParams } from "./model";
 
 export type Px = { data: Uint8ClampedArray | number[]; width: number; height: number };
+
+/**
+ * نوع «Rgb3» = [number, number, number].
+ */
 export type Rgb3 = [number, number, number];
+
+/**
+ * نوع داده «FrameStats».
+ * فیلدها (7): n، mean، p2، p50، p98، sat، neutral.
+ */
 export type FrameStats = {
   n: number;
   mean: Rgb3;
@@ -19,9 +37,25 @@ export type FrameStats = {
   neutral: Rgb3;
 };
 
+/**
+ * تابع «luma»: روشنایی.
+ * ورودی: r: number، g: number، b: number.
+ * خروجی: بدون مقدار.
+ */
 const luma = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+/**
+ * تابع «clamp»: محدودسازی.
+ * ورودی: x: number، lo: number، hi: number.
+ * خروجی: مقدارِ lo یا مقدارِ hi یا مقدارِ x.
+ */
 const clamp = (x: number, lo: number, hi: number) => (x < lo ? lo : x > hi ? hi : x);
 
+/**
+ * تابع «frameStats»: آمارِ فریم.
+ * ورودی: img: Px، step = 2.
+ * خروجی: FrameStats.
+ */
 export function frameStats(img: Px, step = 2): FrameStats {
   const d = img.data;
   const hist = new Uint32Array(256);
@@ -45,6 +79,11 @@ export function frameStats(img: Px, step = 2): FrameStats {
     }
   }
   if (!n) return { n: 0, mean: [0.5, 0.5, 0.5], p2: 0, p50: 0.5, p98: 1, sat: 0, neutral: [0.5, 0.5, 0.5] };
+  /**
+   * تابع «pct»: درصد.
+   * ورودی: q: number.
+   * خروجی: number.
+   */
   const pct = (q: number) => {
     let acc = 0;
     const target = q * n;
@@ -68,6 +107,11 @@ export const wbGains = (t: number, n: number): Rgb3 => [1 + 0.2 * t + 0.05 * n, 
  */
 export function solveWb(want: Rgb3): { t: number; n: number } {
   const lw = want.map((x) => Math.log(Math.max(1e-3, x)));
+  /**
+   * تابع «cost»: cost.
+   * ورودی: t: number، n: number.
+   * خروجی: نتیجهٔ e.reduce().
+   */
   const cost = (t: number, n: number) => {
     const g = wbGains(t, n).map((x) => Math.log(Math.max(1e-3, x)));
     const e = g.map((x, i) => x - lw[i]);
@@ -90,13 +134,27 @@ export function solveWb(want: Rgb3): { t: number; n: number } {
   return { t: best.t, n: best.n };
 }
 
+/**
+ * تابع «round»: دور.
+ * ورودی: x: number، d = 2.
+ * خروجی: number.
+ */
 const round = (x: number, d = 2) => Math.round(x * 10 ** d) / 10 ** d;
 
+/**
+ * نوع «ColorPatch» = Required<Pick<ColorParams, "exposure" | "contrast" | "temperature" | "tint" |
+ * "saturation….
+ */
 export type ColorPatch = Required<Pick<ColorParams, "exposure" | "contrast" | "temperature" | "tint" | "saturation">>;
 
 /** هدفِ «رنگِ خودکار»: میانهٔ روشنایی، گسترهٔ تُن و اشباعِ یک تصویرِ معمولیِ خوب */
 export const AUTO_TARGET = { p50: 0.46, spread: 0.86 };
 
+/**
+ * تابع «autoColor»: رنگِ خودکار.
+ * ورودی: s: FrameStats.
+ * خروجی: ColorPatch.
+ */
 export function autoColor(s: FrameStats): ColorPatch {
   const wb = solveWb([1 / Math.max(0.02, s.neutral[0]), 1 / Math.max(0.02, s.neutral[1]), 1 / Math.max(0.02, s.neutral[2])]);
   // سفیدِ تقریباً خنثی را فقط وقتی درست کن که واقعاً رنگ‌ِ غالب دارد (وگرنه صحنهٔ گرمِ عمدی را خراب می‌کنیم)
@@ -167,6 +225,11 @@ export function samplePixel(img: Px, fx: number, fy: number, radius = 4): Rgb3 {
   return n ? [r / n / 255, g / n / 255, b / n / 255] : [0.5, 0.5, 0.5];
 }
 
+/**
+ * تابع «patchToParams»: اصلاح به پارامتر.
+ * ورودی: cur: ColorParams | undefined، patch: Partial<ColorPatch>.
+ * خروجی: ColorParams.
+ */
 export const patchToParams = (cur: ColorParams | undefined, patch: Partial<ColorPatch>): ColorParams => {
   const out: ColorParams = { ...(cur ?? {}), ...patch };
   if (out.saturation === 100) delete out.saturation;
@@ -175,6 +238,9 @@ export const patchToParams = (cur: ColorParams | undefined, patch: Partial<Color
 };
 
 // ───────────── هیو در برابرِ (Hue-vs): شش نقطهٔ رنگ ⇒ همان HSLِ ثانویه
+/**
+ * ثابت «HUE_BANDS»: باندِ فام — آرایه با 6 عنصر.
+ */
 export const HUE_BANDS: { key: "red" | "yellow" | "green" | "cyan" | "blue" | "magenta"; title: string; hue: number; css: string }[] = [
   { key: "red", title: "قرمز", hue: 0, css: "#ef4444" },
   { key: "yellow", title: "زرد", hue: 60, css: "#eab308" },
@@ -183,7 +249,15 @@ export const HUE_BANDS: { key: "red" | "yellow" | "green" | "cyan" | "blue" | "m
   { key: "blue", title: "آبی", hue: 240, css: "#3b82f6" },
   { key: "magenta", title: "ارغوانی", hue: 300, css: "#d946ef" },
 ];
+
+/**
+ * نوع «HueMode»: یکی از "sat"، "hue"، "lum".
+ */
 export type HueMode = "sat" | "hue" | "lum";
+
+/**
+ * ثابت «HUE_MODES»: حالتِ فام — آرایه با 3 عنصر.
+ */
 export const HUE_MODES: { key: HueMode; title: string; field: "s" | "h" | "l"; min: number; max: number }[] = [
   { key: "sat", title: "رنگ در برابرِ اشباع (Hue vs Sat)", field: "s", min: -100, max: 100 },
   { key: "hue", title: "رنگ در برابرِ رنگ (Hue vs Hue)", field: "h", min: -180, max: 180 },

@@ -1,3 +1,13 @@
+/**
+ * پنجرهٔ همهٔ دربارهٔ یک کسب‌وکارِ یافت‌شده: امتیاز و دلیل، راه‌های تماس، نقشه، مرحله، پیگیری و
+ * یادداشت.
+ * نمادهای اصلی: default LeadPanel().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/format.ts، features/growth/components/Modal.tsx و 5 فایل دیگر.
+ * استفاده می‌شود در: features/growth/finder/pages/PipelinePage.tsx،
+ * features/growth/finder/pages/ResultsPage.tsx.
+ */
+
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -35,6 +45,12 @@ export default function LeadPanel({ leadId, missionId, onClose, onChanged }: { l
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const [dnc, setDnc] = useState(false);
 
+  /**
+   * تابع «run»: اجرای.
+   * ورودی: key: string، fn: () => Promise<unknown>، ok: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setMsg.
+   */
   const run = async (key: string, fn: () => Promise<unknown>, ok: string) => {
     setBusy(key);
     setMsg(null);

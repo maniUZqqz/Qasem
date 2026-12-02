@@ -1,3 +1,10 @@
+/**
+ * در سایت‌ساز بلوکِ «سربرگِ شخصیتِ برند» را از شخصیتِ فروشگاه پر می‌کند.
+ * نمادهای اصلی: default BrandHeroFill().
+ * وابسته به: api/client.ts، components/ui.tsx، features/brandchar/api.ts.
+ * استفاده می‌شود در: features/tools/studio/builder/Builder.tsx.
+ */
+
 import { useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -24,6 +31,11 @@ export default function BrandHeroFill({ slug, onApply }: { slug: string; onApply
       .catch(() => setStores([]));
   }, []);
 
+  /**
+   * تابع «go»: go.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setMsg.
+   */
   const go = async () => {
     if (!store) return;
     setBusy(true);

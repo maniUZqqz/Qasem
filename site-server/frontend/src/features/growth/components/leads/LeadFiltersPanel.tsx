@@ -1,3 +1,12 @@
+/**
+ * پنلِ همهٔ فیلترهای فهرستِ لید؛ هر تغییر مستقیم به نشانیِ صفحه می‌رود.
+ * نمادهای اصلی: default LeadFiltersPanel().
+ * وابسته به: components/ui.tsx، features/growth/MetaContext.tsx، features/growth/types.ts،
+ * features/growth/components/leads/FormField.tsx، features/growth/components/leads/ToggleChip.tsx و
+ * 1 فایل دیگر.
+ * استفاده می‌شود در: features/growth/pages/LeadsPage.tsx.
+ */
+
 import { Button, Input, Select } from "../../../../components/ui";
 import { useMeta } from "../../MetaContext";
 import type { TagWithCount } from "../../types";
@@ -12,6 +21,11 @@ const HAS: { key: string; label: string }[] = [
   { key: "email", label: "ایمیل دارد" },
 ];
 
+/**
+ * تابع «toggle»: تغییر وضعیت.
+ * ورودی: list: string[]، value: string.
+ * خروجی: نتیجهٔ list.filter() یا آرایه.
+ */
 const toggle = (list: string[], value: string) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
 
 /** Every filter of the lead list. Each change goes straight to the URL (the page owns the state). */

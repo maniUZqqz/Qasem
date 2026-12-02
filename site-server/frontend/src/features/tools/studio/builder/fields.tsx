@@ -1,3 +1,12 @@
+/**
+ * فرم‌سازِ تنظیماتِ بلوک‌ها از روی تعریفِ سرور (catalog.py).
+ * نمادهای اصلی: DEVICE_LABEL، Svg()، type FormEnv، ColorField()، SliderField()، FieldInput()،
+ * StyleForm().
+ * وابسته به: features/tools/studio/builder/doc.ts، features/tools/studio/builder/types.ts.
+ * استفاده می‌شود در: features/tools/studio/builder/Builder.tsx،
+ * features/tools/studio/builder/designKit.tsx، features/tools/studio/builder/panels.tsx.
+ */
+
 /** فرم‌سازِ تنظیماتِ بلوک‌ها: از روی تعریفِ سرور (catalog.py) ساخته می‌شود و واژهٔ فنی ندارد. */
 import { useState } from "react";
 
@@ -5,8 +14,17 @@ import type { Block, BlockSpec, Catalog, Device, FieldSpec, Rec } from "./doc";
 import { styleValue } from "./doc";
 import type { AssetT, ModelT, PageRow, ThemeT } from "./types";
 
+/**
+ * ثابت «DEVICE_LABEL»: برچسبِ دستگاه.
+ * کلیدها: d، t، p.
+ */
 export const DEVICE_LABEL: Record<Device, string> = { d: "رایانه", t: "تبلت", p: "گوشی" };
 
+/**
+ * کامپوننت React «Svg»: SVG.
+ * ورودی‌ها (props): body، size=.
+ * خروجی: JSX.
+ */
 export function Svg({ body, size = 18 }: { body: string; size?: number }) {
   return (
     <svg
@@ -23,6 +41,10 @@ export function Svg({ body, size = 18 }: { body: string; size?: number }) {
   );
 }
 
+/**
+ * نوع داده «FormEnv».
+ * فیلدها (7): catalog، pages، models، media، theme، hasCart، pickMedia.
+ */
 export type FormEnv = {
   catalog: Catalog;
   pages: PageRow[];
@@ -41,6 +63,11 @@ const TOKENS: { v: string; label: string; key?: keyof ThemeT["colors"] }[] = [
   { v: "t:surface", label: "زمینهٔ کارت", key: "surface" },
 ];
 
+/**
+ * کامپوننت React «ColorField»: فیلدِ رنگ.
+ * ورودی‌ها (props): label، value، onChange، theme.
+ * خروجی: JSX.
+ */
 export function ColorField({ label, value, onChange, theme }: { label: string; value: string; onChange: (v: string) => void; theme: ThemeT }) {
   const hex = value?.startsWith("#") ? value.slice(0, 7) : value?.startsWith("t:") ? (theme.colors[value.slice(2) as keyof ThemeT["colors"]] ?? "#888888") : "#888888";
   return (
@@ -71,6 +98,11 @@ export function ColorField({ label, value, onChange, theme }: { label: string; v
   );
 }
 
+/**
+ * کامپوننت React «SliderField»: فیلدِ لغزنده.
+ * ورودی‌ها (props): label، value، placeholder، min=، max=، unit، onChange، deviceTag.
+ * خروجی: JSX.
+ */
 export function SliderField({
   label,
   value,
@@ -112,6 +144,11 @@ export function SliderField({
   );
 }
 
+/**
+ * کامپوننت React «ImageField»: فیلدِ تصویر.
+ * ورودی‌ها (props): f، value، onChange، env.
+ * خروجی: JSX.
+ */
 function ImageField({ f, value, onChange, env }: { f: FieldSpec; value: string; onChange: (v: string) => void; env: FormEnv }) {
   const asset = value?.startsWith("m:") ? env.media.find((a) => a.ref === value) : null;
   const video = f.accept === "video";
@@ -140,6 +177,11 @@ function ImageField({ f, value, onChange, env }: { f: FieldSpec; value: string; 
   );
 }
 
+/**
+ * کامپوننت React «LinkField»: فیلدِ پیوند.
+ * ورودی‌ها (props): f، value، onChange، env.
+ * خروجی: JSX.
+ */
 function LinkField({ f, value, onChange, env }: { f: FieldSpec; value: string; onChange: (v: string) => void; env: FormEnv }) {
   const isPage = value?.startsWith("page:");
   const custom = !isPage;
@@ -161,6 +203,13 @@ function LinkField({ f, value, onChange, env }: { f: FieldSpec; value: string; o
   );
 }
 
+/**
+ * کامپوننت React «IconField»: فیلدِ آیکون.
+ * ورودی‌ها (props): f، value، onChange، env.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Svg.
+ * خروجی: JSX.
+ */
 function IconField({ f, value, onChange, env }: { f: FieldSpec; value: string; onChange: (v: string) => void; env: FormEnv }) {
   const [open, setOpen] = useState(false);
   return (
@@ -183,9 +232,20 @@ function IconField({ f, value, onChange, env }: { f: FieldSpec; value: string; o
   );
 }
 
+/**
+ * کامپوننت React «ItemsField»: فیلدِ آیتم.
+ * ورودی‌ها (props): f، value، onChange، env.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: FieldInput.
+ * خروجی: JSX.
+ */
 function ItemsField({ f, value, onChange, env }: { f: FieldSpec; value: Rec[]; onChange: (v: Rec[]) => void; env: FormEnv }) {
   const rows = value ?? [];
   const [open, setOpen] = useState<number | null>(null);
+  /**
+   * تابع «empty»: خالی.
+   * خروجی: مقدارِ r.
+   */
   const empty = () => {
     const r: Rec = {};
     (f.fields ?? []).forEach((x) => {
@@ -193,6 +253,11 @@ function ItemsField({ f, value, onChange, env }: { f: FieldSpec; value: Rec[]; o
     });
     return r;
   };
+  /**
+   * تابع «labelOf»: برچسب.
+   * ورودی: r: Rec، i: number.
+   * خروجی: مقدارِ a?.name یا string یا مقدارِ v.
+   */
   const labelOf = (r: Rec, i: number) => {
     const k = f.item_label ?? "";
     const v = r[k];
@@ -240,6 +305,11 @@ function ItemsField({ f, value, onChange, env }: { f: FieldSpec; value: Rec[]; o
   );
 }
 
+/**
+ * کامپوننت React «ModelField»: فیلدِ مدل.
+ * ورودی‌ها (props): f، value، block، onChange، env.
+ * خروجی: JSX.
+ */
 function ModelField({ f, value, block, onChange, env }: { f: FieldSpec; value: string; block: Block | null; onChange: (v: string, extra?: Rec) => void; env: FormEnv }) {
   return (
     <div className="nbe-field">
@@ -268,10 +338,20 @@ function ModelField({ f, value, block, onChange, env }: { f: FieldSpec; value: s
   );
 }
 
+/**
+ * کامپوننت React «FieldsField»: فیلدِ فیلد.
+ * ورودی‌ها (props): f، value، block، onChange، env.
+ * خروجی: JSX.
+ */
 function FieldsField({ f, value, block, onChange, env }: { f: FieldSpec; value: string[]; block: Block | null; onChange: (v: string[]) => void; env: FormEnv }) {
   const model = env.models.find((m) => m.ref === block?.props.model);
   if (!model) return null;
   const chosen = value?.length ? value : model.default_fields;
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: name: string.
+   * خروجی: بدون مقدار.
+   */
   const toggle = (name: string) => {
     onChange(chosen.includes(name) ? chosen.filter((x) => x !== name) : [...chosen, name]);
   };
@@ -290,6 +370,11 @@ function FieldsField({ f, value, block, onChange, env }: { f: FieldSpec; value: 
   );
 }
 
+/**
+ * کامپوننت React «SortField»: مرتب‌سازیِ فیلد.
+ * ورودی‌ها (props): f، value، block، onChange، env.
+ * خروجی: JSX.
+ */
 function SortField({ f, value, block, onChange, env }: { f: FieldSpec; value: string; block: Block | null; onChange: (v: string) => void; env: FormEnv }) {
   const model = env.models.find((m) => m.ref === block?.props.model);
   if (!model) return null;
@@ -315,6 +400,11 @@ function SortField({ f, value, block, onChange, env }: { f: FieldSpec; value: st
   );
 }
 
+/**
+ * کامپوننت React «DetailLink»: پیوندِ جزئیات.
+ * ورودی‌ها (props): f، value، block، onChange، env.
+ * خروجی: JSX.
+ */
 function DetailLink({ f, value, block, onChange, env }: { f: FieldSpec; value: string; block: Block | null; onChange: (v: string) => void; env: FormEnv }) {
   const model = env.models.find((m) => m.ref === block?.props.model);
   if (!model) return null;
@@ -335,6 +425,13 @@ function DetailLink({ f, value, block, onChange, env }: { f: FieldSpec; value: s
   );
 }
 
+/**
+ * کامپوننت React «FieldInput»: ورودیِ فیلد.
+ * ورودی‌ها (props): f، value، env، block، onChange، device.
+ * زیرکامپوننت‌ها: SliderField، ColorField، ImageField، LinkField، IconField، ItemsField، ModelField،
+ * FieldsField و 2 مورد دیگر.
+ * خروجی: JSX.
+ */
 export function FieldInput({
   f,
   value,

@@ -1,3 +1,12 @@
+/**
+ * مانیتورِ برنامه: پخشِ پیش‌نمایش (پروکسی)، لایه‌های روی تصویر و `useMediaUrls`.
+ * نمادهای اصلی: useMediaUrls()، type MonitorHandle.
+ * وابسته به: api/client.ts، hooks/perfCount.ts، components/Icon.tsx، features/content/video/api.ts،
+ * features/content/video/manual/AudioEngine.ts و 13 فایل دیگر.
+ * استفاده می‌شود در: features/content/video/manual/MusicPicker.tsx،
+ * features/content/video/manual/VideoWorkspace.tsx، features/content/video/registry/r4-source.tsx.
+ */
+
 import { forwardRef, memo, ReactNode, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 
 import { createPortal } from "react-dom";
@@ -63,6 +72,10 @@ export function useMediaUrls(media: Record<string, MediaItem>, refs: string[]): 
   return urls;
 }
 
+/**
+ * نوع داده «MonitorHandle».
+ * فیلدها (4): getFrame، getCanvas، invalidate، subscribeFrame.
+ */
 export type MonitorHandle = {
   /** ``maxSide``: برای اسکوپ‌ها (فریمِ کوچک‌شده)؛ بدونِ آن فریمِ کامل (قطره‌چکان) */
   getFrame: (maxSide?: number) => ImageData | null;
@@ -72,6 +85,11 @@ export type MonitorHandle = {
   subscribeFrame: (fn: () => void) => () => void;
 };
 
+/**
+ * ورودی‌های (props) کامپوننت «NEAR_BEFORE».
+ * فیلدها (30): project، media، playing، rate، selection، looks، compare، engine، duckSpans، luts?،
+ * matteMeta?، pickOverlay? و 18 مورد دیگر.
+ */
 type Props = {
   project: Project;
   media: Record<string, MediaItem>;
@@ -132,6 +150,12 @@ const Monitor = memo(forwardRef<MonitorHandle, Props>(function Monitor(props, re
   const [safeKey, setSafeKey] = useState<string>(() => readSafeZone());
   const zones = useMemo(() => safeZonesOf(props.safeZones), [props.safeZones]);
   const safeShown = safeKey === SAFE_OFF || safeKey === SAFE_GENERAL || zoneByKey(zones, safeKey) ? safeKey : SAFE_OFF;
+  /**
+   * تابع «pickZone»: انتخابِ ناحیه.
+   * ورودی: k: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSafeKey.
+   */
   const pickZone = (k: string) => {
     setSafeKey(k);
     writeSafeZone(k);
@@ -146,6 +170,11 @@ const Monitor = memo(forwardRef<MonitorHandle, Props>(function Monitor(props, re
   latest.current = { project, flat, time, playing, rate, looks, compare, engine, duckSpans, luts, matteMeta, onFrame: onFrameProp };
   /** هر بار که یک فریمِ پخش کشیده شد، مشترک‌ها (مثلاً «برشِ قاب») خبردار می‌شوند ⇒ حلقهٔ rAFِ جداگانه لازم نیست */
   const frameSubs = useRef(new Set<() => void>());
+  /**
+   * تابعِ پایدار (useCallback) «subscribeFrame»: اشتراک درِ فریم.
+   * ورودی: fn: () => void.
+   * وابسته به: [].
+   */
   const subscribeFrame = useCallback((fn: () => void) => {
     frameSubs.current.add(fn);
     return () => {
@@ -235,6 +264,12 @@ const Monitor = memo(forwardRef<MonitorHandle, Props>(function Monitor(props, re
   }, [applySize]);
 
   // ───────── منبع‌ها (element ِ هر کلیپ)
+  /**
+   * تابعِ پایدار (useCallback) «releaseElement»: release element.
+   * ورودی: id: string.
+   * خروجی: بدون مقدار.
+   * وابسته به: [].
+   */
   const releaseElement = useCallback((id: string) => {
     const e = elements.current.get(id);
     if (!e) return;
@@ -247,6 +282,13 @@ const Monitor = memo(forwardRef<MonitorHandle, Props>(function Monitor(props, re
     elements.current.delete(id);
   }, []);
 
+  /**
+   * تابعِ پایدار (useCallback) «ensureElement»: اطمینان ازِ element.
+   * ورودی: clip: MediaClip، track: { muted: boolean }.
+   * خروجی: HTMLVideoElement | HTMLAudioElement | HTMLImageEl….
+   * اثر جانبی: ثبت شنونده (addEventListener)؛ دسترسی به DOM.
+   * وابسته به: [releaseElement].
+   */
   const ensureElement = useCallback((clip: MediaClip, track: { muted: boolean }): HTMLVideoElement | HTMLAudioElement | HTMLImageElement | null => {
     const url = urlsRef.current[clip.ref];
     if (!url) return null;
@@ -354,6 +396,12 @@ const Monitor = memo(forwardRef<MonitorHandle, Props>(function Monitor(props, re
     return sources;
   }, [ensureElement, releaseElement]);
 
+  /**
+   * تابعِ پایدار (useCallback) «draw»: رسم.
+   * ورودی: t: number، isPlaying: boolean، r: number.
+   * خروجی: بدون مقدار.
+   * وابسته به: [syncMedia, adapt].
+   */
   const draw = useCallback((t: number, isPlaying: boolean, r: number) => {
     const comp = compositor.current;
     if (!comp) return;
@@ -367,6 +415,12 @@ const Monitor = memo(forwardRef<MonitorHandle, Props>(function Monitor(props, re
     if (frameSubs.current.size) frameSubs.current.forEach((f) => f());
   }, [syncMedia, adapt]);
 
+  /**
+   * تابعِ پایدار (useCallback) «requestRender»: request رندر.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setFrameVersion؛ زمان‌بندی (requestAnimationFrame).
+   * وابسته به: [draw].
+   */
   const requestRender = useCallback(() => {
     if (latest.current.playing || rafRender.current) return;
     rafRender.current = requestAnimationFrame(() => {
@@ -421,6 +475,12 @@ const Monitor = memo(forwardRef<MonitorHandle, Props>(function Monitor(props, re
     let last = performance.now();
     let sent = 0;
     let t = timeRef.current;
+    /**
+     * تابع «tick»: تیک.
+     * ورودی: now: number.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: زمان‌بندی (requestAnimationFrame).
+     */
     const tick = (now: number) => {
       const dt = Math.min(0.25, (now - last) / 1000);
       last = now;
@@ -479,6 +539,13 @@ const Monitor = memo(forwardRef<MonitorHandle, Props>(function Monitor(props, re
   const [cropLocal, setCropLocal] = useState(false);
   const wantCrop = props.cropMode ?? cropLocal;
   const crop = wantCrop && cropOk;
+  /**
+   * تابعِ پایدار (useCallback) «setCrop»: تنظیمِ برش.
+   * ورودی: on: boolean.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setCropLocal.
+   * وابسته به: [props.onCropMode].
+   */
   const setCrop = useCallback((on: boolean) => {
     if (props.onCropMode) props.onCropMode(on);
     else setCropLocal(on);
@@ -509,6 +576,13 @@ const Monitor = memo(forwardRef<MonitorHandle, Props>(function Monitor(props, re
 
   const drag = useRef<null | { mode: "move" | "scale" | "rot"; sx: number; sy: number; c0: AnyClip; cx: number; cy: number; d0: number; a0: number }>(null);
 
+  /**
+   * تابع «patchFor»: for اصلاح.
+   * ورودی: c: AnyClip، mode: "move" | "scale" | "rot"، x: number، y: number، st: NonNullable<typeof
+   * drag.current>.
+   * خروجی: Partial<MediaClip> | Partial<TextClip>.
+   * اثر جانبی: تغییر state: setKey.
+   */
   const patchFor = (c: AnyClip, mode: "move" | "scale" | "rot", x: number, y: number, st: NonNullable<typeof drag.current>): Partial<MediaClip> | Partial<TextClip> => {
     const rel = time - c.at;
     if (c.type === "text") {
@@ -544,6 +618,11 @@ const Monitor = memo(forwardRef<MonitorHandle, Props>(function Monitor(props, re
     return kf.rot?.length ? { kf: { ...kf, rot: setKey(kf.rot, rel, a, "rot") } } : { rot: a };
   };
 
+  /**
+   * تابع «begin»: begin.
+   * ورودی: e: React.PointerEvent، mode: "move" | "scale" | "rot".
+   * خروجی: بدون مقدار.
+   */
   const begin = (e: React.PointerEvent, mode: "move" | "scale" | "rot") => {
     if (!gizmo) return;
     e.stopPropagation();
@@ -553,12 +632,22 @@ const Monitor = memo(forwardRef<MonitorHandle, Props>(function Monitor(props, re
     drag.current = { mode, sx: x, sy: y, c0: gizmo.clip, cx: gizmo.cx, cy: gizmo.cy, d0: Math.hypot(x - gizmo.cx, y - gizmo.cy), a0: 0 };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
+  /**
+   * تابع «move»: جابه‌جایی.
+   * ورودی: e: React.PointerEvent.
+   * خروجی: بدون مقدار.
+   */
   const move = (e: React.PointerEvent) => {
     const st = drag.current;
     if (!st) return;
     const box = holder.current!.getBoundingClientRect();
     onGizmo(st.c0.id, patchFor(st.c0, st.mode, e.clientX - box.left, e.clientY - box.top, st), false);
   };
+  /**
+   * تابع «end»: پایان.
+   * ورودی: e: React.PointerEvent.
+   * خروجی: بدون مقدار.
+   */
   const end = (e: React.PointerEvent) => {
     const st = drag.current;
     if (!st) return;

@@ -1,3 +1,12 @@
+/**
+ * ویرایش با متنِ گفتار (`TranscriptPanel`) و مسیرِ حرکت (`MotionPathPanel`).
+ * نمادهای اصلی: TranscriptPanel()، MotionPathPanel().
+ * وابسته به: components/ui.tsx، features/content/video/manual/keyframes.ts،
+ * features/content/video/manual/model.ts، features/content/video/manual/r5ops.ts،
+ * features/content/video/registry/types.ts.
+ * استفاده می‌شود در: features/content/video/registry/r4-panels.tsx.
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { fa } from "../../../../components/ui";
@@ -23,10 +32,21 @@ export function TranscriptPanel({ api }: PanelProps) {
       </div>
     );
   }
+  /**
+   * تابع «pick»: انتخاب.
+   * ورودی: i: number، shift: boolean.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setB، setA.
+   */
   const pick = (i: number, shift: boolean) => {
     if (shift && a !== null) setB(i);
     else { setA(i); setB(i); }
   };
+  /**
+   * تابع «cut»: برش.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setA، setB.
+   */
   const cut = () => {
     if (a === null || b === null) return;
     const r = deleteWordRange(api.project, words, a, b, true);
@@ -35,6 +55,10 @@ export function TranscriptPanel({ api }: PanelProps) {
     api.notice(`${fa(Math.round(r.seconds * 10) / 10)} ثانیه از ویدیو بریده شد و جا بسته شد (برگشت: Ctrl+Z).`);
     setA(null); setB(null);
   };
+  /**
+   * تابع «cutPauses»: pauses برش.
+   * خروجی: بدون مقدار.
+   */
   const cutPauses = () => {
     if (!pauses.length) return;
     api.apply("حذفِ مکث‌های بین کلمه‌ها", (p) => [...pauses].sort((x, y) => y.a - x.a).reduce((q, r) => liftRange(q, r.a, r.b, true), p));
@@ -77,16 +101,46 @@ export function MotionPathPanel({ api }: PanelProps) {
   if (!c) return <p className="ws-hint" data-testid="mp-empty">اول یک ویدیو یا عکس را روی تایم‌لاین انتخاب کنید.</p>;
   const pts = motionPoints(c);
   const cx = c.x + c.width / 2, cy = c.y + c.height / 2;
+  /**
+   * تابع «X»: x.
+   * ورودی: px: number.
+   * خروجی: number.
+   */
   const X = (px: number) => (cx + px) * W;
+  /**
+   * تابع «Y»: y.
+   * ورودی: py: number.
+   * خروجی: number.
+   */
   const Y = (py: number) => (cy + py) * H;
+  /**
+   * تابع «local»: local.
+   * ورودی: e: React.PointerEvent | React.MouseE….
+   * خروجی: شیء {u, v}.
+   */
   const local = (e: React.PointerEvent | React.MouseEvent) => {
     const r = box.current!.getBoundingClientRect();
     return { u: (e.clientX - r.left) / r.width, v: (e.clientY - r.top) / r.height };
   };
   const rangePx = KF_RANGE.px, rangePy = KF_RANGE.py;
+  /**
+   * تابع «clampPx»: محدودسازیِ پیکسل.
+   * ورودی: v: number.
+   * خروجی: نتیجهٔ Math.max().
+   */
   const clampPx = (v: number) => Math.max(rangePx[0], Math.min(rangePx[1], v));
+  /**
+   * تابع «clampPy»: محدودسازیِ py.
+   * ورودی: v: number.
+   * خروجی: نتیجهٔ Math.max().
+   */
   const clampPy = (v: number) => Math.max(rangePy[0], Math.min(rangePy[1], v));
   const rel = Math.max(0, api.time - c.at);
+  /**
+   * تابع «write»: نوشتن.
+   * ورودی: kf: MediaClip["kf"]، live: boolean، label = "مسیرِ حرکت".
+   * خروجی: بدون مقدار.
+   */
   const write = (kf: MediaClip["kf"], live: boolean, label = "مسیرِ حرکت") => {
     if (live) api.live((p) => updateClip(p, c.id, { kf }));
     else api.apply(label, (p) => updateClip(p, c.id, { kf }));

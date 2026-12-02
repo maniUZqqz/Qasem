@@ -1,3 +1,11 @@
+/**
+ * کارتِ «مدل‌های صدا» برای هر نودِ پردازش: روشن/خاموش، تست، نصب/دانلودِ مدل‌ها بی‌خط‌فرمان.
+ * نمادهای اصلی: default NodeAudioCard()، NodeAudioSection().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx،
+ * features/tools/compute/DownloadWhen.tsx، features/tools/compute/schedule.ts و 1 فایل دیگر.
+ * استفاده می‌شود در: features/tools/compute/index.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -71,11 +79,22 @@ type CardData = {
 
 const VERDICT_TONE = { light: "ok", medium: "warn", heavy: "bad" } as const;
 
+/**
+ * تابع «gbText»: متنِ گیگابایت.
+ * ورودی: mb: number | null | undefined.
+ * خروجی: string.
+ */
 function gbText(mb: number | null | undefined) {
   if (!mb) return "—";
   return mb >= 1024 ? `${fa((mb / 1024).toFixed(1))} گیگ` : `${fa(Math.round(mb))} مگ`;
 }
 
+/**
+ * کامپوننت React «TestLine»: خطِ آزمون.
+ * ورودی‌ها (props): t.
+ * زیرکامپوننت‌ها: Spinner، Badge.
+ * خروجی: JSX.
+ */
 function TestLine({ t }: { t: Test }) {
   const r = t.result || {};
   if (t.status === "QUEUED" || t.status === "RUNNING") {
@@ -102,6 +121,15 @@ function TestLine({ t }: { t: Test }) {
   );
 }
 
+/**
+ * کامپوننت React «NodeAudioCard»: کارتِ صدای نود.
+ * ورودی‌ها (props): nodeId.
+ * هوک‌ها: useState×5، useCallback×1، useEffect×2؛ هوک‌های دیگر: useAuthAudio.
+ * زیرکامپوننت‌ها: Card، SectionTitle، ErrorBox، Spinner، Icon، Badge، Alert، Meter و 3 مورد دیگر.
+ * اثر جانبی: فراخوانی GET (نشانی پویا)، PATCH (نشانی پویا)، POST {…}test/ و 1 مورد دیگر؛ زمان‌بندی
+ * (setInterval).
+ * خروجی: JSX.
+ */
 export default function NodeAudioCard({ nodeId }: { nodeId: number }) {
   const [data, setData] = useState<CardData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -112,6 +140,12 @@ export default function NodeAudioCard({ nodeId }: { nodeId: number }) {
   const [when, setWhen] = useState<WhenChoice>(DEFAULT_WHEN);
   const url = `/compute/nodes/${nodeId}/audio/`;
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET (نشانی پویا)؛ تغییر state: setData، setError.
+   * وابسته به: [url].
+   */
   const load = useCallback(async () => {
     try {
       const { data: d } = await api.get<CardData>(url);
@@ -135,6 +169,12 @@ export default function NodeAudioCard({ nodeId }: { nodeId: number }) {
     return () => window.clearInterval(id);
   }, [live, load]);
 
+  /**
+   * تابع «patch»: اصلاح.
+   * ورودی: body: Record<string, unknown>، tag: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH (نشانی پویا)؛ تغییر state: setBusy، setError، setData.
+   */
   const patch = async (body: Record<string, unknown>, tag: string) => {
     setBusy(tag);
     setError(null);
@@ -148,6 +188,12 @@ export default function NodeAudioCard({ nodeId }: { nodeId: number }) {
     }
   };
 
+  /**
+   * تابع «test»: آزمون.
+   * ورودی: model: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST {…}test/؛ تغییر state: setBusy، setError.
+   */
   const test = async (model: string) => {
     setBusy(`test-${model}`);
     setError(null);
@@ -161,6 +207,13 @@ export default function NodeAudioCard({ nodeId }: { nodeId: number }) {
     }
   };
 
+  /**
+   * تابع «download»: دانلود.
+   * ورودی: packages: string[].
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/nodes/{…}/models/download/؛ تغییر state: setError، setBusy،
+   * setData.
+   */
   const download = async (packages: string[]) => {
     if (!whenValid(when)) {
       setError(whenError(when));
@@ -180,6 +233,12 @@ export default function NodeAudioCard({ nodeId }: { nodeId: number }) {
     }
   };
 
+  /**
+   * تابع «listen»: گوش‌دادن.
+   * ورودی: t: Test.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setSrc، setError.
+   */
   const listen = async (t: Test) => {
     if (!t.audio) return;
     try {

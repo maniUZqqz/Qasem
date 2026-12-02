@@ -1,3 +1,6 @@
+# NMarketing — celery beat: زمان‌بندِ کارهای دوره‌ای (برنامهٔ زمان‌بندی در data/celerybeat-schedule).
+# فقط یک نمونه باید اجرا شود؛ کارها را به صف‌های nm-celery و nm-celery-node می‌دهد.
+# نصب: deploy/nm/install.sh. مدیریت: deploy/nm/nm.sh restart|logs beat.
 [Unit]
 Description=NMarketing (UpMarket) celery beat
 After=network.target redis-server.service

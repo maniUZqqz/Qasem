@@ -1,3 +1,11 @@
+/**
+ * اجرای آزمایشی: دقیقاً چه چیزی به فرم POST می‌شود (نام، مقدار، منبعِ مقدار).
+ * نمادهای اصلی: DryRunTable()، PlanFacts()، AttemptBox().
+ * وابسته به: components/ui.tsx، features/growth/format.ts، features/growth/outreach/labels.ts،
+ * features/growth/outreach/types.ts، features/growth/components/outreach/shared.tsx.
+ * استفاده می‌شود در: features/growth/components/outreach/ReviewDialog.tsx.
+ */
+
 import { Alert, Badge, Table, fa } from "../../../../components/ui";
 import { faDateTime } from "../../format";
 import { GUESS_LABEL, SOURCE_LABEL } from "../../outreach/labels";

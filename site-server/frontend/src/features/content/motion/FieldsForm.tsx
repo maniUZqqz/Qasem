@@ -1,3 +1,10 @@
+/**
+ * فرمِ فیلدهای قطعه‌های موشن با نامِ فارسیِ فیلدها و انتخابگرِ تصویر.
+ * نمادهای اصلی: FIELD_LABELS، ENUM_FA، refLabel()، ImagePicker()، default FieldsForm().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/content/motion/api.ts.
+ * استفاده می‌شود در: features/content/motion/ScenePlan.tsx.
+ */
+
 import { useRef } from "react";
 
 import Icon from "../../../components/Icon";
@@ -40,6 +47,13 @@ export function refLabel(ref: string): string {
   return ref;
 }
 
+/**
+ * کامپوننت React «ImagePicker»: انتخابگرِ تصویر.
+ * ورودی‌ها (props): value، sources، onPick، onUpload.
+ * هوک‌ها: useRef×1.
+ * زیرکامپوننت‌ها: Select، Button، Icon.
+ * خروجی: JSX.
+ */
 export function ImagePicker({ value, sources, onPick, onUpload }: { value: string; sources: Source[]; onPick: (ref: string) => void; onUpload?: (f: File) => void }) {
   const file = useRef<HTMLInputElement>(null);
   const current = sources.find((s) => s.ref === value);
@@ -74,6 +88,12 @@ export function ImagePicker({ value, sources, onPick, onUpload }: { value: strin
 type Rec = Record<string, unknown>;
 type Ctx = { lib: Library; sources: Source[]; onUpload?: (f: File) => void };
 
+/**
+ * کامپوننت React «Leaf»: leaf.
+ * ورودی‌ها (props): name، spec، value، onChange، ctx.
+ * زیرکامپوننت‌ها: Field، Select، ImagePicker، TextArea، Input.
+ * خروجی: JSX.
+ */
 function Leaf({ name, spec, value, onChange, ctx }: { name: string; spec: FieldSpec; value: unknown; onChange: (v: unknown) => void; ctx: Ctx }) {
   const label = FIELD_LABELS[name] || name;
   if (spec.kind === "bool")
@@ -135,10 +155,21 @@ function Leaf({ name, spec, value, onChange, ctx }: { name: string; spec: FieldS
   );
 }
 
+/**
+ * کامپوننت React «Rows»: ردیف.
+ * ورودی‌ها (props): name، spec، value، onChange، ctx.
+ * زیرکامپوننت‌ها: Leaf، Button، Icon.
+ * خروجی: JSX.
+ */
 function Rows({ name, spec, value, onChange, ctx }: { name: string; spec: FieldSpec; value: unknown; onChange: (v: unknown) => void; ctx: Ctx }) {
   const rows = (Array.isArray(value) ? (value as Rec[]) : []) as Rec[];
   const fields = spec.fields ?? {};
   const max = spec.max_items ?? 6;
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: i: number، k: string، v: unknown.
+   * خروجی: نتیجهٔ onChange().
+   */
   const set = (i: number, k: string, v: unknown) => onChange(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   const first = Object.keys(fields)[0];
   return (
@@ -170,6 +201,11 @@ function Rows({ name, spec, value, onChange, ctx }: { name: string; spec: FieldS
 /** فرمِ یک قطعه از روی شمای فیلدهایش؛ هر قطعه‌ای که به کتابخانه اضافه شود خودکار فرم دارد. */
 export default function FieldsForm({ fields, value, onChange, lib, sources, onUpload }: { fields: Record<string, FieldSpec>; value: Rec; onChange: (v: Rec) => void; lib: Library; sources: Source[]; onUpload?: (f: File) => void }) {
   const ctx: Ctx = { lib, sources, onUpload };
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: k: string، v: unknown.
+   * خروجی: بدون مقدار.
+   */
   const set = (k: string, v: unknown) => {
     const next = { ...value };
     if (v === undefined) delete next[k];

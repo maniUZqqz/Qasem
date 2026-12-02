@@ -1,3 +1,12 @@
+/**
+ * مسیرهای `/growth/…` (هر صفحه پشتِ `PageGate` با کلیدِ registry).
+ * نمادهای اصلی: default GrowthRoutes().
+ * وابسته به: features/panel/FlagsContext.tsx، features/growth/GrowthLayout.tsx،
+ * features/growth/pages/CampaignPage.tsx، features/growth/pages/ChannelsPage.tsx،
+ * features/growth/pages/DashboardPage.tsx و 9 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import { PageGate } from "../panel/FlagsContext";

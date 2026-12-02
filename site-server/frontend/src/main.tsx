@@ -1,3 +1,9 @@
+/**
+ * نقطهٔ ورودِ پنل: React را روی عنصرِ #root سوار می‌کند و `App` را رندر می‌کند.
+ * وابسته به: App.tsx، ./index.css.
+ * نقطهٔ ورودِ Vite (index.html ⇐ main.tsx).
+ */
+
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 

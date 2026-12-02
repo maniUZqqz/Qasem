@@ -1,4 +1,12 @@
 /**
+ * واژه‌های رابط (ناوبری، دکمه‌ها، فوتر) در دو زبان (`dict`).
+ * نمادهای اصلی: dict().
+ * وابسته به: lib/i18n.ts.
+ * استفاده می‌شود در: app/[locale]/about/page.tsx، app/[locale]/case-studies/[slug]/page.tsx،
+ * app/[locale]/case-studies/page.tsx، app/[locale]/compare/[slug]/page.tsx و 20 فایل دیگر.
+ */
+
+/**
  * UI strings — the words that are not page content.
  *
  * Navigation, buttons, labels, the footer. Page *content* lives with its own
@@ -171,6 +179,11 @@ const en: Dict = {
 
 const DICTS: Record<Locale, Dict> = { fa, en };
 
+/**
+ * تابع «dict»: dict.
+ * ورودی: locale: Locale.
+ * خروجی: Dict.
+ */
 export function dict(locale: Locale): Dict {
   return DICTS[locale];
 }

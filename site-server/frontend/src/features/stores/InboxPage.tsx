@@ -1,3 +1,11 @@
+/**
+ * صندوقِ پیامِ قدیمیِ فروشگاه (قبل از صندوقِ یکپارچه) با تلاشِ دوباره برای پیام‌های بی‌پاسخ.
+ * نمادهای اصلی: default InboxPage().
+ * وابسته به: features/brandchar/AgentVoice.tsx، api/client.ts، components/Icon.tsx،
+ * components/ui.tsx.
+ * از بیرونِ گرافِ import بارگذاری می‌شود (مثلاً مسیر، تست یا اسکریپت).
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { AgentAvatar, AgentVoiceBanner, useBrandAgent } from "../brandchar/AgentVoice";
@@ -91,6 +99,12 @@ export default function InboxPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/inbox/{…}؛ تغییر state: setInbox، setError.
+   * وابسته به: [id, filter].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get(`/stores/${id}/inbox/${filter}`);
@@ -151,6 +165,12 @@ export default function InboxPage() {
     }
   }
 
+  /**
+   * تابع «take»: برداشتن.
+   * ورودی: conversation: Conversation.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/inbox/{…}/assign/؛ تغییر state: setError.
+   */
   async function take(conversation: Conversation) {
     setError(null);
     try {
@@ -161,6 +181,12 @@ export default function InboxPage() {
     }
   }
 
+  /**
+   * تابع «send»: ارسال.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/inbox/{…}/reply/؛ تغییر state: setBusy، setError، setNotice،
+   * setReply.
+   */
   async function send() {
     if (!selected || !reply.trim()) return;
     setBusy(true);

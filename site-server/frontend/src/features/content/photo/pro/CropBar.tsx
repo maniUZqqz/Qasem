@@ -1,9 +1,23 @@
+/**
+ * نوارِ برش: اندازهٔ پیکسلیِ عکسِ چرخیده/صاف‌شده و نسبتِ برش.
+ * نمادهای اصلی: default CropBar().
+ * وابسته به: components/ui.tsx، features/content/photo/manual/model.ts،
+ * features/content/photo/pro/cropMath.ts، features/content/photo/pro/panelTypes.ts،
+ * features/content/photo/pro/types.ts.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { fa } from "../../../../components/ui";
 import { ASPECTS, FULL } from "../manual/model";
 import { resizeCrop } from "./cropMath";
 import type { Hist } from "./panelTypes";
 import type { ProState } from "./types";
 
+/**
+ * ورودی‌های (props) کامپوننت «CropBar».
+ * فیلدها (16): state، hist، Wt، Ht، aspectKey، aspectRatio، chooseAspect، flipAspect، setFlipAspect،
+ * storeFrameOn، toggleStoreFrame، rotate و 4 مورد دیگر.
+ */
 type Props = {
   state: ProState;
   hist: Hist;
@@ -30,10 +44,20 @@ export default function CropBar(p: Props) {
   const cw = Math.round(state.crop.w * Wt);
   const ch = Math.round(state.crop.h * Ht);
   const locked = p.aspectKey !== "free" && !!p.aspectRatio;
+  /**
+   * تابع «setSize»: تنظیمِ اندازه.
+   * ورودی: w: number | null، h: number | null.
+   * خروجی: بدون مقدار.
+   */
   const setSize = (w: number | null, h: number | null) => {
     const next = resizeCrop(state.crop, Wt, Ht, w, h, locked ? p.aspectRatio : null);
     hist.apply("اندازهٔ برش", (s) => ({ ...s, crop: next }));
   };
+  /**
+   * تابع «num»: عدد.
+   * ورودی: v: string.
+   * خروجی: مقدارِ NaN یا نتیجهٔ Number().
+   */
   const num = (v: string) => (v.trim() === "" ? NaN : Number(v.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))));
   const isFull = state.crop.x <= 0.0005 && state.crop.y <= 0.0005 && state.crop.w >= 0.9995 && state.crop.h >= 0.9995;
   return (

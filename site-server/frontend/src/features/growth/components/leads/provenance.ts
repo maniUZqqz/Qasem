@@ -1,3 +1,11 @@
+/**
+ * تجزیهٔ منشأ (`manual`/`csv:…`/`extract:…`) به متنِ قابل‌نمایش.
+ * نمادهای اصلی: parseRef()، provenanceLabel()، contactSourceText().
+ * وابسته به: features/growth/format.ts، features/growth/types.ts.
+ * استفاده می‌شود در: features/growth/components/leads/ContactsTab.tsx،
+ * features/growth/components/leads/InfoTab.tsx.
+ */
+
 import { faDateTime, sourceText } from "../../format";
 import type { Provenance, SourceInfo } from "../../types";
 
@@ -34,6 +42,11 @@ export function provenanceLabel(prov: Provenance | undefined, field: string): { 
   return { text: sourceText(parseRef(entry.source)), title: `ثبت‌شده در ${faDateTime(entry.at)}` };
 }
 
+/**
+ * تابع «contactSourceText»: متنِ منبعِ مخاطب.
+ * ورودی: ref: string.
+ * خروجی: string.
+ */
 export function contactSourceText(ref: string): string {
   return sourceText(parseRef(ref));
 }

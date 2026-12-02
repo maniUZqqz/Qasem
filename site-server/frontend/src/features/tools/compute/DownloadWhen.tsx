@@ -1,3 +1,12 @@
+/**
+ * انتخابگرِ «زمانِ دانلود» (طبقِ تنظیمِ کلی/الان/زمان‌بندی) کنارِ هر دکمهٔ دانلود و هوکِ
+ * `useDownloadSettings`.
+ * نمادهای اصلی: useDownloadSettings()، default DownloadWhen().
+ * وابسته به: api/client.ts، components/ui.tsx، features/tools/compute/schedule.ts.
+ * استفاده می‌شود در: features/ai/AiPriorityCard.tsx، features/audio/NodeAudioCard.tsx،
+ * features/tools/compute/NodeModelsCard.tsx، features/tools/compute/OllamaModelsCard.tsx.
+ */
+
 import { useEffect, useId, useState } from "react";
 
 import { api } from "../../../api/client";
@@ -43,6 +52,13 @@ export function useDownloadSettings(enabled = true): DownloadSettings | null {
 
 export { DEFAULT_WHEN };
 
+/**
+ * کامپوننت React «DownloadWhen»: دانلودِ when.
+ * ورودی‌ها (props): value، onChange، disabled=، settings.
+ * هوک‌های دیگر: useDownloadSettings.
+ * زیرکامپوننت‌ها: Input.
+ * خروجی: JSX.
+ */
 export default function DownloadWhen({
   value,
   onChange,

@@ -1,3 +1,11 @@
+/**
+ * وضعیتِ «تدوینِ حرفه‌ای» از صف تا خروجی.
+ * نمادهای اصلی: type Render، RenderLine()، default PolishStatus().
+ * وابسته به: api/client.ts، components/ui.tsx، types.ts.
+ * استفاده می‌شود در: features/content/video/VideoModes.tsx،
+ * features/content/video/autoedit/SizesPanel.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import { api } from "../../../../api/client";
@@ -9,6 +17,13 @@ import type { Job } from "../../../../types";
 
 const TERMINAL = ["COMPLETED", "FAILED", "CANCELLED"];
 
+/**
+ * هوک React «useJob»: کار.
+ * ورودی: id: number | null.
+ * خروجی: Job | null.
+ * درونِ آن: useState، useRef، useEffect.
+ * اثر جانبی: فراخوانی GET /jobs/{…}/؛ تغییر state: setJob؛ زمان‌بندی (setTimeout).
+ */
 function useJob(id: number | null): Job | null {
   const [job, setJob] = useState<Job | null>(null);
   const timer = useRef<number | null>(null);
@@ -16,6 +31,11 @@ function useJob(id: number | null): Job | null {
     if (!id) return undefined;
     let dead = false;
     let errors = 0;
+    /**
+     * تابع «tick»: تیک.
+     * خروجی: Promise.
+     * اثر جانبی: فراخوانی GET /jobs/{…}/؛ تغییر state: setJob؛ زمان‌بندی (setTimeout).
+     */
     const tick = async () => {
       try {
         const { data } = await api.get<Job>(`/jobs/${id}/`);
@@ -37,13 +57,30 @@ function useJob(id: number | null): Job | null {
   return job;
 }
 
+/**
+ * نوع داده «Render».
+ * فیلدها (4): size، title، project_id، job_id.
+ */
 export type Render = { size: string; title: string; project_id: number; job_id: number };
 type Delivered = { project_id?: number; renders?: Render[]; skipped?: { title?: string; reason?: string }[] | string };
 type Output = { output?: string; srt_url?: string; where?: string; audio_qc?: { clean?: boolean; problems?: string[]; lufs?: number } };
 
 const STATE_TONE: Record<string, "ok" | "bad" | "warn" | "info"> = { COMPLETED: "ok", FAILED: "bad", CANCELLED: "warn" };
+
+/**
+ * تابع «stateText»: متنِ وضعیت.
+ * ورودی: j: Job | null.
+ * خروجی: string یا مقدارِ j.state_label یا مقدارِ j.current_step_label.
+ */
 const stateText = (j: Job | null) => (!j ? "…" : j.state_label || j.current_step_label || j.state);
 
+/**
+ * کامپوننت React «RenderLine»: رندرِ خط.
+ * ورودی‌ها (props): render.
+ * هوک‌های دیگر: useJob.
+ * زیرکامپوننت‌ها: Badge، Spinner.
+ * خروجی: JSX.
+ */
 export function RenderLine({ render }: { render: Render }) {
   const job = useJob(render.job_id);
   const out = (job?.result ?? {}) as Output;
@@ -72,6 +109,12 @@ export function RenderLine({ render }: { render: Render }) {
   );
 }
 
+/**
+ * کامپوننت React «Renders»: renders.
+ * ورودی‌ها (props): delivered.
+ * زیرکامپوننت‌ها: RenderLine.
+ * خروجی: JSX.
+ */
 function Renders({ delivered }: { delivered: Delivered }) {
   const renders = delivered.renders ?? [];
   const skipped = Array.isArray(delivered.skipped) ? delivered.skipped : [];
@@ -84,6 +127,13 @@ function Renders({ delivered }: { delivered: Delivered }) {
   );
 }
 
+/**
+ * کامپوننت React «PolishStatus»: polish وضعیت.
+ * ورودی‌ها (props): jobId.
+ * هوک‌های دیگر: useJob.
+ * زیرکامپوننت‌ها: Alert، Spinner، Renders.
+ * خروجی: JSX.
+ */
 export default function PolishStatus({ jobId }: { jobId: number }) {
   const job = useJob(jobId);
   const result = (job?.result ?? {}) as { delivered?: Delivered; waiting_node?: { job_id: number; steps: number; then_render?: boolean }; degraded?: string[] };

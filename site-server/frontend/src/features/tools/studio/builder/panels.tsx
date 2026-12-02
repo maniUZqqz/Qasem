@@ -1,3 +1,14 @@
+/**
+ * پنل‌های کناریِ ویرایشگر: کتابخانه، طرح، پوسته، منو، رسانه.
+ * نمادهای اصلی: LibraryPanel()، OutlinePanel()، ThemePanel()، MenuPanel()، MediaPanel()،
+ * VersionsPanel()، StarterGrid()، Modal().
+ * وابسته به: features/tools/studio/api.ts، features/tools/studio/builder/doc.ts،
+ * features/tools/studio/builder/fields.tsx، features/tools/studio/builder/designKit.tsx،
+ * features/tools/studio/builder/types.ts.
+ * استفاده می‌شود در: features/tools/studio/builder/Builder.tsx،
+ * features/tools/studio/builder/PublishCheck.tsx، features/tools/studio/builder/StartPage.tsx.
+ */
+
 /** پنل‌های کناریِ ویرایشگر: کتابخانهٔ بلوک، ساختارِ صفحه، پوسته، منو، رسانه، نسخه‌ها و قالب‌های شروع. */
 import { DragEvent, ReactNode, useEffect, useRef, useState } from "react";
 
@@ -9,6 +20,14 @@ import { ComponentsPanel, press, StylePicker } from "./designKit";
 import type { AssetT, MenuRow, PageRow, SectionT, StarterT, ThemeOptions, ThemeT, VersionT } from "./types";
 
 /* ─────────── کتابخانهٔ بلوک ─────────── */
+/**
+ * کامپوننت React «LibraryPanel»: پنلِ کتابخانه.
+ * ورودی‌ها (props): catalog، target، slug، theme، sections، onAdd، onDragStart، onAddC21،
+ * onAddSaved، onDragSaved و 1 مورد دیگر.
+ * هوک‌ها: useState×2.
+ * زیرکامپوننت‌ها: ComponentsPanel، Svg.
+ * خروجی: JSX.
+ */
 export function LibraryPanel({
   catalog,
   target,
@@ -110,7 +129,18 @@ export function LibraryPanel({
 }
 
 /* ─────────── ساختارِ صفحه ─────────── */
+/**
+ * کامپوننت React «OutlinePanel»: outline پنل.
+ * ورودی‌ها (props): doc، catalog، selected، onSelect.
+ * زیرکامپوننت‌ها: Svg.
+ * خروجی: JSX.
+ */
 export function OutlinePanel({ doc, catalog, selected, onSelect }: { doc: Doc; catalog: Catalog; selected: string | null; onSelect: (id: string) => void }) {
+  /**
+   * تابع «row»: ردیف.
+   * ورودی: b: Block، depth: number.
+   * خروجی: ReactNode.
+   */
   const row = (b: Block, depth: number): ReactNode => (
     <div key={b.id}>
       <button type="button" className={`nbe-outline-row ${selected === b.id ? "on" : ""}`} style={{ paddingInlineStart: 8 + depth * 14 }} onClick={() => onSelect(b.id)}>
@@ -128,12 +158,23 @@ export function OutlinePanel({ doc, catalog, selected, onSelect }: { doc: Doc; c
   );
 }
 
+/**
+ * تابع «previewOf»: پیش‌نمایشِ .
+ * ورودی: b: Block.
+ * خروجی: string.
+ */
 function previewOf(b: Block): string {
   const v = b.props?.text ?? b.props?.title ?? "";
   return typeof v === "string" ? v.slice(0, 22) : "";
 }
 
 /* ─────────── پوسته ─────────── */
+/**
+ * کامپوننت React «ThemePanel»: پنلِ پوسته.
+ * ورودی‌ها (props): theme، options، onChange، slug، target، doc، pageId، onStyle.
+ * زیرکامپوننت‌ها: StylePicker.
+ * خروجی: JSX.
+ */
 export function ThemePanel({
   theme,
   options,
@@ -153,6 +194,11 @@ export function ThemePanel({
   pageId?: number;
   onStyle: (t: ThemeT, d: Doc | null) => void;
 }) {
+  /**
+   * تابع «setColor»: تنظیمِ رنگ.
+   * ورودی: key: keyof ThemeT["colors"]، v: string.
+   * خروجی: بدون مقدار.
+   */
   const setColor = (key: keyof ThemeT["colors"], v: string) => {
     const colors = { ...theme.colors, [key]: v };
     if (key === "primary") colors.on_primary = readableOn(v);
@@ -249,22 +295,55 @@ export function ThemePanel({
 }
 
 /* ─────────── منو ─────────── */
+/**
+ * کامپوننت React «MenuPanel»: پنلِ منو.
+ * ورودی‌ها (props): menu، pages، onChange.
+ * هوک‌ها: useState×2، useRef×2.
+ * اثر جانبی: حذف شنونده؛ ثبت شنونده (addEventListener).
+ * خروجی: JSX.
+ */
 export function MenuPanel({ menu, pages, onChange }: { menu: MenuRow[]; pages: PageRow[]; onChange: (m: MenuRow[]) => void }) {
   const [url, setUrl] = useState("");
   const [label, setLabel] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   // تا وقتی چیزی چیده نشده، منوی فعلیِ سایت را نشان بده
   const rows: MenuRow[] = menu.length ? menu : pages.filter((p) => p.in_menu).map((p) => ({ id: `p${p.id}`, page: p.id, label: p.title }));
+  /**
+   * تابع «titleOf»: عنوان.
+   * ورودی: r: MenuRow.
+   * خروجی: مقدارِ pages.find((p) => p.id === r.… یا مقدارِ r.url یا string.
+   */
   const titleOf = (r: MenuRow) => pages.find((p) => p.id === r.page)?.title ?? r.url ?? "";
   const unused = pages.filter((p) => !rows.some((r) => r.page === p.id || r.children?.some((c) => c.page === p.id)));
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: next: MenuRow[].
+   * خروجی: نتیجهٔ onChange().
+   */
   const set = (next: MenuRow[]) => onChange(next);
+  /**
+   * تابع «setChild»: تنظیمِ child.
+   * ورودی: i: number، fn: (kids: MenuRow[]) => MenuRow[].
+   * خروجی: نتیجهٔ set().
+   */
   const setChild = (i: number, fn: (kids: MenuRow[]) => MenuRow[]) => set(rows.map((x, j) => (j === i ? { ...x, children: fn(x.children ?? []) } : x)));
+  /**
+   * تابع «startDrag»: شروعِ کشیدن.
+   * ورودی: e: React.PointerEvent، index: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: حذف شنونده؛ ثبت شنونده (addEventListener).
+   */
   const startDrag = (e: React.PointerEvent, index: number) => {
     e.preventDefault();
     const box = listRef.current;
     if (!box) return;
     (e.target as Element).setPointerCapture?.(e.pointerId);
     let cur = index;
+    /**
+     * تابع «move»: جابه‌جایی.
+     * ورودی: ev: PointerEvent.
+     * خروجی: بدون مقدار.
+     */
     const move = (ev: PointerEvent) => {
       const kids = Array.from(box.children) as HTMLElement[];
       for (let i = 0; i < kids.length; i += 1) {
@@ -280,6 +359,11 @@ export function MenuPanel({ menu, pages, onChange }: { menu: MenuRow[]; pages: P
         }
       }
     };
+    /**
+     * تابع «up»: up.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: حذف شنونده.
+     */
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
@@ -381,6 +465,15 @@ export function MenuPanel({ menu, pages, onChange }: { menu: MenuRow[]; pages: P
 }
 
 /* ─────────── رسانه ─────────── */
+/**
+ * کامپوننت React «MediaPanel»: پنلِ رسانه.
+ * ورودی‌ها (props): slug، media، setMedia، accept، onPick.
+ * هوک‌ها: useState×3، useRef×1.
+ * اثر جانبی: فراخوانی POST /studio/projects/{…}/builder/media/، DELETE
+ * /studio/projects/{…}/builder/media/{…}/، DELETE /studio/projects/{…}/builder/media/{…}/?for… و 1
+ * مورد دیگر؛ دسترسی به DOM.
+ * خروجی: JSX.
+ */
 export function MediaPanel({
   slug,
   media,
@@ -399,6 +492,13 @@ export function MediaPanel({
   const [edit, setEdit] = useState<AssetT | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const list = media.filter((a) => !accept || a.kind === accept);
+  /**
+   * تابع «upload»: آپلود.
+   * ورودی: files: FileList | File[].
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/builder/media/؛ تغییر state: setError، setBusy،
+   * setMedia.
+   */
   async function upload(files: FileList | File[]) {
     setError(null);
     let cur = media;
@@ -417,6 +517,13 @@ export function MediaPanel({
       }
     }
   }
+  /**
+   * تابع «remove»: حذف.
+   * ورودی: a: AssetT.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE /studio/projects/{…}/builder/media/{…}/، DELETE
+   * /studio/projects/{…}/builder/media/{…}/?for…؛ تغییر state: setMedia، setEdit.
+   */
   async function remove(a: AssetT) {
     if (!window.confirm(`«${a.name}» حذف شود؟`)) return;
     try {
@@ -431,11 +538,22 @@ export function MediaPanel({
     }
     setEdit(null);
   }
+  /**
+   * تابع «saveAlt»: ذخیرهٔ alt.
+   * ورودی: a: AssetT، alt: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PUT /studio/projects/{…}/builder/media/{…}/؛ تغییر state: setMedia، setEdit.
+   */
   async function saveAlt(a: AssetT, alt: string) {
     const { data } = await api.put<{ asset: AssetT }>(`/studio/projects/${slug}/builder/media/${a.id}/`, { alt });
     setMedia(media.map((x) => (x.id === a.id ? data.asset : x)));
     setEdit(null);
   }
+  /**
+   * رویدادگردان «onDrop»: رویدادِ رهاسازی.
+   * ورودی: e: DragEvent.
+   * خروجی: بدون مقدار.
+   */
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     if (e.dataTransfer.files.length) void upload(e.dataTransfer.files);
@@ -500,6 +618,11 @@ export function MediaPanel({
 /* ─────────── نسخه‌ها ─────────── */
 const VERSION_KIND: Record<string, string> = { publish: "انتشار", draft: "پیش‌نویس", external: "با هوشِ مصنوعی یا کد" };
 
+/**
+ * کامپوننت React «VersionsPanel»: پنلِ نسخه.
+ * ورودی‌ها (props): versions، onRestore.
+ * خروجی: JSX.
+ */
 export function VersionsPanel({ versions, onRestore }: { versions: VersionT[]; onRestore: (v: VersionT) => void }) {
   return (
     <div className="nbe-pane" data-testid="versions">
@@ -522,6 +645,12 @@ export function VersionsPanel({ versions, onRestore }: { versions: VersionT[]; o
 }
 
 /* ─────────── انتخابِ قالب ─────────── */
+/**
+ * کامپوننت React «StarterGrid»: starter شبکه.
+ * ورودی‌ها (props): starters، icons، onPick، busy، hasCart.
+ * زیرکامپوننت‌ها: Svg.
+ * خروجی: JSX.
+ */
 export function StarterGrid({ starters, icons, onPick, busy, hasCart }: { starters: StarterT[]; icons: Record<string, string>; onPick: (s: StarterT) => void; busy?: boolean; hasCart?: boolean }) {
   const list = starters.filter((s) => s.key !== "home_shop" || hasCart);
   return (
@@ -539,8 +668,20 @@ export function StarterGrid({ starters, icons, onPick, busy, hasCart }: { starte
   );
 }
 
+/**
+ * کامپوننت React «Modal»: modal.
+ * ورودی‌ها (props): title، onClose، children، wide.
+ * هوک‌ها: useEffect×1.
+ * اثر جانبی: ثبت شنونده (addEventListener)؛ حذف شنونده.
+ * خروجی: JSX.
+ */
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   useEffect(() => {
+    /**
+     * تابع «k»: k.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const k = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };

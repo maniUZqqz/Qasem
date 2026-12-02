@@ -1,4 +1,11 @@
 /**
+ * دادهٔ صفحه‌های مقایسه (`comparisonsFor`، `getComparison`).
+ * نمادهای اصلی: type Comparison، comparisonsFor()، getComparison()، comparisonSlugs.
+ * وابسته به: lib/i18n.ts.
+ * استفاده می‌شود در: lib/seoPages.ts.
+ */
+
+/**
  * Comparison pages.
  *
  * The spec is explicit that these must be fair and real, and must not be SEO
@@ -12,6 +19,10 @@
  */
 import type { Locale } from "./i18n";
 
+/**
+ * نوع داده «Comparison».
+ * فیلدها (11): slug، icon، other، title، lead، metaDesc، intro، rows، theirWins، ourWins، verdict.
+ */
 export type Comparison = {
   slug: string;
   icon: string;
@@ -231,12 +242,25 @@ const en: Comparison[] = [
 
 const COMPARISONS: Record<Locale, Comparison[]> = { fa, en };
 
+/**
+ * تابع «comparisonsFor»: for مقایسه.
+ * ورودی: locale: Locale.
+ * خروجی: Comparison[].
+ */
 export function comparisonsFor(locale: Locale): Comparison[] {
   return COMPARISONS[locale];
 }
 
+/**
+ * تابع «getComparison»: دریافتِ مقایسه.
+ * ورودی: slug: string، locale: Locale.
+ * خروجی: Comparison | undefined.
+ */
 export function getComparison(slug: string, locale: Locale): Comparison | undefined {
   return COMPARISONS[locale].find((c) => c.slug === slug);
 }
 
+/**
+ * ثابت «comparisonSlugs»: slug مقایسه — مقدارِ fa.map(…).
+ */
 export const comparisonSlugs = fa.map((c) => c.slug);

@@ -6,6 +6,11 @@
 
 export type Choice = { value: string; label: string };
 
+/**
+ * نوع داده «Meta».
+ * فیلدها (8): statuses، origins، contact_kinds، business_types، activity_kinds، countries، csv،
+ * limits.
+ */
 export type Meta = {
   statuses: Choice[];
   origins: Choice[];
@@ -22,12 +27,21 @@ export type Meta = {
   limits: { bulk_max_ids: number; export_max_rows: number };
 };
 
+/**
+ * نوع داده «Paged».
+ * فیلدها (4): count، next، previous، results.
+ */
 export type Paged<T> = { count: number; next: string | null; previous: string | null; results: T[] };
 
 export type FieldError = { field: string; code: string; message: string };
 
 export type Tag = { id: number; name: string; color: string };
 
+/**
+ * نوع داده «LeadRow».
+ * فیلدها (21): id، display_name، business_name، website، instagram_url، category، city، country،
+ * country_name، status، status_label، origin و 9 مورد دیگر.
+ */
 export type LeadRow = {
   id: number;
   display_name: string;
@@ -67,8 +81,16 @@ export type SourceInfo = {
   host?: string;
 };
 
+/**
+ * نوع «Provenance» = Record<string, { source: string; at: string; by: number | null }>.
+ */
 export type Provenance = Record<string, { source: string; at: string; by: number | null }>;
 
+/**
+ * نوع داده «Contact».
+ * فیلدها (12): id، kind، kind_label، value، label، is_primary، source_ref، source، source_url،
+ * evidence، confidence، created_at.
+ */
 export type Contact = {
   id: number;
   kind: string;
@@ -84,6 +106,11 @@ export type Contact = {
   created_at: string;
 };
 
+/**
+ * نوع داده «Profile».
+ * فیلدها (7): language، business_type، business_type_label، product_categories، product_names،
+ * address، provenance.
+ */
 export type Profile = {
   language: string;
   business_type: string;
@@ -94,6 +121,11 @@ export type Profile = {
   provenance: Provenance;
 };
 
+/**
+ * نوع داده «LeadSourceRow».
+ * فیلدها (9): id، provider، provider_label، source_ref، source، source_url، discovered_at، job_id،
+ * created_by.
+ */
 export type LeadSourceRow = {
   id: number;
   provider: string;
@@ -106,6 +138,10 @@ export type LeadSourceRow = {
   created_by: string;
 };
 
+/**
+ * نوع «LeadDetail» = LeadRow & { description: string; provenance: Provenance; profile: Profile;
+ * contacts: Cont….
+ */
 export type LeadDetail = LeadRow & {
   description: string;
   provenance: Provenance;
@@ -116,8 +152,17 @@ export type LeadDetail = LeadRow & {
   notes_count: number;
 };
 
+/**
+ * نوع داده «Note».
+ * فیلدها (6): id، body، author، author_name، created_at، updated_at.
+ */
 export type Note = { id: number; body: string; author: number | null; author_name: string; created_at: string; updated_at: string };
 
+/**
+ * نوع داده «Activity».
+ * فیلدها (10): id، kind، kind_label، actor، actor_name، summary، data، source_ref، source،
+ * created_at.
+ */
 export type Activity = {
   id: number;
   kind: string;
@@ -131,10 +176,17 @@ export type Activity = {
   created_at: string;
 };
 
+/**
+ * نوع «TagWithCount» = Tag & { lead_count: number }.
+ */
 export type TagWithCount = Tag & { lead_count: number };
 
 // ------------------------------------------------------------------ duplicates / merge
 
+/**
+ * نوع داده «MergePreview».
+ * فیلدها (5): fields، contacts_new، contacts_known، contacts_elsewhere، tags_new.
+ */
 export type MergePreview = {
   fields: { field: string; label: string; existing: string; incoming: string; state: "fill" | "same" | "conflict" }[];
   contacts_new: { kind: string; value: string }[];
@@ -151,8 +203,16 @@ export type DuplicateItem = {
 
 // ------------------------------------------------------------------ discovery
 
+/**
+ * نوع «ManualMode»: یکی از "website_url"، "instagram_url"، "business_name"، "manual".
+ */
 export type ManualMode = "website_url" | "instagram_url" | "business_name" | "manual";
 
+/**
+ * نوع داده «ManualInput».
+ * فیلدها (16): mode، business_name?، website?، instagram?، phone?، email?، whatsapp?، telegram?،
+ * category?، description?، country?، city? و 4 مورد دیگر.
+ */
 export type ManualInput = {
   mode: ManualMode;
   business_name?: string;
@@ -172,8 +232,17 @@ export type ManualInput = {
   resolution?: { action: "merge" | "skip"; target_lead?: number; overwrite_fields?: string[] };
 };
 
+/**
+ * نوع داده «ManualCheck».
+ * فیلدها (4): valid، errors، duplicates، similar.
+ */
 export type ManualCheck = { valid: boolean; errors: FieldError[]; duplicates: DuplicateItem[]; similar: LeadRow[] };
 
+/**
+ * نوع داده «CsvUpload».
+ * فیلدها (10): upload_id، file_name، size، encoding، delimiter، total_rows، headers، sample_rows،
+ * suggested_mapping، targets.
+ */
 export type CsvUpload = {
   upload_id: string;
   file_name: string;
@@ -187,6 +256,10 @@ export type CsvUpload = {
   targets: { key: string; label: string; multi: boolean }[];
 };
 
+/**
+ * نوع داده «CsvCheck».
+ * فیلدها (6): total_rows، valid_rows، error_rows، errors، sample، mapping.
+ */
 export type CsvCheck = {
   total_rows: number;
   valid_rows: number;
@@ -211,8 +284,16 @@ export type CsvCheck = {
   mapping: Record<string, string>;
 };
 
+/**
+ * نوع «JobStatus»: یکی از "queued"، "running"، "completed"، "failed"، "cancelled".
+ */
 export type JobStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
 
+/**
+ * نوع داده «DiscoveryJob».
+ * فیلدها (26): id، kind، kind_label، status، status_label، file_name، encoding، total_items،
+ * processed_items، progress، created_count، merged_count و 14 مورد دیگر.
+ */
 export type DiscoveryJob = {
   id: number;
   kind: string;
@@ -259,6 +340,11 @@ export type DiscoveryJob = {
   };
 };
 
+/**
+ * نوع داده «JobRow».
+ * فیلدها (10): id، row_number، status، status_label، raw، errors، matches، matched_lead_id،
+ * resolved_at، merge_preview?.
+ */
 export type JobRow = {
   id: number;
   row_number: number;
@@ -274,6 +360,11 @@ export type JobRow = {
 
 // ------------------------------------------------------------------ dashboard
 
+/**
+ * نوع داده «Dashboard».
+ * فیلدها (11): generated_at، totals، by_status، by_origin، top_cities، daily، pending_duplicates،
+ * recent_jobs، recent_activity، extra، coming_soon.
+ */
 export type Dashboard = {
   generated_at: string;
   totals: {
@@ -312,6 +403,10 @@ export type Dashboard = {
 
 // ------------------------------------------------------------------ extraction (shape fixed in docs/growth-engine/DESIGN-EXT.md)
 
+/**
+ * نوع داده «ExtractionFinding».
+ * فیلدها (7): field، value، source_url، evidence، confidence، applied، reason.
+ */
 export type ExtractionFinding = {
   field: string;
   value: string;
@@ -322,6 +417,10 @@ export type ExtractionFinding = {
   reason: string;
 };
 
+/**
+ * نوع داده «ExtractionPage».
+ * فیلدها (8): url، kind، status، outcome، outcome_label، elapsed_ms، bytes، note.
+ */
 export type ExtractionPage = {
   url: string;
   kind: string;
@@ -333,6 +432,11 @@ export type ExtractionPage = {
   note: string;
 };
 
+/**
+ * نوع داده «ExtractionRunInfo».
+ * فیلدها (13): id، job_id، status، status_label، reason، reason_label، started_at، finished_at،
+ * pages_fetched، robots_state، contacts_added، findings و 1 مورد دیگر.
+ */
 export type ExtractionRunInfo = {
   id: number;
   job_id: number | null;
@@ -349,6 +453,11 @@ export type ExtractionRunInfo = {
   pages: ExtractionPage[];
 };
 
+/**
+ * نوع داده «ExtractionJobInfo».
+ * فیلدها (18): id، status، status_label، scope، progress، total_items، processed_items، runs_done،
+ * runs_failed، runs_skipped، pages_fetched، contacts_added و 6 مورد دیگر.
+ */
 export type ExtractionJobInfo = {
   id: number;
   status: JobStatus;
@@ -372,6 +481,11 @@ export type ExtractionJobInfo = {
 
 // ------------------------------------------------------------------ extraction: the job with its runs, and the lead's runs
 
+/**
+ * نوع داده «ExtractionRunBrief».
+ * فیلدها (9): id، lead_id، lead_name، status، status_label، reason، reason_label، pages_fetched،
+ * contacts_added.
+ */
 export type ExtractionRunBrief = {
   id: number;
   lead_id: number;
@@ -384,6 +498,9 @@ export type ExtractionRunBrief = {
   contacts_added: number;
 };
 
+/**
+ * نوع «ExtractionJobDetail» = ExtractionJobInfo & { runs?: ExtractionRunBrief[] }.
+ */
 export type ExtractionJobDetail = ExtractionJobInfo & { runs?: ExtractionRunBrief[] };
 
 export type ExtractionLeadRuns = { runs: ExtractionRunInfo[] };
@@ -410,8 +527,17 @@ export type ResolveResult = { resolved: number; merged: number; skipped: number;
 
 // ------------------------------------------------------------------ automatic discovery (M3)
 
+/**
+ * نوع داده «ProviderSetting».
+ * فیلدها (5): name، label، type، default?، help?.
+ */
 export type ProviderSetting = { name: string; label: string; type: "lines" | "url" | "int" | "text"; default?: unknown; help?: string };
 
+/**
+ * نوع داده «DiscoveryProvider».
+ * فیلدها (19): key، label، description، kind، needs_key، enabled، ready، not_ready_reason،
+ * attribution، attribution_url، license_note، max_results_limit و 7 مورد دیگر.
+ */
 export type DiscoveryProvider = {
   key: string;
   label: string;
@@ -435,6 +561,10 @@ export type DiscoveryProvider = {
   daily_cap?: number;
 };
 
+/**
+ * نوع داده «SearchCheck».
+ * فیلدها (5): ok، summary، attribution، place، notes.
+ */
 export type SearchCheck = {
   ok: boolean;
   summary: string;

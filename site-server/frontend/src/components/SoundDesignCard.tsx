@@ -1,3 +1,11 @@
+/**
+ * کارتِ «طراحیِ صدا»: چه کسی روایت را خوانده، چه چیزی زیرِ هر صحنه پخش می‌شود و حکمِ کیفیتِ روایت
+ * (عالی/خوب/یک بار گوش بدهید/ضعیف).
+ * نمادهای اصلی: default SoundDesignCard().
+ * وابسته به: types.ts، components/ui.tsx.
+ * استفاده می‌شود در: features/content/VideoStudioPanel.tsx.
+ */
+
 import { SoundDesign } from "../types";
 import { Badge, fa } from "./ui";
 

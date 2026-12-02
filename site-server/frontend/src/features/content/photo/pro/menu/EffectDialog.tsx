@@ -1,3 +1,11 @@
+/**
+ * پنجرهٔ فیلتر/افکت با پارامترها و اجرا (`/photo-editor/effects/`).
+ * نمادهای اصلی: type FxParam، type FxInfo، type FxResult، default EffectDialog().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/photo/api.ts،
+ * features/content/photo/pro/types.ts، ./effects.css و 2 فایل دیگر.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { api, errorMessage } from "../../../../../api/client";
@@ -8,16 +16,37 @@ import "./effects.css";
 import { normStops } from "../gradients";
 import GradientStopsEditor from "./GradientStopsEditor";
 
+/**
+ * نوع «FxParam» = | { key: string; title: string; type: "range"; min: number; max: number; default:
+ * number;….
+ */
 export type FxParam =
   | { key: string; title: string; type: "range"; min: number; max: number; default: number; step: number; unit: string }
   | { key: string; title: string; type: "select"; options: [string, string][]; default: string }
   | { key: string; title: string; type: "color"; default: string }
   | { key: string; title: string; type: "bool"; default: boolean }
   | { key: string; title: string; type: "stops"; default: [number, string][] };
+
+/**
+ * نوع داده «FxInfo».
+ * فیلدها (8): id، group، title، kind، blend، needs_mask، note، params.
+ */
 export type FxInfo = { id: string; group: string; title: string; kind: "layer" | "photo"; blend: string; needs_mask: boolean; note: string; params: FxParam[] };
+
+/**
+ * نوع داده «FxResult».
+ * فیلدها (9): asset، effect، kind، blend، title، size، opacity، layerOnly، hideSource.
+ */
 export type FxResult = { asset: Asset; effect: string; kind: "layer" | "photo"; blend: BlendMode; title: string; size: [number, number]; opacity: number; layerOnly: boolean; hideSource: boolean };
 
 let catalogCache: FxInfo[] | null = null;
+
+/**
+ * تابع «loadCatalog»: بارگذاریِ کاتالوگ.
+ * ورودی: store: string.
+ * خروجی: Promise ⇐ Promise<FxInfo[]>.
+ * اثر جانبی: فراخوانی GET /stores/{…}/photo-editor/effects/.
+ */
 const loadCatalog = async (store: string): Promise<FxInfo[]> => {
   if (!catalogCache) catalogCache = (await api.get<{ effects: FxInfo[] }>(`/stores/${store}/photo-editor/effects/`)).data.effects;
   return catalogCache;
@@ -41,6 +70,10 @@ async function shrink(blob: Blob, side: number): Promise<Blob> {
   return await new Promise<Blob>((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("کوچک‌کردنِ تصویر نشد."))), "image/png"));
 }
 
+/**
+ * ورودی‌های (props) کامپوننت «EffectDialog».
+ * فیلدها (7): storeId، effectId، getSource، getMask، canLayerOnly، onApplied، onClose.
+ */
 type Props = {
   storeId: string;
   effectId: string;
@@ -142,6 +175,12 @@ export default function EffectDialog({ storeId, effectId, getSource, getMask, ca
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layerOnly]);
 
+  /**
+   * تابعِ پایدار (useCallback) «form»: فرم.
+   * ورودی: img: Blob، mask: Blob | null.
+   * خروجی: مقدارِ fd.
+   * وابسته به: [effectId, vals].
+   */
   const form = useCallback(
     (img: Blob, mask: Blob | null) => {
       const fd = new FormData();
@@ -193,6 +232,11 @@ export default function EffectDialog({ storeId, effectId, getSource, getMask, ca
     return () => window.clearTimeout(t);
   }, [info, small, maskSmall, form, storeId]);
 
+  /**
+   * تابع «apply»: اعمال.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/{…}/photo-editor/effects/apply/؛ تغییر state: setBusy، setErr.
+   */
   async function apply() {
     if (!info || !full) return;
     setBusy("apply");
@@ -213,6 +257,11 @@ export default function EffectDialog({ storeId, effectId, getSource, getMask, ca
 
   useEffect(() => {
     root.current?.focus();
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -223,6 +272,12 @@ export default function EffectDialog({ storeId, effectId, getSource, getMask, ca
     return () => window.removeEventListener("keydown", onKey, true);
   }, [onClose]);
 
+  /**
+   * تابع «setVal»: تنظیمِ val.
+   * ورودی: k: string، v: number | string | boolean | [numb….
+   * خروجی: نتیجهٔ setVals().
+   * اثر جانبی: تغییر state: setVals.
+   */
   const setVal = (k: string, v: number | string | boolean | [number, string][]) => setVals((o) => ({ ...o, [k]: v }));
   const shown = useMemo(() => (showBefore || !afterUrl ? beforeUrl : afterUrl), [showBefore, afterUrl, beforeUrl]);
 

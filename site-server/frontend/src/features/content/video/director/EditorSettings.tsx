@@ -1,3 +1,11 @@
+/**
+ * تنظیماتِ ویرایشگرِ ویدیو برای فروشگاه (کمکِ هوش مصنوعی و …).
+ * نمادهای اصلی: default EditorSettingsCard().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/video/director/api.ts.
+ * استفاده می‌شود در: features/content/video/director/VideoDirector.tsx،
+ * features/content/video/registry/r4-panels.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { errorMessage } from "../../../../api/client";
@@ -25,6 +33,13 @@ export default function EditorSettingsCard({ storeId, onChange }: { storeId: str
     };
   }, [storeId]);
 
+  /**
+   * تابعِ پایدار (useCallback) «save»: ذخیره.
+   * ورودی: body: Partial<Pick<EditorSettings, "ai_…، say: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setS، setSaved.
+   * وابسته به: [storeId, onChange, s].
+   */
   const save = useCallback(async (body: Partial<Pick<EditorSettings, "ai_default" | "draft_days" | "max_drafts">>, say: string) => {
     setError(null);
     const before = s;

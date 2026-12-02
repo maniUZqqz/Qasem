@@ -45,6 +45,11 @@ const METRIC_KEYS = new Set([
   "started_at", "site_errors",
 ]);
 
+/**
+ * تابع «isObj»: بررسیِ اینکه شیء برقرار است یا نه (boolean).
+ * ورودی: v: unknown.
+ * خروجی: v is Record<string, unknown>.
+ */
 function isObj(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
@@ -76,6 +81,11 @@ export function summaryLabel(key: string): string | null {
   return SUMMARY_LABELS[key] ?? null;
 }
 
+/**
+ * تابع «short»: کوتاه.
+ * ورودی: v: unknown.
+ * خروجی: string.
+ */
 function short(v: unknown): string {
   if (v === null || v === undefined) return "—";
   if (typeof v === "boolean") return v ? "true" : "false";

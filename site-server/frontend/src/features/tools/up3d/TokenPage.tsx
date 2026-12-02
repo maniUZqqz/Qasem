@@ -1,3 +1,11 @@
+/**
+ * توکنِ API ِ کاربر (برای SDK، خطِ فرمان و curl).
+ * نمادهای اصلی: default TokenPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/up3d/api.ts،
+ * features/tools/up3d/shared.tsx، features/tools/up3d/types.ts.
+ * استفاده می‌شود در: features/tools/up3d/index.tsx.
+ */
+
 import { useEffect, useState } from "react";
 
 import Icon from "../../../components/Icon";
@@ -19,6 +27,11 @@ export default function TokenPage() {
       .catch((e) => setError(errMsg(e)));
   }, []);
 
+  /**
+   * تابع «copy»: رونوشت.
+   * ورودی: text: string.
+   * خروجی: Promise.
+   */
   const copy = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);

@@ -1,3 +1,11 @@
+/**
+ * گزارشِ سازگاریِ پروژهٔ واردشده و محیطِ اجرا (وابستگی‌ها).
+ * نمادهای اصلی: default ImportReportPage().
+ * وابسته به: components/ui.tsx، features/tools/studio/api.ts، features/tools/studio/common.tsx،
+ * features/tools/studio/shell.tsx، features/tools/studio/types.ts.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -16,6 +24,12 @@ export default function ImportReportPage() {
   const [showUnsupported, setShowUnsupported] = useState(false);
   const [showLog, setShowLog] = useState<boolean | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /studio/projects/{…}/import-report/؛ تغییر state: setData، setError.
+   * وابسته به: [slug].
+   */
   const load = useCallback(async () => {
     try {
       const { data: d } = await api.get<ImportReportResp>(`/studio/projects/${slug}/import-report/`);
@@ -42,6 +56,11 @@ export default function ImportReportPage() {
   const installed = data.data.settings?.installed_apps ?? [];
   const logOpen = showLog ?? (data.deps_status === "running" || data.deps_status === "failed");
 
+  /**
+   * تابع «installDeps»: install deps.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/deps/؛ تغییر state: setBusy.
+   */
   async function installDeps() {
     setBusy(true);
     try {

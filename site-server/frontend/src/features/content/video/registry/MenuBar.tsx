@@ -1,9 +1,20 @@
+/**
+ * منوی کاملِ فارسیِ ویرایشگر (پرونده/ویرایش/کلیپ/سکانس/نشانگر/گرافیک/رنگ/صدا …).
+ * وابسته به: features/content/video/registry/keymap.ts، features/content/video/registry/types.ts،
+ * ./registry.css.
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx.
+ */
+
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { Keymap, prettyCombo } from "./keymap";
 import { FeatureDef, MENUS, MenuId, WorkspaceApi } from "./types";
 import "./registry.css";
 
+/**
+ * ورودی‌های (props) کامپوننت «MenuBarBase».
+ * فیلدها (5): features، km، getApi، run، onSearch.
+ */
 type Props = {
   features: FeatureDef[];
   km: Keymap;
@@ -37,6 +48,13 @@ function MenuBarBase({ features, km, getApi, run, onSearch }: Props) {
     return m;
   }, [features]);
 
+  /**
+   * تابعِ پایدار (useCallback) «place»: place.
+   * ورودی: id: MenuId.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPos.
+   * وابسته به: [].
+   */
   const place = useCallback((id: MenuId) => {
     const b = btns.current[id];
     if (!b) return;
@@ -52,17 +70,34 @@ function MenuBarBase({ features, km, getApi, run, onSearch }: Props) {
 
   useEffect(() => {
     if (!open) return;
+    /**
+     * تابع «away»: away.
+     * ورودی: e: PointerEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setOpen.
+     */
     const away = (e: PointerEvent) => {
       const t = e.target as Node;
       if (bar.current?.contains(t) || drop.current?.contains(t)) return;
       setOpen(null);
     };
+    /**
+     * تابع «esc»: esc.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setOpen.
+     */
     const esc = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setOpen(null);
         e.stopPropagation();
       }
     };
+    /**
+     * تابع «resize»: تغییر اندازهٔ.
+     * خروجی: نتیجهٔ setOpen().
+     * اثر جانبی: تغییر state: setOpen.
+     */
     const resize = () => setOpen(null);
     document.addEventListener("pointerdown", away, true);
     document.addEventListener("keydown", esc, true);
@@ -76,6 +111,12 @@ function MenuBarBase({ features, km, getApi, run, onSearch }: Props) {
 
   const api = open ? getApi() : null;
 
+  /**
+   * تابع «pick»: انتخاب.
+   * ورودی: f: FeatureDef، reason: string | null.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setOpen؛ زمان‌بندی (setTimeout).
+   */
   const pick = (f: FeatureDef, reason: string | null) => {
     setOpen(null);
     if (reason) {

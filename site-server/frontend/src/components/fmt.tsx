@@ -1,3 +1,10 @@
+/**
+ * قالب‌بندیِ نمایشی: تاریخ/زمانِ فارسی، موجودیِ نامحدود، متنِ غنی.
+ * نمادهای اصلی: UNLIMITED_STOCK، isUnlimitedStock()، faDateTime()، RichText().
+ * استفاده می‌شود در: features/admin/CrmPage.tsx، features/ai/MarketPanel.tsx،
+ * features/customers/ChatPage.tsx، features/marketing/MarketingPlanPage.tsx و 5 فایل دیگر.
+ */
+
 import { ReactNode } from "react";
 
 /**
@@ -15,6 +22,11 @@ import { ReactNode } from "react";
 /** Same sentinel as `apps.products.digital.UNLIMITED_STOCK`. */
 export const UNLIMITED_STOCK = 9999;
 
+/**
+ * تابع «isUnlimitedStock»: بررسیِ اینکه stock unlimited برقرار است یا نه (boolean).
+ * ورودی: quantity: number | null | undefined.
+ * خروجی: boolean.
+ */
 export function isUnlimitedStock(quantity: number | null | undefined): boolean {
   return (quantity ?? 0) >= UNLIMITED_STOCK;
 }

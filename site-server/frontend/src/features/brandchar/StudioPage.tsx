@@ -1,3 +1,11 @@
+/**
+ * استودیوی شخصیت: نسخه‌ها و ساخت/ویرایشِ ظاهرِ ماسکوتِ فروشگاه (`/stores/{id}/mascot/`).
+ * نمادهای اصلی: default StudioPage().
+ * وابسته به: api/client.ts، components/ui.tsx، components/QueuedAi.tsx،
+ * features/looks/LookPicker.tsx، features/brandchar/api.ts و 3 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -18,6 +26,14 @@ const AI_MODES = [
   { key: "look", fa: "یکی از ۱۱۶ سبکِ کتابخانه" },
 ];
 
+/**
+ * کامپوننت React «StudioPage»: صفحهٔ استودیو.
+ * بدونِ props.
+ * هوک‌ها: useState×9، useEffect×1؛ هوک‌های دیگر: useBrandChar، useNotice.
+ * زیرکامپوننت‌ها: ErrorBox، Alert، Link، Button، Section، Badge، CharPicker، Input و 4 مورد دیگر.
+ * اثر جانبی: فراخوانی GET /stores/{…}/mascot/.
+ * خروجی: JSX.
+ */
 export default function StudioPage() {
   const { id, ov, sel, select, reload } = useBrandChar();
   const [tab, setTab] = useState<Tab>("editor");
@@ -36,6 +52,12 @@ export default function StudioPage() {
     api.get<{ mascots: { id: number; name: string; role_fa: string }[] }>(`/stores/${id}/mascot/`).then((r) => setMascots(r.data.mascots ?? [])).catch(() => setMascots([]));
   }, [id]);
 
+  /**
+   * تابع «create»: ساختن.
+   * ورودی: body: Record<string, unknown>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setCreating، setTab.
+   */
   const create = async (body: Record<string, unknown>) => {
     setBusy("create");
     try {
@@ -51,6 +73,11 @@ export default function StudioPage() {
     }
   };
 
+  /**
+   * تابع «remove»: حذف.
+   * ورودی: c: Character.
+   * خروجی: Promise.
+   */
   const remove = async (c: Character) => {
     if (!window.confirm(`«${c.name}» پاک شود؟ عکس‌های ساخته‌شده در کتابخانهٔ ادیتورِ عکس می‌مانند.`)) return;
     try {
@@ -133,10 +160,23 @@ export default function StudioPage() {
 
 // ───────────────────────────── نسخه‌ها
 
+/**
+ * کامپوننت React «VersionsTab»: تبِ نسخه.
+ * ورودی‌ها (props): ch.
+ * هوک‌ها: useState×1، useCallback×1، useEffect×1؛ هوک‌های دیگر: useBrandChar، useNotice.
+ * زیرکامپوننت‌ها: Section، ErrorBox، Alert، Badge، Button.
+ * خروجی: JSX.
+ */
 function VersionsTab({ ch }: { ch: Character }) {
   const { id, reload } = useBrandChar();
   const [items, setItems] = useState<{ version: number; note: string; created_at: string; style: string }[]>([]);
   const n = useNotice();
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setItems.
+   * وابسته به: [id, ch.id].
+   */
   const load = useCallback(() => { bcApi.versions(id, ch.id).then(setItems).catch(() => setItems([])); }, [id, ch.id]);
   useEffect(load, [load, ch.version]);
   return (
@@ -163,6 +203,13 @@ function VersionsTab({ ch }: { ch: Character }) {
 
 // ───────────────────────────── خلقِ هوشمند
 
+/**
+ * کامپوننت React «AiTab»: تبِ هوش مصنوعی.
+ * ورودی‌ها (props): onChosen.
+ * هوک‌ها: useState×5؛ هوک‌های دیگر: useBrandChar، useNotice، useQueuedAi.
+ * زیرکامپوننت‌ها: ErrorBox، Alert، Section، TextArea، Button، Spinner، Badge، AiRenderPanel.
+ * خروجی: JSX.
+ */
 function AiTab({ onChosen }: { onChosen: (characterId: number, sheet: RenderItem | null, name: string) => void }) {
   const { id, ov, sel } = useBrandChar();
   const [desc, setDesc] = useState("");
@@ -178,6 +225,11 @@ function AiTab({ onChosen }: { onChosen: (characterId: number, sheet: RenderItem
     n.ok("ایده‌های هوش مصنوعی رسید؛ یکی را انتخاب کنید.");
   });
 
+  /**
+   * تابع «make»: ساختن.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setSheet، setConcept.
+   */
   const make = async () => {
     setBusy("make");
     setSheet(null);
@@ -191,6 +243,12 @@ function AiTab({ onChosen }: { onChosen: (characterId: number, sheet: RenderItem
       setBusy(null);
     }
   };
+  /**
+   * تابع «choose»: انتخاب.
+   * ورودی: idx: number، title: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setSheet.
+   */
   const choose = async (idx: number, title: string) => {
     if (!concept) return;
     setBusy(`choose${idx}`);
@@ -242,6 +300,14 @@ function AiTab({ onChosen }: { onChosen: (characterId: number, sheet: RenderItem
   );
 }
 
+/**
+ * کامپوننت React «AiRenderPanel»: پنلِ رندرِ هوش مصنوعی.
+ * بدونِ props.
+ * هوک‌ها: useState×7، useRef×1، useCallback×1، useEffect×2؛ هوک‌های دیگر: useBrandChar، useNotice.
+ * زیرکامپوننت‌ها: Section، ErrorBox، Alert، Badge، Select، Input، LookPicker، Button و 2 مورد دیگر.
+ * اثر جانبی: زمان‌بندی (setInterval).
+ * خروجی: JSX.
+ */
 function AiRenderPanel() {
   const { id, ov, sel } = useBrandChar();
   const [mode, setMode] = useState("illustrated");
@@ -255,6 +321,12 @@ function AiRenderPanel() {
   const timer = useRef<number | null>(null);
   const cid = sel?.id ?? 0;
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setJobs، setNode.
+   * وابسته به: [id, cid].
+   */
   const load = useCallback(async () => {
     if (!cid) return;
     try {
@@ -278,6 +350,11 @@ function AiRenderPanel() {
   }, [active, load]);
 
   if (!sel) return null;
+  /**
+   * تابع «start»: شروع.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy.
+   */
   const start = async () => {
     setBusy(true);
     try {

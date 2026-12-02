@@ -1,3 +1,13 @@
+/**
+ * صفحه‌بندی «۱ تا ۲۵ از ۱٬۲۴۰» با قبلی/بعدی.
+ * نمادهای اصلی: default Pagination().
+ * وابسته به: components/Icon.tsx، components/ui.tsx.
+ * استفاده می‌شود در: features/growth/components/discovery/JobReport.tsx،
+ * features/growth/components/discovery/RecentJobs.tsx،
+ * features/growth/components/leads/HistoryTab.tsx،
+ * features/growth/components/outreach/ItemsPanel.tsx و 4 فایل دیگر.
+ */
+
 import Icon from "../../../components/Icon";
 import { Button, fa } from "../../../components/ui";
 

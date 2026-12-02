@@ -1,3 +1,12 @@
+/**
+ * خروجیِ یک کارِ پردازشی در جزئیاتِ آن.
+ * نمادهای اصلی: default JobOutputs().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx،
+ * features/tools/compute/queue/model.ts.
+ * استفاده می‌شود در: features/tools/compute/queue/index.tsx،
+ * features/tools/compute/selftest/index.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import { api, errorMessage } from "../../../../api/client";
@@ -13,10 +22,20 @@ import type { QueueOutput } from "./model";
 
 const MAX_TEXT = 20000;
 
+/**
+ * تابع «apiPath»: مسیرِ API.
+ * ورودی: url: string.
+ * خروجی: string.
+ */
 function apiPath(url: string): string {
   return url.replace(/^\/api\/v1/, "");
 }
 
+/**
+ * تابع «humanSize»: اندازهٔ انسانی.
+ * ورودی: n?: number | null.
+ * خروجی: string.
+ */
 function humanSize(n?: number | null): string {
   if (!n || n <= 0) return "";
   if (n < 1024) return `${n} B`;
@@ -39,6 +58,12 @@ function readable(name: string, raw: string): string {
   return raw;
 }
 
+/**
+ * تابع «download»: دانلود.
+ * ورودی: out: QueueOutput.
+ * خروجی: Promise.
+ * اثر جانبی: فراخوانی GET (نشانی پویا)؛ ساخت blob URL؛ دسترسی به DOM؛ زمان‌بندی (setTimeout).
+ */
 async function download(out: QueueOutput) {
   const { data } = await api.get<Blob>(apiPath(out.url), { responseType: "blob" });
   const href = URL.createObjectURL(data);
@@ -51,6 +76,14 @@ async function download(out: QueueOutput) {
   window.setTimeout(() => URL.revokeObjectURL(href), 30000);
 }
 
+/**
+ * کامپوننت React «OutputView»: نمای خروجی.
+ * ورودی‌ها (props): out.
+ * هوک‌ها: useState×5، useRef×1، useEffect×1.
+ * زیرکامپوننت‌ها: Button، Icon، Spinner.
+ * اثر جانبی: فراخوانی GET (نشانی پویا)؛ ساخت blob URL.
+ * خروجی: JSX.
+ */
 function OutputView({ out }: { out: QueueOutput }) {
   const auto = out.media === "image" || out.media === "text";
   const [show, setShow] = useState(auto);
@@ -123,6 +156,12 @@ function OutputView({ out }: { out: QueueOutput }) {
   );
 }
 
+/**
+ * کامپوننت React «JobOutputs»: outputs کار.
+ * ورودی‌ها (props): outputs.
+ * زیرکامپوننت‌ها: OutputView.
+ * خروجی: JSX.
+ */
 export default function JobOutputs({ outputs }: { outputs: QueueOutput[] }) {
   return (
     <div>

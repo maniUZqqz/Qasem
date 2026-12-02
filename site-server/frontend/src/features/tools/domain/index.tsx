@@ -1,3 +1,12 @@
+/**
+ * صفحهٔ «دامنه و SSL» (فقط خواندنی، فقط کارکنان): وضعیتِ فعلی، بررسیِ DNS و گام‌های راه‌اندازی
+ * (`/panel/domain/`).
+ * نمادهای اصلی: default DomainPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/tools/domain/model.ts،
+ * features/tools/domain/parts.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../../api/client";
@@ -23,6 +32,12 @@ export default function DomainPage() {
   const [checkError, setCheckError] = useState<string | null>(null);
   const [result, setResult] = useState<CheckResult | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /panel/domain/؛ تغییر state: setLoading، setStatus، setError.
+   * وابسته به: [].
+   */
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -40,6 +55,11 @@ export default function DomainPage() {
     void load();
   }, [load]);
 
+  /**
+   * تابع «check»: بررسی.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /panel/domain/check/؛ تغییر state: setChecking، setCheckError، setResult.
+   */
   const check = async () => {
     setChecking(true);
     setCheckError(null);

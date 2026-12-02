@@ -1,3 +1,11 @@
+/**
+ * «قالب‌های پیام» برای هر کانال (بی‌نیاز از هوش مصنوعی؛ نویسندهٔ هوشمند اختیاری است).
+ * نمادهای اصلی: default TemplatesPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/components/bits.tsx، features/growth/components/Modal.tsx و 8 فایل دیگر.
+ * استفاده می‌شود در: features/growth/index.tsx.
+ */
+
 import { useState } from "react";
 
 import Icon from "../../../components/Icon";
@@ -27,11 +35,22 @@ export default function TemplatesPage() {
 
   const templates = [...asList(list.data)].sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.name.localeCompare(b.name, "fa"));
 
+  /**
+   * تابع «openEditor»: بازکردنِ ویرایشگر.
+   * ورودی: t: Template | null.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setEditing، setOpen.
+   */
   const openEditor = (t: Template | null) => {
     setEditing(t);
     setOpen(true);
   };
 
+  /**
+   * تابع «confirmDelete»: تأییدِ حذف.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setDeleting، setNotice.
+   */
   const confirmDelete = async () => {
     if (!deleting) return;
     const done = await remove.run(() => g.del(`/outreach/templates/${deleting.id}/`));
@@ -42,6 +61,12 @@ export default function TemplatesPage() {
     }
   };
 
+  /**
+   * تابع «setActive»: تنظیمِ فعال.
+   * ورودی: t: Template، active: boolean.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setNotice.
+   */
   const setActive = async (t: Template, active: boolean) => {
     const done = await toggle.run(() => g.patch<Template>(`/outreach/templates/${t.id}/`, { is_active: active }));
     if (done) {

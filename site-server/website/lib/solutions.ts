@@ -12,6 +12,10 @@
 
 import type { Locale } from "./i18n";
 
+/**
+ * نوع داده «Solution».
+ * فیلدها (9): slug، name، tagline، icon، problem، answer، features، example، workflow.
+ */
 export type Solution = {
   slug: string;
   name: string;
@@ -326,10 +330,20 @@ const en: Solution[] = [
 
 const SOLUTIONS: Record<Locale, Solution[]> = { fa, en };
 
+/**
+ * تابع «solutionsFor»: for راه‌حل.
+ * ورودی: locale: Locale.
+ * خروجی: Solution[].
+ */
 export function solutionsFor(locale: Locale): Solution[] {
   return SOLUTIONS[locale];
 }
 
+/**
+ * تابع «getSolution»: دریافتِ راه‌حل.
+ * ورودی: slug: string، locale: Locale.
+ * خروجی: Solution | undefined.
+ */
 export function getSolution(slug: string, locale: Locale): Solution | undefined {
   return SOLUTIONS[locale].find((s) => s.slug === slug);
 }

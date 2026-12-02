@@ -1,3 +1,13 @@
+/**
+ * قابِ بخشِ «صدا» (گفتار، کلونِ صدا، افکت، موسیقی، کتابخانه) و Context ِ `useAudio`؛ مدل‌های سنگین
+ * فقط روی نودِ GPU.
+ * نمادهای اصلی: type AudioCtx، useAudio()، default AudioLayout().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، types.ts،
+ * features/auth/AuthContext.tsx و 2 فایل دیگر.
+ * استفاده می‌شود در: App.tsx، features/audio/AudioPages.tsx،
+ * features/audio/pronunciation/PronunciationPage.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, NavLink, Outlet, useOutletContext, useParams } from "react-router-dom";
 
@@ -27,6 +37,11 @@ export type AudioCtx = {
   inAudioSection: true;
 };
 
+/**
+ * هوک React «useAudio»: صدا.
+ * خروجی: نتیجهٔ useOutletContext().
+ * درونِ آن: useOutletContext.
+ */
 export function useAudio() {
   return useOutletContext<AudioCtx>();
 }
@@ -40,6 +55,15 @@ const TABS: { key: string; to: string; label: string; icon: IconName; end?: bool
   { key: "audio_library", to: "library", label: "کتابخانهٔ صداها", icon: "inbox" },
 ];
 
+/**
+ * کامپوننت React «AudioLayout»: چیدمانِ صدا.
+ * بدونِ props.
+ * هوک‌ها: useState×4، useCallback×1، useEffect×1، useMemo×1؛ هوک‌های دیگر: useParams، useFlags،
+ * useAuth.
+ * زیرکامپوننت‌ها: Link، Icon، NavLink، ErrorBox، Alert، Outlet، Spinner.
+ * اثر جانبی: فراخوانی GET /stores/{…}/.
+ * خروجی: JSX.
+ */
 export default function AudioLayout() {
   const { id: storeId } = useParams<{ id: string }>();
   const { pageEnabled } = useFlags();
@@ -49,6 +73,12 @@ export default function AudioLayout() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «reloadOverview»: بارگذاری مجددِ نمای کلی.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setOverview، setError.
+   * وابسته به: [storeId].
+   */
   const reloadOverview = useCallback(async () => {
     if (!storeId) return;
     try {

@@ -1,3 +1,11 @@
+/**
+ * فهرستِ پروژه‌ها — صفحهٔ اولِ سایت‌ساز.
+ * نمادهای اصلی: default ProjectListPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/studio/api.ts،
+ * features/tools/studio/common.tsx، features/tools/studio/types.ts.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 

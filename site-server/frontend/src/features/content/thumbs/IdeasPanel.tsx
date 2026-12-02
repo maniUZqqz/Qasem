@@ -1,3 +1,11 @@
+/**
+ * پنلِ «ایده» تامنیل‌ساز: عنوانِ قلاب‌دار + مفهومِ تصویری + سبک.
+ * نمادهای اصلی: default IdeasPanel().
+ * وابسته به: api/client.ts، components/QueuedAi.tsx، components/ui.tsx،
+ * features/content/thumbs/api.ts، features/content/thumbs/ReferenceBoard.tsx.
+ * استفاده می‌شود در: features/content/thumbs/ThumbnailMakerPage.tsx.
+ */
+
 import { useEffect, useState } from "react";
 
 import { errorMessage } from "../../../api/client";
@@ -54,6 +62,12 @@ export default function IdeasPanel({
     thumbsApi.moodboard(storeId).then((r) => { setBoard(r.archetypes); setBoardNote(r.note); }).catch((e) => setBoardError(errorMessage(e)));
   }, [showBoard, board, storeId]);
 
+  /**
+   * تابع «go»: go.
+   * ورودی: nextVariation = variation.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setBusy، setResult، setVariation.
+   */
   async function go(nextVariation = variation) {
     if (!topic.trim() && !productId) {
       setError("موضوع را بنویسید یا یک محصول انتخاب کنید.");

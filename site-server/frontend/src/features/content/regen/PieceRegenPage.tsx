@@ -1,3 +1,11 @@
+/**
+ * «بازسازیِ یک تکه»: یک بازه از وسطِ هر ویدیو دوباره ساخته می‌شود.
+ * نمادهای اصلی: default PieceRegenPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/content/regen/api.ts،
+ * features/content/regen/AudioPanel.tsx و 4 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 
@@ -82,12 +90,26 @@ export default function PieceRegenPage() {
 
 // ───────────────────────────── انتخابِ ویدیو
 
+/**
+ * کامپوننت React «Picker»: انتخابگر.
+ * ورودی‌ها (props): storeId، onOpen.
+ * هوک‌ها: useState×4، useCallback×1، useEffect×1.
+ * زیرکامپوننت‌ها: Card، Spinner، ErrorBox، EngineLine، SectionTitle، Icon، EmptyState، Badge و 1
+ * مورد دیگر.
+ * خروجی: JSX.
+ */
 function Picker({ storeId, onOpen }: { storeId: string; onOpen: (s: Session) => void }) {
   const [data, setData] = useState<{ sessions: Session[]; sources: Source[]; engines: Engine[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [upload, setUpload] = useState<number | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setError.
+   * وابسته به: [storeId].
+   */
   const load = useCallback(() => {
     regenApi
       .overview(storeId)
@@ -96,6 +118,12 @@ function Picker({ storeId, onOpen }: { storeId: string; onOpen: (s: Session) => 
   }, [storeId]);
   useEffect(load, [load]);
 
+  /**
+   * تابع «open»: بازکردن.
+   * ورودی: ref: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   async function open(ref: string) {
     setBusy(ref);
     setError(null);
@@ -108,6 +136,12 @@ function Picker({ storeId, onOpen }: { storeId: string; onOpen: (s: Session) => 
     }
   }
 
+  /**
+   * رویدادگردان «onFile»: رویدادِ فایل.
+   * ورودی: file: File | undefined.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setUpload.
+   */
   async function onFile(file: File | undefined) {
     if (!file) return;
     setError(null);
@@ -121,6 +155,12 @@ function Picker({ storeId, onOpen }: { storeId: string; onOpen: (s: Session) => 
     }
   }
 
+  /**
+   * تابع «remove»: حذف.
+   * ورودی: s: Session.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError.
+   */
   async function remove(s: Session) {
     if (!window.confirm(`«${s.title}» و همهٔ نسخه‌هایش پاک شود؟ (ویدیوی اصل در جای خودش می‌ماند)`)) return;
     await regenApi.remove(storeId, s.id).catch((e) => setError(errorMessage(e)));
@@ -213,6 +253,12 @@ function Picker({ storeId, onOpen }: { storeId: string; onOpen: (s: Session) => 
   );
 }
 
+/**
+ * کامپوننت React «EngineLine»: خطِ موتور.
+ * ورودی‌ها (props): engines.
+ * زیرکامپوننت‌ها: Alert.
+ * خروجی: JSX.
+ */
 function EngineLine({ engines }: { engines: Engine[] }) {
   const anyReady = engines.some((e) => e.ready);
   const offline = engines.every((e) => e.ready === null);
@@ -234,6 +280,13 @@ function EngineLine({ engines }: { engines: Engine[] }) {
 
 // ───────────────────────────── یک ویدیو
 
+/**
+ * هوک React «useFrameUrl»: نشانیِ فریم.
+ * ورودی: storeId: string، sessionId: number | null، n: number | null، width = 360.
+ * خروجی: مقدارِ url.
+ * درونِ آن: useState، useEffect.
+ * اثر جانبی: تغییر state: setUrl؛ زمان‌بندی (setTimeout)؛ ساخت blob URL.
+ */
 function useFrameUrl(storeId: string, sessionId: number | null, n: number | null, width = 360) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
@@ -264,6 +317,16 @@ function useFrameUrl(storeId: string, sessionId: number | null, n: number | null
 
 type Form = { prompt: string; engine: string; quality: string; seed: string; context: number; blend: string };
 
+/**
+ * کامپوننت React «SessionView»: نمای نشست.
+ * ورودی‌ها (props): storeId، sessionId.
+ * هوک‌ها: useState×14، useRef×2، useCallback×2، useEffect×8، useMemo×1؛ هوک‌های دیگر: useFrameUrl.
+ * زیرکامپوننت‌ها: ErrorBox، Card، Spinner، Alert، Badge، Button، RangePicker، Waveform و 9 مورد
+ * دیگر.
+ * اثر جانبی: زمان‌بندی (setInterval)؛ ثبت شنونده (addEventListener)؛ حذف شنونده؛ زمان‌بندی
+ * (setTimeout).
+ * خروجی: JSX.
+ */
 function SessionView({ storeId, sessionId }: { storeId: string; sessionId: string }) {
   const [session, setSession] = useState<Session | null>(null);
   const [engines, setEngines] = useState<Engine[]>([]);
@@ -282,6 +345,12 @@ function SessionView({ storeId, sessionId }: { storeId: string; sessionId: strin
   const video = useRef<HTMLVideoElement>(null);
   const formRef = useRef<HTMLDivElement>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise ⇐ مقدارِ d.session یا null.
+   * اثر جانبی: تغییر state: setSession، setEngines، setError.
+   * وابسته به: [storeId, sessionId].
+   */
   const load = useCallback(async () => {
     try {
       const d = await regenApi.session(storeId, sessionId);
@@ -326,8 +395,19 @@ function SessionView({ storeId, sessionId }: { storeId: string; sessionId: strin
     const el = video.current as (HTMLVideoElement & { requestVideoFrameCallback?: (cb: (now: number, meta: { mediaTime: number }) => void) => number }) | null;
     if (!el) return;
     let handle = 0;
+    /**
+     * رویدادگردان «onTime»: رویدادِ زمان.
+     * خروجی: نتیجهٔ setPlayhead().
+     * اثر جانبی: تغییر state: setPlayhead.
+     */
     const onTime = () => setPlayhead(Math.max(0, Math.min(n - 1, Math.floor(el.currentTime * fps + 1e-3))));
     if (el.requestVideoFrameCallback) {
+      /**
+       * تابع «tick»: تیک.
+       * ورودی: _now: number، meta: { mediaTime: number }.
+       * خروجی: بدون مقدار.
+       * اثر جانبی: تغییر state: setPlayhead.
+       */
       const tick = (_now: number, meta: { mediaTime: number }) => {
         setPlayhead(Math.max(0, Math.min(n - 1, Math.floor(meta.mediaTime * fps + 1e-3))));
         handle = el.requestVideoFrameCallback!(tick);
@@ -343,6 +423,13 @@ function SessionView({ storeId, sessionId }: { storeId: string; sessionId: strin
     };
   }, [session?.base_url, fps, n]);
 
+  /**
+   * تابعِ پایدار (useCallback) «seek»: جست‌وجو در زمانِ.
+   * ورودی: frame: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPlayhead.
+   * وابسته به: [fps, n].
+   */
   const seek = useCallback(
     (frame: number) => {
       const el = video.current;
@@ -396,9 +483,21 @@ function SessionView({ storeId, sessionId }: { storeId: string; sessionId: strin
   // ← همیشه «عقب» است: خطِ زمانی و دکمه‌های فریم هم در این صفحه چپ‌به‌راست‌اند.
   useEffect(() => {
     if (!range || !n) return;
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setRange، setActive.
+     */
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (e.metaKey || (t && (t.isContentEditable || t.closest("input, textarea, select")))) return;
+      /**
+       * تابع «moveTo»: جابه‌جاییِ to.
+       * ورودی: frame: number.
+       * خروجی: بدون مقدار.
+       * اثر جانبی: تغییر state: setRange.
+       */
       const moveTo = (frame: number) => {
         if (active === "start") {
           const s = Math.max(0, Math.min(end, frame));
@@ -471,6 +570,12 @@ function SessionView({ storeId, sessionId }: { storeId: string; sessionId: strin
   const versions = session?.versions ?? [];
   const running = versions.some((v) => v.active);
 
+  /**
+   * تابع «build»: ساختن.
+   * ورودی: override?: Partial<Form> & { start?: number;….
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   async function build(override?: Partial<Form> & { start?: number; end?: number; picture?: boolean; audio?: AudioForm }) {
     if (!session || !range) return;
     setBusy(true);
@@ -498,6 +603,11 @@ function SessionView({ storeId, sessionId }: { storeId: string; sessionId: strin
     }
   }
 
+  /**
+   * تابع «cutRange»: بازهٔ برش.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   async function cutRange() {
     if (!session || !range) return;
     if (!window.confirm(`فریمِ ${fa(start)} تا ${fa(end)} (${fa((count / fps).toFixed(2))} ثانیه) از تصویر و صدا حذف شود؟ اصلِ ویدیو می‌ماند؛ نتیجه یک نسخهٔ تازه است.`)) return;
@@ -513,6 +623,12 @@ function SessionView({ storeId, sessionId }: { storeId: string; sessionId: strin
     }
   }
 
+  /**
+   * تابع «act»: act.
+   * ورودی: v: Version، action: "accept" | "discard" | "cancel" |….
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError.
+   */
   async function act(v: Version, action: "accept" | "discard" | "cancel" | "editor") {
     setBusy(true);
     setError(null);
@@ -527,9 +643,20 @@ function SessionView({ storeId, sessionId }: { storeId: string; sessionId: strin
     }
   }
 
+  /**
+   * تابع «audioOf»: صدا.
+   * ورودی: v: Version.
+   * خروجی: AudioForm.
+   */
   const audioOf = (v: Version): AudioForm => ({ ...DEFAULT_AUDIO, ...(v.audio as Partial<AudioForm>),
     sourceLabel: (v.audio as { source?: string }).source ? "همان صدای نسخهٔ " + v.number : "", sourceSeconds: 0 });
 
+  /**
+   * تابع «again»: again.
+   * ورودی: v: Version.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setRange.
+   */
   function again(v: Version) {
     setRange([v.start, v.end]);
     if (v.mode === "cut") return;
@@ -538,6 +665,12 @@ function SessionView({ storeId, sessionId }: { storeId: string; sessionId: strin
             picture: v.mode === "picture", audio: audioOf(v) });
   }
 
+  /**
+   * تابع «edit»: ویرایش.
+   * ورودی: v: Version.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setRange، setPicture، setAudioForm، setForm.
+   */
   function edit(v: Version) {
     setRange([v.start, v.end]);
     setPicture(v.mode === "picture");
@@ -548,6 +681,11 @@ function SessionView({ storeId, sessionId }: { storeId: string; sessionId: strin
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  /**
+   * تابع «playRange»: پخشِ بازه.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: حذف شنونده؛ ثبت شنونده (addEventListener).
+   */
   function playRange() {
     const el = video.current;
     if (!el || !range) return;
@@ -555,6 +693,11 @@ function SessionView({ storeId, sessionId }: { storeId: string; sessionId: strin
     el.currentTime = (from + 0.5) / fps;
     el.play().catch(() => undefined);
     const stopAt = (end + 1 + Math.round(fps)) / fps;
+    /**
+     * تابع «stop»: توقف.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: حذف شنونده.
+     */
     const stop = () => {
       if (el.currentTime >= stopAt) {
         el.pause();
@@ -564,7 +707,19 @@ function SessionView({ storeId, sessionId }: { storeId: string; sessionId: strin
     el.addEventListener("timeupdate", stop);
   }
 
+  /**
+   * تابع «setStart»: تنظیمِ شروع.
+   * ورودی: s: number.
+   * خروجی: نتیجهٔ setRange().
+   * اثر جانبی: تغییر state: setRange.
+   */
   const setStart = (s: number) => range && setRange([Math.max(0, Math.min(end, s)), end]);
+  /**
+   * تابع «setEnd»: تنظیمِ پایان.
+   * ورودی: e: number.
+   * خروجی: نتیجهٔ setRange().
+   * اثر جانبی: تغییر state: setRange.
+   */
   const setEnd = (e: number) => range && setRange([start, Math.min(n - 1, Math.max(start, e))]);
   const count = end - start + 1;
   const tooLong = count > maxCount;

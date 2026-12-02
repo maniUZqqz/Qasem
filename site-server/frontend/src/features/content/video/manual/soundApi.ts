@@ -1,3 +1,14 @@
+/**
+ * API ِ «صداگذاریِ ساده/کارگردان» (`directorApply`).
+ * نمادهای اصلی: soundError()، type DirectorStep، type DirectorResult، type DirectorOutcome،
+ * directorApply()، uploadAudio()، makeAsset()، assetAsMedia()، ….
+ * وابسته به: api/client.ts، components/ui.tsx، features/audio/api.ts، features/content/video/api.ts،
+ * features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/Bin.tsx،
+ * features/content/video/manual/MusicPicker.tsx، features/content/video/manual/QuickTemplates.tsx،
+ * features/content/video/manual/SoundQuick.tsx و 1 فایل دیگر.
+ */
+
 import { useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../../../api/client";
@@ -29,6 +40,12 @@ export type DirectorOutcome = {
   notes: string[];
 };
 
+/**
+ * تابع «directorApply»: اعمالِ کارگردان.
+ * ورودی: storeId: string، project: Project، steps: DirectorStep[].
+ * خروجی: Promise ⇐ Promise<DirectorOutcome>.
+ * اثر جانبی: فراخوانی POST /stores/{…}/editor/director/apply/.
+ */
 export async function directorApply(storeId: string, project: Project, steps: DirectorStep[]): Promise<DirectorOutcome> {
   const { data } = await api.post<{ data?: unknown; results?: DirectorResult[]; notes?: string[] }>(
     `/stores/${storeId}/editor/director/apply/`,
@@ -50,9 +67,20 @@ export async function uploadAudio(storeId: string, file: File, kind: "speech" | 
 }
 
 // ───────────── ساختنِ صدا (گفتار / موسیقی) و صبر تا آماده شدن
+/**
+ * تابع «sleep»: مکث.
+ * ورودی: ms: number.
+ * خروجی: نمونهٔ Promise.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ */
 const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 const MAX_WAIT_MS = 8 * 60 * 1000;
 
+/**
+ * تابع «progressText»: متنِ پیشرفت.
+ * ورودی: a: AudioAsset.
+ * خروجی: string.
+ */
 const progressText = (a: AudioAsset): string => {
   const pct = a.job && a.job.progress > 0 && a.job.progress < 1 ? ` (${fa(Math.round(a.job.progress * 100))}٪)` : "";
   const what = a.job?.message || a.job?.label || (a.status === "PENDING" ? "در صفِ سرورِ پردازش…" : "در حالِ ساختن…");

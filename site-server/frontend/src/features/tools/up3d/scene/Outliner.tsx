@@ -1,3 +1,11 @@
+/**
+ * فهرستِ صحنه (محیط، آدم‌ها، محصول‌ها، اشیا، نورها، دوربین‌ها).
+ * نمادهای اصلی: default Outliner().
+ * وابسته به: features/tools/up3d/api.ts، features/tools/up3d/types.ts،
+ * features/tools/up3d/scene/model.ts.
+ * استفاده می‌شود در: features/tools/up3d/scene/SceneEditorPage.tsx.
+ */
+
 import { fa } from "../api";
 import type { Catalog, SceneDoc } from "../types";
 import { type EdSel, KIND_FA, type ObjKind, type ObjRef, keysOf, listObjects, objLabel, sameRef } from "./model";
@@ -13,6 +21,11 @@ const GROUPS: { kind: ObjKind; title: string; icon: string }[] = [
   { kind: "camera", title: "دوربین‌ها", icon: "🎥" },
 ];
 
+/**
+ * کامپوننت React «Outliner»: outliner.
+ * ورودی‌ها (props): cat، doc، sel، onSelect، onFrame، onDelete.
+ * خروجی: JSX.
+ */
 export default function Outliner({
   cat,
   doc,

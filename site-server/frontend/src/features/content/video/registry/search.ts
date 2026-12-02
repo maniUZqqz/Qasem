@@ -1,3 +1,12 @@
+/**
+ * جست‌وجوی ابزار (فارسی/انگلیسی/مترادف) با امتیازدهی و «اخیراً».
+ * نمادهای اصلی: norm()، type Hit، scoreFeature()، searchFeatures()، loadRecent()، pushRecent().
+ * وابسته به: features/content/video/registry/types.ts.
+ * استفاده می‌شود در: features/content/video/registry/CommandPalette.tsx،
+ * features/content/video/registry/index.ts، features/content/video/registry/panels.tsx،
+ * frontend/tests/video-r4-registry.test.ts.
+ */
+
 import { MENUS, type FeatureDef } from "./types";
 
 /**
@@ -9,6 +18,11 @@ const DIGITS: Record<string, string> = {};
 "۰۱۲۳۴۵۶۷۸۹".split("").forEach((d, i) => (DIGITS[d] = String(i)));
 "٠١٢٣٤٥٦٧٨٩".split("").forEach((d, i) => (DIGITS[d] = String(i)));
 
+/**
+ * تابع «norm»: norm.
+ * ورودی: s: string.
+ * خروجی: string.
+ */
 export function norm(s: string): string {
   let out = "";
   for (const ch of String(s ?? "").toLowerCase()) {
@@ -25,10 +39,20 @@ export function norm(s: string): string {
   return out.replace(/\s+/g, " ").trim();
 }
 
+/**
+ * تابع «menuTitle»: عنوانِ منو.
+ * ورودی: id: string.
+ * خروجی: مقدارِ MENUS.find((m) => m.id === id… یا string.
+ */
 const menuTitle = (id: string) => MENUS.find((m) => m.id === id)?.title ?? "";
 
 export type Hit = { feature: FeatureDef; score: number };
 
+/**
+ * تابع «tokenScore»: امتیازِ توکن.
+ * ورودی: token: string، f: FeatureDef.
+ * خروجی: number.
+ */
 function tokenScore(token: string, f: FeatureDef): number {
   const title = norm(f.title);
   const en = norm(f.en ?? "");
@@ -77,6 +101,11 @@ export function scoreFeature(query: string, f: FeatureDef): number {
   return total - Math.min(10, norm(f.title).length / 10);
 }
 
+/**
+ * تابع «searchFeatures»: جست‌وجویِ ویژگی.
+ * ورودی: query: string، features: FeatureDef[]، limit = 30.
+ * خروجی: Hit[].
+ */
 export function searchFeatures(query: string, features: FeatureDef[], limit = 30): Hit[] {
   return features
     .map((feature) => ({ feature, score: scoreFeature(query, feature) }))
@@ -87,6 +116,12 @@ export function searchFeatures(query: string, features: FeatureDef[], limit = 30
 
 // ───────── «اخیراً»
 const RECENT = "nm.video.recent";
+
+/**
+ * تابع «loadRecent»: بارگذاریِ اخیر.
+ * خروجی: string[].
+ * اثر جانبی: localStorage.خواندن.
+ */
 export function loadRecent(): string[] {
   try {
     const v = JSON.parse(localStorage.getItem(RECENT) || "[]");
@@ -95,6 +130,13 @@ export function loadRecent(): string[] {
     return [];
   }
 }
+
+/**
+ * تابع «pushRecent»: افزودنِ اخیر.
+ * ورودی: id: string.
+ * خروجی: void.
+ * اثر جانبی: localStorage.نوشتن.
+ */
 export function pushRecent(id: string): void {
   try {
     const next = [id, ...loadRecent().filter((x) => x !== id)].slice(0, 8);

@@ -2,15 +2,49 @@
 
 export type Paged<T> = { count: number; next: string | null; previous: string | null; results: T[] };
 
+/**
+ * نوع داده «BusinessTypeInfo».
+ * فیلدها (7): key، label، group، group_label، has_map، terms، osm.
+ */
 export type BusinessTypeInfo = { key: string; label: string; group: string; group_label: string; has_map: boolean; terms: string[]; osm: string[] };
+
+/**
+ * نوع داده «PresetInfo».
+ * فیلدها (10): key، name، description، product، store_id، spec، has_pitch، types، cities،
+ * needs_node.
+ */
 export type PresetInfo = { key: string; name: string; description: string; product: string; store_id: number | null; spec: MissionSpec; has_pitch: boolean; types: string[]; cities: string[]; needs_node: boolean };
+
+/**
+ * نوع داده «SourceInfo».
+ * فیلدها (7): key، label، needs_node، needs_key، default، help، key_set?.
+ */
 export type SourceInfo = { key: string; label: string; needs_node: boolean; needs_key: boolean; default: boolean; help: string; key_set?: boolean };
+
+/**
+ * نوع داده «StageInfo».
+ * فیلدها (5): key، label، tone، statuses، primary.
+ */
 export type StageInfo = { key: string; label: string; tone: "neutral" | "brand" | "ok" | "warn" | "bad" | "info"; statuses: string[]; primary: string };
 export type ChannelInfo = { key: string; label: string; manual: boolean };
 
+/**
+ * نوع داده «NodeState».
+ * فیلدها (4): known، online، ready، message.
+ */
 export type NodeState = { known: boolean; online: boolean; ready: boolean; message: string };
+
+/**
+ * نوع «EngineProbe» = Record<string, { label: string; ok: boolean; results: number; message: string;
+ * resting?: ….
+ */
 export type EngineProbe = Record<string, { label: string; ok: boolean; results: number; message: string; resting?: boolean }>;
 
+/**
+ * نوع داده «FinderMeta».
+ * فیلدها (15): types، groups، presets، sources، stages، channels، budget_limits، budget_defaults،
+ * stores، products، node، engines و 3 مورد دیگر.
+ */
 export type FinderMeta = {
   types: BusinessTypeInfo[];
   groups: Record<string, string>;
@@ -29,8 +63,17 @@ export type FinderMeta = {
   attribution: string;
 };
 
+/**
+ * نوع داده «Pitch».
+ * فیلدها (6): brand?، what?، benefit?، cta?، voice?، sms?.
+ */
 export type Pitch = { brand?: string; what?: string; benefit?: string; cta?: string; voice?: string; sms?: string };
 
+/**
+ * نوع داده «MissionSpec».
+ * فیلدها (18): business_types، keywords، cities، language، sources، budget، directory_urls?،
+ * execution?، size?، require_contact?، max_results?، min_score? و 6 مورد دیگر.
+ */
 export type MissionSpec = {
   business_types: string[];
   keywords: string[];
@@ -54,6 +97,11 @@ export type MissionSpec = {
 
 export type CityReport = { cities: Record<string, { leads: number }>; empty: string[]; notes: Record<string, string> };
 
+/**
+ * نوع داده «RunSummary».
+ * فیلدها (32): city_report?، id، mission_id، mission_name، trigger، status، state_label، paused،
+ * pause_requested، cancel_requested، stage، stage_label و 20 مورد دیگر.
+ */
 export type RunSummary = {
   city_report?: CityReport;
   id: number;
@@ -89,8 +137,16 @@ export type RunSummary = {
   attempts: number;
 };
 
+/**
+ * نوع داده «LogRow».
+ * فیلدها (4): id، level، message، created_at.
+ */
 export type LogRow = { id: number; level: "info" | "warn" | "error"; message: string; created_at: string };
 
+/**
+ * نوع «RunDetail» = RunSummary & { by_source: Record<string, Record<string, number>>; sample: {
+ * name: string;….
+ */
 export type RunDetail = RunSummary & {
   by_source: Record<string, Record<string, number>>;
   sample: { name: string; city: string; state: string }[];
@@ -99,6 +155,11 @@ export type RunDetail = RunSummary & {
   mission: { id: number; name: string };
 };
 
+/**
+ * نوع داده «Mission».
+ * فیلدها (21): id، name، preset_key، store_id، store_name، product، spec، types_label، cities،
+ * schedule_days، enabled، next_run_at و 9 مورد دیگر.
+ */
 export type Mission = {
   id: number;
   name: string;
@@ -124,8 +185,18 @@ export type Mission = {
 };
 
 export type Reason = { text: string; points: number };
+
+/**
+ * نوع داده «PhoneRow».
+ * فیلدها (4): value، display، mobile، primary.
+ */
 export type PhoneRow = { value: string; display: string; mobile: boolean; primary: boolean };
 
+/**
+ * نوع داده «Result».
+ * فیلدها (31): id، lead_id، mission_id، name، city، category، status، status_label، stage، score،
+ * level، reasons و 19 مورد دیگر.
+ */
 export type Result = {
   id: number;
   lead_id: number;
@@ -160,8 +231,17 @@ export type Result = {
   individual: boolean;
 };
 
+/**
+ * نوع داده «MapPoint».
+ * فیلدها (8): id، lead_id، name، score، stage، lat، lon، city.
+ */
 export type MapPoint = { id: number; lead_id: number; name: string; score: number; stage: string; lat: number; lon: number; city: string };
 
+/**
+ * نوع داده «BoardCard».
+ * فیلدها (13): id، name، city، category، status، status_label، score، phone، website، instagram،
+ * tags، next_due و 1 مورد دیگر.
+ */
 export type BoardCard = {
   id: number;
   name: string;
@@ -179,9 +259,18 @@ export type BoardCard = {
 };
 export type Board = { stages: (StageInfo & { count: number; cards: BoardCard[] })[]; total: number };
 
+/**
+ * نوع داده «Reminder».
+ * فیلدها (10): id، lead_id، lead_name، city، status، status_label، due_at، note، done_at، overdue.
+ */
 export type Reminder = { id: number; lead_id: number; lead_name: string; city: string; status: string; status_label: string; due_at: string; note: string; done_at: string | null; overdue: boolean };
 export type Reminders = { counts: { overdue: number; today: number; week: number; open: number }; items: Reminder[] };
 
+/**
+ * نوع داده «Draft».
+ * فیلدها (20): id، mission_id، lead_id، lead_name، city، channel، channel_label، manual، recipient،
+ * subject، body، warnings و 8 مورد دیگر.
+ */
 export type Draft = {
   id: number;
   mission_id: number;
@@ -205,4 +294,9 @@ export type Draft = {
   sms: { parts: number; length: number; encoding: string } | null;
 };
 
+/**
+ * نوع داده «TaskRow».
+ * فیلدها (12): id، stage، source، kind، label، status، attempts، error، result، not_before،
+ * finished_at، waiting_job.
+ */
 export type TaskRow = { id: number; stage: string; source: string; kind: string; label: string; status: string; attempts: number; error: string; result: Record<string, unknown>; not_before: string | null; finished_at: string | null; waiting_job: boolean };

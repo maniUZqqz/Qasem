@@ -1,15 +1,46 @@
+/**
+ * ویژگی‌های هستهٔ رابط (`CORE_UI`).
+ * نمادهای اصلی: CORE_UI.
+ * وابسته به: features/content/video/manual/model.ts، features/content/video/registry/core-edit.ts،
+ * features/content/video/registry/types.ts.
+ * استفاده می‌شود در: features/content/video/registry/features.ts.
+ */
+
 import { MediaClip, updateClip } from "../manual/model";
 import { F } from "./core-edit";
 import { FeatureDef, needMedia, needVisual } from "./types";
 
+/**
+ * تابع «sel»: انتخاب.
+ * ورودی: a: { selected: { clip: { id: string ….
+ * خروجی: مقدارِ a.selected!.clip.id.
+ */
 const sel = (a: { selected: { clip: { id: string } } | null }) => a.selected!.clip.id;
+
+/**
+ * تابع «clipOf»: کلیپ.
+ * ورودی: a: { selected: { clip: unknown } | n….
+ * خروجی: مقدارِ a.selected?.clip.
+ */
 const clipOf = (a: { selected: { clip: unknown } | null }) => a.selected?.clip as MediaClip | undefined;
 /** گذاشتنِ یک ویژگیِ صوتیِ روشن/خاموش روی قطعهٔ انتخاب‌شده */
 const audioFlag = (key: "denoise" | "normalize" | "enhance", label: string) => (a: Parameters<FeatureDef["run"]>[0]) => {
   const c = clipOf(a)!;
   a.apply(label, (pr) => updateClip(pr, c.id, { audio: { ...(c.audio ?? {}), [key]: !c.audio?.[key] } }));
 };
+
+/**
+ * تابع «audioFlagOn»: on پرچمِ صدا.
+ * ورودی: key: "denoise" | "normalize" | "enhanc….
+ * خروجی: بدون مقدار.
+ */
 const audioFlagOn = (key: "denoise" | "normalize" | "enhance") => (a: Parameters<NonNullable<FeatureDef["on"]>>[0]) => !!clipOf(a)?.audio?.[key];
+
+/**
+ * تابع «hasSound»: بررسیِ اینکه صدا برقرار است یا نه (boolean).
+ * ورودی: a: Parameters<NonNullable<FeatureDef….
+ * خروجی: string | null.
+ */
 const hasSound = (a: Parameters<NonNullable<FeatureDef["when"]>>[0]): string | null =>
   needMedia(a) ?? (clipOf(a)!.kind === "image" ? "عکس صدا ندارد" : null);
 
@@ -90,6 +121,11 @@ export const CORE_UI: FeatureDef[] = [
   F("help.reset-keys", "help", "راهنما", "بازگرداندنِ میان‌برها به پیش‌فرض", "Reset shortcuts", "همهٔ تغییرهای میان‌برِ شما را پاک می‌کند.", (a) => a.openPanel("shortcuts", { reset: true }), { words: ["reset", "default", "پیش فرض"] }),
 ];
 
+/**
+ * تابع «needClipsForSound»: بررسیِ اینکه کلیپ برای صدا برقرار است یا نه (boolean).
+ * ورودی: a: Parameters<NonNullable<FeatureDef….
+ * خروجی: string | null.
+ */
 function needClipsForSound(a: Parameters<NonNullable<FeatureDef["when"]>>[0]): string | null {
   return a.hasClips ? null : "اول ویدیو یا صدایی روی تایم‌لاین بگذارید";
 }

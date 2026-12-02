@@ -1,4 +1,11 @@
 /**
+ * ابزارِ کوچکِ WebGL2: برنامه، بافت، FBO و یونیفورم (`GLCtx`).
+ * نمادهای اصلی: type Tex، type UValue، VS، class GLCtx.
+ * استفاده می‌شود در: features/content/photo/pro/gl/engine.ts،
+ * features/content/photo/pro/gl/fxbake.ts.
+ */
+
+/**
  * ابزارِ کوچکِ WebGL2 برای موتورِ ادیتور: برنامه، بافت، FBO و یک «پاس» تمام‌صفحه.
  * قرارداد: همهٔ بافت‌ها در «فضای t» اند: t=(0,0) بالا-چپِ تصویر. پاس‌های تمام‌صفحه vUv = t را می‌دهند؛ readPixels
  * سطرِ اول را بالا می‌دهد (بی وارونگی).
@@ -12,14 +19,25 @@ export type Tex = {
   mips?: boolean;
 };
 
+/**
+ * نوع «UValue» = number | number[] | Float32Array | Tex.
+ */
 export type UValue = number | number[] | Float32Array | Tex;
 
 type Prog = { p: WebGLProgram; loc: Map<string, WebGLUniformLocation | null> };
 
+/**
+ * ثابتِ رشته‌ای «VS»: vs.
+ */
 export const VS = `#version 300 es
 in vec2 aPos; out vec2 vUv;
 void main(){ vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }`;
 
+/**
+ * کلاس «GLCtx»: gl زمینه.
+ * متدها: program، create، upload، reupload، fromBytes، fromFloatRG، reuploadFloatRG، take، release،
+ * destroy و 5 مورد دیگر.
+ */
 export class GLCtx {
   gl: WebGL2RenderingContext;
   floatOK = false;
@@ -29,6 +47,12 @@ export class GLCtx {
   private pool = new Map<string, Tex[]>();
   private owned = new Set<Tex>();
 
+  /**
+   * متدِ GLCtx.constructor: constructor.
+   * ورودی: canvas: HTMLCanvasElement.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: کار با canvas؛ خطا پرتاب می‌کند (throw).
+   */
   constructor(canvas: HTMLCanvasElement) {
     const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, preserveDrawingBuffer: true, premultipliedAlpha: false, powerPreference: "high-performance" });
     if (!gl) throw new Error("WebGL2 در این مرورگر نیست.");
@@ -47,14 +71,30 @@ export class GLCtx {
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   }
 
+  /**
+   * متدِ GLCtx.lost: lost.
+   * خروجی: نتیجهٔ this.gl.isContextLost().
+   */
   get lost() {
     return this.gl.isContextLost();
   }
 
+  /**
+   * متدِ GLCtx.program: program.
+   * ورودی: name: string، fs: string.
+   * خروجی: Prog.
+   * اثر جانبی: خطا پرتاب می‌کند (throw).
+   */
   program(name: string, fs: string): Prog {
     let pr = this.progs.get(name);
     if (pr) return pr;
     const gl = this.gl;
+    /**
+     * تابع «mk»: mk.
+     * ورودی: type: number، src: string.
+     * خروجی: مقدارِ s.
+     * اثر جانبی: خطا پرتاب می‌کند (throw).
+     */
     const mk = (type: number, src: string) => {
       const s = gl.createShader(type)!;
       gl.shaderSource(s, src);
@@ -181,6 +221,11 @@ export class GLCtx {
     return this.create(w, h, float);
   }
 
+  /**
+   * متدِ GLCtx.release: release.
+   * ورودی: texs: (Tex | null | undefined)[].
+   * خروجی: void.
+   */
   release(...texs: (Tex | null | undefined)[]): void {
     for (const t of texs) {
       if (!t || !t.fbo) continue;
@@ -192,6 +237,11 @@ export class GLCtx {
     }
   }
 
+  /**
+   * متدِ GLCtx.destroy: destroy.
+   * ورودی: t: Tex | null | undefined.
+   * خروجی: void.
+   */
   destroy(t: Tex | null | undefined): void {
     if (!t || !this.owned.has(t)) return;
     const gl = this.gl;
@@ -200,11 +250,20 @@ export class GLCtx {
     this.owned.delete(t);
   }
 
+  /**
+   * متدِ GLCtx.clearPool: پاک‌سازیِ pool.
+   * خروجی: void.
+   */
   clearPool(): void {
     for (const list of this.pool.values()) list.forEach((t) => this.destroy(t));
     this.pool.clear();
   }
 
+  /**
+   * متدِ GLCtx.clear: پاک‌سازی.
+   * ورودی: target: Tex، r = 0، g = 0، b = 0، a = 0.
+   * خروجی: void.
+   */
   clear(target: Tex, r = 0, g = 0, b = 0, a = 0): void {
     const gl = this.gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
@@ -249,6 +308,11 @@ export class GLCtx {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
+  /**
+   * متدِ GLCtx.mips: mips.
+   * ورودی: t: Tex.
+   * خروجی: void.
+   */
   mips(t: Tex): void {
     const gl = this.gl;
     gl.bindTexture(gl.TEXTURE_2D, t.t);

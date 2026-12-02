@@ -1,3 +1,11 @@
+/**
+ * گالریِ شخصیت و کاربردها (ارسال صحنه به استودیوی موشن).
+ * نمادهای اصلی: default GalleryPage().
+ * وابسته به: components/ui.tsx، features/brandchar/api.ts، features/brandchar/BrandCharLayout.tsx،
+ * features/brandchar/common.tsx، features/brandchar/motionBridge.ts.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -18,6 +26,15 @@ const KINDS = [
   { key: "pdf", fa: "PDF" },
 ];
 
+/**
+ * کامپوننت React «GalleryPage»: gallery صفحه.
+ * بدونِ props.
+ * هوک‌ها: useState×15، useCallback×2، useEffect×4؛ هوک‌های دیگر: useBrandChar، useNavigate،
+ * useNotice.
+ * زیرکامپوننت‌ها: Alert، ErrorBox، Section، CharPicker، Badge، Select، Input، Button و 2 مورد دیگر.
+ * اثر جانبی: sessionStorage.نوشتن؛ ناوبری (navigate).
+ * خروجی: JSX.
+ */
 export default function GalleryPage() {
   const { id, ov, sel, select, reload } = useBrandChar();
   const nav = useNavigate();
@@ -40,6 +57,12 @@ export default function GalleryPage() {
   const cid = sel?.id ?? null;
   const persona = ov.persona.data;
 
+  /**
+   * تابعِ پایدار (useCallback) «loadItems»: بارگذاریِ آیتم.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setLoading، setItems.
+   * وابسته به: [id, cid, kind].
+   */
   const loadItems = useCallback(async () => {
     if (cid === null) return;
     setLoading(true);
@@ -56,6 +79,12 @@ export default function GalleryPage() {
     void loadItems();
   }, [loadItems]);
 
+  /**
+   * تابعِ پایدار (useCallback) «loadUsage»: بارگذاریِ مصرف.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setUsage، setRecent.
+   * وابسته به: [id].
+   */
   const loadUsage = useCallback(() => {
     bcApi.usage(id).then((u) => { setUsage(u); setRecent(u.recent); }).catch(() => undefined);
   }, [id]);
@@ -67,6 +96,12 @@ export default function GalleryPage() {
     setText((t) => t || persona.greeting || persona.catchphrases[0] || "");
   }, [persona.greeting, persona.catchphrases]);
 
+  /**
+   * تابع «act»: act.
+   * ورودی: label: string، fn: () => Promise<void>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy.
+   */
   const act = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
     try {
@@ -79,6 +114,11 @@ export default function GalleryPage() {
     }
   };
 
+  /**
+   * تابع «toMotion»: حرکتِ to.
+   * خروجی: نتیجهٔ act().
+   * اثر جانبی: sessionStorage.نوشتن؛ ناوبری (navigate).
+   */
   const toMotion = () => act("motion", async () => {
     const scene = await bcApi.useMotion(id, { character: cid, action, text, enter: arrive, side, duration: 6 });
     try {
@@ -88,15 +128,30 @@ export default function GalleryPage() {
     }
     nav(`/stores/${id}/motion`);
   });
+  /**
+   * تابع «toThumb»: بندانگشتیِ to.
+   * خروجی: نتیجهٔ act().
+   * اثر جانبی: ناوبری (navigate).
+   */
   const toThumb = () => act("thumb", async () => {
     const r = await bcApi.useThumbnail(id, { character: cid, pose });
     nav(r.open);
   });
+  /**
+   * تابع «toDirector»: کارگردانِ to.
+   * خروجی: نتیجهٔ act().
+   * اثر جانبی: تغییر state: setDirOut.
+   */
   const toDirector = () => act("director", async () => {
     const r = await bcApi.useDirector(id, { character: cid });
     setDirOut(r.items.map((i) => ({ key: i.key, fa: i.fa, thumb: i.thumb })));
     n.ok("پنج استیکر آماده شد. در «ادیتور ویدیو ⇐ کارگردان» مرحلهٔ «شخصیتِ برند» را اضافه کنید.");
   });
+  /**
+   * تابع «toSite»: سایتِ to.
+   * خروجی: نتیجهٔ act().
+   * اثر جانبی: تغییر state: setHero.
+   */
   const toSite = () => act("site", async () => {
     const r = await bcApi.useSiteHero(id, { character: cid, project_slug: slug.trim(), pose: "wave" });
     setHero(r);

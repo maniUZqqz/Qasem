@@ -1,3 +1,10 @@
+/**
+ * تابلوی کانبانِ یک کمپین (قطعه‌ها در ستون‌های وضعیت).
+ * نمادهای اصلی: default CampaignBoard().
+ * وابسته به: api/client.ts، components/ui.tsx.
+ * استفاده می‌شود در: features/campaigns/CampaignListPage.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -95,6 +102,12 @@ export default function CampaignBoard({
   // کارهایی که توضیحشان باز است (متنِ اسلایدها، کپشن، موعدِ پیشنهادی…)
   const [open, setOpen] = useState<Set<number>>(new Set());
 
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: id: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setOpen.
+   */
   function toggle(id: number) {
     setOpen((prev) => {
       const next = new Set(prev);
@@ -104,6 +117,12 @@ export default function CampaignBoard({
     });
   }
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /campaigns/{…}/board/؛ تغییر state: setBoard، setError.
+   * وابسته به: [campaignId].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get(`/campaigns/${campaignId}/board/`);
@@ -130,6 +149,11 @@ export default function CampaignBoard({
     );
   }, [board, focusTaskId]);
 
+  /**
+   * تابع «add»: افزودن.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /campaigns/{…}/board/؛ تغییر state: setBusy، setError، setTitle.
+   */
   async function add() {
     if (!title.trim()) return;
     setBusy(true);
@@ -145,6 +169,11 @@ export default function CampaignBoard({
     }
   }
 
+  /**
+   * تابع «fill»: پُرکردن.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /campaigns/{…}/board/؛ تغییر state: setBusy، setError.
+   */
   async function fill() {
     setBusy(true);
     setError(null);
@@ -158,6 +187,12 @@ export default function CampaignBoard({
     }
   }
 
+  /**
+   * تابع «setState»: تنظیمِ وضعیت.
+   * ورودی: task: Task، state: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /campaigns/{…}/board/{…}/؛ تغییر state: setError.
+   */
   async function setState(task: Task, state: string) {
     setError(null);
     try {
@@ -168,6 +203,12 @@ export default function CampaignBoard({
     }
   }
 
+  /**
+   * تابع «remove»: حذف.
+   * ورودی: task: Task.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE /campaigns/{…}/board/{…}/؛ تغییر state: setError.
+   */
   async function remove(task: Task) {
     try {
       await api.delete(`/campaigns/${campaignId}/board/${task.id}/`);

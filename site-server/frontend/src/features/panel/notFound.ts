@@ -1,3 +1,11 @@
+/**
+ * پیشنهادِ «شاید این صفحه‌ها را می‌خواستید» با فاصلهٔ ویرایشی (`suggestPages`).
+ * نمادهای اصلی: type Suggestion، editDistance()، suggestPages().
+ * وابسته به: features/panel/tabTitle.ts، features/panel/registry.ts.
+ * استفاده می‌شود در: features/panel/NotFoundCard.tsx، features/panel/NotFoundPage.tsx،
+ * frontend/tests/shell-notfound-title.test.tsx.
+ */
+
 import { normalizePath } from "./tabTitle";
 import { PAGES, pageHref, type PanelPage } from "./registry";
 
@@ -46,6 +54,11 @@ function tokensOf(pathname: string): string[] {
   return out;
 }
 
+/**
+ * تابع «scoreToken»: توکنِ امتیاز.
+ * ورودی: token: string، seg: string.
+ * خروجی: number.
+ */
 function scoreToken(token: string, seg: string): number {
   if (seg === token) return 3;
   if (token.length < 4 || seg.length < 4) return 0;
@@ -53,6 +66,11 @@ function scoreToken(token: string, seg: string): number {
   return editDistance(seg, token) <= (token.length >= 7 ? 2 : 1) ? 2 : 0;
 }
 
+/**
+ * تابع «suggestPages»: پیشنهادِ صفحه.
+ * ورودی: pathname: string، opts: { storeId: string | null; isStaff….
+ * خروجی: Suggestion[].
+ */
 export function suggestPages(
   pathname: string,
   opts: {

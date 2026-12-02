@@ -1,3 +1,13 @@
+/**
+ * رسم‌های دوبعدیِ لایه‌ها (متن، شکل، قلم) برای بافت.
+ * نمادهای اصلی: FONT_FAMILY، FONT_FAMILIES، familyOf()، isRtlText()، type TextRaster، wrapLines()،
+ * type WarpStyle، UL_OFFSET، ….
+ * وابسته به: features/content/photo/manual/engine.ts، features/content/photo/pro/types.ts،
+ * features/content/photo/pro/pen.ts، features/content/photo/pro/gl/pathraster.ts.
+ * استفاده می‌شود در: features/content/photo/pro/Stage.tsx، features/content/photo/pro/gl/engine.ts،
+ * features/content/photo/pro/paint.ts، features/content/photo/pro/selxform.ts و 3 فایل دیگر.
+ */
+
 import type { Adjust, Curve, Pt } from "../../manual/engine";
 import type { ShapeLayer, Stroke, TextLayer } from "../types";
 import { flattenPx } from "../pen";
@@ -10,10 +20,22 @@ export const FONT_FAMILY = "Vazirmatn";
 export const FONT_FAMILIES: Record<string, string> = {
   vazirmatn: "Vazirmatn", estedad: "Estedad", lalezar: "Lalezar", shabnam: "Shabnam", sahel: "Sahel", samim: "Samim",
 };
+
+/**
+ * تابع «familyOf»: family .
+ * ورودی: key?: string.
+ * خروجی: string.
+ */
 export const familyOf = (key?: string): string => FONT_FAMILIES[key ?? "vazirmatn"] ?? FONT_FAMILY;
 const MAX_LINES = 40;
 const MAX_TILE = 8192;
 
+/**
+ * تابع «mk»: mk.
+ * ورودی: w: number، h: number.
+ * خروجی: مقدارِ c.
+ * اثر جانبی: دسترسی به DOM.
+ */
 const mk = (w: number, h: number) => {
   const c = document.createElement("canvas");
   c.width = Math.max(1, Math.round(w));
@@ -22,8 +44,19 @@ const mk = (w: number, h: number) => {
 };
 
 let measureCtx: CanvasRenderingContext2D | null = null;
+
+/**
+ * تابع «mctx»: mctx.
+ * خروجی: بدون مقدار.
+ * اثر جانبی: کار با canvas.
+ */
 const mctx = () => (measureCtx ??= mk(8, 8).getContext("2d")!);
 
+/**
+ * تابع «isRtlText»: بررسیِ اینکه متنِ راست‌به‌چپ برقرار است یا نه (boolean).
+ * ورودی: text: string.
+ * خروجی: boolean.
+ */
 export function isRtlText(text: string): boolean {
   for (const ch of text) {
     const c = ch.codePointAt(0)!;
@@ -33,11 +66,20 @@ export function isRtlText(text: string): boolean {
   return false;
 }
 
+/**
+ * تابع «hexA»: هگز.
+ * ورودی: hex: string، a: number.
+ * خروجی: string.
+ */
 const hexA = (hex: string, a: number) => {
   const h = hex.replace("#", "");
   return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${a})`;
 };
 
+/**
+ * نوع داده «TextRaster».
+ * فیلدها (7): canvas، bw، bh، cw، ch، lines، full.
+ */
 export type TextRaster = {
   canvas: HTMLCanvasElement;
   /** اندازهٔ بافت به‌صورتِ کسری از پهنای بوم */
@@ -51,6 +93,11 @@ export type TextRaster = {
   full: boolean;
 };
 
+/**
+ * تابع «fontStr»: رشتهٔ قلم.
+ * ورودی: weight: number، sizePx: number، key?: string.
+ * خروجی: string.
+ */
 function fontStr(weight: number, sizePx: number, key?: string) {
   const fam = familyOf(key);
   return `${weight} ${sizePx}px ${fam}, ${fam === FONT_FAMILY ? "" : FONT_FAMILY + ", "}Tahoma, sans-serif`;
@@ -63,6 +110,11 @@ function len(ctx: CanvasRenderingContext2D, text: string, rtl: boolean): number 
   return ctx.measureText(text).width;
 }
 
+/**
+ * تابع «wrapLines»: پیچیدنِ خط.
+ * ورودی: ctx: CanvasRenderingContext2D، text: string، maxW: number.
+ * خروجی: string[].
+ */
 export function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
   const out: string[] = [];
   for (const para of text.split("\n")) {
@@ -88,6 +140,11 @@ export function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: num
 
 type Piece = { text: string; x: number };
 
+/**
+ * تابع «linePieces»: pieces خط.
+ * ورودی: ctx: CanvasRenderingContext2D، line: string، rtl: boolean، spacing: number، wordExtra = 0.
+ * خروجی: { pieces: Piece[]; width: number }.
+ */
 function linePieces(ctx: CanvasRenderingContext2D, line: string, rtl: boolean, spacing: number, wordExtra = 0): { pieces: Piece[]; width: number } {
   if ((!spacing && !wordExtra) || !line.trim()) return { pieces: [{ text: line, x: 0 }], width: len(ctx, line, rtl) };
   if (!rtl) {
@@ -113,10 +170,25 @@ function linePieces(ctx: CanvasRenderingContext2D, line: string, rtl: boolean, s
 }
 
 // ───────────────────────── متنِ خمیده (نوبت ۶) — همان فرمولِ backend/apps/photoedit/textlayer.py (warp_params / warp_extra / warp_tile)
+/**
+ * نوع «WarpStyle»: یکی از "arc"، "wave"، "flag"، "bulge"، "rise".
+ */
 export type WarpStyle = "arc" | "wave" | "flag" | "bulge" | "rise";
 const WARP_DY: Record<WarpStyle, number> = { arc: 1.4, wave: 0.7, flag: 0.6, rise: 1.0, bulge: 0 };
+
+/**
+ * ثابتِ عددی «UL_OFFSET» = 0.12: ul جابه‌جایی.
+ */
 export const UL_OFFSET = 0.12;
+
+/**
+ * ثابت «STRIKE_OFFSET»: strike جابه‌جایی.
+ */
 export const STRIKE_OFFSET = -0.28;
+
+/**
+ * ثابتِ عددی «LINE_W» = 0.065: w خط.
+ */
 export const LINE_W = 0.065;
 
 /** u = −۱..۱ از چپِ بلوک تا راست ⇒ جابه‌جاییِ عمودی (پیکسل) و ضریبِ کشیدگیِ عمودی */
@@ -128,6 +200,11 @@ export function warpParams(style: WarpStyle, amount: number, u: number, sizePx: 
   return { dy: 0, s: 1 + amount * 0.7 * (1 - u * u) };
 }
 
+/**
+ * تابع «warpExtra»: اضافیِ تاب.
+ * ورودی: style: WarpStyle، amount: number، sizePx: number، th: number.
+ * خروجی: number.
+ */
 export function warpExtra(style: WarpStyle, amount: number, sizePx: number, th: number): number {
   let e = Math.abs(amount) * (WARP_DY[style] ?? 0) * sizePx;
   if (style === "bulge") e += (Math.max(0, 0.7 * amount) * th) / 2;
@@ -163,7 +240,14 @@ export function verticalLines(text: string): string[] {
   return out.slice(0, MAX_LINES);
 }
 
+/**
+ * ثابتِ عددی «PATH_STEP» = 0.5: گامِ مسیر.
+ */
 export const PATH_STEP = 0.5;
+
+/**
+ * ثابتِ عددی «PATH_MAX_PIXELS» = 36000000: پیکسلِ بیشینهٔ مسیر.
+ */
 export const PATH_MAX_PIXELS = 36_000_000;
 
 /**
@@ -277,6 +361,11 @@ export function pathTile(tile: HTMLCanvasElement, poly: [number, number][]): HTM
   const out = mk(W2, H2);
   const octx = out.getContext("2d")!;
   const img = octx.createImageData(W2, H2);
+  /**
+   * تابع «at»: at.
+   * ورودی: x: number، y: number، c: number.
+   * خروجی: number یا مقدارِ pm[(y * tw + x) * 4 + c].
+   */
   const at = (x: number, y: number, c: number) => (x < 0 || y < 0 || x >= tw || y >= th ? 0 : pm[(y * tw + x) * 4 + c]);
   for (let o = 0; o < W2 * H2; o++) {
     const fx = mapX[o];
@@ -304,6 +393,11 @@ export function pathTile(tile: HTMLCanvasElement, poly: [number, number][]): HTM
 
 /** مثلِ textlayer.render_text ⇐ بوم + اندازه‌ها. canvasW = پهنای بومِ کاری (پیکسل) */
 export function rasterText(layer: TextLayer, canvasW: number, canvasH: number): TextRaster | null {
+  /**
+   * تابع «up»: up.
+   * ورودی: s: string.
+   * خروجی: نتیجهٔ s.toUpperCase() یا مقدارِ s.
+   */
   const up = (s: string) => (layer.caps ? s.toUpperCase() : s);
   const text = up(String(layer.text ?? ""));
   if (!text.trim()) return null;
@@ -476,6 +570,11 @@ export function rasterShape(layer: ShapeLayer, W: number): ShapeRaster | null {
   const y0 = pad;
   const x1 = pad + wpx;
   const y1 = pad + boxH;
+  /**
+   * تابع «path»: مسیر.
+   * ورودی: inset: number.
+   * خروجی: بدون مقدار.
+   */
   const path = (inset: number) => {
     g.beginPath();
     if (layer.shape === "ellipse") g.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.max(0.1, (x1 - x0) / 2 - inset), Math.max(0.1, (y1 - y0) / 2 - inset), 0, 0, Math.PI * 2);
@@ -522,8 +621,16 @@ export function rasterShape(layer: ShapeLayer, W: number): ShapeRaster | null {
 
 // ───────────────────────────── جدولِ منحنی‌ها (مثلِ Tone.ApplyCurves)
 
+/**
+ * ثابتِ عددی «LUT_N» = 1024: n LUT.
+ */
 export const LUT_N = 1024;
 
+/**
+ * تابع «splineFn»: spline تابع.
+ * ورودی: points: Pt[].
+ * خروجی: (x: number) => number.
+ */
 export function splineFn(points: Pt[]): (x: number) => number {
   const p = [...points].sort((a, b) => a[0] - b[0]).map((q) => ({ x: q[0] / 255, y: q[1] / 255 }));
   const n = p.length;
@@ -562,6 +669,11 @@ export function splineFn(points: Pt[]): (x: number) => number {
   };
 }
 
+/**
+ * تابع «g0»: g0.
+ * ورودی: a: Adjust، k: string، d = 0.
+ * خروجی: مقدارِ a[k] یا مقدارِ d.
+ */
 const g0 = (a: Adjust, k: string, d = 0) => (typeof a[k] === "number" ? a[k] : d);
 
 /** null = بی‌اثر. خروجی RGBA ِ (LUT_N+1)×1 */
@@ -575,6 +687,11 @@ export function buildCurveLut(a: Adjust, curve: Curve): Uint8Array | null {
   const contrast = g0(a, "contrast") / 100;
   const bright = g0(a, "brightness") / 100;
   const identity = lb0 === 0 && lw === 1 && gm === 1 && blacks === 0 && whites === 0 && contrast === 0 && bright === 0;
+  /**
+   * تابع «has»: has.
+   * ورودی: pts?: Pt[].
+   * خروجی: boolean.
+   */
   const has = (pts?: Pt[]) => !!pts && pts.length >= 2;
   if (identity && !has(curve.rgb) && !has(curve.red) && !has(curve.green) && !has(curve.blue)) return null;
   const ib = -blacks * 0.12;
@@ -637,6 +754,11 @@ export function rasterStrokes(strokes: Stroke[], w: number, h: number): HTMLCanv
       const g2 = Math.round(v * (1 - u * u * (3 - 2 * u)));
       stops.push(`rgb(${g2},${g2},${g2})`);
     }
+    /**
+     * تابع «stamp»: stamp.
+     * ورودی: x: number، y: number.
+     * خروجی: بدون مقدار.
+     */
     const stamp = (x: number, y: number) => {
       const gr = c.createRadialGradient(x, y, 0, x, y, r);
       stops.forEach((col, k) => gr.addColorStop(k / 10, col));
@@ -672,6 +794,12 @@ export function maskStamp(ctx: CanvasRenderingContext2D, x: number, y: number, r
   ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
 
+/**
+ * تابع «maskLine»: خطِ ماسک.
+ * ورودی: ctx: CanvasRenderingContext2D، ax: number، ay: number، bx: number، by: number، r: number و
+ * 3 مورد دیگر.
+ * خروجی: void.
+ */
 export function maskLine(ctx: CanvasRenderingContext2D, ax: number, ay: number, bx: number, by: number, r: number, hardness: number, flow: number, white: boolean): void {
   const step = Math.max(1, r * 0.18);
   const dist = Math.hypot(bx - ax, by - ay);
@@ -679,4 +807,7 @@ export function maskLine(ctx: CanvasRenderingContext2D, ax: number, ay: number, 
   for (let k = 1; k <= n; k++) maskStamp(ctx, ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n, r, hardness, flow, white);
 }
 
+/**
+ * ثابت «newCanvas»: بومِ جدید.
+ */
 export const newCanvas = mk;

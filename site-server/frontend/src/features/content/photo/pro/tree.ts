@@ -1,3 +1,13 @@
+/**
+ * درختِ لایه‌ها (گروه‌ها): والد/فرزند، عمقِ مجاز.
+ * نمادهای اصلی: MAX_GROUP_DEPTH، CLIP_TYPES، parentIdOf()، hasGroups()، childrenMap()،
+ * descendantIds()، ancestorsOf()، effectivelyHidden()، ….
+ * وابسته به: features/content/photo/pro/types.ts.
+ * استفاده می‌شود در: features/content/photo/pro/FxInspector.tsx،
+ * features/content/photo/pro/LayerInspector.tsx، features/content/photo/pro/LayersPanel.tsx،
+ * features/content/photo/pro/ProWorkspace.tsx و 2 فایل دیگر.
+ */
+
 import type { GroupLayer, Layer } from "./types";
 
 /**
@@ -19,8 +29,18 @@ export function parentIdOf(l: Layer, groupIds: Set<string>): string | null {
   return p !== null && p !== l.id && groupIds.has(p) ? p : null;
 }
 
+/**
+ * تابع «groupIdSet»: تنظیمِ شناسهٔ گروه.
+ * ورودی: layers: Layer[].
+ * خروجی: نمونهٔ Set.
+ */
 const groupIdSet = (layers: Layer[]) => new Set(layers.filter((l) => l.type === "group").map((l) => l.id));
 
+/**
+ * تابع «hasGroups»: بررسیِ اینکه گروه برقرار است یا نه (boolean).
+ * ورودی: layers: Layer[].
+ * خروجی: boolean.
+ */
 export const hasGroups = (layers: Layer[]): boolean => layers.some((l) => l.type === "group");
 
 /** والد ⇒ فرزندان (به ترتیبِ فهرست). کلیدِ null = سطحِ بالا */
@@ -40,6 +60,11 @@ export function childrenMap(layers: Layer[]): Map<string | null, Layer[]> {
 export function descendantIds(layers: Layer[], id: string): string[] {
   const m = childrenMap(layers);
   const out: string[] = [];
+  /**
+   * تابع «walk»: walk.
+   * ورودی: pid: string.
+   * خروجی: بدون مقدار.
+   */
   const walk = (pid: string) => {
     for (const c of m.get(pid) ?? []) {
       out.push(c.id);
@@ -78,6 +103,11 @@ export const groupDepth = (layers: Layer[], id: string): number => ancestorsOf(l
 /** بلندیِ زیردرختِ یک لایه از نظرِ گروه‌های تودرتو: لایهٔ غیرِ گروه ۰، گروهِ بی‌گروهِ زیرین ۱، … */
 export function groupHeight(layers: Layer[], id: string): number {
   const m = childrenMap(layers);
+  /**
+   * تابع «h»: h.
+   * ورودی: x: Layer.
+   * خروجی: number.
+   */
   const h = (x: Layer): number => (x.type !== "group" ? 0 : 1 + Math.max(0, ...(m.get(x.id) ?? []).map(h)));
   const l = layers.find((x) => x.id === id);
   return l ? h(l) : 0;
@@ -88,6 +118,11 @@ export function canonical(layers: Layer[]): Layer[] {
   if (!hasGroups(layers)) return layers;
   const m = childrenMap(layers);
   const out: Layer[] = [];
+  /**
+   * تابع «emit»: انتشار.
+   * ورودی: items: Layer[].
+   * خروجی: بدون مقدار.
+   */
   const emit = (items: Layer[]) => {
     for (const l of items) {
       if (l.type === "group") emit(m.get(l.id) ?? []);
@@ -121,6 +156,11 @@ export function siblingsOf(layers: Layer[], id: string): Layer[] {
   return layers.filter((l) => parentIdOf(l, gs) === par);
 }
 
+/**
+ * تابع «withParent»: parent with.
+ * ورودی: l: Layer، parent: string | null.
+ * خروجی: Layer.
+ */
 const withParent = (l: Layer, parent: string | null): Layer => {
   const c = { ...l } as Layer;
   if (parent) c.parent = parent;
@@ -251,6 +291,11 @@ export type Row = { layer: Layer; depth: number; kids: number; hidden: boolean }
 export function treeRows(layers: Layer[]): Row[] {
   const m = childrenMap(layers);
   const rows: Row[] = [];
+  /**
+   * تابع «walk»: walk.
+   * ورودی: pid: string | null، depth: number، hiddenAbove: boolean.
+   * خروجی: بدون مقدار.
+   */
   const walk = (pid: string | null, depth: number, hiddenAbove: boolean) => {
     const items = [...(m.get(pid) ?? [])].reverse();
     for (const l of items) {

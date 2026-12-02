@@ -1,3 +1,11 @@
+/**
+ * پنجره‌های حلِ تکراری: ادغامِ یک ردیف (`RowMergeDialog`) و ادغامِ دسته‌ای (`BulkMergeDialog`).
+ * نمادهای اصلی: OVERWRITABLE_FIELDS، RowMergeDialog()، BulkMergeDialog().
+ * وابسته به: components/ui.tsx، features/growth/types.ts، features/growth/components/Modal.tsx،
+ * features/growth/components/discovery/MergePreviewTable.tsx.
+ * استفاده می‌شود در: features/growth/components/discovery/JobReport.tsx.
+ */
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -40,6 +48,12 @@ export function RowMergeDialog({
   useEffect(() => setOverwrite([]), [row?.id]);
   if (!row) return null;
   const first = row.matches[0];
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: field: string.
+   * خروجی: نتیجهٔ setOverwrite().
+   * اثر جانبی: تغییر state: setOverwrite.
+   */
   const toggle = (field: string) => setOverwrite((l) => (l.includes(field) ? l.filter((f) => f !== field) : [...l, field]));
   const usable = overwrite.filter((f) => row.merge_preview?.fields.some((r) => r.field === f && r.state === "conflict"));
   return (
@@ -104,6 +118,12 @@ export function BulkMergeDialog({
   useEffect(() => {
     if (open) setOverwrite([]);
   }, [open]);
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: field: string.
+   * خروجی: نتیجهٔ setOverwrite().
+   * اثر جانبی: تغییر state: setOverwrite.
+   */
   const toggle = (field: string) => setOverwrite((l) => (l.includes(field) ? l.filter((f) => f !== field) : [...l, field]));
   return (
     <Modal

@@ -1,4 +1,14 @@
 /**
+ * راه‌حل‌ها، موردهای استفاده، صفحه‌های ویژگی و مقایسه‌ها از ادمین روی نسخهٔ همراهِ کد ادغام می‌شوند.
+ * نمادهای اصلی: getSolutions()، getSolution()، getUseCases()، getUseCase()، getFeaturePages()،
+ * getFeaturePage()، getComparisons()، getComparison()، ….
+ * وابسته به: lib/api.ts، lib/compare.ts، lib/featurePages.ts، lib/i18n.ts، lib/solutions.ts و 1 فایل
+ * دیگر.
+ * استفاده می‌شود در: app/[locale]/compare/[slug]/page.tsx، app/[locale]/compare/page.tsx،
+ * app/[locale]/features/[slug]/page.tsx، app/[locale]/features/page.tsx و 5 فایل دیگر.
+ */
+
+/**
  * Solutions, use cases, feature pages and comparisons — from the admin,
  * merged over the ones that ship in this repo.
  *
@@ -57,6 +67,11 @@ function pick<T>(remote: T | undefined | null, local: T): T {
   return remote;
 }
 
+/**
+ * تابع «rowsOf»: ردیف.
+ * ورودی: kind: Kind، locale: Locale.
+ * خروجی: Promise ⇐ Promise<ApiPage[]>.
+ */
 async function rowsOf(kind: Kind, locale: Locale): Promise<ApiPage[]> {
   const rows = await ask<ApiPage[]>(
     `/site/pages/?kind=${kind.toLowerCase()}&locale=${locale}`,
@@ -89,6 +104,11 @@ function merge<T extends { slug: string }>(
 
 // ------------------------------------------------------------------ solutions
 
+/**
+ * تابع «getSolutions»: دریافتِ راه‌حل.
+ * ورودی: locale: Locale.
+ * خروجی: Promise ⇐ Promise<Solution[]>.
+ */
 export async function getSolutions(locale: Locale): Promise<Solution[]> {
   const rows = await rowsOf("SOLUTION", locale);
   if (!rows.length) return solutionsFor(locale);
@@ -124,6 +144,11 @@ export async function getSolutions(locale: Locale): Promise<Solution[]> {
   );
 }
 
+/**
+ * تابع «getSolution»: دریافتِ راه‌حل.
+ * ورودی: slug: string، locale: Locale.
+ * خروجی: Promise ⇐ Promise<Solution | undefined>.
+ */
 export async function getSolution(
   slug: string,
   locale: Locale,
@@ -133,6 +158,11 @@ export async function getSolution(
 
 // ------------------------------------------------------------------ use cases
 
+/**
+ * تابع «getUseCases»: دریافتِ موردِ use.
+ * ورودی: locale: Locale.
+ * خروجی: Promise ⇐ Promise<UseCase[]>.
+ */
 export async function getUseCases(locale: Locale): Promise<UseCase[]> {
   const rows = await rowsOf("USE_CASE", locale);
   if (!rows.length) return useCasesFor(locale);
@@ -163,6 +193,11 @@ export async function getUseCases(locale: Locale): Promise<UseCase[]> {
   );
 }
 
+/**
+ * تابع «getUseCase»: دریافتِ موردِ use.
+ * ورودی: slug: string، locale: Locale.
+ * خروجی: Promise ⇐ Promise<UseCase | undefined>.
+ */
 export async function getUseCase(
   slug: string,
   locale: Locale,
@@ -172,6 +207,11 @@ export async function getUseCase(
 
 // --------------------------------------------------------------- feature pages
 
+/**
+ * تابع «getFeaturePages»: دریافتِ صفحهٔ ویژگی.
+ * ورودی: locale: Locale.
+ * خروجی: Promise ⇐ Promise<FeaturePage[]>.
+ */
 export async function getFeaturePages(locale: Locale): Promise<FeaturePage[]> {
   const rows = await rowsOf("FEATURE", locale);
   if (!rows.length) return featurePagesFor(locale);
@@ -209,6 +249,11 @@ export async function getFeaturePages(locale: Locale): Promise<FeaturePage[]> {
   );
 }
 
+/**
+ * تابع «getFeaturePage»: دریافتِ صفحهٔ ویژگی.
+ * ورودی: slug: string، locale: Locale.
+ * خروجی: Promise ⇐ Promise<FeaturePage | undefined>.
+ */
 export async function getFeaturePage(
   slug: string,
   locale: Locale,
@@ -218,6 +263,11 @@ export async function getFeaturePage(
 
 // -------------------------------------------------------------- comparisons
 
+/**
+ * تابع «getComparisons»: دریافتِ مقایسه.
+ * ورودی: locale: Locale.
+ * خروجی: Promise ⇐ Promise<Comparison[]>.
+ */
 export async function getComparisons(locale: Locale): Promise<Comparison[]> {
   const rows = await rowsOf("COMPARE", locale);
   if (!rows.length) return comparisonsFor(locale);
@@ -253,6 +303,11 @@ export async function getComparisons(locale: Locale): Promise<Comparison[]> {
   );
 }
 
+/**
+ * تابع «getComparison»: دریافتِ مقایسه.
+ * ورودی: slug: string، locale: Locale.
+ * خروجی: Promise ⇐ Promise<Comparison | undefined>.
+ */
 export async function getComparison(
   slug: string,
   locale: Locale,
@@ -267,18 +322,34 @@ export async function getComparison(
 // languages are the same pages, and a page that exists in one language only is
 // a hreflang bug, not a feature.
 
+/**
+ * تابع «allSolutionSlugs»: slug راه‌حلِ همه.
+ * خروجی: Promise ⇐ Promise<string[]>.
+ */
 export async function allSolutionSlugs(): Promise<string[]> {
   return (await getSolutions("fa")).map((s) => s.slug);
 }
 
+/**
+ * تابع «allUseCaseSlugs»: slug موردِ use همه.
+ * خروجی: Promise ⇐ Promise<string[]>.
+ */
 export async function allUseCaseSlugs(): Promise<string[]> {
   return (await getUseCases("fa")).map((u) => u.slug);
 }
 
+/**
+ * تابع «allFeatureSlugs»: slug ویژگیِ همه.
+ * خروجی: Promise ⇐ Promise<string[]>.
+ */
 export async function allFeatureSlugs(): Promise<string[]> {
   return (await getFeaturePages("fa")).map((f) => f.slug);
 }
 
+/**
+ * تابع «allComparisonSlugs»: slug مقایسهٔ همه.
+ * خروجی: Promise ⇐ Promise<string[]>.
+ */
 export async function allComparisonSlugs(): Promise<string[]> {
   return (await getComparisons("fa")).map((c) => c.slug);
 }

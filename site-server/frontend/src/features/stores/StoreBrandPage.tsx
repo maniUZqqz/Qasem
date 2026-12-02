@@ -1,3 +1,10 @@
+/**
+ * پروفایلِ برند: لحن، قوانین و اطلاعاتِ پرداخت (`PATCH /stores/{id}/profile/`).
+ * نمادهای اصلی: default StoreBrandPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/stores/StoreLayout.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { FormEvent, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -10,6 +17,12 @@ export default function StoreBrandPage() {
   const { profile, setProfile, storeId, setError, setNotice } = useStore();
   const [busy, setBusy] = useState(false);
 
+  /**
+   * تابع «save»: ذخیره.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /stores/{…}/profile/؛ تغییر state: setBusy، setError، setNotice.
+   */
   const save = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);

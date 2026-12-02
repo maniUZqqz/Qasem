@@ -1,3 +1,10 @@
+/**
+ * کلیدِ زبان که خواننده را روی همان صفحه نگه می‌دارد.
+ * نمادهای اصلی: default LocaleToggle().
+ * وابسته به: lib/i18n.ts.
+ * استفاده می‌شود در: components/Header.tsx.
+ */
+
 "use client";
 
 import Link from "next/link";

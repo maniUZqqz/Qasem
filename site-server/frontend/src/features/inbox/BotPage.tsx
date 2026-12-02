@@ -1,3 +1,11 @@
+/**
+ * تنظیماتِ ربات/پاسخ‌گوی خودکارِ صندوق پیام.
+ * نمادهای اصلی: default BotPage().
+ * وابسته به: api/client.ts، components/ui.tsx، features/inbox/api.ts، features/inbox/format.ts،
+ * features/inbox/InboxLayout.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -13,6 +21,13 @@ const CONFIDENCE: { value: number; label: string; hint: string }[] = [
   { value: 0.8, label: "فقط وقتی «زیاد» مطمئن است", hint: "محتاط‌ترین حالت؛ بیشتر گفتگوها به تیم می‌رسد." },
 ];
 
+/**
+ * کامپوننت React «WidgetLook»: widget ظاهر.
+ * ورودی‌ها (props): cfg، save، canEdit.
+ * هوک‌ها: useState×1، useEffect×1.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Field، Input، Select، Button.
+ * خروجی: JSX.
+ */
 function WidgetLook({ cfg, save, canEdit }: { cfg: Settings; save: (c: Partial<Settings>) => Promise<void>; canEdit: boolean }) {
   const w = cfg.widget as Record<string, string | boolean>;
   const [draft, setDraft] = useState<Record<string, string | boolean>>(w);
@@ -64,6 +79,13 @@ function WidgetLook({ cfg, save, canEdit }: { cfg: Settings; save: (c: Partial<S
   );
 }
 
+/**
+ * کامپوننت React «CannedManager»: manager canned.
+ * ورودی‌ها (props): storeId، canWrite.
+ * هوک‌ها: useState×5، useCallback×1، useEffect×1.
+ * زیرکامپوننت‌ها: Card، SectionTitle، ErrorBox، Button، Input.
+ * خروجی: JSX.
+ */
 function CannedManager({ storeId, canWrite }: { storeId: string; canWrite: boolean }) {
   const [rows, setRows] = useState<Canned[] | null>(null);
   const [title, setTitle] = useState("");
@@ -71,6 +93,12 @@ function CannedManager({ storeId, canWrite }: { storeId: string; canWrite: boole
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setRows، setError.
+   * وابسته به: [storeId].
+   */
   const load = useCallback(async () => {
     try {
       setRows((await get<{ replies: Canned[] }>(storeId, "canned/")).replies);
@@ -82,6 +110,11 @@ function CannedManager({ storeId, canWrite }: { storeId: string; canWrite: boole
     void load();
   }, [load]);
 
+  /**
+   * تابع «add»: افزودن.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setTitle، setShortcut، setText، setError.
+   */
   const add = async () => {
     try {
       await post(storeId, "canned/", { title, shortcut, text });
@@ -131,6 +164,14 @@ function CannedManager({ storeId, canWrite }: { storeId: string; canWrite: boole
   );
 }
 
+/**
+ * کامپوننت React «BotPage»: bot صفحه.
+ * بدونِ props.
+ * هوک‌ها: useState×4، useEffect×1؛ هوک‌های دیگر: useInbox.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Card، SectionTitle، Link، Field، Select، Input و 4 مورد دیگر.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 export default function BotPage() {
   const { storeId, me, brandAgent } = useInbox();
   const [cfg, setCfg] = useState<Settings | null>(null);
@@ -148,6 +189,12 @@ export default function BotPage() {
       .catch((err) => setError(errorMessage(err)));
   }, [storeId]);
 
+  /**
+   * تابع «save»: ذخیره.
+   * ورودی: changes: Partial<Settings>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setCfg، setError، setNotice؛ زمان‌بندی (setTimeout).
+   */
   const save = async (changes: Partial<Settings>) => {
     try {
       const res = await patch<Settings>(storeId, "settings/", changes);

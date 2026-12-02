@@ -1,3 +1,12 @@
+/**
+ * قابِ صفحهٔ فروشگاه با زبانه‌ها و Context ِ `useStore`.
+ * نمادهای اصلی: type StoreCtx، useStore()، default StoreLayout().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، types.ts،
+ * features/panel/FlagsContext.tsx.
+ * استفاده می‌شود در: App.tsx، features/stores/ConnectionsPage.tsx،
+ * features/stores/StoreAgentPage.tsx، features/stores/StoreBrandPage.tsx و 4 فایل دیگر.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useOutletContext, useParams } from "react-router-dom";
 
@@ -34,6 +43,11 @@ export type StoreCtx = {
   setNotice: (message: string | null) => void;
 };
 
+/**
+ * هوک React «useStore»: فروشگاه.
+ * خروجی: نتیجهٔ useOutletContext().
+ * درونِ آن: useOutletContext.
+ */
 export function useStore() {
   return useOutletContext<StoreCtx>();
 }
@@ -49,6 +63,14 @@ const TABS: { key: string; to: string; label: string; icon: IconName; end?: bool
   { key: "data", to: "data", label: "سیاست داده", icon: "shield" },
 ];
 
+/**
+ * کامپوننت React «StoreLayout»: چیدمانِ فروشگاه.
+ * بدونِ props.
+ * هوک‌ها: useState×5، useCallback×1، useEffect×1؛ هوک‌های دیگر: useParams، useFlags.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Link، Icon، Feature، Button، NavLink، Outlet.
+ * اثر جانبی: فراخوانی GET /stores/{…}/، GET /stores/{…}/profile/.
+ * خروجی: JSX.
+ */
 export default function StoreLayout() {
   const { id } = useParams<{ id: string }>();
   const { pageEnabled } = useFlags();
@@ -58,6 +80,13 @@ export default function StoreLayout() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «reload»: بارگذاری مجدد.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/، GET /stores/{…}/profile/؛ تغییر state: setStore، setProfile،
+   * setProducts، setError.
+   * وابسته به: [id].
+   */
   const reload = useCallback(async () => {
     try {
       const [storeRes, profileRes, productList] = await Promise.all([

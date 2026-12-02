@@ -1,3 +1,12 @@
+/**
+ * پختنِ جلوه‌های لایه (سایه، درخشش، دورخط) در بافت.
+ * نمادهای اصلی: FX_MAX_PIXELS، type FxEff، effectiveFx()، fxActive()، fxMargin()، dilateSteps()،
+ * type BakeSrc، type FxCache، ….
+ * وابسته به: features/content/photo/pro/types.ts، features/content/photo/pro/gl/glutil.ts،
+ * features/content/photo/pro/gl/shaders.ts.
+ * استفاده می‌شود در: features/content/photo/pro/gl/engine.ts.
+ */
+
 import type { FxGlow, FxShadow, FxStroke, LayerFx } from "../types";
 import type { GLCtx, Tex } from "./glutil";
 import { SH } from "./shaders";
@@ -26,6 +35,11 @@ export function effectiveFx(fx: LayerFx | null | undefined): FxEff {
   return out;
 }
 
+/**
+ * تابع «fxActive»: فعالِ جلوه.
+ * ورودی: fx: LayerFx | null | undefined.
+ * خروجی: boolean.
+ */
 export const fxActive = (fx: LayerFx | null | undefined): boolean => Object.keys(effectiveFx(fx)).length > 0;
 
 /** حاشیهٔ پیکسلی از هر چهار طرف (fx.margin) */
@@ -60,11 +74,20 @@ export function dilateSteps(rPx: number): number[] {
   return steps;
 }
 
+/**
+ * تابع «rgb»: RGB.
+ * ورودی: hex: string.
+ * خروجی: [number, number, number].
+ */
 const rgb = (hex: string): [number, number, number] => {
   const h = /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : "#000000";
   return [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 };
 
+/**
+ * نوع داده «BakeSrc».
+ * فیلدها (6): tex، cw، ch، flipX?، flipY?، crop?.
+ */
 export type BakeSrc = {
   /** تایلِ لایه (پیش‌ضرب‌شده، بافتِ ورودی؛ برای تصویر: بافتِ عکس با میپ‌مپ) */
   tex: Tex;
@@ -82,6 +105,12 @@ type Own = { tex: Tex; own: boolean };
 /** هر بافتِ منبع یک شناسهٔ پایدار برای کلیدِ کَش */
 const texIds = new WeakMap<Tex, number>();
 let texSeq = 0;
+
+/**
+ * تابع «texId»: شناسهٔ بافت.
+ * ورودی: t: Tex.
+ * خروجی: number.
+ */
 const texId = (t: Tex): number => {
   let id = texIds.get(t);
   if (!id) texIds.set(t, (id = ++texSeq));
@@ -94,7 +123,18 @@ export type FxCache = {
   pad: Tex | null;
   maps: { shadow?: { sig: string; tex: Tex }; glow?: { sig: string; tex: Tex }; stroke?: { sig: string; tex: Tex } };
 };
+
+/**
+ * تابع «newFxCache»: حافظهٔ نهانِ جلوهٔ جدید.
+ * خروجی: FxCache.
+ */
 export const newFxCache = (): FxCache => ({ geom: "", pad: null, maps: {} });
+
+/**
+ * تابع «freeFxCache»: حافظهٔ نهانِ جلوهٔ آزاد.
+ * ورودی: g: GLCtx، c: FxCache.
+ * خروجی: void.
+ */
 export function freeFxCache(g: GLCtx, c: FxCache): void {
   if (c.pad) g.destroy(c.pad);
   for (const m of Object.values(c.maps)) if (m) g.destroy(m.tex);
@@ -105,6 +145,11 @@ export function freeFxCache(g: GLCtx, c: FxCache): void {
 /** تایل‌های بزرگ‌تر از این کَشِ میانی نمی‌گیرند (حافظهٔ گوشی) */
 const CACHE_MAX_PIXELS = 4_000_000;
 
+/**
+ * تابع «dilate»: dilate.
+ * ورودی: g: GLCtx، src: Tex، rPx: number.
+ * خروجی: Tex.
+ */
 function dilate(g: GLCtx, src: Tex, rPx: number): Tex {
   let cur: Tex | null = null;
   for (const s of dilateSteps(rPx)) {
@@ -192,6 +237,11 @@ export function bakeFx(g: GLCtx, s: BakeSrc, e: FxEff, W: number, cache?: FxCach
   }
   const maps: Partial<Record<"shadow" | "glow" | "stroke", Tex>> = {};
   const transient: Tex[] = [];
+  /**
+   * تابع «got»: got.
+   * ورودی: name: "shadow" | "glow" | "stroke"، sig: string، make: () => Tex.
+   * خروجی: Tex.
+   */
   const got = (name: "shadow" | "glow" | "stroke", sig: string, make: () => Tex): Tex => {
     const have = keep ? cache!.maps[name] : undefined;
     if (have && have.sig === sig) return have.tex;
@@ -204,6 +254,10 @@ export function bakeFx(g: GLCtx, s: BakeSrc, e: FxEff, W: number, cache?: FxCach
   if (cache && !keep) freeFxCache(g, cache);
   // نقشهٔ آلفای بی‌جابه‌جایی؛ فقط وقتی دیلیت لازم است ساخته می‌شود
   let aMap: Tex | null = null;
+  /**
+   * تابع «alpha»: alpha.
+   * خروجی: Tex.
+   */
   const alpha = (): Tex => {
     if (!aMap) {
       aMap = g.take(PW, PH);

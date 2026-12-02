@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ مشخصات، عکس‌ها و ویژگی‌های محصول (آنچه کاربر خودش وارد می‌کند).
+ * نمادهای اصلی: default ProductDetailsPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/NumberField.tsx،
+ * components/numberInput.ts، components/productErrors.ts و 4 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { ChangeEvent, FormEvent, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -37,6 +45,12 @@ export default function ProductDetailsPage() {
 
   const id = product.id;
 
+  /**
+   * تابع «save»: ذخیره.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PATCH /products/{…}/؛ تغییر state: setBusy، setError.
+   */
   const save = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -57,6 +71,12 @@ export default function ProductDetailsPage() {
     }
   };
 
+  /**
+   * تابع «uploadImage»: آپلودِ تصویر.
+   * ورودی: e: ChangeEvent<HTMLInputElement>.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /products/{…}/images/؛ تغییر state: setBusy، setError.
+   */
   const uploadImage = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -77,6 +97,12 @@ export default function ProductDetailsPage() {
     }
   };
 
+  /**
+   * تابع «deleteImage»: حذفِ تصویر.
+   * ورودی: imageId: number.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE /products/{…}/images/{…}/؛ تغییر state: setBusy، setError.
+   */
   const deleteImage = async (imageId: number) => {
     setBusy(true);
     try {
@@ -89,6 +115,13 @@ export default function ProductDetailsPage() {
     }
   };
 
+  /**
+   * تابع «addAttribute»: افزودنِ attribute.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /products/{…}/attributes/؛ تغییر state: setBusy، setAttrKey،
+   * setAttrValue، setError.
+   */
   const addAttribute = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);

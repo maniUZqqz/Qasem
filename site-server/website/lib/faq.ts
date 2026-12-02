@@ -1,4 +1,12 @@
 /**
+ * پرسش‌های متداول از ادمین با پشتیبانِ نسخهٔ همراهِ کد.
+ * نمادهای اصلی: type Question، type FaqGroup، getFaq()، getFaqGroups()، getHomeFaq().
+ * وابسته به: lib/api.ts، lib/content.ts، lib/i18n.ts.
+ * استفاده می‌شود در: app/[locale]/faq/page.tsx، app/[locale]/page.tsx،
+ * app/[locale]/pricing/page.tsx.
+ */
+
+/**
  * The FAQ, from the admin — with the shipped copy as the fallback.
  *
  * Grouped, because `سایت عمومی.md` §14 asks for sections (محصول، هوش مصنوعی،
@@ -37,11 +45,21 @@ const LABELS_EN: Record<string, string> = {
   SALES: "Sales",
 };
 
+/**
+ * تابع «localise»: localise.
+ * ورودی: row: ApiFaq، locale: Locale.
+ * خروجی: Question.
+ */
 function localise(row: ApiFaq, locale: Locale): Question {
   const en = locale === "en";
   return { q: (en && row.qEn) || row.q, a: (en && row.aEn) || row.a };
 }
 
+/**
+ * تابع «rows»: ردیف.
+ * ورودی: locale: Locale، homeOnly: boolean.
+ * خروجی: Promise ⇐ Promise<ApiFaq[] | null>.
+ */
 async function rows(locale: Locale, homeOnly: boolean): Promise<ApiFaq[] | null> {
   const data = await ask<ApiFaq[]>(
     `/site/faq/${homeOnly ? "?home=1" : ""}`,

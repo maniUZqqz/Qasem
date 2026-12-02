@@ -1,3 +1,11 @@
+/**
+ * داشبوردِ «ویدیوی سه‌بعدی»: معرفی، سه گامِ شروع و آماده‌باشِ سامانه.
+ * نمادهای اصلی: default DashboardPage().
+ * وابسته به: components/Icon.tsx، components/Layout.tsx، components/ui.tsx،
+ * features/tools/up3d/api.ts، features/tools/up3d/shared.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: features/tools/up3d/index.tsx.
+ */
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -19,6 +27,14 @@ function capabilities(workers: Worker[]): { cpu: string[]; gpu: string[] } {
   return { cpu: online.filter((w) => !w.has_gpu).map((w) => w.name), gpu: online.filter((w) => w.has_gpu).map((w) => w.name) };
 }
 
+/**
+ * کامپوننت React «DashboardPage»: صفحهٔ داشبورد.
+ * بدونِ props.
+ * هوک‌ها: useState×3، useEffect×1؛ هوک‌های دیگر: useToast، usePoll.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Card، Link، Icon، Stat، SectionTitle، WaitingAlert و 4 مورد
+ * دیگر.
+ * خروجی: JSX.
+ */
 export default function DashboardPage() {
   const toast = useToast();
   const [data, setData] = useState<Dashboard | null>(null);
@@ -44,6 +60,12 @@ export default function DashboardPage() {
     [],
   );
 
+  /**
+   * تابع «allowCpu»: بررسیِ اینکه cpu برقرار است یا نه (boolean).
+   * ورودی: id: number.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setActive.
+   */
   const allowCpu = async (id: number) => {
     try {
       await up3d.allowCpu(id);
@@ -53,6 +75,12 @@ export default function DashboardPage() {
       toast(errMsg(e), true);
     }
   };
+  /**
+   * تابع «cancel»: لغو.
+   * ورودی: id: number.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setActive.
+   */
   const cancel = async (id: number) => {
     if (!window.confirm("این کار لغو شود؟")) return;
     try {

@@ -1,3 +1,12 @@
+/**
+ * ماسکِ آزادِ بزیه؛ همان `flatten` ِ سرور (backend/services/editing/masks.py).
+ * نمادهای اصلی: STEPS، MIN_POINTS، MAX_POINTS، flatten()، pathOf()، defaultBezier()،
+ * nearestSegment()، insertPoint()، ….
+ * وابسته به: features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/ClipInspector.tsx،
+ * features/content/video/manual/Compositor.ts، features/content/video/manual/PickOverlay.tsx.
+ */
+
 import type { BezierPt } from "./model";
 
 /**
@@ -5,9 +14,22 @@ import type { BezierPt } from "./model";
  * هر نقطه یک لنگر + دو دستگیره (جابه‌جایی از لنگر)؛ همه کسری از جعبهٔ قطعه.
  */
 export const STEPS = 24;
+
+/**
+ * ثابتِ عددی «MIN_POINTS» = 3: نقطهٔ کمینه.
+ */
 export const MIN_POINTS = 3;
+
+/**
+ * ثابتِ عددی «MAX_POINTS» = 64: نقطهٔ بیشینه.
+ */
 export const MAX_POINTS = 64;
 
+/**
+ * تابع «flatten»: تخت‌سازی.
+ * ورودی: points: BezierPt[]، steps = STEPS.
+ * خروجی: [number, number][].
+ */
 export function flatten(points: BezierPt[], steps = STEPS): [number, number][] {
   const out: [number, number][] = [];
   const n = points.length;
@@ -50,6 +72,11 @@ export function defaultBezier(): BezierPt[] {
   ];
 }
 
+/**
+ * تابع «dist2»: dist2.
+ * ورودی: ax: number، ay: number، bx: number، by: number.
+ * خروجی: بدون مقدار.
+ */
 const dist2 = (ax: number, ay: number, bx: number, by: number) => (ax - bx) ** 2 + (ay - by) ** 2;
 
 /** نزدیک‌ترین پاره‌خط (شماره‌ی نقطهٔ آغازش) به (u,v) */
@@ -82,6 +109,11 @@ export function insertPoint(points: BezierPt[], u: number, v: number): BezierPt[
   return next;
 }
 
+/**
+ * تابع «removePoint»: حذفِ نقطه.
+ * ورودی: points: BezierPt[]، i: number.
+ * خروجی: BezierPt[].
+ */
 export function removePoint(points: BezierPt[], i: number): BezierPt[] {
   return points.length <= MIN_POINTS ? points : points.filter((_p, k) => k !== i);
 }

@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ «دربارهٔ ما» سایتِ عمومی.
+ * نمادهای اصلی: generateStaticParams()، generateMetadata()، default About().
+ * وابسته به: components/JsonLd.tsx، components/SectionHead.tsx، lib/content.ts، lib/site.ts،
+ * lib/dict.ts و 2 فایل دیگر.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -9,8 +17,16 @@ import { dict } from "@/lib/dict";
 import { alternatesFor, isLocale, LOCALES, type Locale } from "@/lib/i18n";
 import { breadcrumbs } from "@/lib/seo";
 
+/**
+ * ورودی‌های (props) کامپوننت «COPY».
+ * فیلدها (1): params.
+ */
 type Props = { params: Promise<{ locale: string }> };
 
+/**
+ * تابع «generateStaticParams»: تولیدِ پارامترِ ایستا.
+ * خروجی: نتیجهٔ LOCALES.map().
+ */
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
 }
@@ -36,6 +52,11 @@ const COPY = {
   },
 } as const;
 
+/**
+ * تابع «generateMetadata»: تولیدِ فراداده.
+ * ورودی: {params}: Props.
+ * خروجی: Promise ⇐ Promise<Metadata>.
+ */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
@@ -46,6 +67,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/**
+ * کامپوننت React «About»: about.
+ * ورودی‌ها (props): params.
+ * زیرکامپوننت‌ها: JsonLd، SectionHead.
+ * خروجی: JSX.
+ */
 export default async function About({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();

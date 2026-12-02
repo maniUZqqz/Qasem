@@ -1,3 +1,12 @@
+/**
+ * کارتِ نتیجهٔ ویرایش با نشانِ «چه کسی جواب داد» و گام‌ها.
+ * نمادهای اصلی: smartChipText()، SmartChip()، stepsOf()، default ResultCard().
+ * وابسته به: components/ui.tsx، features/content/photo/api.ts،
+ * features/content/photo/CompareSlider.tsx، features/content/photo/StepList.tsx.
+ * استفاده می‌شود در: features/content/photo/ModePanels.tsx،
+ * features/content/photo/PhotoEditorPage.tsx.
+ */
+
 import { useEffect, useState } from "react";
 
 import { Alert, Badge, Button, Spinner, fa } from "../../../components/ui";

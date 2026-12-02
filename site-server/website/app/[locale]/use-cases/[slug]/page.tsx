@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ یک «مورد استفاده» با HowTo ِ فقط برای گام‌های واقعاً کارا.
+ * نمادهای اصلی: generateStaticParams()، generateMetadata()، default UseCasePage().
+ * وابسته به: components/JsonLd.tsx، components/SectionHead.tsx، lib/site.ts، lib/dict.ts،
+ * lib/i18n.ts و 3 فایل دیگر.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -12,8 +20,16 @@ import type { UseCase } from "@/lib/useCases";
 import { abs, breadcrumbs } from "@/lib/seo";
 import { LOCALE_META } from "@/lib/i18n";
 
+/**
+ * ورودی‌های (props) کامپوننت «COPY».
+ * فیلدها (1): params.
+ */
 type Props = { params: Promise<{ locale: string; slug: string }> };
 
+/**
+ * تابع «generateStaticParams»: تولیدِ پارامترِ ایستا.
+ * خروجی: Promise ⇐ نتیجهٔ LOCALES.flatMap().
+ */
 export async function generateStaticParams() {
   const slugs = await allUseCaseSlugs();
   return LOCALES.flatMap((locale) => slugs.map((slug) => ({ locale, slug })));
@@ -46,6 +62,11 @@ const COPY = {
   },
 } as const;
 
+/**
+ * تابع «generateMetadata»: تولیدِ فراداده.
+ * ورودی: {params}: Props.
+ * خروجی: Promise ⇐ Promise<Metadata>.
+ */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
   if (!isLocale(locale)) return {};
@@ -80,6 +101,12 @@ function howToSchema(u: UseCase, locale: Locale) {
   };
 }
 
+/**
+ * کامپوننت React «UseCasePage»: صفحهٔ مورد.
+ * ورودی‌ها (props): params.
+ * زیرکامپوننت‌ها: JsonLd، SectionHead، Link.
+ * خروجی: JSX.
+ */
 export default async function UseCasePage({ params }: Props) {
   const { locale, slug } = await params;
   if (!isLocale(locale)) notFound();

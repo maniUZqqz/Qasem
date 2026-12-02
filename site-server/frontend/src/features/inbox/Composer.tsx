@@ -1,3 +1,10 @@
+/**
+ * جعبهٔ نوشتنِ پاسخ با پیشنهادِ میانبر (`/سلام`) و منشن (`@`).
+ * نمادهای اصلی: default Composer().
+ * وابسته به: components/ui.tsx، features/inbox/api.ts، features/inbox/format.ts.
+ * استفاده می‌شود در: features/inbox/ThreadPane.tsx.
+ */
+
 import { KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "../../components/ui";
@@ -16,6 +23,15 @@ function tokenAt(text: string, caret: number): { start: number; mark: string; te
   return { start: caret - match[2].length - match[3].length, mark: match[2], term: match[3] };
 }
 
+/**
+ * کامپوننت React «Composer»: composer.
+ * ورودی‌ها (props): canWrite، canned، members، customerName، draft، setDraft، onSend،
+ * disabledReason، busy.
+ * هوک‌ها: useState×4، useRef×1، useMemo×1، useEffect×1.
+ * زیرکامپوننت‌ها: Button.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 export default function Composer({
   canWrite,
   canned,
@@ -62,6 +78,12 @@ export default function Composer({
 
   useEffect(() => setActive(0), [token?.term, token?.mark]);
 
+  /**
+   * تابع «apply»: اعمال.
+   * ورودی: s: Suggestion.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDraft، setCannedId، setCaret؛ زمان‌بندی (setTimeout).
+   */
   const apply = (s: Suggestion) => {
     if (!token) return;
     const next = draft.slice(0, token.start) + s.insert + draft.slice(caret);
@@ -75,6 +97,11 @@ export default function Composer({
     }, 0);
   };
 
+  /**
+   * تابع «submit»: ارسال.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setCannedId.
+   */
   const submit = async () => {
     const text = draft.trim();
     if (!text || busy || !canWrite) return;
@@ -82,6 +109,12 @@ export default function Composer({
     setCannedId(undefined);
   };
 
+  /**
+   * رویدادگردان «onKey»: رویدادِ کلید.
+   * ورودی: e: KeyboardEvent<HTMLTextAreaElement>.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setActive، setCaret.
+   */
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (suggestions.length) {
       if (e.key === "ArrowDown") {

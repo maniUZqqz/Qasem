@@ -1,3 +1,6 @@
+# NMarketing — کارگرِ celery ِ صفِ عمومی (صفِ «celery»: کارهای دقیقه‌ای و نگهداری؛ ۴ نخ).
+# کارهای وابسته به نودِ پردازش (صف‌های ai و gpu) در nm-celery-node.service اجرا می‌شوند؛ زمان‌بندِ دوره‌ای در nm-celery-beat.service.
+# نصب: deploy/nm/install.sh این فایل را به /etc/systemd/system می‌برد. مدیریت: deploy/nm/nm.sh restart|logs celery.
 [Unit]
 Description=NMarketing (UpMarket) celery worker (celery queue: minute jobs, maintenance; ai/gpu run in nm-celery-node)
 After=network.target redis-server.service

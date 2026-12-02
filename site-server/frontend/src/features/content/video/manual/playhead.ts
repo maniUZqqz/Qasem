@@ -1,3 +1,12 @@
+/**
+ * «سرِ پخش» (زمانِ فعلیِ تایم‌لاین) بیرون از state ِ React: `createPlayhead`، `usePlayhead`.
+ * نمادهای اصلی: type Playhead، createPlayhead()، PlayheadContext، usePlayheadStore()، usePlayhead()،
+ * useThrottledPlayhead().
+ * استفاده می‌شود در: features/content/video/manual/ColorPanel.tsx،
+ * features/content/video/manual/Inspector.tsx، features/content/video/manual/MixerPanel.tsx،
+ * features/content/video/manual/Monitor.tsx و 6 فایل دیگر.
+ */
+
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 
 /**
@@ -15,6 +24,11 @@ export type Playhead = {
   subscribe: (fn: () => void) => () => void;
 };
 
+/**
+ * تابع «createPlayhead»: ساختنِ نشانگر پخش.
+ * ورودی: initial = 0.
+ * خروجی: Playhead.
+ */
 export function createPlayhead(initial = 0): Playhead {
   let t = initial;
   const subs = new Set<() => void>();
@@ -37,6 +51,9 @@ export function createPlayhead(initial = 0): Playhead {
 /** وقتی هیچ فضای کاری بالاتر نیست (آزمون/استفادهٔ مستقل) یک انبارهٔ ثابتِ صفر */
 const FALLBACK: Playhead = createPlayhead(0);
 
+/**
+ * Context ِ React «PlayheadContext»: زمینهٔ نشانگر پخش.
+ */
 export const PlayheadContext = createContext<Playhead>(FALLBACK);
 
 /** خودِ انباره (برای `get()` در لحظهٔ رویداد یا `subscribe` دستی)؛ مشترکِ زمان نمی‌شود، پس رندر نمی‌خواهد */
@@ -58,6 +75,11 @@ export function useThrottledPlayhead(minMs: number): number {
   useEffect(() => {
     let timer = 0;
     let last = 0;
+    /**
+     * تابع «fire»: fire.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setT.
+     */
     const fire = () => {
       timer = 0;
       last = performance.now();

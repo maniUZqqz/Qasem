@@ -1,3 +1,10 @@
+/**
+ * خوراکِ RSS ِ وبلاگ.
+ * نمادهای اصلی: GET().
+ * وابسته به: lib/blog.ts، lib/content.ts، lib/seo.ts.
+ * توسط فریم‌ورک Next.js بر پایهٔ نامِ فایل/مسیر بارگذاری می‌شود (import مستقیم ندارد).
+ */
+
 import { getPosts } from "@/lib/blog";
 import { siteBase as site } from "@/lib/content";
 import { SITE_URL, abs } from "@/lib/seo";
@@ -6,6 +13,11 @@ import { SITE_URL, abs } from "@/lib/seo";
  *  readers follow a Persian tech blog. */
 export async function GET() {
   const posts = await getPosts();
+  /**
+   * تابع «escape»: escape.
+   * ورودی: s: string.
+   * خروجی: نتیجهٔ s.replace(/&/g, "&amp;").repl…().
+   */
   const escape = (s: string) =>
     s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 

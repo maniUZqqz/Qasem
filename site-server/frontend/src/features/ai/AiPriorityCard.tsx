@@ -1,3 +1,12 @@
+/**
+ * کارتِ اولویتِ سرویس‌دهنده‌های هوش مصنوعی (کدام اول: نودِ محلی، Metis …) با ذخیره
+ * (`/ai/priority/`).
+ * نمادهای اصلی: default AiPriorityCard().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx،
+ * features/tools/compute/DownloadWhen.tsx، features/tools/compute/schedule.ts.
+ * استفاده می‌شود در: features/admin/ProvidersPage.tsx، features/tools/studio/AiSettingsPage.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 
@@ -126,6 +135,11 @@ const KIND_HINT: Record<Kind, string> = {
 };
 const VISION_ONLY = ["-vl", "vl:", "llava", "minicpm-v", "moondream"];
 
+/**
+ * تابع «when»: when.
+ * ورودی: iso: string | null | undefined.
+ * خروجی: string.
+ */
 function when(iso: string | null | undefined): string {
   if (!iso) return "—";
   try {
@@ -140,6 +154,11 @@ function gb(mb: number): string {
   return fa((mb / 1000).toFixed(1).replace(".", "٫"));
 }
 
+/**
+ * تابع «problem»: مشکل.
+ * ورودی: err: unknown.
+ * خروجی: string.
+ */
 function problem(err: unknown): string {
   if (axios.isAxiosError(err)) {
     const data = err.response?.data as { error?: unknown } | undefined;
@@ -148,6 +167,11 @@ function problem(err: unknown): string {
   return errorMessage(err);
 }
 
+/**
+ * تابع «suggested»: suggested.
+ * ورودی: kind: Kind، name: string.
+ * خروجی: boolean.
+ */
 function suggested(kind: Kind, name: string): boolean {
   const low = name.toLowerCase();
   const isCoder = low.includes("coder") || low.includes("code");
@@ -156,6 +180,12 @@ function suggested(kind: Kind, name: string): boolean {
   return !VISION_ONLY.some((h) => low.includes(h)) && !isCoder && !low.includes("embed") && !low.includes("bge");
 }
 
+/**
+ * کامپوننت React «Tick»: tick.
+ * ورودی‌ها (props): installed، online.
+ * زیرکامپوننت‌ها: Badge.
+ * خروجی: JSX.
+ */
 function Tick({ installed, online }: { installed: boolean | null; online: boolean }) {
   if (installed === true) return <Badge tone="ok">{online ? "نصب است" : "نصب بوده"}</Badge>;
   if (installed === false) return <Badge tone="bad">نصب نیست</Badge>;
@@ -168,6 +198,12 @@ function scheduledOf(pull: Pull): string {
   return pull.scheduled_text || scheduleLabel(pull, Date.now(), true);
 }
 
+/**
+ * کامپوننت React «PullBar»: واکشیِ نوار.
+ * ورودی‌ها (props): pull، onCancel، busy.
+ * زیرکامپوننت‌ها: Badge، Button.
+ * خروجی: JSX.
+ */
 function PullBar({ pull, onCancel, busy }: { pull: Pull; onCancel: (uid: string) => void; busy: boolean }) {
   const scheduled = scheduledOf(pull);
   const failed = pull.state === "FAILED";
@@ -202,6 +238,16 @@ function PullBar({ pull, onCancel, busy }: { pull: Pull; onCancel: (uid: string)
   );
 }
 
+/**
+ * کامپوننت React «AiPriorityCard»: کارتِ priority هوش مصنوعی.
+ * بدونِ props.
+ * هوک‌ها: useState×12، useRef×1، useCallback×3، useEffect×2، useMemo×2؛ هوک‌های دیگر:
+ * useDownloadSettings.
+ * زیرکامپوننت‌ها: Card، ErrorBox، Spinner، Button، Icon، Alert، Badge، DownloadWhen و 3 مورد دیگر.
+ * اثر جانبی: فراخوانی GET /ai/priority/، POST /ai/priority/، POST /ai/priority/test/ و 3 مورد دیگر؛
+ * زمان‌بندی (setInterval).
+ * خروجی: JSX.
+ */
 export default function AiPriorityCard() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -219,6 +265,13 @@ export default function AiPriorityCard() {
   const [testKind, setTestKind] = useState<Kind>("text");
   const [results, setResults] = useState<{ local?: TestResult; metis?: TestResult }>({});
 
+  /**
+   * تابعِ پایدار (useCallback) «fill»: پُرکردن.
+   * ورودی: s: Snapshot.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSnap، setPriority، setOverrides، setModels و 2 مورد دیگر.
+   * وابسته به: [].
+   */
   const fill = useCallback((s: Snapshot) => {
     setSnap(s);
     setPriority(s.priority);
@@ -238,6 +291,12 @@ export default function AiPriorityCard() {
     [fill],
   );
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /ai/priority/؛ تغییر state: setError.
+   * وابسته به: [accept].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get<Snapshot>("/ai/priority/");
@@ -271,12 +330,22 @@ export default function AiPriorityCard() {
     );
   }
 
+  /**
+   * تابع «touch»: touch.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDirty، setNotice.
+   */
   const touch = () => {
     setDirty(true);
     dirtyRef.current = true;
     setNotice(null);
   };
 
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /ai/priority/؛ تغییر state: setBusy، setError، setNotice.
+   */
   async function save() {
     setBusy("save");
     setError(null);
@@ -303,6 +372,12 @@ export default function AiPriorityCard() {
     }
   }
 
+  /**
+   * تابع «test»: آزمون.
+   * ورودی: provider: "local" | "metis".
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /ai/priority/test/؛ تغییر state: setBusy، setError، setResults.
+   */
   async function test(provider: "local" | "metis") {
     setBusy(provider);
     setError(null);
@@ -320,6 +395,11 @@ export default function AiPriorityCard() {
     }
   }
 
+  /**
+   * تابع «reset»: بازنشانی.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /ai/priority/reset/؛ تغییر state: setBusy، setError، setNotice.
+   */
   async function reset() {
     setBusy("reset");
     setError(null);
@@ -334,6 +414,12 @@ export default function AiPriorityCard() {
     }
   }
 
+  /**
+   * تابع «startPull»: شروعِ واکشی.
+   * ورودی: tag: string، sizeMb: number.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /ai/models/pull/؛ تغییر state: setError، setBusy، setNotice.
+   */
   async function startPull(tag: string, sizeMb: number) {
     if (!whenValid(pullWhen)) {
       setError(whenError(pullWhen));
@@ -361,6 +447,12 @@ export default function AiPriorityCard() {
     }
   }
 
+  /**
+   * تابع «cancelPull»: لغوی واکشی.
+   * ورودی: uid: string.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /ai/models/pull/cancel/؛ تغییر state: setBusy، setError، setNotice.
+   */
   async function cancelPull(uid: string) {
     setBusy(`cancel:${uid}`);
     setError(null);
@@ -382,6 +474,11 @@ export default function AiPriorityCard() {
   const noPullNode = pullNodes.length === 0;
   const oldAgent = pullNodes.length > 0 && pullNodes.every((n) => !n.pull_ready);
   const oldAgentNode = oldAgent ? pullNodes[0] : null;
+  /**
+   * تابع «activeFor»: for فعال.
+   * ورودی: tag: string.
+   * خروجی: نتیجهٔ activePulls.find().
+   */
   const activeFor = (tag: string) => activePulls.find((p) => p.tag === tag);
   const catalog = snap.models ?? [];
   const missingCatalog = catalog.filter((m) => m.installed === false);

@@ -1,3 +1,9 @@
+/**
+ * عنوانِ تبِ مرورگر را از `titleFor` می‌گذارد.
+ * نمادهای اصلی: usePageTitle()، default PageTitle().
+ * استفاده می‌شود در: App.tsx، components/Layout.tsx، features/panel/NotFoundPage.tsx.
+ */
+
 import { useEffect } from "react";
 
 /** عنوانِ تبِ مرورگر را روی `title` می‌گذارد (`null` = دست نزن). ساختنِ خودِ متن با `tabTitle.ts` است. */

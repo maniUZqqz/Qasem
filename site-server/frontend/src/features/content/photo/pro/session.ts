@@ -1,15 +1,37 @@
+/**
+ * ابزارها و گزینه‌های ابزار در یک نشست (`ToolId`، `defaultToolOpts`).
+ * نمادهای اصلی: type ToolId، SAMPLE_TOOLS، isSampleTool()، type ToolOpts، defaultToolOpts()، type
+ * ZoomCmd، class MaskStore، class Selection.
+ * وابسته به: features/content/photo/pro/gl/engine.ts، features/content/photo/pro/gl/raster.ts.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx،
+ * features/content/photo/pro/Stage.tsx، features/content/photo/pro/pen.ts،
+ * features/content/photo/pro/selectionOps.ts.
+ */
+
 import type { MaskEntry } from "./gl/engine";
 import { newCanvas } from "./gl/raster";
 
+/**
+ * نوع «ToolId»: یکی از "move"، "hand"، "crop"، "straighten"، "persp"، "text"، "brush"، "gradient" و
+ * 24 مورد دیگر.
+ */
 export type ToolId =
   | "move" | "hand" | "crop" | "straighten" | "persp" | "text" | "brush" | "gradient" | "clone" | "heal" | "spot"
   | "marquee" | "ellipse" | "lasso" | "subject" | "wb" | "redeye" | "pen" | "liquify" | "genfill"
   | "paint" | "pencil" | "eraser" | "bucket" | "history" | "picker" | "blur" | "sharpen" | "smudge" | "dodge" | "burn" | "sponge";
 
+/**
+ * ثابت «SAMPLE_TOOLS»: نمونه‌برداریِ ابزار — آرایه با 6 عنصر.
+ */
 export const SAMPLE_TOOLS = ["blur", "sharpen", "smudge", "dodge", "burn", "sponge"] as const;
 /** ابزارهایی که از یک «نمونهٔ فیلترشدهٔ ترکیبِ لایه‌ها» می‌کشند (دورِ ۸) */
 export const isSampleTool = (t: string): boolean => (SAMPLE_TOOLS as readonly string[]).includes(t);
 
+/**
+ * نوع داده «ToolOpts».
+ * فیلدها (26): size، hardness، flow، erase، gradKind، feather، spotR، heal، grid، eyeR، eyeAmount،
+ * eyeDarken و 14 مورد دیگر.
+ */
 export type ToolOpts = {
   /** شعاعِ قلم، کسری از پهنای بوم */
   size: number;
@@ -47,6 +69,10 @@ export type ToolOpts = {
   spongeUp: boolean;
 };
 
+/**
+ * تابع «defaultToolOpts»: گزینهٔ ابزارِ پیش‌فرض.
+ * خروجی: ToolOpts.
+ */
 export const defaultToolOpts = (): ToolOpts => ({
   size: 0.04, hardness: 0.5, flow: 1, erase: false, gradKind: "linear", feather: 0, spotR: 0.02, heal: false, grid: "off",
   eyeR: 0.012, eyeAmount: 1, eyeDarken: 0.6, liq: "push", liqSize: 0.08, liqStrength: 0.7, liqRate: 0.5,
@@ -54,6 +80,9 @@ export const defaultToolOpts = (): ToolOpts => ({
   brushSpacing: 0.14, brushScatter: 0, brushPreset: "", spongeUp: false,
 });
 
+/**
+ * نوع «ZoomCmd» = { id: number; kind: "fit" | "100" | "in" | "out" } | null.
+ */
 export type ZoomCmd = { id: number; kind: "fit" | "100" | "in" | "out" } | null;
 
 /** بومِ ماسک‌های نقاشی‌شده (خاکستری در RGB)، نسخه‌ها برای برگشت */
@@ -65,19 +94,40 @@ export class MaskStore {
   w = 1;
   h = 1;
 
+  /**
+   * متدِ MaskStore.setSize: تنظیمِ اندازه.
+   * ورودی: w: number، h: number.
+   * خروجی: بدون مقدار.
+   */
   setSize(w: number, h: number) {
     this.w = w;
     this.h = h;
   }
 
+  /**
+   * متدِ MaskStore.has: has.
+   * ورودی: id: string.
+   * خروجی: نتیجهٔ this.map.has().
+   */
   has(id: string) {
     return this.map.has(id);
   }
 
+  /**
+   * متدِ MaskStore.get: دریافت.
+   * ورودی: id: string.
+   * خروجی: نتیجهٔ this.map.get() یا null.
+   */
   get(id: string) {
     return this.map.get(id) ?? null;
   }
 
+  /**
+   * متدِ MaskStore.create: ساختن.
+   * ورودی: id: string، white: boolean.
+   * خروجی: HTMLCanvasElement.
+   * اثر جانبی: کار با canvas.
+   */
   create(id: string, white: boolean): HTMLCanvasElement {
     const c = newCanvas(this.w, this.h);
     const x = c.getContext("2d", { willReadFrequently: true })!;
@@ -90,6 +140,11 @@ export class MaskStore {
     return c;
   }
 
+  /**
+   * متدِ MaskStore.touch: touch.
+   * ورودی: id: string.
+   * خروجی: بدون مقدار.
+   */
   touch(id: string) {
     const e = this.map.get(id);
     if (e) {
@@ -98,10 +153,21 @@ export class MaskStore {
     }
   }
 
+  /**
+   * متدِ MaskStore.key: کلید.
+   * ورودی: id: string، rev: number.
+   * خروجی: string.
+   */
   private key(id: string, rev: number) {
     return `${id}@${rev}`;
   }
 
+  /**
+   * متدِ MaskStore.snapshot: عکس لحظه‌ای.
+   * ورودی: id: string، rev: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: کار با canvas.
+   */
   snapshot(id: string, rev: number) {
     const e = this.map.get(id);
     if (!e) return;
@@ -137,6 +203,12 @@ export class MaskStore {
     return true;
   }
 
+  /**
+   * متدِ MaskStore.loadUrl: بارگذاریِ نشانی.
+   * ورودی: id: string، url: string.
+   * خروجی: Promise<boolean>.
+   * اثر جانبی: کار با canvas.
+   */
   loadUrl(id: string, url: string): Promise<boolean> {
     return new Promise((resolve) => {
       const img = new Image();
@@ -157,6 +229,12 @@ export class MaskStore {
     });
   }
 
+  /**
+   * متدِ MaskStore.copy: رونوشت.
+   * ورودی: from: string، to: string.
+   * خروجی: boolean.
+   * اثر جانبی: کار با canvas.
+   */
   copy(from: string, to: string): boolean {
     const e = this.map.get(from);
     if (!e) return false;
@@ -169,11 +247,21 @@ export class MaskStore {
     return true;
   }
 
+  /**
+   * متدِ MaskStore.toBlob: Blob to.
+   * ورودی: id: string.
+   * خروجی: Promise<Blob | null>.
+   */
   toBlob(id: string): Promise<Blob | null> {
     const e = this.map.get(id);
     return new Promise((resolve) => (e ? e.canvas.toBlob((b) => resolve(b), "image/png") : resolve(null)));
   }
 
+  /**
+   * متدِ MaskStore.remove: حذف.
+   * ورودی: id: string.
+   * خروجی: بدون مقدار.
+   */
   remove(id: string) {
     this.map.delete(id);
     this.revs.delete(id);
@@ -188,15 +276,29 @@ export class Selection {
   w = 1;
   h = 1;
 
+  /**
+   * متدِ Selection.setSize: تنظیمِ اندازه.
+   * ورودی: w: number، h: number.
+   * خروجی: بدون مقدار.
+   */
   setSize(w: number, h: number) {
     this.w = w;
     this.h = h;
   }
 
+  /**
+   * متدِ Selection.active: فعال.
+   * خروجی: boolean.
+   */
   get active() {
     return !!this.canvas;
   }
 
+  /**
+   * متدِ Selection.ctx: زمینه.
+   * خروجی: نتیجهٔ this.canvas.getContext().
+   * اثر جانبی: کار با canvas.
+   */
   private ctx() {
     if (!this.canvas) {
       this.canvas = newCanvas(this.w, this.h);
@@ -207,6 +309,10 @@ export class Selection {
     return this.canvas.getContext("2d", { willReadFrequently: true })!;
   }
 
+  /**
+   * متدِ Selection.clear: پاک‌سازی.
+   * خروجی: بدون مقدار.
+   */
   clear() {
     this.canvas = null;
     this.ver++;
@@ -239,6 +345,10 @@ export class Selection {
     this.ver++;
   }
 
+  /**
+   * متدِ Selection.invert: invert.
+   * خروجی: بدون مقدار.
+   */
   invert() {
     const c = this.ctx();
     c.save();
@@ -249,6 +359,12 @@ export class Selection {
     this.ver++;
   }
 
+  /**
+   * متدِ Selection.feather: feather.
+   * ورودی: px: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: کار با canvas.
+   */
   feather(px: number) {
     if (!this.canvas || px < 0.5) return;
     const t = newCanvas(this.w, this.h);

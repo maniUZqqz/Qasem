@@ -1,3 +1,12 @@
+/**
+ * ساختنِ عنوانِ تبِ مرورگر از registry.ts.
+ * نمادهای اصلی: BRAND، NOT_FOUND_LABEL، NOT_FOUND_TITLE، PUBLIC_LABELS، normalizePath()،
+ * registryPageFor()، pageLabelFor()، titleFor().
+ * وابسته به: features/panel/registry.ts.
+ * استفاده می‌شود در: App.tsx، components/Layout.tsx، features/marketing/BugReportButton.tsx،
+ * features/panel/NotFoundPage.tsx و 2 فایل دیگر.
+ */
+
 import { matchPath } from "react-router-dom";
 
 import { PAGES, type PanelPage } from "./registry";
@@ -15,7 +24,15 @@ import { PAGES, type PanelPage } from "./registry";
  */
 
 export const BRAND = "NMarketing";
+
+/**
+ * ثابتِ رشته‌ای «NOT_FOUND_LABEL»: not برچسبِ یافت‌شده.
+ */
 export const NOT_FOUND_LABEL = "صفحه پیدا نشد";
+
+/**
+ * ثابت «NOT_FOUND_TITLE»: not عنوانِ یافت‌شده.
+ */
 export const NOT_FOUND_TITLE = `${NOT_FOUND_LABEL} | ${BRAND}`;
 
 /** صفحه‌هایی که بیرون از قابِ پنل‌اند (ورود، ثبت‌نام، «چه چیزی تازه است») و در فهرستِ منو نیستند. */

@@ -1,3 +1,11 @@
+/**
+ * داشبوردِ فروشگاه‌ها: فهرست/ساختِ فروشگاه و اشتراک.
+ * نمادهای اصلی: default DashboardPage().
+ * وابسته به: api/client.ts، features/billing/pendingCode.ts، features/billing/pendingPlan.ts،
+ * components/ui.tsx، types.ts و 1 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -19,6 +27,15 @@ import {
 import { Store } from "../../types";
 import { Feature } from "../panel/FlagsContext";
 
+/**
+ * کامپوننت React «DashboardPage»: صفحهٔ داشبورد.
+ * بدونِ props.
+ * هوک‌ها: useState×8، useCallback×1، useEffect×1.
+ * زیرکامپوننت‌ها: SectionTitle، Feature، Button، ErrorBox، Card، Field، Input، TextArea و 3 مورد
+ * دیگر.
+ * اثر جانبی: فراخوانی POST /stores/، POST /stores/{…}/subscription/.
+ * خروجی: JSX.
+ */
 export default function DashboardPage() {
   const [stores, setStores] = useState<Store[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,6 +46,12 @@ export default function DashboardPage() {
   const [audience, setAudience] = useState("");
   const [busy, setBusy] = useState(false);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setStores، setError.
+   * وابسته به: [].
+   */
   const load = useCallback(async () => {
     try {
       setStores(await fetchAllPages<Store>("/stores/"));
@@ -41,6 +64,13 @@ export default function DashboardPage() {
     void load();
   }, [load]);
 
+  /**
+   * تابع «createStore»: ساختنِ فروشگاه.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /stores/، POST /stores/{…}/subscription/؛ تغییر state: setBusy، setError،
+   * setName، setBusinessType و 3 مورد دیگر.
+   */
   const createStore = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);

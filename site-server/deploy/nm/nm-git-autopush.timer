@@ -1,3 +1,4 @@
+# NMarketing — تایمرِ autopush: ۱۵ دقیقه پس از بوت و سپس هر ۶ ساعت (Persistent) nm-git-autopush.service را اجرا می‌کند.
 [Unit]
 Description=NMarketing - auto push to GitHub every 6 hours
 

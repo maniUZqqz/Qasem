@@ -1,3 +1,11 @@
+/**
+ * «یک ویدیو، چند خروجی» (بند ۱۰): برش‌های مختلفِ یک فیلمنامه (`/video-scripts/{id}/cuts/`).
+ * نمادهای اصلی: default CutsPanel().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/JobProgress.tsx، components/ui.tsx،
+ * hooks/useJobRunner.ts و 1 فایل دیگر.
+ * استفاده می‌شود در: features/content/VideoStudioPanel.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -38,11 +46,25 @@ type Cut = { format: string; url: string; trimmed: boolean; has_audio: boolean }
 
 type State = { available: Format[]; cuts: Cut[]; ready: boolean };
 
+/**
+ * کامپوننت React «CutsPanel»: پنلِ برش.
+ * ورودی‌ها (props): scriptId.
+ * هوک‌ها: useState×3، useCallback×1، useEffect×1؛ هوک‌های دیگر: useJobRunner.
+ * زیرکامپوننت‌ها: Card، SectionTitle، ErrorBox، Alert، Badge، Button، Icon، JobProgress.
+ * اثر جانبی: فراخوانی GET /video-scripts/{…}/cuts/، POST /video-scripts/{…}/cuts/.
+ * خروجی: JSX.
+ */
 export default function CutsPanel({ scriptId }: { scriptId: number }) {
   const [state, setState] = useState<State | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /video-scripts/{…}/cuts/؛ تغییر state: setState، setError.
+   * وابسته به: [scriptId].
+   */
   const load = useCallback(async () => {
     try {
       const { data } = await api.get<State>(`/video-scripts/${scriptId}/cuts/`);
@@ -59,6 +81,11 @@ export default function CutsPanel({ scriptId }: { scriptId: number }) {
     void load();
   }, [load]);
 
+  /**
+   * تابع «build»: ساختن.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /video-scripts/{…}/cuts/؛ تغییر state: setError.
+   */
   const build = async () => {
     setError(null);
     runner.begin();
@@ -76,6 +103,11 @@ export default function CutsPanel({ scriptId }: { scriptId: number }) {
   if (!state) return null;
 
   const made = new Set(state.cuts.map((c) => c.format));
+  /**
+   * تابع «title»: عنوان.
+   * ورودی: key: string.
+   * خروجی: مقدارِ state.available.find((f) => f… یا مقدارِ key.
+   */
   const title = (key: string) =>
     state.available.find((f) => f.key === key)?.title ?? key;
 

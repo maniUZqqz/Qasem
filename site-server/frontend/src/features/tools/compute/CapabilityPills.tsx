@@ -1,3 +1,10 @@
+/**
+ * قرص‌های توانایی‌های هر سرورِ پردازش در ردیفِ «سرورها» (فقط برچسبِ فارسیِ مجاز).
+ * نمادهای اصلی: default CapabilityPills().
+ * وابسته به: components/ui.tsx، features/tools/compute/capabilities.ts، ./capabilities.css.
+ * استفاده می‌شود در: features/tools/compute/index.tsx، frontend/tests/compute-capabilities.test.tsx.
+ */
+
 import { Badge } from "../../../components/ui";
 import { capabilityPills, technicalRows } from "./capabilities";
 import "./capabilities.css";

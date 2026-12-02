@@ -1,3 +1,11 @@
+/**
+ * مقایسهٔ «قبل/بعد» روی تصویر با لغزنده و اندازه‌گیریِ تغییرات.
+ * نمادهای اصلی: type Effect، type Measurements، faText()، default BeforeAfter().
+ * وابسته به: features/content/video/autoedit/logic.ts، components/ui.tsx.
+ * استفاده می‌شود در: components/SegmentApproval.tsx، components/SegmentQualityChip.tsx،
+ * features/content/regen/VersionCard.tsx، features/content/video/VideoModes.tsx و 2 فایل دیگر.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import { mutedFor } from "../features/content/video/autoedit/logic";
@@ -30,8 +38,16 @@ export type Effect = {
   detail: string;
 };
 
+/**
+ * نوع «Measurements» = Record<string, number | boolean | string | null | undefined>.
+ */
 export type Measurements = Record<string, number | boolean | string | null | undefined>;
 
+/**
+ * ورودی‌های (props) کامپوننت «ROWS».
+ * فیلدها (11): beforeUrl، afterUrl، beforeLabel?، afterLabel?، before?، after?، effects?، note?،
+ * improved?، summary?، compact?.
+ */
 type Props = {
   beforeUrl: string;
   afterUrl: string;
@@ -90,6 +106,11 @@ export function faText(text: string): string {
   return fa(String(text ?? "")).replace(/([۰-۹])\.(?=[۰-۹])/g, "$1٫");
 }
 
+/**
+ * تابع «asNumber»: عددِ as.
+ * ورودی: value: unknown.
+ * خروجی: number | null.
+ */
 function asNumber(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   return null;
@@ -113,6 +134,15 @@ function direction(row: Row, before: number, after: number): "ok" | "bad" | "neu
   return d1 < d0 ? "ok" : "bad";
 }
 
+/**
+ * کامپوننت React «BeforeAfter»: after پیش از.
+ * ورودی‌ها (props): beforeUrl، afterUrl، beforeLabel=، afterLabel=، before، after، effects=، note،
+ * improved، summary و 1 مورد دیگر.
+ * هوک‌ها: useRef×2، useState×3، useEffect×2.
+ * زیرکامپوننت‌ها: Badge، Button.
+ * اثر جانبی: ثبت شنونده (addEventListener)؛ حذف شنونده.
+ * خروجی: JSX.
+ */
 export default function BeforeAfter({
   beforeUrl,
   afterUrl,
@@ -144,9 +174,19 @@ export default function BeforeAfter({
   useEffect(() => {
     const video = left.current;
     if (!video) return;
+    /**
+     * رویدادگردان «onTime»: رویدادِ زمان.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setPosition.
+     */
     const onTime = () => {
       if (video.duration) setPosition(video.currentTime / video.duration);
     };
+    /**
+     * رویدادگردان «onEnd»: رویدادِ پایان.
+     * خروجی: نتیجهٔ setPlaying().
+     * اثر جانبی: تغییر state: setPlaying.
+     */
     const onEnd = () => setPlaying(false);
     video.addEventListener("timeupdate", onTime);
     video.addEventListener("ended", onEnd);
@@ -156,10 +196,20 @@ export default function BeforeAfter({
     };
   }, []);
 
+  /**
+   * تابع «both»: both.
+   * ورودی: action: (v: HTMLVideoElement) => void.
+   * خروجی: بدون مقدار.
+   */
   function both(action: (v: HTMLVideoElement) => void) {
     [left.current, right.current].forEach((v) => v && action(v));
   }
 
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPlaying.
+   */
   function toggle() {
     if (playing) {
       both((v) => v.pause());
@@ -172,6 +222,12 @@ export default function BeforeAfter({
     }
   }
 
+  /**
+   * تابع «seek»: جست‌وجو در زمانِ.
+   * ورودی: fraction: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPosition.
+   */
   function seek(fraction: number) {
     both((v) => {
       if (v.duration) v.currentTime = fraction * v.duration;
@@ -179,6 +235,10 @@ export default function BeforeAfter({
     setPosition(fraction);
   }
 
+  /**
+   * تابع «restart»: restart.
+   * خروجی: بدون مقدار.
+   */
   function restart() {
     seek(0);
     if (!playing) toggle();

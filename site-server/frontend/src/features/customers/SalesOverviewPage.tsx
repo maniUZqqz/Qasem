@@ -1,3 +1,10 @@
+/**
+ * نمای کلیِ فروش (شاخص‌ها و نمودار).
+ * نمادهای اصلی: default SalesOverviewPage().
+ * وابسته به: components/charts.tsx، components/ui.tsx، features/customers/SalesLayout.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { ChartTable, DailyBarChart, StatRow, StatTile } from "../../components/charts";
 import { Card, EmptyState, SectionTitle, Table, fa, toman } from "../../components/ui";
 import { useSales } from "./SalesLayout";

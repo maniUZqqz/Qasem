@@ -1,4 +1,14 @@
 /**
+ * ویرایش‌های دورِ ۴ (توابعِ خالص): برش، درج، رویه‌گذاری، قطعه از منبع.
+ * نمادهای اصلی: cutAt()، targetTrack()، insertAt()، overwriteAt()، clipFromSource()، fitToFill()،
+ * replaceSource()، type ThreePointInput، ….
+ * وابسته به: features/content/video/api.ts، features/content/video/manual/model.ts.
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx،
+ * features/content/video/registry/r4-edit.ts، features/content/video/registry/r4-goto.tsx،
+ * features/content/video/registry/r4-markers.tsx و 3 فایل دیگر.
+ */
+
+/**
  * ویرایش‌های دورِ چهارم (تابع‌های خالص روی «پروژه»): درج و رویه‌گذاری از مانیتورِ منبع، ویرایشِ سه‌نقطه‌ای،
  * بستنِ فاصله، انتخابِ به عقب، چسباندنِ درج، زیرنویس SRT، و تبدیلِ زمان. بدونِ React؛ با آزمونِ خودکار (tests/video-r4-ops.test.ts).
  */
@@ -6,7 +16,19 @@ import type { MediaItem } from "../api";
 import { AnyClip, MediaClip, Project, TextClip, Track, clipEnd, clipLength, deleteClips, newMediaClip, splitMany, uid } from "./model";
 
 const EPS = 0.02;
+
+/**
+ * تابع «sorted»: sorted.
+ * ورودی: cs: AnyClip[].
+ * خروجی: AnyClip[].
+ */
 const sorted = (cs: AnyClip[]): AnyClip[] => [...cs].sort((a, b) => a.at - b.at);
+
+/**
+ * تابع «mapTracks»: ترکِ نگاشت.
+ * ورودی: p: Project، f: (t: Track) => Track.
+ * خروجی: Project.
+ */
 const mapTracks = (p: Project, f: (t: Track) => Track): Project => ({ ...p, tracks: p.tracks.map(f) });
 
 /** قطعه‌هایی از ترک‌های داده‌شده که روی لحظهٔ t افتاده‌اند را در همان لحظه می‌برد */
@@ -15,6 +37,11 @@ export function cutAt(p: Project, trackIds: string[], t: number): Project {
   return ids.length ? splitMany(p, ids, t) : p;
 }
 
+/**
+ * تابع «unlocked»: unlocked.
+ * ورودی: p: Project.
+ * خروجی: نتیجهٔ p.tracks.filter((t) => !t.loc…().
+ */
 const unlocked = (p: Project) => p.tracks.filter((t) => !t.locked).map((t) => t.id);
 
 /** ترکی که ویرایش‌های «درج/رویه‌گذاری» روی آن می‌نشینند: ترکِ هدف (◎) از همان نوع، وگرنه اولین ترکِ بازِ آن نوع */
@@ -83,6 +110,11 @@ export function replaceSource(p: Project, clipId: string, item: MediaItem): { pr
   const oldRef = found.ref;
   const link = found.link;
   let shortened = false;
+  /**
+   * تابع «swap»: جابه‌جایی.
+   * ورودی: c: AnyClip.
+   * خروجی: AnyClip.
+   */
   const swap = (c: AnyClip): AnyClip => {
     if (c.type !== "media") return c;
     const dur = item.kind === "image" ? 0 : Math.max(0.1, item.duration || 0.1);
@@ -105,6 +137,10 @@ export function replaceSource(p: Project, clipId: string, item: MediaItem): { pr
   return { project, note: shortened ? "فیلمِ تازه کوتاه‌تر است؛ قطعه به اندازهٔ آن کوتاه شد." : "رسانه عوض شد؛ رنگ، حرکت، افکت و گذارِ قطعه همان‌طور ماند." };
 }
 
+/**
+ * نوع داده «ThreePointInput».
+ * فیلدها (6): srcIn، srcOut، srcDuration، tlIn، tlOut، playhead.
+ */
 export type ThreePointInput = {
   /** ورودی/خروجیِ منبع؛ null = از ابتدا / تا انتها */
   srcIn: number | null;
@@ -115,6 +151,11 @@ export type ThreePointInput = {
   tlOut: number | null;
   playhead: number;
 };
+
+/**
+ * نوع داده «ThreePointResult».
+ * فیلدها (5): at، srcIn، srcOut، length، mode.
+ */
 export type ThreePointResult = { at: number; srcIn: number; srcOut: number; length: number; mode: string };
 
 /** ویرایشِ سه‌نقطه‌ای: از هر سه نقطه‌ای که داده شد، نقطهٔ چهارم حساب می‌شود (طولِ منبع و تایم‌لاین یکی است). */
@@ -211,20 +252,41 @@ export function parseTime(text: string): number | null {
 // ───────────── زیرنویسِ SRT
 export type Cue = { start: number; end: number; text: string };
 
+/**
+ * تابع «srtTime»: زمانِ SRT.
+ * ورودی: sec: number.
+ * خروجی: string.
+ */
 export function srtTime(sec: number): string {
   const ms = Math.max(0, Math.round(sec * 1000));
   const h = Math.floor(ms / 3600000);
   const m = Math.floor((ms % 3600000) / 60000);
   const s = Math.floor((ms % 60000) / 1000);
+  /**
+   * تابع «p»: p.
+   * ورودی: n: number، w = 2.
+   * خروجی: نتیجهٔ String(n).padStart().
+   */
   const p = (n: number, w = 2) => String(n).padStart(w, "0");
   return `${p(h)}:${p(m)}:${p(s)},${p(ms % 1000, 3)}`;
 }
 
+/**
+ * تابع «toSrt»: SRT to.
+ * ورودی: cues: Cue[].
+ * خروجی: string.
+ */
 export function toSrt(cues: Cue[]): string {
   return cues.map((c, i) => `${i + 1}\r\n${srtTime(c.start)} --> ${srtTime(c.end)}\r\n${c.text.replace(/\r?\n+/g, "\r\n")}\r\n`).join("\r\n");
 }
 
 const SRT_T = /(\d+):(\d+):(\d+)[,.](\d{1,3})\s*-->\s*(\d+):(\d+):(\d+)[,.](\d{1,3})/;
+
+/**
+ * تابع «parseSrt»: تجزیهٔ SRT.
+ * ورودی: raw: string.
+ * خروجی: Cue[].
+ */
 export function parseSrt(raw: string): Cue[] {
   const text = String(raw ?? "").replace(/^﻿/, "").replace(/\r\n?/g, "\n");
   const out: Cue[] = [];
@@ -233,6 +295,11 @@ export function parseSrt(raw: string): Cue[] {
     const ti = lines.findIndex((l) => SRT_T.test(l));
     if (ti < 0) continue;
     const m = lines[ti].match(SRT_T)!;
+    /**
+     * تابع «ms»: میلی‌ثانیه.
+     * ورودی: x: string.
+     * خروجی: نتیجهٔ Number().
+     */
     const ms = (x: string) => Number(x.padEnd(3, "0"));
     const start = Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) + ms(m[4]) / 1000;
     const end = Number(m[5]) * 3600 + Number(m[6]) * 60 + Number(m[7]) + ms(m[8]) / 1000;

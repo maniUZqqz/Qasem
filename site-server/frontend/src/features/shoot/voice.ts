@@ -1,3 +1,9 @@
+/**
+ * صدای راهنمای دوربین: فایلِ سایت، یا گفتارِ مرورگر، یا فقط لرزش (`useCueVoice`).
+ * نمادهای اصلی: useCueVoice()، browserHasPersianVoice().
+ * استفاده می‌شود در: features/shoot/CaptureFlow.tsx.
+ */
+
 import { useCallback, useEffect, useRef } from "react";
 
 /**
@@ -50,6 +56,10 @@ export function useCueVoice(clips: Record<string, string> | undefined, enabled: 
   );
 }
 
+/**
+ * تابع «browserHasPersianVoice»: بررسیِ اینکه مرورگر صدای فارسی دارد (boolean).
+ * خروجی: boolean.
+ */
 export function browserHasPersianVoice(): boolean {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return false;
   return window.speechSynthesis.getVoices().some((v) => v.lang.toLowerCase().startsWith("fa"));

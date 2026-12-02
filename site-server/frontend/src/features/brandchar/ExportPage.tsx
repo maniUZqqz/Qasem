@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ خروجیِ شخصیت (دانلودِ SVG/PNG و بسته‌ها).
+ * نمادهای اصلی: default ExportPage().
+ * وابسته به: components/ui.tsx، features/brandchar/api.ts، features/brandchar/BrandCharLayout.tsx،
+ * features/brandchar/common.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useState } from "react";
 
 import { Alert, Button, ErrorBox, Select, Spinner } from "../../components/ui";
@@ -5,6 +13,13 @@ import { bcApi, downloadBlob } from "./api";
 import { useBrandChar } from "./BrandCharLayout";
 import { CharPicker, Section, useNotice } from "./common";
 
+/**
+ * کامپوننت React «ExportPage»: خروجی‌گرفتن ازِ صفحه.
+ * بدونِ props.
+ * هوک‌ها: useState×5؛ هوک‌های دیگر: useBrandChar، useNotice.
+ * زیرکامپوننت‌ها: Alert، Section، CharPicker، ErrorBox، Select، Button، Spinner.
+ * خروجی: JSX.
+ */
 export default function ExportPage() {
   const { id, ov, sel, select } = useBrandChar();
   const [pose, setPose] = useState("stand");
@@ -16,6 +31,12 @@ export default function ExportPage() {
   const cid = sel?.id ?? null;
   if (!sel || cid === null) return <Alert tone="info">اول در «استودیوی شخصیت» یک شخصیت بسازید.</Alert>;
 
+  /**
+   * تابع «act»: act.
+   * ورودی: label: string، fn: () => Promise<void>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy.
+   */
   const act = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
     try {
@@ -27,26 +48,46 @@ export default function ExportPage() {
     }
   };
   const nm = sel.name.replace(/\s+/g, "-");
+  /**
+   * تابع «svg»: SVG.
+   * خروجی: نتیجهٔ act().
+   */
   const svg = () => act("svg", async () => {
     const r = await bcApi.svgFile(id, cid, { pose, expression, background: bg || undefined });
     await downloadBlob(r.urls.download, `${nm}-${pose}.svg`);
     n.ok(r.params.embedded ? "SVG آماده شد؛ این سبک (آدمک‌چوبی) برداری نیست و تصویرِ جاسازی‌شده دارد." : "SVG برداری دانلود شد.");
   });
+  /**
+   * تابع «sticker»: sticker.
+   * خروجی: نتیجهٔ act().
+   */
   const sticker = () => act("sticker", async () => {
     const r = await bcApi.sticker(id, cid, { pose, expression, crop });
     await downloadBlob(r.urls.download, `${nm}-${pose}-sticker.png`);
     n.ok("استیکرِ PNGِ شفاف دانلود شد.");
   });
+  /**
+   * تابع «sheet»: sheet.
+   * خروجی: نتیجهٔ act().
+   */
   const sheet = () => act("sheet", async () => {
     const r = await bcApi.sheet(id, cid);
     await downloadBlob(r.urls.download, `${nm}-model-sheet.png`);
     n.ok("برگهٔ مدل (PNG) دانلود شد.");
   });
+  /**
+   * تابع «pdf»: pdf.
+   * خروجی: نتیجهٔ act().
+   */
   const pdf = () => act("pdf", async () => {
     const r = await bcApi.sheetPdf(id, cid);
     await downloadBlob(r.urls.download, `${nm}-model-sheet.pdf`);
     n.ok("برگهٔ مدل (PDF، سه صفحه) دانلود شد.");
   });
+  /**
+   * تابع «zip»: zip.
+   * خروجی: نتیجهٔ act().
+   */
   const zip = () => act("zip", async () => {
     await downloadBlob(bcApi.exportPath(id, cid), `${nm}-brand-character.zip`, "post");
     n.ok("بستهٔ کامل دانلود شد.");

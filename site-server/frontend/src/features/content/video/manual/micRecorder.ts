@@ -4,7 +4,15 @@
  */
 
 export const MIC_NEEDS_HTTPS = "ضبط با میکروفون: وقتی دامنه و https وصل شد فعال می‌شود. تا آن موقع صدا را با گوشی ضبط و آپلود کنید یا از متن بسازید.";
+
+/**
+ * ثابتِ رشته‌ای «MIC_NO_BROWSER»: مرورگرِ no میکروفن.
+ */
 export const MIC_NO_BROWSER = "این مرورگر ضبط با میکروفون را پشتیبانی نمی‌کند؛ صدا را با گوشی ضبط و آپلود کنید یا از متن بسازید.";
+
+/**
+ * ثابتِ عددی «MAX_RECORD_SECONDS» = 300: ثانیهٔ ضبطِ بیشینه.
+ */
 export const MAX_RECORD_SECONDS = 300;
 
 export type MicEnv = {
@@ -29,8 +37,18 @@ export function pickMime(isTypeSupported: (t: string) => boolean): string {
   return MIMES.find((m) => { try { return isTypeSupported(m); } catch { return false; } }) ?? "";
 }
 
+/**
+ * تابع «recordingFileName»: نامِ فایلِ ضبط.
+ * ورودی: mime: string، now = new Date().
+ * خروجی: string.
+ */
 export function recordingFileName(mime: string, now = new Date()): string {
   const ext = /mp4/.test(mime) ? "m4a" : /ogg/.test(mime) ? "ogg" : "webm";
+  /**
+   * تابع «p»: p.
+   * ورودی: n: number.
+   * خروجی: نتیجهٔ String(n).padStart().
+   */
   const p = (n: number) => String(n).padStart(2, "0");
   return `voice-${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}.${ext}`;
 }

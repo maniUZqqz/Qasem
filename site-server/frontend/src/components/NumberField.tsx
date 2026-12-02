@@ -1,3 +1,11 @@
+/**
+ * فیلدِ عددیِ فارسی‌پسند (پذیرشِ ارقامِ فارسی/هزارگان، مقدارِ تمیز به والد).
+ * نمادهای اصلی: default NumberField().
+ * وابسته به: components/ui.tsx، components/numberInput.ts.
+ * استفاده می‌شود در: features/products/ProductDetailsPage.tsx، features/stores/CompetitorsPage.tsx،
+ * features/stores/StoreProductsPage.tsx.
+ */
+
 import { useState } from "react";
 
 import { Input } from "./ui";

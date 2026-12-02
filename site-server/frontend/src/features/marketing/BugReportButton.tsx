@@ -1,3 +1,11 @@
+/**
+ * دکمهٔ «گزارشِ ایراد» کنارِ قرصِ نسخه: بخش، توضیح و تصویر را به `/bug-reports/` می‌فرستد.
+ * نمادهای اصلی: default BugReportButton().
+ * وابسته به: api/client.ts، components/ui.tsx، components/VersionBadge.tsx،
+ * features/auth/AuthContext.tsx، features/panel/tabTitle.ts و 2 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 
@@ -21,9 +29,19 @@ type Boxed = { at: number; text: string };
 const jsErrors: Boxed[] = [];
 let installed = false;
 
+/**
+ * تابع «installErrorCapture»: install ضبطِ خطا.
+ * خروجی: بدون مقدار.
+ * اثر جانبی: ثبت شنونده (addEventListener).
+ */
 function installErrorCapture() {
   if (installed || typeof window === "undefined") return;
   installed = true;
+  /**
+   * تابع «push»: افزودن.
+   * ورودی: text: string.
+   * خروجی: بدون مقدار.
+   */
   const push = (text: string) => {
     jsErrors.push({ at: Date.now(), text: text.slice(0, 300) });
     if (jsErrors.length > 15) jsErrors.shift();
@@ -36,11 +54,21 @@ function installErrorCapture() {
 }
 installErrorCapture();
 
+/**
+ * تابع «storeIdOf»: شناسهٔ فروشگاه.
+ * ورودی: pathname: string.
+ * خروجی: number | null.
+ */
 function storeIdOf(pathname: string): number | null {
   const m = pathname.match(/^\/stores\/(\d+)/);
   return m ? Number(m[1]) : null;
 }
 
+/**
+ * تابع «captureScreen»: screen ضبط.
+ * خروجی: Promise ⇐ Promise<Blob>.
+ * اثر جانبی: دسترسی به DOM؛ زمان‌بندی (setTimeout)؛ کار با canvas؛ خطا پرتاب می‌کند (throw).
+ */
 async function captureScreen(): Promise<Blob> {
   const md = navigator.mediaDevices as MediaDevices & { getDisplayMedia?: (o?: unknown) => Promise<MediaStream> };
   if (!md?.getDisplayMedia) throw new Error("مرورگرِ شما گرفتنِ عکسِ صفحه را پشتیبانی نمی‌کند؛ عکس را فایل کنید یا با Ctrl+V بچسبانید.");
@@ -61,6 +89,15 @@ async function captureScreen(): Promise<Blob> {
   }
 }
 
+/**
+ * کامپوننت React «BugReportButton»: دکمهٔ گزارشِ ایراد.
+ * بدونِ props.
+ * هوک‌ها: useState×9، useRef×1، useMemo×1، useCallback×2، useEffect×5؛ هوک‌های دیگر: useAuth،
+ * useLocation.
+ * زیرکامپوننت‌ها: Alert، Button، TextArea، ErrorBox، Spinner.
+ * اثر جانبی: فراخوانی POST /bug-reports/؛ ثبت شنونده (addEventListener)؛ حذف شنونده؛ ساخت blob URL.
+ * خروجی: JSX.
+ */
 export default function BugReportButton() {
   const { user } = useAuth();
   const { pathname, search } = useLocation();
@@ -77,11 +114,24 @@ export default function BugReportButton() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const page = useMemo(() => registryPageFor(pathname), [pathname]);
+  /**
+   * تابعِ پایدار (useCallback) «guessSection»: حدسِ بخش.
+   * ورودی: list: BugSection[].
+   * خروجی: مقدارِ list.find((s) => page && s.co… یا string.
+   * وابسته به: [page].
+   */
   const guessSection = useCallback(
     (list: BugSection[]) => list.find((s) => page && s.covers.includes(page.key))?.key ?? "other",
     [page],
   );
 
+  /**
+   * تابعِ پایدار (useCallback) «show»: نمایش.
+   * ورودی: detail?: { section?: string; note?: string….
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDone، setError، setNote، setOpen و 1 مورد دیگر.
+   * وابسته به: [].
+   */
   const show = useCallback(
     (detail?: { section?: string; note?: string }) => {
       setDone(null);
@@ -94,6 +144,11 @@ export default function BugReportButton() {
   );
 
   useEffect(() => {
+    /**
+     * تابع «on»: on.
+     * ورودی: e: Event.
+     * خروجی: نتیجهٔ show().
+     */
     const on = (e: Event) => show((e as CustomEvent<{ section?: string; note?: string }>).detail);
     window.addEventListener(BUG_EVENT, on);
     return () => window.removeEventListener(BUG_EVENT, on);
@@ -123,6 +178,12 @@ export default function BugReportButton() {
   // چسباندنِ عکس با Ctrl+V وقتی پنجره باز است
   useEffect(() => {
     if (!open) return;
+    /**
+     * رویدادگردان «onPaste»: رویدادِ paste.
+     * ورودی: e: ClipboardEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setShot.
+     */
     const onPaste = (e: ClipboardEvent) => {
       const f = Array.from(e.clipboardData?.files ?? []).find((x) => x.type.startsWith("image/"));
       if (f) setShot(f);
@@ -133,11 +194,23 @@ export default function BugReportButton() {
 
   if (!user) return null;
 
+  /**
+   * تابع «close»: بستن.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setOpen، setShot.
+   */
   const close = () => {
     setOpen(false);
     setShot(null);
   };
 
+  /**
+   * تابع «send»: ارسال.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /bug-reports/؛ تغییر state: setError، setBusy، setDone، setNote و 1 مورد
+   * دیگر.
+   */
   const send = async (e: FormEvent) => {
     e.preventDefault();
     if (note.trim().length < 3) {
@@ -177,6 +250,11 @@ export default function BugReportButton() {
     }
   };
 
+  /**
+   * تابع «grab»: grab.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setShot.
+   */
   const grab = async () => {
     setError(null);
     try {

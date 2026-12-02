@@ -1,4 +1,13 @@
 /**
+ * کمکی‌های داده‌ساختار (Organization، WebSite، BreadcrumbList، …) و `SITE_URL`.
+ * نمادهای اصلی: SITE_URL، abs()، organization()، website()، breadcrumbs()، offers()، howTo()،
+ * faqPage()، ….
+ * وابسته به: lib/content.ts، lib/i18n.ts.
+ * استفاده می‌شود در: app/[locale]/about/page.tsx، app/[locale]/blog/[slug]/page.tsx،
+ * app/[locale]/blog/category/[slug]/page.tsx، app/[locale]/blog/page.tsx و 27 فایل دیگر.
+ */
+
+/**
  * Structured data helpers.
  *
  * Google reads these to build rich results — a price shown in search, an FAQ
@@ -22,12 +31,25 @@ type SiteLike = Pick<
   "name" | "nameEn" | "oneLiner" | "email" | "instagram"
 >;
 
+/**
+ * ثابت «SITE_URL»: نشانیِ سایت.
+ */
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://nmarketing.ir";
 
+/**
+ * تابع «abs»: abs.
+ * ورودی: path = "".
+ * خروجی: string.
+ */
 export function abs(path = ""): string {
   return `${SITE_URL}${path}`;
 }
 
+/**
+ * تابع «organization»: organization.
+ * ورودی: locale?: Locale، override?: SiteLike.
+ * خروجی: شیء {"@context", "@type", name, alternateName, url, logo, email, sameAs, …}.
+ */
 export function organization(locale: Locale = DEFAULT_LOCALE, override?: SiteLike) {
   const site = override ?? siteFor(locale);
   return {
@@ -44,6 +66,11 @@ export function organization(locale: Locale = DEFAULT_LOCALE, override?: SiteLik
   };
 }
 
+/**
+ * تابع «website»: website.
+ * ورودی: locale?: Locale، override?: SiteLike.
+ * خروجی: شیء {"@context", "@type", name, url, inLanguage, publisher}.
+ */
 export function website(locale: Locale = DEFAULT_LOCALE, override?: SiteLike) {
   const site = override ?? siteFor(locale);
   return {
@@ -99,6 +126,11 @@ export function offers(
   };
 }
 
+/**
+ * تابع «howTo»: how to.
+ * ورودی: steps: { title: string; desc: string }[].
+ * خروجی: شیء {"@context", "@type", name, description, step}.
+ */
 export function howTo(steps: { title: string; desc: string }[]) {
   return {
     "@context": "https://schema.org",
@@ -114,6 +146,11 @@ export function howTo(steps: { title: string; desc: string }[]) {
   };
 }
 
+/**
+ * تابع «faqPage»: صفحهٔ پرسش‌های متداول.
+ * ورودی: items: { q: string; a: string }[].
+ * خروجی: شیء {"@context", "@type", mainEntity}.
+ */
 export function faqPage(items: { q: string; a: string }[]) {
   return {
     "@context": "https://schema.org",
@@ -126,6 +163,12 @@ export function faqPage(items: { q: string; a: string }[]) {
   };
 }
 
+/**
+ * تابع «blogPosting»: blog posting.
+ * ورودی: post: { title: string; description: str….
+ * خروجی: شیء {"@context", "@type", headline, description, datePublished, keywords, inLanguage,
+ * author, …}.
+ */
 export function blogPosting(post: {
   title: string;
   description: string;

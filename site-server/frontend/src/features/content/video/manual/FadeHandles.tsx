@@ -1,9 +1,20 @@
+/**
+ * دستگیره‌های محوشدنِ ابتدا/انتهای قطعه روی تایم‌لاین.
+ * وابسته به: components/ui.tsx، features/content/video/manual/model.ts،
+ * features/content/video/manual/VolumeLine.tsx.
+ * استفاده می‌شود در: features/content/video/manual/TimelineView.tsx.
+ */
+
 import { memo, useState } from "react";
 
 import { fa } from "../../../../components/ui";
 import { MediaClip, clipLength, snapFade, updateClip } from "./model";
 import type { ClipActs } from "./VolumeLine";
 
+/**
+ * ورودی‌های (props) کامپوننت «FadeHandles».
+ * فیلدها (6): clip، w، h، px، handles، acts.
+ */
 type Props = {
   clip: MediaClip;
   w: number;
@@ -26,6 +37,12 @@ const FadeHandles = memo(function FadeHandles({ clip, w, h, px, handles, acts }:
   const wi = fi * px;
   const wo = fo * px;
 
+  /**
+   * تابع «down»: down.
+   * ورودی: side: "in" | "out".
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setRead؛ حذف شنونده؛ ثبت شنونده (addEventListener).
+   */
   const down = (side: "in" | "out") => (e: React.PointerEvent) => {
     e.stopPropagation();
     if (e.button !== 0) return;
@@ -34,6 +51,12 @@ const FadeHandles = memo(function FadeHandles({ clip, w, h, px, handles, acts }:
     const v0 = side === "in" ? fi : fo;
     const sx = e.clientX;
     let moved = false;
+    /**
+     * تابع «move»: جابه‌جایی.
+     * ورودی: ev: PointerEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setRead.
+     */
     const move = (ev: PointerEvent) => {
       if (!moved && Math.abs(ev.clientX - sx) < 2) return;
       moved = true;
@@ -41,6 +64,11 @@ const FadeHandles = memo(function FadeHandles({ clip, w, h, px, handles, acts }:
       acts.live(updateClip(orig, clip.id, side === "in" ? { fade_in: v } : { fade_out: v }));
       setRead(`${side === "in" ? "محوِ ابتدا" : "محوِ انتها"} ${v === 0 ? "ندارد" : `${fa(v.toFixed(2)).replace(".", "٫")} ثانیه`}`);
     };
+    /**
+     * تابع «up»: up.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setRead؛ حذف شنونده.
+     */
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);

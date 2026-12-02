@@ -1,3 +1,12 @@
+/**
+ * قابِ سایت‌ساز (`StudioShell`، `ProjectShell`) و Context ِ `useProject`.
+ * نمادهای اصلی: default StudioShell()، type ProjectCtx، useProject()، ProjectShell().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/studio/api.ts،
+ * features/tools/studio/common.tsx، features/tools/studio/types.ts.
+ * استفاده می‌شود در: features/tools/studio/AiHomePage.tsx، features/tools/studio/AiProposalPage.tsx،
+ * features/tools/studio/AppDetailPage.tsx، features/tools/studio/BackendPage.tsx و 17 فایل دیگر.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from "react-router-dom";
 
@@ -25,6 +34,13 @@ const STUDIO_NAV: { to: string; label: string; icon: IconName; end?: boolean }[]
   { to: `${BASE}/design-sources`, label: "منبع‌های طراحی", icon: "image" },
 ];
 
+/**
+ * کامپوننت React «StudioShell»: پوستهٔ استودیو.
+ * بدونِ props.
+ * هوک‌های دیگر: useLocation.
+ * زیرکامپوننت‌ها: NavLink، Icon، Outlet.
+ * خروجی: JSX.
+ */
 export default function StudioShell() {
   const location = useLocation();
   const inProject = /\/p\/[^/]+/.test(location.pathname);
@@ -66,6 +82,10 @@ export default function StudioShell() {
 
 type NoticeT = { text: string; tone: Tone; at: number };
 
+/**
+ * نوع داده «ProjectCtx».
+ * فیلدها (8): project، slug، reload، setProject، notify، build، building، buildCount.
+ */
 export type ProjectCtx = {
   project: ProjectDetail;
   slug: string;
@@ -79,6 +99,11 @@ export type ProjectCtx = {
   buildCount: number;
 };
 
+/**
+ * هوک React «useProject»: پروژه.
+ * خروجی: ProjectCtx.
+ * درونِ آن: useOutletContext.
+ */
 export function useProject(): ProjectCtx {
   return useOutletContext<ProjectCtx>();
 }
@@ -97,6 +122,14 @@ const PROJECT_TABS: { sub: string; label: string; icon: IconName; also?: string[
   { sub: "site", label: "انتشار روی اینترنت", icon: "link" },
 ];
 
+/**
+ * کامپوننت React «ProjectShell»: پوستهٔ پروژه.
+ * بدونِ props.
+ * هوک‌ها: useState×7، useCallback×4، useEffect×3؛ هوک‌های دیگر: useParams، useLocation.
+ * زیرکامپوننت‌ها: Loading، Link، Icon، Badge، Button، Alert، Pre، Outlet.
+ * اثر جانبی: فراخوانی GET /studio/projects/{…}/، POST /studio/projects/{…}/build/.
+ * خروجی: JSX.
+ */
 export function ProjectShell() {
   const { slug = "" } = useParams<{ slug: string }>();
   const location = useLocation();
@@ -108,6 +141,12 @@ export function ProjectShell() {
   const [buildDetail, setBuildDetail] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
 
+  /**
+   * تابعِ پایدار (useCallback) «reload»: بارگذاری مجدد.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /studio/projects/{…}/؛ تغییر state: setProject، setError.
+   * وابسته به: [slug].
+   */
   const reload = useCallback(async () => {
     try {
       const { data } = await api.get<ProjectDetailResp>(`/studio/projects/${slug}/`);
@@ -122,6 +161,13 @@ export function ProjectShell() {
     void reload();
   }, [reload]);
 
+  /**
+   * تابعِ پایدار (useCallback) «notify»: اطلاع‌رسانی.
+   * ورودی: text: string، tone?: Tone.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setNotice.
+   * وابسته به: [].
+   */
   const notify = useCallback((text: string, tone: Tone = "ok") => {
     setNotice({ text, tone, at: Date.now() });
   }, []);
@@ -137,6 +183,13 @@ export function ProjectShell() {
     if (st?.notice?.text) setNotice({ text: st.notice.text, tone: st.notice.tone ?? "ok", at: Date.now() });
   }, [location.state]);
 
+  /**
+   * تابعِ پایدار (useCallback) «build»: ساختن.
+   * خروجی: Promise ⇐ مقدارِ data.ok یا boolean.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/build/؛ تغییر state: setBuilding، setProject،
+   * setBuildDetail، setBuildCount.
+   * وابسته به: [slug, notify].
+   */
   const build = useCallback(async () => {
     setBuilding(true);
     try {

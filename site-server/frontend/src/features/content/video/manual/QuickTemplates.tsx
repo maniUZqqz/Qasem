@@ -1,3 +1,11 @@
+/**
+ * «قالب‌های آماده»: تیترِ شروع، کارتِ پایانی و ۹:۱۶‌کردنِ همه.
+ * نمادهای اصلی: default QuickTemplates().
+ * وابسته به: components/ui.tsx، features/content/video/manual/model.ts،
+ * features/content/video/manual/soundApi.ts، features/content/video/manual/SoundQuick.tsx.
+ * استفاده می‌شود در: features/content/video/manual/Inspector.tsx.
+ */
+
 import { useState } from "react";
 
 import { Spinner } from "../../../../components/ui";
@@ -15,6 +23,12 @@ export default function QuickTemplates({ storeId, sound }: { storeId: string; so
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
+  /**
+   * تابع «run»: اجرای.
+   * ورودی: key: string، label: string، steps: DirectorStep[].
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setMsg.
+   */
   async function run(key: string, label: string, steps: DirectorStep[]) {
     if (busy) return;
     setBusy(key);

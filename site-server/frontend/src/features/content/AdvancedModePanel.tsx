@@ -1,3 +1,10 @@
+/**
+ * پنلِ «حالتِ تولیدِ پیشرفته» (§25) با وارسیِ آمادگیِ محصول (`/products/{id}/readiness/`).
+ * نمادهای اصلی: default AdvancedModePanel().
+ * وابسته به: api/client.ts، components/ui.tsx.
+ * استفاده می‌شود در: features/content/ContentStudioPage.tsx، features/products/tabs.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -45,6 +52,13 @@ export default function AdvancedModePanel({ productId }: { productId: number }) 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /products/{…}/readiness/?kind={…}؛ تغییر state: setLoading، setReadiness،
+   * setError.
+   * وابسته به: [productId, kind].
+   */
   const load = useCallback(async () => {
     setLoading(true);
     try {

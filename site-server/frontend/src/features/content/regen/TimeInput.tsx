@@ -1,3 +1,10 @@
+/**
+ * ورودیِ ثانیه با اعشار («۳۰٫۵»، «1:05.25»).
+ * نمادهای اصلی: default TimeInput().
+ * وابسته به: components/ui.tsx، features/content/regen/api.ts.
+ * استفاده می‌شود در: features/content/regen/PieceRegenPage.tsx.
+ */
+
 import { useEffect, useState } from "react";
 
 import { Input } from "../../../components/ui";
@@ -28,6 +35,11 @@ export default function TimeInput({
     setBad(false);
   }, [shown]);
 
+  /**
+   * تابع «commit»: ثبت.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setBad.
+   */
   const commit = () => {
     const v = parseSeconds(text);
     if (v === null || v < 0) {

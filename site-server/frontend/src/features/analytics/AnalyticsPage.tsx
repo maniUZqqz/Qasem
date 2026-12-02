@@ -1,3 +1,10 @@
+/**
+ * صفحهٔ آمارِ فروشگاه: خلاصه و سری زمانیِ ۱۴ روزه (`/stores/{id}/analytics/`).
+ * نمادهای اصلی: default AnalyticsPage().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/charts.tsx، components/ui.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -58,12 +65,27 @@ function humanMs(ms: number): string {
   return `${fa(Math.round(hr / 24))} روز`;
 }
 
+/**
+ * کامپوننت React «AnalyticsPage»: صفحهٔ تحلیل.
+ * بدونِ props.
+ * هوک‌ها: useState×3، useCallback×1، useEffect×1؛ هوک‌های دیگر: useParams.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Link، Icon، StatRow، StatTile، DailyBarChart، ChartTable.
+ * اثر جانبی: فراخوانی GET /stores/{…}/analytics/، GET /stores/{…}/analytics/timeseries/?days=14.
+ * خروجی: JSX.
+ */
 export default function AnalyticsPage() {
   const { id: storeId } = useParams<{ id: string }>();
   const [overview, setOverview] = useState<Overview | null>(null);
   const [series, setSeries] = useState<DayPoint[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/analytics/، GET /stores/{…}/analytics/timeseries/?days=14؛
+   * تغییر state: setOverview، setSeries، setError.
+   * وابسته به: [storeId].
+   */
   const load = useCallback(async () => {
     try {
       const [overviewRes, seriesRes] = await Promise.all([

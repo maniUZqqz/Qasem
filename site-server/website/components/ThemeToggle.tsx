@@ -1,3 +1,9 @@
+/**
+ * کلیدِ روشن/تیره (به‌یادسپاریِ انتخاب در مرورگر).
+ * نمادهای اصلی: default ThemeToggle().
+ * استفاده می‌شود در: components/Header.tsx.
+ */
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -15,6 +21,11 @@ export default function ThemeToggle() {
     setDark(stored ? stored === "dark" : system);
   }, []);
 
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDark؛ localStorage.نوشتن.
+   */
   function toggle() {
     const next = !dark;
     setDark(next);

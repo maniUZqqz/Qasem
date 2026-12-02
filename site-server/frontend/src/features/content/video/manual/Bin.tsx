@@ -1,3 +1,10 @@
+/**
+ * سطلِ رسانهٔ ویرایشگر (ویدیو/صدا/تصویر/استیکر) با فیلترِ نوع و کشیدن به تایم‌لاین.
+ * وابسته به: components/ui.tsx، hooks/perfCount.ts، features/content/video/api.ts،
+ * features/content/video/manual/model.ts، features/content/video/manual/r5ops.ts و 2 فایل دیگر.
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx.
+ */
+
 import { memo, ReactNode, useRef, useState } from "react";
 
 import { Spinner, fa } from "../../../../components/ui";

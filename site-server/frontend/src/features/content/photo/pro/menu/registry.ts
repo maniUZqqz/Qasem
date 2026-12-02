@@ -10,6 +10,9 @@
 
 export type MenuId = "file" | "edit" | "image" | "layer" | "select" | "filter" | "view" | "window" | "help";
 
+/**
+ * ثابت «MENUS»: menus — آرایه با 9 عنصر.
+ */
 export const MENUS: { id: MenuId; title: string }[] = [
   { id: "file", title: "پرونده" },
   { id: "edit", title: "ویرایش" },
@@ -22,6 +25,9 @@ export const MENUS: { id: MenuId; title: string }[] = [
   { id: "help", title: "راهنما" },
 ];
 
+/**
+ * نوع «PanelTab»: یکی از "edit"، "layers"، "presets"، "smart"، "history"، "export".
+ */
 export type PanelTab = "edit" | "layers" | "presets" | "smart" | "history" | "export";
 
 /** وضعیتِ لحظه‌ای (فقط خواندنی) که دستورها برای فعال/غیرفعال بودن نگاه می‌کنند */
@@ -136,6 +142,10 @@ export interface Host {
   extra: Record<string, (arg?: unknown) => void>;
 }
 
+/**
+ * نوع داده «Command».
+ * فیلدها (10): id، menu، group، title، en، syn?، key?، tip، run، enabled?.
+ */
 export type Command = {
   id: string;
   menu: MenuId;
@@ -170,15 +180,52 @@ export function actionCommands(items: { id: number; name: string }[]): Command[]
   }));
 }
 
+/**
+ * نوع داده «ToolMeta».
+ * فیلدها (4): id، key، title، hint.
+ */
 export type ToolMeta = { id: string; key: string; title: string; hint: string };
 
 // ───────────────────────── شرط‌های فعال‌بودن (پیام‌ها فارسی و رهنما)
+/**
+ * تابع «needLayer»: بررسیِ اینکه لایه برقرار است یا نه (boolean).
+ * ورودی: h: Host.
+ * خروجی: null یا string.
+ */
 const needLayer = (h: Host) => (h.s.hasActive ? null : "اول یک لایه را انتخاب کنید");
+
+/**
+ * تابع «needEditable»: بررسیِ اینکه قابل‌ویرایش برقرار است یا نه (boolean).
+ * ورودی: h: Host.
+ * خروجی: string یا null.
+ */
 const needEditable = (h: Host) => (!h.s.hasActive ? "اول یک لایه را انتخاب کنید" : h.s.activeIsBase ? "این کار روی عکسِ اصلی نیست؛ یک لایه بسازید" : h.s.activeLocked ? "لایه قفل است" : null);
+
+/**
+ * تابع «needMask»: بررسیِ اینکه ماسک برقرار است یا نه (boolean).
+ * ورودی: h: Host.
+ * خروجی: نتیجهٔ needEditable() یا null یا string.
+ */
 const needMask = (h: Host) => needEditable(h) ?? (h.s.activeHasMask ? null : "این لایه ماسک ندارد");
+
+/**
+ * تابع «needNoMask»: بررسیِ اینکه ماسکِ no برقرار است یا نه (boolean).
+ * ورودی: h: Host.
+ * خروجی: نتیجهٔ needEditable() یا string یا null.
+ */
 const needNoMask = (h: Host) => needEditable(h) ?? (h.s.activeHasMask ? "این لایه از قبل ماسک دارد" : null);
+
+/**
+ * تابع «needSelection»: بررسیِ اینکه انتخاب برقرار است یا نه (boolean).
+ * ورودی: h: Host.
+ * خروجی: null یا string.
+ */
 const needSelection = (h: Host) => (h.s.hasSelection ? null : "اول ناحیه‌ای را انتخاب کنید");
 
+/**
+ * ثابت «TOOL_META»: فرادادهٔ ابزار.
+ * کلیدها: move، hand، crop، straighten، persp، text، brush، gradient، clone، heal و 22 مورد دیگر.
+ */
 export const TOOL_META: Record<string, { en: string; syn: string[] }> = {
   move: { en: "Move / Transform", syn: ["جابجایی", "انتقال", "اندازه", "چرخش", "تبدیل آزاد", "free transform", "scale", "rotate"] },
   hand: { en: "Hand / Zoom", syn: ["دست", "پن", "پیمایش", "pan", "scroll"] },
@@ -220,10 +267,26 @@ export const TOOL_META: Record<string, { en: string; syn: string[] }> = {
  * همین جمله در یادداشت‌های پاسخِ سرور هم هست (backend photoedit/services.py: EXPORT_CAP_NOTE) — با هم عوض شوند.
  */
 export const EXPORT_CAP_TIP = "حداکثر ۱۲۸۰ پیکسل — برای چاپ از «ساخت و ذخیره» استفاده کنید";
+
+/**
+ * تابع «withCap»: سقفِ with.
+ * ورودی: tip: string.
+ * خروجی: string.
+ */
 export const withCap = (tip: string): string => `${tip}؛ ${EXPORT_CAP_TIP}`;
 
+/**
+ * تابع «buildCommands»: ساختنِ دستور.
+ * ورودی: tools: ToolMeta[]، extra?: Command[].
+ * خروجی: Command[].
+ */
 export function buildCommands(tools: ToolMeta[], extra: Command[] = []): Command[] {
   const C: Command[] = [];
+  /**
+   * تابع «add»: افزودن.
+   * ورودی: c: Command.
+   * خروجی: نتیجهٔ C.push().
+   */
   const add = (c: Command) => C.push(c);
 
   // ── پرونده
@@ -325,6 +388,11 @@ export function buildCommands(tools: ToolMeta[], extra: Command[] = []): Command
 
   // ── لایه
   add({ id: "layer.text", menu: "layer", group: "لایهٔ تازه", title: "لایهٔ متن", en: "Text layer", syn: ["نوشته", "متن", "تایپ", "type", "text"], key: "T", tip: "روی عکس متنِ فارسی یا انگلیسی بنویسید", run: (h) => h.addText() });
+  /**
+   * تابع «needText»: بررسیِ اینکه متن برقرار است یا نه (boolean).
+   * ورودی: h: Host.
+   * خروجی: null یا string.
+   */
   const needText = (h: Host) => (h.s.activeType === "text" && !h.s.activeLocked ? null : "اول یک لایهٔ متن را انتخاب کنید");
   add({ id: "text.underline", menu: "layer", group: "متن", title: "زیرخط (روشن/خاموش)", en: "Underline", syn: ["خط زیر متن", "زیر خط", "underline"], tip: "زیرِ هر خطِ متنِ لایهٔ فعال خط می‌کشد", run: (h) => h.textFlag("underline"), enabled: needText });
   add({ id: "text.strike", menu: "layer", group: "متن", title: "خط‌خوردگی (روشن/خاموش)", en: "Strikethrough", syn: ["خط وسط", "خط زدن", "قیمت قبلی", "strikethrough", "strike", "line through"], tip: "وسطِ هر خطِ متن خط می‌کشد؛ برای «قیمتِ قبلی» عالی است", run: (h) => h.textFlag("strike"), enabled: needText });
@@ -383,6 +451,11 @@ export function buildCommands(tools: ToolMeta[], extra: Command[] = []): Command
   add({ id: "select.subject", menu: "select", group: "خودکار", title: "انتخابِ سوژه", en: "Select subject", syn: ["سوژه", "subject", "auto select"], key: "W", tip: "روی عکس کلیک کنید تا سوژه خودکار انتخاب شود", run: (h) => h.pickSubject() });
   // ── مسیرِ قلم (نوبت ۷)
   const needPath2 = (h: Host) => (h.s.penPoints >= 2 ? null : "اول با ابزارِ قلم یک مسیر (دست‌کم ۲ نقطه) بکشید");
+  /**
+   * تابع «needPath3»: بررسیِ اینکه path3 برقرار است یا نه (boolean).
+   * ورودی: h: Host.
+   * خروجی: null یا string.
+   */
   const needPath3 = (h: Host) => (h.s.penPoints >= 3 ? null : "اول با ابزارِ قلم یک مسیر با دست‌کم ۳ نقطه بکشید");
   add({ id: "path.toSelection", menu: "select", group: "مسیرِ قلم", title: "مسیر ⇒ انتخاب", en: "Path to selection", syn: ["مسیر به انتخاب", "ناحیه از مسیر", "make selection from path", "path selection", "pen selection"], tip: "مسیرِ قلم را به یک ناحیهٔ انتخاب‌شده تبدیل می‌کند (مسیرِ باز خودش بسته حساب می‌شود)", run: (h) => h.pathOp("toSelection"), enabled: needPath3 });
   add({ id: "path.toMask", menu: "select", group: "مسیرِ قلم", title: "مسیر ⇒ ماسکِ لایهٔ فعال", en: "Path to layer mask", syn: ["ماسک از مسیر", "پنهان کردن بیرونِ مسیر", "vector mask", "path mask"], tip: "فقط داخلِ مسیر در لایهٔ فعال دیده می‌شود", run: (h) => h.pathOp("toMask"), enabled: (h) => needPath3(h) ?? needLayer(h) });

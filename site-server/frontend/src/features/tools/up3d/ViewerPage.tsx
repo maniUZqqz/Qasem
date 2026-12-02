@@ -1,3 +1,11 @@
+/**
+ * نمایشگرِ سه‌بعدیِ خروجیِ GLB یک کار (انیمیشن و دوربین‌های شات‌ها).
+ * نمادهای اصلی: default ViewerPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/up3d/api.ts،
+ * features/tools/up3d/shared.tsx، features/tools/up3d/types.ts.
+ * استفاده می‌شود در: features/tools/up3d/index.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import * as THREE from "three";
@@ -83,6 +91,10 @@ export default function ViewerPage() {
     controls.target.set(0, 1.1, 0);
     controls.enableDamping = true;
 
+    /**
+     * تابع «resize»: تغییر اندازهٔ.
+     * خروجی: بدون مقدار.
+     */
     const resize = () => {
       const w = cv.clientWidth;
       const h = cv.clientHeight;

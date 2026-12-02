@@ -1,3 +1,11 @@
+/**
+ * ادیتورِ عکس با سه حالت: خودکار، نیمه‌خودکار (دستور به هوش مصنوعی) و دستی؛ کتابخانه و نسخه‌ها.
+ * نمادهای اصلی: default PhotoEditorPage().
+ * وابسته به: api/client.ts، components/ModeSwitch.tsx، components/ui.tsx،
+ * features/content/photo/CompareSlider.tsx، features/content/photo/libraryUtil.ts و 11 فایل دیگر.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
@@ -72,6 +80,18 @@ function hasWebGL2(): boolean {
   return webgl2;
 }
 
+/**
+ * کامپوننت React «PhotoEditorPage»: صفحهٔ ویرایشگرِ عکس.
+ * بدونِ props.
+ * هوک‌ها: useRef×7، useState×24، useMemo×1، useCallback×4، useEffect×5؛ هوک‌های دیگر: useParams،
+ * useEditorMode، useSearchParams.
+ * زیرکامپوننت‌ها: Spinner، ErrorBox، PageHeader، Button، Link، Alert، BatchPanel، EditorSettings و
+ * 13 مورد دیگر.
+ * اثر جانبی: localStorage.خواندن[nm.photo.prompttab]، localStorage.نوشتن[nm.photo.prompttab]؛
+ * زمان‌بندی (setTimeout)؛ ساختن IntersectionObserver؛ ساخت blob URL؛ دسترسی به DOM؛ خطا پرتاب می‌کند
+ * (throw).
+ * خروجی: JSX.
+ */
 export default function PhotoEditorPage() {
   const { id = "" } = useParams<{ id: string }>();
   const [mode, setMode] = useEditorMode("nm.photo.mode");
@@ -103,6 +123,12 @@ export default function PhotoEditorPage() {
       return "design";
     }
   });
+  /**
+   * تابع «setPromptTab»: تنظیمِ تبِ پرامپت.
+   * ورودی: t: "design" | "quick".
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setPromptTabState؛ localStorage.نوشتن[nm.photo.prompttab].
+   */
   const setPromptTab = (t: "design" | "quick") => {
     setPromptTabState(t);
     try {
@@ -129,6 +155,12 @@ export default function PhotoEditorPage() {
     return m;
   }, [data]);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setData، setNode، setTracking، setError و 1 مورد دیگر.
+   * وابسته به: [id].
+   */
   const load = useCallback(async () => {
     try {
       const d = await photoApi.overview(id);
@@ -168,6 +200,13 @@ export default function PhotoEditorPage() {
     setCompareId((cur) => (focus ? focus.id : cur && a.edits?.some((e) => e.id === cur) ? cur : ready?.id ?? null));
   }, []);
 
+  /**
+   * تابعِ پایدار (useCallback) «openDetail»: بازکردنِ جزئیات.
+   * ورودی: assetId: number، scroll = true، focusEdit?: number.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError؛ زمان‌بندی (setTimeout).
+   * وابسته به: [id, sources, applyDetail].
+   */
   const openDetail = useCallback(
     async (assetId: number, scroll = true, focusEdit?: number) => {
       try {
@@ -257,6 +296,12 @@ export default function PhotoEditorPage() {
     return () => window.clearTimeout(t);
   }, [revealTick]);
 
+  /**
+   * تابع «upload»: آپلود.
+   * ورودی: files: File[].
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setNotice، setSelected.
+   */
   async function upload(files: File[]) {
     if (!files.length) return;
     setBusy(true);
@@ -321,6 +366,12 @@ export default function PhotoEditorPage() {
     [id, selected, load, openDetail],
   );
 
+  /**
+   * تابع «downloadZip»: دانلودِ zip.
+   * ورودی: batch: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError؛ ساخت blob URL؛ دسترسی به DOM؛ زمان‌بندی (setTimeout).
+   */
   async function downloadZip(batch: string) {
     try {
       const blob = await photoApi.zip(id, batch);
@@ -753,6 +804,12 @@ export default function PhotoEditorPage() {
   );
 }
 
+/**
+ * کامپوننت React «AssetCard»: کارتِ دارایی.
+ * ورودی‌ها (props): asset، live، checked، onToggle، onOpen.
+ * زیرکامپوننت‌ها: Badge، Button.
+ * خروجی: JSX.
+ */
 function AssetCard({
   asset,
   live,
@@ -812,6 +869,12 @@ function AssetCard({
   );
 }
 
+/**
+ * کامپوننت React «JobRow»: ردیفِ کار.
+ * ورودی‌ها (props): edit، asset، onCancel، onOpen.
+ * زیرکامپوننت‌ها: Badge، Button.
+ * خروجی: JSX.
+ */
 function JobRow({
   edit,
   asset,
@@ -871,6 +934,15 @@ const MEASURES: { key: string; label: string; fmt: (v: number) => string }[] = [
   { key: "noise", label: "نویز", fmt: (v) => fa(Math.round(v * 10) / 10) },
 ];
 
+/**
+ * کامپوننت React «AssetDetail»: جزئیاتِ دارایی.
+ * ورودی‌ها (props): storeId، asset، compareId، setCompareId، sources، onChanged، onError، onTrack،
+ * onClose، onRemoved.
+ * هوک‌ها: useState×2، useEffect×1.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Button، CompareSlider، Alert، Spinner، Badge، Select و 1 مورد
+ * دیگر.
+ * خروجی: JSX.
+ */
 function AssetDetail({
   storeId,
   asset,
@@ -904,6 +976,12 @@ function AssetDetail({
     setProductId(asset.product ? String(asset.product) : products[0] ? String(products[0].id) : "");
   }, [asset.id, asset.product, products.length]);
 
+  /**
+   * تابع «act»: act.
+   * ورودی: e: Edit، action: string، body?: Record<string, unknown>، msg?: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setWorking.
+   */
   async function act(e: Edit, action: string, body: Record<string, unknown> = {}, msg?: string) {
     setWorking(true);
     onError(null);

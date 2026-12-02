@@ -1,3 +1,11 @@
+/**
+ * قابِ بخشِ سه‌بعدی: عنوان + زیرصفحه‌ها + شمارنده‌های زنده.
+ * نمادهای اصلی: default Shell().
+ * وابسته به: components/Icon.tsx، components/Layout.tsx، components/ui.tsx،
+ * features/auth/AuthContext.tsx، features/tools/up3d/api.ts و 1 فایل دیگر.
+ * استفاده می‌شود در: features/tools/up3d/index.tsx.
+ */
+
 import { NavLink, Navigate, Outlet } from "react-router-dom";
 
 import Icon, { type IconName } from "../../../components/Icon";
@@ -22,6 +30,13 @@ const TABS: { to: string; label: string; icon: IconName; end?: boolean; count?: 
   { to: P.token(), label: "توکنِ API", icon: "key" },
 ];
 
+/**
+ * کامپوننت React «Shell»: پوسته.
+ * بدونِ props.
+ * هوک‌های دیگر: useAuth، useStatus.
+ * زیرکامپوننت‌ها: Navigate، ToastProvider، Icon، NavLink، Badge، Outlet.
+ * خروجی: JSX.
+ */
 export default function Shell() {
   const { user } = useAuth();
   const status = useStatus(15000);

@@ -1,3 +1,10 @@
+/**
+ * اسکوپ‌ها (Waveform، Vectorscope، Histogram، RGB Parade) از روی فریم.
+ * نمادهای اصلی: type ScopeMode، SCOPE_W، SCOPE_H، drawScope()، default Scopes().
+ * وابسته به: ./scopes.css.
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import "./scopes.css";
@@ -15,16 +22,40 @@ const MODES: { key: ScopeMode; title: string }[] = [
   { key: "parade", title: "پریدِ RGB" },
 ];
 
+/**
+ * ثابتِ عددی «SCOPE_W» = 320: w اسکوپ.
+ */
 export const SCOPE_W = 320;
+
+/**
+ * ثابتِ عددی «SCOPE_H» = 180: h اسکوپ.
+ */
 export const SCOPE_H = 180;
 const MAX_SAMPLES = 60000;
 const BG: [number, number, number] = [10, 13, 20];
 const FA = "۰۱۲۳۴۵۶۷۸۹";
+
+/**
+ * تابع «fa»: فارسی.
+ * ورودی: n: number.
+ * خروجی: نتیجهٔ String(n).replace().
+ */
 const fa = (n: number) => String(n).replace(/\d/g, (d) => FA[Number(d)]);
 
 type Sample = { w: number; h: number; stride: number; d: Uint8ClampedArray };
+
+/**
+ * تابع «sampleOf»: نمونه‌برداریِ .
+ * ورودی: img: ImageData.
+ * خروجی: Sample.
+ */
 const sampleOf = (img: ImageData): Sample => ({ w: img.width, h: img.height, stride: Math.max(1, Math.floor(Math.sqrt((img.width * img.height) / MAX_SAMPLES))), d: img.data });
 
+/**
+ * تابع «frameBase»: پایهٔ فریم.
+ * ورودی: ctx: CanvasRenderingContext2D.
+ * خروجی: ImageData.
+ */
 function frameBase(ctx: CanvasRenderingContext2D): ImageData {
   const out = ctx.createImageData(SCOPE_W, SCOPE_H);
   for (let i = 0; i < out.data.length; i += 4) {
@@ -42,6 +73,11 @@ const glow = (count: number, ref: number) => {
   return v <= 0 ? 0 : Math.min(1, Math.pow(v, 0.65));
 };
 
+/**
+ * تابع «addPixel»: افزودنِ pixel.
+ * ورودی: out: ImageData، x: number، y: number، r: number، g: number، b: number و 1 مورد دیگر.
+ * خروجی: بدون مقدار.
+ */
 function addPixel(out: ImageData, x: number, y: number, r: number, g: number, b: number, v: number) {
   if (v <= 0 || x < 0 || y < 0 || x >= SCOPE_W || y >= SCOPE_H) return;
   const i = (y * SCOPE_W + x) * 4;
@@ -75,6 +111,11 @@ function waveInto(out: ImageData, s: Sample, plot: Plot, color: [number, number,
   }
 }
 
+/**
+ * تابع «waveGraticule»: graticule موج.
+ * ورودی: ctx: CanvasRenderingContext2D، plot: Plot، x1 = plot.x0 + plot.w.
+ * خروجی: بدون مقدار.
+ */
 function waveGraticule(ctx: CanvasRenderingContext2D, plot: Plot, x1 = plot.x0 + plot.w) {
   ctx.save();
   ctx.font = "9px sans-serif";
@@ -94,6 +135,11 @@ function waveGraticule(ctx: CanvasRenderingContext2D, plot: Plot, x1 = plot.x0 +
   ctx.restore();
 }
 
+/**
+ * تابع «drawWave»: رسمِ موج.
+ * ورودی: ctx: CanvasRenderingContext2D، s: Sample.
+ * خروجی: بدون مقدار.
+ */
 function drawWave(ctx: CanvasRenderingContext2D, s: Sample) {
   const out = frameBase(ctx);
   waveInto(out, s, WAVE_PLOT, [90, 255, 140], (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b);
@@ -101,6 +147,11 @@ function drawWave(ctx: CanvasRenderingContext2D, s: Sample) {
   waveGraticule(ctx, WAVE_PLOT);
 }
 
+/**
+ * تابع «drawParade»: رسمِ parade.
+ * ورودی: ctx: CanvasRenderingContext2D، s: Sample.
+ * خروجی: بدون مقدار.
+ */
 function drawParade(ctx: CanvasRenderingContext2D, s: Sample) {
   const out = frameBase(ctx);
   const gap = 4;
@@ -127,6 +178,11 @@ function cbcr(r: number, g: number, b: number): [number, number] {
   return [(b - y) / 1.8556 / 255, (r - y) / 1.5748 / 255];
 }
 
+/**
+ * تابع «drawVector»: رسمِ vector.
+ * ورودی: ctx: CanvasRenderingContext2D، s: Sample.
+ * خروجی: بدون مقدار.
+ */
 function drawVector(ctx: CanvasRenderingContext2D, s: Sample) {
   const out = frameBase(ctx);
   const R = Math.floor(Math.min(SCOPE_W, SCOPE_H) / 2) - 6;
@@ -193,6 +249,11 @@ function drawVector(ctx: CanvasRenderingContext2D, s: Sample) {
   ctx.restore();
 }
 
+/**
+ * تابع «drawHist»: رسمِ هیستوگرام.
+ * ورودی: ctx: CanvasRenderingContext2D، s: Sample.
+ * خروجی: بدون مقدار.
+ */
 function drawHist(ctx: CanvasRenderingContext2D, s: Sample) {
   const bins = [new Float32Array(256), new Float32Array(256), new Float32Array(256), new Float32Array(256)];
   let count = 0;
@@ -279,6 +340,13 @@ export function drawScope(ctx: CanvasRenderingContext2D, mode: ScopeMode, img: I
   else drawHist(ctx, s);
 }
 
+/**
+ * کامپوننت React «Scopes»: scopes.
+ * ورودی‌ها (props): getFrame، version.
+ * هوک‌ها: useState×2، useRef×1، useEffect×1.
+ * اثر جانبی: کار با canvas.
+ * خروجی: JSX.
+ */
 export default function Scopes({ getFrame, version }: { getFrame: () => ImageData | null; version: number }) {
   const [mode, setMode] = useState<ScopeMode>("wave");
   const [empty, setEmpty] = useState(true);

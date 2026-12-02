@@ -1,3 +1,14 @@
+/**
+ * واژگان و رنگِ فارسیِ هر وضعیت/دلیلِ API ِ پیام‌رسانی.
+ * نمادهای اصلی: ITEM_STATUS، itemStatus()، COUNTER_ORDER، FINISHED، MANUAL_QUEUE_STATUSES()،
+ * CAMPAIGN_STATE، campaignState()، MODE_LABEL، ….
+ * وابسته به: features/growth/format.ts، features/growth/outreach/types.ts.
+ * استفاده می‌شود در: features/growth/components/outreach/ChannelBits.tsx،
+ * features/growth/components/outreach/DryRun.tsx،
+ * features/growth/components/outreach/ItemsPanel.tsx،
+ * features/growth/components/outreach/ManualQueue.tsx و 9 فایل دیگر.
+ */
+
 import type { Tone } from "../format";
 import type { CampaignMode, CampaignState, ChannelKey, ItemStatus, OutreachItem, Template } from "./types";
 
@@ -20,6 +31,11 @@ export const ITEM_STATUS: Record<ItemStatus, { label: string; tone: Tone; hint: 
   unreachable: { label: "در دسترس نبود", tone: "warn", hint: "" },
 };
 
+/**
+ * تابع «itemStatus»: وضعیتِ آیتم.
+ * ورودی: status: string.
+ * خروجی: مقدارِ ITEM_STATUS[status as ItemSta… یا شیء {label, tone, hint}.
+ */
 export const itemStatus = (status: string) =>
   ITEM_STATUS[status as ItemStatus] ?? { label: status, tone: "neutral" as Tone, hint: "" };
 
@@ -48,6 +64,10 @@ export const FINISHED: ItemStatus[] = ["sent", "failed", "skipped", "cancelled",
 export const MANUAL_QUEUE_STATUSES = (mode: CampaignMode): ItemStatus[] =>
   mode === "manual" ? ["needs_manual", "pending", "ready"] : ["needs_manual"];
 
+/**
+ * ثابت «CAMPAIGN_STATE»: وضعیتِ کمپین.
+ * کلیدها: draft، active، paused، completed، cancelled.
+ */
 export const CAMPAIGN_STATE: Record<CampaignState, { label: string; tone: Tone }> = {
   draft: { label: "پیش‌نویس", tone: "neutral" },
   active: { label: "فعال", tone: "ok" },
@@ -56,8 +76,17 @@ export const CAMPAIGN_STATE: Record<CampaignState, { label: string; tone: Tone }
   cancelled: { label: "لغوشده", tone: "bad" },
 };
 
+/**
+ * تابع «campaignState»: وضعیتِ کمپین.
+ * ورودی: state: string.
+ * خروجی: مقدارِ CAMPAIGN_STATE[state as Campa… یا شیء {label, tone}.
+ */
 export const campaignState = (state: string) => CAMPAIGN_STATE[state as CampaignState] ?? { label: state, tone: "neutral" as Tone };
 
+/**
+ * ثابت «MODE_LABEL»: برچسبِ حالت.
+ * کلیدها: auto، manual.
+ */
 export const MODE_LABEL: Record<CampaignMode, string> = { auto: "ارسال خودکار", manual: "صفِ دستی" };
 
 /** The channels: label, whether the system sends it (auto) or a person does (manual). */
@@ -73,11 +102,25 @@ export const CHANNELS: { key: ChannelKey; label: string; kind: "auto" | "manual"
   { key: "phone_call", label: "تماس تلفنی", kind: "manual", short: "تماس" },
 ];
 
+/**
+ * تابع «channelLabel»: برچسبِ کانال.
+ * ورودی: key: string | undefined | null.
+ * خروجی: string.
+ */
 export const channelLabel = (key: string | undefined | null): string =>
   key === "auto" ? "خودکار (بر اساسِ اولویت)" : key === "any" ? "همهٔ کانال‌ها" : CHANNELS.find((c) => c.key === key)?.label ?? (key || "فرمِ تماسِ سایت");
 
+/**
+ * تابع «isManualChannel»: بررسیِ اینکه کانالِ دستی برقرار است یا نه (boolean).
+ * ورودی: key: string | undefined | null.
+ * خروجی: boolean.
+ */
 export const isManualChannel = (key: string | undefined | null): boolean => CHANNELS.find((c) => c.key === key)?.kind === "manual";
 
+/**
+ * ثابت «JOB_KIND_LABEL»: برچسبِ نوعِ کار.
+ * کلیدها: prepare، send.
+ */
 export const JOB_KIND_LABEL: Record<string, string> = { prepare: "آماده‌سازی فرم‌ها", send: "ارسال" };
 
 /** Why a form/lead cannot be sent automatically (codes of DESIGN-EXT section 3), used when the server sends no text. */
@@ -114,9 +157,19 @@ export const REASON_TEXT: Record<string, string> = {
   phone_failed: "گوشی نتوانست بفرستد",
 };
 
+/**
+ * تابع «reasonText»: متنِ دلیل.
+ * ورودی: item: Pick<OutreachItem, "skip_reason" ….
+ * خروجی: string.
+ */
 export const reasonText = (item: Pick<OutreachItem, "skip_reason" | "skip_reason_text">): string =>
   item.skip_reason_text || (item.skip_reason ? REASON_TEXT[item.skip_reason] ?? item.skip_reason : "");
 
+/**
+ * ثابت «SOURCE_LABEL»: برچسبِ منبع.
+ * کلیدها: sender_name، sender_company، sender_email، sender_phone، sender_website، subject، message،
+ * hidden، default، checkbox_default.
+ */
 export const SOURCE_LABEL: Record<string, string> = {
   sender_name: "نامِ فرستنده (تنظیمات)",
   sender_company: "شرکتِ فرستنده (تنظیمات)",
@@ -130,14 +183,25 @@ export const SOURCE_LABEL: Record<string, string> = {
   checkbox_default: "پیش‌فرضِ خودِ فرم",
 };
 
+/**
+ * ثابت «GUESS_LABEL»: حدسِ برچسب.
+ * کلیدها: likely_success، unclear، likely_failure.
+ */
 export const GUESS_LABEL: Record<string, { label: string; tone: Tone }> = {
   likely_success: { label: "به نظر موفق", tone: "ok" },
   unclear: { label: "نامشخص", tone: "warn" },
   likely_failure: { label: "به نظر ناموفق", tone: "bad" },
 };
 
+/**
+ * ثابت «SUPPRESSION_KIND»: نوعِ سرکوب.
+ * کلیدها: phone، email، website، instagram.
+ */
 export const SUPPRESSION_KIND: Record<string, string> = { phone: "تلفن", email: "ایمیل", website: "وب‌سایت", instagram: "اینستاگرام" };
 
+/**
+ * ثابت «SUPPRESSION_REASONS»: reasons سرکوب — آرایه با 5 عنصر.
+ */
 export const SUPPRESSION_REASONS: { value: string; label: string }[] = [
   { value: "opt_out", label: "خودش درخواستِ لغو داد" },
   { value: "asked_not_to_contact", label: "گفت تماس نگیرید" },
@@ -146,8 +210,18 @@ export const SUPPRESSION_REASONS: { value: string; label: string }[] = [
   { value: "other", label: "دلیلِ دیگر" },
 ];
 
+/**
+ * تابع «suppressionReason»: دلیلِ سرکوب.
+ * ورودی: value: string.
+ * خروجی: مقدارِ SUPPRESSION_REASONS.find((r) … یا مقدارِ value.
+ */
 export const suppressionReason = (value: string) => SUPPRESSION_REASONS.find((r) => r.value === value)?.label ?? value;
 
+/**
+ * ثابت «AUDIT_KIND»: audit نوع.
+ * کلیدها: settings_changed، emergency_stop، emergency_resume، suppress_added، suppress_removed،
+ * campaign_status، approval، send_attempt.
+ */
 export const AUDIT_KIND: Record<string, string> = {
   settings_changed: "تنظیمات عوض شد",
   emergency_stop: "توقفِ اضطراری",
@@ -159,6 +233,9 @@ export const AUDIT_KIND: Record<string, string> = {
   send_attempt: "تلاش برای ارسال",
 };
 
+/**
+ * ثابت «DEFAULT_PLACEHOLDERS»: placeholders پیش‌فرض — آرایه با 9 عنصر.
+ */
 export const DEFAULT_PLACEHOLDERS = [
   { key: "company", label: "نامِ شرکتِ شما" },
   { key: "sender_name", label: "نامِ شما" },
@@ -171,11 +248,19 @@ export const DEFAULT_PLACEHOLDERS = [
   { key: "instagram", label: "اینستاگرام" },
 ];
 
+/**
+ * ثابت «LANGUAGES»: languages — آرایه با 2 عنصر.
+ */
 export const LANGUAGES = [
   { value: "fa", label: "فارسی" },
   { value: "en", label: "English" },
 ];
 
+/**
+ * تابع «templateName»: نامِ قالب.
+ * ورودی: campaign: { template?: number | { id: numbe…، templates?: Template[].
+ * خروجی: string.
+ */
 export function templateName(campaign: { template?: number | { id: number; name: string } | null; template_name?: string }, templates?: Template[]): string {
   if (campaign.template_name) return campaign.template_name;
   if (campaign.template && typeof campaign.template === "object") return campaign.template.name;
@@ -183,10 +268,20 @@ export function templateName(campaign: { template?: number | { id: number; name:
   return "—";
 }
 
+/**
+ * تابع «itemLeadName»: نامِ سرنخِ آیتم.
+ * ورودی: item: Pick<OutreachItem, "lead" | "lead….
+ * خروجی: string.
+ */
 export function itemLeadName(item: Pick<OutreachItem, "lead" | "lead_id" | "lead_name">): string {
   return item.lead_name || item.lead?.display_name || item.lead?.business_name || (item.lead_id ? `لید ${item.lead_id}` : item.lead?.id ? `لید ${item.lead.id}` : "—");
 }
 
+/**
+ * تابع «itemLeadId»: شناسهٔ سرنخِ آیتم.
+ * ورودی: item: Pick<OutreachItem, "lead" | "lead….
+ * خروجی: number | null.
+ */
 export const itemLeadId = (item: Pick<OutreachItem, "lead" | "lead_id">): number | null => item.lead?.id ?? item.lead_id ?? null;
 
 /** The closing lines every message gets: sender block + opt-out line (DESIGN-EXT section 3, «Message»). */

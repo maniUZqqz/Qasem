@@ -1,3 +1,11 @@
+/**
+ * «شکل‌های آماده»: چندضلعی و ستاره.
+ * نمادهای اصلی: default ShapeDialog().
+ * وابسته به: features/content/photo/pro/shapesLib.ts، components/ui.tsx،
+ * ../../designer/designer.css.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { SHAPES, buildShape } from "../shapesLib";
@@ -15,6 +23,11 @@ export default function ShapeDialog({ onPick, onClose }: { onPick: (id: string, 
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     root.current?.focus();
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();

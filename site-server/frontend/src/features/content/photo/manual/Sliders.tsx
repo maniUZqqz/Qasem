@@ -1,3 +1,12 @@
+/**
+ * لغزنده‌های Camera Raw مانند (`ParamSlider`، `SectionBody`).
+ * نمادهای اصلی: ParamSlider()، SectionBody().
+ * وابسته به: components/ui.tsx، features/content/photo/api.ts،
+ * features/content/photo/manual/engine.ts، features/content/photo/manual/model.ts.
+ * استفاده می‌شود در: features/content/photo/manual/PhotoWorkspace.tsx،
+ * features/content/photo/pro/LayerInspector.tsx، features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useState } from "react";
 
 import { fa } from "../../../../components/ui";
@@ -78,6 +87,11 @@ export function SectionBody({
   onReset: (keys: string[], label: string) => void;
 }) {
   const [hslTab, setHslTab] = useState("Hue");
+  /**
+   * تابع «get»: دریافت.
+   * ورودی: p: KitParam.
+   * خروجی: مقدارِ adjust[p.key] یا مقدارِ p.default.
+   */
   const get = (p: KitParam) => (p.key in adjust ? adjust[p.key] : p.default);
   return (
     <div className="ws-section-body">

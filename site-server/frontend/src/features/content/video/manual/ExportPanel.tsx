@@ -1,3 +1,11 @@
+/**
+ * پنلِ خروجی: تنظیماتِ رندر، صفِ خروجی‌ها و بلوکِ `project.export`.
+ * نمادهای اصلی: default ExportPanel().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/video/api.ts،
+ * features/content/video/manual/controls.tsx، features/content/video/manual/model.ts و 2 فایل دیگر.
+ * استفاده می‌شود در: features/content/video/manual/Inspector.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { errorMessage } from "../../../../api/client";
@@ -11,6 +19,11 @@ import "./text.css";
 
 type Cat = Catalogue["export"];
 
+/**
+ * ورودی‌های (props) کامپوننت «ExportPanel».
+ * فیلدها (11): storeId، projectId، project، check، cat، onExport، onMaster?، onRender، getPlayhead?،
+ * busy، where?.
+ */
 type Props = {
   storeId: string;
   projectId: number | null;
@@ -30,6 +43,11 @@ type Props = {
   where?: RenderWhere | null;
 };
 
+/**
+ * تابع «mb»: مگابایت.
+ * ورودی: bytes: number.
+ * خروجی: string.
+ */
 const mb = (bytes: number) => `${fa((bytes / 1048576).toFixed(1))} مگابایت`;
 
 /** همان size_for ِ سرور: ضلعِ کوتاه = `short`؛ طرف‌ها زوج */
@@ -43,6 +61,15 @@ function outSize(w: number, h: number, short: number | null): [number, number] {
 const whereText = (e: { where?: string; node?: string; encoder?: string }) =>
   e.where === "node" ? `سرورِ پردازش${e.node ? ` «${e.node}»` : ""}${e.encoder ? ` · ${e.encoder}` : ""}` : e.where === "server" ? "سرورِ سایت" : "";
 
+/**
+ * کامپوننت React «ExportPanel»: خروجی‌گرفتن ازِ پنل.
+ * ورودی‌ها (props): storeId، projectId، project، check، cat، onExport، onMaster، onRender، busy،
+ * where و 1 مورد دیگر.
+ * هوک‌ها: useState×5، useCallback×1، useEffect×2، useMemo×2.
+ * زیرکامپوننت‌ها: Section، Chips، Alert، Badge، Spinner.
+ * اثر جانبی: زمان‌بندی (setInterval)؛ زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 export default function ExportPanel({ storeId, projectId, project, check, cat, onExport, onMaster, onRender, busy, where, getPlayhead }: Props) {
   const block: ExportBlock = project.export ?? {};
   const loudness = project.master?.loudness;
@@ -62,6 +89,12 @@ export default function ExportPanel({ storeId, projectId, project, check, cat, o
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
 
+  /**
+   * تابعِ پایدار (useCallback) «refresh»: تازه‌سازی.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setData.
+   * وابسته به: [storeId, projectId].
+   */
   const refresh = useCallback(async () => {
     if (!projectId) {
       setData(null);
@@ -90,6 +123,11 @@ export default function ExportPanel({ storeId, projectId, project, check, cat, o
     return [...m.entries()];
   }, [cat.presets]);
 
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: patch: Partial<ExportBlock>.
+   * خروجی: نتیجهٔ onExport().
+   */
   const set = (patch: Partial<ExportBlock>) => onExport({ ...block, ...patch });
   const aspectWarn = useMemo(() => {
     if (!preset?.aspect) return "";
@@ -103,6 +141,12 @@ export default function ExportPanel({ storeId, projectId, project, check, cat, o
   const blocked = !!check && !check.ok;
 
   const hasRange = !!project.inout && project.inout.out > project.inout.in + 0.05;
+  /**
+   * تابع «go»: go.
+   * ورودی: q: "draft" | "final"، override?: Record<string, unknown>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setPending؛ زمان‌بندی (setTimeout).
+   */
   const go = async (q: "draft" | "final", override?: Record<string, unknown>) => {
     setPending(q);
     try {
@@ -114,6 +158,12 @@ export default function ExportPanel({ storeId, projectId, project, check, cat, o
     }
   };
 
+  /**
+   * تابع «cancel»: لغو.
+   * ورودی: id: number.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setCancelError.
+   */
   const cancel = async (id: number) => {
     setCancelError(null);
     try {
@@ -124,6 +174,11 @@ export default function ExportPanel({ storeId, projectId, project, check, cat, o
     await refresh();
   };
 
+  /**
+   * تابع «presetTitle»: عنوانِ پیش‌تنظیم.
+   * ورودی: e: ExportRow.
+   * خروجی: string یا مقدارِ cat.presets.find((p) => p.key….
+   */
   const presetTitle = (e: ExportRow) => (e.format === "gif" ? "GIF" : e.format === "frame" ? "عکسِ یک فریم" : e.format === "audio" ? "فقط صدا" : e.range === "inout" ? "فقط بازهٔ ورودی–خروجی" : cat.presets.find((p) => p.key === e.preset)?.title ?? (e.quality === "draft" ? "پیش‌نویسِ سریع" : "خروجیِ نهایی"));
   const jobs = data?.jobs ?? [];
   const failed = jobs.filter((j) => j.state === "FAILED" && !dismissed.has(j.id)).slice(0, 2);

@@ -1,3 +1,11 @@
+/**
+ * اعضای فروشگاه و دعوت (شش نقش).
+ * نمادهای اصلی: default StoreTeamPage().
+ * وابسته به: components/MembersCard.tsx، components/ReferralCard.tsx،
+ * features/stores/StoreLayout.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import MembersCard from "../../components/MembersCard";
 import ReferralCard from "../../components/ReferralCard";
 import { useStore } from "./StoreLayout";

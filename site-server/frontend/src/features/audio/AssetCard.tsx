@@ -1,3 +1,12 @@
+/**
+ * کارتِ یک صدای تولیدشده (گفتار/افکت/موسیقی) و هوکِ `useLiveAsset` که تا نهایی‌شدنِ کارِ نود هر ۳
+ * ثانیه وضعیت را تازه می‌کند.
+ * نمادهای اصلی: useLiveAsset()، default AssetCard().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/audio/api.ts،
+ * features/audio/useAuthAudio.ts.
+ * استفاده می‌شود در: features/audio/AudioPages.tsx، features/audio/Studios.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import { errorMessage } from "../../api/client";
@@ -56,8 +65,19 @@ export default function AssetCard({
   const [src, setSrc] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const audio = useAuthAudio();
+  /**
+   * تابع «fail»: شکست.
+   * ورودی: err: unknown.
+   * خروجی: نتیجهٔ setError().
+   * اثر جانبی: تغییر state: setError.
+   */
   const fail = (err: unknown) => setError?.(errorMessage(err));
 
+  /**
+   * تابع «listen»: گوش‌دادن.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setSrc.
+   */
   const listen = async () => {
     try {
       setSrc(await audio.load(assetFile(storeId, asset.id)));
@@ -66,6 +86,11 @@ export default function AssetCard({
     }
   };
 
+  /**
+   * تابع «toggleSaved»: تغییر وضعیتِ saved.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setAsset.
+   */
   const toggleSaved = async () => {
     setBusy(true);
     try {
@@ -79,6 +104,11 @@ export default function AssetCard({
     }
   };
 
+  /**
+   * تابع «retry»: تلاش مجدد برای.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setSrc، setAsset.
+   */
   const retry = async () => {
     setBusy(true);
     setSrc(null);
@@ -91,6 +121,10 @@ export default function AssetCard({
     }
   };
 
+  /**
+   * تابع «remove»: حذف.
+   * خروجی: Promise.
+   */
   const remove = async () => {
     if (!window.confirm(`«${asset.title || asset.kind_label}» پاک شود؟`)) return;
     try {

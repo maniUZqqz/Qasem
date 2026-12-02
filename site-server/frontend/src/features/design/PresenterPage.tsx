@@ -1,3 +1,11 @@
+/**
+ * نمای ارائه‌دهنده: اسلایدِ جاری و بعدی، یادداشتِ گوینده و زمان‌سنج.
+ * نمادهای اصلی: default PresenterPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/design/api.ts،
+ * features/design/hooks.ts، features/design/parts.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: features/design/routes.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
@@ -8,6 +16,11 @@ import { useDocEditor } from "./hooks";
 import { PageCanvas, useWidth } from "./parts";
 import "./design.css";
 
+/**
+ * تابع «fmt»: قالب‌بندی.
+ * ورودی: sec: number.
+ * خروجی: string.
+ */
 function fmt(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
@@ -30,6 +43,13 @@ export default function PresenterPage() {
   const sw = useWidth(small, 160);
   const pages = ed.scene?.pages ?? [];
   const n = pages.length;
+  /**
+   * تابعِ پایدار (useCallback) «go»: go.
+   * ورودی: d: number.
+   * خروجی: نتیجهٔ setI().
+   * اثر جانبی: تغییر state: setI.
+   * وابسته به: [n].
+   */
   const go = useCallback((d: number) => setI((x) => Math.max(0, Math.min(n - 1, x + d))), [n]);
 
   useEffect(() => {
@@ -38,6 +58,12 @@ export default function PresenterPage() {
     return () => window.clearInterval(t);
   }, [running]);
   useEffect(() => {
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: تغییر state: setI؛ ناوبری (navigate).
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowLeft" || e.key === " " || e.key === "PageDown" || e.key === "ArrowDown") { e.preventDefault(); go(1); }          // راست‌به‌چپ: چپ = بعدی
       else if (e.key === "ArrowRight" || e.key === "PageUp" || e.key === "ArrowUp") { e.preventDefault(); go(-1); }

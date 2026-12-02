@@ -1,3 +1,12 @@
+/**
+ * «ویرایشگرِ آزاد»: نمای سه‌بعدی، گیزمو، خطِ زمان؛ سادهٔ Blender/Unreal.
+ * نمادهای اصلی: default SceneEditorPage().
+ * وابسته به: components/ui.tsx، features/tools/up3d/api.ts،
+ * features/tools/up3d/editor/BottomPanels.tsx، features/tools/up3d/editor/model.ts،
+ * features/tools/up3d/editor/QualityPanel.tsx و 13 فایل دیگر.
+ * استفاده می‌شود در: features/tools/up3d/index.tsx.
+ */
+
 import { Component, ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Link, useParams } from "react-router-dom";
@@ -48,8 +57,18 @@ import "./editor.css";
 
 const SNAP_T = (t: number) => Math.round(t * 20) / 20;
 
+/**
+ * هوک React «useThrottledTime»: زمانِ throttled.
+ * ورودی: clock: Clock، ms: number.
+ * خروجی: number.
+ * درونِ آن: useRef، useSyncExternalStore.
+ */
 function useThrottledTime(clock: Clock, ms: number): number {
   const ref = useRef({ t: clock.t, at: 0 });
+  /**
+   * تابع «get»: دریافت.
+   * خروجی: مقدارِ ref.current.t.
+   */
   const get = () => {
     const now = performance.now();
     if (!clock.playing || now - ref.current.at > ms) ref.current = { t: clock.t, at: now };
@@ -75,10 +94,19 @@ export default function SceneEditorPage() {
 class Guard extends Component<{ children: ReactNode }, { error: string | null }> {
   state = { error: null as string | null };
 
+  /**
+   * متدِ Guard.getDerivedStateFromError: دریافتِ وضعیتِ derived از خطا.
+   * ورودی: e: unknown.
+   * خروجی: شیء {error}.
+   */
   static getDerivedStateFromError(e: unknown) {
     return { error: e instanceof Error ? e.message : String(e) };
   }
 
+  /**
+   * متدِ Guard.render: رندر.
+   * خروجی: مقدارِ this.props.children یا JSX.
+   */
   render() {
     if (!this.state.error) return this.props.children;
     return (
@@ -96,6 +124,17 @@ class Guard extends Component<{ children: ReactNode }, { error: string | null }>
   }
 }
 
+/**
+ * کامپوننت React «SceneEditor»: ویرایشگرِ صحنه.
+ * بدونِ props.
+ * هوک‌ها: useState×19، useRef×8، useMemo×1، useCallback×4، useEffect×4؛ هوک‌های دیگر: useParams،
+ * useToast، useCatalog، useClockPlaying، useThrottledTime و 1 مورد دیگر.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Link، IssueCount، Library، Outliner، Viewport، SceneInspector و
+ * 3 مورد دیگر.
+ * اثر جانبی: زمان‌بندی (setTimeout)؛ زمان‌بندی (requestAnimationFrame)؛ ثبت شنونده
+ * (addEventListener)؛ حذف شنونده.
+ * خروجی: JSX.
+ */
 function SceneEditor() {
   const { id } = useParams<{ id: string }>();
   const pid = Number(id);
@@ -132,16 +171,36 @@ function SceneEditor() {
   const [quality, setQuality] = useState<QualityOverride | null>(null);
   const [est, setEst] = useState<Record<string, Estimate>>({});
 
+  /**
+   * تابعِ پایدار (useCallback) «setDoc»: تنظیمِ سند.
+   * ورودی: d: SceneDoc.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDocState.
+   * وابسته به: [].
+   */
   const setDoc = useCallback((d: SceneDoc) => {
     docRef.current = d;
     setDocState(d);
   }, []);
+  /**
+   * تابع «setDirtyBoth»: تنظیمِ both dirty.
+   * ورودی: v: boolean.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDirty.
+   */
   const setDirtyBoth = (v: boolean) => {
     dirtyRef.current = v;
     setDirty(v);
   };
 
   // ───────── بار کردن و پولینگ (کارها، نسخه‌ها)
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * ورودی: force: boolean.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setProj، setError، setDoc، setHist و 2 مورد دیگر.
+   * وابسته به: [pid, setDoc].
+   */
   const load = useCallback(
     async (force: boolean) => {
       try {
@@ -174,6 +233,13 @@ function SceneEditor() {
   }, [cat, proj, profile]);
 
   // ───────── وارسیِ زنده
+  /**
+   * تابعِ پایدار (useCallback) «scheduleValidate»: زمان‌بندیِ validate.
+   * ورودی: next: SceneDoc.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setIssues؛ زمان‌بندی (setTimeout).
+   * وابسته به: [].
+   */
   const scheduleValidate = useCallback((next: SceneDoc) => {
     window.clearTimeout(vTimer.current);
     vTimer.current = window.setTimeout(async () => {
@@ -187,6 +253,13 @@ function SceneEditor() {
   useEffect(() => () => window.clearTimeout(vTimer.current), []);
 
   // ───────── تغییرِ سند با تاریخچه
+  /**
+   * تابعِ پایدار (useCallback) «change»: تغییر.
+   * ورودی: fn: (d: SceneDoc) => void.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDoc، setDirty، setHist.
+   * وابسته به: [setDoc, scheduleValidate].
+   */
   const change = useCallback(
     (fn: (d: SceneDoc) => void) => {
       const cur = docRef.current;
@@ -205,6 +278,11 @@ function SceneEditor() {
     },
     [setDoc, scheduleValidate],
   );
+  /**
+   * تابع «undo»: بازگردانی.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDoc، setDirtyBoth، setHist.
+   */
   const undo = () => {
     const prev = undoRef.current.pop();
     if (!prev) return;
@@ -215,6 +293,11 @@ function SceneEditor() {
     setHist((x) => x + 1);
     scheduleValidate(d);
   };
+  /**
+   * تابع «redo»: تکرار.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDoc، setDirtyBoth، setHist.
+   */
   const redo = () => {
     const nxt = redoRef.current.pop();
     if (!nxt) return;
@@ -227,6 +310,12 @@ function SceneEditor() {
   };
 
   // ───────── ذخیره / رندر
+  /**
+   * تابع «save»: ذخیره.
+   * ورودی: repair: boolean.
+   * خروجی: Promise ⇐ Promise<boolean>.
+   * اثر جانبی: تغییر state: setSaving، setDoc، setIssues، setDirtyBoth.
+   */
   const save = async (repair: boolean): Promise<boolean> => {
     const cur = docRef.current;
     if (!cur) return false;
@@ -248,6 +337,11 @@ function SceneEditor() {
       setSaving(false);
     }
   };
+  /**
+   * تابع «render»: رندر.
+   * ورودی: prof: string، allowCpu: boolean، q: QualityOverride | null.
+   * خروجی: Promise.
+   */
   const render = async (prof: string, allowCpu: boolean, q: QualityOverride | null) => {
     if (dirtyRef.current && !(await save(false))) {
       toast("صحنه ایراد دارد؛ اول «ترمیمِ خودکار» یا درست کردنِ ایرادها", true);
@@ -261,6 +355,11 @@ function SceneEditor() {
       toast(errMsg(e), true);
     }
   };
+  /**
+   * تابع «cancelJob»: لغوی کار.
+   * ورودی: jid: number.
+   * خروجی: Promise.
+   */
   const cancelJob = async (jid: number) => {
     try {
       await up3d.cancelJob(jid);
@@ -269,6 +368,11 @@ function SceneEditor() {
       toast(errMsg(e), true);
     }
   };
+  /**
+   * تابع «allowCpu»: بررسیِ اینکه cpu برقرار است یا نه (boolean).
+   * ورودی: jid: number.
+   * خروجی: Promise.
+   */
   const allowCpu = async (jid: number) => {
     try {
       await up3d.allowCpu(jid);
@@ -277,6 +381,11 @@ function SceneEditor() {
       toast(errMsg(e), true);
     }
   };
+  /**
+   * تابع «upload»: آپلود.
+   * ورودی: file: File.
+   * خروجی: Promise ⇐ Promise<UploadResult | null>.
+   */
   const upload = async (file: File): Promise<UploadResult | null> => {
     try {
       const r = await up3d.upload(file);
@@ -293,6 +402,12 @@ function SceneEditor() {
     if (!playing) return;
     let raf = 0;
     let last = performance.now();
+    /**
+     * تابع «tick»: تیک.
+     * ورودی: now: number.
+     * خروجی: بدون مقدار.
+     * اثر جانبی: زمان‌بندی (requestAnimationFrame).
+     */
     const tick = (now: number) => {
       const dt = Math.min(0.25, (now - last) / 1000);   // نزدیک به زمانِ واقعی؛ بعد از برگشت به زبانه پرشِ بزرگ نه
       last = now;
@@ -305,9 +420,18 @@ function SceneEditor() {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [playing, clock]);
+  /**
+   * تابع «togglePlay»: تغییر وضعیتِ play.
+   * خروجی: نتیجهٔ clock.setPlaying().
+   */
   const togglePlay = () => clock.setPlaying(!clock.playing);
 
   // ───────── دوربینِ آزاد: کلید از نمای فعلی
+  /**
+   * تابع «ensureCamShot»: اطمینان ازِ نمای cam.
+   * ورودی: d: SceneDoc، camId: string، t: number.
+   * خروجی: بدون مقدار.
+   */
   const ensureCamShot = (d: SceneDoc, camId: string, t: number) => {
     if (d.shots.some((s) => s.camera === camId)) return;
     if (!d.shots.length) {
@@ -317,6 +441,12 @@ function SceneEditor() {
     const s = shotAt(d, t);
     if (s) s.camera = camId;
   };
+  /**
+   * تابع «captureCamKey»: کلیدِ cam ضبط.
+   * ورودی: camId?: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSel.
+   */
   const captureCamKey = (camId?: string) => {
     const pose = apiRef.current?.capture();
     if (!pose || !docRef.current) return;
@@ -335,12 +465,21 @@ function SceneEditor() {
   };
 
   // ───────── رها کردن از کتابخانه (نما / خطِ زمان / زدنِ کارت)
+  /**
+   * تابع «pickActor»: انتخابِ بازیگر.
+   * خروجی: string | undefined.
+   */
   const pickActor = (): string | undefined => {
     const d = docRef.current;
     if (sel && (sel.type === "obj" || sel.type === "key") && sel.ref.kind === "actor") return sel.ref.id;
     if (sel?.type === "action") return d.actions.find((a) => a.id === sel.id)?.actor || undefined;
     return d.actors[0]?.id;
   };
+  /**
+   * تابع «insertShot»: درجِ نما.
+   * ورودی: d: SceneDoc، item: Omit<Item, "start">، t: number.
+   * خروجی: مقدارِ cover یا مقدارِ n.
+   */
   const insertShot = (d: SceneDoc, item: Omit<Item, "start">, t: number) => {
     const dur = docDur(d);
     d.shots.sort((a, b) => a.start - b.start);
@@ -362,6 +501,12 @@ function SceneEditor() {
     d.shots.push(n);
     return n;
   };
+  /**
+   * تابع «addMotion»: افزودنِ حرکت.
+   * ورودی: motionId: string، actorId: string | undefined، t: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSel.
+   */
   const addMotion = (motionId: string, actorId: string | undefined, t: number) => {
     const m = byId(cat!, "motion", motionId);
     if (!m) return;
@@ -391,6 +536,12 @@ function SceneEditor() {
     });
     if (newId) setSel({ type: "action", id: newId });
   };
+  /**
+   * تابع «addShotPreset»: افزودنِ پیش‌تنظیمِ نما.
+   * ورودی: shotId: string، t: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSel.
+   */
   const addShotPreset = (shotId: string, t: number) => {
     const sa = byId(cat!, "shot", shotId);
     const d0 = docRef.current;
@@ -411,6 +562,12 @@ function SceneEditor() {
     });
     if (nid) setSel({ type: "shot", id: nid });
   };
+  /**
+   * رویدادگردان «handleDrop»: رویدادِ رهاسازی.
+   * ورودی: p: DragPayload، at: Vec3 | null، t = clock.t.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSel.
+   */
   const handleDrop = (p: DragPayload, at: Vec3 | null, t = clock.t) => {
     if (!cat || !docRef.current) return;
     const d0 = docRef.current;
@@ -463,6 +620,11 @@ function SceneEditor() {
     }
     if (newSel) setSel(newSel);
   };
+  /**
+   * رویدادگردان «handleTimelineDrop»: رویدادِ رهاسازیِ خط زمان.
+   * ورودی: p: DragPayload، target: DropTarget، t: number.
+   * خروجی: بدون مقدار.
+   */
   const handleTimelineDrop = (p: DragPayload, target: DropTarget, t: number) => {
     if (target.row === "actions" && p.kind === "motion") addMotion(p.id, target.actor, t);
     else if (target.row === "shots" && p.kind === "shot") addShotPreset(p.id, t);
@@ -476,10 +638,20 @@ function SceneEditor() {
   };
 
   // ───────── گیزمو ⇐ سند
+  /**
+   * رویدادگردان «onCommit»: رویدادِ ثبت.
+   * ورودی: ref: ObjRef، tr: Transform.
+   * خروجی: بدون مقدار.
+   */
   const onCommit = (ref: ObjRef, tr: Transform) => {
     const t = clock.t;
     change((d) => void writeTransform(d, cat!, ref, tr, t));
   };
+  /**
+   * رویدادگردان «onCommitCamera»: رویدادِ ثبتِ دوربین.
+   * ورودی: camId: string، part: "pos" | "target"، v: Vec3.
+   * خروجی: بدون مقدار.
+   */
   const onCommitCamera = (camId: string, part: "pos" | "target", v: Vec3) => {
     const t = round3(clock.t);
     change((d) => {
@@ -497,6 +669,11 @@ function SceneEditor() {
   };
 
   // ───────── حذف / کلید با میان‌بر
+  /**
+   * تابع «deleteSel»: حذفِ انتخاب.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSel.
+   */
   const deleteSel = () => {
     if (!sel) return;
     if (sel.type === "obj") {
@@ -514,6 +691,11 @@ function SceneEditor() {
       setSel(null);
     }
   };
+  /**
+   * تابع «keySel»: انتخابِ کلید.
+   * خروجی: نتیجهٔ captureCamKey() یا بدون مقدار.
+   * اثر جانبی: تغییر state: setSel.
+   */
   const keySel = () => {
     if (!sel || !cat) return;
     const ref = sel.type === "obj" || sel.type === "key" ? sel.ref : sel.type === "target" ? ({ kind: "camera", id: sel.id } as ObjRef) : null;
@@ -527,6 +709,10 @@ function SceneEditor() {
     setSel({ type: "key", ref, t });
     toast(`کلید در ${fa(t.toFixed(2))} ثانیه`);
   };
+  /**
+   * تابع «frameSel»: انتخابِ فریم.
+   * خروجی: بدون مقدار.
+   */
   const frameSel = () => {
     const ref = sel && (sel.type === "obj" || sel.type === "key") ? sel.ref : null;
     apiRef.current?.frame(ref && ref.kind !== "environment" ? ref : null);
@@ -559,7 +745,17 @@ function SceneEditor() {
     } else if (k === "?" || (e.shiftKey && k === "/")) setHelp((v) => !v);
   };
   useEffect(() => {
+    /**
+     * تابع «on»: on.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: نتیجهٔ keysRef.current().
+     */
     const on = (e: KeyboardEvent) => keysRef.current(e);
+    /**
+     * تابع «unload»: unload.
+     * ورودی: e: BeforeUnloadEvent.
+     * خروجی: بدون مقدار.
+     */
     const unload = (e: BeforeUnloadEvent) => {
       if (dirtyRef.current) {
         e.preventDefault();

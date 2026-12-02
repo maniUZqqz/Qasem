@@ -1,3 +1,5 @@
+# NMarketing — اجرای یک‌بارهٔ (oneshot) `git-autopush.sh`: کدِ سرور را به مخزنِ عمومیِ GitHub می‌فرستد.
+# تایمرِ nm-git-autopush.timer هر ۶ ساعت آن را فرا می‌خواند.
 [Unit]
 Description=NMarketing - commit and push the site code to GitHub
 After=network-online.target

@@ -1,3 +1,11 @@
+/**
+ * پنجرهٔ صفِ چندخروجی (`OutputQueuePanel`).
+ * نمادهای اصلی: OutputQueuePanel().
+ * وابسته به: components/ui.tsx، features/content/video/api.ts،
+ * features/content/video/manual/r5queue.ts، features/content/video/registry/types.ts.
+ * استفاده می‌شود در: features/content/video/registry/r4-panels.tsx.
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Spinner, fa } from "../../../../components/ui";
@@ -5,6 +13,11 @@ import { videoApi } from "../api";
 import { Choice, FORMAT_CHOICES, QItem, choicesFrom, groupChoices, makeQueue, queueSummary, runQueue } from "../manual/r5queue";
 import type { PanelProps } from "./types";
 
+/**
+ * تابع «digits»: رقم.
+ * ورودی: s: string.
+ * خروجی: نتیجهٔ s.replace().
+ */
 const digits = (s: string) => s.replace(/\d+/g, (m) => fa(Number(m)));
 const STATE_TEXT: Record<QItem["state"], string> = { wait: "در انتظار", sending: "در حال فرستادن…", sent: "در صفِ رندر", failed: "ناموفق", cancelled: "لغو شد" };
 
@@ -22,7 +35,18 @@ export function OutputQueuePanel({ api }: PanelProps) {
     return () => { live = false; stop.current = true; };
   }, [api.storeId]);
   const groups = useMemo(() => groupChoices(choices), [choices]);
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: k: string.
+   * خروجی: نتیجهٔ setPicked().
+   * اثر جانبی: تغییر state: setPicked.
+   */
   const toggle = (k: string) => setPicked((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]));
+  /**
+   * تابع «start»: شروع.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setRunning، setItems.
+   */
   const start = async () => {
     const queue = makeQueue(choices, picked, api.time);
     if (!queue.length) return;

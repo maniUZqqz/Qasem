@@ -1,3 +1,11 @@
+/**
+ * گامِ ۱ ویزاردِ CSV: انتخاب/رها کردنِ فایل (سرور اندازه، نوع و کدگذاری را وارسی می‌کند).
+ * نمادهای اصلی: default CsvUploadStep().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/format.ts، features/growth/MetaContext.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: features/growth/components/discovery/CsvWizard.tsx.
+ */
+
 import { DragEvent, useRef, useState } from "react";
 
 import Icon from "../../../../components/Icon";
@@ -18,6 +26,12 @@ export default function CsvUploadStep({ onUploaded }: { onUploaded: (upload: Csv
   const maxBytes = meta?.csv.max_bytes ?? 5 * 1024 * 1024;
   const maxRows = meta?.csv.max_rows ?? 10000;
 
+  /**
+   * تابع «send»: ارسال.
+   * ورودی: file: File | undefined.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setBusy.
+   */
   const send = async (file: File | undefined) => {
     if (!file || busy) return;
     setError(null);
@@ -38,6 +52,12 @@ export default function CsvUploadStep({ onUploaded }: { onUploaded: (upload: Csv
     }
   };
 
+  /**
+   * رویدادگردان «onDrop»: رویدادِ رهاسازی.
+   * ورودی: e: DragEvent<HTMLLabelElement>.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDragging.
+   */
   const onDrop = (e: DragEvent<HTMLLabelElement>) => {
     e.preventDefault();
     setDragging(false);

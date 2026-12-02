@@ -1,3 +1,12 @@
+/**
+ * پنلِ «طراحِ خودکار»: تحلیل ⇒ برنامه ⇒ اعمال، با گزارشِ دورها.
+ * نمادهای اصلی: default DesignerPanel().
+ * وابسته به: api/client.ts، components/ui.tsx، features/content/photo/api.ts،
+ * features/content/photo/designer/api.ts، features/content/photo/designer/BrandForm.tsx و 4 فایل
+ * دیگر.
+ * استفاده می‌شود در: features/content/photo/PhotoEditorPage.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { errorMessage } from "../../../../api/client";
@@ -10,6 +19,10 @@ import { COPY_FIELDS, CRITERIA_FA, designExamples } from "./labels";
 import StepEditor from "./StepEditor";
 import "./designer.css";
 
+/**
+ * ورودی‌های (props) کامپوننت «AiBanner».
+ * فیلدها (7): storeId، asset، nodeOn، onApplied، assets?، onOpenSettings?، examples?.
+ */
 type Props = {
   storeId: string;
   asset: Asset | null;
@@ -24,9 +37,26 @@ type Props = {
   examples?: string[] | null;
 };
 
+/**
+ * تابع «clone»: کلون.
+ * ورودی: v: T.
+ * خروجی: T.
+ */
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+/**
+ * تابع «scoreTone»: لحنِ امتیاز.
+ * ورودی: s: number.
+ * خروجی: string.
+ */
 const scoreTone = (s: number) => (s >= 85 ? "ok" : s >= 70 ? "info" : "warn");
 
+/**
+ * کامپوننت React «AiBanner»: بنرِ هوش مصنوعی.
+ * ورودی‌ها (props): info.
+ * زیرکامپوننت‌ها: Alert.
+ * خروجی: JSX.
+ */
 function AiBanner({ info }: { info: DesignerInfo | null }) {
   if (!info) return null;
   const first = info.ai.first === "metis" ? "متیس" : "لوکال (کامپیوترِ خودتان)";
@@ -41,6 +71,11 @@ function AiBanner({ info }: { info: DesignerInfo | null }) {
   );
 }
 
+/**
+ * کامپوننت React «AiUsed»: used هوش مصنوعی.
+ * ورودی‌ها (props): ai.
+ * خروجی: JSX.
+ */
 function AiUsed({ ai }: { ai: Design["ai"] }) {
   if (!ai || !ai.planner) return null;
   const p = ai.planner;
@@ -59,6 +94,15 @@ function AiUsed({ ai }: { ai: Design["ai"] }) {
 
 const AI_CALLS: Record<string, string> = { fast: "fast", normal: "normal", best: "best" };
 
+/**
+ * کامپوننت React «DesignerPanel»: پنلِ طراح.
+ * ورودی‌ها (props): storeId، asset، nodeOn، onApplied، assets=، onOpenSettings، examples.
+ * هوک‌ها: useMemo×3، useState×23، useRef×1، useEffect×3، useCallback×1.
+ * زیرکامپوننت‌ها: Card، EmptyState، SectionTitle، AiBanner، Alert، Spinner، TextArea، Select و 5
+ * مورد دیگر.
+ * اثر جانبی: فراخوانی GET (نشانی پویا)؛ زمان‌بندی (setInterval).
+ * خروجی: JSX.
+ */
 export default function DesignerPanel({ storeId, asset, nodeOn, onApplied, assets = [], onOpenSettings, examples }: Props) {
   const chips = useMemo(() => designExamples(examples), [examples]);
   const [info, setInfo] = useState<DesignerInfo | null>(null);
@@ -117,6 +161,13 @@ export default function DesignerPanel({ storeId, asset, nodeOn, onApplied, asset
     };
   }, [storeId, asset?.id]);
 
+  /**
+   * تابعِ پایدار (useCallback) «loadVariant»: بارگذاریِ گونه.
+   * ورودی: d: Design، idx: number.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setSel، setDraft، setDirty.
+   * وابسته به: [].
+   */
   const loadVariant = useCallback((d: Design, idx: number) => {
     setSel(idx);
     const p = d.variants[idx]?.plan;
@@ -149,6 +200,11 @@ export default function DesignerPanel({ storeId, asset, nodeOn, onApplied, asset
   const toolByKey = useMemo(() => Object.fromEntries((info?.tools ?? []).map((t) => [t.key, t])), [info]);
   const usedFields = useMemo(() => new Set(recipe ? info?.recipes.find((r) => r.key === recipe)?.fields ?? [] : COPY_FIELDS.map((f) => f.key)), [recipe, info]);
 
+  /**
+   * تابع «start»: شروع.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setError، setNotice، setBusy، setDesign و 2 مورد دیگر.
+   */
   async function start() {
     if (!asset) return;
     setError(null);
@@ -169,6 +225,11 @@ export default function DesignerPanel({ storeId, asset, nodeOn, onApplied, asset
     }
   }
 
+  /**
+   * تابع «rerender»: rerender.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setDesign، setRev و 3 مورد دیگر.
+   */
   async function rerender() {
     if (!design || sel === null || !draft) return;
     setBusy("rerender");
@@ -189,6 +250,12 @@ export default function DesignerPanel({ storeId, asset, nodeOn, onApplied, asset
     }
   }
 
+  /**
+   * تابع «apply»: اعمال.
+   * ورودی: openManual: boolean.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setDesign، setNotice.
+   */
   async function apply(openManual: boolean) {
     if (!design || sel === null) return;
     if (dirty && !window.confirm("تغییرهای مرحله‌ها هنوز اعمال نشده؛ اول «ساختِ دوباره» را بزنید. همین‌طور ادامه بدهم (بی تغییرها)؟")) return;
@@ -207,6 +274,12 @@ export default function DesignerPanel({ storeId, asset, nodeOn, onApplied, asset
   }
 
   const variant: DVariant | null = design && sel !== null ? design.variants[sel] ?? null : null;
+  /**
+   * تابع «editStep»: گامِ ویرایش.
+   * ورودی: i: number، s: DStep.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setDraft، setDirty.
+   */
   const editStep = (i: number, s: DStep) => {
     if (!draft) return;
     const steps = draft.steps.map((x, k) => (k === i ? s : x));

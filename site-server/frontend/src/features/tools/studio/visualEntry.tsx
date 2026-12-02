@@ -1,3 +1,11 @@
+/**
+ * نشانیِ ورود به ویرایشگرِ دیداریِ یک صفحه (`openVisual`، `VisualCta`).
+ * نمادهای اصلی: openVisual()، VisualCta().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/studio/api.ts.
+ * استفاده می‌شود در: features/tools/studio/FrontendPage.tsx،
+ * features/tools/studio/ProjectDetailPage.tsx.
+ */
+
 import { Link } from "react-router-dom";
 
 import Icon from "../../../components/Icon";

@@ -1,3 +1,6 @@
+# NMarketing — کارگرِ celery برای کارهای وابسته به نودِ پردازش (صف‌های ai و gpu؛ ۸ نخ، prefetch=1، -O fair).
+# این کارها ممکن است ساعت‌ها منتظرِ روشن‌شدنِ سرورِ پردازش بمانند، پس جدا از nm-celery اجرا می‌شوند تا کارهای دقیقه‌ای گیر نکنند.
+# نصب: deploy/nm/install.sh. ری‌استارتش وسطِ کارِ نود کارها را نیمه می‌گذارد؛ reload_services در nm_domain.py این را رعایت می‌کند.
 [Unit]
 Description=NMarketing celery worker for node-bound work (ai, gpu queues - tasks that wait on the processing server)
 After=network.target redis-server.service

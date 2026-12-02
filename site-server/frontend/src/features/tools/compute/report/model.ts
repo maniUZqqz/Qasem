@@ -1,4 +1,14 @@
 /**
+ * منطقِ خالصِ گزارشِ سرورهای پردازش: آمارِ کار، روشن‌بودن، نشست‌ها.
+ * نمادهای اصلی: type Tone، type JobStat، type KindStat، type Uptime، type SessionRow، type Point،
+ * type SeriesMap، type Resources، ….
+ * وابسته به: features/tools/compute/queue/model.ts.
+ * استفاده می‌شود در: features/tools/compute/opsModel.ts، features/tools/compute/report/index.tsx،
+ * features/tools/compute/report/parts.tsx، frontend/tests/compute-capabilities.test.tsx و 1 فایل
+ * دیگر.
+ */
+
+/**
  * منطقِ خالصِ صفحهٔ «گزارشِ سرورهای پردازش» (بدونِ React و DOM، تا بدونِ مرورگر آزمون شود): قالبِ اعداد و مدت، تاریخِ شمسی،
  * بازهٔ زمانی و نشانیِ درخواست/CSV، کاهشِ نقاطِ نمودار و ساختنِ مسیرِ SVG، نوارِ زمانیِ روشن/خاموش، و متن‌های ثابتِ صفحه.
  * خودِ صفحه فقط نمایش می‌دهد.
@@ -9,10 +19,18 @@ import { humanDuration, relativeTime, toFa, versionText } from "../queue/model";
 
 export { humanDuration, relativeTime, toFa, versionText };
 
+/**
+ * نوع «Tone»: یکی از "neutral"، "brand"، "ok"، "warn"، "bad"، "info".
+ */
 export type Tone = "neutral" | "brand" | "ok" | "warn" | "bad" | "info";
 
 // ───────────────────────────────────────────────────────────── نوعِ پاسخِ API
 
+/**
+ * نوع داده «JobStat».
+ * فیلدها (9): count، success، failed، cancelled، running، waiting، avg_run_s، avg_wait_s،
+ * success_rate.
+ */
 export type JobStat = {
   count: number;
   success: number;
@@ -25,8 +43,16 @@ export type JobStat = {
   success_rate: number | null;
 };
 
+/**
+ * نوع «KindStat» = JobStat & { kind: string; kind_label: string; p50_run_s?: number | null;
+ * p95_run_s?: numb….
+ */
 export type KindStat = JobStat & { kind: string; kind_label: string; p50_run_s?: number | null; p95_run_s?: number | null };
 
+/**
+ * نوع داده «Uptime».
+ * فیلدها (7): range_s، online_s، pct، longest_gap_s، sessions، since، partial.
+ */
 export type Uptime = {
   range_s: number;
   online_s: number;
@@ -37,10 +63,21 @@ export type Uptime = {
   partial: boolean;
 };
 
+/**
+ * نوع داده «SessionRow».
+ * فیلدها (5): started، ended، minutes، ongoing، agent.
+ */
 export type SessionRow = { started: string; ended: string | null; minutes: number; ongoing: boolean; agent: string };
 
+/**
+ * نوع «Point» = [number, number].
+ */
 export type Point = [number, number];
 
+/**
+ * نوع داده «SeriesMap».
+ * فیلدها (5): ram_used_pct، vram_used_pct، disk_free_gb، gpu_util_pct، gpu_temp_c.
+ */
 export type SeriesMap = {
   ram_used_pct: Point[];
   vram_used_pct: Point[];
@@ -49,6 +86,11 @@ export type SeriesMap = {
   gpu_temp_c: Point[];
 };
 
+/**
+ * نوع داده «Resources».
+ * فیلدها (11): ram_free_mb، ram_total_mb، vram_used_mb، vram_total_mb، disk_free_gb، disk_total_gb،
+ * gpu_util_pct، gpu_temp_c، ram_used_pct، vram_used_pct، disk_used_pct.
+ */
 export type Resources = {
   ram_free_mb: number | null;
   ram_total_mb: number | null;
@@ -63,6 +105,11 @@ export type Resources = {
   disk_used_pct: number | null;
 };
 
+/**
+ * نوع داده «ModelsInfo».
+ * فیلدها (9): ollama، ollama_stale، comfy، comfy_count، audio، voice_clone، packages،
+ * download_running، download_error.
+ */
 export type ModelsInfo = {
   ollama: string[];
   ollama_stale: boolean;
@@ -75,6 +122,11 @@ export type ModelsInfo = {
   download_error: string;
 };
 
+/**
+ * نوع داده «ReportNode».
+ * فیلدها (23): id، name، enabled، online، last_seen، created، agent، agent_latest، update_waiting،
+ * hostname، gpu، services و 11 مورد دیگر.
+ */
 export type ReportNode = {
   id: number;
   name: string;
@@ -101,8 +153,16 @@ export type ReportNode = {
   series: SeriesMap;
 };
 
+/**
+ * نوع داده «Explain».
+ * فیلدها (4): code، known، what، advice.
+ */
 export type Explain = { code: string; known: boolean; what: string; advice: string };
 
+/**
+ * نوع داده «ErrorItem».
+ * فیلدها (11): source، at، node، node_id، level، kind، kind_label، uid، short، text، explain.
+ */
 export type ErrorItem = {
   source: "job" | "log";
   at: string;
@@ -117,6 +177,11 @@ export type ErrorItem = {
   explain: Explain;
 };
 
+/**
+ * نوع داده «DownloadActive».
+ * فیلدها (18): source، uid، title، kind، node، state، percent، bytes_done، bytes_total، speed_bps،
+ * eta_s، phase و 6 مورد دیگر.
+ */
 export type DownloadActive = {
   source: "job" | "node";
   uid: string | null;
@@ -138,6 +203,11 @@ export type DownloadActive = {
   failed?: string[];
 };
 
+/**
+ * نوع داده «DownloadWaiting».
+ * فیلدها (10): uid، title، kind، node_wanted، scheduled_for، window، status_text، wait_reason،
+ * waiting_s، created.
+ */
 export type DownloadWaiting = {
   uid: string;
   title: string;
@@ -151,6 +221,11 @@ export type DownloadWaiting = {
   created: string;
 };
 
+/**
+ * نوع داده «DownloadHistory».
+ * فیلدها (16): uid، title، kind، node، state، state_label، started، finished، created،
+ * scheduled_for، window، run_s و 4 مورد دیگر.
+ */
 export type DownloadHistory = {
   uid: string;
   title: string;
@@ -170,6 +245,10 @@ export type DownloadHistory = {
   explain: string;
 };
 
+/**
+ * نوع داده «DevicesInfo».
+ * فیلدها (6): counted، without_device، by_device، by_kind، fallbacks، truncated.
+ */
 export type DevicesInfo = {
   counted: number;
   without_device: number;
@@ -179,6 +258,11 @@ export type DevicesInfo = {
   truncated: boolean;
 };
 
+/**
+ * نوع داده «ReportData».
+ * فیلدها (14): generated_at، range، agent_latest، site_version، nodes، jobs، devices?، queue_now،
+ * errors، error_groups، downloads، agent_versions و 2 مورد دیگر.
+ */
 export type ReportData = {
   generated_at: string;
   range: {
@@ -207,6 +291,11 @@ export type ReportData = {
   storage?: ReportStorage;
 };
 
+/**
+ * نوع داده «ReportStorage».
+ * فیلدها (9): dirs?، size_mb?، freed_mb?، freed_last_mb?، last_run?، jobs_cleaned?،
+ * orphans_removed?، rows_removed?، rules?.
+ */
 export type ReportStorage = {
   dirs?: number | null;
   size_mb?: number | null;
@@ -222,6 +311,11 @@ export type ReportStorage = {
 /** کارتِ «فضای فایل‌های کارها»: چهار عددِ آماده + جملهٔ قاعده؛ null اگر هنوز هیچ دورِ نگه‌داری اجرا نشده */
 export function storageView(s: ReportStorage | null | undefined): { items: { label: string; value: string }[]; note: string } | null {
   if (!s || !s.last_run) return null;
+  /**
+   * تابع «n»: n.
+   * ورودی: v: number | null | undefined.
+   * خروجی: نتیجهٔ toFa() یا string.
+   */
   const n = (v: number | null | undefined) => (typeof v === "number" ? toFa(v) : "—");
   const r = s.rules ?? {};
   return {
@@ -237,6 +331,10 @@ export function storageView(s: ReportStorage | null | undefined): { items: { lab
   };
 }
 
+/**
+ * نوع داده «LogLine».
+ * فیلدها (8): id، node، node_id، level، message، ts، received، explain.
+ */
 export type LogLine = {
   id: number;
   node: string;
@@ -248,6 +346,10 @@ export type LogLine = {
   explain: Explain | null;
 };
 
+/**
+ * نوع داده «LogsData».
+ * فیلدها (7): total، limit، offset، lines، kept_per_node، truncated، oldest.
+ */
 export type LogsData = {
   total: number;
   limit: number;
@@ -278,24 +380,49 @@ export function fmtBytes(n: number | null | undefined): string {
   return `${fmtNum(n / 1024 ** 3, 1)} گیگابایت`;
 }
 
+/**
+ * تابع «fmtMb»: مگابایتِ قالب‌بندی.
+ * ورودی: mb: number | null | undefined.
+ * خروجی: string.
+ */
 export function fmtMb(mb: number | null | undefined): string {
   return typeof mb === "number" && Number.isFinite(mb) ? fmtBytes(mb * 1024 ** 2) : "—";
 }
 
+/**
+ * تابع «fmtGb»: گیگابایتِ قالب‌بندی.
+ * ورودی: gb: number | null | undefined.
+ * خروجی: string.
+ */
 export function fmtGb(gb: number | null | undefined): string {
   if (typeof gb !== "number" || !Number.isFinite(gb)) return "—";
   return `${fmtNum(gb, gb < 10 ? 1 : 0)} گیگابایت`;
 }
 
+/**
+ * تابع «fmtSpeed»: سرعتِ قالب‌بندی.
+ * ورودی: bps: number | null | undefined.
+ * خروجی: string.
+ */
 export function fmtSpeed(bps: number | null | undefined): string {
   if (typeof bps !== "number" || !Number.isFinite(bps) || bps <= 0) return "";
   return `${fmtBytes(bps)} بر ثانیه`;
 }
 
+/**
+ * تابع «fmtPct»: درصدِ قالب‌بندی.
+ * ورودی: p: number | null | undefined، digits = 0.
+ * خروجی: string.
+ */
 export function fmtPct(p: number | null | undefined, digits = 0): string {
   return typeof p === "number" && Number.isFinite(p) ? `${fmtNum(p, digits)}٪` : "—";
 }
 
+/**
+ * تابع «fmtTemp»: temp قالب‌بندی.
+ * ورودی: c: number | null | undefined.
+ * خروجی: string.
+ */
 export function fmtTemp(c: number | null | undefined): string {
   return typeof c === "number" && Number.isFinite(c) ? `${fmtNum(c, 0)} درجه` : "—";
 }
@@ -325,9 +452,27 @@ const TEHRAN_OFFSET_MS = 3.5 * 3600 * 1000;
 const DAY_MS = 86_400_000;
 
 const BREAKS = [-61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178];
+
+/**
+ * تابع «div»: div.
+ * ورودی: a: number، b: number.
+ * خروجی: نتیجهٔ Math.trunc().
+ */
 const div = (a: number, b: number) => Math.trunc(a / b);
+
+/**
+ * تابع «mod»: mod.
+ * ورودی: a: number، b: number.
+ * خروجی: number.
+ */
 const mod = (a: number, b: number) => a - Math.trunc(a / b) * b;
 
+/**
+ * تابع «jalCal»: jal cal.
+ * ورودی: jy: number، withoutLeap = false.
+ * خروجی: { leap: number; gy: number; march: number }.
+ * اثر جانبی: خطا پرتاب می‌کند (throw).
+ */
 function jalCal(jy: number, withoutLeap = false): { leap: number; gy: number; march: number } {
   const bl = BREAKS.length;
   const gy = jy + 621;
@@ -354,12 +499,22 @@ function jalCal(jy: number, withoutLeap = false): { leap: number; gy: number; ma
   return { leap, gy, march };
 }
 
+/**
+ * تابع «g2d»: g2d.
+ * ورودی: gy: number، gm: number، gd: number.
+ * خروجی: number.
+ */
 function g2d(gy: number, gm: number, gd: number): number {
   let d = div((gy + div(gm - 8, 6) + 100100) * 1461, 4) + div(153 * mod(gm + 9, 12) + 2, 5) + gd - 34840408;
   d = d - div(div(gy + 100100 + div(gm - 8, 6), 100) * 3, 4) + 752;
   return d;
 }
 
+/**
+ * تابع «d2g»: d2g.
+ * ورودی: jdn: number.
+ * خروجی: { gy: number; gm: number; gd: number }.
+ */
 function d2g(jdn: number): { gy: number; gm: number; gd: number } {
   let j = 4 * jdn + 139361631;
   j += div(div(4 * jdn + 183187720, 146097) * 3, 4) * 4 - 3908;
@@ -370,11 +525,21 @@ function d2g(jdn: number): { gy: number; gm: number; gd: number } {
   return { gy, gm, gd };
 }
 
+/**
+ * تابع «j2d»: j2d.
+ * ورودی: jy: number، jm: number، jd: number.
+ * خروجی: number.
+ */
 function j2d(jy: number, jm: number, jd: number): number {
   const r = jalCal(jy, true);
   return g2d(r.gy, 3, r.march) + (jm - 1) * 31 - div(jm, 7) * (jm - 7) + jd - 1;
 }
 
+/**
+ * تابع «d2j»: d2j.
+ * ورودی: jdn: number.
+ * خروجی: { jy: number; jm: number; jd: number }.
+ */
 function d2j(jdn: number): { jy: number; jm: number; jd: number } {
   const gy = d2g(jdn).gy;
   let jy = gy - 621;
@@ -404,6 +569,11 @@ export function toGregorian(jy: number, jm: number, jd: number): [number, number
   return [r.gy, r.gm, r.gd];
 }
 
+/**
+ * تابع «pad2»: pad2.
+ * ورودی: n: number.
+ * خروجی: نتیجهٔ String(n).padStart().
+ */
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
 /** «۲۰۲۶-۱۱-۰۷» (لاتین) از لحظه‌ای به وقتِ تهران. */
@@ -412,12 +582,22 @@ export function tehranIsoDate(nowMs: number): string {
   return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
 }
 
+/**
+ * تابع «shiftIsoDate»: تاریخِ ISO جابه‌جایی.
+ * ورودی: iso: string، days: number.
+ * خروجی: string.
+ */
 export function shiftIsoDate(iso: string, days: number): string {
   const [y, m, d] = iso.split("-").map(Number);
   const t = new Date(Date.UTC(y, m - 1, d) + days * DAY_MS);
   return `${t.getUTCFullYear()}-${pad2(t.getUTCMonth() + 1)}-${pad2(t.getUTCDate())}`;
 }
 
+/**
+ * تابع «isoDaysBetween»: میانِ روزِ ISO.
+ * ورودی: from: string، to: string.
+ * خروجی: number.
+ */
 export function isoDaysBetween(from: string, to: string): number {
   const a = from.split("-").map(Number);
   const b = to.split("-").map(Number);
@@ -479,8 +659,14 @@ export function parseJalaliDate(text: string): string | null {
 
 // ───────────────────────────────────────────────────────────── بازهٔ زمانی
 
+/**
+ * نوع «Preset»: یکی از "today"، "7d"، "30d"، "custom".
+ */
 export type Preset = "today" | "7d" | "30d" | "custom";
 
+/**
+ * ثابت «PRESETS»: پیش‌تنظیم — آرایه با 4 عنصر.
+ */
 export const PRESETS: { key: Preset; label: string; days?: number }[] = [
   { key: "today", label: "امروز", days: 1 },
   { key: "7d", label: "۷ روزِ اخیر", days: 7 },
@@ -488,11 +674,18 @@ export const PRESETS: { key: Preset; label: string; days?: number }[] = [
   { key: "custom", label: "بازهٔ دلخواه" },
 ];
 
+/**
+ * ثابتِ عددی «MAX_DAYS» = 90: روزِ بیشینه.
+ */
 export const MAX_DAYS = 90;
 
 /** انتخابِ بازه: پیش‌تنظیم، یا (برای custom) دو روزِ میلادیِ ISO که صفحه از ورودیِ شمسی ساخته است. */
 export type RangeSel = { preset: Preset; from?: string; to?: string };
 
+/**
+ * ثابت «DEFAULT_RANGE»: بازهٔ پیش‌فرض.
+ * کلیدها: preset.
+ */
 export const DEFAULT_RANGE: RangeSel = { preset: "7d" };
 
 /** پارامترهای بازه برای API؛ custom بی‌تاریخ ⇒ هفت روز. */
@@ -502,6 +695,10 @@ export function rangeParams(sel: RangeSel): Record<string, string> {
   return { days: String(days) };
 }
 
+/**
+ * نوع «CustomRangeResult» = { ok: true; from: string; to: string; days: number } | { ok: false;
+ * error: string }.
+ */
 export type CustomRangeResult = { ok: true; from: string; to: string; days: number } | { ok: false; error: string };
 
 /** تاریخِ شمسیِ نوشته‌شده توسط کاربر ⇒ بازهٔ معتبر یا پیامِ خطای فارسی. `todayIso` = امروزِ تهران (میلادی). */
@@ -531,6 +728,9 @@ export function reportQuery(sel: RangeSel, nodeId: number | null): string {
   return p.toString();
 }
 
+/**
+ * ثابت «LEVEL_OPTIONS»: گزینهٔ سطح — آرایه با 4 عنصر.
+ */
 export const LEVEL_OPTIONS: { key: string; label: string }[] = [
   { key: "all", label: "همهٔ سطح‌ها" },
   { key: "error", label: "خطا" },
@@ -538,8 +738,16 @@ export const LEVEL_OPTIONS: { key: string; label: string }[] = [
   { key: "info", label: "اطلاع" },
 ];
 
+/**
+ * ثابتِ عددی «PAGE_SIZE» = 100: اندازهٔ صفحه.
+ */
 export const PAGE_SIZE = 100;
 
+/**
+ * تابع «logsQuery»: پرس‌وجوی لاگ.
+ * ورودی: p: { sel: RangeSel; nodeId: number |….
+ * خروجی: string.
+ */
 export function logsQuery(p: { sel: RangeSel; nodeId: number | null; level: string; q: string; offset: number; limit?: number }): string {
   const params = new URLSearchParams(rangeParams(p.sel));
   if (p.nodeId) params.set("node", String(p.nodeId));
@@ -551,8 +759,15 @@ export function logsQuery(p: { sel: RangeSel; nodeId: number | null; level: stri
   return params.toString();
 }
 
+/**
+ * نوع «CsvSection»: یکی از "jobs"، "sessions"، "samples"، "logs"، "errors"، "downloads".
+ */
 export type CsvSection = "jobs" | "sessions" | "samples" | "logs" | "errors" | "downloads";
 
+/**
+ * ثابت «CSV_LABELS»: برچسبِ CSV.
+ * کلیدها: jobs، sessions، samples، logs، errors، downloads.
+ */
 export const CSV_LABELS: Record<CsvSection, string> = {
   jobs: "کارها",
   sessions: "نوبت‌های روشن/خاموش",
@@ -583,6 +798,11 @@ export function csvPath(
 export function errorTextFromBody(body: string): string {
   try {
     const data = JSON.parse(body) as unknown;
+    /**
+     * تابع «pick»: انتخاب.
+     * ورودی: v: unknown.
+     * خروجی: string.
+     */
     const pick = (v: unknown): string => {
       if (typeof v === "string") return v;
       if (Array.isArray(v)) return v.map(pick).filter(Boolean)[0] ?? "";
@@ -608,6 +828,11 @@ export function parseRetention(text: string): { ok: true; days: number } | { ok:
 
 // ───────────────────────────────────────────────────────────── نمودار
 
+/**
+ * تابع «seriesStats»: آمارِ سری.
+ * ورودی: points: Point[].
+ * خروجی: { min: number; max: number; avg: number; last: nu….
+ */
 export function seriesStats(points: Point[]): { min: number; max: number; avg: number; last: number } | null {
   const vals = points.map((p) => p[1]).filter((v) => Number.isFinite(v));
   if (vals.length === 0) return null;
@@ -654,7 +879,17 @@ export type LinePaths = { lines: string[]; areas: string[]; dots: [number, numbe
 export function buildLinePaths(points: Point[], lo: number, hi: number, w: number, h: number, yMax: number, gapS: number): LinePaths {
   const out: LinePaths = { lines: [], areas: [], dots: [] };
   if (!(hi > lo) || !(yMax > 0)) return out;
+  /**
+   * تابع «x»: x.
+   * ورودی: t: number.
+   * خروجی: number.
+   */
   const x = (t: number) => Math.round(((t - lo) / (hi - lo)) * w * 10) / 10;
+  /**
+   * تابع «y»: y.
+   * ورودی: v: number.
+   * خروجی: number.
+   */
   const y = (v: number) => Math.round((h - (Math.max(0, Math.min(yMax, v)) / yMax) * h) * 10) / 10;
   const runs: Point[][] = [];
   let cur: Point[] = [];
@@ -715,8 +950,16 @@ export function faVersion(v: string | null | undefined): string {
   return toFa(String(v ?? "")).replace(/\./g, "٫");
 }
 
+/**
+ * نوع «NodeState»: یکی از "online"، "offline"، "disabled".
+ */
 export type NodeState = "online" | "offline" | "disabled";
 
+/**
+ * تابع «nodeState»: وضعیتِ نود.
+ * ورودی: n: Pick<ReportNode, "enabled" | "onl….
+ * خروجی: { state: NodeState; label: string; tone: Tone }.
+ */
 export function nodeState(n: Pick<ReportNode, "enabled" | "online">): { state: NodeState; label: string; tone: Tone } {
   if (!n.enabled) return { state: "disabled", label: "غیرفعال", tone: "neutral" };
   return n.online ? { state: "online", label: "روشن", tone: "ok" } : { state: "offline", label: "خاموش", tone: "bad" };
@@ -724,10 +967,20 @@ export function nodeState(n: Pick<ReportNode, "enabled" | "online">): { state: N
 
 /** روشن‌ها اول، بعد خاموش‌ها، بعد غیرفعال‌ها؛ در هر دسته به ترتیبِ نام. */
 export function sortNodes<T extends Pick<ReportNode, "enabled" | "online" | "name">>(nodes: T[]): T[] {
+  /**
+   * تابع «rank»: رتبه‌بندی.
+   * ورودی: n: T.
+   * خروجی: number.
+   */
   const rank = (n: T) => (!n.enabled ? 2 : n.online ? 0 : 1);
   return [...nodes].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 }
 
+/**
+ * تابع «lastSeenText»: متنِ دیده‌شدهٔ آخرین.
+ * ورودی: lastSeen: string | null، nowMs?: number.
+ * خروجی: string.
+ */
 export function lastSeenText(lastSeen: string | null, nowMs: number = Date.now()): string {
   if (!lastSeen) return "هنوز وصل نشده";
   return `${relativeTime(lastSeen, nowMs)} (${jalaliDateTime(lastSeen)})`;
@@ -744,6 +997,10 @@ export function agentVersionView(n: Pick<ReportNode, "agent" | "agent_latest" | 
   return { text, tone: "ok", note: "به‌روز است" };
 }
 
+/**
+ * ثابت «SERVICE_LABELS»: برچسبِ سرویس.
+ * کلیدها: comfyui، comfy_bridge، photo، video، voice، ollama، blender.
+ */
 export const SERVICE_LABELS: Record<string, string> = {
   comfyui: "ComfyUI",
   comfy_bridge: "پلِ ComfyUI",
@@ -754,6 +1011,10 @@ export const SERVICE_LABELS: Record<string, string> = {
   blender: "سه‌بعدی",
 };
 
+/**
+ * ثابت «AUDIO_LABELS»: برچسبِ صدا.
+ * کلیدها: speech، moss، sfx، music، clone.
+ */
 export const AUDIO_LABELS: Record<string, string> = {
   speech: "گفتار",
   moss: "گفتارِ MOSS",
@@ -762,15 +1023,29 @@ export const AUDIO_LABELS: Record<string, string> = {
   clone: "کلونِ صدا",
 };
 
+/**
+ * تابع «serviceChips»: چیپِ سرویس.
+ * ورودی: services: Record<string, boolean>.
+ * خروجی: { key: string; label: string; on: boolean }[].
+ */
 export function serviceChips(services: Record<string, boolean>): { key: string; label: string; on: boolean }[] {
   return Object.keys(SERVICE_LABELS).map((k) => ({ key: k, label: SERVICE_LABELS[k], on: Boolean(services[k]) }));
 }
 
+/**
+ * تابع «meterTone»: لحنِ سنج.
+ * ورودی: pct: number | null | undefined.
+ * خروجی: Tone.
+ */
 export function meterTone(pct: number | null | undefined): Tone {
   if (typeof pct !== "number" || !Number.isFinite(pct)) return "neutral";
   return pct >= 90 ? "bad" : pct >= 70 ? "warn" : "ok";
 }
 
+/**
+ * نوع داده «ResourceRow».
+ * فیلدها (5): key، label، value، pct، tone.
+ */
 export type ResourceRow = { key: string; label: string; value: string; pct: number | null; tone: Tone };
 
 /** ردیف‌های «منابعِ الان»؛ چیزی که عاملِ سرور نفرستاده «نامعلوم» نشان داده می‌شود (عاملِ قدیمی دیسک و دمای GPU را نمی‌فرستد). */
@@ -825,34 +1100,66 @@ export const CHARTS: { key: keyof SeriesMap; label: string; unit: "pct" | "gb" |
   { key: "gpu_temp_c", label: "دمای GPU", unit: "c" },
 ];
 
+/**
+ * تابع «chartValue»: مقدارِ نمودار.
+ * ورودی: unit: "pct" | "gb" | "c"، v: number | null | undefined.
+ * خروجی: string.
+ */
 export function chartValue(unit: "pct" | "gb" | "c", v: number | null | undefined): string {
   if (typeof v !== "number" || !Number.isFinite(v)) return "—";
   return unit === "pct" ? fmtPct(v) : unit === "gb" ? fmtGb(v) : fmtTemp(v);
 }
 
+/**
+ * تابع «uptimeText»: متنِ مدت روشن‌بودن.
+ * ورودی: u: Uptime.
+ * خروجی: string.
+ */
 export function uptimeText(u: Uptime): string {
   if (u.pct === null || u.range_s <= 0) return "هنوز آماری ثبت نشده";
   const base = `${fmtPct(u.pct, u.pct >= 99.95 || u.pct === 0 ? 0 : 1)} روشن`;
   return u.longest_gap_s > 60 ? `${base} · طولانی‌ترین خاموشی ${humanDuration(u.longest_gap_s)}` : base;
 }
 
+/**
+ * تابع «uptimeNote»: یادداشتِ مدت روشن‌بودن.
+ * ورودی: u: Uptime.
+ * خروجی: string.
+ */
 export function uptimeNote(u: Uptime): string {
   return u.partial && u.since ? `آمارِ روشن/خاموش از ${jalaliDateTime(u.since)} شروع شده است.` : "";
 }
 
 // ───────────────────────────────────────────────────────────── آمارِ کارها
 
+/**
+ * ثابت «STAT_COLUMNS»: columns آمار — آرایه با 7 عنصر.
+ */
 export const STAT_COLUMNS = ["نوعِ کار", "تعداد", "موفق", "ناموفق", "لغو", "میانگینِ اجرا", "میانگینِ انتظار در صف"] as const;
 
+/**
+ * تابع «successRateText»: متنِ نرخِ success.
+ * ورودی: s: Pick<JobStat, "success_rate" | "s….
+ * خروجی: string.
+ */
 export function successRateText(s: Pick<JobStat, "success_rate" | "success" | "failed">): string {
   return s.success_rate === null ? "—" : `${fmtPct(s.success_rate)} موفق`;
 }
 
+/**
+ * تابع «successTone»: لحنِ success.
+ * ورودی: s: Pick<JobStat, "success_rate">.
+ * خروجی: Tone.
+ */
 export function successTone(s: Pick<JobStat, "success_rate">): Tone {
   if (s.success_rate === null) return "neutral";
   return s.success_rate >= 95 ? "ok" : s.success_rate >= 80 ? "warn" : "bad";
 }
 
+/**
+ * نوع داده «SummaryTile».
+ * فیلدها (5): key، label، value، hint، tone.
+ */
 export type SummaryTile = { key: string; label: string; value: string; hint: string; tone: Tone };
 
 /** کاشی‌های بالای صفحه. `nodes` = سرورهایی که در گزارش آمده‌اند. */
@@ -901,6 +1208,11 @@ export function summaryTiles(data: Pick<ReportData, "nodes" | "jobs" | "errors" 
 
 // ───────────────────────────────────────────────────────────── خطا و لاگ
 
+/**
+ * تابع «levelLabel»: برچسبِ سطح.
+ * ورودی: level: string.
+ * خروجی: string.
+ */
 export function levelLabel(level: string): string {
   const l = (level || "").toUpperCase();
   if (l === "ERROR" || l === "CRITICAL" || l === "FATAL") return "خطا";
@@ -909,6 +1221,11 @@ export function levelLabel(level: string): string {
   return "اطلاع";
 }
 
+/**
+ * تابع «levelTone»: لحنِ سطح.
+ * ورودی: level: string.
+ * خروجی: Tone.
+ */
 export function levelTone(level: string): Tone {
   const l = (level || "").toUpperCase();
   if (l === "ERROR" || l === "CRITICAL" || l === "FATAL") return "bad";
@@ -916,21 +1233,41 @@ export function levelTone(level: string): Tone {
   return "neutral";
 }
 
+/**
+ * تابع «errorSourceLabel»: برچسبِ منبعِ خطا.
+ * ورودی: source: string.
+ * خروجی: string.
+ */
 export function errorSourceLabel(source: string): string {
   return source === "job" ? "کارِ ناموفق" : "لاگِ سرور";
 }
 
+/**
+ * تابع «pageInfo»: اطلاعاتِ صفحه.
+ * ورودی: total: number، offset: number، shown: number.
+ * خروجی: string.
+ */
 export function pageInfo(total: number, offset: number, shown: number): string {
   if (total <= 0 || shown <= 0) return "موردی نیست";
   return `${toFa(offset + 1)} تا ${toFa(offset + shown)} از ${toFa(total)}`;
 }
 
+/**
+ * تابع «logsTruncatedNote»: یادداشتِ truncated لاگ.
+ * ورودی: keptPerNode: number.
+ * خروجی: string.
+ */
 export function logsTruncatedNote(keptPerNode: number): string {
   return `از هر سرور فقط ${toFa(keptPerNode)} خطِ آخر در سایت نگه داشته می‌شود.`;
 }
 
 // ───────────────────────────────────────────────────────────── دانلود
 
+/**
+ * تابع «downloadProgressText»: دانلودِ متنِ پیشرفت.
+ * ورودی: d: Pick<DownloadActive, "percent" | ….
+ * خروجی: string.
+ */
 export function downloadProgressText(d: Pick<DownloadActive, "percent" | "bytes_done" | "bytes_total" | "speed_bps" | "eta_s" | "items_done" | "items_total">): string {
   const parts: string[] = [];
   if (d.percent !== null) parts.push(fmtPct(d.percent));
@@ -942,6 +1279,11 @@ export function downloadProgressText(d: Pick<DownloadActive, "percent" | "bytes_
   return parts.length ? parts.join(" · ") : "در حالِ آماده‌سازی…";
 }
 
+/**
+ * تابع «downloadStateTone»: دانلودِ لحنِ وضعیت.
+ * ورودی: state: string.
+ * خروجی: Tone.
+ */
 export function downloadStateTone(state: string): Tone {
   return state === "COMPLETED" ? "ok" : state === "FAILED" ? "bad" : state === "CANCELLED" ? "neutral" : "brand";
 }
@@ -959,12 +1301,20 @@ export function scheduleText(d: { scheduled_for: string | null; window: string }
 /** هر ۳۰ ثانیه، و فقط وقتی زبانهٔ مرورگر دیده می‌شود. */
 export const POLL_MS = 30_000;
 
+/**
+ * تابع «shouldPoll»: بررسیِ اینکه پایش دوره‌ای برقرار است یا نه (boolean).
+ * ورودی: hidden: boolean، inflight: boolean.
+ * خروجی: boolean.
+ */
 export function shouldPoll(hidden: boolean, inflight: boolean): boolean {
   return !hidden && !inflight;
 }
 
 // ───────────────────────────────────────────────────────────── متن‌های ثابتِ صفحه
 
+/**
+ * ثابت «TABS»: تب — آرایه با 5 عنصر.
+ */
 export const TABS = [
   { key: "overview", label: "سرورها" },
   { key: "jobs", label: "آمارِ کارها" },
@@ -972,8 +1322,17 @@ export const TABS = [
   { key: "logs", label: "لاگ‌ها" },
   { key: "downloads", label: "دانلودها" },
 ] as const;
+
+/**
+ * نوع «TabKey» = (typeof TABS)[number]["key"].
+ */
 export type TabKey = (typeof TABS)[number]["key"];
 
+/**
+ * ثابت «TEXT»: متن.
+ * کلیدها: title، subtitle، allNodes، nodeFilter، refresh، updatedAt، noNodes، timeline،
+ * timelineHint، now و 42 مورد دیگر.
+ */
 export const TEXT = {
   title: "گزارشِ سرورهای پردازش",
   subtitle: "وضعیتِ روشن/خاموش، منابع، کارها، خطاها، لاگ و دانلودِ سرورهای پردازش، برای هر بازهٔ زمانی؛ با خروجیِ CSV برای Excel.",

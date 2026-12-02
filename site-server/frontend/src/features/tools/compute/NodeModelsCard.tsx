@@ -1,3 +1,13 @@
+/**
+ * «مدل‌های سرورِ پردازش»: بسته‌های دانلودیِ ComfyUI/Hugging Face (تصویر، ویدیو، صدا، …) با دکمهٔ
+ * دانلود.
+ * نمادهای اصلی: default NodeModelsCard().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx،
+ * features/tools/compute/DownloadWhen.tsx، features/tools/compute/nodeModels.ts و 1 فایل دیگر.
+ * استفاده می‌شود در: features/tools/compute/ModelsPage.tsx،
+ * frontend/tests/compute-models-render.test.tsx.
+ */
+
 import { useState } from "react";
 
 import { api, errorMessage } from "../../../api/client";
@@ -56,11 +66,24 @@ export default function NodeModelsCard({
   const [notice, setNotice] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
 
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: key: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setNotice، setPicked.
+   */
   const toggle = (key: string) => {
     setNotice(null);
     setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]));
   };
 
+  /**
+   * تابع «download»: دانلود.
+   * ورودی: keys: string[].
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /compute/nodes/{…}/models/download/؛ تغییر state: setError، setBusy،
+   * setNotice، setPicked.
+   */
   const download = async (keys: string[]) => {
     if (keys.length === 0) return;
     if (!whenValid(when)) {
@@ -94,6 +117,12 @@ export default function NodeModelsCard({
   const used = diskUsedPct(node.node);
   const auto = autoSummary(node);
 
+  /**
+   * تابع «row»: ردیف.
+   * ورودی: p: ModelPackage.
+   * خروجی: JSX.
+   * اثر جانبی: تغییر state: setOpen.
+   */
   const row = (p: ModelPackage) => {
     const v = stateView(p);
     const can = selectable(p);

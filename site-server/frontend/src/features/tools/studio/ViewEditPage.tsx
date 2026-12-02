@@ -1,3 +1,11 @@
+/**
+ * ویرایشِ ویو: رفتار، قالب، CSS، پیش‌نمایش و کد.
+ * نمادهای اصلی: default ViewEditPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/studio/api.ts،
+ * features/tools/studio/AiBox.tsx، features/tools/studio/common.tsx و 2 فایل دیگر.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -24,6 +32,11 @@ type Form = {
   custom_code: string;
 };
 
+/**
+ * تابع «formOf»: فرم.
+ * ورودی: v: ViewT، chosen: string[].
+ * خروجی: Form.
+ */
 function formOf(v: ViewT, chosen: string[]): Form {
   return {
     kind: v.kind,
@@ -72,8 +85,21 @@ export default function ViewEditPage() {
   if (!data || !form) return <Loading error={error} />;
   const { view: v, app, editable } = data;
   const needsModel = data.needs_model.includes(form.kind);
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: k: K، val: Form[K].
+   * خروجی: نتیجهٔ setForm().
+   * اثر جانبی: تغییر state: setForm.
+   */
   const set = <K extends keyof Form>(k: K, val: Form[K]) => setForm({ ...form, [k]: val });
 
+  /**
+   * تابع «save»: ذخیره.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی PUT /studio/projects/{…}/views/{…}/؛ تغییر state: setBusy، setError، setData،
+   * setForm.
+   */
   async function save(e: FormEvent) {
     e.preventDefault();
     const current = form;
@@ -97,6 +123,11 @@ export default function ViewEditPage() {
     }
   }
 
+  /**
+   * تابع «reset»: بازنشانی.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/projects/{…}/views/{…}/reset/؛ تغییر state: setData، setForm.
+   */
   async function reset() {
     const current = form;
     if (!current || !confirmDo("قالبِ این ویو با نسخهٔ پیش‌فرض جایگزین شود؟")) return;
@@ -110,6 +141,11 @@ export default function ViewEditPage() {
     }
   }
 
+  /**
+   * تابع «remove»: حذف.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE /studio/projects/{…}/views/{…}/؛ ناوبری (navigate).
+   */
   async function remove() {
     if (!confirmDo(`ویوی ${v.name} و نشانی‌اش حذف شود؟`)) return;
     try {

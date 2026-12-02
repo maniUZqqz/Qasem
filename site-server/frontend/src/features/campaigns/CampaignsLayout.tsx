@@ -1,3 +1,11 @@
+/**
+ * قابِ بخشِ کمپین‌ها با زبانه‌ها و هوکِ `useCampaigns` (برنامه‌ریزی‌شده‌ها و زمان‌بندی‌شده‌ها).
+ * نمادهای اصلی: type ScheduledRow، type PlannedRow، useCampaigns()، default CampaignsLayout().
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/panel/FlagsContext.tsx.
+ * استفاده می‌شود در: App.tsx، features/campaigns/CalendarPage.tsx،
+ * features/campaigns/PerformancePage.tsx، features/campaigns/PublishQueuePage.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useOutletContext, useParams } from "react-router-dom";
 
@@ -51,16 +59,35 @@ type Ctx = {
   reloadScheduled: () => Promise<void>;
 };
 
+/**
+ * هوک React «useCampaigns»: campaigns.
+ * خروجی: نتیجهٔ useOutletContext().
+ * درونِ آن: useOutletContext.
+ */
 export function useCampaigns() {
   return useOutletContext<Ctx>();
 }
 
+/**
+ * کامپوننت React «CampaignsLayout»: چیدمانِ campaigns.
+ * بدونِ props.
+ * هوک‌ها: useState×2، useCallback×1، useEffect×2؛ هوک‌های دیگر: useParams، useFlags.
+ * زیرکامپوننت‌ها: Link، Icon، NavLink، Outlet.
+ * اثر جانبی: فراخوانی GET /stores/{…}/scheduled/، GET /stores/{…}/planned/.
+ * خروجی: JSX.
+ */
 export default function CampaignsLayout() {
   const { id: storeId } = useParams<{ id: string }>();
   const { pageEnabled } = useFlags();
   const [scheduled, setScheduled] = useState<ScheduledRow[]>([]);
   const [planned, setPlanned] = useState<PlannedRow[]>([]);
 
+  /**
+   * تابعِ پایدار (useCallback) «reloadScheduled»: بارگذاری مجددِ scheduled.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /stores/{…}/scheduled/؛ تغییر state: setScheduled.
+   * وابسته به: [storeId].
+   */
   const reloadScheduled = useCallback(async () => {
     try {
       const { data } = await api.get<ScheduledRow[]>(`/stores/${storeId}/scheduled/`);

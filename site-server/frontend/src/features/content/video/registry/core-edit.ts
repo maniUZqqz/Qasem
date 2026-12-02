@@ -1,3 +1,12 @@
+/**
+ * ویژگی‌های هستهٔ ویرایش در «ثبتِ ویژگی‌ها» (`CORE_EDIT`).
+ * نمادهای اصلی: F()، CORE_EDIT.
+ * وابسته به: features/content/video/manual/model.ts، features/content/video/registry/types.ts.
+ * استفاده می‌شود در: features/content/video/registry/core-ui.ts،
+ * features/content/video/registry/features.ts، features/content/video/registry/r4-edit.ts،
+ * features/content/video/registry/r4-settings.ts و 2 فایل دیگر.
+ */
+
 import {
   MediaClip, addMarker, addTrack, clearMarkers, clipEnd, duplicateClips, projectLength, extractAudio, freezeFrameAt, linkClips, liftRange, splitMany, unlinkClips, updateClip, withLinked,
 } from "../manual/model";
@@ -8,7 +17,18 @@ export const F = (id: string, menu: FeatureDef["menu"], group: string, title: st
   id, menu, group, title, en, tip, run, ...o,
 });
 
+/**
+ * تابع «needInOut»: بررسیِ اینکه خروجِ in برقرار است یا نه (boolean).
+ * ورودی: a: { project: { inout?: { in: number….
+ * خروجی: null یا string.
+ */
 const needInOut = (a: { project: { inout?: { in: number; out: number } | null } }) => (a.project.inout ? null : "اول ورودی و خروجی را بگذارید (I و O)");
+
+/**
+ * تابع «sel»: انتخاب.
+ * ورودی: a: { selected: { clip: { id: string ….
+ * خروجی: مقدارِ a.selected!.clip.id.
+ */
 const sel = (a: { selected: { clip: { id: string } } | null }) => a.selected!.clip.id;
 
 /** پروژه، ویرایش، کلیپ — همه کارهایی که هم‌اکنون در ادیتور کار می‌کنند */

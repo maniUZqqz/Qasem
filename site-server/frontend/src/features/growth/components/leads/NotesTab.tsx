@@ -1,3 +1,11 @@
+/**
+ * زبانهٔ «یادداشت‌ها»ی لید (افزودن/ویرایش/حذف با ثبت در تاریخچه).
+ * نمادهای اصلی: default NotesTab().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/api.ts،
+ * features/growth/format.ts، features/growth/types.ts و 2 فایل دیگر.
+ * استفاده می‌شود در: features/growth/pages/LeadDetailPage.tsx.
+ */
+
 import { FormEvent, useState } from "react";
 
 import Icon from "../../../../components/Icon";
@@ -18,6 +26,12 @@ export default function NotesTab({ leadId, onChanged }: { leadId: number; onChan
   const [editText, setEditText] = useState("");
   const [removing, setRemoving] = useState<Note | null>(null);
 
+  /**
+   * تابع «run»: اجرای.
+   * ورودی: fn: () => Promise<unknown>.
+   * خروجی: Promise ⇐ Promise<boolean>.
+   * اثر جانبی: تغییر state: setBusy، setMessage.
+   */
   const run = async (fn: () => Promise<unknown>): Promise<boolean> => {
     setBusy(true);
     setMessage(null);
@@ -34,6 +48,12 @@ export default function NotesTab({ leadId, onChanged }: { leadId: number; onChan
     }
   };
 
+  /**
+   * تابع «add»: افزودن.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setText.
+   */
   const add = async (e: FormEvent) => {
     e.preventDefault();
     if (await run(() => g.post(`/leads/${leadId}/notes/`, { body: text }))) setText("");

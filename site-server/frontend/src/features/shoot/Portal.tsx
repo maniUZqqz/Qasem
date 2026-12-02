@@ -1,3 +1,10 @@
+/**
+ * رندرِ لایه‌های تمام‌صفحه مستقیم زیرِ body (دور از قابِ دارای انیمیشن).
+ * نمادهای اصلی: default Portal()، LAYER.
+ * استفاده می‌شود در: features/shoot/CaptureFlow.tsx، features/shoot/LiveCamera.tsx،
+ * features/shoot/PlanEditor.tsx، features/shoot/ProductCameraButton.tsx.
+ */
+
 import { ReactNode } from "react";
 import { createPortal } from "react-dom";
 

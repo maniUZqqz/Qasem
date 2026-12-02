@@ -1,4 +1,9 @@
 /**
+ * کپیِ خروجیِ واقعیِ نمونه به سایت و دوختنِ ویدیو (برای `public/showcase`).
+ * اسکریپتِ مستقل؛ از خطِ فرمان یا مرحلهٔ ساخت اجرا می‌شود.
+ */
+
+/**
  * Copies the real sample output into the site, and stitches the video.
  *
  * The showcase is the strongest thing this site has, and it must not depend on

@@ -1,3 +1,12 @@
+/**
+ * کتابخانهٔ سبک‌ها (سبکِ لایه، سبکِ متن/شکل).
+ * نمادهای اصلی: type StyleTarget، type StyleData، COMMON_KEYS، TEXT_KEYS، SHAPE_KEYS، allowedKeys()،
+ * captureStyle()، styleToPatch()، ….
+ * وابسته به: features/content/photo/pro/types.ts.
+ * استفاده می‌شود در: features/content/photo/pro/menu/StyleDialog.tsx،
+ * frontend/tests/photo-r8-misc.test.ts.
+ */
+
 import type { Layer } from "./types";
 
 /**
@@ -8,11 +17,22 @@ import type { Layer } from "./types";
 export type StyleTarget = "text" | "shape" | "image" | "any";
 export type StyleData = { target: StyleTarget; props: Record<string, unknown> };
 
+/**
+ * ثابت «COMMON_KEYS»: کلیدِ مشترک — آرایه با 3 عنصر.
+ */
 export const COMMON_KEYS = ["opacity", "blend", "fx"] as const;
+
+/**
+ * ثابت «TEXT_KEYS»: کلیدِ متن — آرایه با 17 عنصر.
+ */
 export const TEXT_KEYS = [
   "font", "weight", "size", "color", "align", "dir", "line_height", "letter_spacing", "stroke", "shadow", "box",
   "underline", "strike", "caps", "warp", "justify", "indent",
 ] as const;
+
+/**
+ * ثابت «SHAPE_KEYS»: کلیدِ شکل — آرایه با 3 عنصر.
+ */
 export const SHAPE_KEYS = ["fill", "stroke", "radius"] as const;
 
 /** کلیدهایی که روی لایه‌ای از این نوع مجازند */
@@ -23,6 +43,11 @@ export function allowedKeys(type: string): readonly string[] {
   return [];
 }
 
+/**
+ * تابع «clone»: کلون.
+ * ورودی: v: T.
+ * خروجی: T.
+ */
 const clone = <T,>(v: T): T => (v === undefined ? v : (JSON.parse(JSON.stringify(v)) as T));
 
 /** ویژگی‌های لایه ⇒ سبک؛ null = از این نوع لایه سبک گرفته نمی‌شود */
@@ -48,6 +73,10 @@ export function styleToPatch(l: Layer | null | undefined, s: StyleData): Partial
   return patch as Partial<Layer>;
 }
 
+/**
+ * نوع داده «BuiltinStyle».
+ * فیلدها (4): id، title، hint، style.
+ */
 export type BuiltinStyle = { id: string; title: string; hint: string; style: StyleData };
 
 const none = { shadow: null, glow: null, stroke: null };

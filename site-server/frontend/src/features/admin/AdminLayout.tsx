@@ -1,3 +1,11 @@
+/**
+ * قابِ بخشِ مدیریت (فقط مدیر): زبانه‌ها و کارتِ «دسترسی ندارید».
+ * نمادهای اصلی: default AdminLayout()، AdminDenied().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/auth/AuthContext.tsx،
+ * features/panel/FlagsContext.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { NavLink, Navigate, Outlet } from "react-router-dom";
 
 import Icon, { type IconName } from "../../components/Icon";
@@ -26,6 +34,13 @@ const TABS: { key: string; to: string; label: string; icon: IconName; end?: bool
   { key: "providers", to: "/admin/providers", label: "موتورهای AI", icon: "cpu" },
 ];
 
+/**
+ * کامپوننت React «AdminLayout»: چیدمانِ مدیریت.
+ * بدونِ props.
+ * هوک‌های دیگر: useAuth، useFlags.
+ * زیرکامپوننت‌ها: Navigate، NavLink، Icon، Outlet.
+ * خروجی: JSX.
+ */
 export default function AdminLayout() {
   const { user } = useAuth();
   const { pageEnabled } = useFlags();

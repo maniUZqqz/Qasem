@@ -1,3 +1,6 @@
+# NMarketing — وب‌سرورِ Django با gunicorn روی 127.0.0.1:8041 (۲ worker × ۸ نخ، timeout ِ ۶۰۰ ثانیه).
+# nginx (پورت 8040) پشتِ این سرویس است. بازنشانیِ بی‌وقفه: `nm-reload` (HUP؛ ExecReload) به‌جای `systemctl restart`.
+# نصب: deploy/nm/install.sh. لاگ‌ها: پوشهٔ logs/ (web-access.log و …).
 [Unit]
 Description=NMarketing (UpMarket) web — gunicorn :8041
 After=network.target redis-server.service

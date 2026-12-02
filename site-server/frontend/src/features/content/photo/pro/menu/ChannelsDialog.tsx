@@ -1,3 +1,10 @@
+/**
+ * پنجرهٔ «کانال‌ها»: پنج نمای خاکستری از ترکیبِ فعلی.
+ * نمادهای اصلی: default ChannelsDialog().
+ * وابسته به: features/content/photo/pro/channels.ts، ./effects.css.
+ * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { CHANNELS, ChannelId, channelCanvas } from "../channels";
@@ -18,6 +25,11 @@ export default function ChannelsDialog({ getSource, onLoad, onClose }: {
     let live = true;
     getSource().then((s) => live && setSrc(s)).catch((e) => live && setErr(e instanceof Error ? e.message : "تصویر آماده نشد."));
     root.current?.focus();
+    /**
+     * رویدادگردان «onKey»: رویدادِ کلید.
+     * ورودی: e: KeyboardEvent.
+     * خروجی: بدون مقدار.
+     */
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();

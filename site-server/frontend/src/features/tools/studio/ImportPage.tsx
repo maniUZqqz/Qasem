@@ -1,3 +1,11 @@
+/**
+ * واردکردنِ پروژهٔ جنگوی موجود (ZIP یا پوشه روی سرور).
+ * نمادهای اصلی: default ImportPage().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/studio/api.ts،
+ * features/tools/studio/common.tsx، features/tools/studio/types.ts.
+ * استفاده می‌شود در: features/tools/studio/index.tsx.
+ */
+
 import { FormEvent, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -39,6 +47,13 @@ export default function ImportPage() {
       .catch(() => setRoots([]));
   }, []);
 
+  /**
+   * تابع «submit»: ارسال.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /studio/import/؛ تغییر state: setBusy، setError، setErrors؛ ناوبری
+   * (navigate).
+   */
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);

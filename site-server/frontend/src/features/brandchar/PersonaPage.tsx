@@ -1,3 +1,11 @@
+/**
+ * صفحهٔ پرسونا: نام، لحن، ارزش‌ها و جمله‌های شخصیتِ برند.
+ * نمادهای اصلی: default PersonaPage().
+ * وابسته به: components/ui.tsx، components/QueuedAi.tsx، features/brandchar/api.ts،
+ * features/brandchar/BrandCharLayout.tsx، features/brandchar/common.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Alert, Badge, Button, ErrorBox, Input, Select, Spinner, TextArea, fa } from "../../components/ui";
@@ -15,6 +23,14 @@ const KINDS = [
   { key: "site", fa: "متنِ سایت" },
 ];
 
+/**
+ * کامپوننت React «PersonaPage»: صفحهٔ پرسونا.
+ * بدونِ props.
+ * هوک‌ها: useState×10، useCallback×1، useEffect×2، useMemo×1؛ هوک‌های دیگر: useBrandChar، useNotice،
+ * useQueuedAi.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، Alert، Section، Badge، TextArea، Button، Input و 2 مورد دیگر.
+ * خروجی: JSX.
+ */
 export default function PersonaPage() {
   const { id, reload } = useBrandChar();
   const [info, setInfo] = useState<PersonaInfo | null>(null);
@@ -35,6 +51,12 @@ export default function PersonaPage() {
     n.ok("نسخهٔ هوش مصنوعیِ پیش‌نویس رسید؛ مرور کنید و «ذخیره» را بزنید.");
   });
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setInfo، setDraft، setLoadError، setVersions.
+   * وابسته به: [id].
+   */
   const load = useCallback(async () => {
     try {
       const p = await bcApi.persona(id);
@@ -65,8 +87,20 @@ export default function PersonaPage() {
   if (loadError) return <ErrorBox message={loadError} />;
   if (!info || !draft) return <div className="bc-center"><Spinner /></div>;
 
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: k: K، v: PersonaData[K].
+   * خروجی: نتیجهٔ setDraft().
+   * اثر جانبی: تغییر state: setDraft.
+   */
   const set = <K extends keyof PersonaData>(k: K, v: PersonaData[K]) => setDraft((d) => (d ? { ...d, [k]: v } : d));
   const L = info.limits;
+  /**
+   * تابع «run»: اجرای.
+   * ورودی: label: string، fn: () => Promise<void>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy.
+   */
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
     try {
@@ -78,6 +112,11 @@ export default function PersonaPage() {
     }
   };
 
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: نتیجهٔ run().
+   * اثر جانبی: تغییر state: setInfo، setDraft.
+   */
   const save = () =>
     run("save", async () => {
       const p = await bcApi.savePersona(id, draft, wiz && JSON.stringify(wiz.persona) === JSON.stringify(draft) ? (wiz.origin === "ai" ? "ai" : wiz.origin === "facts" ? "facts" : "rule") : "manual");
@@ -88,6 +127,11 @@ export default function PersonaPage() {
       await load();
     });
 
+  /**
+   * تابع «wizard»: wizard.
+   * خروجی: نتیجهٔ run().
+   * اثر جانبی: تغییر state: setWiz، setDraft.
+   */
   const wizard = () =>
     run("wizard", async () => {
       const r = await bcApi.personaDraft(id, brief, useAi);
@@ -99,6 +143,11 @@ export default function PersonaPage() {
       n.ok((r.ai.used ? "پیش‌نویس با هوش مصنوعی ساخته شد؛ مرور کنید و «ذخیره» را بزنید." : "پیش‌نویسِ قاعده‌محور ساخته شد؛ مرور کنید و «ذخیره» را بزنید.") + briefNote);
     });
 
+  /**
+   * تابع «pickArch»: انتخابِ arch.
+   * ورودی: key: string، asSecond: boolean.
+   * خروجی: بدون مقدار.
+   */
   const pickArch = (key: string, asSecond: boolean) => {
     if (locked) return;
     if (asSecond) {
@@ -108,6 +157,10 @@ export default function PersonaPage() {
     set("archetype", key);
     if (draft.secondary === key) set("secondary", "");
   };
+  /**
+   * تابع «toneFromArch»: لحن از arch.
+   * خروجی: بدون مقدار.
+   */
   const toneFromArch = () => {
     const a = info.archetypes.find((x) => x.key === draft.archetype);
     if (a) set("tone", { ...a.tone });

@@ -1,3 +1,13 @@
+/**
+ * بخشِ «کیفیت و رندر»: پنج پروفایل و تنظیمِ دستی.
+ * نمادهای اصلی: resolutionFor()، ENGINE_FA، profileMeta()، qualitySummary()، hasQuality()، default
+ * QualityPanel().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/up3d/api.ts،
+ * features/tools/up3d/shared.tsx، features/tools/up3d/types.ts و 3 فایل دیگر.
+ * استفاده می‌شود در: features/tools/up3d/JobPage.tsx، features/tools/up3d/ProjectPage.tsx،
+ * features/tools/up3d/editor/Summary.tsx، features/tools/up3d/scene/RenderDrawer.tsx و 1 فایل دیگر.
+ */
+
 import { Dispatch, SetStateAction, useEffect } from "react";
 import { Link } from "react-router-dom";
 
@@ -22,10 +32,19 @@ const ASPECTS: Record<string, [number, number]> = { "9:16": [9, 16], "16:9": [16
 export function resolutionFor(p: RenderProfile | undefined, aspect: string, q?: QualityOverride | null): [number, number] {
   const long = q?.resolution || p?.resolution?.long || 640;
   const [a, b] = ASPECTS[aspect] || [9, 16];
+  /**
+   * تابع «even»: even.
+   * ورودی: v: number.
+   * خروجی: نتیجهٔ Math.max().
+   */
   const even = (v: number) => Math.max(2, Math.round(v / 2) * 2);
   return a >= b ? [even(long), even((long * b) / a)] : [even((long * a) / b), even(long)];
 }
 
+/**
+ * ثابت «ENGINE_FA»: فارسیِ موتور.
+ * کلیدها: WORKBENCH، CYCLES، EEVEE.
+ */
 export const ENGINE_FA: Record<string, string> = {
   WORKBENCH: "Workbench (بی‌نورِ واقعی)",
   CYCLES: "Cycles (نورِ واقعی)",
@@ -56,6 +75,11 @@ export function profileMeta(p: RenderProfile, aspect: string, q?: QualityOverrid
   return parts.join(" · ");
 }
 
+/**
+ * تابع «qualitySummary»: خلاصهٔ کیفیت.
+ * ورودی: q: QualityOverride | null | undefined.
+ * خروجی: string.
+ */
 export function qualitySummary(q: QualityOverride | null | undefined): string {
   if (!q) return "";
   const parts: string[] = [];
@@ -67,12 +91,26 @@ export function qualitySummary(q: QualityOverride | null | undefined): string {
   return parts.join(" · ");
 }
 
+/**
+ * تابع «hasQuality»: بررسیِ اینکه کیفیت برقرار است یا نه (boolean).
+ * ورودی: q: QualityOverride | null | undefined.
+ * خروجی: boolean.
+ */
 export function hasQuality(q: QualityOverride | null | undefined): boolean {
   return !!q && Object.values(q).some((v) => v != null);
 }
 
 export { estimateText, queueNote };
 
+/**
+ * کامپوننت React «QualityPanel»: پنلِ کیفیت.
+ * ورودی‌ها (props): cat، pid، version، aspect، profile، setProfile، quality، setQuality، est، setEst
+ * و 1 مورد دیگر.
+ * هوک‌ها: useEffect×1.
+ * زیرکامپوننت‌ها: Button، Icon، Badge، Alert، Link، Muted، Advanced، Field و 2 مورد دیگر.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 export default function QualityPanel({
   cat,
   pid,
@@ -125,6 +163,12 @@ export default function QualityPanel({
   const p = byId(cat, "render_profile", profile);
   const e = est[profile];
   const q = hasQuality(quality) ? quality : null;
+  /**
+   * تابع «setQ»: تنظیمِ q.
+   * ورودی: k: keyof QualityOverride، v: number | boolean | null.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setQuality.
+   */
   const setQ = (k: keyof QualityOverride, v: number | boolean | null) => {
     const next: QualityOverride = { ...(quality || {}) };
     if (v == null) delete next[k];
@@ -137,6 +181,10 @@ export default function QualityPanel({
     if (!e || !p) return;
     onRender(profile, false, q);
   };
+  /**
+   * تابع «startOnCpu»: شروعِ cpu on.
+   * خروجی: بدون مقدار.
+   */
   const startOnCpu = () => {
     if (!e || !p || !e.cpu_seconds) return;
     if (

@@ -1,11 +1,43 @@
+/**
+ * ویژگی‌های دورِ ۶ (رسانه، تفسیر، فریم، گذارِ پیش‌فرض، …) `R6_FEATURES`.
+ * نمادهای اصلی: R6_FEATURES.
+ * وابسته به: features/content/video/manual/r6ops.ts، features/content/video/registry/core-edit.ts،
+ * features/content/video/registry/types.ts.
+ * استفاده می‌شود در: features/content/video/registry/new-features.ts.
+ */
+
 import { pictureEnd, retimeToLength, setFrames, setTextMotion, stepTrackSize, setAllTrackSizes } from "../manual/r6ops";
 import { F } from "./core-edit";
 import { FeatureDef, needClips, needText, needVisual } from "./types";
 
 type When = NonNullable<FeatureDef["when"]>;
+
+/**
+ * تابع «needTrack»: بررسیِ اینکه ترک برقرار است یا نه (boolean).
+ * ورودی: a.
+ * خروجی: null یا string.
+ */
 const needTrack: When = (a) => (a.selected ? null : "اول یک قطعه را روی تایم‌لاین انتخاب کنید (ترکِ آن کار می‌کند)");
+
+/**
+ * تابع «needAudioClip»: بررسیِ اینکه کلیپِ صدا برقرار است یا نه (boolean).
+ * ورودی: a.
+ * خروجی: null یا string.
+ */
 const needAudioClip: When = (a) => (a.selected && a.selected.clip.type === "media" && (a.selected.clip.kind === "audio" || a.selected.track.kind === "audio") ? null : "اول یک قطعهٔ صدا یا موسیقی را انتخاب کنید");
+
+/**
+ * تابع «hasSound»: بررسیِ اینکه صدا برقرار است یا نه (boolean).
+ * ورودی: a.
+ * خروجی: null یا string.
+ */
 const hasSound: When = (a) => (a.selected && a.selected.clip.type === "media" && a.selected.clip.kind !== "image" ? null : "اول یک ویدیو یا صدا را روی تایم‌لاین انتخاب کنید");
+
+/**
+ * تابع «needVideoClip»: بررسیِ اینکه کلیپِ ویدیو برقرار است یا نه (boolean).
+ * ورودی: a.
+ * خروجی: null یا string.
+ */
 const needVideoClip: When = (a) => (a.selected && a.selected.clip.type === "media" && a.selected.clip.kind === "video" ? null : "اول یک ویدیو را روی تایم‌لاین انتخاب کنید");
 
 /** دورِ ششم: کاملِ هم‌ترازی — رسانه، تفسیر، نویزگیر، فریم، گذارِ پیش‌فرض، ترک، متن، صدا، ProRes */

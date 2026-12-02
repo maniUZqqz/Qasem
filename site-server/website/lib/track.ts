@@ -1,4 +1,12 @@
 /**
+ * کلاینتِ تحلیلِ درونی (first-party): جلسه، رویدادها، `flush` و ثبتِ هنگامِ ترک صفحه.
+ * نمادهای اصلی: type EventName، currentSessionId()، flush()، track()، installFlushHandlers().
+ * وابسته به: lib/publicApi.ts.
+ * استفاده می‌شود در: components/Analytics.tsx، components/ContactForm.tsx،
+ * components/tools/ToolRunner.tsx.
+ */
+
+/**
  * First-party analytics client.
  *
  * Design constraints, taken from what the site publicly promises:
@@ -20,6 +28,10 @@ const KEY = "upmarket.sid";
 const FLUSH_MS = 3000;
 const MAX_BUFFER = 20;
 
+/**
+ * نوع «EventName»: یکی از "page_view"، "cta_click"، "pricing_view"، "plan_selected"،
+ * "contact_submitted"، "signup_started"، "signup_completed"، "tool_used".
+ */
 export type EventName =
   | "page_view"
   | "cta_click"
@@ -43,6 +55,11 @@ type Payload = {
 let buffer: Payload[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 
+/**
+ * تابع «sessionId»: شناسهٔ نشست.
+ * خروجی: string.
+ * اثر جانبی: sessionStorage.خواندن، sessionStorage.نوشتن.
+ */
 function sessionId(): string {
   if (typeof window === "undefined") return "";
   try {
@@ -89,6 +106,12 @@ function utm(): Record<string, string> {
   }
 }
 
+/**
+ * تابع «send»: ارسال.
+ * ورودی: rows: Payload[].
+ * خروجی: void.
+ * اثر جانبی: فراخوانی fetch (نشانی پویا).
+ */
 function send(rows: Payload[]): void {
   if (rows.length === 0) return;
   const body = JSON.stringify({ events: rows });
@@ -117,6 +140,10 @@ export function currentSessionId(): string {
   return sessionId();
 }
 
+/**
+ * تابع «flush»: تخلیه.
+ * خروجی: void.
+ */
 export function flush(): void {
   if (timer) {
     clearTimeout(timer);
@@ -127,6 +154,12 @@ export function flush(): void {
   send(rows);
 }
 
+/**
+ * تابع «track»: ردیابی.
+ * ورودی: name: EventName، props?: Record<string, string>، locale = "".
+ * خروجی: void.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ */
 export function track(
   name: EventName,
   props: Record<string, string> = {},
@@ -156,6 +189,10 @@ export function track(
 /** Attach the flush-on-leave handlers once. */
 export function installFlushHandlers(): () => void {
   if (typeof document === "undefined") return () => {};
+  /**
+   * رویدادگردان «onHide»: رویدادِ hide.
+   * خروجی: بدون مقدار.
+   */
   const onHide = () => {
     if (document.visibilityState === "hidden") flush();
   };

@@ -1,3 +1,11 @@
+/**
+ * کانال‌های صندوق پیام (اتصالِ تلگرام/اینستاگرام/… و وضعیتِ هر کدام).
+ * نمادهای اصلی: default ChannelsPage().
+ * وابسته به: api/client.ts، components/ui.tsx، features/inbox/api.ts، features/inbox/format.ts،
+ * features/inbox/InboxLayout.tsx.
+ * استفاده می‌شود در: App.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -7,6 +15,11 @@ import { ChannelField, ChannelInfo, PublicAddress, get, patch, post, put } from 
 import { ago, channelColor, copy, faNum } from "./format";
 import { useInbox } from "./InboxLayout";
 
+/**
+ * تابع «statusOf»: وضعیت.
+ * ورودی: c: ChannelInfo.
+ * خروجی: { tone: "ok" | "warn" | "bad" | "neutral"; text: ….
+ */
 function statusOf(c: ChannelInfo): { tone: "ok" | "warn" | "bad" | "neutral"; text: string } {
   if (!c.enabled) return { tone: "neutral", text: c.ready ? "خاموش" : "وصل نشده" };
   if (c.health.ok === false) return { tone: "bad", text: "مشکل دارد" };
@@ -14,6 +27,13 @@ function statusOf(c: ChannelInfo): { tone: "ok" | "warn" | "bad" | "neutral"; te
   return { tone: "ok", text: "فعال" };
 }
 
+/**
+ * کامپوننت React «ChannelCard»: کارتِ کانال.
+ * ورودی‌ها (props): info، storeId، canEdit، isStaff، pub، onChanged.
+ * هوک‌ها: useState×6، useEffect×1.
+ * زیرکامپوننت‌ها: Card، Badge، Button، Alert، Link، Field، Input، Select و 1 مورد دیگر.
+ * خروجی: JSX.
+ */
 function ChannelCard({ info, storeId, canEdit, isStaff, pub, onChanged }: { info: ChannelInfo; storeId: string; canEdit: boolean; isStaff: boolean; pub: PublicAddress | null; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<Record<string, string | boolean | string[]>>({});
@@ -26,6 +46,11 @@ function ChannelCard({ info, storeId, canEdit, isStaff, pub, onChanged }: { info
 
   useEffect(() => setMode(info.mode), [info.mode]);
 
+  /**
+   * تابع «valueOf»: مقدار.
+   * ورودی: f: ChannelField.
+   * خروجی: string | boolean | string[].
+   */
   const valueOf = (f: ChannelField): string | boolean | string[] => {
     if (f.key in values) return values[f.key];
     if (f.key === "token") return "";
@@ -35,6 +60,12 @@ function ChannelCard({ info, storeId, canEdit, isStaff, pub, onChanged }: { info
     return typeof stored === "string" ? stored : "";
   };
 
+  /**
+   * تابع «run»: اجرای.
+   * ورودی: fn: () => Promise<void>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setNote.
+   */
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError(null);
@@ -49,6 +80,12 @@ function ChannelCard({ info, storeId, canEdit, isStaff, pub, onChanged }: { info
     }
   };
 
+  /**
+   * تابع «save»: ذخیره.
+   * ورودی: enable?: boolean.
+   * خروجی: نتیجهٔ run().
+   * اثر جانبی: تغییر state: setValues، setError، setNote.
+   */
   const save = (enable?: boolean) =>
     run(async () => {
       const body: Record<string, unknown> = { mode };
@@ -62,6 +99,11 @@ function ChannelCard({ info, storeId, canEdit, isStaff, pub, onChanged }: { info
       else setNote(res.message || (enable === false ? "کانال خاموش شد." : "ذخیره شد."));
     });
 
+  /**
+   * تابع «check»: بررسی.
+   * خروجی: نتیجهٔ run().
+   * اثر جانبی: تغییر state: setNote.
+   */
   const check = () =>
     run(async () => {
       const res = await post<{ ok: boolean; detail: string }>(storeId, `channels/${info.kind}/check/`);
@@ -308,6 +350,13 @@ function ChannelCard({ info, storeId, canEdit, isStaff, pub, onChanged }: { info
   );
 }
 
+/**
+ * کامپوننت React «PublicAddressCard»: کارتِ address عمومی.
+ * ورودی‌ها (props): storeId، pub، canEdit، onChanged.
+ * هوک‌ها: useState×4، useEffect×1.
+ * زیرکامپوننت‌ها: Card، Badge، Alert، Field، Input، Button، ErrorBox.
+ * خروجی: JSX.
+ */
 function PublicAddressCard({ storeId, pub, canEdit, onChanged }: { storeId: string; pub: PublicAddress; canEdit: boolean; onChanged: () => void }) {
   const [value, setValue] = useState(pub.configured);
   const [busy, setBusy] = useState(false);
@@ -315,6 +364,12 @@ function PublicAddressCard({ storeId, pub, canEdit, onChanged }: { storeId: stri
   const [note, setNote] = useState<string | null>(null);
   useEffect(() => setValue(pub.configured), [pub.configured]);
 
+  /**
+   * تابع «save»: ذخیره.
+   * ورودی: next: string.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setNote.
+   */
   const save = async (next: string) => {
     setBusy(true);
     setError(null);
@@ -362,12 +417,25 @@ function PublicAddressCard({ storeId, pub, canEdit, onChanged }: { storeId: stri
   );
 }
 
+/**
+ * کامپوننت React «ChannelsPage»: صفحهٔ کانال.
+ * بدونِ props.
+ * هوک‌ها: useState×3، useCallback×1، useEffect×1؛ هوک‌های دیگر: useInbox.
+ * زیرکامپوننت‌ها: ErrorBox، Spinner، PublicAddressCard، ChannelCard.
+ * خروجی: JSX.
+ */
 export default function ChannelsPage() {
   const { storeId, me } = useInbox();
   const [rows, setRows] = useState<ChannelInfo[] | null>(null);
   const [pub, setPub] = useState<PublicAddress | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setRows، setPub، setError.
+   * وابسته به: [storeId].
+   */
   const load = useCallback(async () => {
     try {
       const res = await get<{ channels: ChannelInfo[]; public?: PublicAddress }>(storeId, "channels/");

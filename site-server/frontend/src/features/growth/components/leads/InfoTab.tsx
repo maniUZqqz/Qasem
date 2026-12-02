@@ -1,3 +1,11 @@
+/**
+ * زبانهٔ «اطلاعات» لید: ویرایشِ فیلدها با منشأ؛ فقط تغییرها ذخیره می‌شود.
+ * نمادهای اصلی: default InfoTab().
+ * وابسته به: components/ui.tsx، features/growth/api.ts، features/growth/MetaContext.tsx،
+ * features/growth/types.ts، features/growth/components/leads/FormField.tsx و 3 فایل دیگر.
+ * استفاده می‌شود در: features/growth/pages/LeadDetailPage.tsx.
+ */
+
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import { Alert, Button, Card, Input, Select, TextArea } from "../../../../components/ui";
@@ -24,6 +32,11 @@ type Form = {
   product_names: string;
 };
 
+/**
+ * تابع «toForm»: فرمِ to.
+ * ورودی: lead: LeadDetail.
+ * خروجی: Form.
+ */
 const toForm = (lead: LeadDetail): Form => ({
   business_name: lead.business_name,
   category: lead.category,
@@ -41,6 +54,11 @@ const toForm = (lead: LeadDetail): Form => ({
 
 const KNOWN = ["business_name", "category", "description", "country", "city", "website", "instagram_url", "profile.language", "profile.business_type", "profile.address", "profile.product_categories", "profile.product_names"];
 
+/**
+ * کامپوننت React «Chip»: چیپ.
+ * ورودی‌ها (props): text، title.
+ * خروجی: JSX.
+ */
 function Chip({ text, title }: { text: string; title: string }) {
   if (!text) return null;
   return (
@@ -67,12 +85,24 @@ export default function InfoTab({ lead, onSaved }: { lead: LeadDetail; onSaved: 
   const [saved, setSaved] = useState(false);
   const [owners, setOwners] = useState<DuplicateItem[]>([]);
 
+  /**
+   * تابع «set»: تنظیم.
+   * ورودی: key: keyof Form، value: string.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: تغییر state: setForm، setSaved.
+   */
   const set = (key: keyof Form, value: string) => {
     setForm((f) => ({ ...f, [key]: value }));
     setSaved(false);
   };
   const dirty = (Object.keys(form) as (keyof Form)[]).some((k) => form[k] !== initial[k]);
 
+  /**
+   * تابع «submit»: ارسال.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setErrors، setGeneral، setForm و 2 مورد دیگر.
+   */
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!dirty || busy) return;
@@ -114,6 +144,11 @@ export default function InfoTab({ lead, onSaved }: { lead: LeadDetail; onSaved: 
     }
   };
 
+  /**
+   * تابع «prov»: prov.
+   * ورودی: field: string، profile = false.
+   * خروجی: JSX.
+   */
   const prov = (field: string, profile = false) => {
     const { text, title } = provenanceLabel(profile ? lead.profile.provenance : lead.provenance, field);
     return <Chip text={text} title={title} />;

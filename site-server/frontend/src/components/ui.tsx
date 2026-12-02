@@ -1,3 +1,13 @@
+/**
+ * اجزای پایهٔ رابط: Button، Input، TextArea، Select، Field، Spinner، Badge، Card و … (پایهٔ طراحیِ
+ * پنل).
+ * نمادهای اصلی: Button()، Input()، TextArea()، Select()، Field()، Card()، SectionTitle()،
+ * PageHeader()، ….
+ * وابسته به: components/Icon.tsx.
+ * استفاده می‌شود در: components/AIStatusCard.tsx، components/AgentSettingsCard.tsx،
+ * components/BeforeAfter.tsx، components/CodeField.tsx و 369 فایل دیگر.
+ */
+
 import { ReactNode } from "react";
 
 import Icon, { type IconName } from "./Icon";
@@ -13,6 +23,11 @@ import Icon, { type IconName } from "./Icon";
 
 type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
 
+/**
+ * کامپوننت React «Button»: دکمه.
+ * ورودی‌ها (props): children، variant=، size، ...props.
+ * خروجی: JSX.
+ */
 export function Button({
   children,
   variant = "primary",
@@ -37,18 +52,38 @@ export function Button({
   );
 }
 
+/**
+ * کامپوننت React «Input»: ورودی.
+ * ورودی‌ها (props): props (شیء).
+ * خروجی: JSX.
+ */
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`u-input ${props.className ?? ""}`} />;
 }
 
+/**
+ * کامپوننت React «TextArea»: ناحیهٔ متن.
+ * ورودی‌ها (props): props (شیء).
+ * خروجی: JSX.
+ */
 export function TextArea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea {...props} className={`u-input ${props.className ?? ""}`} />;
 }
 
+/**
+ * کامپوننت React «Select»: select.
+ * ورودی‌ها (props): props (شیء).
+ * خروجی: JSX.
+ */
 export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return <select {...props} className={`u-input ${props.className ?? ""}`} />;
 }
 
+/**
+ * کامپوننت React «Field»: فیلد.
+ * ورودی‌ها (props): label، hint، children.
+ * خروجی: JSX.
+ */
 export function Field({
   label,
   hint,
@@ -76,6 +111,11 @@ export function Field({
   );
 }
 
+/**
+ * کامپوننت React «Card»: کارت.
+ * ورودی‌ها (props): children، className=، padded=، hover=.
+ * خروجی: JSX.
+ */
 export function Card({
   children,
   className = "",
@@ -96,6 +136,11 @@ export function Card({
   );
 }
 
+/**
+ * کامپوننت React «SectionTitle»: عنوانِ بخش.
+ * ورودی‌ها (props): children، action.
+ * خروجی: JSX.
+ */
 export function SectionTitle({
   children,
   action,
@@ -142,6 +187,11 @@ export function PageHeader({
 
 type Tone = "neutral" | "brand" | "ok" | "warn" | "bad" | "info";
 
+/**
+ * کامپوننت React «Badge»: نشان.
+ * ورودی‌ها (props): children، tone=.
+ * خروجی: JSX.
+ */
 export function Badge({
   children,
   tone = "neutral",
@@ -196,6 +246,11 @@ export function Meter({ used, total }: { used: number; total: number }) {
   );
 }
 
+/**
+ * کامپوننت React «Spinner»: spinner.
+ * ورودی‌ها (props): size=.
+ * خروجی: JSX.
+ */
 export function Spinner({ size = 22 }: { size?: number }) {
   return (
     <span
@@ -216,6 +271,11 @@ export function Spinner({ size = 22 }: { size?: number }) {
   );
 }
 
+/**
+ * کامپوننت React «Skeleton»: skeleton.
+ * ورودی‌ها (props): className=.
+ * خروجی: JSX.
+ */
 export function Skeleton({ className = "h-4 w-full" }: { className?: string }) {
   return <div className={`u-skeleton ${className}`} />;
 }
@@ -311,6 +371,11 @@ export function Alert({
   );
 }
 
+/**
+ * کامپوننت React «Table»: جدول.
+ * ورودی‌ها (props): children.
+ * خروجی: JSX.
+ */
 export function Table({ children }: { children: ReactNode }) {
   return (
     <div className="overflow-x-auto">
@@ -324,6 +389,11 @@ export function fa(value: number | string): string {
   return String(value).replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
 }
 
+/**
+ * تابع «toman»: toman.
+ * ورودی: value: number.
+ * خروجی: string.
+ */
 export function toman(value: number): string {
   return fa(value.toLocaleString("en-US")).replace(/,/g, "٬");
 }

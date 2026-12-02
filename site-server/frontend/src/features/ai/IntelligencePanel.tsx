@@ -1,3 +1,11 @@
+/**
+ * پنلِ «هوشِ محصول» (تحلیلِ هوشمندِ یک محصول) از `/products/{id}/intelligence/`.
+ * نمادهای اصلی: default IntelligencePanel().
+ * وابسته به: api/client.ts، components/JobProgress.tsx، components/ui.tsx، hooks/useJobRunner.ts،
+ * types.ts و 1 فایل دیگر.
+ * استفاده می‌شود در: features/products/tabs.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
@@ -7,6 +15,11 @@ import { useJobRunner } from "../../hooks/useJobRunner";
 import { Intelligence, Job } from "../../types";
 import AnswerChip, { type AiAnswer } from "./AnswerChip";
 
+/**
+ * کامپوننت React «ListSection»: فهرستِ بخش.
+ * ورودی‌ها (props): title، items.
+ * خروجی: JSX.
+ */
 function ListSection({ title, items }: { title: string; items: string[] }) {
   if (!items?.length) return null;
   return (
@@ -21,9 +34,23 @@ function ListSection({ title, items }: { title: string; items: string[] }) {
   );
 }
 
+/**
+ * کامپوننت React «IntelligencePanel»: پنلِ هوش.
+ * ورودی‌ها (props): productId.
+ * هوک‌ها: useState×1، useCallback×1، useEffect×2؛ هوک‌های دیگر: useJobRunner.
+ * زیرکامپوننت‌ها: Card، SectionTitle، Button، ErrorBox، JobProgress، AnswerChip، Chip، ListSection.
+ * اثر جانبی: فراخوانی GET /products/{…}/intelligence/، POST /products/{…}/analyze/.
+ * خروجی: JSX.
+ */
 export default function IntelligencePanel({ productId }: { productId: number }) {
   const [intelligence, setIntelligence] = useState<Intelligence | null>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «fetchIntelligence»: واکشیِ هوش.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /products/{…}/intelligence/؛ تغییر state: setIntelligence.
+   * وابسته به: [productId].
+   */
   const fetchIntelligence = useCallback(async () => {
     try {
       // 200 + null = "never analyzed", a normal empty state (beter.md #10)
@@ -48,6 +75,11 @@ export default function IntelligencePanel({ productId }: { productId: number }) 
     void resume({ type: "product_analysis", productId });
   }, [resume, productId]);
 
+  /**
+   * تابع «analyze»: تحلیل.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST /products/{…}/analyze/.
+   */
   const analyze = async () => {
     // in synchronous mode this POST does not return until the whole analysis
     // is finished, so the progress box has to be up before we send it

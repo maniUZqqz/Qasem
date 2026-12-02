@@ -1,3 +1,10 @@
+/**
+ * راهنمای «بستهٔ دارایی»: چیدمانِ zip، manifest و محدودیت‌ها.
+ * نمادهای اصلی: default PackGuide().
+ * وابسته به: components/ui.tsx.
+ * استفاده می‌شود در: features/tools/up3d/PacksPanel.tsx.
+ */
+
 import { Card, Table } from "../../../components/ui";
 
 /** راهنمای کوتاهِ فارسیِ «بستهٔ دارایی»: چیدمانِ zip، manifest ِ هر نوع، نمونه و محدودیت‌ها. */
@@ -78,6 +85,11 @@ const CAMERA = `{
   "moves": ["static", "push_in", "orbit_left"]
 }`;
 
+/**
+ * کامپوننت React «Pre»: پیش.
+ * ورودی‌ها (props): children.
+ * خروجی: JSX.
+ */
 function Pre({ children }: { children: string }) {
   return (
     <pre className="u3d-pre mt-1" dir="ltr" style={{ textAlign: "left", fontSize: 12 }}>
@@ -86,6 +98,11 @@ function Pre({ children }: { children: string }) {
   );
 }
 
+/**
+ * کامپوننت React «H»: h.
+ * ورودی‌ها (props): children.
+ * خروجی: JSX.
+ */
 function H({ children }: { children: string }) {
   return (
     <h3 className="mt-4 mb-1 font-bold" style={{ color: "var(--text)" }}>
@@ -94,6 +111,12 @@ function H({ children }: { children: string }) {
   );
 }
 
+/**
+ * کامپوننت React «PackGuide»: راهنمای بسته.
+ * بدونِ props.
+ * زیرکامپوننت‌ها: Card، Pre، H، Table.
+ * خروجی: JSX.
+ */
 export default function PackGuide() {
   const t = { color: "var(--text-2)" } as const;
   return (

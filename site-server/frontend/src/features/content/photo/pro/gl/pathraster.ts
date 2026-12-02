@@ -1,3 +1,10 @@
+/**
+ * رسمِ لایهٔ شکلِ مسیر (قلم) روی بومِ دوبعدی.
+ * نمادهای اصلی: tracePath()، rasterPath().
+ * وابسته به: features/content/photo/pro/types.ts.
+ * استفاده می‌شود در: features/content/photo/pro/gl/raster.ts، features/content/photo/pro/pen.ts.
+ */
+
 import type { PathPt, ShapeLayer, ShapePath } from "../types";
 
 /**
@@ -10,6 +17,11 @@ import type { PathPt, ShapeLayer, ShapePath } from "../types";
  */
 const MAX_TILE = 8192;
 
+/**
+ * تابع «hexA»: هگز.
+ * ورودی: hex: string، a: number.
+ * خروجی: string.
+ */
 const hexA = (hex: string, a: number) => {
   const h = hex.replace("#", "");
   return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${a})`;
@@ -20,7 +32,17 @@ export function tracePath(g: CanvasRenderingContext2D | Path2D, path: ShapePath,
   const pts = path.pts;
   const n = pts.length;
   if (!n) return;
+  /**
+   * تابع «X»: x.
+   * ورودی: p: PathPt.
+   * خروجی: بدون مقدار.
+   */
   const X = (p: PathPt) => ox + p.x * wpx;
+  /**
+   * تابع «Y»: y.
+   * ورودی: p: PathPt.
+   * خروجی: بدون مقدار.
+   */
   const Y = (p: PathPt) => oy + p.y * hpx;
   if ("beginPath" in g) g.beginPath();
   g.moveTo(X(pts[0]), Y(pts[0]));
@@ -42,6 +64,12 @@ export function tracePath(g: CanvasRenderingContext2D | Path2D, path: ShapePath,
   if (closed) g.closePath();
 }
 
+/**
+ * تابع «rasterPath»: مسیرِ شطرنجی.
+ * ورودی: layer: ShapeLayer، W: number.
+ * خروجی: { canvas: HTMLCanvasElement; bw: number; bh: numb….
+ * اثر جانبی: دسترسی به DOM؛ کار با canvas.
+ */
 export function rasterPath(layer: ShapeLayer, W: number): { canvas: HTMLCanvasElement; bw: number; bh: number } | null {
   const path = layer.path;
   if (!path || path.pts.length < 2) return null;

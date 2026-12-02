@@ -1,3 +1,11 @@
+/**
+ * پنلِ انتشار: وضعیت، پیشرفتِ کارِ پس‌زمینه، دامنه و پیام‌ها.
+ * نمادهای اصلی: type SiteT، default HostingPanel().
+ * وابسته به: features/tools/studio/api.ts، ./hosting.css.
+ * استفاده می‌شود در: features/tools/studio/builder/Builder.tsx،
+ * features/tools/studio/hosting/HostingPage.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, studioError } from "../api";
@@ -20,6 +28,12 @@ type JobT = {
   finished_at: string | null;
 };
 type RecordT = { type: string; name: string; host: string; value: string };
+
+/**
+ * نوع داده «SiteT».
+ * فیلدها (33): key، state، state_label، imported، address، port_address، admin_url، admin_user،
+ * admin_password، domain، domain_state، domain_error و 21 مورد دیگر.
+ */
 export type SiteT = {
   key: string;
   state: string;
@@ -59,6 +73,11 @@ type CapacityT = { sites: number; max_sites: number; disk_free_mb: number; mem_a
 type StatusResp = { site: SiteT; job: JobT | null; capacity: CapacityT | null };
 type MessageT = { id: number; form_title: string; page: string; content: string; data: Record<string, string>; is_read: boolean; created_at: string };
 
+/**
+ * تابع «faDate»: تاریخِ فارسی.
+ * ورودی: iso: string | null.
+ * خروجی: string یا نتیجهٔ new Date(iso).toLocaleString() یا مقدارِ iso.
+ */
 const faDate = (iso: string | null) => {
   if (!iso) return "—";
   try {
@@ -67,8 +86,21 @@ const faDate = (iso: string | null) => {
     return iso;
   }
 };
+
+/**
+ * تابع «fa»: فارسی.
+ * ورودی: n: number | null | undefined.
+ * خروجی: نتیجهٔ (n ?? 0).toLocaleString().
+ */
 const fa = (n: number | null | undefined) => (n ?? 0).toLocaleString("fa-IR");
 
+/**
+ * کامپوننت React «Copy»: رونوشت.
+ * ورودی‌ها (props): text.
+ * هوک‌ها: useState×1.
+ * اثر جانبی: زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 function Copy({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   return (
@@ -87,6 +119,11 @@ function Copy({ text }: { text: string }) {
   );
 }
 
+/**
+ * کامپوننت React «Tech»: tech.
+ * ورودی‌ها (props): text.
+ * خروجی: JSX.
+ */
 function Tech({ text }: { text: string }) {
   if (!text) return null;
   return (
@@ -97,6 +134,14 @@ function Tech({ text }: { text: string }) {
   );
 }
 
+/**
+ * کامپوننت React «HostingPanel»: پنلِ میزبانی.
+ * ورودی‌ها (props): slug، autoJob، onLive.
+ * هوک‌ها: useState×5، useRef×1، useCallback×3، useEffect×1.
+ * زیرکامپوننت‌ها: JobBox، Copy، Tech، DomainPanel، MessagesPanel.
+ * اثر جانبی: فراخوانی GET (نشانی پویا)، GET {…}?light=1، POST {…}{…}/؛ زمان‌بندی (setTimeout).
+ * خروجی: JSX.
+ */
 export default function HostingPanel({ slug, autoJob, onLive }: { slug: string; autoJob?: JobT | null; onLive?: (address: string) => void }) {
   const [data, setData] = useState<StatusResp | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -106,14 +151,31 @@ export default function HostingPanel({ slug, autoJob, onLive }: { slug: string; 
   const timer = useRef<number>();
   const url = `/studio/projects/${slug}/hosting/`;
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise ⇐ مقدارِ d.
+   * اثر جانبی: فراخوانی GET (نشانی پویا)؛ تغییر state: setData.
+   * وابسته به: [url].
+   */
   const load = useCallback(async () => {
     const { data: d } = await api.get<StatusResp>(url);
     setData(d);
     return d;
   }, [url]);
 
+  /**
+   * تابعِ پایدار (useCallback) «poll»: پایش دوره‌ای.
+   * خروجی: بدون مقدار.
+   * اثر جانبی: فراخوانی GET {…}?light=1؛ تغییر state: setJob، setError؛ زمان‌بندی (setTimeout).
+   * وابسته به: [url, load, onLive].
+   */
   const poll = useCallback(() => {
     window.clearTimeout(timer.current);
+    /**
+     * تابع «tick»: تیک.
+     * خروجی: Promise.
+     * اثر جانبی: فراخوانی GET {…}?light=1؛ تغییر state: setJob، setError؛ زمان‌بندی (setTimeout).
+     */
     const tick = async () => {
       try {
         const { data: d } = await api.get<StatusResp>(`${url}?light=1`);
@@ -144,6 +206,13 @@ export default function HostingPanel({ slug, autoJob, onLive }: { slug: string; 
     return () => window.clearTimeout(timer.current);
   }, [load, poll, autoJob]);
 
+  /**
+   * تابعِ پایدار (useCallback) «act»: act.
+   * ورودی: path: string، confirmText?: string، body?: object.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST {…}{…}/؛ تغییر state: setError، setNotice، setJob.
+   * وابسته به: [url, poll].
+   */
   const act = useCallback(
     async (path: string, confirmText?: string, body?: object) => {
       if (confirmText && !window.confirm(confirmText)) return;
@@ -297,6 +366,12 @@ export default function HostingPanel({ slug, autoJob, onLive }: { slug: string; 
   );
 }
 
+/**
+ * کامپوننت React «JobBox»: کادرِ کار.
+ * ورودی‌ها (props): job.
+ * زیرکامپوننت‌ها: Tech.
+ * خروجی: JSX.
+ */
 function JobBox({ job }: { job: JobT }) {
   const failed = job.state === "failed";
   return (
@@ -322,6 +397,14 @@ function JobBox({ job }: { job: JobT }) {
   );
 }
 
+/**
+ * کامپوننت React «DomainPanel»: پنلِ دامنه.
+ * ورودی‌ها (props): slug، site، busy، onJob، onChange.
+ * هوک‌ها: useState×4.
+ * زیرکامپوننت‌ها: Copy.
+ * اثر جانبی: فراخوانی POST (نشانی پویا)، POST {…}check/، DELETE (نشانی پویا).
+ * خروجی: JSX.
+ */
 function DomainPanel({ slug, site, busy, onJob, onChange }: { slug: string; site: SiteT; busy: boolean; onJob: (j: JobT) => void; onChange: () => void }) {
   const url = `/studio/projects/${slug}/hosting/domain/`;
   const [name, setName] = useState(site.domain);
@@ -329,6 +412,11 @@ function DomainPanel({ slug, site, busy, onJob, onChange }: { slug: string; site
   const [problems, setProblems] = useState<string[]>([]);
   const [working, setWorking] = useState(false);
 
+  /**
+   * تابع «save»: ذخیره.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST (نشانی پویا)؛ تغییر state: setWorking، setError، setProblems.
+   */
   async function save() {
     setWorking(true);
     setError(null);
@@ -342,6 +430,11 @@ function DomainPanel({ slug, site, busy, onJob, onChange }: { slug: string; site
       setWorking(false);
     }
   }
+  /**
+   * تابع «check»: بررسی.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST {…}check/؛ تغییر state: setWorking، setError، setProblems.
+   */
   async function check() {
     setWorking(true);
     setError(null);
@@ -356,6 +449,11 @@ function DomainPanel({ slug, site, busy, onJob, onChange }: { slug: string; site
       setWorking(false);
     }
   }
+  /**
+   * تابع «remove»: حذف.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی DELETE (نشانی پویا)؛ تغییر state: setWorking، setError.
+   */
   async function remove() {
     if (!window.confirm("دامنه از این سایت جدا شود؟ سایت از نشانیِ قبلی‌اش باز می‌شود.")) return;
     setWorking(true);
@@ -435,6 +533,13 @@ function DomainPanel({ slug, site, busy, onJob, onChange }: { slug: string; site
   );
 }
 
+/**
+ * کامپوننت React «MessagesPanel»: پنلِ messages.
+ * ورودی‌ها (props): slug، onChange.
+ * هوک‌ها: useState×4، useCallback×1، useEffect×1.
+ * اثر جانبی: فراخوانی GET {…}?limit={…}&offset={…}، POST (نشانی پویا).
+ * خروجی: JSX.
+ */
 function MessagesPanel({ slug, onChange }: { slug: string; onChange: () => void }) {
   const url = `/studio/projects/${slug}/hosting/messages/`;
   const [rows, setRows] = useState<MessageT[] | null>(null);
@@ -443,6 +548,14 @@ function MessagesPanel({ slug, onChange }: { slug: string; onChange: () => void 
   const [error, setError] = useState<string | null>(null);
   const PAGE = 30;
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * ورودی: offset = 0.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET {…}?limit={…}&offset={…}؛ تغییر state: setRows، setTotal، setUnread،
+   * setError.
+   * وابسته به: [url].
+   */
   const load = useCallback(async (offset = 0) => {
     try {
       const { data } = await api.get<{ rows: MessageT[]; total: number; unread: number }>(`${url}?limit=${PAGE}&offset=${offset}`);
@@ -458,6 +571,12 @@ function MessagesPanel({ slug, onChange }: { slug: string; onChange: () => void 
     void load();
   }, [load]);
 
+  /**
+   * تابع «mark»: علامت‌گذاری.
+   * ورودی: body: object.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی POST (نشانی پویا)؛ تغییر state: setError.
+   */
   async function mark(body: object) {
     try {
       await api.post(url, body);

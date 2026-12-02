@@ -1,3 +1,11 @@
+/**
+ * کارتِ «خلاصه و وضعیت» کنارِ ویرایشگر.
+ * نمادهای اصلی: default Summary().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/up3d/api.ts،
+ * features/tools/up3d/shared.tsx، features/tools/up3d/types.ts و 2 فایل دیگر.
+ * استفاده می‌شود در: features/tools/up3d/ProjectPage.tsx.
+ */
+
 import { Link } from "react-router-dom";
 
 import Icon from "../../../../components/Icon";
@@ -55,6 +63,11 @@ export default function Summary({
   const canRender = errors === 0 && !!e;
   const queueing = !!e && !e.available;
 
+  /**
+   * تابع «check»: بررسی.
+   * ورودی: tone: "ok" | "warn" | "bad" | "neutral"، text: string.
+   * خروجی: JSX.
+   */
   const check = (tone: "ok" | "warn" | "bad" | "neutral", text: string) => (
     <div className={tone}>
       <i>{tone === "ok" ? "✓" : tone === "bad" ? "✕" : tone === "warn" ? "!" : "…"}</i>

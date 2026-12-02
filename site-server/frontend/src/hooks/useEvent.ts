@@ -1,3 +1,10 @@
+/**
+ * هوک‌های `useEvent` و `useStableFns`: تابعی با هویتِ ثابت که همیشه آخرین نسخهٔ callback را صدا
+ * می‌زند (برای فرزندهای React.memo).
+ * نمادهای اصلی: useEvent()، useStableFns().
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx.
+ */
+
 import { useCallback, useRef } from "react";
 
 /**

@@ -1,3 +1,10 @@
+/**
+ * دکمهٔ «شخصیتِ برند» در انتخابگرِ عکسِ تامنیل‌ساز (استیکرِ شفافِ نیم‌تنه).
+ * نمادهای اصلی: default BrandPickButton().
+ * وابسته به: api/client.ts، components/ui.tsx، features/brandchar/api.ts.
+ * استفاده می‌شود در: features/content/thumbs/ImagePicker.tsx.
+ */
+
 import { useState } from "react";
 
 import { errorMessage } from "../../api/client";
@@ -7,6 +14,11 @@ import { bcApi } from "./api";
 /** در انتخابگرِ عکسِ تامنیل‌ساز: «شخصیتِ برند» = استیکرِ شفافِ نیم‌تنهٔ شخصیتِ اصلی (بدونِ کارِ حذفِ پس‌زمینه). `resolve` عکسِ کتابخانه را در انتخابگر می‌نشاند. */
 export default function BrandPickButton({ storeId, resolve, onError }: { storeId: string; resolve: (assetId: number) => Promise<void>; onError: (m: string) => void }) {
   const [busy, setBusy] = useState(false);
+  /**
+   * تابع «go»: go.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy.
+   */
   const go = async () => {
     setBusy(true);
     try {

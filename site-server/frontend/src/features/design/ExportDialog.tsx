@@ -1,3 +1,11 @@
+/**
+ * پنجرهٔ خروجیِ سندِ طراحی (PDF/PNG/HTML/PPTX).
+ * نمادهای اصلی: default ExportDialog().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/design/api.ts،
+ * features/design/parts.tsx.
+ * استفاده می‌شود در: features/design/DocEditor.tsx، features/design/UiEditor.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import Icon from "../../components/Icon";
@@ -13,6 +21,13 @@ const SINGLE: Record<string, string[]> = {
 const PRE: Record<string, string> = { print_pdf: "بلید ۳ میلی‌متر + علامت برش + عکس ۳۰۰ dpi + متنِ منحنی (فونت لازم نیست)", screen_pdf: "کم‌حجم، با فهرستِ کلیک‌پذیر، نشانک و متنِ قابل‌جست‌وجو و کپی", png_zip: "هر صفحه یک PNG", jpg_zip: "هر صفحه یک JPG",
   pptx: "قابل‌ویرایش در PowerPoint و Google Slides؛ متنِ زنده راست‌به‌چپ", ppsx: "مستقیم به‌صورتِ نمایش باز می‌شود", svg_zip: "SVG با متنِ منحنی؛ در Figma و Inkscape باز می‌شود", tokens: "متغیرهای CSS و JSON (روشن/تیره)" };
 
+/**
+ * کامپوننت React «ExportItem»: خروجی‌گرفتن ازِ آیتم.
+ * ورودی‌ها (props): storeId، e، onChange.
+ * هوک‌ها: useState×1.
+ * زیرکامپوننت‌ها: Button، Icon.
+ * خروجی: JSX.
+ */
 function ExportItem({ storeId, e, onChange }: { storeId: string; e: ExportRow; onChange: (r: ExportRow) => void }) {
   const [err, setErr] = useState<string | null>(null);
   return (
@@ -37,6 +52,14 @@ function ExportItem({ storeId, e, onChange }: { storeId: string; e: ExportRow; o
   );
 }
 
+/**
+ * کامپوننت React «ExportDialog»: خروجی‌گرفتن ازِ پنجرهٔ گفت‌وگو.
+ * ورودی‌ها (props): storeId، doc، ov، checks، onClose.
+ * هوک‌ها: useState×5، useCallback×1، useEffect×2.
+ * زیرکامپوننت‌ها: Button، Icon، Alert، Spinner، ChecksPanel، Select، ExportItem، Badge.
+ * اثر جانبی: زمان‌بندی (setInterval).
+ * خروجی: JSX.
+ */
 export default function ExportDialog({ storeId, doc, ov, checks, onClose }: { storeId: string; doc: Doc; ov: Overview; checks: Check[]; onClose: () => void }) {
   const [rows, setRows] = useState<ExportRow[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -45,6 +68,12 @@ export default function ExportDialog({ storeId, doc, ov, checks, onClose }: { st
   const [video, setVideo] = useState({ seconds: 5, transition: "fade" });
   const kind = doc.kind;
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setRows، setError.
+   * وابسته به: [storeId, doc.id].
+   */
   const load = useCallback(async () => {
     try {
       setRows(await designApi.exports(storeId, doc.id));
@@ -62,6 +91,12 @@ export default function ExportDialog({ storeId, doc, ov, checks, onClose }: { st
     return () => window.clearInterval(t);
   }, [active, load]);
 
+  /**
+   * تابع «start»: شروع.
+   * ورودی: k: string، params?: Record<string, unknown>.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setRows.
+   */
   const start = async (k: string, params: Record<string, unknown> = {}) => {
     setBusy(k);
     setError(null);
@@ -74,6 +109,11 @@ export default function ExportDialog({ storeId, doc, ov, checks, onClose }: { st
       setBusy(null);
     }
   };
+  /**
+   * تابع «startVideo»: شروعِ ویدیو.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setError، setRows.
+   */
   const startVideo = async () => {
     setBusy("mp4");
     setError(null);
@@ -86,6 +126,11 @@ export default function ExportDialog({ storeId, doc, ov, checks, onClose }: { st
       setBusy(null);
     }
   };
+  /**
+   * تابع «paramsFor»: for پارامتر.
+   * ورودی: k: string.
+   * خروجی: Record<string, unknown>.
+   */
   const paramsFor = (k: string): Record<string, unknown> => {
     if (k === "print_pdf") return { bleed: opts.bleed, marks: opts.marks, dpi: 300 };
     if (k === "png_zip" || k === "jpg_zip") return kind === "catalog" ? { dpi: opts.dpi } : { scale: opts.scale };

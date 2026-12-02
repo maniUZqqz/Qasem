@@ -1,3 +1,11 @@
+/**
+ * تنظیماتِ یک فراهم‌کنندهٔ کشف: روشن/خاموش، تنظیمات و کلیدهای API (کلید هرگز نشان داده نمی‌شود).
+ * نمادهای اصلی: default ProviderDialog().
+ * وابسته به: components/ui.tsx، features/growth/api.ts، features/growth/outreach/api.ts،
+ * features/growth/types.ts، features/growth/components/Modal.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: features/growth/components/discovery/AutoDiscovery.tsx.
+ */
+
 import { FormEvent, useEffect, useState } from "react";
 
 import { Alert, Badge, Button, Field, Input } from "../../../../components/ui";
@@ -36,6 +44,11 @@ export default function ProviderDialog({ provider, onClose, onSaved }: { provide
   if (!provider) return null;
   const secretNames = Object.keys(provider.secrets);
 
+  /**
+   * تابع «submit»: ارسال.
+   * ورودی: e: FormEvent.
+   * خروجی: Promise.
+   */
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     // a key being removed (and not replaced) leaves nothing to run on: send "off" rather than a switch the server must refuse

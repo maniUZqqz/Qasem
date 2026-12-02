@@ -1,11 +1,29 @@
 /** مدلِ سند و عملیاتِ درختیِ ویرایشگرِ دیداری. رندر فقط سمتِ سرور است؛ این‌جا فقط داده جابه‌جا می‌شود. */
 
 export type Rec = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+/**
+ * نوع «Device»: یکی از "d"، "t"، "p".
+ */
 export type Device = "d" | "t" | "p";
+
+/**
+ * نوع «StyleMap» = Partial<Record<Device, Rec>>.
+ */
 export type StyleMap = Partial<Record<Device, Rec>>;
+
+/**
+ * نوع داده «Block».
+ * فیلدها (5): id، type، props، style، children?.
+ */
 export type Block = { id: string; type: string; props: Rec; style: StyleMap; children?: Block[] };
 export type Doc = { v: number; blocks: Block[]; extra_css?: string };
 
+/**
+ * نوع داده «FieldSpec».
+ * فیلدها (19): key، label، kind، options?، min?، max?، unit?، device?، fields?، add_label?،
+ * item_label?، fixed? و 7 مورد دیگر.
+ */
 export type FieldSpec = {
   key: string;
   label: string;
@@ -30,6 +48,11 @@ export type FieldSpec = {
   hidden?: boolean;
 };
 
+/**
+ * نوع داده «BlockSpec».
+ * فیلدها (16): type، label، group، icon، hint، container، root، structural، hidden، advanced، scope،
+ * fields و 4 مورد دیگر.
+ */
 export type BlockSpec = {
   type: string;
   label: string;
@@ -49,6 +72,10 @@ export type BlockSpec = {
   category?: string;
 };
 
+/**
+ * نوع داده «CompMeta».
+ * فیلدها (10): key، type، cat، label، desc، tags، styles، root، scope، src.
+ */
 export type CompMeta = {
   key: string;
   type: string;
@@ -62,6 +89,10 @@ export type CompMeta = {
   src: { origin: string; library: string; author: string; license: string; copyright: string; source_url: string; listing_url: string; pattern_ref: string };
 };
 
+/**
+ * نوع داده «Catalog».
+ * فیلدها (7): blocks، groups، style، style_groups، icons، icon_names، components?.
+ */
 export type Catalog = {
   blocks: BlockSpec[];
   groups: { value: string; label: string }[];
@@ -74,20 +105,39 @@ export type Catalog = {
 
 export type DropTarget = { parent: string | null; index: number; wrap: boolean };
 
+/**
+ * تابع «newId»: شناسهٔ جدید.
+ * خروجی: string.
+ */
 export function newId(): string {
   const a = new Uint8Array(4);
   crypto.getRandomValues(a);
   return Array.from(a, (x) => x.toString(16).padStart(2, "0")).join("");
 }
 
+/**
+ * تابع «clone»: کلون.
+ * ورودی: x: T.
+ * خروجی: T.
+ */
 function clone<T>(x: T): T {
   return JSON.parse(JSON.stringify(x)) as T;
 }
 
+/**
+ * تابع «specOf»: مشخصات.
+ * ورودی: cat: Catalog، type: string.
+ * خروجی: BlockSpec | undefined.
+ */
 export function specOf(cat: Catalog, type: string): BlockSpec | undefined {
   return cat.blocks.find((b) => b.type === type);
 }
 
+/**
+ * تابع «makeBlock»: ساختنِ بلوک.
+ * ورودی: cat: Catalog، type: string.
+ * خروجی: Block.
+ */
 export function makeBlock(cat: Catalog, type: string): Block {
   const spec = specOf(cat, type);
   const b: Block = { id: newId(), type, props: clone(spec?.defaults ?? {}), style: {} };
@@ -100,15 +150,34 @@ export function makeBlock(cat: Catalog, type: string): Block {
   return b;
 }
 
+/**
+ * تابع «refreshIds»: تازه‌سازیِ شناسه.
+ * ورودی: b: Block.
+ * خروجی: Block.
+ */
 export function refreshIds(b: Block): Block {
   b.id = newId();
   (b.children ?? []).forEach(refreshIds);
   return b;
 }
 
+/**
+ * نوع داده «Found».
+ * فیلدها (4): block، parent، list، index.
+ */
 export type Found = { block: Block; parent: Block | null; list: Block[]; index: number };
 
+/**
+ * تابع «find»: یافتن.
+ * ورودی: doc: Doc، id: string.
+ * خروجی: Found | null.
+ */
 export function find(doc: Doc, id: string): Found | null {
+  /**
+   * تابع «walk»: walk.
+   * ورودی: list: Block[]، parent: Block | null.
+   * خروجی: Found | null.
+   */
   const walk = (list: Block[], parent: Block | null): Found | null => {
     for (let i = 0; i < list.length; i += 1) {
       const b = list[i];
@@ -123,11 +192,21 @@ export function find(doc: Doc, id: string): Found | null {
   return walk(doc.blocks, null);
 }
 
+/**
+ * تابع «isInside»: بررسیِ اینکه inside برقرار است یا نه (boolean).
+ * ورودی: block: Block، id: string.
+ * خروجی: boolean.
+ */
 export function isInside(block: Block, id: string): boolean {
   if (block.id === id) return true;
   return (block.children ?? []).some((c) => isInside(c, id));
 }
 
+/**
+ * تابع «updateBlock»: به‌روزرسانیِ بلوک.
+ * ورودی: doc: Doc، id: string، fn: (b: Block) => void.
+ * خروجی: Doc.
+ */
 export function updateBlock(doc: Doc, id: string, fn: (b: Block) => void): Doc {
   const d = clone(doc);
   const f = find(d, id);
@@ -135,6 +214,11 @@ export function updateBlock(doc: Doc, id: string, fn: (b: Block) => void): Doc {
   return d;
 }
 
+/**
+ * تابع «setPath»: تنظیمِ مسیر.
+ * ورودی: obj: Rec، path: string، value: unknown.
+ * خروجی: void.
+ */
 export function setPath(obj: Rec, path: string, value: unknown): void {
   const keys = path.split(".");
   let cur: Rec = obj;
@@ -142,10 +226,21 @@ export function setPath(obj: Rec, path: string, value: unknown): void {
   cur[keys[keys.length - 1]] = value;
 }
 
+/**
+ * تابع «setProp»: تنظیمِ ویژگی.
+ * ورودی: doc: Doc، id: string، path: string، value: unknown.
+ * خروجی: Doc.
+ * اثر جانبی: تغییر state: setPath.
+ */
 export function setProp(doc: Doc, id: string, path: string, value: unknown): Doc {
   return updateBlock(doc, id, (b) => setPath(b.props, path, value));
 }
 
+/**
+ * تابع «setStyle»: تنظیمِ سبک.
+ * ورودی: doc: Doc، id: string، device: Device، key: string، value: unknown.
+ * خروجی: Doc.
+ */
 export function setStyle(doc: Doc, id: string, device: Device, key: string, value: unknown): Doc {
   return updateBlock(doc, id, (b) => {
     const row: Rec = { ...(b.style?.[device] ?? {}) };
@@ -171,6 +266,11 @@ export function setColumnCount(doc: Doc, cat: Catalog, id: string, count: number
   });
 }
 
+/**
+ * تابع «removeBlock»: حذفِ بلوک.
+ * ورودی: doc: Doc، id: string.
+ * خروجی: Doc.
+ */
 export function removeBlock(doc: Doc, id: string): Doc {
   const d = clone(doc);
   const f = find(d, id);
@@ -178,6 +278,11 @@ export function removeBlock(doc: Doc, id: string): Doc {
   return d;
 }
 
+/**
+ * تابع «duplicateBlock»: تکثیرِ بلوک.
+ * ورودی: doc: Doc، id: string.
+ * خروجی: { doc: Doc; id: string | null }.
+ */
 export function duplicateBlock(doc: Doc, id: string): { doc: Doc; id: string | null } {
   const d = clone(doc);
   const f = find(d, id);
@@ -187,6 +292,11 @@ export function duplicateBlock(doc: Doc, id: string): { doc: Doc; id: string | n
   return { doc: d, id: copy.id };
 }
 
+/**
+ * تابع «moveSibling»: جابه‌جاییِ sibling.
+ * ورودی: doc: Doc، id: string، dir: -1 | 1.
+ * خروجی: Doc.
+ */
 export function moveSibling(doc: Doc, id: string, dir: -1 | 1): Doc {
   const d = clone(doc);
   const f = find(d, id);
@@ -197,6 +307,11 @@ export function moveSibling(doc: Doc, id: string, dir: -1 | 1): Doc {
   return d;
 }
 
+/**
+ * تابع «targetList»: فهرستِ هدف.
+ * ورودی: d: Doc، parent: string | null.
+ * خروجی: Block[] | null.
+ */
 function targetList(d: Doc, parent: string | null): Block[] | null {
   if (parent === null) return d.blocks;
   const f = find(d, parent);
@@ -216,6 +331,11 @@ export function insertBlock(doc: Doc, cat: Catalog, block: Block, t: DropTarget)
   return { doc: d, id: block.id };
 }
 
+/**
+ * تابع «moveBlock»: جابه‌جاییِ بلوک.
+ * ورودی: doc: Doc، cat: Catalog، id: string، t: DropTarget.
+ * خروجی: Doc.
+ */
 export function moveBlock(doc: Doc, cat: Catalog, id: string, t: DropTarget): Doc {
   const d = clone(doc);
   const f = find(d, id);
@@ -253,6 +373,11 @@ export function clickTarget(doc: Doc, cat: Catalog, type: string, selected: stri
   return { parent: null, index: f.parent ? doc.blocks.length : f.index + 1, wrap: true };
 }
 
+/**
+ * تابع «ancestors»: ancestors.
+ * ورودی: doc: Doc، id: string.
+ * خروجی: Block[].
+ */
 export function ancestors(doc: Doc, id: string): Block[] {
   const out: Block[] = [];
   let f = find(doc, id);
@@ -278,8 +403,18 @@ export function readableOn(hex: string): string {
   return luminance(hex) > 0.45 ? "#0f172a" : "#ffffff";
 }
 
+/**
+ * تابع «luminance»: luminance.
+ * ورودی: hex: string.
+ * خروجی: number.
+ */
 export function luminance(hex: string): number {
   const h = hex.replace("#", "");
+  /**
+   * تابع «f»: f.
+   * ورودی: i: number.
+   * خروجی: number.
+   */
   const f = (i: number) => {
     const c = parseInt(h.slice(i, i + 2), 16) / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -287,12 +422,22 @@ export function luminance(hex: string): number {
   return 0.2126 * f(0) + 0.7152 * f(2) + 0.0722 * f(4);
 }
 
+/**
+ * تابع «contrastRatio»: نسبتِ کنتراست.
+ * ورودی: a: string، b: string.
+ * خروجی: number.
+ */
 export function contrastRatio(a: string, b: string): number {
   const x = luminance(a);
   const y = luminance(b);
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
+/**
+ * تابع «mix»: ترکیب.
+ * ورودی: a: string، b: string، t: number.
+ * خروجی: string.
+ */
 export function mix(a: string, b: string, t: number): string {
   const pa = a.replace("#", "");
   const pb = b.replace("#", "");

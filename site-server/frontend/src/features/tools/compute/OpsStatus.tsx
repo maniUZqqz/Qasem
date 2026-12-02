@@ -1,3 +1,12 @@
+/**
+ * دو کارتِ «عملیاتِ سرور» (فقط کارکنان): آخرین بکاپ (`BackupLine`) و آزمون‌های شبانه
+ * (`SiteTestsCard`).
+ * نمادهای اصلی: BackupLine()، SiteTestsCard().
+ * وابسته به: api/client.ts، components/ui.tsx، features/tools/compute/opsModel.ts، ./ops-status.css.
+ * استفاده می‌شود در: features/tools/compute/report/index.tsx،
+ * features/tools/compute/selftest/index.tsx.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../../api/client";
@@ -15,6 +24,12 @@ import "./ops-status.css";
 function useOps(refreshMs = 60000) {
   const [data, setData] = useState<OpsStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: فراخوانی GET /compute/ops/؛ تغییر state: setData، setError.
+   * وابسته به: [].
+   */
   const load = useCallback(async () => {
     try {
       const { data: d } = await api.get<OpsStatus>("/compute/ops/");
@@ -34,6 +49,13 @@ function useOps(refreshMs = 60000) {
   return { data, error };
 }
 
+/**
+ * کامپوننت React «BackupLine»: خطِ پشتیبان.
+ * بدونِ props.
+ * هوک‌های دیگر: useOps.
+ * زیرکامپوننت‌ها: Card، Badge.
+ * خروجی: JSX.
+ */
 export function BackupLine() {
   const { data, error } = useOps();
   if (!data) {
@@ -68,6 +90,13 @@ export function BackupLine() {
   );
 }
 
+/**
+ * کامپوننت React «SiteTestsCard»: کارتِ آزمونِ سایت.
+ * بدونِ props.
+ * هوک‌های دیگر: useOps.
+ * زیرکامپوننت‌ها: Card، Spinner، Badge.
+ * خروجی: JSX.
+ */
 export function SiteTestsCard() {
   const { data, error } = useOps();
   if (!data) {

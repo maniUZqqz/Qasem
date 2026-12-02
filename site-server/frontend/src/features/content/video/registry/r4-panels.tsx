@@ -1,3 +1,13 @@
+/**
+ * فهرستِ پنجره‌های شناورِ دورِ ۴ (`R4_PANELS`).
+ * نمادهای اصلی: R4_PANELS.
+ * وابسته به: features/content/video/director/EditorSettings.tsx،
+ * features/content/video/registry/r4-goto.tsx، features/content/video/registry/r4-graph.tsx،
+ * features/content/video/registry/r5-color.tsx، features/content/video/registry/r5-fxpanel.tsx و 8
+ * فایل دیگر.
+ * استفاده می‌شود در: features/content/video/registry/new-panels.ts.
+ */
+
 import EditorSettingsCard from "../director/EditorSettings";
 import GotoPanel from "./r4-goto";
 import KeyframeGraph from "./r4-graph";
@@ -12,6 +22,13 @@ import ReplacePanel from "./r4-replace";
 import SourcePanel from "./r4-source";
 import type { PanelDef, PanelProps } from "./types";
 
+/**
+ * کامپوننت React «SettingsPanel»: پنلِ تنظیمات.
+ * ورودی‌ها (props): api.
+ * زیرکامپوننت‌ها: EditorSettingsCard.
+ * اثر جانبی: ارسال رویداد DOM.
+ * خروجی: JSX.
+ */
 function SettingsPanel({ api }: PanelProps) {
   return <EditorSettingsCard storeId={api.storeId} onChange={() => window.dispatchEvent(new CustomEvent("nm-editor-settings-changed"))} />;
 }

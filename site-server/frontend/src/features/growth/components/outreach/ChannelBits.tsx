@@ -1,3 +1,14 @@
+/**
+ * اجزای کانال: چیپِ کانال، سنجِ پیامک، گیرنده، برنامهٔ کانال و اقدام‌های دستی.
+ * نمادهای اصلی: ChannelBadge()، SmsMeter()، RecipientText()، ChannelPlanBox()، ManualActions().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/growth/format.ts،
+ * features/growth/outreach/labels.ts، features/growth/outreach/types.ts و 2 فایل دیگر.
+ * استفاده می‌شود در: features/growth/components/outreach/AiWriterPanel.tsx،
+ * features/growth/components/outreach/ItemsPanel.tsx،
+ * features/growth/components/outreach/ManualQueue.tsx،
+ * features/growth/components/outreach/ReviewDialog.tsx و 4 فایل دیگر.
+ */
+
 import Icon from "../../../../components/Icon";
 import { Alert, Badge, fa } from "../../../../components/ui";
 import { shortUrl } from "../../format";
@@ -49,6 +60,11 @@ export function ChannelPlanBox({ item }: { item: OutreachItem }) {
   const plan = item.plan;
   const channel = item.channel ?? "contact_form";
   const problems = plan?.problems ?? [];
+  /**
+   * تابع «row»: ردیف.
+   * ورودی: label: string، value: React.ReactNode.
+   * خروجی: JSX.
+   */
   const row = (label: string, value: React.ReactNode) => (
     <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
       <span style={{ color: "var(--text-3)" }}>{label}:</span>

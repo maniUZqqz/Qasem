@@ -1,3 +1,11 @@
+/**
+ * «بسته‌های دارایی»: بارگذاری zip و وارسیِ manifest.
+ * نمادهای اصلی: default PacksPanel().
+ * وابسته به: components/Icon.tsx، components/ui.tsx، features/tools/up3d/api.ts،
+ * features/tools/up3d/PackGuide.tsx، features/tools/up3d/shared.tsx و 1 فایل دیگر.
+ * استفاده می‌شود در: features/tools/up3d/AssetsPage.tsx.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import Icon from "../../../components/Icon";
@@ -21,12 +29,23 @@ const KIND_FA: Record<string, string> = {
   shot: "دوربین",
 };
 
+/**
+ * تابع «size»: اندازه.
+ * ورودی: bytes?: number.
+ * خروجی: string.
+ */
 function size(bytes?: number): string {
   if (!bytes) return "—";
   if (bytes > 1024 * 1024) return `${fa(Math.round(bytes / 1024 / 1024))} مگابایت`;
   return `${fa(Math.max(1, Math.round(bytes / 1024)))} کیلوبایت`;
 }
 
+/**
+ * کامپوننت React «Report»: گزارش.
+ * ورودی‌ها (props): rep.
+ * زیرکامپوننت‌ها: Alert، Badge.
+ * خروجی: JSX.
+ */
 function Report({ rep }: { rep: PackReport }) {
   return (
     <div className="space-y-2">
@@ -75,6 +94,13 @@ function Report({ rep }: { rep: PackReport }) {
   );
 }
 
+/**
+ * کامپوننت React «PacksPanel»: پنلِ packs.
+ * ورودی‌ها (props): onChanged.
+ * هوک‌ها: useState×8، useRef×1، useCallback×1، useEffect×1؛ هوک‌های دیگر: useToast.
+ * زیرکامپوننت‌ها: Card، Muted، Button، Icon، Report، PackGuide، ErrorBox، Alert و 3 مورد دیگر.
+ * خروجی: JSX.
+ */
 export default function PacksPanel({ onChanged }: { onChanged?: () => void }) {
   const toast = useToast();
   const [packs, setPacks] = useState<AssetPack[] | null>(null);
@@ -87,6 +113,12 @@ export default function PacksPanel({ onChanged }: { onChanged?: () => void }) {
   const [showGuide, setShowGuide] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
+  /**
+   * تابعِ پایدار (useCallback) «load»: بارگذاری.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setPacks، setProblems، setError.
+   * وابسته به: [].
+   */
   const load = useCallback(async () => {
     try {
       const r = await up3d.packs();
@@ -102,6 +134,12 @@ export default function PacksPanel({ onChanged }: { onChanged?: () => void }) {
     void load();
   }, [load]);
 
+  /**
+   * تابع «send»: ارسال.
+   * ورودی: dryRun: boolean.
+   * خروجی: Promise.
+   * اثر جانبی: تغییر state: setBusy، setReport، setFile.
+   */
   const send = async (dryRun: boolean) => {
     if (!file) return;
     setBusy(true);
@@ -125,6 +163,11 @@ export default function PacksPanel({ onChanged }: { onChanged?: () => void }) {
     }
   };
 
+  /**
+   * تابع «toggle»: تغییر وضعیت.
+   * ورودی: p: AssetPack.
+   * خروجی: Promise.
+   */
   const toggle = async (p: AssetPack) => {
     try {
       const r = await up3d.togglePack(p.id, !p.enabled);
@@ -136,6 +179,11 @@ export default function PacksPanel({ onChanged }: { onChanged?: () => void }) {
     }
   };
 
+  /**
+   * تابع «remove»: حذف.
+   * ورودی: p: AssetPack.
+   * خروجی: Promise.
+   */
   const remove = async (p: AssetPack) => {
     if (!window.confirm(`بستهٔ «${p.name}» و ${fa(p.assets.length)} دارایی‌اش پاک شود؟ صحنه‌هایی که از آن‌ها استفاده می‌کنند دیگر رندر نمی‌شوند.`)) return;
     try {
@@ -148,6 +196,10 @@ export default function PacksPanel({ onChanged }: { onChanged?: () => void }) {
     }
   };
 
+  /**
+   * تابع «example»: example.
+   * خروجی: Promise.
+   */
   const example = async () => {
     try {
       await up3d.downloadExamplePack();

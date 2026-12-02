@@ -1,3 +1,10 @@
+/**
+ * راهنمای میان‌برها («؟»).
+ * نمادهای اصلی: default ShortcutSheet().
+ * وابسته به: features/content/video/manual/SoundDialog.tsx.
+ * استفاده می‌شود در: features/content/video/manual/VideoWorkspace.tsx.
+ */
+
 import SoundDialog from "./SoundDialog";
 
 /** راهنمای میان‌برها («؟» را بزنید). همهٔ میان‌برها همان‌هایی‌اند که فضای کار دارد؛ این‌جا فقط دسته‌بندی شده‌اند. */
@@ -66,6 +73,12 @@ const GROUPS: { title: string; rows: [string, string][] }[] = [
   },
 ];
 
+/**
+ * کامپوننت React «ShortcutSheet»: shortcut sheet.
+ * ورودی‌ها (props): onClose.
+ * زیرکامپوننت‌ها: SoundDialog.
+ * خروجی: JSX.
+ */
 export default function ShortcutSheet({ onClose }: { onClose: () => void }) {
   return (
     <SoundDialog title="راهنمای میان‌برها" testId="shortcut-sheet" onClose={onClose}>
